@@ -3552,7 +3552,16 @@
       "message": "This backup is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring it back.",
       "delete": "Delete",
       "cancel": "Cancel",
-      "why": "Windows only (Russell, Round 28 number 3, 2026-12-16, letter for letter): ONE backup that a service other than OneDrive (Dropbox, iCloud, Box) keeps online only is asked about first, as oneDriveOnlineOnlyQuestion; Delete removes it with no Undo step. Several such backups have no ruled words yet and go through the Recycle Bin as before."
+      "why": "Windows only (Russell, Round 28 number 3, 2026-12-16, letter for letter): ONE backup that a service other than OneDrive (Dropbox, iCloud, Box) keeps online only is asked about first, as oneDriveOnlineOnlyQuestion; Delete removes it with no Undo step. Several are asked about once, in anotherServiceOnlineOnlySeveralQuestion's words."
+    },
+    "anotherServiceOnlineOnlySeveralQuestion": {
+      "platform": "windows",
+      "some": "{count} of these {total} backups are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring those {count} back.",
+      "one": "1 of these {total} backups is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring that one back.",
+      "all": "These {total} backups are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring them back.",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "why": "Windows only (Russell, Round 28 number 3, 2026-12-16: 'several in the pattern of number 2'; the words the Win-39 review built on that pattern, confirmed by the director): several backups chosen, some kept online only by a service other than OneDrive, are asked about ONCE before anything is deleted, as oneDriveOnlineOnlySeveralQuestion. A choice that mixes OneDrive and another service is set aside: OneDrive's question is asked, the other service's go through the Recycle Bin as before."
     },
     "notMoved": {
       "couldNotRecord": {

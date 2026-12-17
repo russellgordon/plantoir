@@ -115,7 +115,31 @@ public static class BackupDeleter
         var failed = new List<Failure>();
         BackupItem? askAbout = null;
         var oneDriveKeeps = new List<BackupItem>();
+        var elsewhereKeeps = new List<BackupItem>();
         var alreadyGone = new List<BackupItem>();
+        // Which of several are kept online only, read once before anything is
+        // done: OneDrive's, and another service's (Round 28 number 3, "several
+        // in the pattern of number 2"). A choice that mixes the two is set
+        // aside: OneDrive's are asked about, the other service's go as before.
+        var oneDrivesOnes = new HashSet<BackupItem>();
+        var elsewhereOnes = new HashSet<BackupItem>();
+        if (askedList.Count > 1)
+        {
+            foreach (BackupItem item in going)
+            {
+                if (keptOnlineOnly(item.FilePath)) oneDrivesOnes.Add(item);
+            }
+            if (oneDrivesOnes.Count == 0)
+            {
+                foreach (BackupItem item in going)
+                {
+                    if (keptOnlineOnlyElsewhere(item.FilePath)) elsewhereOnes.Add(item);
+                }
+            }
+        }
+        // The step was refused for a moment (another change being saved): the
+        // ones kept online only are left too, so Try Again deletes all of them.
+        bool stepWasRefused = false;
         if (going.Count > 0)
         {
             UndoTrashEachOutcome? each = null;
@@ -134,21 +158,26 @@ public static class BackupDeleter
                 // numbers 2 and 2b): one asked for is asked about in OneDrive's
                 // words; several are asked about once, before anything goes,
                 // and after Delete these go for good while the rest are a step.
-                if (keptOnlineOnly(item.FilePath))
+                if (askedList.Count == 1 && keptOnlineOnly(item.FilePath))
+                    return new Outcome(deleted, kept, failed)
+                    {
+                        AskAboutDeletingForGood = item, AsksAboutOneDrive = true, OnlineOnlyMessage = BackupDeleteWording.OneDriveMessage,
+                    };
+                if (oneDrivesOnes.Contains(item))
                 {
-                    if (askedList.Count == 1)
-                        return new Outcome(deleted, kept, failed)
-                        {
-                            AskAboutDeletingForGood = item, AsksAboutOneDrive = true, OnlineOnlyMessage = BackupDeleteWording.OneDriveMessage,
-                        };
                     oneDriveKeeps.Add(item);
                     continue;
                 }
                 // Kept online only by another service (Round 28 number 3): one
-                // asked for is asked about in its words. Several have no ruled
-                // words yet and go through the door as before.
+                // asked for is asked about in its words; several once, as
+                // OneDrive's are.
                 if (askedList.Count == 1 && keptOnlineOnlyElsewhere(item.FilePath))
                     return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = item, OnlineOnlyMessage = BackupDeleteWording.AnotherServiceMessage };
+                if (elsewhereOnes.Contains(item))
+                {
+                    elsewhereKeeps.Add(item);
+                    continue;
+                }
                 relative = relative.Replace(Path.DirectorySeparatorChar, '/');
                 paths.Add(relative);
                 itemOfPath[relative] = item;
@@ -172,6 +201,13 @@ public static class BackupDeleter
                     AsksBeforeDeletingSeveral = true,
                     OnlineOnlyMessage = BackupDeleteWording.OneDriveSeveralMessage(oneDriveKeeps.Count, askedList.Count),
                 };
+            if (elsewhereKeeps.Count > 0 && !onlineOnlyAnswered)
+                return new Outcome(Array.Empty<BackupItem>(), Array.Empty<BackupItem>(), Array.Empty<Failure>())
+                {
+                    AsksBeforeDeletingSeveral = true,
+                    OnlineOnlyMessage = BackupDeleteWording.AnotherServiceSeveralMessage(elsewhereKeeps.Count, askedList.Count),
+                };
+            oneDriveKeeps.AddRange(elsewhereKeeps);
             if (paths.Count > 0)
             {
                 var courses = going.Select(b => b.CourseCode).Distinct(StringComparer.Ordinal).ToList();
@@ -202,6 +238,11 @@ public static class BackupDeleter
                     if (notSent.Case != UndoNotSentCase.NoLongerAtItsPlace) notMovedCount++;
                 }
                 string action = BackupDeleteWording.DeleteBackupsCommand(notMovedCount);
+                foreach (UndoNotSent notSent in each.NotSent)
+                {
+                    if (notSent.Case is UndoNotSentCase.CouldNotBeRecorded or UndoNotSentCase.AnotherChangeIsUnderWay or UndoNotSentCase.CouldNotBeReadJustNow)
+                        stepWasRefused = true;
+                }
                 foreach (UndoNotSent notSent in each.NotSent)
                 {
                     BackupItem item = itemOfPath[notSent.Path];
@@ -236,6 +277,11 @@ public static class BackupDeleter
         var deletedOnlineOnly = new List<BackupItem>();
         foreach (BackupItem item in oneDriveKeeps)
         {
+            if (stepWasRefused)
+            {
+                failed.Add(new Failure(item, BackupDeleteWording.NotMovedForAMoment("backup", oneDriveKeeps.Count, BackupDeleteWording.DeleteBackupsCommand(oneDriveKeeps.Count))));
+                continue;
+            }
             try
             {
                 deleteOne(item);
@@ -334,12 +380,15 @@ public static class BackupDeleter
             .Select(b => b.CourseCode).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.Ordinal);
         // "moved ... to the Recycle Bin" for a step; "deleted" after the
         // no-Recycle-Bin question (activityTrail.mustRecord, with round 13).
-        string what = $"{outcome.Deleted.Count} backup{(outcome.Deleted.Count == 1 ? "" : "s")} of {string.Join(", ", codes)}";
+        // The Recycle Bin clause names only what went there; those deleted for
+        // good because they were kept online only have their own clause.
+        var movedOrDeleted = outcome.Deleted.Except(outcome.DeletedOnlineOnly).ToList();
+        string what = $"{movedOrDeleted.Count} backup{(movedOrDeleted.Count == 1 ? "" : "s")} of {string.Join(", ", codes)}";
         string line = outcome.DeletedForGood
             ? "deleted " + what
             : "moved " + what + " " + BackupDeleteWording.ForWindows("to the Trash");
-        if (outcome.Deleted.Count > 0)
-            line += ": " + string.Join(", ", outcome.Deleted.Select(b => Path.GetFileName(b.FilePath)));
+        if (movedOrDeleted.Count > 0)
+            line += ": " + string.Join(", ", movedOrDeleted.Select(b => Path.GetFileName(b.FilePath)));
         if (outcome.DeletedOnlineOnly.Count > 0)
             line += "; deleted for good, stored online only: " + string.Join(", ", outcome.DeletedOnlineOnly.Select(b => Path.GetFileName(b.FilePath)));
         var bySession = outcome.Kept.Where(b => madeByOtherSessions?.Contains(Path.GetFullPath(b.FilePath)) == true).ToList();

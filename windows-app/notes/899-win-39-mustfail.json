@@ -9,15 +9,15 @@
   {
     "name": "2 the some-of-several sentence for one of several",
     "file": "windows-app/Plantoir.Core/Models/BackupDeleteWording.cs",
-    "old": "if (onlineOnly == 1) return",
-    "new": "if (onlineOnly == -1) return",
+    "old": "if (onlineOnly == 1) return Word(\"oneDriveOnlineOnlySeveralQuestion.one\")",
+    "new": "if (onlineOnly == -1) return Word(\"oneDriveOnlineOnlySeveralQuestion.one\")",
     "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.OneOfSeveralAndAllOfSeveralHaveTheirOwnRuledSentences"
   },
   {
     "name": "3 all of several said as some",
     "file": "windows-app/Plantoir.Core/Models/BackupDeleteWording.cs",
-    "old": "if (onlineOnly == chosen) return",
-    "new": "if (onlineOnly == -chosen) return",
+    "old": "if (onlineOnly == chosen) return Word(\"oneDriveOnlineOnlySeveralQuestion.all\")",
+    "new": "if (onlineOnly == -chosen) return Word(\"oneDriveOnlineOnlySeveralQuestion.all\")",
     "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.OneOfSeveralAndAllOfSeveralHaveTheirOwnRuledSentences"
   },
   {
@@ -103,5 +103,26 @@
     "old": "TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn, outcome.OnlineOnlyMessage)",
     "new": "TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn)",
     "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.EveryDeleteAsksInTheSentenceTheDeleterCarries"
+  },
+  {
+    "name": "16 several another service keeps online only not asked first",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+    "old": "if (elsewhereKeeps.Count > 0 && !onlineOnlyAnswered)",
+    "new": "if (false && elsewhereKeeps.Count > 0 && !onlineOnlyAnswered)",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.SeveralWithSomeAnotherServiceKeepsOnlineOnlyAreAskedOnceBeforeAnythingIsDeleted"
+  },
+  {
+    "name": "17 the Recycle Bin clause names the ones deleted for good",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+    "old": "var movedOrDeleted = outcome.Deleted.Except(outcome.DeletedOnlineOnly).ToList();",
+    "new": "var movedOrDeleted = outcome.Deleted.ToList();",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.TheTrailLinesRecycleBinClauseNamesOnlyWhatWentThere"
+  },
+  {
+    "name": "18 the ones kept online only deleted although the step was refused",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+    "old": "            if (stepWasRefused)\n            {",
+    "new": "            if (false)\n            {",
+    "test": "FullyQualifiedName~Plantoir.Tests.OnlineOnlyAskedFirstTests.WhenTheStepIsRefusedTheOnesKeptOnlineOnlyAreLeftToo"
   }
 ]
