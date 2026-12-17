@@ -271,6 +271,11 @@ final class EditUndoCommandsModel {
     /// of u7-15, LOW 1).
     @ObservationIgnored let windowChosenIn: @MainActor () -> WorkspaceModel?
 
+    /// After a deploy's step moved: its course AND section shown, so the
+    /// section's title (" — Edited" or not) is the visible result (#1071
+    /// D4a; Apple's "Show the results of an undo or redo").
+    @ObservationIgnored let showSection: @MainActor (_ course: String, _ section: Int, _ folderPath: String?, _ chosenIn: WorkspaceModel?) -> Void
+
     @ObservationIgnored private var listening: Task<Void, Never>?
 
     /// Each window's first responder, watched from the first time it
@@ -317,7 +322,8 @@ final class EditUndoCommandsModel {
         offerToDeploy: @escaping @MainActor (UndoOutcome, UndoDeployOffer.Before?, String?, WorkspaceModel?) -> Void = { (_: UndoOutcome, _: UndoDeployOffer.Before?, _: String?, _: WorkspaceModel?) in },
         windowChosenIn: @escaping @MainActor () -> WorkspaceModel? = { () -> WorkspaceModel? in
             return nil
-        }
+        },
+        showSection: @escaping @MainActor (_ course: String, _ section: Int, _ folderPath: String?, _ chosenIn: WorkspaceModel?) -> Void = { (_: String, _: Int, _: String?, _: WorkspaceModel?) in }
     ) {
         self.menuState = menuState
         self.focus = focus
@@ -332,6 +338,7 @@ final class EditUndoCommandsModel {
         self.readBeforeTheMove = readBeforeTheMove
         self.offerToDeploy = offerToDeploy
         self.windowChosenIn = windowChosenIn
+        self.showSection = showSection
     }
 
     // MARK: - Functions

@@ -1868,6 +1868,10 @@ nonisolated enum UndoExternalReading: Equatable, Sendable {
 /// place of its own; the app passes `UndoAppPreferences`.
 nonisolated protocol UndoExternalPlaces: Sendable {
     func read(_ target: String) -> UndoExternalReading
+    /// A `website:` target's live version (#1071 D4a), read on the site
+    /// the op's own `value` names; `.cannotTell` for places that hold no
+    /// web host (the menu's own judging never reads a host).
+    func readWebsite(_ target: String, expecting value: UndoJSON?) -> UndoExternalReading
     /// Sets the target (nil: removes it). False when it could not.
     func write(_ target: String, _ value: UndoJSON?) -> Bool
     /// Whether the target can be set to this value at all now, judged
@@ -1907,6 +1911,10 @@ nonisolated extension UndoExternalPlaces {
 
     func canSet(_ target: String, _ value: UndoJSON?) -> Bool {
         return true
+    }
+
+    func readWebsite(_ target: String, expecting value: UndoJSON?) -> UndoExternalReading {
+        return .cannotTell
     }
 
     func writeSaying(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite {
