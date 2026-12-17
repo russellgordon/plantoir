@@ -77,6 +77,8 @@ internal sealed class UndoForThisProcess
             // Any failure at all, the unforeseen included: a launch is never
             // stopped or changed by the list.
             diagnostic?.Invoke($"undo recovery at launch did not run: {error.GetType().Name}: {error.Message}");
+            UndoRecovery.SayAnError(Trail, Memory, UndoProcessMemory.KeyOf(Folder) + "#" + UndoRecovery.ReadingTheUndoList,
+                                    null, null, UndoRecovery.ReadingTheUndoList, null, error, UndoRecovery.TriesAgain);
             return null;
         }
     }

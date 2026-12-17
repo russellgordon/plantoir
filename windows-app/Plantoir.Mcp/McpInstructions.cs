@@ -22,7 +22,20 @@ namespace Plantoir.Mcp;
 /// </remarks>
 public static class McpInstructions
 {
+    /// <summary>The tool an outside assistant backs a course up with: listed by this server (<c>PlantoirTools</c>).</summary>
+    public const string BackUpToolName = "back_up_course";
+
+    /// <summary>
+    /// #949 W9 (Round 27 number 5, the mac's M9 <c>AssistWording.backUpBeforeTheFirstChange</c>,
+    /// the same words): an outside assistant's change is not a step on Edit &gt; Undo,
+    /// so before its first change in a conversation it backs up the course. Said once,
+    /// at the opening of the instructions.
+    /// </summary>
+    public const string BackUpBeforeTheFirstChange =
+        "Before the first change you make to a course in this conversation, back up that course with " + BackUpToolName + ".";
+
     public const string Text =
+        BackUpBeforeTheFirstChange + "\n\n" +
         "Plantoir turns a teacher's course notes into a website per class section. These tools act on one working folder.\n\n" +
         "Plan, show, then act. Most tools that change pages have a plan_ twin: call the plan first, show the teacher " +
         "what it said in full, and wait for them to agree before calling the tool that writes. For one that has none " +

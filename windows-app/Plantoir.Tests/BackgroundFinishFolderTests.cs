@@ -131,7 +131,7 @@ public class BackgroundFinishFolderTests
         Assert.True(BackupDeleter.ReloadsTheWindow(failed), "a backup already gone from disk keeps its row");
         Assert.True(BackupDeleter.ReloadsTheWindow(deleted));
         Assert.False(BackupDeleter.ReloadsTheWindow(kept));
-        Assert.False(BackupDeleter.WritesATrailLine(failed));
+        Assert.True(BackupDeleter.WritesATrailLine(failed), "a delete that deleted nothing is written since #1083");
     }
 
     /// <summary>A delete whose only backup was already gone from disk still re-reads the list, so its row goes, with nothing said (Round 27 item 6).</summary>
