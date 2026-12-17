@@ -52,6 +52,16 @@ Writer started 02:42 on 2026-12-17; hard stop 04:32 (110 minutes). Base
   Obsidian open on it runs without the question.
 - Documentation 12's menu section and `windows-app/PROGRESS.md`: not written.
 
+## E1a's review, taken here (own commit)
+
+- MEDIUM 1: the list is opened (folder identity file read) inside the thread
+  pool in both `Refresh` and `Choose`.
+- MEDIUM 2: the four answers (unreachable, notReadable, redoDropped, setting)
+  held again by name under `Reason949E1Judge`; driving them through real
+  lists is left.
+- LOW 2: an overtaken or greyed choice judges the menu again.
+- LOW 1 (a trail line for the caught errors): left.
+
 ## Quotes followed
 
 E1a's (ORDER section 2, not re-read): "Undo | Ctrl + Z", "Redo | Ctrl + Y";

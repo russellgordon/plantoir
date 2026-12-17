@@ -73,8 +73,10 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         UndoMenuJudgedAnswers answers;
         try
         {
-            UndoForThisProcess list = listFor(folder);
-            answers = await UndoMenuReading.JudgeOffTheUiThread(list.Door);
+            // The list opened off this thread too: opening it reads the
+            // folder's identity file, which a cloud folder may have to fetch
+            // (E1a's review, MEDIUM 1).
+            answers = await UndoMenuReading.JudgeOffTheUiThread(() => listFor(folder).Door());
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {
@@ -128,13 +130,18 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         string? folder = JudgedFolder;
         if (shown.Seq is not { } seq || !shown.IsEnabled || judged.Seq != seq)
         {
+            // Overtaken or greyed: nothing moves, and the menu is judged again (E1a's review, LOW 2).
+            await Refresh();
             return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder);
         }
         UndoOutcome outcome;
         try
         {
-            UndoForThisProcess list = listFor(folder);
-            outcome = await Task.Run(() => backward ? list.Door().Undo(seq) : list.Door().Redo(seq));
+            outcome = await Task.Run(() =>
+            {
+                UndoForThisProcess list = listFor(folder);
+                return backward ? list.Door().Undo(seq) : list.Door().Redo(seq);
+            });
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {
