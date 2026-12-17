@@ -449,7 +449,7 @@ nonisolated struct UndoMovePlaces: UndoExternalPlaces, Sendable {
             guard let target = op.target, UndoDeployStep.isWebsiteTarget(target),
                   let destination = UndoDeployStep.destination(ofTarget: target),
                   let named = UndoWebsitePlace.parts(of: op.valueAfter, destination: destination),
-                  let workingFolder = UndoReach.root(for: step.workingFolder) else {
+                  let stepFolder = step.workingFolder, let workingFolder = UndoReach.root(for: stepFolder) else {
                 continue
             }
             standIns.noteFirstDeploy(target, folder: workingFolder, site: named.site)
@@ -646,7 +646,7 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
     /// itself; the version read from its `PLANTOIR_DEPLOY_REPLACED:` line.
     /// Off the main actor; the run is ended past `standInSeconds`.
     func standIn(destination: String, site: String, page: UndoOnePage) -> String? {
-        let launcher: URL = page.workingFolder.appendingPathComponent(DeployCommand.scriptName)
+        let launcher: URL = page.workingFolder.appendingPathComponent("deploy.sh")
         var arguments: [String] = [launcher.path, page.courseCode, String(page.section), "--non-interactive", "--target"]
         if destination == "netlify" {
             arguments.append("netlify")

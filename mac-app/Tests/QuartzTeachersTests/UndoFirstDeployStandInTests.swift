@@ -100,6 +100,7 @@ nonisolated final class StandInWebsiteHost: UndoWebsiteHost, @unchecked Sendable
 /// live at once, and named on a line at the upload. The `undone` line and
 /// the list keep `stoodIn`, and Redo rolls forward to the class site when
 /// the website still shows the one page. The host is never a real one.
+@MainActor
 final class UndoFirstDeployStandInTests: XCTestCase {
 
     // MARK: - Stored properties
