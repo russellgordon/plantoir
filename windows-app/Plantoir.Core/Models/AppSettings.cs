@@ -67,7 +67,14 @@ public sealed class AppSettings
     /// wizard) shows it — and re-validates — at once (#491). Static because the
     /// ID is app-wide; a subscriber unsubscribes when its view unloads.
     /// </summary>
-    public static event Action? CloudflareAccountIdChanged;
+    public static event Action? CloudflareAccountIdChanged
+    {
+        add => s_cloudflareAccountIdChanged.Add(value);
+        remove => s_cloudflareAccountIdChanged.Remove(value);
+    }
+
+    /// <summary>The listeners of <see cref="CloudflareAccountIdChanged"/>, each heard on its own thread (#949 E4).</summary>
+    private static readonly ListenersOnTheirThreads<Action> s_cloudflareAccountIdChanged = new();
 
     /// <summary>What one commit of the Account ID changed in the store: the ID at the last commit, and the ID stored now.</summary>
     public sealed record AccountIdChange(string Before, string After);
@@ -91,7 +98,7 @@ public sealed class AppSettings
         if (CloudflareAccountId == id) return;
         _accountIdAtLastCommit ??= CloudflareAccountId;
         CloudflareAccountId = id;
-        CloudflareAccountIdChanged?.Invoke();
+        s_cloudflareAccountIdChanged.Raise(listener => listener());
     }
 
     /// <summary>
@@ -127,7 +134,14 @@ public sealed class AppSettings
     /// copy, so an open box shows it. Not raised for any other member, so
     /// another choice's Undo never wipes an ID being typed.
     /// </summary>
-    public event Action? AccountIdFollowedTheStore;
+    public event Action? AccountIdFollowedTheStore
+    {
+        add => _accountIdFollowedTheStore.Add(value);
+        remove => _accountIdFollowedTheStore.Remove(value);
+    }
+
+    /// <summary>The listeners of <see cref="AccountIdFollowedTheStore"/>, each heard on its own thread (#949 E4).</summary>
+    private readonly ListenersOnTheirThreads<Action> _accountIdFollowedTheStore = new();
 
     /// <summary>
     /// Where a teacher's press of Preview opens the site (#514; the mac's
@@ -139,7 +153,14 @@ public sealed class AppSettings
     public string PreviewOpensAt { get; set; } = "frontPage";
 
     /// <summary>Raised after <see cref="ChangePreviewOpensAtAsync"/> stores a new choice. Static, as the setting is app-wide; a subscriber unsubscribes when it goes.</summary>
-    public static event Action? PreviewOpensAtChanged;
+    public static event Action? PreviewOpensAtChanged
+    {
+        add => s_previewOpensAtChanged.Add(value);
+        remove => s_previewOpensAtChanged.Remove(value);
+    }
+
+    /// <summary>The listeners of <see cref="PreviewOpensAtChanged"/>, each heard on its own thread (#949 E4).</summary>
+    private static readonly ListenersOnTheirThreads<Action> s_previewOpensAtChanged = new();
 
     /// <summary>File ▸ Settings ▸ Preview's change: one Undo step (Win-32), announced, so every window's titles follow; nothing when unchanged. Answers whether it changed.</summary>
     public Task<bool> ChangePreviewOpensAtAsync(PreviewStartPage.Setting choice)
@@ -152,7 +173,7 @@ public sealed class AppSettings
             () =>
             {
                 PreviewOpensAt = stored;
-                PreviewOpensAtChanged?.Invoke();
+                s_previewOpensAtChanged.Raise(listener => listener());
             });
     }
 
@@ -236,7 +257,7 @@ public sealed class AppSettings
             {
                 if (question == StopQuestion.Deploy) AsksBeforeStoppingADeploy = asked;
                 else AsksBeforeStoppingAShare = asked;
-                StopQuestionSettingChanged?.Invoke(question);
+                _stopQuestionSettingChanged.Raise(listener => listener(question));
             });
     }
 
@@ -245,7 +266,14 @@ public sealed class AppSettings
     /// an open File ▸ Settings ▸ Deploying shows the change at once when the
     /// question's own Don't ask again turns it off (#1009's review).
     /// </summary>
-    public event Action<StopQuestion>? StopQuestionSettingChanged;
+    public event Action<StopQuestion>? StopQuestionSettingChanged
+    {
+        add => _stopQuestionSettingChanged.Add(value);
+        remove => _stopQuestionSettingChanged.Remove(value);
+    }
+
+    /// <summary>The listeners of <see cref="StopQuestionSettingChanged"/>, each heard on its own thread (#949 E4).</summary>
+    private readonly ListenersOnTheirThreads<Action<StopQuestion>> _stopQuestionSettingChanged = new();
 
     /// <summary>
     /// Which section File ▸ Settings… opened on last ("assistant", "preview", "deploying"),
@@ -521,15 +549,15 @@ public sealed class AppSettings
     internal void FollowTheStore(string member)
     {
         if (t_makingAStep) return;
-        if (member == nameof(PreviewOpensAt)) PreviewOpensAtChanged?.Invoke();
-        else if (member == nameof(AsksBeforeStoppingADeploy)) StopQuestionSettingChanged?.Invoke(StopQuestion.Deploy);
-        else if (member == nameof(AsksBeforeStoppingAShare)) StopQuestionSettingChanged?.Invoke(StopQuestion.Share);
+        if (member == nameof(PreviewOpensAt)) s_previewOpensAtChanged.Raise(listener => listener());
+        else if (member == nameof(AsksBeforeStoppingADeploy)) _stopQuestionSettingChanged.Raise(listener => listener(StopQuestion.Deploy));
+        else if (member == nameof(AsksBeforeStoppingAShare)) _stopQuestionSettingChanged.Raise(listener => listener(StopQuestion.Share));
         else if (member == nameof(CloudflareAccountId))
         {
             // The stored ID changed: what is typed and not committed gives way to it.
             _accountIdAtLastCommit = null;
-            CloudflareAccountIdChanged?.Invoke();
-            AccountIdFollowedTheStore?.Invoke();
+            s_cloudflareAccountIdChanged.Raise(listener => listener());
+            _accountIdFollowedTheStore.Raise(listener => listener());
         }
     }
 

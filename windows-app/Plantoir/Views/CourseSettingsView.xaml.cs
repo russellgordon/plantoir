@@ -24,6 +24,21 @@ public sealed partial class CourseSettingsView : UserControl
     public string CourseCode => _course.Code;
     private CourseConfiguration Config => _course.Configuration;
 
+    /// <summary>The course this page edits.</summary>
+    internal Course Course => _course;
+
+    /// <summary>
+    /// After an Edit ▸ Undo or Redo, chosen in any window on this folder,
+    /// re-based this page's course on its file (#949 E4, Round 26): the form
+    /// shows it, the teacher's unsaved typing kept, as Revert shows a re-read.
+    /// </summary>
+    internal void ShowTheUndoResult()
+    {
+        BuildForm();
+        RefreshDirtyState();
+        HeaderName.Text = Config.CourseName;
+    }
+
     public CourseSettingsView(MainWindow window, Course course)
     {
         InitializeComponent();

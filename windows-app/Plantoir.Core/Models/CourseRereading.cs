@@ -9,7 +9,7 @@ public static class CourseRereading
 {
     // ---- Functions -------------------------------------------------------------------
 
-    /// <summary>The courses read again, each one with unsaved Course Settings edits in <paramref name="before"/> kept as it was.</summary>
+    /// <summary>The courses read again, each one with unsaved Course Settings edits in <paramref name="before"/> kept as the same object, re-based on the file as now read.</summary>
     public static List<Course> KeepingUnsavedEdits(List<Course> reread, IReadOnlyList<Course> before)
     {
         var kept = new List<Course>();
@@ -17,6 +17,10 @@ public static class CourseRereading
         {
             Course? unsaved = before.FirstOrDefault(earlier =>
                 string.Equals(earlier.Code, course.Code, StringComparison.Ordinal) && earlier.Configuration.HasUnsavedChanges);
+            // The mac's rebaseOnTheFile (M4's review, MEDIUM 1): the kept
+            // copy takes the file's every key but the ones typed here, the
+            // section list among them (#949 E4).
+            unsaved?.Configuration.RebaseOn(course.Configuration);
             kept.Add(unsaved ?? course);
         }
         return kept;

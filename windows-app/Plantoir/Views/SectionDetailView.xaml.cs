@@ -27,7 +27,7 @@ namespace Plantoir.Views;
 public sealed partial class SectionDetailView : UserControl
 {
     private readonly MainWindow _window;
-    private readonly Course _course;
+    private Course _course;
     private readonly int _sectionNumber;
     private readonly ScriptRunner _previewRunner = new(SynchronizationContext.Current);
 
@@ -221,6 +221,23 @@ public sealed partial class SectionDetailView : UserControl
     // check, evaluated after the stop.
     internal bool IsDeploying => DeployIsUnderWay;
     private string TitleText => $"{ReferenceCourse.ShownCode(_course)}-S{_sectionNumber}";
+
+    /// <summary>
+    /// After an Edit ▸ Undo or Redo, chosen in any window on this folder,
+    /// read the courses again (#949 E4, the mac's <c>undoResultsShown</c>):
+    /// this page follows the course as now listed and reads again what it
+    /// reads from disk (its title, the " — Edited" marker, the Problems
+    /// record). Nothing else is made again: what runs here goes on.
+    /// </summary>
+    internal void ShowTheUndoResult(Course course)
+    {
+        if (_isTornDown) return;
+        _course = course;
+        _problemsView.FollowTheCourse(course);
+        SectionTitle.Text = TitleText;
+        _ = RefreshPublishedMarker();
+        ReadTheProblems();
+    }
 
     public SectionDetailView(MainWindow window, Course course, int sectionNumber)
     {

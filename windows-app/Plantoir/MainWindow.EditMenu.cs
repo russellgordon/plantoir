@@ -100,8 +100,10 @@ public sealed partial class MainWindow
         // E3c: every focus move in this window, whatever route opens the
         // menus (Alt, F10, the pointer): the move carries the box it left.
         FocusManager.GettingFocus += KeyboardMoving;
+        Workspace.UndoResultShownHere += ShowTheUndoResultHere;
         Closed += (_, _) =>
         {
+            Workspace.UndoResultShownHere -= ShowTheUndoResultHere;
             EditMenuUndo.ListGivenBack -= EditListGivenBack;
             FocusManager.GettingFocus -= KeyboardMoving;
         };
@@ -374,23 +376,48 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// After a move: this window's courses read again, keeping any course with
-    /// unsaved Course Settings edits as it was, and the step's course (its
-    /// section, when the course still has it) selected. Other windows on the
-    /// folder are E4's.
+    /// After a move (#949 E4, Round 26): every open window on the step's
+    /// folder reads its courses again and shows them, this one included;
+    /// the step's course (its section, when the course still has it) is
+    /// selected only here. By the step's folder, not this window's: a window
+    /// pointed elsewhere while the Undo ran leaves the folder's other windows
+    /// still shown the result (sweep 32, LOW 3).
     /// </summary>
-    internal void ShowTheResult(EditMenuChoice choice)
+    internal void ShowTheResult(EditMenuChoice choice) =>
+        UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section,
+                                      Workspace, WorkspaceViewModel.WindowModels);
+
+    /// <summary>
+    /// This window's model was told an Undo's result was shown (the mac's
+    /// <c>undoResultsShown</c>): the page on screen reads again what it reads
+    /// from disk. Course Settings shows its course as re-based, or the new
+    /// copy when the course was read again whole; a section's page follows
+    /// the course and keeps what runs in it. No window comes forward.
+    /// </summary>
+    private void ShowTheUndoResultHere()
     {
-        if (choice.WorkingFolder is null || Workspace.WorkspacePath is not { } shownFolder) return;
-        if (!WorkingFolder.Comparer.Equals(choice.WorkingFolder, shownFolder)) return;
-        Workspace.ReloadKeepingUnsavedEdits(Workspace.Courses);
-        if (choice.Course is not { } code) return;
-        Course? course = Workspace.Courses.FirstOrDefault(c => c.Code == code);
-        if (course is null) return;
-        if (choice.Section is { } section && course.SectionNumbers.Contains((int)section))
-            Workspace.Selection = new SidebarSelection.SectionItem(code, (int)section);
-        else
-            Workspace.Selection = new SidebarSelection.CourseItem(code);
+        if (IsClosed) return;
+        switch (DetailHost.Content)
+        {
+            case CourseSettingsView settings:
+                Course? listed = Workspace.Courses.FirstOrDefault(c => string.Equals(c.Code, settings.CourseCode, StringComparison.OrdinalIgnoreCase));
+                if (listed is not null && ReferenceEquals(listed, settings.Course)) settings.ShowTheUndoResult();
+                else
+                {
+                    DetailHost.Content = null;
+                    ShowDetailForSelection();
+                }
+                break;
+            case ReferenceSummaryView:
+                DetailHost.Content = null;
+                ShowDetailForSelection();
+                break;
+            case SectionDetailView section
+                when Workspace.Courses.FirstOrDefault(c => string.Equals(c.Code, section.CourseCode, StringComparison.OrdinalIgnoreCase)) is { } course:
+                section.ShowTheUndoResult(course);
+                break;
+        }
+        ApplyMenuEnablement();
     }
 
     /// <summary>The course this window shows (the selected course, or the selected section's), or null.</summary>

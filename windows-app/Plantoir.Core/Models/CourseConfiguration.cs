@@ -603,6 +603,26 @@ public sealed class CourseConfiguration
     }
 
     /// <summary>
+    /// Re-bases this copy, which holds unsaved edits, on the file as
+    /// <paramref name="fromTheFile"/> has just read it (#949 E4, the mac's
+    /// <c>rebaseOnTheFile</c>): each key changed here stays as typed, every
+    /// other key takes the file, by <see cref="Merged"/>, the rule a Save
+    /// writes with (#265). The file then counts as what this copy last read.
+    /// </summary>
+    public void RebaseOn(CourseConfiguration fromTheFile)
+    {
+        byte[] data = fromTheFile._lastSavedData;
+        if (data.Length == 0 || data.AsSpan().SequenceEqual(_lastSavedData)) return;
+        JObject onDisk;
+        try { onDisk = ParseObject(data); }
+        catch { return; }
+        JObject? lastRead = null;
+        try { if (_lastSavedData.Length > 0) lastRead = ParseObject(_lastSavedData); } catch { lastRead = null; }
+        _values = lastRead is null ? onDisk : Merged(lastRead, onDisk, _values).Written;
+        _lastSavedData = data;
+    }
+
+    /// <summary>
     /// The per-key merge: <paramref name="lastRead"/> is what this copy last
     /// read or wrote, <paramref name="onDisk"/> the file now, <paramref name="mine"/>
     /// this copy. A key this copy changed is written as this copy has it (the
