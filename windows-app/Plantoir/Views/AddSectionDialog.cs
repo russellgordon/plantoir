@@ -69,10 +69,15 @@ public sealed class AddSectionDialog : ContentDialog
         // follows a long change of the course (a Rename folder, a whole-course
         // restore, a Rename Unit Word) as it begins and ends, in any window.
         // The event is raised on the thread that changed the claim, so the
-        // dialog is redrawn on its own; let go on close (the event is static).
+        // dialog is redrawn on its own; let go on close (the event is static),
+        // and by the caller once ShowAsync ends or the window that shows it
+        // closes (a window closed with the dialog up raises no dialog Closed).
         CourseActivity.FolderRenameChanged += LongChangeChanged;
-        Closed += (_, _) => CourseActivity.FolderRenameChanged -= LongChangeChanged;
+        Closed += (_, _) => LetGo();
     }
+
+    /// <summary>Lets go of the change notice; called more than once, it does nothing more.</summary>
+    public void LetGo() => CourseActivity.FolderRenameChanged -= LongChangeChanged;
 
     private void LongChangeChanged() => DispatcherQueue.TryEnqueue(RefreshValidation);
 

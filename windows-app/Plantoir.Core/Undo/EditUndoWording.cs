@@ -3,7 +3,16 @@ using Plantoir.Core.Models;
 namespace Plantoir.Core.Undo;
 
 /// <summary>What a dialog says: its title, then its message, kept apart (the review of the mac's u7-25, MEDIUM 1).</summary>
-public sealed record EditUndoSaid(string Title, string Message);
+public sealed record EditUndoSaid(string Title, string Message)
+{
+    /// <summary>
+    /// The title is the first sentence of one ruled sentence cut in two
+    /// (<see cref="EditUndoWording.Parts"/>), so title and message read as one;
+    /// false for a heading such as "Obsidian didn’t close", whose message is
+    /// the whole sentence (E3d's review, MEDIUM 1).
+    /// </summary>
+    public bool TitleIsTheFirstSentence { get; init; }
+}
 
 /// <summary>
 /// #949 E3 (the mac's <c>EditUndoWording</c>, u7-25): what Edit ▸ Undo and
@@ -72,7 +81,7 @@ internal static class EditUndoWording
         int end = template.IndexOf(". ", StringComparison.Ordinal);
         string title = template.Substring(0, end + 1);
         string message = template.Substring(end + 2);
-        return new EditUndoSaid(Fill(title, action, page, course), Fill(message, action, page, course));
+        return new EditUndoSaid(Fill(title, action, page, course), Fill(message, action, page, course)) { TitleIsTheFirstSentence = true };
     }
 
     /// <summary>The placeholders put in: the action, the page, the course, and this app's word for the computer.</summary>
@@ -96,8 +105,8 @@ internal static class EditUndoWording
 
     /// <summary>
     /// What is said for an outcome that did not move, or null where none is
-    /// ruled: not available and nothing to undo (ruling 10), the other
-    /// refusals, a plain item (a Settings change), a busy course not known, a
+    /// ruled: not available and nothing to undo (ruling 10), a refusal with no
+    /// ruled words (<see cref="CouldNotGoAhead"/>), a plain item (a Settings change), a busy course not known, a
     /// step no longer the one named.
     /// </summary>
     internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged)
@@ -136,7 +145,29 @@ internal static class EditUndoWording
         if (refusal.Kind == UndoRefusalKind.CouldNotWrite && refusal.DiskIsFull)
             return Parts(backward ? UndoDiskFull : RedoDiskFull, action);
         if (string.IsNullOrEmpty(refusal.Path)) return null;
+        // E3d's review, MEDIUM 2: only a teacher's page or folder is named; a
+        // file Plantoir keeps for itself (course_config.json, .obsidian, a
+        // hidden folder) is never shown, so nothing is said and the trail line
+        // names it. Its own name is a question for Russell (PARKED).
+        if (!IsATeachersPageOrFolder(refusal.Path)) return null;
         return Parts(backward ? UndoCouldNotBeChanged : RedoCouldNotBeChanged, action, page: PageName(refusal.Path));
+    }
+
+    /// <summary>
+    /// A path a teacher would know by its name: a page (".md") or a folder
+    /// (no extension), with no part hidden by a leading dot.
+    /// </summary>
+    internal static bool IsATeachersPageOrFolder(string path)
+    {
+        string[] parts = path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return false;
+        foreach (string part in parts)
+        {
+            if (part.StartsWith('.')) return false;
+        }
+        string last = parts[parts.Length - 1];
+        if (last.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return true;
+        return !last.Contains('.');
     }
 
     /// <summary>The trail's reason for an outcome that did not move, or null when nothing is written (not available, nothing to undo).</summary>

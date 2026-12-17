@@ -51,3 +51,11 @@ MUST FIX: both dialogs call `ComeForwardIfHidden()` first; the reply no longer a
 - A Settings change's Undo that cannot write the settings file: nothing said. Log: "undo or redo refused … nothing could be written to <settings path>".
 - A page that cannot be read now, or kept content gone, with no page to name: nothing said. Log: "… could not be read just now" / "what … held before is no longer kept".
 - A full disk met while making a staged folder tree (`MakeTree`) is said as "could not be changed", not "disk is full" (the tree writer gives no error). Log: "nothing could be written to <folder>".
+
+## Review round (2026-12-17, review-949-e3d)
+
+- MEDIUM 1, fixed: `EditUndoSaid.TitleIsTheFirstSentence` (true only from `EditUndoWording.Parts`); the assistant's reply joins title and message only then, and says a heading's message alone ("Obsidian didn’t close"). Test `AssistUndoComesForwardTests.AHeadingIsNotPutBeforeItsSentence`, must-fail 13.
+- MEDIUM 2, as recommended: "could not be changed" names only a teacher's page (".md") or folder (no extension), no part hidden by a dot; any other file (course_config.json, .obsidian, .publish_state) says nothing, its trail line kept. Test `EditUndoTheWordsOfRound33Tests.AFileThatIsNotAPageIsNeverNamed`, must-fail 14. Question for Russell: what the sentence should call Course Settings' file (recommended “Course Settings”).
+- LOW 3 (stale comments) and LOW 4 (`TheGetReadySheetSaysTheFinishedText`) fixed. LOW 5 not done: a live test of the reply while the offer is up needs the app's window (UI suite). LOW 6 left for the Mac's half; LOW 7 left as the review says.
+- The PC suite's three census reds on E4 to E8: the dialog census counts E6's offer (title `UndoDeployOffer.Title`, a plain string); Add Section's dialog now lets go of the change notice on its Closed, after ShowAsync and on its window's Closed (pinned in the subscriber test); `UnitWordRenameGreysTests` checks which reason, the words stay pinned in SpecialFolderRenamerTests.
+- Set aside: a folder whose name holds a dot is not named either (nothing said, trail line "… is in use by another program").

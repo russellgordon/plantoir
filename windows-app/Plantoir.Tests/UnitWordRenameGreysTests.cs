@@ -136,7 +136,9 @@ public sealed class UnitWordRenameGreysTests : IDisposable
         Assert.NotEqual(SpecialNames.RenameFolderUnderWayMenuReason, Reason);
 
         using var folderRename = CourseActivity.BeginFolderRename(Folder, Code)!;
-        Assert.Equal(SpecialNames.RenameFolderUnderWayMenuReason, CourseActivity.LongChangeMenuReason(Folder, Code));
+        // Which reason it is, not its words: those are pinned once, in SpecialFolderRenamerTests.
+        string? during = CourseActivity.LongChangeMenuReason(Folder, Code);
+        Assert.True(string.Equals(during, SpecialNames.RenameFolderUnderWayMenuReason, StringComparison.Ordinal), "not the Rename folder's reason: " + during);
     }
 
     /// <summary>

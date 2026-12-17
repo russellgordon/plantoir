@@ -2872,6 +2872,8 @@ public sealed partial class SidebarPane : UserControl
         string? askedIn = Workspace.WorkspacePath;
         if (EffectiveXamlRoot is null) return;
         var dialog = new AddSectionDialog(course) { XamlRoot = EffectiveXamlRoot };
+        void OwnerClosed(object sender, WindowEventArgs args) => dialog.LetGo();
+        _window.Closed += OwnerClosed;
         try
         {
             await dialog.ShowAsync();
@@ -2880,6 +2882,11 @@ public sealed partial class SidebarPane : UserControl
         {
             App.LogDiagnostic($"OpenAddSectionDialog exception: {ex.Message}");
             return;
+        }
+        finally
+        {
+            dialog.LetGo();
+            _window.Closed -= OwnerClosed;
         }
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         if (dialog.AddedNumber is { } number)

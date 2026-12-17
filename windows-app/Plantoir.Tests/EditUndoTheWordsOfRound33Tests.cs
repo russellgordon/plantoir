@@ -57,6 +57,19 @@ public sealed class EditUndoTheWordsOfRound33Tests : IDisposable
                      Whole(EditUndoWording.WhatToSay(notWritten, false, Judged(false))));
     }
 
+    /// <summary>E3d's review, MEDIUM 2: a file Plantoir keeps for itself is never named; nothing is said, the trail line names it.</summary>
+    [Fact]
+    public void AFileThatIsNotAPageIsNeverNamed()
+    {
+        foreach (string path in new[] { "courses/TST1O/course_config.json", "courses/TST1O/.obsidian/workspace.json", "courses/TST1O/.publish_state/state" })
+        {
+            UndoOutcome inUse = Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, path));
+            Assert.Null(EditUndoWording.WhatToSay(inUse, true, Judged(true)));
+            Assert.Null(EditUndoWording.WhatToSay(inUse, false, Judged(false)));
+            Assert.Equal(path + " is in use by another program", EditUndoWording.Reason(inUse));
+        }
+    }
+
     [Fact]
     public void AFullDiskSaysYourPCsDiskIsFull()
     {

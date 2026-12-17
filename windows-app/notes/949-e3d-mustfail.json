@@ -82,5 +82,19 @@
     "old": "        if (choice.Said is { } said) return said.Title + \" \" + said.Message;\n",
     "new": "        if (choice.Said is { } said) return said.Message;\n",
     "test": "FullyQualifiedName~Plantoir.Tests.AssistUndoComesForwardTests.ARefusalIsAnsweredWithItsWholeSentence"
+  },
+  {
+    "name": "13 (E3d review, MEDIUM 1) a heading is put before its sentence again",
+    "file": "windows-app/Plantoir.Core/Assist/AssistEditUndoReply.cs",
+    "old": "return said.TitleIsTheFirstSentence ? said.Title + \" \" + said.Message : said.Message;",
+    "new": "return said.Title + \" \" + said.Message;",
+    "test": "FullyQualifiedName~Plantoir.Tests.AssistUndoComesForwardTests.AHeadingIsNotPutBeforeItsSentence"
+  },
+  {
+    "name": "14 (E3d review, MEDIUM 2) a file that is not a page is named again",
+    "file": "windows-app/Plantoir.Core/Undo/EditUndoWording.cs",
+    "old": "        if (!IsATeachersPageOrFolder(refusal.Path)) return null;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditUndoTheWordsOfRound33Tests.AFileThatIsNotAPageIsNeverNamed"
   }
 ]

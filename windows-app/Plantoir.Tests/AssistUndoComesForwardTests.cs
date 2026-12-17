@@ -57,4 +57,23 @@ public sealed class AssistUndoComesForwardTests
         Assert.Equal("Plantoir could not undo Publish Pages, because “Unit 1, Day 1” could not be changed. Wait a moment, then choose Edit > Undo again.",
                      AssistEditUndoReply.For(choice, true));
     }
+
+    /// <summary>E3d's review, MEDIUM 1: a heading's message is the whole sentence, so the reply is the message alone.</summary>
+    [Fact]
+    public void AHeadingIsNotPutBeforeItsSentence()
+    {
+        var said = new EditUndoSaid("Obsidian didn’t close", "Plantoir did not undo New Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.");
+        var choice = new EditMenuChoice(false, false, "C:/folder", "TST1O", 1) { Said = said };
+
+        Assert.Equal("Plantoir did not undo New Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
+                     AssistEditUndoReply.For(choice, true));
+    }
+
+    /// <summary>E3d's review, LOW 4: the Get Ready sheet says the ruled finished text.</summary>
+    [Fact]
+    public void TheGetReadySheetSaysTheFinishedText()
+    {
+        string sheet = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "StartOfYearDialog.cs"));
+        Assert.Contains("return StartOfYearWording.FinishedText(outcome.Message, backupName);", sheet);
+    }
 }

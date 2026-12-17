@@ -275,7 +275,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
             if (File.ReadAllText(file).Contains("CourseActivity.FolderRenameChanged +=", StringComparison.Ordinal))
                 subscribers.Add(Path.GetFileName(file));
         }
-        Assert.Equal(new[] { "AssistWindow.xaml.cs", "CopyAPageDialog.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "SectionDetailView.xaml.cs", "SidebarPane.Menus.cs" },
+        Assert.Equal(new[] { "AddSectionDialog.cs", "AssistWindow.xaml.cs", "CopyAPageDialog.cs", "CourseSettingsView.xaml.cs", "MainWindow.xaml.cs", "SectionDetailView.xaml.cs", "SidebarPane.Menus.cs" },
                      subscribers.ToArray());
 
         // #1067 W2: Copy a Page's first stage follows the notice (W2 review,
@@ -294,6 +294,16 @@ public sealed class FolderRenameButtonsTests : IDisposable
         string letGoBody = copy[letGo..copy.IndexOf("\n    }", letGo, StringComparison.Ordinal)];
         Assert.Contains("CourseActivity.FolderRenameChanged -= FolderRenameChanged;", letGoBody);
         Assert.Contains("_owner.Closed -= OwnerClosed;", letGoBody);
+
+        // #949 E7: Add Section follows the notice; it lets go as the dialog
+        // closes, once ShowAsync ends, and as the window that shows it closes.
+        string addSection = ViewSource("Views", "AddSectionDialog.cs");
+        Assert.Equal(1, Count(addSection, "CourseActivity.FolderRenameChanged -="));
+        Assert.Contains("Closed += (_, _) => LetGo();", addSection);
+        Assert.Contains("public void LetGo() => CourseActivity.FolderRenameChanged -= LongChangeChanged;", addSection);
+        string sidebar = ViewSource("Views", "SidebarPane.xaml.cs");
+        Assert.Contains("void OwnerClosed(object sender, WindowEventArgs args) => dialog.LetGo();", sidebar);
+        Assert.Contains("            dialog.LetGo();\n            _window.Closed -= OwnerClosed;", sidebar.Replace("\r\n", "\n"));
 
         string closed = ClosedBody(ViewSource("MainWindow.xaml.cs"));
         Assert.Contains("CourseActivity.FolderRenameChanged -= ActivityChanged;", closed);

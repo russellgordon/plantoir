@@ -7,9 +7,8 @@ namespace Plantoir.Core.Assist;
 /// that" ran Edit ▸ Undo or Redo on its working folder: the done line with the
 /// menu's item title; the nothing line when the item was greyed, or judged
 /// again its step was gone; Round 37 number 3's line after Cancel at the
-/// Obsidian question; the menu's own ruled words when a reason has them (E3);
-/// and nothing otherwise (a file in use, or one that cannot be told now, gets
-/// its words in E3d).
+/// Obsidian question; the menu's own ruled words when a reason has them (E3,
+/// E3d); and nothing otherwise.
 /// </summary>
 public static class AssistEditUndoReply
 {
@@ -21,8 +20,9 @@ public static class AssistEditUndoReply
             return backward ? AssistWording.NothingToUndoInThisWorkingFolder : AssistWording.NothingToRedoInThisWorkingFolder;
         if (choice.ChoseCancel && choice.Title is { } cancelledTitle)
             return backward ? AssistWording.EditUndoCancelled(cancelledTitle) : AssistWording.EditRedoCancelled(cancelledTitle);
-        // E3d: the whole sentence, title then message, never the message alone.
-        if (choice.Said is { } said) return said.Title + " " + said.Message;
+        // E3d: the whole sentence. A ruled sentence cut in two is title then
+        // message; a heading's message is the sentence alone (E3d's review, MEDIUM 1).
+        if (choice.Said is { } said) return said.TitleIsTheFirstSentence ? said.Title + " " + said.Message : said.Message;
         return null;
     }
 
