@@ -1362,7 +1362,7 @@ enum AssistContract {
                   + ". Every other top-level key — nearMisses, scenarios, promptHistory, "
                   + "deployAtATime, windowBinding, hideIsUnpublish, echoedRequest, linksQuestion, "
                   + "pagesNamingNoPage, toolDescriptions, scheduleAndCancel, nextClassUnits, undoFiles, "
-                  + "openInObsidian — "
+                  + "openInObsidian, redoThat — "
                   + "is hand-written "
                   + "intent and is PRESERVED by a regeneration, so "
                   + "a case may be proposed from either platform. Listing them rather than naming "

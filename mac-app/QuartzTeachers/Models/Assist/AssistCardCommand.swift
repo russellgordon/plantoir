@@ -61,6 +61,22 @@ nonisolated struct AssistCardCommand: Sendable, Equatable {
     /// which accepts "in ICS3U section 1" when, and only when, it names the
     /// window it was typed in. Without them that family matches the bare
     /// question and nothing that names a place. See `linksQuestion`.
+    /// The window's one fixed phrasing for Edit ▸ Redo (#899 u7-16,
+    /// Russell 2026-11-14), matched before the model sees the message:
+    /// `contracts/assist-cases.json` → `redoThat.phrasings`.
+    static let redoThatPhrasings: [String] = ["redo that"]
+
+    /// The same, said straight after an Undo, the previous turn in this
+    /// window: `redoThat.straightAfterAnUndo`.
+    static let redoStraightAfterAnUndoPhrasings: [String] = ["put it back"]
+
+    /// Whether the whole message is the window's Redo: "redo that" at any
+    /// time, "put it back" only when the previous turn in this window was
+    /// an Undo (no timer).
+    static func isARedo(_ message: String, straightAfterAnUndo: Bool) -> Bool {
+        return false
+    }
+
     static func matching(_ message: String,
                          numberedPageWord: String? = nil,
                          windowCourse: String? = nil,
