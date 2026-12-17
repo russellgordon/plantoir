@@ -88,6 +88,16 @@ internal static class UndoHeldByZip
         return false;
     }
 
+    /// <summary>Whether the step names a zip the list's prune releases when it leaves: a held tree's, or a replaceContents' (#949 S4a).</summary>
+    internal static bool NamesHeldZips(UndoStep step)
+    {
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.HeldBy is not null || op.Kind == UndoOp.ReplaceContents) return true;
+        }
+        return false;
+    }
+
     /// <summary>Whether any op of the step is held by a zip.</summary>
     internal static bool Holds(UndoStep step)
     {
@@ -99,7 +109,7 @@ internal static class UndoHeldByZip
     }
 
     /// <summary>One zip judged by its identity alone, never opened.</summary>
-    private static UndoHeldByAnswer IdentityAnswer(string root, string zip, UndoTrashIdentity recorded)
+    internal static UndoHeldByAnswer IdentityAnswer(string root, string zip, UndoTrashIdentity recorded)
     {
         UndoIdentityReading found = UndoFileIdentity.ReadingAt(UndoDoor.FullPath(root, zip));
         switch (found.Kind)
@@ -288,6 +298,8 @@ internal static class UndoHeldByZip
             if (!string.Equals(record.Step.WorkingFolder?.Id, identifier, StringComparison.OrdinalIgnoreCase)) continue;
             foreach (UndoOp op in record.Step.Ops)
             {
+                // #949 S4a: a course's contents replaced in place holds its two zips and leftOut's.
+                UndoReplaceContents.AddZipsNamed(op, root, named);
                 if (op.HeldBy is not { } heldBy) continue;
                 named.Add(Path.GetFullPath(UndoDoor.FullPath(root, heldBy.Zip)));
                 // #949 S3: an archive the step moves into the held place is kept where it was too.
@@ -303,6 +315,7 @@ internal static class UndoHeldByZip
     {
         foreach (UndoOp op in step.Ops)
         {
+            UndoReplaceContents.ReleaseZipsInTheHeldPlace(op, root, namedOnTheList);
             if (op.HeldBy is not { } heldBy) continue;
             var held = new List<(string Zip, UndoTrashIdentity Identity)> { (heldBy.Zip, heldBy.Identity) };
             if (heldBy.LeftOut is { } leftOut) held.Add((leftOut.Zip, leftOut.Identity));

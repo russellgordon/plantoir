@@ -428,6 +428,10 @@ internal sealed class UndoJournal
         {
             foreach (UndoOp op in onTheList.Step.Ops)
             {
+                // #949 S4a: a course's contents replaced in place names its leftOut too.
+                if (op.ContentsLeftOut is { } contentsLeftOut) namedOnTheList.Add(contentsLeftOut.Zip);
+                if (op.ContentsBefore is { } contentsBefore) namedOnTheList.Add(contentsBefore.Zip);
+                if (op.ContentsAfter is { } contentsAfter) namedOnTheList.Add(contentsAfter.Zip);
                 if (op.HeldBy is not { } heldBy) continue;
                 namedOnTheList.Add(heldBy.Zip);
                 if (heldBy.LeftOut is { } leftOut) namedOnTheList.Add(leftOut.Zip);
@@ -438,7 +442,7 @@ internal sealed class UndoJournal
             if (folded.IsOnTheList || !folded.Readable) continue;
             UndoStep step = folded.Step;
             // #949 S1: a zip in the held place goes for good with its step.
-            if (UndoHeldByZip.Holds(step) && ReachedRoot(step) is { } heldRoot) UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, heldRoot, namedOnTheList);
+            if (UndoHeldByZip.NamesHeldZips(step) && ReachedRoot(step) is { } heldRoot) UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, heldRoot, namedOnTheList);
             foreach (UndoOp op in step.Ops)
             {
                 if (op.Kind != UndoOp.StoreHeld) continue;

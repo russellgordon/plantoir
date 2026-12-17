@@ -108,6 +108,18 @@ internal sealed record UndoOp
     /// </summary>
     internal UndoHeldBy? HeldBy { get; init; }
 
+    /// <summary><c>replaceContents</c>: the contents as they were, held by the restore's safety archive.</summary>
+    internal UndoContentsSide? ContentsBefore { get; init; }
+
+    /// <summary><c>replaceContents</c>: the contents put in, held by the backup restored from.</summary>
+    internal UndoContentsSide? ContentsAfter { get; init; }
+
+    /// <summary><c>replaceContents</c>: what the safety archive leaves out that the course held, a zip in the held place.</summary>
+    internal UndoHeldLeftOut? ContentsLeftOut { get; init; }
+
+    /// <summary><c>replaceContents</c>: the add-ons made again in the contents put back.</summary>
+    internal IReadOnlyList<string>? ContentsAddOns { get; init; }
+
     /// <summary><c>external</c>: what outside every working folder it changed (<c>preference:&lt;name&gt;</c>).</summary>
     internal string? Target { get; init; }
 
@@ -144,7 +156,7 @@ internal sealed record UndoOp
     /// what is there now, on its own, never folded into another op's file
     /// (<c>opKinds.wholeOps</c>).
     /// </summary>
-    internal bool IsWhole => Readable && Kind is Move or CreateTree or RemoveTree or External or Trash;
+    internal bool IsWhole => Readable && Kind is Move or CreateTree or RemoveTree or External or Trash or ReplaceContents;
 
     /// <summary>
     /// An op that stands apart from its step (contract <c>opKinds.external</c>;
@@ -195,10 +207,13 @@ internal sealed record UndoOp
     internal const string Trash = "trash";
     internal const string StoreHeld = "storeHeld";
 
+    /// <summary>A course folder's contents replaced in place, the folder never moved (#949 S4a, the mac's u7-5a; <c>opKinds.replaceContents</c>).</summary>
+    internal const string ReplaceContents = "replaceContents";
+
     /// <summary>The kinds this version reads (U1's three, U2's six, U5a's <c>trash</c>, #899 W9a, and U5d's <c>storeHeld</c>, W9b); every other kind is one it does not know.</summary>
     internal static readonly IReadOnlySet<string> KindsThisVersionKnows = new HashSet<string>(StringComparer.Ordinal)
     {
-        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, CreateTree, RemoveTree, External, Trash, StoreHeld,
+        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, CreateTree, RemoveTree, External, Trash, StoreHeld, ReplaceContents,
     };
 
     /// <summary>
@@ -794,7 +809,15 @@ internal static class UndoFormat
         bool valuesAreJson = kind is UndoOp.EditJson or UndoOp.External;
         string? before = null, after = null;
         UndoJson? valueBefore = null, valueAfter = null;
-        if (valuesAreJson)
+        // replaceContents' before and after are its two sides (#949 S4a).
+        UndoContentsSide? contentsBefore = null, contentsAfter = null;
+        if (kind == UndoOp.ReplaceContents)
+        {
+            contentsBefore = element.TryGetProperty("before", out JsonElement beforeSide) ? ReadContentsSide(beforeSide) : null;
+            contentsAfter = element.TryGetProperty("after", out JsonElement afterSide) ? ReadContentsSide(afterSide) : null;
+            if (contentsBefore is null || contentsAfter is null) readable = false;
+        }
+        else if (valuesAreJson)
         {
             if (!OptionalJson(element, "before", out valueBefore)) readable = false;
             if (!OptionalJson(element, "after", out valueAfter)) readable = false;
@@ -867,6 +890,28 @@ internal static class UndoFormat
             heldBy = kind is UndoOp.RemoveTree or UndoOp.CreateTree ? ReadHeldBy(heldByElement) : null;
             if (heldBy is null) readable = false;
         }
+        // replaceContents' leftOut and addOns (#949 S4a): read on that kind
+        // alone, removeTree's heldBy.leftOut and heldBy.addOns in shape; on any
+        // other kind they make the op unreadable.
+        UndoHeldLeftOut? contentsLeftOut = null;
+        List<string>? contentsAddOns = null;
+        if (element.TryGetProperty("leftOut", out JsonElement contentsLeftOutElement))
+        {
+            contentsLeftOut = kind == UndoOp.ReplaceContents ? ReadLeftOut(contentsLeftOutElement) : null;
+            if (contentsLeftOut is null) readable = false;
+        }
+        if (element.TryGetProperty("addOns", out JsonElement contentsAddOnsElement))
+        {
+            contentsAddOns = kind == UndoOp.ReplaceContents ? ReadAddOns(contentsAddOnsElement) : null;
+            if (contentsAddOns is null) readable = false;
+        }
+        if (kind == UndoOp.ReplaceContents)
+        {
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (property.Name is not ("kind" or "path" or "before" or "after" or "leftOut" or "addOns" or "blobs")) readable = false;
+            }
+        }
 
         switch (kind)
         {
@@ -921,6 +966,10 @@ internal static class UndoFormat
             ResultingPath = resultingPath,
             Identity = identity,
             HeldBy = heldBy,
+            ContentsBefore = contentsBefore,
+            ContentsAfter = contentsAfter,
+            ContentsLeftOut = contentsLeftOut,
+            ContentsAddOns = contentsAddOns,
             Store = store,
             ListName = listName,
             Blobs = blobs.Distinct(StringComparer.Ordinal).ToList(),
@@ -989,6 +1038,13 @@ internal static class UndoFormat
                 if (op.KeyPath is not { Count: > 0 }) return false;
                 if (op.ValueBefore is null && op.ValueAfter is null) return false;
                 return !UndoJson.Same(op.ValueBefore, op.ValueAfter);
+            case UndoOp.ReplaceContents:
+                // A course's own folder exactly (a section's, with outside, is
+                // S5b's); blobs exactly the two listings (#949 S4a).
+                if (!UndoReplaceContents.IsACourseFolder(op.Path!)) return false;
+                if (op.ContentsBefore is not { } beforeSide || op.ContentsAfter is not { } afterSide || listedBlobs is null) return false;
+                var sides = new HashSet<string>(StringComparer.Ordinal) { beforeSide.ListingSha, afterSide.ListingSha };
+                return sides.SetEquals(listedBlobs) && listedBlobs.Count == sides.Count;
             case UndoOp.CreateTree:
             case UndoOp.RemoveTree:
                 return op.ListingSha is not null && listedBlobs is not null && listedBlobs.Contains(op.ListingSha, StringComparer.Ordinal);
@@ -1040,6 +1096,49 @@ internal static class UndoFormat
             }
         }
         return new UndoHeldBy(zip, identity, inZip, leftOut, addOns);
+    }
+
+    /// <summary>One side of a <c>replaceContents</c>: exactly <c>{zip, identity, inZip, listingSha}</c>, or null.</summary>
+    private static UndoContentsSide? ReadContentsSide(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object || HasDuplicateKeys(element)) return null;
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (property.Name is not ("zip" or "identity" or "inZip" or "listingSha")) return null;
+        }
+        if (!RequiredString(element, "zip", out string zip) || !UndoHeldByZip.IsAPlainRelativePath(zip)) return null;
+        if (!RequiredString(element, "inZip", out string inZip)) return null;
+        if (inZip.Length > 0 && !UndoHeldByZip.IsAPlainRelativePath(inZip)) return null;
+        if (!RequiredString(element, "listingSha", out string listingSha) || !IsBlobName(listingSha)) return null;
+        if (!element.TryGetProperty("identity", out JsonElement identityElement) || ReadIdentity(identityElement) is not { } identity) return null;
+        return new UndoContentsSide(zip, identity, inZip, listingSha);
+    }
+
+    /// <summary>A <c>leftOut {zip, identity}</c> in the held place, or null.</summary>
+    private static UndoHeldLeftOut? ReadLeftOut(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object || HasDuplicateKeys(element)) return null;
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (property.Name is not ("zip" or "identity")) return null;
+        }
+        if (!RequiredString(element, "zip", out string zip) || !UndoHeldByZip.IsInTheHeldPlace(zip)) return null;
+        if (!element.TryGetProperty("identity", out JsonElement identityElement) || ReadIdentity(identityElement) is not { } identity) return null;
+        return new UndoHeldLeftOut(zip, identity);
+    }
+
+    /// <summary>An <c>addOns</c> list, one plain name each, or null.</summary>
+    private static List<string>? ReadAddOns(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Array) return null;
+        var addOns = new List<string>();
+        foreach (JsonElement id in element.EnumerateArray())
+        {
+            if (id.ValueKind != JsonValueKind.String || id.GetString() is not { Length: > 0 } named
+                || !UndoHeldByZip.IsAPlainRelativePath(named) || named.Contains('/') || named.Contains('\\')) return null;
+            addOns.Add(named);
+        }
+        return addOns;
     }
 
     /// <summary>A member that must be present and a string.</summary>
