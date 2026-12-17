@@ -51,6 +51,10 @@ nonisolated protocol UndoWebsiteHost: Sendable {
     /// taken back by Undo was deployed to, when the teacher chose Delete
     /// Website. False when the host did not answer or turned it down.
     func deleteSite(destination: String, site: String) async -> Bool
+
+    /// Why the website was not deleted, for the support log, or nil when it
+    /// was (#899 u7-11b-3): the kind of error, never a token or an address.
+    func whyTheSiteWasNotDeleted(destination: String, site: String) async -> String?
 }
 
 nonisolated extension UndoWebsiteHost {
@@ -75,6 +79,14 @@ nonisolated extension UndoWebsiteHost {
 
     func deleteSite(destination: String, site: String) async -> Bool {
         return false
+    }
+
+    /// A host that only answers yes or no: "the host did not delete it".
+    func whyTheSiteWasNotDeleted(destination: String, site: String) async -> String? {
+        if await deleteSite(destination: destination, site: site) {
+            return nil
+        }
+        return "the host did not delete it"
     }
 }
 
@@ -840,18 +852,43 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
     /// awaited without holding a thread. A site already gone counts as
     /// deleted.
     func deleteSite(destination: String, site: String) async -> Bool {
-        guard let token = token(for: destination), let address = liveAddress(destination: destination, site: site),
-              let request = request("DELETE", address, token: token) else {
-            return false
+        return await whyTheSiteWasNotDeleted(destination: destination, site: site) == nil
+    }
+
+    /// `deleteSite`, saying why not (#899 u7-11b-3, the sweep of tree 35,
+    /// LOW 3): nil when deleted (a site already gone counts as deleted),
+    /// else the kind of error for the support log (`whyNotDeleted`).
+    func whyTheSiteWasNotDeleted(destination: String, site: String) async -> String? {
+        let token: String? = token(for: destination)
+        let address: String? = liveAddress(destination: destination, site: site)
+        guard let token, let address, let request = request("DELETE", address, token: token) else {
+            return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: token != nil, hasAddress: address != nil, status: nil)
         }
         guard let (_, response) = try? await UndoWebsiteHostOverHTTPS.session.data(for: request),
               let http = response as? HTTPURLResponse else {
-            return false
+            return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: nil)
         }
-        if http.statusCode == 404 {
-            return true
+        return UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: http.statusCode)
+    }
+
+    /// Why a website was not deleted, in the support log's words: "no
+    /// token", "no account" (no Cloudflare account ID), "did not answer",
+    /// or "the host answered {status}"; nil when the answer means deleted
+    /// (2xx, or 404: already gone). Never a token, a site id or an address.
+    static func whyNotDeleted(hasToken: Bool, hasAddress: Bool, status: Int?) -> String? {
+        if !hasToken {
+            return "no token"
         }
-        return http.statusCode >= 200 && http.statusCode <= 299
+        if !hasAddress {
+            return "no account"
+        }
+        guard let status else {
+            return "did not answer"
+        }
+        if status == 404 || (status >= 200 && status <= 299) {
+            return nil
+        }
+        return "the host answered \(status)"
     }
 
     /// Where the live version of `site` is read, or nil with no account.

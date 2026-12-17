@@ -1,0 +1,123 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/CourseConfiguration.swift",
+    "find": "            if !NSDictionary(dictionary: typedSince).isEqual(to: handedOver) {\n",
+    "replace": "            if NSDictionary(dictionary: typedSince).isEqual(to: [:]) {\n",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testAnEditTypedWhileSaveWaitsIsKept",
+    "what": "an edit typed while Save waits is replaced by the file"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/CourseConfiguration.swift",
+    "find": "            reportTheSave()\n",
+    "replace": "",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testAnEditTypedWhileSaveWaitsIsKept",
+    "what": "the Save is reported from the copy, not the file as saved"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/App/AppDelegate.swift",
+    "find": "        return workUnderWay || ButtonWaitsForTheList.anyPressIsWaiting\n",
+    "replace": "        return workUnderWay\n",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testAQuitWaitsForASaveInHand",
+    "what": "the quit does not decide to wait for a Save in hand"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/App/AppDelegate.swift",
+    "find": "        await ButtonWaitsForTheList.waitForEveryPress()\n",
+    "replace": "",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testAQuitWaitsForASaveInHand",
+    "what": "the quit decides to wait but does not wait for the Save"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Views/Helpers/ButtonWaitsForTheList.swift",
+    "find": "        ButtonWaitsForTheList.pressesUnderWay[key] = press\n",
+    "replace": "",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testAQuitWaitsForASaveInHand",
+    "what": "a waiting press is not counted for the quit"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            line += \" (\" + why + \")\"\n",
+    "replace": "            line += \"\"\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testNotDeletedSaysWhy",
+    "what": "\"offered, not deleted\" says no why"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+    "find": "        return \"the host answered \\(status)\"\n",
+    "replace": "        return nil\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testNotDeletedSaysWhy",
+    "what": "a refusal by the host counts as deleted"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Views/Wizard/SetSchoolYearSheet.swift",
+    "find": "            try await course.configuration.writeAsOneStepOffTheMainActor(\n                to: course.configFileURL, madeBy: UndoStepMaker.sheet(\"setSchoolYear\")\n",
+    "replace": "            try course.configuration.writeAsOneStep(\n                to: course.configFileURL, madeBy: UndoStepMaker.sheet(\"setSchoolYear\")\n",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testSetSchoolYearStaysOpenGreyedThenSetsOnceAndCloses",
+    "what": "Set School Year: the step waits for the list on the main actor"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "            try await planned.step.makeOffTheMainActor()\n",
+    "replace": "            try planned.step.make()\n",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testAddFolderStaysOpenGreyedThenMakesOnceAndCloses",
+    "what": "Add Folder: the step waits for the list on the main actor"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift",
+    "find": "                Button(\"Add\") {\n                    addNewItemAndClose()\n",
+    "replace": "                Button(\"Add\") {\n                    addNewItem()\n                    isAddingItem = false\n",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testTheSheetsUseTheWaitInSight",
+    "what": "Add Folder's Add back on the form that does not wait in sight"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/Views/Wizard/SetSchoolYearSheet.swift",
+    "find": "                .defaultButton(isEnabled: entryProblem == nil && !setWait.isWaiting)\n",
+    "replace": "                .defaultButton(isEnabled: entryProblem == nil)\n",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testTheSheetsUseTheWaitInSight",
+    "what": "Set School Year greyed while it waits still wears the accent"
+  }
+]
