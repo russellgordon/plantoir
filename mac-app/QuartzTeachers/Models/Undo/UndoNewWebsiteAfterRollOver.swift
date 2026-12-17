@@ -94,7 +94,9 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
                 continue
             }
             let lastYearsSite: String? = site(inRecordAt: root.appendingPathComponent(to), destination: destination)
-            if lastYearsSite == newSite {
+            // Without last year's kept record nothing says which website
+            // is new, so nothing is offered.
+            guard let lastYearsSite, lastYearsSite != newSite else {
                 continue
             }
             found.append(NewWebsite(destination: destination, site: newSite, recordPath: from, keptPath: to))
