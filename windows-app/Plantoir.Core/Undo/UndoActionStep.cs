@@ -91,6 +91,16 @@ internal sealed class UndoStepCouldNotFinishException(long seq, UndoRefusal? ref
 /// process that died would leave (Rename folder's record) and treat every
 /// other exception as nothing changed (#899 W8b window B, LOW 1).
 /// </summary>
+/// <summary>
+/// A step made with no working folder (<see cref="UndoActionStep.WithNoWorkingFolder"/>)
+/// had a file, a move, a folder or a front page planned into it (#899 Win-31,
+/// the mac's <c>JournaledStepError.aStepWithNoWorkingFolderNamesAPath</c>): a
+/// programming error, refused at the make before anything is written or
+/// recorded, and never a sentence a teacher sees.
+/// </summary>
+internal sealed class UndoStepWithNoWorkingFolderNamesAPathException()
+    : InvalidOperationException("a step with no working folder cannot name a path");
+
 internal sealed class UndoStepStoppedByATestException()
     : InvalidOperationException("The step was stopped by a test.");
 
@@ -167,6 +177,9 @@ internal sealed class UndoActionStep
     /// <summary>Each value outside every working folder the step sets (<see cref="SetExternal"/>), in the order planned (#899 Win-26).</summary>
     private readonly List<(string Target, UndoJson? Before, UndoJson? After)> _externals = [];
 
+    /// <summary>Made by <see cref="WithNoWorkingFolder"/>: only external ops, never a path (#899 Win-31).</summary>
+    private bool _hasNoWorkingFolderByDesign;
+
     // ---- Initializer ---------------------------------------------------------------
 
     /// <param name="workingFolder">The folder holding <c>courses\</c>, or null when the course is not inside one.</param>
@@ -205,6 +218,22 @@ internal sealed class UndoActionStep
     internal static UndoActionStep WithNoCourse(UndoStepMaker maker, string workingFolder,
                                                 UndoForThisProcess? undo = null, UndoDoor? door = null) =>
         new(maker, workingFolder, course: null, section: null, holds: null, undo: undo, door: door);
+
+    /// <summary>
+    /// A step with no course, no section and no working folder, holding only
+    /// <c>external</c> ops (#899 Win-31, the mac's <c>JournaledStep(maker:)</c>):
+    /// its draft reaches the door with no working folder, so its begin has no
+    /// <c>workingFolder</c> member and no folder identity file is read or
+    /// written. A file, a move, a folder or a front page planned into it is
+    /// refused at <see cref="Make"/> before anything is written or recorded
+    /// (<see cref="UndoStepWithNoWorkingFolderNamesAPathException"/>). A
+    /// factory beside <see cref="WithNoCourse"/>, not a constructor: the
+    /// constructor's null working folder already means "a course not inside
+    /// one", which keeps its own refusal. Its steps are the no-folder stack's
+    /// (Round 27 number 4); W5 hands them to the next folder opened.
+    /// </summary>
+    internal static UndoActionStep WithNoWorkingFolder(UndoStepMaker maker, UndoForThisProcess? undo = null, UndoDoor? door = null) =>
+        new(maker, workingFolder: null, course: null, section: null, holds: null, undo: undo, door: door) { _hasNoWorkingFolderByDesign = true };
 
     // ---- Computed properties ---------------------------------------------------------
 
