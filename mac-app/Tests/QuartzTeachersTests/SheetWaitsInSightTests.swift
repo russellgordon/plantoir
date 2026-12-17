@@ -78,7 +78,10 @@ final class SheetWaitsInSightTests: XCTestCase {
     /// the list's lock is held elsewhere, presses it again while it waits,
     /// and probes the sheet from the main actor while the step waits. Gives
     /// back what was seen, in order.
-    func pressWhileTheListIsBusy(_ change: @escaping @MainActor () async throws -> Void) async throws -> SheetSeen {
+    func pressWhileTheListIsBusy(
+        alsoProbing extra: @escaping @MainActor () -> String = { () -> String in "" },
+        _ change: @escaping @MainActor () async throws -> Void
+    ) async throws -> SheetSeen {
         let seen: SheetSeen = SheetSeen()
         let wait: ButtonWaitsForTheList = ButtonWaitsForTheList()
         let holder: UndoLock = try UndoLock.take(
@@ -108,7 +111,7 @@ final class SheetWaitsInSightTests: XCTestCase {
         Task { @MainActor in
             let button: String = wait.isWaiting ? "greyed" : "pressable"
             let sheet: String = seen.closings == 0 ? "open" : "closed"
-            seen.lines.append("probe: sheet " + sheet + ", button " + button)
+            seen.lines.append("probe: sheet " + sheet + ", button " + button + extra())
             probe.fulfill()
         }
         await fulfillment(of: [probe], timeout: 10)
@@ -134,11 +137,20 @@ final class SheetWaitsInSightTests: XCTestCase {
     func testAddSectionStaysOpenGreyedThenAddsOnceAndCloses() async throws {
         let course: Course = try course()
 
-        let seen: SheetSeen = try await pressWhileTheListIsBusy {
+        let sectionsShown: @MainActor () -> String = { () -> String in
+            var spelled: [String] = []
+            for number in course.sectionNumbers {
+                spelled.append("\(number)")
+            }
+            return ", sections " + spelled.joined(separator: " ")
+        }
+        let seen: SheetSeen = try await pressWhileTheListIsBusy(alsoProbing: sectionsShown) {
             try await SectionAdder.addSectionOffTheMainActor(2, to: course)
         }
 
-        XCTAssertEqual(seen.lines, ["probe: sheet open, button greyed", "made, closed"])
+        // While it waits the sheet still shows the sections there are: the
+        // new one is not "already" there (the look, 2026-12-17).
+        XCTAssertEqual(seen.lines, ["probe: sheet open, button greyed, sections 1 3", "made, closed"])
         XCTAssertEqual(seen.closings, 1, "closed once")
         XCTAssertEqual(seen.secondPressesRun, 0)
         XCTAssertTrue(FileManager.default.fileExists(atPath: course.sectionDirectoryURL(forSection: 2).path))

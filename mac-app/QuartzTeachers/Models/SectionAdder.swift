@@ -228,6 +228,11 @@ enum SectionAdder {
                 )
             }
         }
+        // The plan is read; until the step is made, the course's copy keeps
+        // the sections it has, so a sheet or a sidebar drawn while the step
+        // waits for the Undo list never shows the new section as there
+        // (#899 u7-11b-2). `finish` reads the file back once it is made.
+        course.configuration.values = previousValues
         return SectionPlan(
             step: step, planned: planned, previousValues: previousValues, sectionNumber: sectionNumber,
             pagesGivenKeys: ownPages.givenKeys + courseLevel.givenKeys,

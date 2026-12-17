@@ -36,12 +36,20 @@ The list's lock held as another process holds it; once the step waits, a main-ac
 
 ## Runs
 
-- Green at the head: 33 of 33 classes, 541 tests, 0 failures, 1 skipped (own class, the changed files' classes and every source reader of them).
+- After the look's fix: the 10 classes that add a section (SheetWaitsInSightTests, SectionAdderTests, UndoAddSectionStepTests, UndoActionStepsTests, RefusedForAnotherChangeTests, UnitWordRenameHoldsTests, CourseManagementContractTests, CourseRestoreGreysTests, ReferenceInterfaceTests, ExcludedItemsContractTests) green, 0 failures.
+- Green before the look: 33 of 33 classes, 541 tests, 0 failures, 1 skipped (own class, the changed files' classes and every source reader of them).
 - Tests first (978254b75), red in a real build: Add Section `["refused: RefusedForAnotherChange(...Section 2 could not be added because another change is still being made.)", "probe: sheet open, button pressable"]` is not `["probe: sheet open, button greyed", "made, closed"]`; Save `["refused: theListIsBusy", "probe: sheet open, button pressable"]`; the source row named both sheets.
 
 ## Must-fail lines
 
-`windows-app/notes/899-u7-11b2-mustfail.json`, 6 rows, each `find` once (checked by script): 1 and 2 the shared wait (second press; the button back before the change), 3 Add Section's step on the main actor, 4 Save's step on the main actor, 5 the sheet back on the sync form, 6 Save without the spinner. None run by the writer. None can wait for ever: a step on the main actor gives up after the lock's 2 s.
+`windows-app/notes/899-u7-11b2-mustfail.json`, 7 rows, each `find` once (checked by script): 1 and 2 the shared wait (second press; the button back before the change), 3 Add Section's step on the main actor, 4 Save's step on the main actor, 5 the sheet back on the sync form, 6 Save without the spinner, 7 the course's copy showing the new section while the step waits (the look's finding). None run by the writer. None can wait for ever: a step on the main actor gives up after the lock's 2 s.
+
+## The look (2026-12-17, under `SCREEN.lock`)
+
+My own Debug build (`dd-wt-899-u7-11b2`), its own `--state-dir` and working folder (the example course EXC2O) in the scratchpad. Section 3 added once to make the folder's list; then the Add Section sheet opened, the list's `.lock` held by a separate `flock` process, Return pressed, the app's window alone captured (`screencapture -l`), the lock let go.
+
+- Seen: the sheet open; Cancel greyed; Add Section greyed with a small spinner to its left; Add Section did not move. After the lock was let go the sheet closed by itself and `section4` was on disk.
+- **Found and fixed:** while it waited, the sheet read "EXC2O already has sections 1, 2, 3 and 4." and, in red, "Section 4 of EXC2O already exists.": `planTheSection` set the course's copy to the new sections before the make (always so; invisible while the window waited). The copy now keeps the sections it has until the step is made (`finish` reads the file back, as before); test 1's probe now reads the sections too, and must-fail row 7 guards it.
 
 ## For Windows (documentation 12)
 
