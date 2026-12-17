@@ -381,7 +381,10 @@ final class EditUndoCommandsModel {
                 self?.watchFirstResponder(of: window)
             }
         }
-        if let keyWindow = NSApp.keyWindow {
+        // The app's model is made as the app's own value is, before the
+        // application object exists (`NSApp` is nil then): a window that
+        // becomes key later is watched by the observer above.
+        if let application = NSApp, let keyWindow = application.keyWindow {
             watchFirstResponder(of: keyWindow)
         }
     }
