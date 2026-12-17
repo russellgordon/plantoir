@@ -1,0 +1,35 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "            if destination.type == \"local_folder\", let workingFolder, !maker.appendsNothing {\n",
+    "replace": "            if destination.type == \"local_folder\", let workingFolder {\n",
+    "classes": [
+      "UndoDeployStepTests"
+    ],
+    "mustFail": "testAnOutsideAssistantsDeployRecordsNothing",
+    "what": "an outside assistant's folder leg keeps what it replaced in the held place"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "            recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: fingerprint)\n            removeKeptPlaces(keptPlaces, exceptThoseNamedIn: [])\n            return\n",
+    "replace": "            recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: fingerprint)\n            return\n",
+    "classes": [
+      "UndoDeployStepTests"
+    ],
+    "mustFail": "testAFolderLegThatKeptAndFailedLeavesNothingKept",
+    "what": "a failed folder leg's kept folder left behind"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        if focus().sheetOrAlertIsOpen {\n            return EditUndoForTheWindow.greyed\n        }\n",
+    "replace": "",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testASheetOpenGreysTheWindowsUndo",
+    "what": "\"undo that\" moves a step while a sheet is open"
+  }
+]

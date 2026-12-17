@@ -126,6 +126,9 @@ final class UndoDeployStepTests: XCTestCase {
         fi
         code=0
         [[ -f "$leg.exit" ]] && code="$(cat "$leg.exit")"
+        if [[ "$code" != "0" && -f "$leg.keepfirst" && -n "$kept" ]]; then
+          mkdir -p "$kept" && cp -p "$folder/index.html" "$kept/index.html"
+        fi
         if [[ "$code" != "0" && -f "$leg.line" ]]; then cat "$leg.line"; echo; fi
         [[ "$code" == "0" ]] || exit "$code"
         if [[ "$dest" == "local_folder" ]]; then
@@ -360,6 +363,32 @@ final class UndoDeployStepTests: XCTestCase {
         let op: UndoOp = try XCTUnwrap(websiteOps(in: earlier).first)
         let live: UndoJSON = version("site", "3f1c", "6752c3")
         XCTAssertEqual(UndoDeployStep.undoVerdict(op, live: live, stoodIn: nil), .changedSince)
+        // Its folder leg keeps nothing in the working folder (review of
+        // D3a, MEDIUM 1): no step would ever remove what it kept.
+        try await deploy(to: [folder], maker: UndoStepMaker.outsideAssistant(UndoDeployOffer.deployActionKey))
+        XCTAssertEqual(try steps().count, 1, "the outside assistant's folder deploy is not on the list")
+        XCTAssertEqual(keptDeployFolders(), [], "an outside assistant's folder leg keeps nothing in the held place")
+    }
+
+    /// A folder leg that kept what it replaced and then failed leaves no
+    /// kept folder behind (review of D3a, LOW 2): no step names it.
+    func testAFolderLegThatKeptAndFailedLeavesNothingKept() async throws {
+        try tell("local_folder", "keepfirst", "yes")
+        try tell("local_folder", "exit", "1")
+        try await deploy(to: [folder])
+        XCTAssertEqual(try steps().count, 0, "a deploy with no leg that succeeded is no step")
+        XCTAssertEqual(keptDeployFolders(), [], "the failed leg's kept folder is removed")
+    }
+
+    /// The names of the deploys' kept folders in the held place.
+    func keptDeployFolders() -> [String] {
+        let held: URL = root.appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: held.path)) ?? []
+        var result: [String] = []
+        for name in names where name.hasPrefix(UndoDeployRecord.keptFolderPrefix) {
+            result.append(name)
+        }
+        return result
     }
 
     /// (7) A first deploy: before null, and the site record it wrote is

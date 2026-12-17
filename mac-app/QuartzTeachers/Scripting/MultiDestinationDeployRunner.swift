@@ -411,7 +411,9 @@ class MultiDestinationDeployRunner {
                 runner.milestones = MultiDestinationDeployRunner.deployOnlyMilestones(forDestinationType: destination.type)
             }
 
-            if destination.type == "local_folder", let workingFolder {
+            // Only a step on a real list ever removes what a leg kept, so an
+            // outside assistant's leg keeps nothing (review of D3a, MEDIUM 1).
+            if destination.type == "local_folder", let workingFolder, !maker.appendsNothing {
                 keptPlaces[index] = UndoDeployRecord.newKeptPlace(forWorkingFolder: workingFolder)
             }
             let arguments: [String] = DeployCommand.arguments(
@@ -485,8 +487,10 @@ class MultiDestinationDeployRunner {
     ) async {
         guard outcome.anySucceeded, let workingFolder else {
             recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: fingerprint)
+            removeKeptPlaces(keptPlaces, exceptThoseNamedIn: [])
             return
         }
+        var recordedKeptPlaces: Set<URL> = []
         let step: JournaledStep = JournaledStep(
             course: course, section: sectionNumber, maker: maker.making(UndoDeployOffer.deployActionKey)
         )
@@ -507,6 +511,7 @@ class MultiDestinationDeployRunner {
                     destinationPath: leg.destination.path, keptPlace: keptPlace, root: workingFolder, replaced: replaced
                 ) {
                     step.recordAlreadyMade(op)
+                    recordedKeptPlaces.insert(keptPlace)
                 }
                 continue
             }
@@ -550,11 +555,52 @@ class MultiDestinationDeployRunner {
                 next: "The website was deployed; Edit ▸ Undo does not list this deploy."
             )
             ActivityTrail.note(.actionMetAnError, line, course: course.code, section: sectionNumber)
-            recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: fingerprint)
+            // The stamp is written directly only when the door changed
+            // nothing; a step left in flight already holds it, and its
+            // kept folders (review of D3a, LOWs 2 and 3).
+            if MultiDestinationDeployRunner.theDoorChangedNothing(error) {
+                recordWhatWentOut(course: course, sectionNumber: sectionNumber, fingerprint: fingerprint)
+                removeKeptPlaces(keptPlaces, exceptThoseNamedIn: [])
+            } else {
+                removeKeptPlaces(keptPlaces, exceptThoseNamedIn: recordedKeptPlaces)
+            }
             return
         }
+        removeKeptPlaces(keptPlaces, exceptThoseNamedIn: recordedKeptPlaces)
         if stampPlanned {
             noteWhatWentOut(course: course, sectionNumber: sectionNumber, recorded: true)
+        }
+    }
+
+    /// True for a door's answer that left nothing written: refused, the
+    /// list not written, busy or with a step under way, or the change not
+    /// made. A step that could not finish or was left part way is on the
+    /// list and holds what it planned.
+    static func theDoorChangedNothing(_ error: Error) -> Bool {
+        guard let stepError = error as? JournaledStepError else {
+            return true
+        }
+        switch stepError {
+        case .refused, .couldNotRecordTheStep, .theListIsBusy, .anotherChangeIsUnderWay, .notMade,
+             .aStepWithNoWorkingFolderNamesAPath:
+            return true
+        case .couldNotFinish, .leftPartWay, .stoppedByATest:
+            return false
+        }
+    }
+
+    /// Removes each folder a leg kept what it replaced in that no recorded
+    /// `folderDeploy` op names (review of D3a, LOW 2): a leg that failed, a
+    /// line that did not match, a step the door refused. Nothing else would
+    /// ever remove it. Only a folder in the held place is removed.
+    func removeKeptPlaces(_ keptPlaces: [Int: URL], exceptThoseNamedIn recorded: Set<URL>) {
+        for (_, keptPlace) in keptPlaces where !recorded.contains(keptPlace) {
+            let parent: URL = keptPlace.deletingLastPathComponent()
+            guard parent.lastPathComponent == (UndoHeldByZip.heldPlace as NSString).lastPathComponent,
+                  keptPlace.lastPathComponent.hasPrefix(UndoDeployRecord.keptFolderPrefix) else {
+                continue
+            }
+            try? FileManager.default.removeItem(at: keptPlace)
         }
     }
 

@@ -764,6 +764,11 @@ final class EditUndoCommandsModel {
         if choosing {
             return EditUndoForTheWindow.movedNothing
         }
+        // Greyed while a sheet or alert is open, as the menu's item is (the
+        // ruling of 2026-11-19, number 1; sweep 33, LOW 2).
+        if focus().sheetOrAlertIsOpen {
+            return EditUndoForTheWindow.greyed
+        }
         choosing = true
         defer {
             choosing = false
