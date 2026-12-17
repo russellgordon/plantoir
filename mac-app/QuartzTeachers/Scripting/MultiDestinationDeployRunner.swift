@@ -548,10 +548,17 @@ class MultiDestinationDeployRunner {
                 ) {
                     step.recordAlreadyMade(op)
                     recordedKeptPlaces.insert(keptPlace)
+                } else {
+                    noteALegWithNoLine(leg, course: course, sectionNumber: sectionNumber)
                 }
                 continue
             }
-            UndoDeployRecord.recordTheWebsite(into: step, courseCode: course.code, section: sectionNumber, replaced: replaced)
+            let recorded: Bool = UndoDeployRecord.recordTheWebsite(
+                into: step, courseCode: course.code, section: sectionNumber, replaced: replaced
+            )
+            if !recorded {
+                noteALegWithNoLine(leg, course: course, sectionNumber: sectionNumber)
+            }
         }
         UndoDeployRecord.recordTheMadeFragments(
             into: step, courseDirectory: course.directoryURL, section: sectionNumber,
