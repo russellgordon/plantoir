@@ -222,4 +222,18 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.True(CourseIsBackExactly());
         Assert.False(_scheduler.Tasks.ContainsKey(one));
     }
+
+    /// <summary>8. A deploy that cannot be read refuses before the zip: nothing zipped, nothing removed.</summary>
+    [Fact]
+    public void ADeployThatCannotBeReadRefusesBeforeTheZip()
+    {
+        string bare = _scheduler.AddNew(Folder, "ICS3U", 2, DateTimeOffset.Now.AddDays(3));
+
+        var refused = Assert.Throws<ScheduledDeployRemoval.StillScheduledException>(() => Remove(List()));
+
+        Assert.Equal(ScheduledDeployRemoval.CouldNotTurnItOff("ICS3U", [2]), refused.Message);
+        Assert.True(CourseIsBackExactly());
+        Assert.True(_scheduler.Tasks.ContainsKey(bare));
+        Assert.False(Directory.Exists(Path.Combine(Courses, "_backups", "ICS3U")), "a zip was made before the deploy was read");
+    }
 }

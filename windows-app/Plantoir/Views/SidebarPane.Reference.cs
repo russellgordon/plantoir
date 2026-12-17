@@ -104,8 +104,8 @@ public sealed partial class SidebarPane
     /// <summary>
     /// <c>interface.whatIsOffered</c> and nothing else: Obsidian (with the calm
     /// note first), Set School Year…, Back Up Now, the folder items, and Remove
-    /// Course… last (#491 item 6; removing the whole course stays — it unlocks
-    /// the pages first, <c>CourseArchiver.ArchiveAndRemoveCourse</c>). No
+    /// Course… last (#491 item 6; removing the whole course stays — its step lifts
+    /// the locks once the folder is out, <c>CourseArchiver.ArchiveAndRemoveCourse</c>). No
     /// Rename, Add Section, Keep a Copy or Revise — not greyed, not drawn.
     /// </summary>
     private MenuFlyout ReferenceCourseMenu(Course course)

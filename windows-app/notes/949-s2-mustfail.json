@@ -1,0 +1,86 @@
+[
+  {
+    "name": "1 the deploys not in the step",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "            foreach ((string target, UndoJson value, _) in deploys) step.SetExternal(target, value, null);\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.RemoveCourseIsOneStepHeldByItsArchive"
+  },
+  {
+    "name": "2 the archive deleted after the removal",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "        DiscardBuilds(coursesDirectory, course.Code);\n        return archivePath;\n    }\n\n    private static string WorkingFolderOf",
+    "new": "        DiscardBuilds(coursesDirectory, course.Code);\n        File.Delete(archivePath);\n        return archivePath;\n    }\n\n    private static string WorkingFolderOf",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.UndoBringsTheCourseBackExactlyAndRedoRemovesItAgain"
+  },
+  {
+    "name": "3 the folder deleted before the zip",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "            archivePath = ArchiveCourseWithoutRemoving(course, coursesDirectory);\n",
+    "new": "            CourseRestorer.DeleteTree(course.DirectoryPath);\n            archivePath = ArchiveCourseWithoutRemoving(course, coursesDirectory);\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.RemoveCourseIsOneStepHeldByItsArchive"
+  },
+  {
+    "name": "4 heldBy dropped: the take-out written as a plain removeTree with its listing only",
+    "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+    "old": "                    [\"heldBy\"] = heldBy.DeepClone(),\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.RemoveCourseIsOneStepHeldByItsArchive"
+  },
+  {
+    "name": "5 the held zip not unzipped on Undo",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "            heldBy[\"leftOut\"] = new JsonObject",
+    "new": "            if (leftOutZip is null) heldBy[\"leftOut\"] = new JsonObject",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.UndoBringsTheCourseBackExactlyAndRedoRemovesItAgain"
+  },
+  {
+    "name": "6 what the archive leaves out never held",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "            if (ExcludedFromArchives.Contains(name) || addOns.Contains(Path.GetFullPath(sub)))\n",
+    "new": "            if (false)\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.UndoBringsTheCourseBackExactlyAndRedoRemovesItAgain"
+  },
+  {
+    "name": "7 a refused removal keeps its held zip",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "        catch when (!keepTheHeldZip && leftOutZip is not null)",
+    "new": "        catch when (false)",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.ADeployTheSchedulerWillNotLetGoRefusesTheWholeStep"
+  },
+  {
+    "name": "8 the deploys turned off before the zip (the old order)",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "        string archivePath;\n        string? leftOutZip;\n",
+    "new": "        Plantoir.Core.Assist.ScheduledDeployRemoval.TurnOffFirst(workingFolder, course.Code, section: null, \"the course was removed\");\n        string archivePath;\n        string? leftOutZip;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.ADeployTheSchedulerWillNotLetGoRefusesTheWholeStep"
+  },
+  {
+    "name": "9 a deploy that cannot be read is skipped, not refused",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "            if (reading.CannotTell || reading.Value is null)\n            {\n                if (!unreadable.Contains(task.Section)) unreadable.Add(task.Section);\n                continue;\n            }\n",
+    "new": "            if (reading.CannotTell || reading.Value is null) continue;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.ADeployThatCannotBeReadRefusesBeforeTheZip"
+  },
+  {
+    "name": "10 a leftOut zip made when nothing is left out",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "        if (leftOut.Count == 0) return null;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.ACourseWithNothingLeftOutHoldsOnlyItsArchive"
+  },
+  {
+    "name": "11 the scheduler's refusal not given as the contract's sentence",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "                when (refused.Refusal.Kind == UndoRefusalKind.CouldNotWrite && refused.Refusal.Path is { } target && step.PlansExternal(target))",
+    "new": "                when (false)",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.ADeployTheSchedulerWillNotLetGoRefusesTheWholeStep"
+  },
+  {
+    "name": "12 the held zip named by its path only, no identity",
+    "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+    "old": "        if (leftOutZip is not null)\n            heldBy[\"leftOut\"] = new JsonObject { [\"zip\"] = RelativeTo(workingFolder, leftOutZip), [\"identity\"] = IdentityOf(leftOutZip) };",
+    "new": "        if (leftOutZip is not null)\n            heldBy[\"leftOut\"] = new JsonObject { [\"zip\"] = RelativeTo(workingFolder, leftOutZip) };",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.RemoveCourseIsOneStepHeldByItsArchive"
+  }
+]
