@@ -635,7 +635,9 @@ final class EditUndoCommandsModel {
     /// the step's course and section, the item's own title and the reason,
     /// never page text.
     static func noteTheRefusal(_ judged: UndoMenuJudgedAnswer, reason: String, clearedTheList: Bool) {
-        let line: String = EditUndoWording.refusedLine(title: judged.title, reason: reason, clearedTheList: clearedTheList)
+        let line: String = EditUndoWording.refusedLine(
+            title: judged.title, settingKey: judged.settingKey, reason: reason, clearedTheList: clearedTheList
+        )
         guard let course = judged.course else {
             ActivityTrail.note(ActivityTrail.Event.undoOrRedoRefused, line)
             return
@@ -975,8 +977,13 @@ nonisolated enum EditUndoWording {
     /// The `undo or redo refused` line, after the place: "Undo Publish
     /// Pages from the Edit menu was refused: A.md changed since. The list is
     /// kept."
-    static func refusedLine(title: String, reason: String, clearedTheList: Bool) -> String {
-        let start: String = title + " from the Edit menu was refused: " + reason
+    static func refusedLine(title: String, settingKey: String? = nil, reason: String, clearedTheList: Bool) -> String {
+        var start: String = title + " from the Edit menu was refused: " + reason
+        // A Settings change's item is plain "Undo": the line names the
+        // setting, as the line of a move does (the review of M3, LOW).
+        if let settingKey {
+            start = title + " of the setting " + settingKey + " from the Edit menu was refused: " + reason
+        }
         if clearedTheList {
             return start + "; the list was cleared."
         }

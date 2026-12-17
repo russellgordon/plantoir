@@ -331,6 +331,37 @@ final class UndoSettingsOnTheFrontFolderTests: XCTestCase {
         XCTAssertTrue(lines.last?.hasSuffix("Redo of the setting asksBeforeStoppingADeploy from the Edit menu") ?? false, trail)
     }
 
+    /// The review of M3, LOW (carried by M5): the trail line of a refused
+    /// Undo or Redo of a Settings change names the setting's key, as the
+    /// line of a move does. MUST FAIL with the refused line naming only the
+    /// item's plain title.
+    func testTheTrailLineOfARefusedSettingNamesItsKey() throws {
+        let scratch: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("settings-front-folder-refused-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        trailFolder = scratch
+        previousStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: scratch)
+
+        let a: URL = try workingFolder("A")
+        let windowOfA: NSWindow = aWindow()
+        let windows: UndoMenuWindows = UndoMenuWindows(ordered: [windowOfA], folderWindows: [folderWindow(windowOfA, on: a)])
+        let settings: AppSettings = settings({ windows })
+        settings.asksBeforeStoppingADeploy = false
+
+        let step: UndoStep = try XCTUnwrap(try steps(of: a).first)
+        let undone: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer.titled(.backward, of: step, isEnabled: true, resolveRoot: reach([a]))
+        EditUndoCommandsModel.noteTheRefusal(undone, reason: EditUndoWording.reasonNotTheNamedStep, clearedTheList: false)
+
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: false)
+        var lines: [String] = []
+        for line in trail.components(separatedBy: "\n") where line.contains("was refused") {
+            lines.append(line)
+        }
+        XCTAssertEqual(lines.count, 1, trail)
+        XCTAssertTrue(lines.first?.contains("Undo of the setting asksBeforeStoppingADeploy from the Edit menu was refused: ") ?? false, trail)
+    }
+
     /// The review of M7, LOW 1 (carried by M3): a temporary list taken away
     /// once its change is made leaves nothing kept for it in this process.
     /// MUST FAIL with `removeIfItsOwn` not forgetting the list.
