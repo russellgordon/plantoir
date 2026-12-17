@@ -78,8 +78,15 @@ public static class BackupDeleter
     /// one sweep after the delete runs there.
     /// </param>
     /// <param name="workingFolder">The working folder the delete was asked in: the step's root.</param>
-    public static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string coursesDirectory, string workingFolder) =>
-        Delete(asked, held, coursesDirectory, workingFolder, UndoForThisProcess.Current.Door(), UndoRecycleBinForThisProcess.Current);
+    /// <param name="onlineOnlyAnswered">
+    /// True after the teacher chose Delete in the question several backups kept
+    /// online only by OneDrive ask (<see cref="Outcome.AsksBeforeDeletingSeveral"/>):
+    /// those go for good, the rest as one step.
+    /// </param>
+    public static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string coursesDirectory, string workingFolder,
+                                 bool onlineOnlyAnswered = false) =>
+        Delete(asked, held, coursesDirectory, workingFolder, UndoForThisProcess.Current.Door(), UndoRecycleBinForThisProcess.Current,
+               onlineOnlyAnswered: onlineOnlyAnswered);
 
     /// <summary>
     /// The delete through a given door and Recycle Bin (a test's own; never the
@@ -254,7 +261,7 @@ public static class BackupDeleter
     /// Deletes ONE backup for good, with no Undo step: only after the teacher
     /// chose Delete in the question a drive with no Recycle Bin asks (the
     /// mac's <c>deleteBackupForGood</c>). It checks nothing again: the backup
-    /// passed <see cref="Delete(IEnumerable{BackupItem}, IReadOnlySet{string}, string, string)"/>'s
+    /// passed <see cref="Delete(IEnumerable{BackupItem}, IReadOnlySet{string}, string, string, bool)"/>'s
     /// checks before the question was asked.
     /// </summary>
     public static Outcome DeleteForGood(BackupItem item, string? coursesDirectory, Action<BackupItem>? deleteOne = null)
