@@ -906,8 +906,26 @@ struct CourseSettingsView: View {
             }
             // ONE step on the list, whatever it changes: one `editJSON` per
             // setting it changes (#899 U4a). Revert writes nothing.
+            // What the Save reports is read while the copy is the file as
+            // saved (#899 u7-11b-3): an edit typed while it waited is kept
+            // in the form, unsaved, and never called saved.
+            var hiddenAfter: [String] = []
+            var printingAfter: SettingsSaveNotice.PrintingSnapshot? = nil
+            var scheduledDeploysAtSave: [SettingsSaveNotice.ScheduledDeployAtSave] = []
             let result: CourseConfiguration.WriteResult = try await course.configuration.writeAsOneStepOffTheMainActor(
-                to: course.configFileURL, madeBy: UndoStepMaker.sheet("saveCourseSettings")
+                to: course.configFileURL, madeBy: UndoStepMaker.sheet("saveCourseSettings"),
+                whileTheFileIsShown: {
+                    hiddenAfter = course.configuration.hiddenItems
+                    printingAfter = SettingsSaveNotice.PrintingSnapshot(course.configuration)
+                    scheduledDeploysAtSave = SettingsSaveNotice.scheduledDeploysAtSave(
+                        before: onDisk,
+                        saved: course,
+                        scheduled: SettingsSaveNotice.scheduledDeploysStillToCome(
+                            courseCode: course.code, workingFolder: URL(fileURLWithPath: workingFolderPath)
+                        ),
+                        cloudflareAccountID: AppSettings.shared.cloudflareAccountID
+                    )
+                }
             )
             let notice: SettingsSaveNotice? = SettingsSaveNotice.afterSave(
                 folderPath: workingFolderPath,
@@ -915,14 +933,7 @@ struct CourseSettingsView: View {
                 previewLeases: PreviewLeases.active,
                 publishes: CourseActivity.activePublishes,
                 replacedChangesFromElsewhere: result.replacedChangesFromElsewhere,
-                scheduledDeploys: SettingsSaveNotice.scheduledDeploysAtSave(
-                    before: onDisk,
-                    saved: course,
-                    scheduled: SettingsSaveNotice.scheduledDeploysStillToCome(
-                        courseCode: course.code, workingFolder: URL(fileURLWithPath: workingFolderPath)
-                    ),
-                    cloudflareAccountID: AppSettings.shared.cloudflareAccountID
-                )
+                scheduledDeploys: scheduledDeploysAtSave
             )
             saveNotice = notice
             var printingBefore: SettingsSaveNotice.PrintingSnapshot? = nil
@@ -932,11 +943,11 @@ struct CourseSettingsView: View {
             ActivityTrail.note(.settingsSaved, SettingsSaveNotice.trailLine(
                 courseCode: course.code,
                 hiddenBefore: hiddenBefore,
-                hiddenAfter: course.configuration.hiddenItems,
+                hiddenAfter: hiddenAfter,
                 result: result,
                 notice: notice,
                 printingBefore: printingBefore,
-                printingAfter: SettingsSaveNotice.PrintingSnapshot(course.configuration)
+                printingAfter: printingAfter
             ))
             didJustSave = true
             Task {
