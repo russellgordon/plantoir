@@ -168,7 +168,6 @@ public class ContractTests
         Assert.Equal(wording["linkedClassesWereLeftAloneForAMeeting"]!.ToString(),
                      AssistWording.LinkedClassesWereLeftAloneForAMeeting(new[] { "Week 4", "Week 5" }));
         Assert.Equal(wording["madeRoomForAMeeting"]!.ToString(), AssistWording.MadeRoomForAMeeting(1, "Week 5"));
-        Pair("makingRoomCannotBeUndone", AssistWording.MakingRoomCannotBeUndone, AssistWording.MakingRoomCannotBeUndoneForAMeeting);
         Pair("mayIAskForYourDates", AssistWording.MayIAskForYourDates, AssistWording.MayIAskForYourDatesForAMeeting);
         Pair("movedToLaterDays", AssistWording.MovedToLaterDays(3), AssistWording.MovedToLaterDaysForAMeeting(3));
         Pair("movesAndBecomesADraft", AssistWording.MovesAndBecomesADraft("{page}", "2026-12-15"),

@@ -581,8 +581,6 @@ enum AssistContract {
             ),
             "movedToLaterDays": AssistWording.movedToLaterDays(count: 3),
             "movedToLaterDaysForAMeeting": AssistWording.movedToLaterDays(count: 3, noun: .meeting),
-            "makingRoomCannotBeUndone": AssistWording.makingRoomCannotBeUndone(),
-            "makingRoomCannotBeUndoneForAMeeting": AssistWording.makingRoomCannotBeUndone(noun: .meeting),
             // Make-room's reply ends with this after `otherClassesMoved`
             // (#185), so the caveat has no inline copy anywhere.
             "lookTheSectionOverBeforePublishing": AssistWording.lookTheSectionOverBeforePublishing,
@@ -820,10 +818,6 @@ enum AssistContract {
             ),
             "courseIsBeingCopiedFromTheMenu": AssistWording.courseIsBeingCopiedFromTheMenu(course: course),
             "restoreFromBackupPutsItBack": AssistWording.restoreFromBackupPutsItBack,
-            "makingRoomCannotBeUndoneFromTheMenu": AssistWording.makingRoomCannotBeUndoneFromTheMenu(),
-            "makingRoomCannotBeUndoneFromTheMenuForAMeeting": AssistWording.makingRoomCannotBeUndoneFromTheMenu(
-                noun: .meeting
-            ),
             "datesToMakeRoom": AssistWording.datesToMakeRoom(),
             "datesToMakeRoomForAMeeting": AssistWording.datesToMakeRoom(noun: .meeting),
             "menuPublishPagesTitle": AssistWording.menuPublishPagesTitle(course: course, section: section),

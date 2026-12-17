@@ -98,6 +98,7 @@ public sealed class TheWordsDroppedOn1217Tests
             else continue;
             rows++;
         }
-        Assert.Equal(4, rows);
+        // Make Room's four went with the mac's half of Round 34 number 2 (#899 Mac A).
+        Assert.Equal(0, rows);
     }
 }

@@ -459,7 +459,7 @@ public sealed class DuplicateClassTests : IDisposable
         Assert.Contains(ClassChangeWording.TheCopyStartsHidden, described);
         // Duplicating the course's last class moves nothing, so the undo is
         // offered and the card must NOT warn (#346, duplication.undoRule).
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, described);
+        Assert.DoesNotContain("will not take this back afterwards", described);
     }
 
     [Fact]
@@ -470,8 +470,8 @@ public sealed class DuplicateClassTests : IDisposable
         var plan = Open().PlanDuplicateClass("ICS3U", 1, "Unit 1, Day 1");
         Assert.True(plan.MovesOtherClasses);
         // Round 34 number 2 (#949 E3d): the sentence that it cannot be taken back is dropped, for a class and a meeting.
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, plan.Describe());
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneForAMeeting, plan.Describe(ClassNoun.Meeting));
+        Assert.DoesNotContain("will not take this back afterwards", plan.Describe());
+        Assert.DoesNotContain("will not take this back afterwards", plan.Describe(ClassNoun.Meeting));
     }
 
     [Fact]

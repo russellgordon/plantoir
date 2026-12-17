@@ -79,8 +79,6 @@ public static partial class AssistWording
     public static string MadeRoomForAMeeting(int added, string position) =>
         $"Made room for {added} {S(added, "meeting", "meetings")} at {position}.";
 
-    public const string MakingRoomCannotBeUndoneForAMeeting =
-        "Because other meetings move, “Undo that” will not take this back afterwards — the copy made before any of it is in Plantoir's Backups list.";
 
     public const string MayIAskForYourDatesForAMeeting = "May I ask you for your meeting dates?";
 

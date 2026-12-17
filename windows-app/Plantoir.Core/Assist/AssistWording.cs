@@ -512,14 +512,6 @@ public static partial class AssistWording
 
     // ---- Making room (#346, the mac's #185) -------------------------------
 
-    /// <summary>
-    /// Said on the PLAN card when other classes will move — make-room's, and
-    /// the duplicate's since #185 — so a teacher can still say no. Future
-    /// tense: <see cref="ClassChangeWording.OtherClassesMoved"/> is the reply's
-    /// past-tense twin and would be false before anything has moved.
-    /// </summary>
-    public const string MakingRoomCannotBeUndone =
-        "Because other classes move, “Undo that” will not take this back afterwards — the copy made before any of it is in Plantoir's Backups list.";
 
     /// <summary>The make-room reply's last line. Windows said "…before you deploy it." until #346; it says the mac's now.</summary>
     public const string LookTheSectionOverBeforePublishing = "Look the section over in Plantoir before you deploy.";

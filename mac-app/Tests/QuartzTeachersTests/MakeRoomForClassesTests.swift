@@ -140,7 +140,7 @@ final class MakeRoomForClassesTests: XCTestCase {
 
     /// The plan changes nothing and warns about the same thing.
     @MainActor
-    func testThePlanWritesNothingAndWarnsFirst() async throws {
+    func testThePlanWritesNothingAndDoesNotSayUndoWillNotHelp() async throws {
         let made = try AssistFixture.makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }
         try seedAUnit(in: made.course)
@@ -151,9 +151,9 @@ final class MakeRoomForClassesTests: XCTestCase {
             ["course": "ICS3U", "section": 1, "unit": 1, "atDay": 2]
         )
         XCTAssertEqual(try pageNames(in: made.course), before, "A plan must write nothing.")
-        XCTAssertTrue(
-            said.contains(AssistWording.makingRoomCannotBeUndone()),
-            "The warning belongs in the PLAN, where a teacher can still say no: \(said)"
+        XCTAssertFalse(
+            said.contains("will not take this back"),
+            "Edit > Undo takes Make Room back, so the plan does not say it cannot (Round 34 number 2): \(said)"
         )
     }
 

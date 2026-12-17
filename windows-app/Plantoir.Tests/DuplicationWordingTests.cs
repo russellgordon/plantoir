@@ -49,9 +49,7 @@ public class DuplicationWordingTests
         Assert.Equal(Key("unitAlreadyPublished"), AssistWording.UnitAlreadyPublished("Unit", 4));
         Assert.Equal(Key("unitAlreadyHidden"), AssistWording.UnitAlreadyHidden("Unit", 4));
         Assert.Equal(Key("lookTheSectionOverBeforePublishing"), AssistWording.LookTheSectionOverBeforePublishing);
-        Assert.Equal(Key("makingRoomCannotBeUndone"), AssistWording.MakingRoomCannotBeUndone);
-        // The plan's key is the one class-planning.json -> duplication.undoRule.planWarns names.
-        Assert.Equal("wording.makingRoomCannotBeUndone",
-            ContractLoader.LoadJson("class-planning.json")["duplication"]!["undoRule"]!["planWarns"]!.ToString());
+        // Round 34 number 2: the plan's warning went, and so did undoRule.planWarns.
+        Assert.Null(ContractLoader.LoadJson("class-planning.json")["duplication"]!["undoRule"]!["planWarns"]);
     }
 }

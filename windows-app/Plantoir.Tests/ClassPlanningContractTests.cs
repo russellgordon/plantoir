@@ -295,7 +295,7 @@ public class ClassPlanningContractTests
                 bool undoOffered = c["expectUndoOffered"]!.GetValue<bool>();
                 // undoRule.planWarns (#185 / #346): on the card exactly when the undo is withheld.
                 // Round 34 number 2 (#949 E3d): the warning is dropped, whatever the contract's planWarns says, until the mac's half.
-                Assert.False(plan.Describe().Contains(AssistWording.MakingRoomCannotBeUndone),
+                Assert.False(plan.Describe().Contains("will not take this back afterwards"),
                     $"“{name}”: the plan still says Make Room cannot be taken back.");
                 Assert.True(undoOffered != plan.MovesOtherClasses,
                     $"“{name}”: the contract says undo is " + (undoOffered ? "offered" : "withheld")

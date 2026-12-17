@@ -98,5 +98,16 @@
     ],
     "mustFail": "testAGreyedRedoMovesNothing",
     "breaks": "\"redo that\" with nothing to redo ends in silence"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "        lines.append(\"The new pages start hidden, so nothing changes on the site until you publish them.\")\n",
+    "replace": "        lines.append(\"The new pages start hidden, so nothing changes on the site until you publish them.\")\n        lines.append(\"Because other classes move, “Undo that” will not take this back afterwards.\")\n",
+    "classes": [
+      "MakeRoomForClassesTests"
+    ],
+    "mustFail": "testThePlanWritesNothingAndDoesNotSayUndoWillNotHelp",
+    "breaks": "Make Room's plan says again that Undo will not take it back"
   }
 ]

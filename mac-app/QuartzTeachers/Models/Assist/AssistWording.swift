@@ -980,12 +980,8 @@ nonisolated enum AssistWording {
     /// take this back, and the backup is what can.
     ///
     /// The REPLY form, said after both changes that shuffle other classes —
-    /// the duplicate and make-room. Its PLAN form is
-    /// `makingRoomCannotBeUndone(noun:)`. There are two on purpose: the plan
-    /// speaks before anything has moved ("move"), the reply after ("moved"),
-    /// and a single tense-neutral sentence would have changed two sentences
-    /// teachers already read (#185; documentation/10-local-ai-assistant.md →
-    /// "The PLAN says it too").
+    /// the duplicate and make-room. Its plan form went with Round 34
+    /// number 2 (2026-12-17): the plan no longer says it.
     ///
     /// A partial undo — the copy deleted, every later class left renamed and
     /// re-dated — is worse than no undo at all, so the way back is named
@@ -1087,15 +1083,6 @@ nonisolated enum AssistWording {
     /// The heading over a plan's list of pages that move to later dates.
     static func movedToLaterDays(count: Int, noun: ClassNoun = .class) -> String {
         return "Moved to later \(noun.singular) days — \(count):"
-    }
-
-    /// The PLAN form of the undo caveat, said on every plan that moves other
-    /// classes — make-room AND a duplicate that makes room (#185), gated on
-    /// the same `ClassInsertionPlan.movesAnythingElse` that withholds the undo.
-    /// Its reply form, after the fact, is `otherClassesMoved`.
-    static func makingRoomCannotBeUndone(noun: ClassNoun = .class) -> String {
-        return "Because other \(noun.plural) move, “Undo that” will not take this back afterwards — "
-             + "the copy made before any of it is in Plantoir's Backups list."
     }
 
     /// The one line a teacher reads when the room has been made.
@@ -2475,12 +2462,6 @@ nonisolated enum AssistWording {
         "A copy of the course from just before this change is in its Backups — Course ▸ Restore "
         + "from Backup… puts it back."
 
-    /// Make Room for Classes…'s plan, when other classes move.
-    static func makingRoomCannotBeUndoneFromTheMenu(noun: ClassNoun = .class) -> String {
-        return "Because other \(noun.plural) move, Section ▸ Undo Last Change will not take this back "
-             + "afterwards — the copy made just before it is in Plantoir's Backups list."
-    }
-
     /// Why Make Room for Classes… opens the class dates first.
     static func datesToMakeRoom(noun: ClassNoun = .class) -> String {
         return "Making room for a \(noun.singular) moves later \(noun.plural) onto the days this "
@@ -2852,8 +2833,7 @@ nonisolated enum AssistWording {
     /// the teacher is told how to take it back — and, since Undo changes the
     /// preview only, that it goes online at the next deploy.
     static func laterClassesKeptNote(noun: ClassNoun = .class) -> String {
-        return "A \(noun.singular) left ticked is not asked about again unless its date changes. "
-             + "Section ▸ Undo Last Change publishes again any you untick; the next deploy sends them out."
+        return "A \(noun.singular) left ticked is not asked about again unless its date changes."
     }
 
     /// One row's day: "Wednesday, 2026-10-14".

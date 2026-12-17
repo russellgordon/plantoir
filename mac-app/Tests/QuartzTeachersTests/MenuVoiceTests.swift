@@ -34,7 +34,6 @@ final class MenuVoiceTests: XCTestCase {
         ("noPagesCalled", "noPagesCalledFromTheMenu"),
         ("courseIsBeingCopied", "courseIsBeingCopiedFromTheMenu"),
         ("restoreSectionPutsItBack", "restoreFromBackupPutsItBack"),
-        ("makingRoomCannotBeUndone", "makingRoomCannotBeUndoneFromTheMenu"),
         ("whatPublishingMeans", "publishingAndDeployingExplained"),
         ("pagesAChangeCouldNotFinish", "pagesAChangeCouldNotFinishFromTheMenu"),
         ("pagesAChangeCouldNotFinishNamingSeveral", "pagesAChangeCouldNotFinishFromTheMenuNamingSeveral"),
@@ -148,10 +147,10 @@ final class MenuVoiceTests: XCTestCase {
             course: "ICS3U", section: 1, unit: 1, atDay: 2, howMany: 1, planning: true
         ))
         XCTAssertTrue(plan.isPlan, plan.summary)
-        XCTAssertTrue(plan.forTheCard.contains(AssistWording.makingRoomCannotBeUndoneFromTheMenu()), plan.forTheCard)
+        XCTAssertFalse(plan.forTheCard.contains("will not take this back"), plan.forTheCard)
         XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(plan.forTheCard), plan.forTheCard)
         // The model's copy is the conversation's, byte for byte.
-        XCTAssertTrue(plan.detail.contains(AssistWording.makingRoomCannotBeUndone()), plan.detail)
+        XCTAssertFalse(plan.detail.contains("will not take this back"), plan.detail)
     }
 
     /// The declined-page sentence, both ways.

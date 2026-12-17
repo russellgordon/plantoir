@@ -190,7 +190,7 @@ final class AssistToolRunner {
 
     /// How many times this runner has written the teacher's files WITHOUT
     /// adding an undo entry (#531): Make Room for Classes (which records none
-    /// on purpose — `makingRoomCannotBeUndone`), an undo that put some files
+    /// on purpose), an undo that put some files
     /// back but kept its entry because others were in the way, and a publish
     /// or hide that wrote pages and then stopped part way (#412, whose entry
     /// is abandoned on the throw). The Section menu reads it beside the undo
@@ -4670,19 +4670,6 @@ final class AssistToolRunner {
                 renaming: request.plan.renames.count,
                 noun: request.located.course.configuration.classNoun
             ))
-            // And that the undo will not help (#185). The plan is where a
-            // teacher can still say no, and a duplicate that moves other
-            // classes IS a make-room, so it says what make-room's plan has
-            // always said — gated on the same `movesAnythingElse` that
-            // withholds the undo in `duplicateClass`, so the card warns
-            // exactly when the undo will be refused. The PLAN form, never
-            // `otherClassesMoved`: nothing has moved yet.
-            lines.append("")
-            lines.append(AssistWording.makingRoomCannotBeUndone())
-            cardLines.append("")
-            cardLines.append(AssistWording.makingRoomCannotBeUndone(
-                noun: request.located.course.configuration.classNoun
-            ))
         }
         return AssistToolOutcome.planned(
             "Worked out what duplicating “\(request.sourceTitle)” would do.",
@@ -6291,14 +6278,6 @@ final class AssistToolRunner {
         var lines: [String] = [plan.describe(noun: noun)]
         lines.append("")
         lines.append("The new pages start hidden, so nothing changes on the site until you publish them.")
-        if plan.movesAnythingElse {
-            lines.append("")
-            if fromTheMenu {
-                lines.append(AssistWording.makingRoomCannotBeUndoneFromTheMenu(noun: noun))
-            } else {
-                lines.append(AssistWording.makingRoomCannotBeUndone(noun: noun))
-            }
-        }
         return lines.joined(separator: "\n")
     }
 
