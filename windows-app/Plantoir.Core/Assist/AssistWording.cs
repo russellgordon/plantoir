@@ -542,11 +542,24 @@ public static partial class AssistWording
     public const string NothingToUndo =
         "There is nothing on my undo list — I have not changed any pages in this conversation yet. Anything older is in Plantoir's Backups list.";
 
-    // #949 E5 stub
-    public static string EditUndoDone(string title) => "";
-    public static string EditRedoDone(string title) => "";
-    public const string NothingToUndoInThisWorkingFolder = "";
-    public const string NothingToRedoInThisWorkingFolder = "";
+    // #949 E5: the assistant window's replies to "undo that" and "redo that",
+    // which are Edit > Undo and Redo on its working folder (Round 34 number 1,
+    // Round 37 number 2). In no contract yet: the mac has not added them
+    // (NamedGapLedger, Reason949E5).
+
+    /// <summary>After "undo that" moved a step; <paramref name="title"/> is the menu's own item title ("Undo Add Section").</summary>
+    public static string EditUndoDone(string title) =>
+        $"Done: {title}. To put it back, say “redo that” or choose Edit > Redo.";
+
+    /// <summary>After "redo that" moved a step; <paramref name="title"/> is the menu's own item title ("Redo Add Section").</summary>
+    public static string EditRedoDone(string title) =>
+        $"Done: {title}. To take it back again, say “undo that” or choose Edit > Undo.";
+
+    public const string NothingToUndoInThisWorkingFolder =
+        "There is nothing to undo in this working folder right now. Anything older is in Plantoir's Backups list.";
+
+    public const string NothingToRedoInThisWorkingFolder =
+        "There is nothing to redo in this working folder right now.";
 
     public const string ACreatedPageCanBeTakenBack =
         "“Undo that” takes the page away again, as long as you have not written anything in it yet. Once you have, it is yours and I will leave it alone.";

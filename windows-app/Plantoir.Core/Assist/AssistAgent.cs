@@ -710,7 +710,15 @@ public sealed class AssistAgent
     /// </summary>
     public Func<Task<string?>>? RebuildPreviewInApp { get; set; }
 
-    public Func<bool, Task<string>>? EditUndoFromThisWindow { get; set; } // #949 E5 stub
+    /// <summary>
+    /// #949 E5: Edit ▸ Undo (true) or Redo (false) on this window's working
+    /// folder, answered with what the window says. Set only by Plantoir's own
+    /// assistant window; read only on its local surface.
+    /// </summary>
+    public Func<bool, Task<string>>? EditUndoFromThisWindow { get; set; }
+
+    /// <summary>#949 E5: this window's previous turn ran undo_last_change ("put it back" is then a Redo; no timer).</summary>
+    private bool _previousTurnWasAnUndo;
 
     /// <summary>Whether the Section menu is changing this section right now (#489's claim, <c>SectionMenuActivity</c>).</summary>
     public Func<bool>? SectionIsChangingFromTheMenu { get; set; }
@@ -912,6 +920,19 @@ public sealed class AssistAgent
     public async Task<List<Line>> Say(string text, CancellationToken cancellation)
     {
         ActivityTrail.NotePrompt(text, _courseCode, _section);
+
+        // #949 E5: "redo that", and "put it back" straight after an Undo, is
+        // Edit > Redo on this window's folder, matched before the model sees
+        // the message; nothing is added to what the model is shown.
+        bool afterAnUndo = _previousTurnWasAnUndo;
+        _previousTurnWasAnUndo = false;
+        if (EditUndoFromThisWindow is { } editUndo && AssistCardCommand.IsARedo(text, afterAnUndo))
+        {
+            ActivityTrail.Note(ActivityTrail.Event.AssistantMatchedAFixedPhrase,
+                "matched in code, not sent to the model \u2014 Edit \u25B8 Redo", _courseCode, _section);
+            string redone = await editUndo(false);
+            return new List<Line> { new("tools", redone) };
+        }
 
         if (await PreviewAskedForPlainly(text) is { } handled) return handled;
         if (await CardCommand(text, cancellation) is { } commanded) return commanded;
@@ -1843,6 +1864,7 @@ public sealed class AssistAgent
     /// </summary>
     public async Task<List<Line>> Approve(CancellationToken cancellation)
     {
+        _previousTurnWasAnUndo = false;   // #949 E5: cleared at the start of every other turn
         if (_awaiting is not { } call) return new List<Line>();
         _awaiting = null;
 
@@ -1865,6 +1887,7 @@ public sealed class AssistAgent
     /// <summary>The teacher said no. Cancel the waiting action.</summary>
     public Task<List<Line>> Decline(CancellationToken cancellation)
     {
+        _previousTurnWasAnUndo = false;   // #949 E5: cleared at the start of every other turn
         if (_awaiting is not { } call) return Task.FromResult(new List<Line>());
         string toolName = call["function"]?["name"]?.GetValue<string>() ?? "";
         _awaiting = null;
@@ -2325,6 +2348,7 @@ public sealed class AssistAgent
             OnToolProgress = OnToolProgress,
             ShowPreviewInApp = ShowPreviewInApp,
             RebuildPreviewInApp = RebuildPreviewInApp,
+            EditUndoFromThisWindow = EditUndoFromThisWindow,
             SectionIsChangingFromTheMenu = SectionIsChangingFromTheMenu,
             CourseNoun = CourseNoun,
             WorkingFolder = WorkingFolder,
@@ -2342,6 +2366,10 @@ public sealed class AssistAgent
             ShownCourseCode = ShownCourseCode,
         };
         var (answer, handed) = await runner.Run(call, cancellation);
+        // #949 E5: a turn that ran Edit > Undo here makes "put it back" a Redo next turn.
+        if (EditUndoFromThisWindow is not null
+            && string.Equals(call["function"]?["name"]?.GetValue<string>(), "undo_last_change", StringComparison.OrdinalIgnoreCase))
+            _previousTurnWasAnUndo = true;
         if (answer.ConversationBackupPath is { } savedCopy) OnConversationBackup?.Invoke(savedCopy);
         // The MODEL is given the long half; the teacher's line is added by
         // whoever called this, from the short one.

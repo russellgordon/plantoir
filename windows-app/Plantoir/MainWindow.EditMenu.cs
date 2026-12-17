@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Undo;
 using Plantoir.Services;
 using Plantoir.ViewModels;
@@ -326,6 +327,30 @@ public sealed partial class MainWindow
         {
             await UndoDeployOffer.OfferInTheChosenWindow(offer, choice.WorkingFolder, new OfferToDeployHere(this));
         }
+    }
+
+    /// <summary>
+    /// #949 E5 (the mac's <c>chooseFromTheAssistantWindow</c>): the assistant
+    /// window's "undo that" or "redo that", on ITS folder's list, judged now
+    /// (never this window's front folder, never a text box's typing). A move
+    /// is shown in every window on the folder (E4; the course selected here,
+    /// the folder window behind the assistant's), then E6's offer to deploy
+    /// in this window; the reply is the window's line.
+    /// </summary>
+    internal async Task<string> UndoFromTheAssistantWindow(bool backward, string folder, string courseCode)
+    {
+        EditMenuChoice choice = await _editUndo.ChooseFromTheAssistantWindow(backward, folder, courseCode);
+        if (choice.MovedTheStep)
+        {
+            if (IsClosed)
+                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, null, WorkspaceViewModel.WindowModels);
+            else
+                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, Workspace, WorkspaceViewModel.WindowModels);
+            if (!IsClosed) ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
+            if (!IsClosed && choice.DeployOffer is { } offer)
+                await UndoDeployOffer.OfferInTheChosenWindow(offer, choice.WorkingFolder, new OfferToDeployHere(this));
+        }
+        return AssistEditUndoReply.For(choice, backward) ?? "";
     }
 
     /// <summary>

@@ -34,8 +34,10 @@ public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, s
     /// </summary>
     public EditUndoSaid? Said { get; init; }
 
+    /// <summary>#949 E5: the item's title as drawn for the assistant window ("Undo Add Section").</summary>
     public string? Title { get; init; }
 
+    /// <summary>#949 E5: the item was greyed, so nothing was tried.</summary>
     public bool WasGreyed { get; init; }
 }
 
@@ -125,8 +127,31 @@ public sealed class EditMenuUndo
         };
     }
 
-    public Task<EditMenuChoice> ChooseFromTheAssistantWindow(bool backward, string folder, string? courseCode) =>
-        Task.FromResult(new EditMenuChoice(false, false, null, null, null)); // #949 E5 stub
+    /// <summary>
+    /// #949 E5 (the mac's <c>chooseFromTheAssistantWindow</c>): "undo that"
+    /// or "redo that" in Plantoir's own assistant window. The window's own
+    /// folder's list judged now, never the front window's, and never a text
+    /// box's typing; greyed moves nothing. Otherwise the step moves as the
+    /// menu's item would (Obsidian question, outcomes, E3's words, the trail
+    /// line, E6's read), its title drawn with the window's folder and course in front.
+    /// </summary>
+    public async Task<EditMenuChoice> ChooseFromTheAssistantWindow(bool backward, string folder, string? courseCode)
+    {
+        EditUndoMenu menu = _menu.ForFolder(folder);
+        await menu.Refresh();
+        (UndoMenuItem undo, UndoMenuItem redo) = menu.Shown(new UndoMenuFront(folder, courseCode));
+        UndoMenuItem item = backward ? undo : redo;
+        if (!item.IsEnabled)
+            return new EditMenuChoice(false, false, folder, null, null) { WasGreyed = true };
+        EditUndoChoice choice = await menu.Choose(backward, item, _trail);
+        UndoMenuJudged? moved = choice.Moved;
+        return new EditMenuChoice(choice.MovedTheStep, false, choice.WorkingFolder, moved?.Course, moved?.Section)
+        {
+            Said = choice.Said,
+            DeployOffer = choice.DeployOffer,
+            Title = item.Title,
+        };
+    }
 
     /// <summary>The window's Obsidian half as the menu's: the question's ruled words (<see cref="UndoObsidianHold"/>) put together here.</summary>
     private static EditUndoObsidian? ObsidianFor(EditMenuObsidian? window)

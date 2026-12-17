@@ -96,6 +96,9 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     internal static EditUndoMenu ForTheApp(Func<string?> frontWorkingFolder, EditUndoObsidian? obsidian = null) =>
         new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian);
 
+    /// <summary>#949 E5: the same lists and Obsidian half, judged for one folder (the assistant window's), whatever is in front.</summary>
+    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian);
+
     /// <summary>
     /// A refresh point (a change to the list made here, a window activated or
     /// closed): the front folder's list judged on the thread pool. A refresh

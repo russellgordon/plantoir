@@ -116,6 +116,27 @@ public sealed partial class AssistWindow : Window
     /// beside — and a hand-back into a window showing something else presses
     /// buttons about a course that folder has never had (#162).</para>
     /// </summary>
+    /// <summary>
+    /// #949 E5: Edit ▸ Undo or Redo on this window's folder, through the
+    /// window on it. This turn's own hold is let go while it runs: the
+    /// window's assistant is idle for its own Undo (Round 22 number 3), so a
+    /// step on its own section is not greyed by the turn that asked for it.
+    /// </summary>
+    private async Task<string> EditUndoFromThisWindow(bool backward)
+    {
+        if (MainWindowForBuilds() is not { } main)
+            return backward ? AssistWording.NothingToUndoInThisWorkingFolder : AssistWording.NothingToRedoInThisWorkingFolder;
+        AssistActivity.ReportWork(_folder, _course.Code, _section, working: false);
+        try
+        {
+            return await main.UndoFromTheAssistantWindow(backward, _folder, _course.Code);
+        }
+        finally
+        {
+            AssistActivity.ReportWork(_folder, _course.Code, _section, working: true);
+        }
+    }
+
     private MainWindow? MainWindowShowingThisSection()
     {
         if (_main is { IsClosed: false } main && App.WindowFor(_folder) == main) return main;
@@ -560,6 +581,9 @@ public sealed partial class AssistWindow : Window
             // "Rebuild" means rebuild (#489, Q1): a serving preview is stopped
             // and started again, where ShowPreviewFor would leave it as it was.
             RebuildPreviewInApp = () => MainWindowForBuilds()?.RebuildPreviewFor(_course.Code, _section) ?? Task.FromResult<string?>(null),
+            // #949 E5: "undo that" and "redo that" are Edit > Undo and Redo on
+            // this window's folder (Round 24), through a window on it.
+            EditUndoFromThisWindow = EditUndoFromThisWindow,
             // The Section menu's claim (#489): this window's change to a
             // section the menu is changing right now is refused, never interleaved.
             SectionIsChangingFromTheMenu = () => SectionMenuActivity.IsChanging(_folder, _course.Code, _section),
