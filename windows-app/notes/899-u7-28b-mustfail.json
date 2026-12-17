@@ -1,0 +1,13 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            guard let lastYearsSite, lastYearsSite != newSite else {\n",
+    "replace": "            guard lastYearsSite != newSite else {\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testAKeptRecordMissingOffersNothing",
+    "what": "a kept record missing offers the website the record names"
+  }
+]
