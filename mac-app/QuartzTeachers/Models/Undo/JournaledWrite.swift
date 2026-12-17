@@ -1117,6 +1117,9 @@ nonisolated enum UndoKillPoint: Equatable, Sendable {
     /// what it set aside (#899 u7-7a): a replacement pair's folder taken out
     /// is still beside the place the other folder now fills.
     case afterTheLastSwap
+    /// A hand-over of the no-folder list (#899 M5) has appended its steps
+    /// to the working folder's list and has not cleared the no-folder list.
+    case afterTheHandOverAppended
 }
 
 nonisolated enum UndoKillPoints {

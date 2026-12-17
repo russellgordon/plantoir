@@ -2272,6 +2272,9 @@ nonisolated enum UndoClearing: String, Sendable, CaseIterable {
     /// Written by no version since M0 (one mode, Round 25 number 2), and
     /// still read: a list that holds one clears as it always did.
     case wentLive
+    /// The no-folder list's steps were moved onto the first working folder
+    /// opened (#899 M5, Round 27 number 4).
+    case handedOver
 }
 
 /// Undo, Redo and clearing, as the list does them.
