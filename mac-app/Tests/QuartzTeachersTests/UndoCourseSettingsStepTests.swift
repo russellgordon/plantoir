@@ -515,5 +515,6 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         view.save()
 
         XCTAssertEqual(try Data(contentsOf: course.configFileURL), before, "the settings changed with no step")
+        XCTAssertEqual(view.saveProblem, "Could not save: The file couldn’t be saved.", "Save said nothing about the refusal")
     }
 }

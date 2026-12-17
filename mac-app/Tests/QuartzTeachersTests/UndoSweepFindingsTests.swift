@@ -43,6 +43,217 @@ final class UndoSweepFindingsTests: XCTestCase {
 
     // MARK: - Findings 2 and 3
 
+    /// A page that is a link is written THROUGH the link, and the link stays
+    /// a link (`undo.rule.links`), as U4a's Save of a linked settings file
+    /// is. The step is recorded at the file the link leads to. (A link to a
+    /// file outside the working folder is refused, pinned in
+    /// `UndoDoorGuardTests`.)
+    /// MUST FAIL with the plan made at the link's own place (U3's rule: the
+    /// Publish was refused and the page stayed a draft).
+    func testAStepOnALinkWritesThroughTheLinkAndTheLinkStaysALink() throws {
+        for outside in [false] {
+            UndoJournalLocation.folderOverride = root.appendingPathComponent("undo-\(outside)", isDirectory: true)
+            let made = try linkedPage(outside: outside)
+            defer {
+                try? FileManager.default.removeItem(at: made.outsideFolder)
+            }
+            let step: JournaledStep = step(for: made.course)
+            step.write(published, to: made.link)
+            XCTAssertEqual(step.readText(made.link), published, "the plan does not read the link as it will be, outside: \(outside)")
+
+            XCTAssertNoThrow(try step.make(), "the linked page was refused, outside: \(outside)")
+
+            XCTAssertEqual(try String(contentsOf: made.target, encoding: .utf8), published, "outside: \(outside)")
+            XCTAssertEqual(
+                try FileManager.default.destinationOfSymbolicLink(atPath: made.link.path), made.target.path,
+                "the link is not still a link to the same file, outside: \(outside)"
+            )
+            try FileManager.default.removeItem(at: made.course.deletingLastPathComponent())
+        }
+    }
+
+    /// The same, stopped part way (the U3 stop seam: the second page in use
+    /// at its swap, and the linked page cannot be put back): the linked
+    /// page's file holds the new content, the link is still a link, and what
+    /// the file held is kept BESIDE THE FILE THE LINK LEADS TO, as Windows
+    /// keeps it (`APlainWriteLeftPartWayIsSaidAsPartWayAndNamesTheKeptFile`,
+    /// through a link). MUST FAIL with the plan made at the link's own place.
+    func testAStepOnALinkStoppedPartWayKeepsTheFileBesideTheFileTheLinkLeadsTo() throws {
+        defer {
+            UndoKillPoints.fileInUseAtSwap = nil
+            UndoKillPoints.putBackFailsAt = nil
+        }
+        for outside in [false] {
+            UndoJournalLocation.folderOverride = root.appendingPathComponent("undo-\(outside)", isDirectory: true)
+            let made = try linkedPage(outside: outside)
+            defer {
+                try? FileManager.default.removeItem(at: made.outsideFolder)
+            }
+            let second: URL = made.course.appendingPathComponent("Unit 1, Day 2.md")
+            try Data(draft.utf8).write(to: second)
+            let step: JournaledStep = step(for: made.course)
+            step.write(published, to: made.link)
+            step.write(published, to: second)
+            UndoKillPoints.fileInUseAtSwap = { index in index == 1 }
+            UndoKillPoints.putBackFailsAt = { index in index == 0 }
+            var kept: [String] = []
+            XCTAssertThrowsError(try step.make()) { error in
+                guard case JournaledStepError.leftPartWay(_, _, let keptOriginals) = error else {
+                    return XCTFail("not refused part way, outside: \(outside): \(error)")
+                }
+                kept = keptOriginals
+            }
+            UndoKillPoints.fileInUseAtSwap = nil
+            UndoKillPoints.putBackFailsAt = nil
+
+            XCTAssertEqual(kept.count, 1, "outside: \(outside)")
+            let keptURL: URL = made.target.deletingLastPathComponent().appendingPathComponent(kept.first ?? "?")
+            XCTAssertEqual(try? String(contentsOf: keptURL, encoding: .utf8), draft, "not kept beside the linked file, outside: \(outside)")
+            XCTAssertEqual(try String(contentsOf: made.target, encoding: .utf8), published, "outside: \(outside)")
+            XCTAssertEqual(try String(contentsOf: second, encoding: .utf8), draft, "outside: \(outside)")
+            XCTAssertEqual(
+                try FileManager.default.destinationOfSymbolicLink(atPath: made.link.path), made.target.path,
+                "the link is not still a link to the same file, outside: \(outside)"
+            )
+            try FileManager.default.removeItem(at: made.course.deletingLastPathComponent())
+        }
+    }
+
+    /// A link to a FOLDER is still refused before anything changes, with
+    /// the existing sentence (`cannotTellNow`), and its line says nothing
+    /// was changed. MUST FAIL with the folder refusal dropped.
+    func testAStepOnALinkToAFolderIsStillRefusedBeforeAnythingChanges() throws {
+        UndoJournalLocation.folderOverride = root.appendingPathComponent("undo", isDirectory: true)
+        let course: URL = root.appendingPathComponent("courses/ICS3U", isDirectory: true)
+        let folder: URL = course.appendingPathComponent("Media", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let link: URL = course.appendingPathComponent("Unit 1, Day 1.md")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
+        let step: JournaledStep = step(for: course)
+        step.write(published, to: link)
+
+        XCTAssertThrowsError(try step.make()) { error in
+            guard case JournaledStepError.refused(.cannotTellNow, _) = error else {
+                return XCTFail("not refused as cannot tell now: \(error)")
+            }
+        }
+
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), folder.path)
+    }
+
+    /// A link to a file that cannot be read is still refused before
+    /// anything changes, with the existing sentence (`cannotTellNow`).
+    func testAStepOnALinkToAFileThatCannotBeReadIsStillRefused() throws {
+        UndoJournalLocation.folderOverride = root.appendingPathComponent("undo", isDirectory: true)
+        let course: URL = root.appendingPathComponent("courses/ICS3U", isDirectory: true)
+        try FileManager.default.createDirectory(at: course, withIntermediateDirectories: true)
+        let target: URL = course.appendingPathComponent("locked.md")
+        try Data(draft.utf8).write(to: target)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: target.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: target.path)
+        }
+        let link: URL = course.appendingPathComponent("Unit 1, Day 1.md")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let step: JournaledStep = step(for: course)
+        step.write(published, to: link)
+
+        XCTAssertThrowsError(try step.make()) { error in
+            guard case JournaledStepError.refused(.cannotTellNow, _) = error else {
+                return XCTFail("not refused as cannot tell now: \(error)")
+            }
+        }
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: target.path)
+        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), draft)
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), target.path)
+    }
+
+    /// The review of U4b2-1, MEDIUM 1: a step that REMOVES a page that is a
+    /// link (here a hand-built step: the new name written, the old one
+    /// removed) never follows the link, and is refused before anything
+    /// changes (`undo.rule.links`). Insert Class plans such a step when a
+    /// later class it would rename is a link, and is refused so (#1055,
+    /// `UndoMakeRoomLinkedPageTests`). The link is left as it is and the
+    /// file it leads to unchanged.
+    /// MUST FAIL with `remove` following the link (the teacher's file is
+    /// removed and the link left pointing at nothing).
+    func testAStepThatRemovesALinkedPageIsRefusedBeforeAnythingChanges() throws {
+        UndoJournalLocation.folderOverride = root.appendingPathComponent("undo", isDirectory: true)
+        let made = try linkedPage(outside: false)
+        let renamed: URL = made.course.appendingPathComponent("Unit 1, Day 2.md")
+        let step: JournaledStep = step(for: made.course)
+        step.write(published, to: renamed)
+        step.remove(made.link)
+
+        XCTAssertThrowsError(try step.make()) { error in
+            guard case JournaledStepError.refused(.cannotTellNow, _) = error else {
+                return XCTFail("not refused as cannot tell now: \(error)")
+            }
+        }
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: renamed.path), "the new name was written")
+        XCTAssertEqual(try String(contentsOf: made.target, encoding: .utf8), draft, "the linked file was changed")
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: made.link.path), made.target.path)
+    }
+
+    /// The review of U4b2-1, LOW 1: a link whose file is missing (a dangling
+    /// link) is written through: the file is made where the link leads, and
+    /// the link is left as it is, as Windows' `PlaceWritten` does. MUST FAIL with the
+    /// plan made at the link's own place.
+    func testAStepOnADanglingLinkMakesTheFileTheLinkLeadsTo() throws {
+        for outside in [false] {
+            UndoJournalLocation.folderOverride = root.appendingPathComponent("undo-\(outside)", isDirectory: true)
+            let made = try linkedPage(outside: outside)
+            defer {
+                try? FileManager.default.removeItem(at: made.outsideFolder)
+            }
+            try FileManager.default.removeItem(at: made.target)
+            let step: JournaledStep = step(for: made.course)
+            step.write(published, to: made.link)
+            XCTAssertTrue(step.fileExists(made.link), "fileExists does not find the planned file by its link, outside: \(outside)")
+
+            XCTAssertNoThrow(try step.make(), "the dangling link was refused, outside: \(outside)")
+
+            XCTAssertEqual(try? String(contentsOf: made.target, encoding: .utf8), published, "outside: \(outside)")
+            XCTAssertEqual(
+                try FileManager.default.destinationOfSymbolicLink(atPath: made.link.path), made.target.path,
+                "the link is not still a link to the same file, outside: \(outside)"
+            )
+            try FileManager.default.removeItem(at: made.course.deletingLastPathComponent())
+        }
+    }
+
+    /// A dangling link whose file's FOLDER is missing too (review 2 of
+    /// U4b2-1, MEDIUM A, the director's decision): written through as
+    /// Windows writes it (`UndoSwap.MakeTheFolderOf`): the folder is made,
+    /// the file written where the link leads, and the link stays a link.
+    /// MUST FAIL with the plan made at the link's own
+    /// place, or with such a link refused.
+    func testAStepOnADanglingLinkWhoseFolderIsMissingMakesTheFolderAndTheFile() throws {
+        for outside in [false] {
+            UndoJournalLocation.folderOverride = root.appendingPathComponent("undo-\(outside)", isDirectory: true)
+            let made = try linkedPage(outside: outside)
+            defer {
+                try? FileManager.default.removeItem(at: made.outsideFolder)
+            }
+            let folder: URL = made.target.deletingLastPathComponent()
+            try FileManager.default.removeItem(at: folder)
+            let step: JournaledStep = step(for: made.course)
+            step.write(published, to: made.link)
+
+            XCTAssertNoThrow(try step.make(), "the dangling link was refused, outside: \(outside)")
+
+            XCTAssertEqual(try? String(contentsOf: made.target, encoding: .utf8), published, "outside: \(outside)")
+            XCTAssertEqual(
+                try FileManager.default.destinationOfSymbolicLink(atPath: made.link.path), made.target.path,
+                "the link is not still a link to the same file, outside: \(outside)"
+            )
+            try FileManager.default.removeItem(at: made.course.deletingLastPathComponent())
+        }
+    }
+
     /// The review of U4b2-1, LOW 4: the other two ways a step is planned
     /// (`write(_:to:plannedFrom:)`, which the folder rename uses, and
     /// `editJSON`) plan at the file a link leads to too, and every read

@@ -2,13 +2,13 @@
   {
     "row": 1,
     "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
-    "find": "        let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: journal)\n",
-    "replace": "        let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: journal)\n        if case .couldNotRecordTheStep = outcome {\n            for change in changes {\n                if let after = change.after {\n                    try? after.write(to: root.appendingPathComponent(change.relativePath))\n                }\n            }\n        }\n",
+    "find": "        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, places: places)\n        switch outcome {\n",
+    "replace": "        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, places: places)\n        if case .couldNotRecordTheStep = outcome, let root {\n            for change in changes {\n                if let after = change.after {\n                    try? after.write(to: root.appendingPathComponent(change.relativePath))\n                }\n            }\n            return\n        }\n        switch outcome {\n",
     "classes": [
       "UndoCourseSettingsStepTests"
     ],
     "mustFail": "testAListThatCannotBeWrittenRefusesTheSaveAndTheFileIsUnchanged",
-    "what": "the plain write restored: a save the list cannot take is written unrecorded"
+    "what": "the plain write restored in makeAsOps: a save the list cannot take is written unrecorded and says nothing"
   },
   {
     "row": 2,
@@ -56,13 +56,13 @@
   },
   {
     "row": 6,
-    "file": "mac-app/QuartzTeachers/Models/SpecialFolderRenamer.swift",
-    "find": "            changesTheSettings: false\n        )\n        try step.make()\n",
-    "replace": "            changesTheSettings: false\n        )\n        SpecialFolderRenamer.recordRenameStarting(from: oldName, to: newName, scope: scope, courseDirectory: courseDirectory)\n        try step.make()\n",
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "        var outcome: FolderRenameOutcome = FolderRenameOutcome(foldersMoved: 0, pagesRelinked: 0)\n        while true {\n",
+    "replace": "        var outcome: FolderRenameOutcome = FolderRenameOutcome(foldersMoved: 0, pagesRelinked: 0)\n        SpecialFolderRenamer.recordRenameStarting(from: oldName, to: newName, scope: scope, courseDirectory: courseDirectory)\n        while true {\n",
     "classes": [
       "UndoRenameFolderStepTests"
     ],
     "mustFail": "testLiveARenameWritesNoRenameRecordWhileItIsMade",
-    "what": "the shadow-only rename record written again"
+    "what": "the rename record written again before the step, in the sheet's rename"
   }
 ]
