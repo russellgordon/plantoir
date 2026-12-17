@@ -356,3 +356,76 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
         XCTAssertTrue(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
     }
 }
+
+/// #899 u7-10c, LOW 1 of the sweep of window int28: an Undo runs recovery
+/// before it judges, so the step it judged is the step it moves, and the
+/// list's move answers that another change is under way for any other.
+extension UndoHoldsTheLeaseTests {
+
+    // MARK: - Functions: helpers
+
+    /// A second change of TST1O section 1's notes, as the contract replay
+    /// draws a page change: `new` becomes `newer`.
+    func aSecondChange(root: URL) throws -> UndoStepDraft {
+        let notes: URL = root.appendingPathComponent("courses/TST1O/notes.md")
+        let before: Data = try Data(contentsOf: notes)
+        let after: Data = Data("Line one: newer.\n".utf8)
+        let change: UndoFileChange = UndoFileChange(relativePath: "courses/TST1O/notes.md", before: before, after: after)
+        return UndoContractReplay.draft(changes: [change], root: root, action: "editPage")
+    }
+
+    func notes(in root: URL) -> String {
+        let data: Data = (try? Data(contentsOf: root.appendingPathComponent("courses/TST1O/notes.md"))) ?? Data()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    // MARK: - Functions: tests
+
+    /// The newest step is a dead process's, begun and never finished: the
+    /// judging alone would say "another change is under way". Recovery runs
+    /// first, settles it, and the Undo of the step under it holds that
+    /// step's section while it moves. MUST FAIL with recovery left to the
+    /// move, after a judging that took no lease.
+    func testAnUndoAfterADeadProcesssStepHoldsItsSection() async throws {
+        let made = try makeStep(["course": "TST1O", "section": 1, "holds": "section"], named: "dead-newest")
+        let root: URL = made.root
+        let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
+        let dying: UndoJournal = UndoJournal(folderURL: made.journal.folderURL, process: UndoContractReplay.goneProcess)
+        let draft: UndoStepDraft = try aSecondChange(root: root)
+        _ = try JournaledWrite.begin(draft, ops: JournaledWrite.ops(for: draft), in: dying, mode: .live)
+        let sectionOne: UndoLeaseSeen = UndoLeaseSeen()
+        UndoKillPoints.hook = { point in
+            if point == .afterTheCheck {
+                let holdings: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(courseCode: "TST1O", coursesDirectory: courses, ownPID: 0)
+                sectionOne.record(WorkLeaseFiles.blocking(among: holdings, asker: .aBuild, claim: nil, section: 1) != nil)
+            }
+            return false
+        }
+
+        let outcome: UndoOutcome = await UndoLeaseTaking.move(.backward, in: made.journal, resolveRoot: { _ in root }, places: UndoMemoryPlaces())
+
+        XCTAssertEqual(outcome, .undone(seq: 1))
+        XCTAssertEqual(sectionOne.all, [true], "the Undo moved section 1 holding its lease")
+        XCTAssertFalse(thisProcessHoldsALease(root: root))
+    }
+
+    /// A step made between the judging and the move: the move finds a step
+    /// other than the one judged, takes nothing of it, and answers that
+    /// another change is under way. MUST FAIL with the newer step undone
+    /// under the older one's judging.
+    func testAStepMadeAfterTheJudgingIsNotUndone() async throws {
+        let made = try makeStep(["course": "TST1O", "section": 1, "holds": "section"], named: "made-after")
+        let root: URL = made.root
+        let draft: UndoStepDraft = try aSecondChange(root: root)
+        let journal: UndoJournal = made.journal
+        UndoLeaseTaking.afterTheJudging = {
+            XCTAssertEqual(JournaledWrite.perform(draft, in: journal, mode: .live), .applied(seq: 2))
+        }
+
+        let outcome: UndoOutcome = await UndoLeaseTaking.move(.backward, in: made.journal, resolveRoot: { _ in root }, places: UndoMemoryPlaces())
+
+        XCTAssertEqual(outcome, .anotherChangeIsUnderWay)
+        XCTAssertEqual(notes(in: root), "Line one: newer.\n", "the newer step is left as it was made")
+        XCTAssertFalse(thisProcessHoldsALease(root: root))
+    }
+}
