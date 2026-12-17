@@ -1,0 +1,93 @@
+[
+ {
+  "name": "1 trim: the days are not trimmed",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "        if (oldest.Value >= cutoff.AddHours(-12)) return 0;\n",
+  "new": "        return 0;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.TrailTrimTests.LinesOlderThanThirtyDaysGoWithTheLinesUnderThem"
+ },
+ {
+  "name": "2 trim: no half day of slack",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "        if (oldest.Value >= cutoff.AddHours(-12)) return 0;\n",
+  "new": "        if (oldest.Value >= cutoff) return 0;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.TrailTrimTests.WithinHalfADayOfSlackNothingChanges"
+ },
+ {
+  "name": "3 trim: no cap",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "        if (lines.Length - firstKept > MostLines) firstKept = lines.Length - KeptLines;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.TrailTrimTests.PastTheCapTheOldestGoDownToTheKeptCount"
+ },
+ {
+  "name": "4 trim: takes the newest opened line",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "        if (newestOpened >= 0 && firstKept > newestOpened) firstKept = newestOpened;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.TrailTrimTests.TheNewestOpenedLineAndAfterAreNeverTaken"
+ },
+ {
+  "name": "5 trim: Append never trims",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "                    try { TrimIfDue(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.TrailTrimTests.WritingALineTrimsAFileThatIsDue"
+ },
+ {
+  "name": "6 1084: a closed run is still judged",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "                if (PidAfter(words, \" · pid \") is { } pid) open.RemoveAll(run => run.Pid == pid);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.AClosedRunIsNeverJudged"
+ },
+ {
+  "name": "7 1084: a judged run is judged again",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "            if (!judged.Contains((run.Pid, run.Opened))) result.Add",
+  "new": "            result.Add",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.AJudgedRunIsNeverJudgedAgain"
+ },
+ {
+  "name": "8 1084: a version before 1.8.0 is judged",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "version >= new Version(1, 8, 0);",
+  "new": "version is not null;",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.ARunOfAVersionBeforeOneEightIsNeverJudged"
+ },
+ {
+  "name": "9 1084: a crash then a restart reads as a restart",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "        if (!string.IsNullOrEmpty(crashRecord)) return Ending.QuitUnexpectedly;\n        if (windowsStarted > lastLine) return Ending.ComputerStartedAgain;\n",
+  "new": "        if (windowsStarted > lastLine) return Ending.ComputerStartedAgain;\n        if (!string.IsNullOrEmpty(crashRecord)) return Ending.QuitUnexpectedly;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.TheDecision"
+ },
+ {
+  "name": "10 1084: a restart reads as End task",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "        if (windowsStarted > lastLine) return Ending.ComputerStartedAgain;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.TheDecision"
+ },
+ {
+  "name": "11 1084: a restart is offered",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "ending != Ending.ComputerStartedAgain;",
+  "new": "true;",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.OnlyACrashOrEndTaskIsOffered"
+ },
+ {
+  "name": "12 1084: the message reaches the record",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": ".Append(current.HResult.ToString(\"X8\", CultureInfo.InvariantCulture)).Append('\\n');",
+  "new": ".Append(current.HResult.ToString(\"X8\", CultureInfo.InvariantCulture)).Append(' ').Append(current.Message).Append('\\n');",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.TheOwnRecordCarriesTypesAndFramesNeverTheMessage"
+ },
+ {
+  "name": "13 1084: no last line kept",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "                open[open.Count - 1] = (newest.Pid, newest.Opened, moment);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.ARunThatNeverClosedIsFound"
+ }
+]
