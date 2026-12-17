@@ -405,15 +405,31 @@ public sealed class UndoRestoreFromArchivedStepTests : IDisposable
     public void AnotherRestoreOfTheCourseRefusesThisOne()
     {
         ArchivedItem item = ArchiveTheCourse();
-        RestoreSwap.CourseHold? other = RestoreSwap.HoldTheCourse("ICS3U", Path.GetFullPath(Courses));
-        Assert.NotNull(other);
+        // The other restore holds the course on a thread of its own, as a second
+        // restore does: the hold is a mutex, which the thread that holds it may
+        // take again, so a hold on the test's own thread is not another restore.
+        using var held = new ManualResetEventSlim();
+        using var letGo = new ManualResetEventSlim();
+        bool otherHeldIt = false;
+        var otherRestore = new Thread(() =>
+        {
+            RestoreSwap.CourseHold? other = RestoreSwap.HoldTheCourse("ICS3U", Path.GetFullPath(Courses));
+            otherHeldIt = other is not null;
+            held.Set();
+            letGo.Wait();
+            if (other is not null) RestoreSwap.LetGo(other);
+        });
+        otherRestore.Start();
+        held.Wait();
         try
         {
+            Assert.True(otherHeldIt);
             Assert.Throws<CourseRestorer.RestoreException>(() => Restore(item, List()));
         }
         finally
         {
-            RestoreSwap.LetGo(other!);
+            letGo.Set();
+            otherRestore.Join();
         }
 
         string trail = TrailText();
