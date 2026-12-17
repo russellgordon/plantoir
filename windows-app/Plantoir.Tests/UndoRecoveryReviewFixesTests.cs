@@ -135,7 +135,7 @@ public sealed class UndoRecoveryReviewFixesTests : IDisposable
         UndoFoldedStep step = journal.Read().Folded.Steps[made.Seq!.Value];
         Assert.Equal(UndoStepState.Begun, step.State);
 
-        UndoOutcome undo = new UndoDoor(journal, UndoMode.Live).Undo();
+        UndoOutcome undo = new UndoDoor(journal).Undo();
         Assert.Equal(UndoOutcomeKind.Undone, undo.Kind);
         Assert.Equal(Old(First), File.ReadAllBytes(page));
     }

@@ -384,11 +384,6 @@ public sealed class UndoStackContractTests
                     _scribe.Prune();
                     return;
                 }
-                case "goLive":
-                {
-                    if (_scribe.GoLive() is { } seq) Clearings.Add(("wentLive", seq));
-                    return;
-                }
                 case "wholeFileStep":
                 {
                     byte[] after = [.. Flipped("A", _p1), .. Encoding.UTF8.GetBytes("A line the step added.\n")];

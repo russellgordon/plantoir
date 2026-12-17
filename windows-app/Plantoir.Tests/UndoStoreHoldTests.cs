@@ -56,14 +56,14 @@ public sealed class UndoStoreHoldTests : IDisposable
 
     // ---- Functions: helpers --------------------------------------------------------
 
-    private UndoJournal Journal(bool isLive = true) =>
+    private UndoJournal Journal() =>
         new(Path.Combine(_root, "undo"), _clock, process => process is not null && _alive.Contains(process.Pid),
             step => UndoJournalChecks.FolderIsReachable(step, _clock), memory: _memory, readRetry: TimeSpan.Zero);
 
     private static UndoDoor Door(UndoJournal journal, bool stopAfterTheBegin = false) =>
         stopAfterTheBegin
             ? new UndoDoor(journal, seams: new UndoSeams { StopsHere = (point, _) => point == "afterBegin" })
-            : new UndoDoor(journal, UndoMode.Live);
+            : new UndoDoor(journal);
 
     private UndoOpsDraft Draft(JsonArray ops, IReadOnlySet<string> pictures) => new()
     {
@@ -200,17 +200,6 @@ public sealed class UndoStoreHoldTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Applied, MoveThePage(journal, Holding(HeldChecksum)).Kind);
         for (int seq = 2; seq <= UndoLimits.StepsKept; seq++)
             Assert.Equal(UndoOutcomeKind.Applied, MoveThePage(journal, Holding()).Kind);
-        Assert.True(File.Exists(HoldPath(journal, 1)));
-    }
-
-    /// <summary>(6c) In shadow the prune writes nothing into a working folder: a cleared step's hold is kept (it ends by its own 61 days).</summary>
-    [Fact]
-    public void InShadowThePruneReleasesNoHold()
-    {
-        UndoJournal journal = Journal();
-        Assert.Equal(UndoOutcomeKind.Applied, MoveThePage(journal, Holding(HeldChecksum)).Kind);
-        UndoJournal inShadow = Journal(isLive: false);
-        Assert.True(new UndoDoor(inShadow, UndoMode.Shadow).ClearTheListAsTheSwitchGoesLive());
         Assert.True(File.Exists(HoldPath(journal, 1)));
     }
 

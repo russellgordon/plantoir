@@ -52,7 +52,7 @@ public sealed class UndoDeleteArchiveStepTests : IDisposable
         new(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
             step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: _memory, readRetry: TimeSpan.Zero);
 
-    private static UndoDoor Door(UndoJournal journal) => new(journal, UndoMode.Live);
+    private static UndoDoor Door(UndoJournal journal) => new(journal);
 
     private ArchiveDeleter.Outcome Delete(UndoJournal journal, IUndoRecycleBin bin) =>
         ArchiveDeleter.Delete(Item(), Folder, Door(journal), bin);

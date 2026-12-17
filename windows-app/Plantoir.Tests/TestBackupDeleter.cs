@@ -12,7 +12,7 @@ namespace Plantoir.Tests;
 internal static class TestBackupDeleter
 {
     internal static BackupDeleter.Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string? coursesDirectory,
-                                                 IUndoRecycleBin? bin = null, UndoMode mode = UndoMode.Live)
+                                                 IUndoRecycleBin? bin = null)
     {
         var items = asked.ToList();
         string workingFolder = coursesDirectory is not null
@@ -21,8 +21,8 @@ internal static class TestBackupDeleter
         string beside = Path.Combine(Path.GetDirectoryName(workingFolder)!, Path.GetFileName(workingFolder) + "-undo-" + Guid.NewGuid().ToString("N")[..8]);
         bin ??= new UndoStandInRecycleBin(Path.Combine(beside, "Recycle Bin"));
         var journal = new UndoJournal(Path.Combine(beside, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-                                      step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: mode == memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
-        return BackupDeleter.Delete(items, held, coursesDirectory, workingFolder, new UndoDoor(journal, mode), bin);
+                                      step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
+        return BackupDeleter.Delete(items, held, coursesDirectory, workingFolder, new UndoDoor(journal), bin);
     }
 
     /// <summary>The folder above <c>courses\_backups\&lt;CODE&gt;\</c>.</summary>

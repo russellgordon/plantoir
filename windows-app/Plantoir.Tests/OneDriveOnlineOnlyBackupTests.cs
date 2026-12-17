@@ -53,7 +53,7 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
         string online = Item(First).FilePath;
         BackupDeleter.Outcome outcome = BackupDeleter.Delete(new[] { Item(First) }, new HashSet<string>(), Courses, Folder,
-            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => path == online);
+            new UndoDoor(journal), bin, keptOnlineOnly: path => path == online);
         Assert.Equal(online, outcome.AskAboutDeletingForGood?.FilePath);
         Assert.True(outcome.AsksAboutOneDrive, "the question is not OneDrive's");
         Assert.Empty(outcome.Deleted);
@@ -71,7 +71,7 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
         string online = Item(First).FilePath;
         BackupDeleter.Outcome outcome = BackupDeleter.Delete(new[] { Item(First), Item(Second) }, new HashSet<string>(), Courses, Folder,
-            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => path == online);
+            new UndoDoor(journal), bin, keptOnlineOnly: path => path == online);
         Assert.Null(outcome.AskAboutDeletingForGood);
         Assert.True(outcome.AsksBeforeDeletingSeveral);
         Assert.Equal(BackupDeleteWording.OneDriveSeveralMessage(1, 2), outcome.OnlineOnlyMessage);
@@ -87,7 +87,7 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
         UndoJournal journal = Journal();
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
         BackupDeleter.Outcome outcome = BackupDeleter.Delete(new[] { Item(First) }, new HashSet<string>(), Courses, Folder,
-            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => false);
+            new UndoDoor(journal), bin, keptOnlineOnly: path => false);
         Assert.False(outcome.AsksAboutOneDrive);
         Assert.Single(outcome.Deleted);
     }

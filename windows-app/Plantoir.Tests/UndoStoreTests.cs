@@ -424,7 +424,7 @@ public sealed class UndoStoreTests : IDisposable
                 {
                     ran = true;
                     writer.Append(Event(2, "undoing"));
-                    new UndoDoor(journal, UndoMode.Live).RecoverThenPrune(writer);
+                    new UndoDoor(journal).RecoverThenPrune(writer);
                 }))).Failure);
         }
         Assert.False(ran);

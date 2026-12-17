@@ -27,7 +27,7 @@ public sealed class UndoJournalReadingTests : IDisposable
 
     private static string Applied(long seq) => $"{{\"v\":1,\"seq\":{seq},\"event\":\"applied\",\"at\":\"{At}\"}}";
 
-    private UndoJournal Journal(string? folder = null, bool live = false) =>
+    private UndoJournal Journal(string? folder = null) =>
         new(folder ?? _folder, _clock, _ => true, _ => true, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
 
     private void Write(int segment, string text) =>
@@ -134,7 +134,7 @@ public sealed class UndoJournalReadingTests : IDisposable
         Assert.Equal(UndoStepState.Done, Journal().Read().Folded.Steps[1].State);
     }
 
-    /// <summary>H1: two journals are two instances with their own folders, clocks and switches; nothing is shared.</summary>
+    /// <summary>H1: two journals are two instances with their own folders and clocks; nothing is shared.</summary>
     [Fact]
     public void TwoJournalsShareNothing()
     {
@@ -142,12 +142,10 @@ public sealed class UndoJournalReadingTests : IDisposable
         Directory.CreateDirectory(other);
         Write(1, Begin(1) + "\n" + Applied(1) + "\n");
         var laterClock = new UndoTestClock(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
-        UndoJournal first = Journal(live: true);
+        UndoJournal first = Journal();
         var second = new UndoJournal(other, laterClock, _ => false, _ => false, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
         Assert.Single(first.Read().Folded.Steps);
         Assert.Empty(second.Read().Folded.Steps);
-        Assert.True(first.IsLive);
-        Assert.False(second.IsLive);
         Assert.NotEqual(first.Now, second.Now);
         Assert.Equal(1, first.Offer(first.Read().Folded).Undo.Seq);
     }

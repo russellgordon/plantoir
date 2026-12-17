@@ -53,7 +53,7 @@ public sealed class UndoTakeInTreeTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List(UndoMode mode = UndoMode.Live) => new(ListFolder, mode, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     private UndoActionStep NewStep(UndoForThisProcess list) =>
         new(new UndoStepMaker("sheet", "newCourse"), Folder, "ICS3U", null, holds: "course", undo: list);
@@ -402,7 +402,7 @@ public sealed class UndoTakeInTreeTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(ListFolder)!);
         File.WriteAllText(ListFolder, "not a folder");
         Dictionary<string, byte[]> files = BuildTheStagedFolder();
-        UndoActionStep step = NewStep(List(UndoMode.Shadow));
+        UndoActionStep step = NewStep(List());
 
         step.TakeInTree(Staged, Place);
         step.Make();

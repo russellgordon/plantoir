@@ -66,7 +66,7 @@ public sealed partial class UndoStoppedStepTests : IDisposable
         LayOutTheCourse();
     }
 
-    private UndoForThisProcess List(UndoMode mode = Action<UndoTrailLine>? trail = null) => new(ListFolder, mode, trail);
+    private UndoForThisProcess List(Action<UndoTrailLine>? trail = null) => new(ListFolder, trail);
 
     private static UndoDoor Door(UndoForThisProcess list, UndoSeams? seams = null, TimeSpan? finishWait = null) =>
         new(list.Journal, list.Maintainers, seams: seams, finishWait: finishWait, trail: list.Trail);
@@ -503,20 +503,7 @@ public sealed partial class UndoStoppedStepTests : IDisposable
         Assert.Equal(UndoStepState.Done, StateOf(list, couldNotFinish.Seq));
     }
 
-    // ---- Shadow, and the words ------------------------------------------------------
-
-    /// <summary>Shadow (the switch off) keeps today's behaviour: the step is left part way, in flight, never judged. MUST FAIL with the judgement run in shadow too.</summary>
-    [Fact]
-    public void ShadowLeavesTheStepPartWayAsToday()
-    {
-        UndoForThisProcess list = List(UndoMode.Shadow);
-        Course course = CourseIn2026(list);
-
-        Exception? thrown = WriteTheYear(course, 2027, list, Door(list, StopTheSwapPartWay(StoppedWith.TheNewValue)));
-
-        Assert.IsType<UndoStepLeftPartWayException>(thrown);
-        Assert.Equal(1, InFlightCount(list));
-    }
+    // ---- The words ----------------------------------------------------------------
 
     /// <summary>Neither new exception names the file (the mac's <c>testCouldNotFinishNamesNoFile</c>).</summary>
     [Fact]

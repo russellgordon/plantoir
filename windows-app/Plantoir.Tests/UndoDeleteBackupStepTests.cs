@@ -52,21 +52,18 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
 
     private BackupItem Item(string name) => BackupItem.From(Path.Combine(Backups, name), "ICS3U")!;
 
-    private UndoJournal Journal(bool isLive = true) =>
+    private UndoJournal Journal() =>
         new(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
             step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: _memory, readRetry: TimeSpan.Zero);
 
-    private UndoDoor Door(UndoJournal journal, UndoMode mode = UndoMode.Live) => new(journal, mode, trail: line => _trail.Add(line));
+    private UndoDoor Door(UndoJournal journal) => new(journal, trail: line => _trail.Add(line));
 
-    private BackupDeleter.Outcome Delete(UndoJournal journal, IUndoRecycleBin bin, UndoMode mode, params string[] names)
+    private BackupDeleter.Outcome Delete(UndoJournal journal, IUndoRecycleBin bin, params string[] names)
     {
         var items = new List<BackupItem>();
         foreach (string name in names) items.Add(Item(name));
-        return BackupDeleter.Delete(items, new HashSet<string>(), Courses, Folder, Door(journal, mode), bin);
+        return BackupDeleter.Delete(items, new HashSet<string>(), Courses, Folder, Door(journal), bin);
     }
-
-    private BackupDeleter.Outcome Delete(UndoJournal journal, IUndoRecycleBin bin, params string[] names) =>
-        Delete(journal, bin, names);
 
     private bool IsAtItsPlace(string name) => File.Exists(Path.Combine(Backups, name));
 
@@ -272,7 +269,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
     {
         Directory.CreateDirectory(_root);
         File.WriteAllText(Path.Combine(_root, "undo"), "not a folder");
-        UndoJournal journal = Journal(isLive: UndoSwitch.UndoJournalIsLive);
+        UndoJournal journal = Journal();
         BackupDeleter.Outcome outcome = Delete(journal, new UndoStandInRecycleBin(BinFolder), First, Second);
         Assert.Empty(outcome.Deleted);
         Assert.Equal(2, outcome.Failed.Count);

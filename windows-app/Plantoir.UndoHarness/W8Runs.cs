@@ -25,7 +25,7 @@ internal static class W8Runs
 
     private static string Root(string run) => Path.Combine(run, "wf");
     private static string Full(string run, string relative) => UndoDoor.FullPath(Root(run), relative);
-    private static UndoForThisProcess List(string run, UndoMode mode) => new(Path.Combine(run, "undo"), mode, trail: null);
+    private static UndoForThisProcess List(string run) => new(Path.Combine(run, "undo"), trail: null);
 
     private static byte[] Page(string title, bool published) => Encoding.UTF8.GetBytes($"---\ntitle: {title}\npublish: {(published ? "true" : "false")}\n---\nThe lesson.\n");
 
@@ -80,7 +80,7 @@ internal static class W8Runs
     {
         int failures = 0;
         int total = 0;
-        foreach (UndoMode mode in new[] { UndoMode.Live })
+        foreach (string mode in new[] { "Live" })
         {
             foreach ((string work, string first, string last) in new[] { ("step", "afterBegin", "beforeApplied"), ("undo", "afterUndoing", "beforeUndone"), ("redo", "afterRedoing", "beforeRedone") })
             {
@@ -95,22 +95,19 @@ internal static class W8Runs
                     string setUp = "none";
                     if (work != "step")
                     {
-                        UndoForThisProcess list = List(run, mode);
+                        UndoForThisProcess list = List(run);
                         setUp = list.Door().Perform(TheStep(run)).Word;
                         if (work == "redo") setUp += "," + list.Door().Undo().Word;
                     }
                     string said = Child(["child-w8-carry", run, mode.ToString(), work, point], kill: true);
                     string recovered = Child(["child-w8-recover", run, mode.ToString()], kill: false);
                     (List<string> states, int stagedInside, int stagedNew, int onlyCopies) = Look(run);
-                    UndoFoldedStep? step = List(run, mode).Journal.Read().Folded.Steps.Values.LastOrDefault();
+                    UndoFoldedStep? step = List(run).Journal.Read().Folded.Steps.Values.LastOrDefault();
                     bool eachWhole = !states.Contains("NEITHER");
                     bool reachedItsPoint = said.StartsWith("AT ", StringComparison.Ordinal);
                     bool consistent = reachedItsPoint && eachWhole && step is not null && !step.IsInFlight && stagedInside == 0 && stagedNew == 0;
-                    if (mode == UndoMode.Live)
-                    {
-                        string expected = step?.State == UndoStepState.Done ? "after" : "before";
-                        consistent = consistent && states.All(state => state == expected) && onlyCopies == 0;
-                    }
+                    string expected = step?.State == UndoStepState.Done ? "after" : "before";
+                    consistent = consistent && states.All(state => state == expected) && onlyCopies == 0;
                     Console.WriteLine($"RESULT w8-carrying-move-kill mode={mode} work={work} point={point} setUp=[{setUp}] child=[{said}] recovered=[{recovered}] " +
                                       $"step={step?.State.ToString() ?? "none"} places={string.Join(",", states)} stagedInside={stagedInside} onlyCopiesInside={onlyCopies} stagedNew={stagedNew} {(consistent ? "WHOLE" : "NOT-WHOLE")}");
                     if (!consistent) failures++;
@@ -166,7 +163,7 @@ internal static class W8Runs
     {
         Console.WriteLine("STARTED");
         Console.Out.Flush();
-        UndoForThisProcess list = List(run, Enum.Parse<UndoMode>(mode));
+        UndoForThisProcess list = List(run);
         var door = new UndoDoor(list.Journal, list.Maintainers, StopAt(point));
         UndoOutcome outcome = work switch
         {
@@ -183,7 +180,7 @@ internal static class W8Runs
     {
         Console.WriteLine("STARTED");
         Console.Out.Flush();
-        UndoRecoveryRun recovered = List(run, Enum.Parse<UndoMode>(mode)).Door().Recover();
+        UndoRecoveryRun recovered = List(run).Door().Recover();
         string settled = string.Join(",", recovered.Settled.Select(result => $"{result.Seq}:{result.Outcome}:{result.FilesPutBack}"));
         Console.WriteLine($"DONE {settled}{(recovered.NotRun is { } why ? " notRun " + why : "")}");
         Console.Out.Flush();

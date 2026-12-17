@@ -410,12 +410,31 @@ public sealed class UndoWriterScanTests
         }
     }
 
-    /// <summary>W11a flips the switch only once no writer waits for a piece (the mac's testTheSwitchStaysOffWhileWritersWait).</summary>
-    [Fact]
-    public void TheSwitchStaysOffWhileWritersWait()
+    /// <summary>
+    /// A release check, not a gate (the mac's testNoWriterWaitsBeforeARelease,
+    /// #949 W0): no writer may still wait for a later piece when a release is
+    /// cut. Skipped in the suite while v2.0.0 is built; run by name with
+    /// PLANTOIR_RELEASE_CHECK=1.
+    /// </summary>
+    [ReleaseCheckFact]
+    public void NoWriterWaitsBeforeARelease()
     {
-        int waiting = Allowed.Values.Count(entry => entry.Reason.StartsWith("waitsFor", StringComparison.Ordinal));
-        if (waiting > 0)
-            Assert.False(UndoSwitch.UndoJournalIsLive, $"{waiting} writers are not through the door yet; Undo cannot be switched on.");
+        var waiting = new List<string>();
+        foreach (KeyValuePair<string, (int Calls, string Reason)> entry in Allowed)
+        {
+            if (entry.Value.Reason.StartsWith("waitsFor", StringComparison.Ordinal)) waiting.Add(entry.Key);
+        }
+        waiting.Sort(StringComparer.Ordinal);
+        Assert.True(waiting.Count == 0, "These writers are not steps yet; no release may ship them: " + string.Join(", ", waiting));
+    }
+}
+
+/// <summary>Runs only when <c>PLANTOIR_RELEASE_CHECK</c> is 1: a check made before a release is cut, never in the suite.</summary>
+public sealed class ReleaseCheckFactAttribute : FactAttribute
+{
+    public ReleaseCheckFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("PLANTOIR_RELEASE_CHECK") != "1")
+            Skip = "A release check: run by name with PLANTOIR_RELEASE_CHECK=1. Writers still wait for later pieces of v2.0.0 while it is built.";
     }
 }

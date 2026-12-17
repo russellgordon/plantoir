@@ -72,7 +72,7 @@ internal static class DoorRuns
             bool undo = point.StartsWith("undo", StringComparison.Ordinal);
             if (undo)
             {
-                UndoOutcome made = new UndoDoor(Journal(run), UndoMode.Live).Perform(Publish(run, pages));
+                UndoOutcome made = new UndoDoor(Journal(run)).Perform(Publish(run, pages));
                 if (made.Kind != UndoOutcomeKind.Applied) { Console.WriteLine($"RESULT door-kill {point} setup {made.Word}"); failures++; continue; }
             }
             var start = new ProcessStartInfo(Exe) { RedirectStandardOutput = true, UseShellExecute = false };
@@ -191,9 +191,9 @@ internal static class DoorRuns
                 string work = point[..point.IndexOf(':')];
                 if (work is "undo" or "redo")
                 {
-                    UndoOutcome made = new UndoDoor(Journal(run), UndoMode.Live).Perform(Publish(run, pages));
+                    UndoOutcome made = new UndoDoor(Journal(run)).Perform(Publish(run, pages));
                     if (made.Kind != UndoOutcomeKind.Applied) { Console.WriteLine($"RESULT recovery-kill {point} setup {made.Word}"); failures++; continue; }
-                    if (work == "redo" && new UndoDoor(Journal(run), UndoMode.Live).Undo().Kind != UndoOutcomeKind.Undone)
+                    if (work == "redo" && new UndoDoor(Journal(run)).Undo().Kind != UndoOutcomeKind.Undone)
                     { Console.WriteLine($"RESULT recovery-kill {point} setup undo"); failures++; continue; }
                 }
                 KillAChild(["child-door", run, pages.ToString(CultureInfo.InvariantCulture), point], run, pages, work, point.EndsWith("atRandom", StringComparison.Ordinal));
@@ -343,7 +343,7 @@ internal static class DoorRuns
         {
             string place = Path.Combine(folder, $"run-{run}");
             MakePages(place, pages);
-            var door = new UndoDoor(Journal(place), UndoMode.Live);
+            var door = new UndoDoor(Journal(place));
             var clock = Stopwatch.StartNew();
             UndoOutcome made = door.Perform(Publish(place, pages));
             perform.Add(clock.Elapsed.TotalMilliseconds);

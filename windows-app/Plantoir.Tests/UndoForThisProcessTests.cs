@@ -74,15 +74,13 @@ public sealed class UndoForThisProcessTests : IDisposable
     /// switch's mode, with the real trail as its sink.
     /// </summary>
     [Fact]
-    public void ThisProcessesListIsUndoInTheStateFolderInTheSwitchesModeWithTheRealTrail()
+    public void ThisProcessesListIsUndoInTheStateFolderWithTheRealTrail()
     {
         Assert.True(AppDataRoot.IsRedirected, "the unit suite runs with its state redirected");
         Assert.Equal(Path.Combine(AppDataRoot.Current, "undo"), UndoJournalLocation.Folder);
         UndoForThisProcess current = UndoForThisProcess.Current;
         Assert.Equal(UndoJournalLocation.Folder, current.Folder);
         Assert.Equal(UndoJournalLocation.Folder, current.Journal.Folder);
-        Assert.Equal(current.Mode);
-        Assert.Equal(current.Mode == current.Journal.IsLive);
         Assert.Equal(new Action<UndoTrailLine>(UndoTrail.ToTheActivityTrail), current.Trail);
         Assert.Same(current, UndoForThisProcess.Current);
     }
@@ -226,11 +224,6 @@ public sealed class UndoForThisProcessTests : IDisposable
             Assert.Equal(UndoOutcomeKind.ListUnavailable, waiting.Door().Undo().Kind);
             UndoRecoveryRun? launch = waiting.RecoverAtLaunch();
             Assert.True(launch is null || launch.Settled.Count == 0);
-
-            var shadow = new UndoForThisProcess(ListFolder, null);
-            Assert.Equal(UndoOutcomeKind.AppliedWithoutARecord, shadow.Door().Perform(Draft(Third)).Kind);
-            Assert.Equal(New(Third), File.ReadAllBytes(Full(Third)));
-            File.WriteAllBytes(Full(Third), Old(Third));
         }
         finally
         {

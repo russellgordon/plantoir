@@ -245,9 +245,9 @@ internal sealed class UndoScribe : IDisposable
     internal List<UndoTrailLine> TrailLines { get; } = [];
 
     /// <summary>The real door on this scribe's journal, live, as this process (or as the process <paramref name="pid"/> names).</summary>
-    internal UndoDoor Door(UndoSeams? seams = null, long? pid = null, UndoMode mode = IUndoMaintainers? maintainers = null,
+    internal UndoDoor Door(UndoSeams? seams = null, long? pid = null, IUndoMaintainers? maintainers = null,
                            IUndoExternalPlaces? places = null) =>
-        new(Journal, mode, maintainers ?? Maintainers, seams, Process(pid ?? Environment.ProcessId), trail: line => { lock (TrailLines) TrailLines.Add(line); },
+        new(Journal, maintainers ?? Maintainers, seams, Process(pid ?? Environment.ProcessId), trail: line => { lock (TrailLines) TrailLines.Add(line); },
             places: places ?? Places);
 
     /// <summary>The draft of a step given as its ops (U2's kinds, through <c>Perform(UndoOpsDraft)</c>), in a working folder or in none.</summary>
@@ -354,9 +354,6 @@ internal sealed class UndoScribe : IDisposable
 
     /// <summary>What pruning and deletion decide, carried out by the product inside the lock.</summary>
     internal void Prune() => Journal.WithLock(writer => Door().RecoverThenPrune(writer));
-
-    /// <summary>The one clearing at the flip, through the door; the seq it wrote, or null when nothing was on the list.</summary>
-    internal long? GoLive() => Door().ClearTheListAsTheSwitchGoesLive() ? Fold().LastClearing!.Value.Seq : null;
 
     internal sealed record Outcome(string Name, long? Seq = null, string? Page = null, int Others = 0, string? Cleared = null, long? ClearedSeq = null);
 

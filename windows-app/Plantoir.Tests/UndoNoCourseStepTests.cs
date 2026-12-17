@@ -52,7 +52,7 @@ public sealed class UndoNoCourseStepTests : IDisposable
 
     private static byte[] Utf8(string text) => new UTF8Encoding(false).GetBytes(text);
 
-    private UndoForThisProcess List(UndoMode mode = UndoMode.Shadow) => new(ListFolder, mode, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     /// <summary>A step with no course giving the shelf's group for courses with no school year a name: one member, absent before.</summary>
     private static UndoActionStep ShelfStep(UndoForThisProcess list, string fullPath, string workingFolder)
@@ -132,53 +132,19 @@ public sealed class UndoNoCourseStepTests : IDisposable
     }
 
     /// <summary>
-    /// In shadow, with a list that cannot be written (a FILE where its folder
-    /// would go): the change is still made, and its one trail line names no
-    /// course and starts at "the undo list could not record".
-    /// </summary>
-    [Fact]
-    public void InShadowAListThatCannotBeWrittenStillMakesTheChangeAndTheLineNamesNoCourse()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(ListFolder)!);
-        File.WriteAllText(ListFolder, "not a folder");
-
-        ShelfStep(List()).Make();
-
-        Assert.Equal("Example courses", NoYearGroupName(ShelfFile));
-        UndoTrailLine line = Assert.Single(_trail);
-        Assert.Equal(Plantoir.Core.Scripting.ActivityTrail.Event.UndoCouldNotRecordAStep, line.Event);
-        Assert.Null(line.Course);
-        Assert.Null(line.Section);
-        Assert.StartsWith("the undo list could not record renameReferenceGroup", line.Words, StringComparison.Ordinal);
-        Assert.EndsWith("The change went ahead (the list is not in use yet).", line.Words, StringComparison.Ordinal);
-    }
-
-    /// <summary>
     /// A file planned outside the working folder cannot be named in a step:
-    /// live, the step refuses and the file is unchanged; in shadow it is
-    /// written plainly with its one trail line, which names no course. MUST
+    /// the step refuses and the file is unchanged (#949 W0: one mode). MUST
     /// FAIL with the working folder worked out as the given folder's
-    /// grandparent (which holds the outside file), and with a placeholder
-    /// course on the line.
+    /// grandparent (which holds the outside file).
     /// </summary>
     [Fact]
-    public void AFileOutsideTheWorkingFolderRefusesLiveAndIsWrittenPlainlyInShadow()
+    public void AFileOutsideTheWorkingFolderRefusesTheStep()
     {
         string outsideFile = Path.Combine(OutsideFolder, "reference-shelf.json");
         File.WriteAllBytes(outsideFile, Utf8(ShelfText));
 
-        Assert.Throws<UndoStepRefusedException>(ShelfStep(List(UndoMode.Live), outsideFile, Folder).Make);
+        Assert.Throws<UndoStepRefusedException>(ShelfStep(List(), outsideFile, Folder).Make);
         Assert.Null(NoYearGroupName(outsideFile));
-        Assert.Empty(Begins());
-        _trail.Clear();
-
-        ShelfStep(List(), outsideFile, Folder).Make();
-
-        Assert.Equal("Example courses", NoYearGroupName(outsideFile));
-        UndoTrailLine line = Assert.Single(_trail);
-        Assert.Null(line.Course);
-        Assert.Null(line.Section);
-        Assert.Equal("the undo list could not record renameReferenceGroup: a file it writes cannot be named in a step. The change went ahead (the list is not in use yet).", line.Words);
         Assert.Empty(Begins());
     }
 }

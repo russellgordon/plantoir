@@ -57,7 +57,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
         string[] online = { BackupPath(First), BackupPath(Second) };
         BackupDeleter.Outcome outcome = BackupDeleter.Delete(Items(First, Second, Third), new HashSet<string>(), Courses, Folder,
-            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => online.Contains(path));
+            new UndoDoor(journal), bin, keptOnlineOnly: path => online.Contains(path));
         Assert.True(outcome.AsksBeforeDeletingSeveral, "several with some in OneDrive were not asked about");
         Assert.Equal("2 of these 3 backups are stored in OneDrive. Deleting them moves them to OneDrive’s recycle bin, and Undo can’t bring those 2 back.",
             outcome.OnlineOnlyMessage);
@@ -87,7 +87,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
         string[] online = { BackupPath(First), BackupPath(Second) };
         BackupDeleter.Outcome outcome = BackupDeleter.Delete(Items(First, Second, Third), new HashSet<string>(), Courses, Folder,
-            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => online.Contains(path), onlineOnlyAnswered: true);
+            new UndoDoor(journal), bin, keptOnlineOnly: path => online.Contains(path), onlineOnlyAnswered: true);
         Assert.False(outcome.AsksBeforeDeletingSeveral);
         Assert.Equal(3, outcome.Deleted.Count);
         Assert.Empty(outcome.Failed);
@@ -110,7 +110,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
         string online = BackupPath(First);
         BackupDeleter.Outcome outcome = BackupDeleter.Delete(Items(First), new HashSet<string>(), Courses, Folder,
-            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => path == online);
+            new UndoDoor(journal), bin, keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => path == online);
         Assert.Equal(online, outcome.AskAboutDeletingForGood?.FilePath);
         Assert.False(outcome.AsksAboutOneDrive);
         Assert.Equal("This backup is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring it back.", outcome.OnlineOnlyMessage);
@@ -126,7 +126,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
         string online = BackupPath(First);
         BackupDeleter.Outcome outcome = BackupDeleter.Delete(Items(First), new HashSet<string>(), Courses, Folder,
-            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => path == online);
+            new UndoDoor(journal), bin, keptOnlineOnly: path => path == online);
         Assert.Equal(BackupDeleteWording.OneDriveMessage, outcome.OnlineOnlyMessage);
     }
 
@@ -136,7 +136,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         UndoJournal journal = Journal();
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
         BackupDeleter.Outcome outcome = BackupDeleter.Delete(Items(First, Second), new HashSet<string>(), Courses, Folder,
-            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => false);
+            new UndoDoor(journal), bin, keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => false);
         Assert.Null(outcome.OnlineOnlyMessage);
         Assert.False(outcome.AsksBeforeDeletingSeveral);
         Assert.Equal(2, outcome.Deleted.Count);
@@ -149,7 +149,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
         string[] online = { BackupPath(First), BackupPath(Second) };
         BackupDeleter.Outcome outcome = BackupDeleter.Delete(Items(First, Second, Third), new HashSet<string>(), Courses, Folder,
-            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => online.Contains(path));
+            new UndoDoor(journal), bin, keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => online.Contains(path));
         Assert.True(outcome.AsksBeforeDeletingSeveral, "several kept online only by another service were not asked about");
         Assert.Equal("2 of these 3 backups are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring those 2 back.",
             outcome.OnlineOnlyMessage);
@@ -158,7 +158,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         foreach (string name in new[] { First, Second, Third }) Assert.True(File.Exists(BackupPath(name)), name + " went before the question");
 
         BackupDeleter.Outcome after = BackupDeleter.Delete(Items(First, Second, Third), new HashSet<string>(), Courses, Folder,
-            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => online.Contains(path), onlineOnlyAnswered: true);
+            new UndoDoor(journal), bin, keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => online.Contains(path), onlineOnlyAnswered: true);
         Assert.Equal(3, after.Deleted.Count);
         Assert.Equal(2, after.DeletedOnlineOnly.Count);
         Assert.Equal(1, bin.Calls);
@@ -181,7 +181,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
         string[] online = { BackupPath(First), BackupPath(Second) };
         BackupDeleter.Outcome outcome = BackupDeleter.Delete(Items(First, Second, Third), new HashSet<string>(), Courses, Folder,
-            new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => online.Contains(path), onlineOnlyAnswered: true);
+            new UndoDoor(journal), bin, keptOnlineOnly: path => online.Contains(path), onlineOnlyAnswered: true);
         string line = BackupDeleter.TrailLine(outcome);
         Assert.StartsWith("moved 1 backup of ICS3U to the Recycle Bin: " + Third + "; deleted for good", line);
     }
@@ -198,7 +198,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
                    step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
         {
             outcome = BackupDeleter.Delete(Items(First, Second, Third), new HashSet<string>(), Courses, Folder,
-                new UndoDoor(journal, UndoMode.Live), bin, keptOnlineOnly: path => online.Contains(path), onlineOnlyAnswered: true);
+                new UndoDoor(journal), bin, keptOnlineOnly: path => online.Contains(path), onlineOnlyAnswered: true);
         }
         Assert.Empty(outcome.DeletedOnlineOnly);
         Assert.True(File.Exists(BackupPath(First)), "the one kept online only went although the rest were refused");
@@ -212,7 +212,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
     {
         UndoJournal journal = Journal();
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
-        ArchiveDeleter.Outcome outcome = ArchiveDeleter.Delete(Archive(), Folder, new UndoDoor(journal, UndoMode.Live), bin,
+        ArchiveDeleter.Outcome outcome = ArchiveDeleter.Delete(Archive(), Folder, new UndoDoor(journal), bin,
             keptOnlineOnly: path => path == ArchivePath, keptOnlineOnlyElsewhere: path => false);
         Assert.True(outcome.AskAboutDeletingForGood);
         Assert.Equal("This archive is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring it back.", outcome.OnlineOnlyMessage);
@@ -227,7 +227,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
     {
         UndoJournal journal = Journal();
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
-        ArchiveDeleter.Outcome outcome = ArchiveDeleter.Delete(Archive(), Folder, new UndoDoor(journal, UndoMode.Live), bin,
+        ArchiveDeleter.Outcome outcome = ArchiveDeleter.Delete(Archive(), Folder, new UndoDoor(journal), bin,
             keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => path == ArchivePath);
         Assert.True(outcome.AskAboutDeletingForGood);
         Assert.Equal("This archive is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring it back.", outcome.OnlineOnlyMessage);
@@ -239,7 +239,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
     {
         UndoJournal journal = Journal();
         var bin = new UndoStandInRecycleBin(Path.Combine(_root, "Recycle Bin"));
-        ArchiveDeleter.Outcome outcome = ArchiveDeleter.Delete(Archive(), Folder, new UndoDoor(journal, UndoMode.Live), bin,
+        ArchiveDeleter.Outcome outcome = ArchiveDeleter.Delete(Archive(), Folder, new UndoDoor(journal), bin,
             keptOnlineOnly: path => false, keptOnlineOnlyElsewhere: path => false);
         Assert.True(outcome.Deleted);
         Assert.Null(outcome.OnlineOnlyMessage);

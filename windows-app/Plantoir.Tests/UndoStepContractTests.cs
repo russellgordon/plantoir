@@ -94,7 +94,7 @@ public sealed class UndoStepContractTests : IDisposable
                     .Count(op => (string?)op!["kind"] == UndoOp.EditLine));
             }
         }
-        var door = new UndoDoor(journal, UndoMode.Live);
+        var door = new UndoDoor(journal);
         UndoOutcome made = door.Perform(new UndoStepDraft
         {
             ActionKey = "publishPages", MadeBy = "menu", WorkingFolder = folder, Course = "TST1O", Section = 1, Holds = "section",

@@ -80,7 +80,7 @@ public sealed class UndoDoorTests : IDisposable
         journal.WithLock(writer => writer.WriteBlobs([before, after], 1));
         Assert.Empty(journal.Read().Folded.Steps);
 
-        var door = new UndoDoor(journal, UndoMode.Live);
+        var door = new UndoDoor(journal);
         UndoOutcome made = door.Perform(Draft((APage, before, after)));
         Assert.Equal(UndoOutcomeKind.Applied, made.Kind);
         Assert.Equal(UndoOp.WriteFile, Assert.Single(journal.Read().Folded.Steps[made.Seq!.Value].Step.Ops).Kind);
@@ -97,7 +97,7 @@ public sealed class UndoDoorTests : IDisposable
         Write(APage, Old);
         Write(other, Old);
         UndoJournal journal = Journal();
-        var door = new UndoDoor(journal, UndoMode.Live);
+        var door = new UndoDoor(journal);
         Assert.Equal(UndoOutcomeKind.Applied, door.Perform(Draft((APage, Old, New))).Kind);
         Assert.Equal("undone", door.Undo().Word);
         UndoOutcome refused;
@@ -155,13 +155,13 @@ public sealed class UndoDoorTests : IDisposable
         // the ops entry refuses it (the final sweep of W2a/W2b): never recorded
         // and made with its re-derivation skipped, which would leave it not
         // available to every Undo and block the list.
-        UndoOutcome withoutARunner = new UndoDoor(journal, UndoMode.Live).Perform(draft);
+        UndoOutcome withoutARunner = new UndoDoor(journal).Perform(draft);
         Assert.Equal("notReadable", withoutARunner.Word);
         Assert.Equal(Old, File.ReadAllBytes(Full(APage)));
         Assert.Empty(journal.Read().Folded.Steps);
         Assert.Equal(UndoOutcomeKind.Applied, new UndoDoor(journal, maintainers).Perform(draft).Kind);
         Assert.Equal(1, maintainers.Rederived);
-        Assert.Equal("notAvailable", new UndoDoor(journal, UndoMode.Live).Undo().Word);
+        Assert.Equal("notAvailable", new UndoDoor(journal).Undo().Word);
         Assert.Equal(New, File.ReadAllBytes(Full(APage)));
         Assert.Equal("undone", new UndoDoor(journal, maintainers).Undo().Word);
         Assert.Equal(2, maintainers.Rederived);
@@ -178,7 +178,7 @@ public sealed class UndoDoorTests : IDisposable
             ActionKey = "rollOver", MadeBy = "menu", WorkingFolder = Folder, Course = "TST1O", Section = 1, Holds = "section",
             Ops = [new JsonObject { ["kind"] = "notAKind", ["path"] = APage, ["resultingPath"] = "$R123.md", ["digest"] = new string('a', 64) }],
         };
-        UndoOutcome outcome = new UndoDoor(journal, UndoMode.Live).Perform(draft);
+        UndoOutcome outcome = new UndoDoor(journal).Perform(draft);
         Assert.Equal("notReadable", outcome.Word);
         Assert.Empty(journal.Read().Folded.Steps);
         Assert.Equal(Old, File.ReadAllBytes(Full(APage)));
@@ -195,7 +195,7 @@ public sealed class UndoDoorTests : IDisposable
             ActionKey = "publishPages", MadeBy = "menu", WorkingFolder = Folder, Course = "TST1O", Section = 1, Holds = "section",
             Ops = UndoLineOps.ForAFile(APage, Old, New),
         };
-        var door = new UndoDoor(journal, UndoMode.Live);
+        var door = new UndoDoor(journal);
         Assert.Equal(UndoOutcomeKind.Applied, door.Perform(draft).Kind);
         Assert.Equal(New, File.ReadAllBytes(Full(APage)));
         Assert.Equal("undone", door.Undo().Word);
@@ -217,7 +217,7 @@ public sealed class UndoDoorTests : IDisposable
     {
         Write(APage, Old);
         UndoJournal journal = Journal();
-        var door = new UndoDoor(journal, UndoMode.Live);
+        var door = new UndoDoor(journal);
         // A dead process's step 1, begun on a.md and never finished, with its staged files left beside the page.
         string identity = new FolderIdentityFile(Path.Combine(Folder, "courses", ".internal", "folder-id"), _clock).ReadOrMake()!;
         journal.WithLock(writer => writer.Append(new JsonObject

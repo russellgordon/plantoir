@@ -34,7 +34,7 @@ internal sealed record UndoTrailLine(ActivityTrail.Event Event, string? Course, 
                                      IReadOnlyList<string>? Kept = null, IReadOnlyList<string>? NoLongerInTheList = null);
 
 /// <summary>What became of a change the list could not record (the mac's <c>UndoUnrecordedChange</c>).</summary>
-internal enum UndoUnrecordedChange { WentAhead, NothingWasChanged, StoppedPartWay, MadeButNotClosed }
+internal enum UndoUnrecordedChange { NothingWasChanged, StoppedPartWay, MadeButNotClosed }
 
 /// <summary>
 /// The trail lines Undo writes (<c>activityTrail.mustRecord</c>), in the
@@ -45,15 +45,14 @@ internal enum UndoUnrecordedChange { WentAhead, NothingWasChanged, StoppedPartWa
 internal static class UndoTrail
 {
     /// <summary>
-    /// <c>the undo list could not record publishPages: the list was busy. The
-    /// change went ahead (the list is not in use yet).</c> (the mac's
+    /// <c>the undo list could not record publishPages: the list was busy.
+    /// Nothing was changed.</c> (the mac's
     /// <c>couldNotRecordLine</c>; <c>activityTrail.mustRecord</c>'s "undo could
     /// not record a step"). The course and section go in front, as every line.
     /// </summary>
     internal static string CouldNotRecordWords(string action, string why, UndoUnrecordedChange change) =>
         $"the undo list could not record {action}: {why}. " + change switch
         {
-            UndoUnrecordedChange.WentAhead => "The change went ahead (the list is not in use yet).",
             UndoUnrecordedChange.NothingWasChanged => "Nothing was changed.",
             UndoUnrecordedChange.StoppedPartWay => "The change stopped part way; what a file held before is kept beside it.",
             _ => "The change was made; its record is finished at the next chance.",

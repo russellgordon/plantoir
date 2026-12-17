@@ -51,7 +51,7 @@ public sealed class UndoActionStepFolderMoveTests : IDisposable
         Write(Media + "/sub/b.md", "B\n");
     }
 
-    private UndoForThisProcess List(UndoMode mode = UndoMode.Shadow) => new(ListFolder, mode, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     private UndoActionStep Step(UndoForThisProcess list) =>
         new(new UndoStepMaker("sheet", "renameFolder"), Folder, "TST1O", null, holds: "course", undo: list);

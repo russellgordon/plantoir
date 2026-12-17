@@ -39,7 +39,7 @@ public sealed class UndoTrashOpTests : IDisposable
         new(Path.Combine(_root, "undo"), _clock, process => process is not null && _alive.Contains(process.Pid),
             step => UndoJournalChecks.FolderIsReachable(step, _clock), memory: _memory, readRetry: TimeSpan.Zero);
 
-    private UndoDoor Door(UndoJournal journal) => new(journal, UndoMode.Live);
+    private UndoDoor Door(UndoJournal journal) => new(journal);
 
     private void MakeTheBackup()
     {
