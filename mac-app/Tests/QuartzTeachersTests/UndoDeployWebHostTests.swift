@@ -647,36 +647,24 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertTrue(UndoWebsiteRecovery.holdsACutOffWebsiteStep(afterTheCrash), "tried again later")
     }
 
-    /// MEDIUM 2: the host's reading is made before the list's lock is
-    /// taken, so another change to the folder made while the host is slow
-    /// is not held up by it (Round 27 number 8).
+    /// MEDIUM 2: every reading of the host is made with the list's lock
+    /// free, so another change to the folder made while the host is slow is
+    /// not held up by it (Round 27 number 8); only the roll-back itself is
+    /// made inside, under a short cap.
     func testTheListIsNotLockedWhileTheHostIsRead() async throws {
         try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"6750a1\""))
         try await deploy(to: [netlify])
         host.show("netlify", "3f1c", netlifyVersion("6751b2"))
-        let reading: XCTestExpectation = expectation(description: "the host is being read")
-        let held: HeldWebsiteHost = HeldWebsiteHost(base: host, reading: reading)
         let list: UndoJournal = try journal()
+        let watching: LockWatchingWebsiteHost = LockWatchingWebsiteHost(base: host, list: list)
         let workingFolder: URL = root
-        let undo: Task<UndoOutcome, Never> = Task.detached {
-            return await UndoLeaseTaking.move(
-                UndoDirection.backward, in: list, resolveRoot: { (_: UndoWorkingFolder) -> URL? in workingFolder },
-                places: UndoMovePlaces(website: held)
-            )
-        }
-        await fulfillment(of: [reading], timeout: 20)
-        var lockedMeanwhile: Bool = false
-        do {
-            try list.withLock(waitingAtMost: UndoSwitch.lockWaitSeconds) { (_: UndoJournalWriter) in
-                lockedMeanwhile = true
-            }
-        } catch {
-            lockedMeanwhile = false
-        }
-        held.release()
-        _ = await undo.value
-        XCTAssertTrue(lockedMeanwhile, "another change goes ahead while the host is read")
-        XCTAssertEqual(host.shown("netlify", "3f1c"), netlifyVersion("6750a1"), "the Undo still went ahead")
+        let outcome: UndoOutcome = await UndoLeaseTaking.move(
+            UndoDirection.backward, in: list, resolveRoot: { (_: UndoWorkingFolder) -> URL? in workingFolder },
+            places: UndoMovePlaces(website: watching)
+        )
+        XCTAssertEqual(host.shown("netlify", "3f1c"), netlifyVersion("6750a1"), "the Undo went ahead: \(outcome)")
+        XCTAssertFalse(watching.readings().isEmpty, "the host was read")
+        XCTAssertFalse(watching.readings().contains(true), "no reading was made while the list was locked")
     }
 
     /// MEDIUM 2 and LOW 2: every request has a short cap on its whole time,
@@ -692,47 +680,50 @@ final class UndoDeployWebHostTests: XCTestCase {
     }
 }
 
-/// A host whose readings wait until the test releases them (MEDIUM 2).
-nonisolated final class HeldWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
+/// A host that, at each reading, tries the list's lock from its own
+/// thread and notes whether it was held (MEDIUM 2).
+nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
 
     // MARK: - Stored properties
 
     let base: FakeWebsiteHost
 
-    let reading: XCTestExpectation
+    let list: UndoJournal
 
-    private let condition: NSCondition = NSCondition()
+    private let guardLock: NSLock = NSLock()
 
-    private var released: Bool = false
-
-    private var told: Bool = false
+    /// One entry per reading: true when the list's lock was held then.
+    private var lockedAtEachReading: [Bool] = []
 
     // MARK: - Initializer
 
-    init(base: FakeWebsiteHost, reading: XCTestExpectation) {
+    init(base: FakeWebsiteHost, list: UndoJournal) {
         self.base = base
-        self.reading = reading
+        self.list = list
     }
 
     // MARK: - Functions
 
-    func release() {
-        condition.lock()
-        released = true
-        condition.broadcast()
-        condition.unlock()
+    func readings() -> [Bool] {
+        guardLock.lock()
+        defer {
+            guardLock.unlock()
+        }
+        return lockedAtEachReading
     }
 
     func live(destination: String, site: String) -> UndoWebsiteLive {
-        condition.lock()
-        if !told {
-            told = true
-            reading.fulfill()
+        var held: Bool = true
+        do {
+            try list.withLock(waitingAtMost: 0.2) { (_: UndoJournalWriter) in
+                held = false
+            }
+        } catch {
+            held = true
         }
-        while !released {
-            condition.wait()
-        }
-        condition.unlock()
+        guardLock.lock()
+        lockedAtEachReading.append(held)
+        guardLock.unlock()
         return base.live(destination: destination, site: site)
     }
 
