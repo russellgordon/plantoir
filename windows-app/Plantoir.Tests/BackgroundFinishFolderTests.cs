@@ -134,6 +134,16 @@ public class BackgroundFinishFolderTests
         Assert.False(BackupDeleter.WritesATrailLine(failed));
     }
 
+    /// <summary>A delete whose only backup was already gone from disk still re-reads the list, so its row goes, with nothing said (Round 27 item 6).</summary>
+    [Fact]
+    public void ABackupOnlyAlreadyGoneReloadsTheWindow()
+    {
+        var item = new BackupItem("ICS3U", new DateTime(2026, 9, 1, 12, 0, 0), @"C:\b\ICS3U_backup_2026-09-01_120000.zip");
+        var none = Array.Empty<BackupItem>();
+        var alreadyGone = new BackupDeleter.Outcome(none, none, Array.Empty<BackupDeleter.Failure>()) { AlreadyGone = new[] { item } };
+        Assert.True(BackupDeleter.ReloadsTheWindow(alreadyGone), "a backup already gone from disk keeps its row");
+    }
+
     [Fact]
     public void AnArchiveThatCouldNotGoReloadsTheWindow()
     {
