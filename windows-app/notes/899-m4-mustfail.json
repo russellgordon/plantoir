@@ -119,5 +119,16 @@
     ],
     "mustFail": "testTheEndOfAnAssistantTurnRedrawsTheMenu",
     "what": "the holds (the assistant's work among them) read where Observation cannot see them"
+  },
+  {
+    "row": 12,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "                try? course.configuration.rebaseOnTheFile(url: course.configFileURL)\n",
+    "replace": "                _ = course\n",
+    "classes": [
+      "UndoEveryWindowShowsItTests"
+    ],
+    "mustFail": "testAnUnsavedEditOfAnotherKeyIsKeptAndTheUndoIsShown",
+    "what": "a window with unsaved Course Settings edits keeps its whole old copy (also testAnUndoOfAddSectionShowsInAWindowWithUnsavedEdits)"
   }
 ]

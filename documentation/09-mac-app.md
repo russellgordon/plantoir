@@ -20987,7 +20987,9 @@ runs once: every open window on the folder the list belongs to reads what
 a folder reload reads (`reloadCourses(keepingUnsavedEdits: true)`: the
 sidebar, courses and sections, each course's settings, and so the page on
 screen), and a course whose Course Settings hold edits nobody saved keeps
-its own object (#265, as `followWrite` does). The step's course, as it is
+its own object, re-based on the file (`CourseConfiguration.rebaseOnTheFile`:
+each key typed there stays, every other key and the section list take the
+file, by the per-key rule a Save writes with, #265). The step's course, as it is
 now called, is selected only in the window the teacher is in
 (`UndoMenuState.frontmostWindowModel`, the menu's own rule); a selection
 naming a course the step took away names nothing. No window is ordered

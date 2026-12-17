@@ -1862,6 +1862,30 @@ class CourseConfiguration {
         values = dictionary
     }
 
+    /// Re-bases a copy holding unsaved edits on the file as it is now
+    /// (#899 M4, Round 26: an Undo chosen in another window): each key the
+    /// teacher changed here stays hers, every other key (the section list
+    /// among them) takes the file, by the per-key rule a Save writes with
+    /// (#265). The file then counts as what this copy last read.
+    func rebaseOnTheFile(url: URL) throws {
+        let data: Data = try Data(contentsOf: url)
+        if data == lastSavedData {
+            return
+        }
+        guard let onDisk = CourseConfiguration.decodedDictionary(data) else {
+            throw CourseConfigurationError.notADictionary
+        }
+        guard let base = CourseConfiguration.decodedDictionary(lastSavedData) else {
+            lastSavedData = data
+            values = onDisk
+            return
+        }
+        var result: WriteResult = WriteResult()
+        let rebased: [String: Any] = CourseConfiguration.merged(mine: values, base: base, onDisk: onDisk, result: &result)
+        lastSavedData = data
+        values = rebased
+    }
+
     /// Replaces this copy with what is in the file now even when the file's
     /// bytes are the ones last saved: after Put It Back wrote a Save's old
     /// values back (#899), the copy still holds the values that Save tried

@@ -53,8 +53,10 @@ final class UndoEveryWindowShowsItTests: XCTestCase {
     }
 
     /// The course's settings file as a Save or an Undo leaves it.
-    func writeSettings(in root: URL, courseName: String, sections: [Int]) throws {
-        let values: [String: Any] = ["course_code": "ICS3U", "course_name": courseName, "section_numbers": sections]
+    func writeSettings(in root: URL, courseName: String, sections: [Int], showReadingTime: Bool = false) throws {
+        let values: [String: Any] = [
+            "course_code": "ICS3U", "course_name": courseName, "section_numbers": sections, "show_reading_time": showReadingTime,
+        ]
         let data: Data = try JSONSerialization.data(withJSONObject: values, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: root.appendingPathComponent("courses/ICS3U/course_config.json"))
     }
@@ -126,6 +128,45 @@ final class UndoEveryWindowShowsItTests: XCTestCase {
         let onDisk: CourseConfiguration = try CourseConfiguration(contentsOf: root.appendingPathComponent("courses/ICS3U/course_config.json"))
         XCTAssertEqual(onDisk.courseName, "Old Name")
         XCTAssertEqual(try ics3u(in: b).configuration.courseName, "Old Name")
+    }
+
+    /// (2b) A holds an unsaved edit of one setting, and the Undo takes back
+    /// another: A keeps the typing AND shows the undone setting, on the same
+    /// object (the review of M4, MEDIUM 1). MUST FAIL with the whole old
+    /// copy kept.
+    func testAnUnsavedEditOfAnotherKeyIsKeptAndTheUndoIsShown() throws {
+        let root: URL = try workingFolder(courseName: "Saved Name", sections: [1])
+        try writeSettings(in: root, courseName: "Saved Name", sections: [1], showReadingTime: true)
+        let a: WorkspaceModel = aWindowModel(on: root)
+        let b: WorkspaceModel = aWindowModel(on: root)
+        let edited: Course = try ics3u(in: a)
+        XCTAssertTrue(edited.configuration.showReadingTime)
+        edited.configuration.courseName = "Typed, not saved"
+        // The Undo of the Save that turned reading time on.
+        try writeSettings(in: root, courseName: "Saved Name", sections: [1], showReadingTime: false)
+        WorkspaceModel.showTheResult(ofStepInFolderAt: folderPath(root), course: "ICS3U", chosenIn: b, in: [a, b])
+        let shown: Course = try ics3u(in: a)
+        XCTAssertTrue(shown === edited)
+        XCTAssertEqual(shown.configuration.courseName, "Typed, not saved")
+        XCTAssertFalse(shown.configuration.showReadingTime)
+        XCTAssertTrue(shown.configuration.hasUnsavedChanges)
+    }
+
+    /// (2c) Undo of Add Section while A holds an unsaved edit of the course:
+    /// A's sidebar lists the sections as the file now does, the typing kept.
+    /// MUST FAIL with the whole old copy kept.
+    func testAnUndoOfAddSectionShowsInAWindowWithUnsavedEdits() throws {
+        let root: URL = try workingFolder(courseName: "Course", sections: [1, 2])
+        let a: WorkspaceModel = aWindowModel(on: root)
+        let b: WorkspaceModel = aWindowModel(on: root)
+        let edited: Course = try ics3u(in: a)
+        edited.configuration.courseName = "Typed, not saved"
+        try writeSettings(in: root, courseName: "Course", sections: [1])
+        WorkspaceModel.showTheResult(ofStepInFolderAt: folderPath(root), course: "ICS3U", chosenIn: b, in: [a, b])
+        let shown: Course = try ics3u(in: a)
+        XCTAssertTrue(shown === edited)
+        XCTAssertEqual(shown.configuration.sectionNumbers, [1])
+        XCTAssertEqual(shown.configuration.courseName, "Typed, not saved")
     }
 
     /// (3) Undo of Add Section: both sidebars list the sections as before.

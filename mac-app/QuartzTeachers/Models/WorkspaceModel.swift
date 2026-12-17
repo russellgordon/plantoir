@@ -2535,6 +2535,16 @@ class WorkspaceModel {
         if isTheReadingAfterRecovery || keepsUnsavedEdits {
             loadedCourses = WorkspaceModel.keepingUnsavedEdits(of: earlierCourses, in: loadedCourses)
         }
+        if keepsUnsavedEdits {
+            // A kept copy shows the file under the keys nobody typed in
+            // (#899 M4, the review's MEDIUM 1): the Undo's result is on
+            // screen in this window too, the teacher’s typing kept. A file
+            // that cannot be read leaves the copy as it was, as `followWrite`
+            // does; the next reading reports it the usual way.
+            for course in loadedCourses where course.configuration.hasUnsavedChanges {
+                try? course.configuration.rebaseOnTheFile(url: course.configFileURL)
+            }
+        }
         courses = loadedCourses
         referenceShelf = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL)
         // A reference course says it is frozen; this is what makes that still
