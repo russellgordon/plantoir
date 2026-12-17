@@ -59,38 +59,66 @@ public sealed class AppSettings
     public string CloudflareAccountId { get; set; } = "";
 
     /// <summary>
-    /// Raised after <see cref="ChangeCloudflareAccountId"/> stores a new ID, on
-    /// the thread that changed it, so every read-only display (a course's
-    /// Deploying section, the new-course wizard) shows it — and re-validates —
-    /// at once (#491). Static because the ID is app-wide; a subscriber
-    /// unsubscribes when its view unloads.
+    /// Raised after the Account ID in memory changes (typed in File ▸ Settings ▸
+    /// Deploying, or set by an Undo or a Redo), on the thread that changed it,
+    /// so every read-only display (a course's Deploying section, the new-course
+    /// wizard) shows it — and re-validates — at once (#491). Static because the
+    /// ID is app-wide; a subscriber unsubscribes when its view unloads.
     /// </summary>
     public static event Action? CloudflareAccountIdChanged;
-
-    /// <summary>
-    /// The one way the Account ID is changed (#491): File ▸ Settings ▸ Deploying
-    /// calls it as the teacher types. Saved at once and announced; nothing when
-    /// the value is unchanged. <c>CloudflareAccountInSettingsTests</c> holds every
-    /// write in the app to <c>DeployingSettingsPane</c>.
-    /// </summary>
-    public void ChangeCloudflareAccountId(string id)
-    {
-        if (CloudflareAccountId == id) return;
-        CloudflareAccountId = id;
-        Save();
-        CloudflareAccountIdChanged?.Invoke();
-    }
 
     /// <summary>What one commit of the Account ID changed in the store: the ID at the last commit, and the ID stored now.</summary>
     public sealed record AccountIdChange(string Before, string After);
 
-    /// <summary>Win-33 tests first: a stub with today's write.</summary>
-    public void TypeCloudflareAccountId(string id) => ChangeCloudflareAccountId(id);
+    /// <summary>
+    /// The stored ID while one typed is not yet committed; null when the ID in
+    /// memory is the stored one (#899 Win-33).
+    /// </summary>
+    private string? _accountIdAtLastCommit;
 
-    /// <summary>Win-33 tests first: a stub that commits nothing.</summary>
-    public AccountIdChange? CommitCloudflareAccountId() => null;
+    /// <summary>
+    /// File ▸ Settings ▸ Deploying, as the teacher types (#899 Win-33, the
+    /// mac's U4d-7b): the ID is changed in memory only and announced, so a
+    /// wizard waiting on it enables Create the moment it is valid. Nothing is
+    /// stored and no step is made until <see cref="CommitCloudflareAccountId"/>.
+    /// <c>CloudflareAccountInSettingsTests</c> holds every write in the app to
+    /// <c>DeployingSettingsPane</c>.
+    /// </summary>
+    public void TypeCloudflareAccountId(string id)
+    {
+        if (CloudflareAccountId == id) return;
+        _accountIdAtLastCommit ??= CloudflareAccountId;
+        CloudflareAccountId = id;
+        CloudflareAccountIdChanged?.Invoke();
+    }
 
-    /// <summary>Raised when an Undo or a Redo wrote the stored Account ID under this copy, so an open box shows it.</summary>
+    /// <summary>
+    /// The Account ID's commit (Return, leaving the box, the Settings window
+    /// leaving the pane or closing): ONE Settings step from the ID at the last
+    /// commit to the ID typed, and what it changed, for the trail line. Null
+    /// when nothing changed since the last commit (no step, no line), and when
+    /// the step is refused: then the box keeps what was typed, the store is
+    /// unchanged, and the next commit tries again.
+    /// </summary>
+    public AccountIdChange? CommitCloudflareAccountId()
+    {
+        if (_accountIdAtLastCommit is not { } before) return null;
+        string after = CloudflareAccountId;
+        if (before == after)
+        {
+            _accountIdAtLastCommit = null;
+            return null;
+        }
+        if (!ChangeAsAStep(nameof(CloudflareAccountId), new Undo.UndoJson.Text(before), new Undo.UndoJson.Text(after))) return null;
+        _accountIdAtLastCommit = null;
+        return new AccountIdChange(before, after);
+    }
+
+    /// <summary>
+    /// Raised when an Undo or a Redo wrote the stored Account ID under this
+    /// copy, so an open box shows it. Not raised for any other member, so
+    /// another choice's Undo never wipes an ID being typed.
+    /// </summary>
     public event Action? AccountIdFollowedTheStore;
 
     /// <summary>
@@ -134,10 +162,12 @@ public sealed class AppSettings
         get => ObsidianFigureAddOnsAnswers.Reading(ObsidianFigureAddOns);
         set
         {
+            // The offer's answers (Add Them, Not Now with Don't ask again) are
+            // Settings steps too, through the one path (#899 Win-33).
             string stored = ObsidianFigureAddOnsAnswers.Stored(value);
             if (ObsidianFigureAddOns == stored) return;
+            if (!ChangeAsAStep(nameof(ObsidianFigureAddOns), new Undo.UndoJson.Text(ObsidianFigureAddOns), new Undo.UndoJson.Text(stored))) return;
             ObsidianFigureAddOns = stored;
-            Save();
         }
     }
 
@@ -398,7 +428,13 @@ public sealed class AppSettings
         if (member == nameof(PreviewOpensAt)) PreviewOpensAtChanged?.Invoke();
         else if (member == nameof(AsksBeforeStoppingADeploy)) StopQuestionSettingChanged?.Invoke(StopQuestion.Deploy);
         else if (member == nameof(AsksBeforeStoppingAShare)) StopQuestionSettingChanged?.Invoke(StopQuestion.Share);
-        else if (member == nameof(CloudflareAccountId)) CloudflareAccountIdChanged?.Invoke();
+        else if (member == nameof(CloudflareAccountId))
+        {
+            // The stored ID changed: what is typed and not committed gives way to it.
+            _accountIdAtLastCommit = null;
+            CloudflareAccountIdChanged?.Invoke();
+            AccountIdFollowedTheStore?.Invoke();
+        }
     }
 
     /// <summary>
@@ -528,13 +564,32 @@ public sealed class AppSettings
         return new AppSettings();
     }
 
+    /// <summary>
+    /// This copy as the file holds it: an Account ID typed and not committed
+    /// is not stored by another member's save, so only its commit changes it.
+    /// </summary>
+    private string SpelledAsStored()
+    {
+        if (_accountIdAtLastCommit is not { } stored) return JsonConvert.SerializeObject(this, Formatting.Indented);
+        string typed = CloudflareAccountId;
+        CloudflareAccountId = stored;
+        try
+        {
+            return JsonConvert.SerializeObject(this, Formatting.Indented);
+        }
+        finally
+        {
+            CloudflareAccountId = typed;
+        }
+    }
+
     public void Save(string? path = null)
     {
         try
         {
             string file = path ?? DefaultPath;
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, JsonConvert.SerializeObject(this, Formatting.Indented));
+            File.WriteAllText(file, SpelledAsStored());
         }
         catch { }
     }

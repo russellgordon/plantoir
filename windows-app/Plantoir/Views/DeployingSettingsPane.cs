@@ -18,17 +18,18 @@ namespace Plantoir.Views;
 /// <see cref="AppSettings.CloudflareAccountIdChanged"/>.
 /// </summary>
 /// <remarks>
-/// <para><b>Saved as it is typed, recorded when the teacher leaves the field.</b>
-/// Every keystroke is stored (a wizard waiting on the ID enables Create the
-/// moment it is valid), but the trail line is written once — on Enter, when
-/// the field loses focus, when another section is chosen, when the teacher
-/// switches to another window (Settings is modeless, so going back to the main
-/// window moves no focus INSIDE this one and raises no LostFocus — the window's
-/// Deactivated stands in for it), when the window closes, and at quit
-/// (<see cref="SettingsWindow.NoteBeforeQuit"/>) — by
-/// comparing with the ID as it was when the last line was written. A line per
-/// key would bury everything else on the trail; no line at all would leave
-/// "every Cloudflare deploy started failing on Tuesday" with no answer.</para>
+/// <para><b>Held in memory as it is typed, committed when the teacher leaves the field</b>
+/// (#899 Win-33). Every keystroke changes the ID in memory only (a wizard
+/// waiting on it enables Create the moment it is valid); the commit stores it
+/// as ONE Undo step and writes the trail line from what that commit changed —
+/// on Enter, when the field loses focus, when another section is chosen, when
+/// the teacher switches to another window (Settings is modeless, so going back
+/// to the main window moves no focus INSIDE this one and raises no LostFocus —
+/// the window's Deactivated stands in for it), when the window closes, and at
+/// quit (<see cref="SettingsWindow.NoteBeforeQuit"/>). A line per key would
+/// bury everything else on the trail; no line at all would leave "every
+/// Cloudflare deploy started failing on Tuesday" with no answer. The box
+/// follows the store only when an Undo or a Redo changed the stored ID.</para>
 ///
 /// <para><b>The instructions are inline</b>, in an expander under the field,
 /// rather than in a dialog with a field of its own as the mac's sheet has
@@ -44,13 +45,9 @@ public sealed class DeployingSettingsPane
     private readonly TextBox _field;
     private readonly TextBlock _problem;
 
-    /// <summary>The ID as it was when the last trail line was written (or when the pane was built).</summary>
-    private string _idWhenNoted;
-
     public DeployingSettingsPane(AppSettings settings)
     {
         _settings = settings;
-        _idWhenNoted = settings.CloudflareAccountId;
 
         var panel = new StackPanel { Spacing = 8, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
         AddStoppingSection(panel, settings);
@@ -103,14 +100,23 @@ public sealed class DeployingSettingsPane
         panel.Children.Add(FormBuilders.ExampleCaption(
             "Sign in at dash.cloudflare.com and open Workers and Pages — the Account ID is shown on the right, and it’s also the long code in the address bar."));
 
-        // Stored as typed, NOT echoed back: the pane does not listen to
+        // Held in memory as typed, NOT echoed back: the pane does not listen to
         // CloudflareAccountIdChanged, so the trimmed value never replaces the
         // text under the teacher's cursor.
         _field.TextChanged += (_, _) =>
         {
-            _settings.ChangeCloudflareAccountId(_field.Text.Trim());
+            _settings.TypeCloudflareAccountId(_field.Text.Trim());
             RefreshProblem();
         };
+        // Only an Undo or a Redo of the stored ID puts it in the box: listened
+        // to while the box is shown, and shown as stored when it comes back.
+        _field.Loaded += (_, _) =>
+        {
+            _settings.AccountIdFollowedTheStore -= ShowTheStoredId;
+            _settings.AccountIdFollowedTheStore += ShowTheStoredId;
+            ShowTheStoredId();
+        };
+        _field.Unloaded += (_, _) => _settings.AccountIdFollowedTheStore -= ShowTheStoredId;
         _field.KeyDown += (_, args) =>
         {
             if (args.Key == VirtualKey.Enter) NoteTheChange();
@@ -201,12 +207,22 @@ public sealed class DeployingSettingsPane
         _problem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>Writes the trail line if the ID changed since the last one. Safe to call any number of times.</summary>
+    /// <summary>
+    /// Commits the ID typed since the last commit as one Undo step and writes
+    /// the trail line from what the commit changed. Safe to call any number of
+    /// times: nothing changed, nothing written.
+    /// </summary>
     public void NoteTheChange()
     {
-        string now = _settings.CloudflareAccountId;
-        if (DeployingSettings.TrailLine(_idWhenNoted, now) is { } line)
+        if (_settings.CommitCloudflareAccountId() is not { } change) return;
+        if (DeployingSettings.TrailLine(change.Before, change.After) is { } line)
             ActivityTrail.Note(ActivityTrail.Event.CloudflareAccountIdChangedInSettings, line);
-        _idWhenNoted = now;
+    }
+
+    /// <summary>An Undo or a Redo changed the stored ID: the box shows it.</summary>
+    private void ShowTheStoredId()
+    {
+        if (_field.Text.Trim() == _settings.CloudflareAccountId) return;
+        _field.Text = _settings.CloudflareAccountId;
     }
 }
