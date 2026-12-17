@@ -28,6 +28,10 @@ public static class BackupDeleteWording
         ["noTrashQuestion.message"] = "This item will be deleted immediately. You can’t undo this action.",
         ["noTrashQuestion.delete"] = "Delete",
         ["noTrashQuestion.cancel"] = "Cancel",
+        ["oneDriveOnlineOnlyQuestion.message"] =
+            "This backup is stored in OneDrive. Deleting it moves it to OneDrive's recycle bin, and Undo can't bring it back.",
+        ["oneDriveOnlineOnlyQuestion.delete"] = "Delete",
+        ["oneDriveOnlineOnlyQuestion.cancel"] = "Cancel",
         ["notMoved.couldNotRecord.one"] = ForAMomentOne,
         ["notMoved.couldNotRecord.several"] = ForAMomentSeveral,
         ["notMoved.anotherChangeIsUnderWay.one"] = ForAMomentOne,
@@ -94,6 +98,15 @@ public static class BackupDeleteWording
         if (count == 1) return Word("titles.severalOne");
         return Word("titles.several").Replace("{count}", count.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
+
+    /// <summary>The question asked before deleting a backup OneDrive keeps online only (Round 22 number 4).</summary>
+    public static string OneDriveMessage => Word("oneDriveOnlineOnlyQuestion.message");
+
+    /// <summary>Its Delete button.</summary>
+    public static string OneDriveDelete => Word("oneDriveOnlineOnlyQuestion.delete");
+
+    /// <summary>Its Cancel button.</summary>
+    public static string OneDriveCancel => Word("oneDriveOnlineOnlyQuestion.cancel");
 
     /// <summary>The no-Recycle-Bin question's title, naming the backup's file.</summary>
     public static string NoRecycleBinTitle(string fileName) => Word("noTrashQuestion.title").Replace("{fileName}", fileName);

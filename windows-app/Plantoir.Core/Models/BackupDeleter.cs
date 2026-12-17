@@ -50,6 +50,12 @@ public static class BackupDeleter
 
         /// <summary>True for the delete the question asked about: gone for good, with no Undo step.</summary>
         public bool DeletedForGood { get; init; }
+
+        /// <summary>
+        /// True when <see cref="AskAboutDeletingForGood"/> is a backup OneDrive
+        /// keeps online only: the question is OneDrive's (Round 22 number 4).
+        /// </summary>
+        public bool AsksAboutOneDrive { get; init; }
     }
 
     /// <summary>
@@ -66,10 +72,18 @@ public static class BackupDeleter
     public static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string coursesDirectory, string workingFolder) =>
         Delete(asked, held, coursesDirectory, workingFolder, UndoForThisProcess.Current.Door(), UndoRecycleBinForThisProcess.Current);
 
-    /// <summary>The delete through a given door and Recycle Bin (a test's own; never the real Recycle Bin in a test).</summary>
+    /// <summary>
+    /// The delete through a given door and Recycle Bin (a test's own; never the
+    /// real Recycle Bin in a test). <paramref name="keptOnlineOnly"/> says
+    /// whether OneDrive keeps a file online only (<see cref="OneDriveFile.IsKeptOnlineOnly"/>
+    /// unless a test gives its own): such a backup is never sent through the
+    /// door, since OneDrive's online recycle bin would take it and Undo could
+    /// not bring it back.
+    /// </summary>
     internal static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string? coursesDirectory,
-                                   string workingFolder, UndoDoor door, IUndoRecycleBin bin)
+                                   string workingFolder, UndoDoor door, IUndoRecycleBin bin, Func<string, bool>? keptOnlineOnly = null)
     {
+        keptOnlineOnly ??= OneDriveFile.IsKeptOnlineOnly;
         var askedList = asked.ToList();
         var kept = new List<BackupItem>();
         var going = new List<BackupItem>();
@@ -81,6 +95,7 @@ public static class BackupDeleter
         var deleted = new List<BackupItem>();
         var failed = new List<Failure>();
         BackupItem? askAbout = null;
+        var oneDriveKeeps = new List<BackupItem>();
         var alreadyGone = new List<BackupItem>();
         if (going.Count > 0)
         {
@@ -94,6 +109,16 @@ public static class BackupDeleter
                 if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
                 {
                     failed.Add(new Failure(item, NoSuchFileSentence));
+                    continue;
+                }
+                // Kept online only by OneDrive (Round 22 number 4): one asked
+                // for is asked about in OneDrive's words; among several it is
+                // named and left, as one on a drive with no Recycle Bin is.
+                if (keptOnlineOnly(item.FilePath))
+                {
+                    if (askedList.Count == 1)
+                        return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = item, AsksAboutOneDrive = true };
+                    oneDriveKeeps.Add(item);
                     continue;
                 }
                 relative = relative.Replace(Path.DirectorySeparatorChar, '/');
@@ -171,6 +196,8 @@ public static class BackupDeleter
                 }
             }
         }
+        foreach (BackupItem item in oneDriveKeeps)
+            failed.Add(new Failure(item, BackupDeleteWording.NotMovedRecycleBinCannotTakeIt("backup", oneDriveKeeps.Count)));
         // ONE sweep for the whole delete, after every zip is gone (#912 W14):
         // the only way a picture a deleted small backup listed leaves the disk.
         // A picture the step holds is kept by its hold.

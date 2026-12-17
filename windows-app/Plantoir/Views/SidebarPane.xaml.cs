@@ -816,7 +816,7 @@ public sealed partial class SidebarPane : UserControl
             // question the row's Delete Backup asks (Win-10 review MEDIUM 1).
             if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
             {
-                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn)) return;   // All Backups, one chosen
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.AsksAboutOneDrive)) return;   // All Backups, one chosen
                 outcome = await Task.Run(() => BackupDeleter.DeleteForGood(noRecycleBin, courses));
             }
             await FinishBackupDeletion(outcome, askedIn, chosen.Count);
@@ -2240,7 +2240,7 @@ public sealed partial class SidebarPane : UserControl
             var outcome = await Task.Run(() => BackupDeleter.Delete(new[] { item }, held, courses, askedIn));
             if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
             {
-                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn)) return;
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.AsksAboutOneDrive)) return;
                 outcome = await Task.Run(() => BackupDeleter.DeleteForGood(noRecycleBin, courses));
             }
             await FinishBackupDeletion(outcome, askedIn, 1);
@@ -2255,17 +2255,27 @@ public sealed partial class SidebarPane : UserControl
     /// the teacher chose Delete and the folder is still the one asked in.
     /// Every such caller asks through here, as the mac's model asks from
     /// every caller (Win-10 review MEDIUM 1): the row's Delete Backup, All
-    /// Backups with one chosen, and Delete Archive.
+    /// Backups with one chosen, and Delete Archive. A backup OneDrive keeps
+    /// online only is asked about in OneDrive's words instead, with no title
+    /// (Round 22 number 4): Undo could not bring it back from OneDrive's
+    /// online recycle bin.
     /// </summary>
-    private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn)
+    private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn, bool keptOnlineByOneDrive = false)
     {
-        var dialog = new ContentDialog
-        {
-            Title = BackupDeleteWording.NoRecycleBinTitle(fileName),
-            Content = new TextBlock { Text = BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },
-            PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,
-            CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,
-        };
+        var dialog = keptOnlineByOneDrive
+            ? new ContentDialog
+            {
+                Content = new TextBlock { Text = BackupDeleteWording.OneDriveMessage, TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = BackupDeleteWording.OneDriveDelete,
+                CloseButtonText = BackupDeleteWording.OneDriveCancel,
+            }
+            : new ContentDialog
+            {
+                Title = BackupDeleteWording.NoRecycleBinTitle(fileName),
+                Content = new TextBlock { Text = BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,
+                CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,
+            };
         // Delete is plain, never the accent (deleteIsDestructive false: the
         // teacher chose the delete); no default, the focus on Cancel, which
         // Esc presses (#979).

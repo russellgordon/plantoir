@@ -3531,6 +3531,13 @@
       "cancelKey": "Escape",
       "why": "The Finder's own words on a drive with no Trash (round 6 Q2, letter for letter). {fileName} is the backup's file name. Delete is a plain button, not the destructive style: HIG, Alerts: \"Use the destructive style to identify a button that performs a destructive action people didn’t deliberately choose.\" The teacher chose Delete Backup, so Delete carries out what they asked for, as the Finder's Empty Trash button does."
     },
+    "oneDriveOnlineOnlyQuestion": {
+      "platform": "windows",
+      "message": "This backup is stored in OneDrive. Deleting it moves it to OneDrive's recycle bin, and Undo can't bring it back.",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "why": "Windows only (Russell, Round 22 number 4, 2026-12-16, letter for letter): a backup OneDrive keeps online only goes to OneDrive's online recycle bin when deleted, not this PC's Recycle Bin, so Undo could not bring it back. One such backup is asked about first, as one on a drive with no Recycle Bin is, with no title, Delete plain and the focus on Cancel; Delete removes it with no Undo step. Among several it is named with notMoved.notAFileUndoCanBringBack and left where it was. The mac has no such file."
+    },
     "notMoved": {
       "couldNotRecord": {
         "one": "Another change was still being saved, so the {thing} was left where it was. Try {action} again in a moment.",
