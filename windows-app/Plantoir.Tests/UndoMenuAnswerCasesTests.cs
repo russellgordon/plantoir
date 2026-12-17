@@ -1,36 +1,79 @@
-using System.Linq;
+using System.Text.Json.Nodes;
+using Plantoir.Core.Models;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Tests;
 
 /// <summary>
-/// #899 u7-13 (the mac, 2026-12-16): <c>shared-rules.json</c> →
+/// #949 E1 (the mac's u7-13): <c>shared-rules.json</c> →
 /// <c>undo.menuAnswerCases</c> (what Edit ▸ Undo and Edit ▸ Redo show for the
 /// front window) and <c>undo.menuTitleCases</c> (each step's title, by action
-/// key). Windows has no Edit ▸ Undo until its copy, so every row is held by
-/// name in <see cref="NamedGapLedger"/>; these tests keep the held names in
-/// step with the contract.
+/// key), replayed through the Windows answer. A step whose section something
+/// else holds is E2's and stays held by name (<see cref="NamedGapLedger"/>).
 /// </summary>
 public sealed class UndoMenuAnswerCasesTests
 {
-    [Fact]
-    public void EveryMenuAnswerCaseIsHeldByName()
-    {
-        var cases = ContractLoader.LoadJson("shared-rules.json")["undo"]!["menuAnswerCases"]!.AsArray();
-        Assert.True(cases.Count >= 14);
-        NamedGapLedger.StillNamed(
-            NamedGapLedger.UndoMenuAnswerCases,
-            cases.Select(c => c!["name"]!.ToString()));
-    }
+    private const string Folder = @"C:\Teacher\Working";
+
+    private const string OtherFolder = @"C:\Teacher\Other";
 
     [Fact]
-    public void EveryMenuTitleCaseIsHeldByItsActionKey()
+    public void EveryMenuTitleCaseIsTheWindowsTitle()
     {
         var cases = ContractLoader.LoadJson("shared-rules.json")["undo"]!["menuTitleCases"]!.AsArray();
         Assert.True(cases.Count >= 50);
-        NamedGapLedger.StillNamed(
-            NamedGapLedger.UndoMenuTitleCases,
-            cases.Select(c => c!["section"] is null
-                ? c!["action"]!.ToString()
-                : c!["action"]!.ToString() + " section " + c!["section"]!.ToString()));
+        foreach (JsonNode? row in cases)
+        {
+            string action = row!["action"]!.ToString();
+            ClassNoun noun = ClassPageSchemes.NounReading(row["classNoun"]?.ToString());
+            Assert.Equal(row["undo"]!.ToString(), UndoMenuTitles.Title(true, action, noun));
+            Assert.Equal(row["redo"]!.ToString(), UndoMenuTitles.Title(false, action, noun));
+        }
     }
+
+    [Fact]
+    public void EveryMenuAnswerCaseIsTheWindowsAnswer()
+    {
+        var cases = ContractLoader.LoadJson("shared-rules.json")["undo"]!["menuAnswerCases"]!.AsArray();
+        Assert.True(cases.Count >= 14);
+        int replayed = 0;
+        foreach (JsonNode? row in cases)
+        {
+            string name = row!["name"]!.ToString();
+            if (NamedGapLedger.Holding(NamedGapLedger.UndoMenuAnswerCases, name) is not null) continue;
+            bool backward = row["direction"]!.ToString() == "undo";
+            UndoMenuJudged judged = Judged(backward, row["situation"]!.ToString(), row["action"]?.ToString() ?? "addSection");
+            UndoMenuItem shown = judged.Shown(Front(row["front"]?.ToString() ?? "sameCourse"));
+            Assert.True(row["title"]!.ToString() == shown.Title, name + ": " + shown.Title);
+            Assert.True((bool)row["enabled"]! == shown.IsEnabled, name);
+            replayed++;
+        }
+        Assert.Equal(cases.Count - 1, replayed);
+    }
+
+    /// <summary>The judged answer each situation is, by the rules of <c>menuAnswerCasesHow</c> (the judging itself: <see cref="EditUndoMenuTests"/>).</summary>
+    private static UndoMenuJudged Judged(bool backward, string situation, string action)
+    {
+        var step = new UndoStep
+        {
+            Seq = 7, Readable = true, ActionKey = action, Course = "TST1O", Section = 1,
+            WorkingFolder = new UndoWorkingFolder("id", Folder),
+        };
+        return situation switch
+        {
+            "nothing" or "unreachable" or "notReadable" or "redoDropped" => UndoMenuJudged.GreyedPlain(backward),
+            "pageChangedSince" or "redoChangedSince" or "heldElsewhere" => UndoMenuJudged.Titled(backward, step, isEnabled: false, ClassNoun.Class),
+            "ready" or "setting" or "redoReady" => UndoMenuJudged.Titled(backward, step, isEnabled: true, ClassNoun.Class),
+            _ => throw new ArgumentException("a situation this replay does not know: " + situation),
+        };
+    }
+
+    private static UndoMenuFront Front(string front) => front switch
+    {
+        "sameCourse" => new UndoMenuFront(Folder, "TST1O"),
+        "otherCourse" => new UndoMenuFront(Folder, "ICS3U"),
+        "otherWindow" => new UndoMenuFront(OtherFolder, "TST1O"),
+        "noWindow" => new UndoMenuFront(null, null),
+        _ => throw new ArgumentException("a front this replay does not know: " + front),
+    };
 }

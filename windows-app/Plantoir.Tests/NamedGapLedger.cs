@@ -612,7 +612,7 @@ internal static class NamedGapLedger
     private const string Reason899U7_12 = "the mac's u7-12 for #899 (2026-12-16): an Undo or Redo of a step takes, for as long as it runs, the work lease its step's holds names (section: that section's, written as a build lease naming the section; course: course-wide; a step with no course: none) and lets it go however it ends; while another program's lease of any kind holding that section (or naming no sections), or this copy's preview, preview build, deploy, working in-app assistant, whole-course restore, a copy of the course into a backup (u7-12b), rename, or another Undo of it, holds it, the step's availability is heldElsewhere (greyed, its title still naming the step), and a lease taken between the menu and the choice is refused as anotherChangeIsUnderWay; Windows takes no lease for an Undo until its copy; since the mac's M4 (Round 26) a preview that is only up holds nothing, in this copy or another program, and a preview being built still does";
 
     // the Windows copy of u7-13
-    private const string Reason899U7_13 = "the mac's u7-13 for #899 (2026-12-16): one value says what Edit > Undo and Edit > Redo show for the front window, enabled or greyed and the title (\"Undo \" or \"Redo \" and the name of the action the teacher took, \" (CODE)\" for a step in another course or window, or plain), the step's answer judged off the main actor from the list and the head step's own checks at the refresh points (a change to the list, becoming the active app, another window in front, a window closing), while the \" (CODE)\" is decided when the menu reads the answer (each time it opens), from the front window as it is then, never at a refresh point; Windows' copy of U7 computes the same answer off the UI thread and replays these (documentation 12)";
+    private const string Reason949E2 = "#949 E2 (Windows): an Undo holds its step's section while it runs and Edit > Undo is greyed, its title naming the step, while something else holds it; E1 judges the menu without leases, so this one menu case waits for E2 (documentation 12)";
 
     // the Windows copy of u7-18
     private const string Reason899U7_18 = "the mac's u7-18 for #899 (2026-12-16): a step's working folder is found first at the path the step was made at, taken only when the folder there carries the step's id (courses/.internal/folder-id), and otherwise at the ONE folder in the recent list (each entry where it leads now: its bookmark first, its path second, never into a Recycle Bin or onto a drive not connected) that carries the id; none, or two or more (a duplicated folder), is not reached and Undo is greyed plain (ruling 10); Windows looks only at the step's own path until its copy reads its recent list by this rule";
@@ -623,7 +623,6 @@ internal static class NamedGapLedger
     // the Windows copy of U5
     // The Windows copy of the mac's u7-25: what Edit > Undo and Redo say when they do not go ahead.
     private const string Reason899U7_25 = "the mac's u7-25 for #899 (2026-12-16, Round 21 numbers 1 to 3, Round 28 number 4): an Undo or Redo of Edit > Undo or Edit > Redo refused for a page changed since says editUndoRefusedChangedSince (or its Redo), then editUndoEarlierChangesGone as a second paragraph when the list was cleared; one refused because another change is under way says editUndoStillWorking (or its Redo) naming the course; one whose list could not be read says editUndoListUnreadable (or its Redo, 'your PC'); and every Undo or Redo of the menu that did not move the step it named writes the trail line 'undo or redo refused' (the course and section, the item's title, the reason, whether the list was cleared); Windows has no Edit > Undo yet, so the sentences and the event are held until its copy";
-    private const string Reason899M2 = "the mac's M2 for #899 (2026-12-16, Round 24): Edit > Undo and Edit > Redo read the list of the front window's working folder only (the topmost window with a folder open, so the Settings window in front reads the folder window behind it; with no folder window, the no-folder list), each Undo or Redo of the Edit menu that moves the step it named writes the trail line 'undid or redid a change' (the course and section and the item's title), and a Rename Unit Word of a course holds its steps (undo.holdCases, thisCopy what renameUnitWord); Windows has no Edit > Undo yet and takes no lease for an Undo, so the event and the row are held until its copy";
     private const string Reason899M6 = "the mac's M6 for #899 (2026-12-16, Round 27 number 1): the assistant window's Restore Section N acts at once with no question first and is ONE Undo step (\"Undo Restore Section\"), so its button reads \"Restore Section 2\" with no ellipsis and the sentence that names it, restoreSectionPutsItBack, names it so; Windows' assistant window still asks first, so its sentence keeps the ellipsis until its copy of M6";
     // the Windows copy of U7
     private const string Reason1071D2 = "the mac's #1071 D2 (2026-12-17): the Undo list's format holds a deploy (shared-rules.json -> undo.deployStep): the external family website, the op kind folderDeploy, the scheduleRan line that takes a Schedule Deploy step off the list when its deploy runs (fold row done -> ranOut), the website check and greyed rows and the deploySection step shapes; Windows reads none of it until its copy of #1071 (with Reason899U7's Undo copy)";
@@ -736,7 +735,6 @@ internal static class NamedGapLedger
              "finishTheClaudeSessionToDeleteItsBackup", "finishTheClaudeSessionToDeleteItsBackups"),
         Owed(TrailLineSaidDifferently, 884, V200, Reason884Naming, "outside session held a course"),
         Owed(AssistWordingSaidDifferently, 899, V200, Reason899M6, "restoreSectionPutsItBack"),
-        Owed(ActivityTrailEvents, 899, V200, Reason899M2, "undid or redid a change"),
         Owed(ActivityTrailEvents, 899, V200, Reason899U7_25, "undo or redo refused"),
 
         // ---- #868's held-by-name piece (2026-11-13): what the mac's #835
@@ -1059,83 +1057,14 @@ internal static class NamedGapLedger
              "a redo holds its section by the same rule",
              "a lease taken between the menu and the choice is refused as another change, and let go",
              "a lease taken between the judging and the take is refused as another change, and let go"),
-        // #899 u7-13 (2026-12-16): what Edit > Undo and Redo show; the Windows copy of u7-13 computes it.
-        Owed(UndoMenuAnswerCases, 899, V200, Reason899U7_13,
-             "nothing on the list: Undo is greyed and plain",
-             "nothing undone: Redo is greyed and plain",
-             "a working folder that cannot be reached: greyed, plain, the step not named (ruling 10)",
-             "a step this version cannot read at the head: greyed, plain",
-             "a step whose section something else holds: greyed, its title naming the step (u7-12)",
-             "a page changed outside Plantoir since: greyed, its title naming the step (round 4)",
-             "the step in the front window's course: enabled, named for the action",
-             "the step in another course: the course named (ruling 11)",
-             "the step in another window's working folder: the course named (ruling 11)",
-             "no Plantoir window in front: the course named (ruling 11)",
-             "a Settings change: plain Undo, enabled (Q-T)",
-             "a step undone: Redo enabled and named for the action",
-             "a step undone whose page was changed since: Redo greyed, its title naming the step",
-             "a redo refused and dropped: Redo greyed and plain (ruling 20)",
-             "an action key Round 20 named: Add Folder, enabled"),
+        // #949 E2: a step whose section something else holds; E1 replays every other row (UndoMenuAnswerCasesTests).
+        Owed(UndoMenuAnswerCases, 949, V200, Reason949E2,
+             "a step whose section something else holds: greyed, its title naming the step (u7-12)"),
         // #1071 D2 (2026-12-17): the scheduleRan line's fold row (a Schedule Deploy step leaves the list when its deploy runs); Windows' copy of #1071 D6 folds it.
         Owed(UndoFoldMoves, 1071, V200, Reason1071D2,
              "done, holding an external op that sets scheduledDeploy:<job> --scheduleRan (with that job)--> ranOut (off the list, nothing shown)"),
         // #1071 D2: undo.websiteCheckCases, undo.websiteReachCases and undo.deployStepCases are read by no Windows replay yet; held whole under Reason1071D2.
         // #1071 D2: the external family website and the op kind folderDeploy are unknown to Windows' reader (an unreadable op, a barrier) until its copy of #1071.
-        // #899 u7-13 (2026-12-16): each step's Undo and Redo title; the Windows copy of u7-13 names them.
-        Owed(UndoMenuTitleCases, 899, V200, Reason899U7_13,
-             "newCourse",
-             "installExampleCourse",
-             "keepACopyForReference",
-             "importForReference",
-             "replaceReferenceCourse",
-             "newReferenceGroup",
-             "renameReferenceGroup",
-             "moveToReferenceGroup",
-             "removeReferenceGroup",
-             "startReferenceGroupsAgain",
-             "addSection",
-             "copyAPage",
-             "renameUnitWord",
-             "renameCourse",
-             "preview",
-             "changeSetting",
-             "deleteBackup",
-             "deleteArchive",
-             "publishPages",
-             "hidePages",
-             "publishClassForADate",
-             "addNextClass",
-             "addNextClassInANewUnit",
-             "duplicateAsTheNextClass",
-             "addClasses",
-             "duplicateClass",
-             "reDateClasses",
-             "makeRoomForClasses",
-             "rollOver",
-             "getReadyForTheStartOfTheYear",
-             "scheduleDeploy",
-             "cancelScheduledDeploy",
-             "deploySection",
-             "setSchoolYear",
-             "saveCourseSettings",
-             "restoreFromBackup",
-             "restoreFromArchive",
-             "removeCourse",
-             "removeSection",
-             "rememberTimetable",
-             "addCurriculumMentions",
-             "writeHowITeach",
-             "startHowITeachPage",
-             "showTodaysClassOnTheFrontPage",
-             "notTodayOnTheFrontPage",
-             "answerTheLinksChecklist",
-             "keepClassesDatedLater",
-             "addFolder",
-             "renameFolder",
-             "addFigureAddOns",
-             "repairSiteHealth",
-             "restoreFromBackup section 2",
-             "restoreSectionInTheAssistant section 2"),
         // #899 u7-18 (2026-12-16): Open Recent is the second place a step's folder is looked for; the Windows copy of u7-18 reads its recent list.
         Owed(UndoReachCases, 899, V200, Reason899U7_18,
              "the folder at the step's own path is reached there",

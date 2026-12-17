@@ -1,0 +1,157 @@
+using System.Text;
+using Plantoir.Core.Models;
+using Plantoir.Core.Undo;
+
+namespace Plantoir.Tests;
+
+/// <summary>A working folder of a test with its own list, and steps made in it through the door (#949 E1).</summary>
+internal sealed class EditUndoFolder
+{
+    internal EditUndoFolder(string root, string name)
+    {
+        Folder = Path.Combine(root, name);
+        Directory.CreateDirectory(Path.Combine(Folder, "courses"));
+        List = new UndoForThisProcess(Path.Combine(root, "state-" + name), null);
+    }
+
+    internal string Folder { get; }
+    internal UndoForThisProcess List { get; }
+
+    internal string Full(string relative) => UndoDoor.FullPath(Folder, relative);
+
+    /// <summary>One step under the key: a new page in the course's section 1.</summary>
+    internal string Make(string actionKey, string course, string page)
+    {
+        string relative = "courses/" + course + "/section1/" + page + ".md";
+        UndoOutcome outcome = List.Door().Perform(new UndoStepDraft
+        {
+            ActionKey = actionKey, MadeBy = "menu", WorkingFolder = Folder, Course = course, Section = 1, Holds = "section",
+            Changes = [new UndoFileChange(relative, null, Encoding.UTF8.GetBytes("# " + page + "\n"))],
+        });
+        Assert.Equal(UndoOutcomeKind.Applied, outcome.Kind);
+        return Full(relative);
+    }
+}
+
+/// <summary>
+/// #949 E1: Edit ▸ Undo and Edit ▸ Redo read the front window's folder (the
+/// app's FrontmostWorkingFolder), name the step, and add " (CODE)" only for a
+/// step of another course; the answer is judged off the UI thread.
+/// </summary>
+public sealed class EditUndoMenuTests : IDisposable
+{
+    private readonly string _root = RunOwnedTempFolders.Create("plantoir-edit-undo-menu-");
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, recursive: true); } catch { }
+    }
+
+    private static EditUndoMenu Menu(Func<string?> front, params EditUndoFolder[] folders) =>
+        new(front, folder =>
+        {
+            foreach (EditUndoFolder candidate in folders)
+                if (candidate.Folder == folder) return candidate.List;
+            throw new InvalidOperationException("no list for " + (folder ?? "no folder"));
+        });
+
+    [Fact]
+    public async Task TheSecondFolderInFrontIsTheOneRead()
+    {
+        var first = new EditUndoFolder(_root, "A");
+        var second = new EditUndoFolder(_root, "B");
+        first.Make("addSection", "TST1O", "One");
+        second.Make("copyAPage", "TST1O", "Two");
+        // The app's own rule: the main window most recently in front with a folder open.
+        string? front = AppSettings.FolderInFront([(first.Folder, 1), (second.Folder, 2)]);
+        EditUndoMenu menu = Menu(() => front, first, second);
+
+        await menu.Refresh();
+
+        Assert.Equal(second.Folder, menu.JudgedFolder);
+        Assert.Equal("Undo Copy a Page", menu.Shown(new UndoMenuFront(second.Folder, "TST1O")).Undo.Title);
+    }
+
+    [Fact]
+    public async Task WithSettingsInFrontTheFolderWindowBehindIsRead()
+    {
+        var first = new EditUndoFolder(_root, "A");
+        var second = new EditUndoFolder(_root, "B");
+        first.Make("addSection", "TST1O", "One");
+        // Settings (no folder) is the newest in front; the folder window behind it is A.
+        string? front = AppSettings.FolderInFront([(second.Folder, 1), (null, 3), (first.Folder, 2)]);
+        EditUndoMenu menu = Menu(() => front, first, second);
+
+        await menu.Refresh();
+
+        Assert.Equal(first.Folder, menu.JudgedFolder);
+        Assert.True(menu.Last.Undo.IsEnabled);
+    }
+
+    [Fact]
+    public async Task WithNoFolderWindowTheNoFolderListIsRead()
+    {
+        string? asked = "unset";
+        var noFolder = new UndoForThisProcess(Path.Combine(_root, "state-none"), null);
+        var menu = new EditUndoMenu(() => AppSettings.FolderInFront([(null, 1)]), folder => { asked = folder; return noFolder; });
+
+        await menu.Refresh();
+
+        Assert.Null(asked);
+        Assert.Equal(new UndoMenuItem("Undo", false, null), menu.Shown(new UndoMenuFront(null, null)).Undo);
+    }
+
+    [Fact]
+    public async Task TheCourseIsNamedOnlyForAnotherCourseOfTheSameFolder()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        folder.Make("addSection", "TST1O", "One");
+        EditUndoMenu menu = Menu(() => folder.Folder, folder);
+
+        await menu.Refresh();
+
+        Assert.Equal("Undo Add Section", menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo.Title);
+        Assert.Equal("Undo Add Section (TST1O)", menu.Shown(new UndoMenuFront(folder.Folder, "ICS3U")).Undo.Title);
+    }
+
+    [Fact]
+    public async Task TheAnswerIsJudgedOffTheCallingThread()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        folder.Make("addSection", "TST1O", "One");
+        EditUndoMenu menu = Menu(() => folder.Folder, folder);
+        int caller = Environment.CurrentManagedThreadId;
+        var judgedOn = new List<int>();
+        UndoMenuReading.ThreadSeam = id => { lock (judgedOn) judgedOn.Add(id); };
+        try { await menu.Refresh(); }
+        finally { UndoMenuReading.ThreadSeam = null; }
+
+        Assert.NotEmpty(judgedOn);
+        Assert.DoesNotContain(caller, judgedOn);
+    }
+
+    [Fact]
+    public async Task APageChangedSinceGreysTheItemStillNamingTheStep()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        string page = folder.Make("addSection", "TST1O", "One");
+        File.WriteAllText(page, "# changed outside Plantoir\n");
+        EditUndoMenu menu = Menu(() => folder.Folder, folder);
+
+        await menu.Refresh();
+
+        Assert.Equal(new UndoMenuItem("Undo Add Section", false, null), menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo);
+    }
+
+    [Fact]
+    public async Task NothingUndoneLeavesRedoGreyedAndPlain()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        folder.Make("addSection", "TST1O", "One");
+        EditUndoMenu menu = Menu(() => folder.Folder, folder);
+
+        await menu.Refresh();
+
+        Assert.Equal(new UndoMenuItem("Redo", false, null), menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Redo);
+    }
+}
