@@ -545,10 +545,37 @@ into `created` in the build's copy):
 2. **The front page and the pages a class links to directly** — `_date_pages_from_their_classes`
    (GitHub #275, #276, 2026-09-25). This one REWRITES THE TEACHER'S OWN FILES.
 
-A page reached only THROUGH another shared page is in neither population: the
-first pass skips it (a class reaches it) and the second does not date it (no
-class links it directly), so it keeps its own date — and an undated one stays
-undated.
+A page reached only THROUGH another shared page keeps its own date when it has
+one: the first pass leaves it and the second does not date it (no class links it
+directly). **One with no date of its own takes the first class's date**, as its
+neighbours do (#1085 F2, Russell's Round 32, 2026-12-17). Before, it stayed
+undated, and Quartz dated it by the birth of the build's copy, the time of the
+build: every build changed it, and every publish sent it again with every list
+and tag page that sorts by date (62 pages and the sitemap on EXC2O section 1).
+This is not the rejected walk below: it gives the first day of class, never a
+class's date found through a page in between.
+
+3. **Any page still undated** — `_date_the_pages_still_undated`, last. A section
+   with no dated class, or a class page with no date: the build's copy takes the
+   day the teacher last changed the page. `process_frontmatter` notes the copy's
+   modified time (`copy2` carried the teacher's) BEFORE it rewrites the copy;
+   the birth time cannot be set back, so the date is written as `created`. Only
+   the build's copy is written, never the teacher's page. So no page's date on
+   the website depends on when it was built.
+
+**The order of the lists of pages** (#1086, Round 32: "Only Curriculum"). The list
+on a curriculum folder's page, and on a folder's inside one, is in order of
+name, numbers as numbers (A1, the strand's heading `A1. STEM ...`, A1.1, ...,
+A1.9, A1.10, A2), whatever the dates; re-dating curriculum pages used to be how
+the order was kept, and it no longer held. The folders are the course's
+declared curriculum folders (#128) with the coverage map's fallback, written
+on every build to the scaffold's `quartz/components/curriculumListFolders.ts`.
+Every other list (other folders, tags) stays newest first, and two pages with
+the same date now go by title, then address, where Quartz answered "equal" and
+left them in the order they were read. `patch_page_list_order` (Quartz's
+`PageList.tsx`) is the one place: every build over the section's copy, the
+Dockerfile over `/opt/quartz` with a `verify.sh` check against the image, and
+`fetch-runtime.ps1` over the Windows runtime.
 
 #### The rules (`sectionIndexPointer.dateCases`, `datingPagesAClassBrings.atBuildTime`)
 

@@ -7843,26 +7843,49 @@ function nameOfPage(page: QuartzPluginData): string {
   return segments[segments.length - 1].toLowerCase()
 }
 
+// A name's words and numbers, in order, without the dots, dashes and spaces
+// between them: "A1.10" is a, 1, 10; "A1. STEM Skills" is a, 1, stem, skills.
+function wordsAndNumbersOf(name: string): string[] {
+  const tokens: string[] = []
+  for (const piece of name.split(/[\s.\-_,;:!?()'"&]+/)) {
+    for (const part of piece.split(/(\d+)/)) {
+      if (part !== "") {
+        tokens.push(part)
+      }
+    }
+  }
+  return tokens
+}
+
+// Numbers as numbers (A1.9 before A1.10); at the same place a word comes
+// before a number, so a strand's heading "A1. STEM Skills" comes before
+// "A1.1"; a name that runs out first comes first (A1 before A1.1).
 function compareNamesNumbersAsNumbers(name1: string, name2: string): number {
-  const parts1 = name1.split(/(\d+)/)
-  const parts2 = name2.split(/(\d+)/)
-  const count = Math.min(parts1.length, parts2.length)
+  const tokens1 = wordsAndNumbersOf(name1)
+  const tokens2 = wordsAndNumbersOf(name2)
+  const count = Math.min(tokens1.length, tokens2.length)
   for (let index = 0; index < count; index++) {
-    const part1 = parts1[index]
-    const part2 = parts2[index]
-    if (part1 === part2) {
+    const token1 = tokens1[index]
+    const token2 = tokens2[index]
+    if (token1 === token2) {
       continue
     }
-    if (index % 2 === 1) {
-      const number1 = parseInt(part1, 10)
-      const number2 = parseInt(part2, 10)
+    const isNumber1 = /^\d+$/.test(token1)
+    const isNumber2 = /^\d+$/.test(token2)
+    if (isNumber1 && isNumber2) {
+      const number1 = parseInt(token1, 10)
+      const number2 = parseInt(token2, 10)
       if (number1 !== number2) {
         return number1 - number2
       }
+      continue
     }
-    return part1 < part2 ? -1 : 1
+    if (isNumber1 !== isNumber2) {
+      return isNumber1 ? 1 : -1
+    }
+    return token1 < token2 ? -1 : 1
   }
-  return parts1.length - parts2.length
+  return tokens1.length - tokens2.length
 }
 
 function bySlug(f1: QuartzPluginData, f2: QuartzPluginData): number {

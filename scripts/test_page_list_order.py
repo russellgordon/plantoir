@@ -163,7 +163,8 @@ class PageListOrderTests(unittest.TestCase):
             "const curriculumListFolders: string[] = [\"Curriculum\"]\n"
             "function isFolderPath(slug: string): boolean { return slug.endsWith(\"/index\") || slug.endsWith(\"/\") }\n"
             + src[start:end]
-            + "const names = [\"A1.10\", \"A2\", \"B1.2\", \"A1.2\", \"A1\", \"A1.9\", \"A1.1\", \"a2.1\"]\n"
+            + "const names = [\"A1.10\", \"A2\", \"B1.2\", \"A1.2\", \"A1\", \"A1.9\", \"A1.1\", \"a2.1\","
+            " \"A1.-STEM-Investigation-Skills\", \"About-These-Expectations\"]\n"
             "const pages = []\nfor (const name of names) { pages.push({ slug: \"Curriculum/\" + name }) }\n"
             "pages.push({ slug: \"Curriculum/Strand-B/index\" })\n"
             "pages.sort(byNameNumbersAsNumbers)\n"
@@ -181,8 +182,10 @@ class PageListOrderTests(unittest.TestCase):
         order, inside, tags, notes = json.loads(run.stdout)
         self.assertEqual(order, [
             "Curriculum/Strand-B/index",
-            "Curriculum/A1", "Curriculum/A1.1", "Curriculum/A1.2", "Curriculum/A1.9",
-            "Curriculum/A1.10", "Curriculum/A2", "Curriculum/a2.1", "Curriculum/B1.2",
+            "Curriculum/A1", "Curriculum/A1.-STEM-Investigation-Skills",
+            "Curriculum/A1.1", "Curriculum/A1.2", "Curriculum/A1.9",
+            "Curriculum/A1.10", "Curriculum/A2", "Curriculum/a2.1",
+            "Curriculum/About-These-Expectations", "Curriculum/B1.2",
         ])
         self.assertTrue(inside)
         self.assertFalse(tags)
