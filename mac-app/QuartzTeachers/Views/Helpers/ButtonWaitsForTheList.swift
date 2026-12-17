@@ -20,7 +20,31 @@ final class ButtonWaitsForTheList {
     /// True from the press until the action has ended, success or not.
     private(set) var isWaiting: Bool = false
 
+    /// Every press still waiting, in any window, by its wait (#899
+    /// u7-11b-3, the review's LOW 2): a quit waits for each, as it waits
+    /// for a rename, so a Save in hand is made before the app goes.
+    private static var pressesUnderWay: [ObjectIdentifier: Task<Void, Never>] = [:]
+
+    // MARK: - Computed properties
+
+    /// True while any sheet's or form's press waits for its change.
+    static var anyPressIsWaiting: Bool {
+        return !pressesUnderWay.isEmpty
+    }
+
     // MARK: - Functions
+
+    /// Returns once every press waiting now has ended: each an event,
+    /// never a time. The quit's wait (`AppDelegate.waitForWorkUnderWay`).
+    static func waitForEveryPress() async {
+        var waiting: [Task<Void, Never>] = []
+        for press in pressesUnderWay.values {
+            waiting.append(press)
+        }
+        for press in waiting {
+            await press.value
+        }
+    }
 
     /// Runs `action` unless a press is already waiting, and answers the task
     /// that runs it; nil, doing nothing, while one waits (a second press).
@@ -30,10 +54,14 @@ final class ButtonWaitsForTheList {
             return nil
         }
         isWaiting = true
-        return Task { @MainActor in
+        let key: ObjectIdentifier = ObjectIdentifier(self)
+        let press: Task<Void, Never> = Task { @MainActor in
             await action()
             self.isWaiting = false
+            ButtonWaitsForTheList.pressesUnderWay[key] = nil
         }
+        ButtonWaitsForTheList.pressesUnderWay[key] = press
+        return press
     }
 }
 

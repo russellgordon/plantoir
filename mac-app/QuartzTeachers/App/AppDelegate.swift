@@ -292,11 +292,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static func quitWaitsAfterHaltingWhatOnlyPlans() -> Bool {
         FolderRenameRun.quitIsGoingAhead = true
         FolderRenameRun.haltEveryRunStillPlanning()
-        return quitWaitsForWorkUnderWay(
+        let workUnderWay: Bool = quitWaitsForWorkUnderWay(
             toolchainCopying: ToolchainReadiness.shared.anyCopyIsRunning,
             renamingAFolder: CourseActivity.anyFolderRenameSwapIsUnderWay,
             gettingReadyForTheYear: CourseActivity.anyStartOfYearRunIsUnderWay
         )
+        // A sheet's or form's change in hand, waiting for the list (#899
+        // u7-11b-3): handed over, it cannot be called back, so it is made
+        // before the app goes, as Windows waits for a change in hand.
+        return workUnderWay || ButtonWaitsForTheList.anyPressIsWaiting
     }
 
     /// What a quit that answered `.terminateLater` waits for before it
@@ -309,6 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         await ToolchainReadiness.shared.waitForAllCopies()
         await CourseActivity.waitForEveryFolderRenameSwap()
         await CourseActivity.waitForEveryStartOfYearRun()
+        await ButtonWaitsForTheList.waitForEveryPress()
     }
 
     /// The trail's last word from this process (#560), written as late as
