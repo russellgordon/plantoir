@@ -2847,9 +2847,19 @@ class WorkspaceModel {
     /// The sentence a structural act is refused with at the click (#458):
     /// a Claude, Codex or GitHub Copilot session open on the course elsewhere is said as itself, and
     /// anything else this process is doing keeps the sentence it had.
-    func structuralRefusal(courseCode: String, act: String, whenBusy: String) -> String? {
+    ///
+    /// `whenTheUnitWordIsRenamed` is the act's own sentence for a Rename Unit
+    /// Word of the course under way in any window (#899 u7-19d, Round 19
+    /// number 1); nil for a caller that asks the rename itself, first.
+    func structuralRefusal(
+        courseCode: String, act: String, whenBusy: String, whenTheUnitWordIsRenamed: String? = nil
+    ) -> String? {
         guard let workspacePath = workspaceURL?.path else {
             return nil
+        }
+        if let whenTheUnitWordIsRenamed,
+           CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspacePath, courseCode: courseCode) {
+            return whenTheUnitWordIsRenamed
         }
         // A Rename folder of the course under way in any window (#899 U4b):
         // said as itself, since `whenBusy` names a preview or a deploy.

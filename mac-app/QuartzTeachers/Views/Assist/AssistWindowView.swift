@@ -222,6 +222,15 @@ struct AssistWindowView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
+            // Why it is greyed, beside it (#899 u7-19d, Round 19 number 1).
+            if let whyPutBackWaits = AssistSectionRestore.whyPutBackWaits(
+                courseCode: session.courseCode, coursesDirectoryURL: session.coursesDirectoryURL
+            ) {
+                Text(whyPutBackWaits)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("assistRestoreSectionWaits")
+            }
             Button(AssistSectionRestore.buttonTitle(sectionNumber: session.sectionNumber)) {
                 isConfirmingRestore = true
             }

@@ -4272,7 +4272,7 @@ final class AssistToolRunner {
         if let fromTheMenu = menuDuplicateAsked(arguments) {
             return planMenuDuplicate(fromTheMenu, arguments)
         }
-        if let waiting = menuNewUnitWaitsForARename(arguments) {
+        if let waiting = addClassWaitsForARename(arguments) {
             return waiting
         }
         // Duplicating renames pages the teacher's links point at, so it is
@@ -5001,17 +5001,15 @@ final class AssistToolRunner {
         )
     }
 
-    /// A class in a new unit, or a copy of a class, waits for the course's
-    /// Unit word rename (#899 u7-19c, Round 21 number 4): on EVERY surface
-    /// while a rename of the word is under way, in any window, since the new
-    /// page would keep the old word among pages that took the new one. A
-    /// stopped rename's record is asked on `.menu` only, as #897 ruled.
-    private func menuNewUnitWaitsForARename(_ arguments: [String: Any]) -> AssistToolOutcome? {
-        let inANewUnit: Bool = text("unit", in: arguments).lowercased() == "next"
-        let asACopy: Bool = !text("duplicate", in: arguments).isEmpty
-        if !inANewUnit && !asACopy {
-            return nil
-        }
+    /// Every class added waits for the course's Unit word rename (#899
+    /// u7-19c and u7-19d, Round 21 number 4): the next class in the current
+    /// unit, days on the end of a unit, a class in a new unit and a copy,
+    /// on EVERY surface while a rename of the word is under way, in any
+    /// window, since the new page would keep the old word among pages that
+    /// took the new one (the window's own Add Class is greyed for every
+    /// unit too). A stopped rename's record is asked for a new unit on
+    /// `.menu` only, as #897 ruled.
+    private func addClassWaitsForARename(_ arguments: [String: Any]) -> AssistToolOutcome? {
         guard case .success(let located) = locate(arguments) else {
             return nil
         }
@@ -5021,6 +5019,7 @@ final class AssistToolRunner {
                 noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
             )))
         }
+        let inANewUnit: Bool = text("unit", in: arguments).lowercased() == "next"
         if surface != .menu || !inANewUnit {
             return nil
         }
@@ -6634,7 +6633,7 @@ final class AssistToolRunner {
         if let fromTheMenu = menuDuplicateAsked(arguments) {
             return await duplicateAsTheNextClassFromTheMenu(arguments, asked: fromTheMenu)
         }
-        if let waiting = menuNewUnitWaitsForARename(arguments) {
+        if let waiting = addClassWaitsForARename(arguments) {
             return waiting
         }
         if let duplicated = await duplicateClassRequested(arguments) {

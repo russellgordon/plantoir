@@ -57,6 +57,14 @@ struct AddSectionSheet: View {
         return SectionAdder.entryIsAddable(entry, existing: existingSections)
     }
 
+    /// Why Add Section waits, in any window, or nil (#899 u7-19d, Round 19
+    /// number 1): a Rename folder, a restore of the whole course or a rename
+    /// of its Unit word that began after the sheet opened. Read through the
+    /// observable store, so the button greys and comes back by itself.
+    var whyAddWaits: String? {
+        return CourseActivity.longChangeHoldReason(folderPath: course.workingFolderPath, courseCode: course.code)
+    }
+
     /// The sections that already exist, listed so the choice is informed:
     /// "ICS3U already has sections 1 and 3."
     var existingSectionsSentence: String {
@@ -120,6 +128,15 @@ struct AddSectionSheet: View {
                 .accessibilityIdentifier("addSectionWarning")
 
             HStack {
+                // Said beside the button it explains, as Course Settings
+                // says why Save waits.
+                if let whyAddWaits {
+                    Text(whyAddWaits)
+                        .foregroundStyle(.secondary)
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("addSectionWaits")
+                }
                 Spacer()
                 Button("Cancel", role: .cancel) {
                     dismiss()
@@ -128,7 +145,7 @@ struct AddSectionSheet: View {
                 Button("Add Section") {
                     performAdd()
                 }
-                .defaultButton(isEnabled: canAdd)
+                .defaultButton(isEnabled: canAdd && whyAddWaits == nil)
                 .accessibilityIdentifier("addSectionConfirmButton")
             }
         }

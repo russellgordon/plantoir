@@ -1008,6 +1008,32 @@ enum CourseActivity {
         revisedElsewhere: Bool? = nil,
         revisingAssistant: String? = nil
     ) -> String? {
+        if let longChange = longChangeHoldReason(folderPath: folderPath, courseCode: courseCode) {
+            return longChange
+        }
+        if let busy = busyDescription(folderPath: folderPath, courseCode: courseCode) {
+            return busy
+        }
+        if let revisedElsewhere {
+            if revisedElsewhere {
+                return AssistWording.availableOnceYouFinishRevising(
+                    with: revisingAssistant ?? AssistWording.anyOutsideAssistant
+                )
+            }
+            return nil
+        }
+        if let named = CourseActivity.revisingAssistant(folderPath: folderPath, courseCode: courseCode) {
+            return AssistWording.availableOnceYouFinishRevising(with: named)
+        }
+        return nil
+    }
+
+    /// The reason line of one of the long changes that hold a course, in
+    /// any window, or nil: a Rename folder or Rename Course, a restore of the
+    /// whole course, or a rename of its Unit word. Everything a rename greys
+    /// is greyed while one holds (#899 Round 16 ruling 1, Round 19 number 1),
+    /// Add Section's sheet among them (u7-19d).
+    static func longChangeHoldReason(folderPath: String, courseCode: String) -> String? {
         // A Rename folder moves folders inside the course and rewrites its
         // settings (#899 U4b): no Rename Course, Add Section, archive or
         // restore meanwhile, from any window.
@@ -1025,20 +1051,6 @@ enum CourseActivity {
         // Round 19 number 1): it greys what a Rename folder greys.
         if courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode) {
             return availableOnceTheUnitWordIsRenamed
-        }
-        if let busy = busyDescription(folderPath: folderPath, courseCode: courseCode) {
-            return busy
-        }
-        if let revisedElsewhere {
-            if revisedElsewhere {
-                return AssistWording.availableOnceYouFinishRevising(
-                    with: revisingAssistant ?? AssistWording.anyOutsideAssistant
-                )
-            }
-            return nil
-        }
-        if let named = CourseActivity.revisingAssistant(folderPath: folderPath, courseCode: courseCode) {
-            return AssistWording.availableOnceYouFinishRevising(with: named)
         }
         return nil
     }

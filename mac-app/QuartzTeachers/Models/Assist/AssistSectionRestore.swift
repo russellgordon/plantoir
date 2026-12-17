@@ -215,6 +215,20 @@ enum AssistSectionRestore {
         return CourseActivity.courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode)
     }
 
+    /// The reason line beside Put Back while it is greyed for a long change
+    /// of the course in any window, or nil (#899 u7-19d, Round 19 number 1):
+    /// "Available once the Unit word has been renamed" for a rename of the
+    /// Unit word, and the menus' own line for a Rename folder or a restore.
+    @MainActor
+    static func whyPutBackWaits(courseCode: String, coursesDirectoryURL: URL?) -> String? {
+        guard let coursesDirectoryURL else {
+            return nil
+        }
+        return CourseActivity.longChangeHoldReason(
+            folderPath: coursesDirectoryURL.deletingLastPathComponent().path, courseCode: courseCode
+        )
+    }
+
     /// Whether Restore Section N… waits for a restore of the whole course
     /// from a backup, in any window (#899 u7-23): the window's button is
     /// greyed meanwhile, as for a rename.

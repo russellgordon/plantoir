@@ -2157,6 +2157,17 @@ struct SidebarView: View {
         }
     }
 
+    /// Add Section's refusal while the course's Unit word is being renamed
+    /// (#899 u7-19d, Round 23 number 2's sentence), naming the section the
+    /// sheet would have offered.
+    static func addSectionWaitsForTheUnitWord(_ course: Course) -> String {
+        return RefusedForAnotherChange.said(RefusedForAnotherChange.addSection(
+            section: SectionAdder.suggestedNumber(existing: course.sectionNumbers),
+            course: course.displayCode,
+            listIsBusy: false
+        ))
+    }
+
     /// Add Section…, from the context menu or Course ▸ Add Section….
     func addSection(to course: Course) {
         // Asked again at the click (#458): a session can start between the
@@ -2165,7 +2176,8 @@ struct SidebarView: View {
             courseCode: course.code,
             act: "add the section",
             whenBusy: "\(course.code) is previewing or deploying right now. "
-                + "Stop that first, then add the section."
+                + "Stop that first, then add the section.",
+            whenTheUnitWordIsRenamed: SidebarView.addSectionWaitsForTheUnitWord(course)
         ) {
             addSectionRefusal = refusal
             return
