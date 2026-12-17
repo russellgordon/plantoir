@@ -1760,6 +1760,17 @@ public static class ActivityTrail
     /// </remarks>
     private const string WritersMutexName = @"Local\PlantoirActivityTrail";
 
+    // ---- The trim (#1083, activityTrail.lineShape.trim) --------------------
+
+    /// <summary>The days the trail keeps, counted back from its newest line.</summary>
+    internal const int KeptDays = 30;
+    /// <summary>A backstop for a runaway writer: past this many lines the oldest go, down to <see cref="KeptLines"/>.</summary>
+    internal const int MostLines = 6000;
+    internal const int KeptLines = 4000;
+
+    /// <summary><paramref name="text"/> as the trim keeps it.</summary>
+    internal static string Trimmed(string text) => text;
+
     private static readonly TimeSpan WritersWait = TimeSpan.FromSeconds(5);
 
     private static void Append(string line) => Append(line, WritersWait, capsThisProcess: false);
