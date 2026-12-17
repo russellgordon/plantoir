@@ -109,12 +109,51 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         )
     }
 
-    /// A file Plantoir keeps for itself is never named: nothing is said.
-    func testAFileThatIsNotAPageIsNeverNamed() {
+    /// A file Plantoir keeps for itself is never named: nothing is said
+    /// (its words are Russell's to give), and the trail line names it.
+    func testAFileOfPlantoirsOwnIsNeverNamed() {
         XCTAssertNil(said(.fileIsInUse(path: "courses/ICS3U/.obsidian/workspace.json"), .backward))
         XCTAssertNil(said(.couldNotWrite(path: "courses/ICS3U/.publish_state"), .backward))
         XCTAssertNil(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward))
+        XCTAssertNil(said(.couldNotWrite(path: "preference:deployTokenExpiry"), .backward))
         XCTAssertNil(said(.notReadable, .backward))
+        XCTAssertEqual(
+            EditUndoWording.reason(of: UndoOutcome.refused(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), clearedTheList: false)),
+            "nothing could be written to courses/ICS3U/Section 1/site.css"
+        )
+    }
+
+    /// The review of Mac A, M1: any file of the teacher's is named as the
+    /// Finder shows it, extension kept: a picture, a video, a page whose
+    /// name holds a dot. MUST FAIL with nothing said for the picture.
+    func testAnyFileOfTheTeachersIsNamedAsTheFinderShowsIt() {
+        XCTAssertEqual(
+            said(.fileIsInUse(path: "courses/ICS3U/Section 1/Classes/attachments/IMG_0042.JPG"), .backward),
+            "Plantoir could not undo Publish Pages, because “IMG_0042.JPG” could not be changed. Wait a moment, then choose Edit > Undo again."
+        )
+        XCTAssertEqual(
+            said(.couldNotWrite(path: "courses/ICS3U/Section 1/clip.mp4"), .forward, title: "Redo Publish Pages"),
+            "Plantoir could not redo Publish Pages, because “clip.mp4” could not be changed. Wait a moment, then choose Edit > Redo again."
+        )
+        XCTAssertEqual(
+            said(.couldNotWrite(path: "courses/ICS3U/Section 1/Classes/Unit 1. Introduction.md"), .backward),
+            "Plantoir could not undo Publish Pages, because “Unit 1. Introduction” could not be changed. Wait a moment, then choose Edit > Undo again."
+        )
+    }
+
+    /// The review of Mac A, M1: a refusal with no words of its own says
+    /// nothing in the assistant window either, never "There is nothing to
+    /// undo", which would be untrue with the step still on the list. MUST
+    /// FAIL with the nothing-to-undo reply.
+    @MainActor
+    func testTheWindowNeverSaysNothingToUndoForAStepStillOnTheList() {
+        for direction in [UndoDirection.backward, UndoDirection.forward] {
+            let reply: AssistToolOutcome = AssistToolRunner.outcome(ofTheWindows: .refusedWithoutWords, direction: direction)
+            XCTAssertEqual(reply.summary, "")
+            XCTAssertNotEqual(reply.detail, AssistWording.nothingToUndoInThisWorkingFolder)
+            XCTAssertNotEqual(reply.detail, AssistWording.nothingToRedoInThisWorkingFolder)
+            XCTAssertFalse(reply.shouldContinue)
+        }
     }
 
     /// A folder of the teacher's is named by its own name.
@@ -133,7 +172,10 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         XCTAssertEqual(said(.contentMissing(path: "courses/ICS3U/Lesson 3.md"), .backward), sentence)
     }
 
-    /// A Settings change's plain "Undo" still says nothing.
+    /// A Settings change's plain "Undo" writes only this Mac's
+    /// preferences, never the course's settings; no words are ruled for a
+    /// plain item (Russell's to give), so it still says nothing in the menu,
+    /// and the window says nothing (above).
     func testASettingsChangeSaysNothing() {
         XCTAssertNil(said(.fileIsInUse(path: "courses/ICS3U/Lesson 3.md"), .backward, title: "Undo"))
     }

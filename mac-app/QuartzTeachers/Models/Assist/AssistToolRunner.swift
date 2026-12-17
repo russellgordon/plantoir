@@ -3084,6 +3084,15 @@ final class AssistToolRunner {
                 return AssistToolOutcome.refused(AssistWording.editUndoCancelled(AssistWording.theStep(inTitle: title, verb: "Undo ")))
             }
             return AssistToolOutcome.refused(AssistWording.editRedoCancelled(AssistWording.theStep(inTitle: title, verb: "Redo ")))
+        case .refusedWithoutWords:
+            // Refused, still on the list, and no words ruled for why (the
+            // review of Mac A, M1): the window says nothing, as the menu
+            // does, never "nothing to undo"; the model is told the truth.
+            return AssistToolOutcome(
+                summary: "",
+                detail: "Nothing was changed. The change is still on the Edit menu's list.",
+                shouldContinue: false
+            )
         case .greyed, .movedNothing:
             if direction == UndoDirection.backward {
                 return AssistToolOutcome.refused(AssistWording.nothingToUndoInThisWorkingFolder)

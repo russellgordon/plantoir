@@ -89,6 +89,11 @@ nonisolated enum EditUndoForTheWindow: Equatable, Sendable {
     /// says nothing, and the window says so (Round 37 number 3); the item's
     /// title as the menu drew it.
     case cancelled(title: String)
+    /// Nothing moved: the step was refused and is still on the list, but
+    /// no words are ruled for why (a file of Plantoir's own, a step this
+    /// version cannot read). The menu says nothing; so does the window,
+    /// never "nothing to undo" (the review of Mac A, M1).
+    case refusedWithoutWords
     /// Nothing moved, and the menu says nothing (not available, nothing to
     /// undo, another step newest).
     case movedNothing
@@ -794,6 +799,9 @@ final class EditUndoCommandsModel {
         if let refusalWords {
             return EditUndoForTheWindow.refused(refusalWords)
         }
+        if case .refused = outcome {
+            return EditUndoForTheWindow.refusedWithoutWords
+        }
         return EditUndoForTheWindow.movedNothing
     }
 
@@ -1198,10 +1206,19 @@ nonisolated enum EditUndoWording {
         return URL(fileURLWithPath: path).lastPathComponent == "course_config.json"
     }
 
-    /// Whether a teacher knows a path by its name: a page (".md") or a
-    /// folder (no extension), with no part hidden by a leading dot. Any
-    /// other file Plantoir keeps for itself is never named.
-    static func isATeachersPageOrFolder(_ path: String) -> Bool {
+    /// The extensions of the files Plantoir keeps for itself in a course
+    /// (its stylesheets, scripts and records), never named to a teacher.
+    static let plantoirsOwnExtensions: [String] = ["css", "scss", "js", "mjs", "ts", "json"]
+
+    /// Whether a path is one the teacher can see and knows by its name (the
+    /// review of Mac A, M1): a page, a folder, a picture, a video or any
+    /// other file of theirs, with no part hidden by a leading dot. A place
+    /// that is not a file (a setting, a website) and a file Plantoir keeps
+    /// for itself are never named.
+    static func isTheTeachersOwn(_ path: String) -> Bool {
+        if path.contains(":") && !path.hasPrefix("/") {
+            return false
+        }
         let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: true)
         guard let last = parts.last else {
             return false
@@ -1211,16 +1228,21 @@ nonisolated enum EditUndoWording {
                 return false
             }
         }
-        if last.lowercased().hasSuffix(".md") {
-            return true
+        let fileExtension: String = URL(fileURLWithPath: String(last)).pathExtension.lowercased()
+        for plantoirsOwn in plantoirsOwnExtensions {
+            if fileExtension == plantoirsOwn {
+                return false
+            }
         }
-        return !last.contains(".")
+        return true
     }
 
     /// Round 33 number 1: what a refusal other than a change since says. A
     /// full disk says so; the course's settings are "this course's
-    /// settings"; a teacher's page or folder is named; anything else, and a
-    /// step this version cannot read, says nothing (the trail line names it).
+    /// settings"; any file or folder of the teacher's is named (a page
+    /// without ".md", any other file as the Finder shows it); a file of
+    /// Plantoir's own, and a step this version cannot read, say nothing
+    /// (the trail line names it; their words are Russell's to give).
     static func couldNotGoAhead(_ refusal: UndoRefusal, _ direction: UndoDirection, action: String) -> EditUndoMessage? {
         var path: String = ""
         switch refusal {
@@ -1244,7 +1266,7 @@ nonisolated enum EditUndoWording {
         if isTheCourseSettings(path) {
             return settingsCouldNotBeChangedParts(direction, action: action)
         }
-        if !isATeachersPageOrFolder(path) {
+        if !isTheTeachersOwn(path) {
             return nil
         }
         return couldNotBeChangedParts(direction, action: action, page: pageName(path))
@@ -1293,7 +1315,8 @@ nonisolated enum EditUndoWording {
         return nil
     }
 
-    /// A page as the sentence names it: its file name, without ".md".
+    /// A page as the sentence names it: its file name, without ".md"; any
+    /// other file or folder by its whole name, extension kept.
     static func pageName(_ path: String) -> String {
         let fileName: String = URL(fileURLWithPath: path).lastPathComponent
         if fileName.lowercased().hasSuffix(".md") {
