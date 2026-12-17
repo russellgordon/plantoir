@@ -15,6 +15,17 @@ final class UndoMenuHoldsSeen {
     var holds: UndoHoldsInThisCopy = UndoHoldsInThisCopy.nothing
 }
 
+/// The built-in assistant's agent as a test drives it: observed, as
+/// `AssistAgent.activity` is (#899 M4).
+@MainActor
+@Observable
+final class UndoMenuAgentSeen {
+
+    // MARK: - Stored properties
+
+    var isBusy: Bool = true
+}
+
 /// #899 M2 (ruling Round 24): Edit ▸ Undo and Redo read the list of the
 /// front window's working folder only, the front window being the topmost
 /// window with a folder open, so with the Settings window in front, the
@@ -291,6 +302,42 @@ final class UndoMenuFrontFolderTests: XCTestCase {
         }
         holds.holds = held
         await fulfillment(of: [greyed], timeout: 30)
+    }
+
+    /// The end of a turn of the built-in assistant that changed nothing
+    /// redraws the menu, as a hold let go does (#899 M4, M2's set aside):
+    /// the app's own reading of this copy's holds, the agent reported
+    /// through `AssistActivity.reportWork`. MUST FAIL with the assistant's
+    /// work read where Observation cannot see it.
+    func testTheEndOfAnAssistantTurnRedrawsTheMenu() async throws {
+        let a = try workingFolder("A", course: "ICS3U")
+        try makeAStep(on: a.page, in: a.root, course: "ICS3U")
+        let agent: UndoMenuAgentSeen = UndoMenuAgentSeen()
+        AssistActivity.begin(folderPath: a.root.path, courseCode: "ICS3U", sectionNumber: 1)
+        AssistActivity.reportWork(folderPath: a.root.path, courseCode: "ICS3U", sectionNumber: 1) { [weak agent] in
+            return agent?.isBusy ?? false
+        }
+        defer {
+            AssistActivity.end(folderPath: a.root.path, courseCode: "ICS3U", sectionNumber: 1)
+        }
+        let seen: UndoMenuFrontSeen = UndoMenuFrontSeen(folder: a.root, course: "ICS3U")
+        let state: UndoMenuState = UndoMenuState(
+            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: seen.folder), courseCode: seen.course) },
+            resolveRoot: reach([a.root])
+        )
+        await state.refresh()
+        XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo Publish Pages"))
+
+        let answered: XCTestExpectation = expectation(description: "answered once the turn ends")
+        answered.assertForOverFulfill = false
+        state.answered = {
+            if state.answers.undo.isEnabled {
+                answered.fulfill()
+            }
+        }
+        agent.isBusy = false
+        await fulfillment(of: [answered], timeout: 30)
+        XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Publish Pages"))
     }
 
     /// (9) Another working folder opened in a window is a refresh point:

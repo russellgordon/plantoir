@@ -236,6 +236,15 @@ class WorkspaceModel {
         return reloadedCount
     }
 
+    /// After Edit ▸ Undo or Redo moved a step (#899 M4, Round 26).
+    static func showTheResult(
+        ofStepInFolderAt folderPath: String?,
+        course: String?,
+        chosenIn chosen: WorkspaceModel?,
+        in models: [WorkspaceModel] = windowModels
+    ) {
+    }
+
     /// Whether ANY open window's copy of the course whose settings live at
     /// `url` holds changes nobody saved — this window's included (issue #265,
     /// the review's L1). A preview reads the saved file, and with two windows
@@ -409,6 +418,11 @@ class WorkspaceModel {
     /// The window this model belongs to, once it is on screen. Used only
     /// to read the frame; never retained.
     @ObservationIgnored weak var window: NSWindow?
+
+    /// How many times an Edit ▸ Undo or Redo has shown its result in this
+    /// window (#899 M4, Round 26): a page that reads files of its own, the
+    /// Planning tab, reads them again when it moves.
+    var undoResultsShown: Int = 0
 
     /// True while the New Course wizard sheet should be shown.
     var isShowingNewCourseWizard: Bool = false

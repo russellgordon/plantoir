@@ -134,6 +134,8 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             let section: Int = holder["section"] as? Int ?? 0
             if what == "preview" {
                 previews.append(try PreviewLeases.lease(folderPath: root.path, courseCode: "TST1O", sectionNumber: section))
+            } else if what == "previewBuild" {
+                CourseActivity.beginPreviewBuild(folderPath: root.path, courseCode: "TST1O", sectionNumber: section)
             } else if what == "deploy" {
                 CourseActivity.beginPublish(folderPath: root.path, courseCode: "TST1O", sectionNumber: section)
             } else if what == "assistantWorking" {
@@ -351,16 +353,37 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
         XCTAssertEqual(otherSection.all, [true])
     }
 
-    /// A preview of section 1 in this copy greys a section 1 step, and a
-    /// preview of section 2 does not (named, so a red one says which).
-    func testThisCopysPreviewOfTheSectionHoldsItAndASiblingsDoesNot() throws {
+    /// A preview of section 1 in this copy that is only up holds no step
+    /// (#899 M4, Round 26: settings changed in one window are undone from a
+    /// second window that is previewing), and a preview of section 1 being
+    /// built does; a build of section 2 does not (named, so a red one says
+    /// which). MUST FAIL with this copy's previews counted as holds.
+    func testThisCopysPreviewUpHoldsNothingAndItsBuildHoldsTheSection() throws {
         let made = try makeStep(["course": "TST1O", "section": 1, "holds": "section"], named: "sibling")
         let root: URL = made.root
-        try hold([["by": "thisCopy", "what": "preview", "section": 2]], root: root)
-        XCTAssertTrue(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
         try hold([["by": "thisCopy", "what": "preview", "section": 1]], root: root)
+        XCTAssertTrue(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
+        let course = try makeStep(["course": "TST1O", "section": NSNull(), "holds": "course"], named: "coursewide")
+        let courseRoot: URL = course.root
+        try hold([["by": "thisCopy", "what": "preview", "section": 1]], root: courseRoot)
+        XCTAssertTrue(isAStep(course.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in courseRoot })))
+        try hold([["by": "thisCopy", "what": "previewBuild", "section": 2]], root: root)
+        XCTAssertTrue(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
+        try hold([["by": "thisCopy", "what": "previewBuild", "section": 1]], root: root)
         let answer: UndoAvailability = made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })
         XCTAssertFalse(isAStep(answer))
+    }
+
+    /// Another program's preview that is only up holds no step; its build
+    /// of the section does (#899 M4). MUST FAIL with a preview lease file
+    /// counted as a hold.
+    func testAnotherProgramsPreviewUpHoldsNothing() throws {
+        let made = try makeStep(["course": "TST1O", "section": 1, "holds": "section"], named: "otherpreview")
+        let root: URL = made.root
+        try writeLeaseOfAnotherProgram(kind: WorkLeaseFiles.previewKind, sections: [1], root: root)
+        XCTAssertTrue(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
+        try writeLeaseOfAnotherProgram(kind: WorkLeaseFiles.buildKind, sections: [1], root: root)
+        XCTAssertFalse(isAStep(made.journal.availability(.backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root })))
     }
 
     /// A step with no course is never held.
