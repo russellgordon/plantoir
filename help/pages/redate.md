@@ -66,9 +66,8 @@ The same command moves a course you taught before onto this year's dates. Give t
 
 ## Take it back
 
-Choose {{menu:undoLastChange}}. Re-dating is one change, and it is put back as one.
+Choose {{menu:editUndo}}. Re-dating is one change, and it is put back as one.
 
-- This works while re-dating is still the last change made from the Section or Classes menu in this window.
 - A page you have edited since is left alone.
 - Undo does not change a website that is already deployed. Deploy again when you want it to match.
 
