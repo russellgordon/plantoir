@@ -648,6 +648,82 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertTrue(UndoWebsiteRecovery.holdsACutOffWebsiteStep(afterTheCrash), "tried again later")
     }
 
+    /// D4a fix's review, MEDIUM A: the background settling reads the host
+    /// before the list's lock is taken (under the step's lease), as the
+    /// menu's move does, so a change or Undo made in that folder while the
+    /// host is slow waits for nothing (Round 27 number 8). Inside the lock
+    /// only the roll-back is sent.
+    func testTheBackgroundSettlingReadsTheHostWithTheListFree() async throws {
+        try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"6750a1\""))
+        try await deploy(to: [netlify])
+        let deployed: UndoStepRecord = try XCTUnwrap(try head())
+        host.show("netlify", "3f1c", netlifyVersion("6751b2"))
+        UndoKillPoints.hook = { (reached: UndoKillPoint) -> Bool in
+            return reached == UndoKillPoint.beforeSwap(1)
+        }
+        try await choose(.backward)
+        UndoKillPoints.hook = nil
+        let list: UndoJournal = try journal()
+        let watching: LockWatchingWebsiteHost = LockWatchingWebsiteHost(base: host, list: list)
+        UndoWebsiteRecovery.useHost { () -> UndoWebsiteHost in
+            return watching
+        }
+        defer {
+            UndoWebsiteRecovery.useHost(nil)
+        }
+        let afterTheCrash: UndoJournal = UndoJournal(folderURL: list.folderURL, processIsAlive: { (_: UndoProcess) -> Bool in
+            return false
+        })
+        UndoWebsiteRecovery.forgetTheSchedule(of: afterTheCrash)
+        let workingFolder: URL = root
+        await UndoWebsiteRecovery.settle(afterTheCrash, resolveRoot: { (_: UndoWorkingFolder) -> URL? in
+            return workingFolder
+        })
+        XCTAssertEqual(try list.read().records[deployed.step.seq]?.phase.isInFlight, false, "the step is settled")
+        XCTAssertFalse(watching.readings().isEmpty, "the host was read")
+        XCTAssertFalse(watching.readings().contains(true), "no reading was made while the list was locked")
+    }
+
+    /// D4a fix's review, MEDIUM A: a host that did not answer is not asked
+    /// again at every change: the background tries are spaced out on the
+    /// refused-swap schedule, and the step stays in flight meanwhile.
+    func testAHostThatDidNotAnswerIsAskedAgainOnlyOnTheSchedule() async throws {
+        try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"6750a1\""))
+        try await deploy(to: [netlify])
+        let deployed: UndoStepRecord = try XCTUnwrap(try head())
+        host.show("netlify", "3f1c", netlifyVersion("6751b2"))
+        UndoKillPoints.hook = { (reached: UndoKillPoint) -> Bool in
+            return reached == UndoKillPoint.beforeSwap(1)
+        }
+        try await choose(.backward)
+        UndoKillPoints.hook = nil
+        let notAnswering: FakeWebsiteHost = FakeWebsiteHost()
+        notAnswering.show("netlify", "3f1c", UndoWebsiteLive.notAnswered)
+        UndoWebsiteRecovery.useHost { () -> UndoWebsiteHost in
+            return notAnswering
+        }
+        let list: UndoJournal = try journal()
+        let afterTheCrash: UndoJournal = UndoJournal(folderURL: list.folderURL, processIsAlive: { (_: UndoProcess) -> Bool in
+            return false
+        })
+        defer {
+            UndoWebsiteRecovery.useHost(nil)
+            UndoWebsiteRecovery.forgetTheSchedule(of: afterTheCrash)
+        }
+        UndoWebsiteRecovery.forgetTheSchedule(of: afterTheCrash)
+        let workingFolder: URL = root
+        await UndoWebsiteRecovery.settle(afterTheCrash, resolveRoot: { (_: UndoWorkingFolder) -> URL? in
+            return workingFolder
+        })
+        let callsAfterTheFirstTry: Int = notAnswering.everyCall().count
+        XCTAssertGreaterThan(callsAfterTheFirstTry, 0, "the host was asked once")
+        await UndoWebsiteRecovery.settle(afterTheCrash, resolveRoot: { (_: UndoWorkingFolder) -> URL? in
+            return workingFolder
+        })
+        XCTAssertEqual(notAnswering.everyCall().count, callsAfterTheFirstTry, "not asked again before its time")
+        XCTAssertEqual(try list.read().records[deployed.step.seq]?.phase.isInFlight, true, "kept for a later try")
+    }
+
     /// MEDIUM 2: every reading of the host is made with the list's lock
     /// free, so another change to the folder made while the host is slow is
     /// not held up by it (Round 27 number 8); only the roll-back itself is

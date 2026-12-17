@@ -1,0 +1,112 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteRecovery.swift",
+    "find": "        for step in steps {\n            await places.readAhead(step)\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testTheBackgroundSettlingReadsTheHostWithTheListFree",
+    "what": "the background settling reads the host inside the list's lock"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteRecovery.swift",
+    "find": "            UndoRefusedSwaps.noteARefusal(key, now: Date())\n",
+    "replace": "            UndoRefusedSwaps.forget(key)\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testAHostThatDidNotAnswerIsAskedAgainOnlyOnTheSchedule",
+    "what": "a host that did not answer is asked again at every change"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+    "find": "            noteTheReportWasDropped(course: course, sectionNumber: sectionNumber)\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployPreflightTests"
+    ],
+    "mustFail": "testAPageChangedDuringTheUploadDropsTheReportsPart",
+    "what": "the dropped report part leaves no trail line"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeployRun.swift",
+    "find": "        guard !replaced.isEmpty else {\n",
+    "replace": "        guard replaced.isEmpty else {\n",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testARunIsOneDeployStepAndTheScheduleStepLeaves",
+    "what": "no step for a run"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
+    "find": "                    try JournaledWrite.takeOffTheScheduleThatRan(job, above: seq, writer)\n",
+    "replace": "",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testARunIsOneDeployStepAndTheScheduleStepLeaves",
+    "what": "the Schedule Deploy step left on the list"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeployRun.swift",
+    "find": "            // recorded, and the Schedule Deploy step stays.\n",
+    "replace": "            // recorded, and the Schedule Deploy step stays.\n            if let job, let list = try? UndoJournalLocation.standardJournal(forWorkingFolderAt: ScheduledDeploy.workingFolderURL(forCourseDirectory: courseDirectory)) { try? list.withLock(waitingAtMost: 2) { (writer: UndoJournalWriter) in try JournaledWrite.takeOffTheScheduleThatRan(job, above: Int.max, writer) } }\n",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testARunWithNoLegThatSucceededRecordsNothing",
+    "what": "the Schedule Deploy step removed when every leg failed"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeployRun.swift",
+    "find": "            UndoDeployRecord.recordTheWebsite(into: step, courseCode: courseCode, section: section, replaced: leg)\n",
+    "replace": "            if let op = UndoDeployRecord.websiteOp(courseCode: courseCode, section: section, replaced: leg) { step.recordAlreadyMade(op) }\n",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testTheRunAndTheRunnerShareTheStepMakingCode",
+    "what": "a second step-making path"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeployRun.swift",
+    "find": "            madeBy = schedulingMaker\n",
+    "replace": "",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testTheStepIsMadeByWhoeverSetTheJobAndHoldsTheStamp",
+    "what": "madeBy not taken from the scheduling step"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledWrite.swift",
+    "find": "            if record.step.setsTheScheduledDeploy(job) {\n                newest = record\n",
+    "replace": "            if newest == nil && record.step.setsTheScheduledDeploy(job) {\n                newest = record\n",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testTheReplacingStepIsTheOneThatLeaves",
+    "what": "the oldest step that set the job leaves, not the replacing one"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeployRun.swift",
+    "find": "                noteAFolderLegNotRecorded(courseCode: courseCode, section: section)\n",
+    "replace": "",
+    "classes": [
+      "UndoScheduledDeployRunStepTests"
+    ],
+    "mustFail": "testAFolderLegIsNotRecordedAndTheTrailSaysSo",
+    "what": "a folder leg left with no trail line"
+  }
+]

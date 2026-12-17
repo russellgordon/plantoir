@@ -1877,10 +1877,11 @@ enum ScheduledDeploy {
         section: (courseDirectory: URL, courseCode: String, sectionNumber: Int)?,
         fingerprint: String?,
         classesDatedLater line: String?,
-        inHomeFolder home: URL? = nil
+        inHomeFolder home: URL? = nil,
+        stamp: ((_ destinations: [String]) -> Void)? = nil
     ) {
         let deployed: Bool = recordScheduledPublish(
-            label: label, section: section, fingerprint: fingerprint, inHomeFolder: home
+            label: label, section: section, fingerprint: fingerprint, inHomeFolder: home, stamp: stamp
         )
         noteClassesDatedLaterWentOut(line, deployed: deployed, section: section)
     }
@@ -2119,6 +2120,14 @@ enum ScheduledDeploy {
                 logSizeBeforeRunning = logSize(label: label)
             }
         }
+        // #1071 D6: the fragments there before the run, so the step records
+        // only those the run made.
+        var fragmentsBeforeRunning: Set<String> = []
+        if let section {
+            fragmentsBeforeRunning = UndoDeployRecord.fragmentNames(in: UndoDeployRecord.fragmentFolder(
+                courseDirectory: section.courseDirectory, section: section.sectionNumber
+            ))
+        }
 
         let process: Process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -2132,10 +2141,27 @@ enum ScheduledDeploy {
         do {
             try process.run()
             process.waitUntilExit()
+            // #1071 D6: the run is one step on its working folder's list,
+            // and the Schedule Deploy step that set it leaves the list.
+            var stampDestinations: [String]?
             recordTheRun(
                 label: label, section: section, fingerprint: fingerprintBeforeRunning,
-                classesDatedLater: classesDatedLaterGoingOut
+                classesDatedLater: classesDatedLaterGoingOut,
+                stamp: { (destinations: [String]) in
+                    stampDestinations = destinations
+                }
             )
+            if let section {
+                var logText: String?
+                if let label {
+                    logText = textOfLog(at: logURL(label: label), fromByteOffset: logSizeBeforeRunning)
+                }
+                UndoScheduledDeployRun.record(
+                    job: label, courseCode: section.courseCode, courseDirectory: section.courseDirectory,
+                    section: section.sectionNumber, logText: logText, fragmentsBefore: fragmentsBeforeRunning,
+                    fingerprint: fingerprintBeforeRunning, stampDestinations: stampDestinations
+                )
+            }
             // Publishes regardless; the findings are kept for somebody to read
             // when they are next at the machine.
             recordFolderProblems(
@@ -3215,7 +3241,8 @@ enum ScheduledDeploy {
         label: String?,
         section: (courseDirectory: URL, courseCode: String, sectionNumber: Int)?,
         fingerprint: String?,
-        inHomeFolder home: URL? = nil
+        inHomeFolder home: URL? = nil,
+        stamp: ((_ destinations: [String]) -> Void)? = nil
     ) -> Bool {
         guard let label, let section, let fingerprint else {
             return false
@@ -3228,6 +3255,11 @@ enum ScheduledDeploy {
         var destinations: [String] = []
         for name in written.split(separator: " ") {
             destinations.append(String(name).trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        // #1071 D6: the run's step holds the stamp, as an app deploy's does.
+        if let stamp {
+            stamp(destinations)
+            return true
         }
         SectionPublishState.recordPublish(
             courseDirectory: section.courseDirectory,

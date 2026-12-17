@@ -230,6 +230,10 @@ nonisolated final class JournaledStep {
     /// order (`recordAlreadyMade`).
     private(set) var alreadyMade: [UndoOp] = []
 
+    /// #1071 D6: the deploy set for later whose run this step records; its
+    /// Schedule Deploy step leaves the list as this step is made.
+    var scheduledDeployThatRan: String?
+
     /// The blobs `alreadyMade` names.
     private var alreadyMadeBlobs: [Data] = []
 
@@ -1288,7 +1292,7 @@ nonisolated final class JournaledStep {
         if let root {
             workingFolderPath = FolderIdentity.canonicalPath(root.path)
         }
-        let draft: UndoOpsDraft = UndoOpsDraft(
+        var draft: UndoOpsDraft = UndoOpsDraft(
             action: action(changedFiles: changedFiles),
             madeBy: maker.madeBy,
             workingFolderURL: root,
@@ -1303,6 +1307,7 @@ nonisolated final class JournaledStep {
             takenIn: takenIn,
             opsAlreadyMade: alreadyMade
         )
+        draft.scheduledDeployThatRan = scheduledDeployThatRan
         // The step's own working folder's list, or the no-folder list for a
         // step with none (#899 M1).
         // A change that appends nothing: a list of its own (#899 M7).
