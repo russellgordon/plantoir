@@ -1,0 +1,44 @@
+[
+ {
+  "name": "1 said every time, not once per step per launch",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRecovery.cs",
+  "old": "        if (trail is null || !memory.FirstTimeSaid(onceKey)) return;\n",
+  "new": "        if (trail is null) return;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRecoveryTrailTests.AnErrorIsSaidOncePerStepPerLaunch"
+ },
+ {
+  "name": "2 the error's message on the line in place of its kind",
+  "file": "windows-app/Plantoir.Core/Scripting/ActivityTrail.cs",
+  "old": "        error.GetType().Name + \" 0x\" + error.HResult.ToString(\"X8\", System.Globalization.CultureInfo.InvariantCulture);\n",
+  "new": "        error.GetType().Name + \" \" + error.Message;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRecoveryTrailTests.TheKindOfErrorNeverCarriesItsMessage"
+ },
+ {
+  "name": "3 launch recovery that cannot run writes nothing",
+  "file": "windows-app/Plantoir.Core/Undo/UndoForThisProcess.cs",
+  "old": "            UndoRecovery.SayAnError(Trail, Memory, UndoProcessMemory.KeyOf(Folder) + \"#\" + UndoRecovery.ReadingTheUndoList,\n",
+  "new": "            UndoRecovery.SayAnError(null, Memory, UndoProcessMemory.KeyOf(Folder) + \"#\" + UndoRecovery.ReadingTheUndoList,\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRecoveryTrailTests.ALaunchRecoveryThatCannotRunWritesOneLine"
+ },
+ {
+  "name": "5 a delete that deleted nothing writes no line",
+  "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+  "old": "        outcome.Deleted.Count > 0 || outcome.Failed.Count > 0 || outcome.AlreadyGone.Count > 0;\n",
+  "new": "        outcome.Deleted.Count > 0;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.BackupDeleterTests.ADeleteThatDeletedNothingWritesNoLineOnlyWhenNothingFailedOrWasGone"
+ },
+ {
+  "name": "6 the failed file's kind of error left off",
+  "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+  "old": "            Path.GetFileName(f.Item.FilePath) + (string.IsNullOrEmpty(f.Kind) ? \"\" : \": \" + f.Kind)));\n",
+  "new": "            Path.GetFileName(f.Item.FilePath)));\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.BackupDeleterTests.ADeleteThatDeletedNothingWritesNoLineOnlyWhenNothingFailedOrWasGone"
+ },
+ {
+  "name": "7 already gone said as was/were wrongly",
+  "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+  "old": "{(gone.Count == 1 ? \"was\" : \"were\")} already gone: \"\n",
+  "new": "were already gone: \"\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.BackupDeleterTests.ADeleteThatDeletedNothingWritesNoLineOnlyWhenNothingFailedOrWasGone"
+ }
+]

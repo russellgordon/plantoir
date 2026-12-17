@@ -1,0 +1,16 @@
+[
+ {
+  "name": "1 the sentence taken out of the instructions",
+  "file": "windows-app/Plantoir.Mcp/McpInstructions.cs",
+  "old": "        BackUpBeforeTheFirstChange + \"\\n\\n\" +\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.OutsideAssistantBacksUpFirstTests.TheInstructionsSayToBackUpFirstOnce"
+ },
+ {
+  "name": "2 a tool the server does not list",
+  "file": "windows-app/Plantoir.Mcp/McpInstructions.cs",
+  "old": "    public const string BackUpToolName = \"back_up_course\";\n",
+  "new": "    public const string BackUpToolName = \"back_up_courses\";\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.OutsideAssistantBacksUpFirstTests.ItNamesAToolTheServerLists"
+ }
+]
