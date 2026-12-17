@@ -34,11 +34,10 @@ Make Room for Classes puts one or more new class pages in front of a class that 
 alt: The Make Room for Classes sheet, with the pop-up menu of classes, the number of classes to make room for, and the Continue button.
 
 5. Press {{control:continueButton}}. The sheet shows the plan in words. It says how many new classes go in and where, named the way your pages are named.
-6. Read the plan. It includes this sentence:
-   {{say:assist-wording#wording.makingRoomCannotBeUndoneFromTheMenu}}
+6. Read the plan.
 
 {{picture:make-room-2}}
-alt: The plan for making room, with its sentence about Undo Last Change and the Make Room button.
+alt: The plan for making room, with the Make Room button.
 
 7. Press {{control:makeRoomButton}}. Plantoir saves a copy of the course first, and then makes the room. To change nothing, press {{control:cancel}} instead.
 8. Read the answer and press {{control:ok}}. It says how many pages were renamed, how many were moved, and how many links were updated.

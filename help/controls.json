@@ -543,13 +543,6 @@
    },
    "windows": null
   },
-  "startOfYearUndo": {
-   "label": "Undo\u2026",
-   "mac": {
-    "say": "shared-rules#startOfYear.wording.undoButtonAfterward"
-   },
-   "windows": null
-  },
   "whyColumn": {
    "label": "Why",
    "mac": {
