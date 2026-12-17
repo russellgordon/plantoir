@@ -9,7 +9,7 @@ namespace Plantoir.Tests;
 /// <summary>
 /// #899 W7a: a daily action is ONE step through the door (the mac's
 /// <c>JournaledStep</c>, U3a): planned first, its befores read at plan time,
-/// made once, all or none, in shadow, with "undo could not record a step"
+/// made once, all or none, refused with "undo could not record a step"
 /// when the list cannot take it; and Publish Pages and Hide Pages through it.
 /// </summary>
 public sealed class UndoActionStepTests : IDisposable
@@ -137,8 +137,15 @@ public sealed class UndoActionStepTests : IDisposable
             if ((string?)row!["event"] == "undo could not record a step") example = (string?)row["line"];
         }
         Assert.NotNull(example);
+        // One mode since W0 (#949): the line says nothing was changed, as the
+        // mac's has since M0. A row held again under this event must fail.
         string here = "ICS3U/1 · " + UndoTrail.CouldNotRecordWords("publishPages", "the list was busy", UndoUnrecordedChange.NothingWasChanged);
-        Assert.Equal(example, here);
+        NamedGapLedger.StillNamed(NamedGapLedger.TrailLineSaidDifferently,
+            rules["activityTrail"]!["mustRecord"]!.AsArray().Select(e => (string)e!["event"]!));
+        if (NamedGapLedger.Holding(NamedGapLedger.TrailLineSaidDifferently, "undo could not record a step") is { } owed)
+            Assert.False(example == here, NamedGapLedger.ClosedMessage(owed));
+        else
+            Assert.Equal(example, here);
     }
 
     [Fact]

@@ -5,10 +5,9 @@ using Plantoir.Core.Undo;
 
 // #899 W7a, D: a publish of several pages made through the action's step
 // (UndoActionStep, the mac's JournaledStep) by a child process killed at every
-// point of the door, then recovered by a second process, with the switch off
-// (shadow) and on (live), outside and inside OneDrive. By content only: each
-// page must be wholly as before or wholly as after; live, all one way, the way
-// the list says the step stands; shadow, no staged new content left. Every
+// point of the door, then recovered by a second process (one mode, live, #949 W0), outside and
+// inside OneDrive. By content only: each page must be wholly as before or
+// wholly as after, all one way, the way the list says the step stands. Every
 // result is one line starting RESULT. In no solution: the unit suite never
 // builds it.
 
@@ -48,7 +47,7 @@ internal static class W7Runs
     }
 
     /// <summary>
-    /// The run: for each mode (shadow, live) and each kill point of the door
+    /// The run: for each kill point of the door
     /// (afterBegin, before each page's swap, beforeApplied), a child publishes
     /// the three pages through the step and is killed there; a second process
     /// recovers. Then every page is judged by its content.
@@ -126,7 +125,7 @@ internal static class W7Runs
     /// <summary>
     /// Add Classes' step (W7b1): three NEW pages (writeFile, no before) in a
     /// class folder that does not exist yet, made by the swap, killed at every
-    /// point of the door, shadow then live, then recovered by a second
+    /// point of the door, then recovered by a second
     /// process. Each page is absent or whole; live, all one way.
     /// </summary>
     internal static int AddClassesKill(string folder)
@@ -221,7 +220,7 @@ internal static class W7Runs
     /// <summary>
     /// Re-date Classes' step (#899 W7b1 review 2, M1): the three pages
     /// re-dated AND the section's timetable written down, one step, killed at
-    /// every point of the door, shadow then live, recovered by a second
+    /// every point of the door, recovered by a second
     /// process. Each file whole; live, the pages and the timetable all one way.
     /// </summary>
     internal static int ReDateKill(string folder)
@@ -389,7 +388,7 @@ internal static class W7Runs
     /// as a write of the new name and a remove of the old one, and one new
     /// page where the first renamed class stood, ONE step made by the real
     /// action, killed at afterBegin, before each swap and beforeApplied,
-    /// shadow then live, recovered by a second process. Every page whole, old
+    /// recovered by a second process. Every page whole, old
     /// or new; live, all one way; no staged file left; nothing Hidden but a
     /// kept copy.
     /// </summary>

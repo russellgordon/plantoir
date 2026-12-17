@@ -14,8 +14,8 @@ namespace Plantoir.Tests;
 /// neither value by the rule for a file changed by hand; a file the settle
 /// cannot read, or a lock not had, leaves it in flight and the door answers
 /// "could not finish" with its number, for the caller to offer Put It Back
-/// (<see cref="UndoDoor.PutBackAtOnce"/>). Every test runs a LIVE door
-/// unless it says shadow.
+/// (<see cref="UndoDoor.PutBackAtOnce"/>). Every test runs a live door
+/// (the one mode).
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public sealed partial class UndoStoppedStepTests : IDisposable

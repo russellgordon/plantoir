@@ -275,46 +275,4 @@ public sealed class UndoActionStepFolderMoveTests : IDisposable
         Assert.Empty(Begins());
     }
 
-    [Fact]
-    public void UnrecordedTheFolderIsMovedPlainlyAndTheEndTreeIsTheSame()
-    {
-        ACourse();
-        // Recorded, for the end tree to compare with.
-        UndoActionStep recorded = Step(List());
-        recorded.MoveFolder(Full(Media), Full(Renamed));
-        recorded.Write(Full(Renamed + "/a.md"), "A, edited\n");
-        recorded.Make();
-        SortedDictionary<string, string?> recordedTree = Tree();
-        Directory.Delete(Folder, recursive: true);
-        ACourse();
-        _trail.Clear();
-        int beginsBefore = Begins().Count;
-
-        // No working folder: the step cannot be named, and in shadow it is made plainly.
-        var plain = new UndoActionStep(new UndoStepMaker("sheet", "renameFolder"), null, "TST1O", null, holds: "course", undo: List());
-        plain.MoveFolder(Full(Media), Full(Renamed));
-        Assert.Equal("A\n", plain.ReadText(Full(Renamed + "/a.md")));
-        plain.Write(Full(Renamed + "/a.md"), "A, edited\n");
-        plain.Make();
-
-        Assert.Equal(recordedTree, Tree());
-        Assert.Equal(beginsBefore, Begins().Count);
-        Assert.Single(_trail);
-    }
-
-    [Fact]
-    public void UnrecordedAFolderEditedByHandBetweenThePlanAndTheMakeIsRefusedAndNothingChanges()
-    {
-        ACourse();
-        var plain = new UndoActionStep(new UndoStepMaker("sheet", "renameFolder"), null, "TST1O", null, holds: "course", undo: List());
-        plain.MoveFolder(Full(Media), Full(Renamed));
-        plain.Write(Full(Renamed + "/a.md"), "A, edited\n");
-        Write(Media + "/new.md", "New\n");
-        SortedDictionary<string, string?> handEdited = Tree();
-
-        var refused = Assert.Throws<UndoStepRefusedException>(plain.Make);
-
-        Assert.Equal(UndoRefusalKind.ChangedSince, refused.Refusal.Kind);
-        Assert.Equal(handEdited, Tree());
-    }
 }

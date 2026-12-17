@@ -15,7 +15,7 @@ namespace Plantoir.Tests;
 /// side a course's own folder, and any move deeper down, lists every item as
 /// before.
 ///
-/// <para>Every step is made through the door (shadow, as the folder-move
+/// <para>Every step is made through the door (live, as the folder-move
 /// tests); Undo and Redo through the door, LIVE judgement.</para>
 /// </summary>
 [Collection(SharedActivityState.Name)]

@@ -6,8 +6,7 @@ using Plantoir.Core.Undo;
 
 // #899 W8-7: a step that moves a folder and edits a page inside it (U4b,
 // opKinds.wholeOps' one exception), made, undone and redone by a child process
-// killed at every point, then recovered by a second process, in shadow and
-// live. Every result is one line starting RESULT. In no solution: the unit
+// killed at every point, then recovered by a second process (live). Every result is one line starting RESULT. In no solution: the unit
 // suite never builds it.
 
 namespace Plantoir.UndoHarness;
@@ -68,13 +67,10 @@ internal static class W8Runs
 
     /// <summary>
     /// Killed at the work's first point, before each of its four swaps and
-    /// before its end, for the step, its Undo and its Redo, in shadow then
-    /// live, recovered by a second process. Every place (each page, the
+    /// before its end, for the step, its Undo and its Redo, recovered by a second process. Every place (each page, the
     /// folder's place, the page inside it) whole before or whole after; live,
     /// all one way as the list says; nothing staged inside the folder at
-    /// either place, and no staged new content anywhere. In shadow, a step
-    /// left part way keeps a kept original that differs from its page (the
-    /// only copy, U3c), inside the folder too: counted apart, never live.
+    /// either place, and no staged new content anywhere. A kept original that differs from its page is counted apart and must be none.
     /// </summary>
     internal static int CarryingMoveKill(string folder)
     {
@@ -142,8 +138,7 @@ internal static class W8Runs
                 string name = Path.GetFileName(entry);
                 if (!name.Contains(UndoSwap.StagedMarker, StringComparison.Ordinal)) continue;
                 // A kept original that differs from its page is the only copy
-                // of what it held, and stays by U3c's rule (a closed shadow
-                // step is never put back): counted apart, allowed only in shadow.
+                // of what it held, and stays by U3c's rule: counted apart, and never allowed.
                 if (name.EndsWith("-orig", StringComparison.Ordinal) && File.Exists(entry) && UndoSwap.PlaceOfStagedName(name) is { } page
                     && !UndoSwap.IsACopyOfItsPlace(entry, Path.Combine(Path.GetDirectoryName(entry)!, page))) onlyCopies++;
                 else stagedInside++;

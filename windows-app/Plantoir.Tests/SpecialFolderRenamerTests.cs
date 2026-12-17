@@ -902,7 +902,7 @@ public class SpecialFolderRenamerTests : IDisposable
 
     // ------------------------------- window B's lows (#899 W8b, review 1)
 
-    /// <summary>Rename folder through a door with the list live, so an exception a seam throws before the door's begin reaches the make (shadow writes plainly instead).</summary>
+    /// <summary>Rename folder through a door with the list live, so an exception a seam throws before the door's begin reaches the make.</summary>
     private RenameOutcome RenameThroughALiveDoor(UndoSeams seams)
     {
         var list = new UndoForThisProcess(Path.Combine(_root, "state", "undo"), null);

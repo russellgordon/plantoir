@@ -36,7 +36,7 @@ internal static class W4Runs
     }
 
     /// <summary>
-    /// A child process makes a <paramref name="pages"/>-page step in SHADOW (as
+    /// A child process makes a <paramref name="pages"/>-page step (as
     /// the app records today) into the list under <paramref name="stateRoot"/>,
     /// and is killed at <paramref name="point"/> (<c>afterBegin</c>, or
     /// <c>beforeSwap@mid</c>): the step is left in flight by a process that is

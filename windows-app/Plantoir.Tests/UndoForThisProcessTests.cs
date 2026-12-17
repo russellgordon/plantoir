@@ -189,9 +189,7 @@ public sealed class UndoForThisProcessTests : IDisposable
     /// for as long as the test says by a recovery stopped inside its first
     /// put-back swap. Every waiter gives up after its bounded wait
     /// (<c>rule.oneLock</c>) and nothing is lost: a live step is refused
-    /// before anything changes (<c>rule.shadow</c>: "When live, a step whose
-    /// begin cannot be written is refused before anything changes"), a shadow
-    /// step goes ahead unrecorded, an Undo finds the list unavailable, a
+    /// before anything changes (one mode, #949 W0), an Undo finds the list unavailable, a
     /// launch's recovery leaves the step for later. Then the put-back finishes,
     /// the step is settled, and the refused step can be made.
     /// </summary>
@@ -244,8 +242,7 @@ public sealed class UndoForThisProcessTests : IDisposable
     /// <summary>
     /// W4's review, LOW 5: the composition root gives every door the app's
     /// own front-page runner. A step whose draft carries a recompute of the
-    /// section's front page is made (never refused for want of a runner, which
-    /// in shadow would stop the teacher's action), and the front page is
+    /// section's front page is made (never refused for want of a runner), and the front page is
     /// re-derived by Windows' own rule: pointed at the class just published.
     /// </summary>
     [Fact]
