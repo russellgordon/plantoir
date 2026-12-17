@@ -170,6 +170,11 @@ struct PlanningTabView: View {
                 lookAgain(reloadingThePage: true)
             }
         }
+        // An Edit ▸ Undo or Redo chosen in any window on this folder shows
+        // its result here too, with nothing to click (#899 M4, Round 26).
+        .onChange(of: workspace.undoResultsShown) { (_: Int, _: Int) in
+            lookAgain(reloadingThePage: true)
+        }
         .alert(
             doorThatFailed.didNotOpenTitle,
             isPresented: Binding(

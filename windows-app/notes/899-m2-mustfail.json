@@ -1,0 +1,103 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "        return UndoJournalLocation.existingJournal(forWorkingFolderAt: root)\n",
+    "replace": "        return UndoJournalLocation.everyList().first\n",
+    "classes": [
+      "UndoMenuFrontFolderTests"
+    ],
+    "mustFail": "testTheFrontFoldersListIsReadThoughAnotherFoldersStepIsNewer",
+    "what": "one list read whichever folder is in front"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "            for folderWindow in folderWindows where folderWindow.window === window {\n",
+    "replace": "            for folderWindow in folderWindows where folderWindow.window.isMainWindow {\n",
+    "classes": [
+      "UndoMenuFrontFolderTests"
+    ],
+    "mustFail": "testTheSettingsWindowInFrontReadsTheFolderWindowBehindIt",
+    "what": "the main window read: the Settings window in front hides the folder behind it"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "        if front.workingFolderPath != judgedFolderPath {\n",
+    "replace": "        if false && front.workingFolderPath != judgedFolderPath {\n",
+    "classes": [
+      "UndoMenuFrontFolderTests",
+      "UndoMenuAnswerTests"
+    ],
+    "mustFail": "testAnotherFolderInFrontShowsNothingOfTheFirstFoldersList",
+    "what": "another folder in front shows the first folder's step until the refresh"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "            return UndoJournalLocation.noFolderJournal()\n",
+    "replace": "            return nil\n",
+    "classes": [
+      "UndoMenuFrontFolderTests"
+    ],
+    "mustFail": "testNoFolderWindowReadsTheNoFolderList",
+    "what": "no folder window reads no list, not the no-folder list"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "        return judged.shown(front: front)\n",
+    "replace": "        return judged.shown(front: UndoMenuFront(workingFolderPath: front.workingFolderPath, courseCode: nil))\n",
+    "classes": [
+      "UndoMenuFrontFolderTests"
+    ],
+    "mustFail": "testTheCourseIsNamedOnlyForAnotherCourseOfTheSameFolder",
+    "what": "the front window's own course named in brackets"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "                if watch == self.newestHoldsWatch {\n",
+    "replace": "                if false {\n",
+    "classes": [
+      "UndoMenuFrontFolderTests"
+    ],
+    "mustFail": "testAHoldLetGoRedrawsTheMenu",
+    "what": "a hold let go is no refresh point: Undo stays greyed after Stop"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+    "find": "        for rename in CourseActivity.store.activeUnitWordRenames {\n            found.add(rename.folderPath, rename.courseCode, nil)\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoMenuFrontFolderTests",
+      "UndoHoldsTheLeaseTests"
+    ],
+    "mustFail": "testAUnitWordRenameHoldsItsCourse",
+    "what": "a Rename Unit Word holds nothing in this copy"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            EditUndoCommandsModel.noteTheMove(judged)\n",
+    "replace": "",
+    "classes": [
+      "UndoMenuFrontFolderTests"
+    ],
+    "mustFail": "testASuccessfulUndoAndRedoEachLeaveOneTrailLine",
+    "what": "no trail line for an Undo or Redo of the menu"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "            UndoMenuReading.frontFolderChanged,\n",
+    "replace": "",
+    "classes": [
+      "UndoMenuFrontFolderTests"
+    ],
+    "mustFail": "testAWindowsFolderChangingRefreshes",
+    "what": "another folder opened in a window is no refresh point"
+  }
+]

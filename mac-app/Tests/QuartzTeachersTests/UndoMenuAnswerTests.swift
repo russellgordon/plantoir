@@ -462,11 +462,14 @@ extension UndoMenuAnswerTests {
     }
 
     /// Another working folder opened in the same window, with a course of
-    /// the same code selected: the step's course is named at once.
-    func testOpeningAnotherWorkingFolderNamesTheStepsCourseAtOnce() async throws {
+    /// the same code selected: the menu reads that folder's list (#899 M2,
+    /// Round 24), so nothing of the first folder's step is shown, at once.
+    func testOpeningAnotherWorkingFolderShowsNothingOfTheFirstFoldersStep() async throws {
         let made = try await aStateAnsweredWithTheStepsCourseInFront(named: "another-folder")
         made.front.folder = scratch.appendingPathComponent("another-working-folder", isDirectory: true)
-        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section (TST1O)"))
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo"))
+        made.front.folder = made.root
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section"))
     }
 }
 
@@ -476,15 +479,15 @@ extension UndoMenuAnswerTests {
 
     // MARK: - Functions: tests
 
-    /// The last Plantoir window closed: no window is in front, so the step's
-    /// course is named at once, with no refresh (the contract's "no Plantoir
-    /// window in front: the course named"). MUST FAIL with the closed
-    /// window kept as the front window until the next refresh.
-    func testClosingTheLastWindowNamesTheStepsCourseAtOnce() async throws {
+    /// The last Plantoir window closed: no folder window is in front, so the
+    /// menu reads the no-folder list (#899 M2) and shows nothing of the
+    /// closed folder's step, at once, with no refresh. MUST FAIL with the
+    /// closed window kept as the front window until the next refresh.
+    func testClosingTheLastWindowShowsNothingOfItsFoldersStepAtOnce() async throws {
         let made = try await aStateAnsweredWithTheStepsCourseInFront(named: "last-window")
         made.front.folder = nil
         made.front.course = nil
-        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section (TST1O)"))
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo"))
     }
 
     /// Another window coming to the front is a refresh point: a page edited

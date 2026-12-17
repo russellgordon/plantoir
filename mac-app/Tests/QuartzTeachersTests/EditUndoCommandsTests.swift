@@ -22,6 +22,8 @@ final class EditUndoSeen {
 
     var coursesShown: [String] = []
 
+    var foldersShown: [String] = []
+
     var said: [String] = []
 
     var focus: EditUndoFocus = EditUndoFocus.nothing
@@ -111,7 +113,7 @@ final class EditUndoCommandsTests: XCTestCase {
         let model: EditUndoCommandsModel = EditUndoCommandsModel(
             menuState: state,
             focus: { seen.focus },
-            move: { (direction: UndoDirection, named: UndoJudgedStep) async -> UndoOutcome in
+            move: { (direction: UndoDirection, named: UndoJudgedStep, _: UndoJournal) async -> UndoOutcome in
                 return await MainActor.run {
                     seen.moves.append(direction)
                     seen.namedSteps.append(named)
@@ -122,8 +124,9 @@ final class EditUndoCommandsTests: XCTestCase {
             typing: { (direction: UndoDirection) in
                 seen.typing.append(direction)
             },
-            showCourse: { (course: String?, _: String?) in
+            showCourse: { (course: String?, folderPath: String?) in
                 seen.coursesShown.append(course ?? "(none)")
+                seen.foldersShown.append(folderPath ?? "(none)")
             },
             say: { (sentence: String) in
                 seen.said.append(sentence)
@@ -151,6 +154,18 @@ final class EditUndoCommandsTests: XCTestCase {
         XCTAssertEqual(seen.moves, [.backward])
         XCTAssertEqual(seen.coursesShown, ["TST1O"])
         XCTAssertEqual(seen.said, [])
+    }
+
+    /// The result is shown in the folder the menu was judged from, the
+    /// front window's, for every moved step (#899 M4, Round 26). MUST FAIL
+    /// with no folder handed on.
+    func testTheResultIsShownInTheFrontFolder() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        let model: EditUndoCommandsModel = try await aModel(named: "front", seen: seen)
+        await model.choose(.backward)
+        XCTAssertEqual(seen.moves, [.backward])
+        XCTAssertNotNil(model.menuState.judgedFolderPath)
+        XCTAssertEqual(seen.foldersShown, [model.menuState.judgedFolderPath ?? "(no folder judged)"])
     }
 
     /// The step the menu named goes to the move as the one it may act on
@@ -191,7 +206,7 @@ final class EditUndoCommandsTests: XCTestCase {
             typing: plain.typing,
             showCourse: plain.showCourse,
             say: plain.say,
-            obsidianCheck: { (_: UndoDirection, _: UndoJudgedStep) async -> UndoObsidianHold.Answer in
+            obsidianCheck: { (_: UndoDirection, _: UndoJudgedStep, _: UndoJournal) async -> UndoObsidianHold.Answer in
                 return seen.nextObsidianAnswer()
             },
             askToCloseObsidian: { (_: UndoObsidianHold.Request, direction: UndoDirection) async -> Bool in

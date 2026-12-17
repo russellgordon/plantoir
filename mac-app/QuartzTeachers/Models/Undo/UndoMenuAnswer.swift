@@ -88,6 +88,10 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
     /// Course none (it is gone), otherwise `course`.
     let courseAfterTheMove: String?
 
+    /// The step's section, when the title names the step and the step has
+    /// one; nil otherwise (for its trail line, #899 M2).
+    var section: Int? = nil
+
     // MARK: - Computed properties
 
     /// Greyed and plain.
@@ -135,7 +139,8 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
             workingFolderID: step.workingFolder?.id,
             workingFolderPath: path,
             seq: step.seq,
-            courseAfterTheMove: courseAfter(direction, of: step)
+            courseAfterTheMove: courseAfter(direction, of: step),
+            section: step.section
         )
     }
 
@@ -235,6 +240,17 @@ nonisolated struct UndoMenuJudgedAnswers: Equatable, Sendable {
     }
 }
 
+/// The answers judged for one front folder and the list they were judged
+/// from, nil when the folder has none yet (#899 M2).
+nonisolated struct UndoMenuFolderAnswer: Sendable {
+
+    // MARK: - Stored properties
+
+    let answers: UndoMenuJudgedAnswers
+
+    let journal: UndoJournal?
+}
+
 /// What the front window shows, read on the main actor: its working folder's
 /// id and the course selected in it (a section's course when a section is
 /// selected). Both nil with no Plantoir window in front.
@@ -269,9 +285,9 @@ nonisolated struct UndoMenuFront: Equatable, Sendable {
 }
 
 /// Every action key's title: the one table (`shared-rules.json` →
-/// `undo.menuTitleCases`, each row's `words` saying which ruling gave it,
-/// or that it is derived and waits for Russell on the release's UI review
-/// page, or parked with no title). Russell's standing rule (Q-T,
+/// `undo.menuTitleCases`, each row's `words` saying which ruling gave it;
+/// Round 20 named every step, so none is derived or parked). Russell's
+/// standing rule (Q-T,
 /// 2026-12-12): "Generally, the Undo command names the action the teacher
 /// took."
 nonisolated enum UndoMenuTitles {
@@ -440,10 +456,20 @@ nonisolated enum UndoMenuReading {
     /// a refresh point of the Edit menu's answer (`UndoMenuState`).
     static let listChanged: Notification.Name = Notification.Name("PlantoirUndoListChanged")
 
+    /// Posted when a window's working folder changes (another folder opened
+    /// in it): a refresh point, since the menu reads the front folder's own
+    /// list (#899 M2).
+    static let frontFolderChanged: Notification.Name = Notification.Name("PlantoirUndoFrontFolderChanged")
+
     /// A test sees, at each computation, whether it ran on the main thread.
     nonisolated(unsafe) static var computedHook: (@Sendable (_ onTheMainThread: Bool) -> Void)?
 
     // MARK: - Functions
+
+    /// Posts `frontFolderChanged`.
+    static func postFrontFolderChanged() {
+        NotificationCenter.default.post(name: UndoMenuReading.frontFolderChanged, object: nil)
+    }
 
     /// Posts `listChanged`.
     static func postListChanged() {
@@ -473,6 +499,24 @@ nonisolated enum UndoMenuReading {
         places: UndoExternalPlaces = UndoAppPreferences()
     ) async -> UndoMenuJudgedAnswers {
         return judgeBoth(journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places)
+    }
+
+    /// Both answers for the folder at `folderPath` (nil: no folder window),
+    /// judged from that folder's own list (#899 M2), and the list judged;
+    /// a folder with no list yet answers greyed and plain.
+    @concurrent
+    static func judgedAnswers(
+        ofFolder folderPath: String?,
+        listOfFolder: @escaping @Sendable (_ folderPath: String?) -> UndoJournal?,
+        inThisCopy: UndoHoldsInThisCopy,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
+        places: UndoExternalPlaces = UndoAppPreferences()
+    ) async -> UndoMenuFolderAnswer {
+        guard let journal = listOfFolder(folderPath) else {
+            return UndoMenuFolderAnswer(answers: UndoMenuJudgedAnswers.nothingYet, journal: nil)
+        }
+        let answers: UndoMenuJudgedAnswers = judgeBoth(journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places)
+        return UndoMenuFolderAnswer(answers: answers, journal: journal)
     }
 
     private static func judgeBoth(

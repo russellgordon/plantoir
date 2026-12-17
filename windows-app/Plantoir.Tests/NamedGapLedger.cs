@@ -583,7 +583,7 @@ internal static class NamedGapLedger
     // The Windows copy of the mac's #899 u7-22: a change refused because another is still being made.
     private const string Reason899U7_22 = "the mac's u7-22 for #899 (2026-12-15; Win-36 copies it): an action refused because the Undo list is held by another change to the course (the list's lock held, or a step left part way to settle first) says its own first paragraph from undo.wording.refusedForAnotherChange, names filled in, ending with endingForTheCourse when a step of the same course is left part way and with endingWhenTheListIsBusy when the list's lock is held (it covers every course, so no course is named; whenTheListIsBusy), then waitAMoment as a second short paragraph (Round 15 rulings 2 and 3, Round 18), and a restore refused for that reason writes restoreCourseTrailLine or restoreSectionTrailLine, or their WhenTheListIsBusy forms, to the activity trail; Windows still says the door's own refusal, so the member is held whole until Win-36 says every sentence";
     // the Windows copy of u7-12
-    private const string Reason899U7_12 = "the mac's u7-12 for #899 (2026-12-16): an Undo or Redo of a step takes, for as long as it runs, the work lease its step's holds names (section: that section's, written as a build lease naming the section; course: course-wide; a step with no course: none) and lets it go however it ends; while another program's lease of any kind holding that section (or naming no sections), or this copy's preview, preview build, deploy, working in-app assistant, whole-course restore, a copy of the course into a backup (u7-12b), rename, or another Undo of it, holds it, the step's availability is heldElsewhere (greyed, its title still naming the step), and a lease taken between the menu and the choice is refused as anotherChangeIsUnderWay; Windows takes no lease for an Undo until its copy";
+    private const string Reason899U7_12 = "the mac's u7-12 for #899 (2026-12-16): an Undo or Redo of a step takes, for as long as it runs, the work lease its step's holds names (section: that section's, written as a build lease naming the section; course: course-wide; a step with no course: none) and lets it go however it ends; while another program's lease of any kind holding that section (or naming no sections), or this copy's preview, preview build, deploy, working in-app assistant, whole-course restore, a copy of the course into a backup (u7-12b), rename, or another Undo of it, holds it, the step's availability is heldElsewhere (greyed, its title still naming the step), and a lease taken between the menu and the choice is refused as anotherChangeIsUnderWay; Windows takes no lease for an Undo until its copy; since the mac's M4 (Round 26) a preview that is only up holds nothing, in this copy or another program, and a preview being built still does";
 
     // the Windows copy of u7-13
     private const string Reason899U7_13 = "the mac's u7-13 for #899 (2026-12-16): one value says what Edit > Undo and Edit > Redo show for the front window, enabled or greyed and the title (\"Undo \" or \"Redo \" and the name of the action the teacher took, \" (CODE)\" for a step in another course or window, or plain), the step's answer judged off the main actor from the list and the head step's own checks at the refresh points (a change to the list, becoming the active app, another window in front, a window closing), while the \" (CODE)\" is decided when the menu reads the answer (each time it opens), from the front window as it is then, never at a refresh point; Windows' copy of U7 computes the same answer off the UI thread and replays these (documentation 12)";
@@ -600,6 +600,7 @@ internal static class NamedGapLedger
     // the Windows copy of U5c
     private const string Reason899U5c = "the mac's U5c for #899 (2026-12-13): Delete Archive asks nothing and moves the archive to the Trash as one Undo step (course-management.json -> deleteArchive), leaving the trail line 'archive deleted' ('moved the archive of ICS3U Section 2 to the Trash: <file name>', or 'deleted the archive of ...' after the no-Trash question); Windows' copy (W9) sends it to the Recycle Bin the same way and writes the line";
     // the Windows copy of the mac's M0 (#899, one mode)
+    private const string Reason899M2 = "the mac's M2 for #899 (2026-12-16, Round 24): Edit > Undo and Edit > Redo read the list of the front window's working folder only (the topmost window with a folder open, so the Settings window in front reads the folder window behind it; with no folder window, the no-folder list), each Undo or Redo of the Edit menu that moves the step it named writes the trail line 'undid or redid a change' (the course and section and the item's title), and a Rename Unit Word of a course holds its steps (undo.holdCases, thisCopy what renameUnitWord); Windows has no Edit > Undo yet and takes no lease for an Undo, so the event and the row are held until its copy";
     private const string Reason899OneMode = "the mac's M0 for #899 (2026-12-16, Round 25 number 2): there is one mode, and it is live; a step the list cannot record refuses the action before anything changes, and the trail line 'undo could not record a step' ends 'Nothing was changed.'; Windows still has the record-only (shadow) mode and writes 'The change went ahead (the list is not in use yet).' until W0";
     // the Windows copy of U7
     private const string Reason899U7 = "the mac's u7-9 for #899 (2026-12-13): setting a deploy for later (scheduleDeploy, made by the sheet or either assistant) and cancelling one (cancelScheduledDeploy, made by the menu or either assistant) are each ONE section step whose one op is the external target scheduledDeploy:<label>, standing apart: a set from not set (or, setting the section again, from the earlier job) to the new job, a cancel from the job to not set; Undo puts the schedule back as it was (a job whose moment has passed is left apart and named), Redo does it again; a step of external ops alone names no file (undo-action-steps.json's scheduleDeploy, scheduleDeployReplacing and cancelScheduledDeploy, whose traces have no hashed path and no hand edit); Windows' copy of U7 makes its Task Scheduler task the same step and replays these (documentation 12); until then this replay makes no such step";
@@ -709,6 +710,7 @@ internal static class NamedGapLedger
              "finishTheClaudeSessionToDeleteItsBackup", "finishTheClaudeSessionToDeleteItsBackups"),
         Owed(TrailLineSaidDifferently, 884, V200, Reason884Naming, "outside session held a course"),
         Owed(TrailLineSaidDifferently, 899, V200, Reason899OneMode, "undo could not record a step"),
+        Owed(ActivityTrailEvents, 899, V200, Reason899M2, "undid or redid a change"),
 
         // ---- #868's held-by-name piece (2026-11-13): what the mac's #835
         // part 3 (holds narrow to the section) and #855 (Set Up an
@@ -996,8 +998,11 @@ internal static class NamedGapLedger
              "the same outside path twice"),
         // #899 u7-12 (2026-12-16): an Undo takes its step's lease; the Windows copy of u7-12 takes it.
         Owed(UndoHoldCases, 899, V200, Reason899U7_12,
-             "a section step while another program previews its section is not available",
-             "a section step while this copy previews its section is not available",
+             "a section step while another program previews its section is available",
+             "a section step while another program builds its section is not available",
+             "a section step while this copy previews its section is available",
+             "a course step while this copy previews a section of the course is available",
+             "a section step while this copy builds a preview of its section is not available",
              "a section step while this copy deploys its section is not available",
              "a section step while the assistant is working on its section is not available",
              "a section step while another section is held is available",
@@ -1007,6 +1012,7 @@ internal static class NamedGapLedger
              "a step while its course is being renamed is not available",
              "a step while its course is being restored is not available",
              "a section step while this copy backs up its course is not available",
+             "a step while its course's Unit word is being renamed is not available",
              "a step with no course is available whatever is held",
              "nothing held is available",
              "an undo holds its section while it runs and lets it go when done",
