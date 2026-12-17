@@ -14,8 +14,8 @@ namespace Plantoir.Tests;
 /// neither value by the rule for a file changed by hand; a file the settle
 /// cannot read, or a lock not had, leaves it in flight and the door answers
 /// "could not finish" with its number, for the caller to offer Put It Back
-/// (<see cref="UndoDoor.PutBackAtOnce"/>). Every test runs a LIVE door
-/// unless it says shadow.
+/// (<see cref="UndoDoor.PutBackAtOnce"/>). Every test runs a live door
+/// (the one mode).
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public sealed partial class UndoStoppedStepTests : IDisposable
@@ -66,10 +66,10 @@ public sealed partial class UndoStoppedStepTests : IDisposable
         LayOutTheCourse();
     }
 
-    private UndoForThisProcess List(UndoMode mode = UndoMode.Live, Action<UndoTrailLine>? trail = null) => new(ListFolder, mode, trail);
+    private UndoForThisProcess List(Action<UndoTrailLine>? trail = null) => new(ListFolder, trail);
 
     private static UndoDoor Door(UndoForThisProcess list, UndoSeams? seams = null, TimeSpan? finishWait = null) =>
-        new(list.Journal, list.Mode, list.Maintainers, seams: seams, finishWait: finishWait, trail: list.Trail);
+        new(list.Journal, list.Maintainers, seams: seams, finishWait: finishWait, trail: list.Trail);
 
     private Course TheCourse() => new("ICS3U", CourseFolder, CourseConfiguration.Load(ConfigPath));
 
@@ -426,7 +426,7 @@ public sealed partial class UndoStoppedStepTests : IDisposable
             PutBackFailsAt = index =>
             {
                 holder ??= new AnotherHolder(new UndoJournal(ListFolder, TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-                                                             _ => true, isLive: true, memory: new UndoProcessMemory()));
+                                                             _ => true, memory: new UndoProcessMemory()));
                 return true;
             },
         };
@@ -503,20 +503,7 @@ public sealed partial class UndoStoppedStepTests : IDisposable
         Assert.Equal(UndoStepState.Done, StateOf(list, couldNotFinish.Seq));
     }
 
-    // ---- Shadow, and the words ------------------------------------------------------
-
-    /// <summary>Shadow (the switch off) keeps today's behaviour: the step is left part way, in flight, never judged. MUST FAIL with the judgement run in shadow too.</summary>
-    [Fact]
-    public void ShadowLeavesTheStepPartWayAsToday()
-    {
-        UndoForThisProcess list = List(UndoMode.Shadow);
-        Course course = CourseIn2026(list);
-
-        Exception? thrown = WriteTheYear(course, 2027, list, Door(list, StopTheSwapPartWay(StoppedWith.TheNewValue)));
-
-        Assert.IsType<UndoStepLeftPartWayException>(thrown);
-        Assert.Equal(1, InFlightCount(list));
-    }
+    // ---- The words ----------------------------------------------------------------
 
     /// <summary>Neither new exception names the file (the mac's <c>testCouldNotFinishNamesNoFile</c>).</summary>
     [Fact]

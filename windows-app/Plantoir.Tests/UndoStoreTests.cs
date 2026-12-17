@@ -25,7 +25,7 @@ public sealed class UndoStoreTests : IDisposable
     }
 
     private UndoJournal Journal(long segmentBytes = UndoJournal.SegmentBytesInTheApp, UndoProcessMemory? memory = null) =>
-        new(_folder, _clock, _ => true, _ => true, isLive: false, readRetry: TimeSpan.Zero,
+        new(_folder, _clock, _ => true, _ => true, readRetry: TimeSpan.Zero,
             memory: memory ?? _memory, segmentBytes: segmentBytes);
 
     private string Segment(int number) => Path.Combine(_folder, $"journal-{number:D6}.jsonl");
@@ -424,7 +424,7 @@ public sealed class UndoStoreTests : IDisposable
                 {
                     ran = true;
                     writer.Append(Event(2, "undoing"));
-                    new UndoDoor(journal, UndoMode.Live).RecoverThenPrune(writer);
+                    new UndoDoor(journal).RecoverThenPrune(writer);
                 }))).Failure);
         }
         Assert.False(ran);

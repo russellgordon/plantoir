@@ -50,9 +50,9 @@ public sealed class UndoDeleteArchiveStepTests : IDisposable
 
     private UndoJournal Journal() =>
         new(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: _memory, readRetry: TimeSpan.Zero);
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: _memory, readRetry: TimeSpan.Zero);
 
-    private static UndoDoor Door(UndoJournal journal) => new(journal, UndoMode.Live);
+    private static UndoDoor Door(UndoJournal journal) => new(journal);
 
     private ArchiveDeleter.Outcome Delete(UndoJournal journal, IUndoRecycleBin bin) =>
         ArchiveDeleter.Delete(Item(), Folder, Door(journal), bin);
@@ -202,7 +202,7 @@ public sealed class UndoDeleteArchiveStepTests : IDisposable
         UndoJournal journal = Journal();
         ArchiveDeleter.Outcome busy;
         using (new UndoLockHolder(new UndoJournal(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
+                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
         {
             busy = Delete(journal, new UndoStandInRecycleBin(BinFolder));
         }

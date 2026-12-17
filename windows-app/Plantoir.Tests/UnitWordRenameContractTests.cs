@@ -152,7 +152,7 @@ public sealed class UnitWordRenameContractTests : IDisposable
         string config = "{\"course_code\":\"ICS3U\",\"section_numbers\":[1],\"per_section_folders\":[\"All Classes\"],\"unit_word\":\"Unit\"}";
         File.WriteAllText(Path.Combine(facts.DirectoryPath, "course_config.json"), config);
         var course = new Course("ICS3U", facts.DirectoryPath, CourseConfiguration.FromBytes(System.Text.Encoding.UTF8.GetBytes(config)));
-        var list = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_root, "list"), Plantoir.Core.Undo.UndoMode.Live, _ => { });
+        var list = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_root, "list"), _ => { });
         var plan = UnitWordRenamer.Plan("Unit", "Module", facts);
         var outcome = UnitWordRenamer.Rename(plan, course, Path.GetDirectoryName(facts.DirectoryPath)!, list, list.Door());
 

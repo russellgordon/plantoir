@@ -22,8 +22,8 @@ internal static class Program
         {
             return mode switch
             {
-                "contend" => Contend(folder, Int(args[2]), Int(args[3]), Int(args[4]), args[5] == "1"),
-                "child-contend" => ChildContend(folder, Int(args[2]), Int(args[3]), args[4] == "1", long.Parse(args[5], CultureInfo.InvariantCulture)),
+                "contend" => Contend(folder, Int(args[2]), Int(args[3]), Int(args[4])),
+                "child-contend" => ChildContend(folder, Int(args[2]), Int(args[3]), long.Parse(args[4], CultureInfo.InvariantCulture)),
                 "killed" => Killed(folder, Int(args[2])),
                 "child-hold" => ChildHold(folder),
                 "child-wait" => ChildWait(folder, Int(args[2])),
@@ -52,8 +52,6 @@ internal static class Program
                 "child-w7-redate" => W7Runs.ChildReDate(folder, args[2], args[3]),
                 "w7-make-room-kill" => W7Runs.MakeRoomKill(folder),
                 "child-w7-make-room" => W7Runs.ChildMakeRoom(folder, args[2], args[3]),
-                "w7-plain-kill" => W7Runs.PlainKill(folder),
-                "child-w7-plain" => W7Runs.ChildPlain(folder, args[2], args[3]),
                 "w8-carrying-move-kill" => W8Runs.CarryingMoveKill(folder),
                 "child-w8-carry" => W8Runs.ChildCarry(folder, args[2], args[3], args[4]),
                 "child-w8-recover" => W8Runs.ChildRecover(folder, args[2]),
@@ -72,7 +70,7 @@ internal static class Program
     private static int Int(string text) => int.Parse(text, CultureInfo.InvariantCulture);
 
     private static UndoJournal Journal(string folder, UndoProcessMemory? memory = null, TimeSpan? readRetry = null) =>
-        new(folder, TimeProvider.System, _ => true, _ => true, isLive: false, memory: memory ?? TheProcess, readRetry: readRetry);
+        new(folder, TimeProvider.System, _ => true, _ => true, memory: memory ?? TheProcess, readRetry: readRetry);
 
     /// <summary>This harness process's own memory of the list, shared by every journal it makes unless a run asks for its own.</summary>
     private static readonly UndoProcessMemory TheProcess = new();
@@ -113,7 +111,7 @@ internal static class Program
 
     // ---- contend: N processes x H holds --------------------------------------
 
-    private static int Contend(string folder, int processes, int holds, int waitMs, bool shadow)
+    private static int Contend(string folder, int processes, int holds, int waitMs)
     {
         Directory.CreateDirectory(folder);
         long startAt = DateTime.UtcNow.AddSeconds(3).Ticks;
@@ -125,7 +123,7 @@ internal static class Program
                 RedirectStandardOutput = true,
                 UseShellExecute = false,
             };
-            foreach (string arg in new[] { "child-contend", folder, holds.ToString(CultureInfo.InvariantCulture), waitMs.ToString(CultureInfo.InvariantCulture), shadow ? "1" : "0", startAt.ToString(CultureInfo.InvariantCulture) })
+            foreach (string arg in new[] { "child-contend", folder, holds.ToString(CultureInfo.InvariantCulture), waitMs.ToString(CultureInfo.InvariantCulture), startAt.ToString(CultureInfo.InvariantCulture) })
                 start.ArgumentList.Add(arg);
             children.Add(Process.Start(start)!);
         }
@@ -149,11 +147,11 @@ internal static class Program
         UndoReading reading = Journal(folder).Read();
         int distinct = seqs.Distinct().Count();
         int doneOnDisk = reading.Folded.Steps.Values.Count(step => step.State == UndoStepState.Done);
-        Console.WriteLine($"RESULT contend processes={processes} holds={holds} wait={waitMs}ms shadow={shadow} recorded={recorded} of {processes * holds} busy={busy} distinctSeqs={distinct} doneOnDisk={doneOnDisk} highest={reading.Folded.Highest} barriers={reading.Folded.Barriers.Count} highestWaitMs={Ms(highestWait)} fresh={reading.IsFresh}");
+        Console.WriteLine($"RESULT contend processes={processes} holds={holds} wait={waitMs}ms recorded={recorded} of {processes * holds} busy={busy} distinctSeqs={distinct} doneOnDisk={doneOnDisk} highest={reading.Folded.Highest} barriers={reading.Folded.Barriers.Count} highestWaitMs={Ms(highestWait)} fresh={reading.IsFresh}");
         return recorded == distinct && doneOnDisk == recorded ? 0 : 1;
     }
 
-    private static int ChildContend(string folder, int holds, int waitMs, bool shadow, long startAt)
+    private static int ChildContend(string folder, int holds, int waitMs, long startAt)
     {
         UndoJournal journal = Journal(folder);
         while (DateTime.UtcNow.Ticks < startAt) Thread.Sleep(1);
@@ -173,7 +171,7 @@ internal static class Program
                     writer.Append(Begin(next, Environment.ProcessId));
                     writer.Append(Applied(next));
                     return next;
-                }, inShadow: shadow, wait: TimeSpan.FromMilliseconds(waitMs));
+                }, wait: TimeSpan.FromMilliseconds(waitMs));
                 ok++;
                 seqs.Add(seq);
                 maxWait = Math.Max(maxWait, waited);

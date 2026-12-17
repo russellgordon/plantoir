@@ -49,9 +49,9 @@ public sealed class UndoSetSchoolYearStepTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Shadow, null);
+    private UndoForThisProcess List() => new(ListFolder, null);
 
-    private UndoDoor Door(UndoForThisProcess list) => new(list.Journal, list.Mode, list.Maintainers, trail: list.Trail);
+    private UndoDoor Door(UndoForThisProcess list) => new(list.Journal, list.Maintainers, trail: list.Trail);
 
     private Course TheCourse() => new("ICS3U", CourseFolder, CourseConfiguration.Load(ConfigPath));
 

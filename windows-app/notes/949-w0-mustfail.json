@@ -1,0 +1,51 @@
+[
+  {
+    "name": "1 the plain write restored at the door's begin failure",
+    "file": "windows-app/Plantoir.Core/Undo/UndoDoor.cs",
+    "old": "            CouldNotRecord(draft, why, UndoUnrecordedChange.NothingWasChanged);\n            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);\n",
+    "new": "            CouldNotRecord(draft, why, UndoUnrecordedChange.NothingWasChanged);\n            foreach (UndoSwapTarget target in targets) { if (target.Replacement is { } bytes) File.WriteAllBytes(target.FullPath, bytes); }\n            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoOneModeTests.AListThatCannotRecordTheStepRefusesTheChangeAndChangesNothing"
+  },
+  {
+    "name": "2 the trash door's send with no record restored",
+    "file": "windows-app/Plantoir.Core/Undo/UndoTrashOp.cs",
+    "old": "                return result;\n            }\n            return NothingRecorded(candidates, result, UndoOutcomeKind.CouldNotRecordTheStep, UndoNotSentCase.CouldNotBeRecorded);\n        }\n        if (holdFailed)",
+    "new": "                return result;\n            }\n            foreach (string sentAnyway in candidates) File.Delete(FullPath(root, sentAnyway));\n            return NothingRecorded(candidates, result, UndoOutcomeKind.CouldNotRecordTheStep, UndoNotSentCase.CouldNotBeRecorded);\n        }\n        if (holdFailed)",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoDeleteBackupStepTests.AListThatCannotTakeTheStepLeavesEveryBackup"
+  },
+  {
+    "name": "3 recovery at launch not run",
+    "file": "windows-app/Plantoir.Core/Undo/UndoForThisProcess.cs",
+    "old": "            UndoRecoveryRun run = Door().Recover();\n",
+    "new": "            if (Folder.Length > 0) return null;\n            UndoRecoveryRun run = Door().Recover();\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoForThisProcessTests.RecoveryAtLaunchAsTheAppRunsItSettlesAStepAGoneProcessLeft"
+  },
+  {
+    "name": "4 the switch put back in Undo's code",
+    "file": "windows-app/Plantoir.Core/Undo/UndoSwitch.cs",
+    "old": "    internal static readonly bool UndoRefusedForMissingContentClearsTheList = true;\n",
+    "new": "    internal static readonly bool UndoRefusedForMissingContentClearsTheList = true;\n    internal static readonly bool UndoJournalIsLive = true;\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoOneModeTests.NoCodeOfUndoNamesTheRecordOnlyMode"
+  },
+  {
+    "name": "5 Reason899OneMode held again",
+    "file": "windows-app/Plantoir.Tests/NamedGapLedger.cs",
+    "old": "        Owed(ActivityTrailEvents, 899, V200, Reason899M2, \"undid or redid a change\"),\n",
+    "new": "        Owed(TrailLineSaidDifferently, 899, V200, Reason899M2, \"undo could not record a step\"),\n        Owed(ActivityTrailEvents, 899, V200, Reason899M2, \"undid or redid a change\"),\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoActionStepTests.TheTrailLineIsTheContractsExampleLineForABusyList"
+  },
+  {
+    "name": "6 the went-ahead words put back on the trail line",
+    "file": "windows-app/Plantoir.Core/Undo/UndoRecovery.cs",
+    "old": "            UndoUnrecordedChange.NothingWasChanged => \"Nothing was changed.\",\n",
+    "new": "            UndoUnrecordedChange.NothingWasChanged => \"The change went ahead (the list is not in use yet).\",\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoActionStepTests.TheTrailLineIsTheContractsExampleLineForABusyList"
+  },
+  {
+    "name": "7 the lock's one wait not the contract's",
+    "file": "windows-app/Plantoir.Core/Undo/UndoJournal.cs",
+    "old": "    internal static readonly TimeSpan LiveWait = TimeSpan.FromSeconds(2);\n",
+    "new": "    internal static readonly TimeSpan LiveWait = TimeSpan.FromMilliseconds(50);\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoLockTests.TheWaitsAreTheContractsNumbers"
+  }
+]

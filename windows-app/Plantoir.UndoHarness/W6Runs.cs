@@ -41,7 +41,7 @@ internal static class W6Runs
 
     private static UndoJournal Journal(string run) =>
         new(Path.Combine(run, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: new UndoProcessMemory());
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory());
 
     /// <summary>
     /// The app's own settings store, written through for real
@@ -181,9 +181,9 @@ internal static class W6Runs
                 string work = point[..point.IndexOf(':')];
                 if (work is "undo" or "redo")
                 {
-                    UndoOutcome made = new UndoDoor(Journal(run), UndoMode.Live, places: Places(run)).Perform(TheStep(run));
+                    UndoOutcome made = new UndoDoor(Journal(run), places: Places(run)).Perform(TheStep(run));
                     bool ready = made.Kind == UndoOutcomeKind.Applied
-                                 && (work == "undo" || new UndoDoor(Journal(run), UndoMode.Live, places: Places(run)).Undo().Kind == UndoOutcomeKind.Undone);
+                                 && (work == "undo" || new UndoDoor(Journal(run), places: Places(run)).Undo().Kind == UndoOutcomeKind.Undone);
                     if (!ready) { Console.WriteLine($"RESULT kinds-kill {point} setup {made.Word}"); failures++; continue; }
                 }
                 var clock = Stopwatch.StartNew();
@@ -265,7 +265,7 @@ internal static class W6Runs
         Console.WriteLine("STARTED");
         Console.Out.Flush();
         string work = point[..point.IndexOf(':')];
-        var door = new UndoDoor(Journal(run), UndoMode.Live, seams: StopAt(point[(point.IndexOf(':') + 1)..]), places: Places(run));
+        var door = new UndoDoor(Journal(run), seams: StopAt(point[(point.IndexOf(':') + 1)..]), places: Places(run));
         UndoOutcome outcome = work switch
         {
             "undo" => door.Undo(),
@@ -282,7 +282,7 @@ internal static class W6Runs
         Console.WriteLine("STARTED");
         Console.Out.Flush();
         var clock = Stopwatch.StartNew();
-        UndoRecoveryRun recovered = new UndoDoor(Journal(run), UndoMode.Live, seams: at == "none" ? null : StopAt(at), places: Places(run)).Recover();
+        UndoRecoveryRun recovered = new UndoDoor(Journal(run), seams: at == "none" ? null : StopAt(at), places: Places(run)).Recover();
         string settled = string.Join(",", recovered.Settled.Select(result => $"{result.Seq}:{result.Outcome}:{result.FilesPutBack}"));
         Console.WriteLine($"DONE {clock.Elapsed.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture)}ms {settled}{(recovered.NotRun is { } why ? " notRun " + why : "")}");
         Console.Out.Flush();

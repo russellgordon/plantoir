@@ -21,7 +21,7 @@ internal static class W4Runs
     /// <summary>The list as the app's processes find it: <c>undo\</c> under the state folder, the real liveness and reach checks.</summary>
     private static UndoJournal Journal(string stateRoot) =>
         new(Path.Combine(stateRoot, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: false, memory: new UndoProcessMemory());
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory());
 
     private static UndoStepDraft Publish(string workingFolder, int pages)
     {
@@ -36,7 +36,7 @@ internal static class W4Runs
     }
 
     /// <summary>
-    /// A child process makes a <paramref name="pages"/>-page step in SHADOW (as
+    /// A child process makes a <paramref name="pages"/>-page step (as
     /// the app records today) into the list under <paramref name="stateRoot"/>,
     /// and is killed at <paramref name="point"/> (<c>afterBegin</c>, or
     /// <c>beforeSwap@mid</c>): the step is left in flight by a process that is
@@ -84,7 +84,7 @@ internal static class W4Runs
                 return true;
             },
         };
-        UndoOutcome outcome = new UndoDoor(Journal(stateRoot), UndoMode.Shadow, seams: seams).Perform(Publish(workingFolder, pages));
+        UndoOutcome outcome = new UndoDoor(Journal(stateRoot), seams: seams).Perform(Publish(workingFolder, pages));
         Console.WriteLine("DONE " + outcome.Word);
         return 0;
     }

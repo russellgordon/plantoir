@@ -96,9 +96,7 @@ public sealed class UndoRecoveryContractTests
         string work = recoveryCase.GetProperty("work").GetString()!;
         // editRacesTheSwap's row has no kill point: the step is left part way by the race itself.
         string stopAt = recoveryCase.TryGetProperty("stopAt", out JsonElement stop) ? stop.GetString()! : "none";
-        bool shadow = recoveryCase.TryGetProperty("mode", out JsonElement mode) && mode.GetString() == "shadow";
         bool wholeFile = Flag(recoveryCase, "wholeFile");
-        UndoMode undoMode = shadow ? UndoMode.Shadow : UndoMode.Live;
 
         using var scribe = new UndoScribe();
         using var denials = new UndoDenials();
@@ -207,22 +205,22 @@ public sealed class UndoRecoveryContractTests
                 },
                 PutBackFailsAt = index => index == 0,
             };
-            stopped = MakeTheStep(scribe.Door(racing, workPid, undoMode));
+            stopped = MakeTheStep(scribe.Door(racing, workPid));
             seq = scribe.Fold().Steps.Keys.Max();
             Assert.True(stopped.Kind == UndoOutcomeKind.Refused, "the raced step was not left part way: " + stopped.Word);
         }
         else if (work == "step")
         {
-            stopped = MakeTheStep(scribe.Door(stopping, workPid, undoMode));
+            stopped = MakeTheStep(scribe.Door(stopping, workPid));
             seq = scribe.Fold().Steps.Keys.Max();
         }
         else
         {
             Assert.True(work is "undo" or "redo", "a work this replay does not know: " + work);
-            Assert.Equal(UndoOutcomeKind.Applied, MakeTheStep(scribe.Door(mode: undoMode)).Kind);
+            Assert.Equal(UndoOutcomeKind.Applied, MakeTheStep(scribe.Door()).Kind);
             seq = scribe.Fold().Steps.Keys.Max();
-            if (work == "redo") Assert.Equal(UndoOutcomeKind.Undone, scribe.Door(mode: undoMode).Undo().Kind);
-            stopped = work == "undo" ? scribe.Door(stopping, workPid, undoMode).Undo() : scribe.Door(stopping, workPid, undoMode).Redo();
+            if (work == "redo") Assert.Equal(UndoOutcomeKind.Undone, scribe.Door().Undo().Kind);
+            stopped = work == "undo" ? scribe.Door(stopping, workPid).Undo() : scribe.Door(stopping, workPid).Redo();
         }
         if (raced is null) Assert.True(stopped.Kind == UndoOutcomeKind.StoppedByATest, $"the work did not stop at {stopAt}: {stopped.Word}");
         if (otherSeq is { } other) Assert.Equal(other + 1, seq);
@@ -335,7 +333,7 @@ public sealed class UndoRecoveryContractTests
             {
                 scribe.WritePage("A", Third, Before(Third));
                 var next = new JsonArray(UndoKindsForTheCases.MoveFile(Third, Third + ".moved", Before(Third)));
-                scribe.Door(mode: undoMode).Perform(scribe.OpsDraft("A", next, []));
+                scribe.Door().Perform(scribe.OpsDraft("A", next, []));
             }
             else if (recoveredBy == "anOrdinaryWrite")
             {
@@ -343,7 +341,7 @@ public sealed class UndoRecoveryContractTests
                 if (onPage == Third) scribe.WritePage("A", Third, Before(Third));
                 string text = UndoCheck.DecodeStrictly(scribe.Page("A", onPage)!)!;
                 byte[] written = Encoding.UTF8.GetBytes(JournaledSetting.SettingEntry("title", "title: Written over", text)!);
-                UndoOutcome wrote = scribe.Door(mode: undoMode).Perform(scribe.Draft("A", [(onPage, written)]));
+                UndoOutcome wrote = scribe.Door().Perform(scribe.Draft("A", [(onPage, written)]));
                 if (recoveryCase.TryGetProperty("nextWrite", out JsonElement nextWrite)) Assert.Equal(nextWrite.GetString(), wrote.Word);
             }
             else
@@ -352,7 +350,7 @@ public sealed class UndoRecoveryContractTests
                 if (Flag(recoveryCase, "recoveryStopsAfterTheTidy"))
                 {
                     // A recovery that dies once it has tidied, before it writes to the list; then the next one.
-                    UndoRecoveryRun first = scribe.Door(new UndoSeams { StopsHere = (at, _) => at == "afterRecoveryTidied" }, mode: undoMode).Recover();
+                    UndoRecoveryRun first = scribe.Door(new UndoSeams { StopsHere = (at, _) => at == "afterRecoveryTidied" }).Recover();
                     Assert.True(first.StoppedByATest);
                     Assert.NotEqual(UndoStepState.Interrupted, scribe.Fold().Steps[seq].State);
                     if (recoveryCase.TryGetProperty("keptOriginalsAfterTheTidy", out JsonElement keptAfter))
@@ -364,7 +362,7 @@ public sealed class UndoRecoveryContractTests
                         Assert.Equal(wanted, places);
                     }
                 }
-                run = scribe.Door(mode: undoMode).Recover();
+                run = scribe.Door().Recover();
             }
         }
         finally
@@ -444,7 +442,7 @@ public sealed class UndoRecoveryContractTests
         if (recoveryCase.TryGetProperty("afterAnOrdinaryStep", out JsonElement afterAStep))
         {
             byte[] retitled = Encoding.UTF8.GetBytes(Page("third", true, false));
-            Assert.Equal(UndoOutcomeKind.Applied, scribe.Door(mode: undoMode).Perform(scribe.Draft("A", [(Third, retitled)])).Kind);
+            Assert.Equal(UndoOutcomeKind.Applied, scribe.Door().Perform(scribe.Draft("A", [(Third, retitled)])).Kind);
             Assert.Equal(afterAStep.GetString(), UndoContract.Spelled(scribe.Fold().Steps[seq].State));
         }
 
@@ -496,8 +494,8 @@ public sealed class UndoRecoveryContractTests
             Assert.Equal(stepInFlight.GetString(), UndoContract.Spelled(folded.Steps[otherSeq!.Value].State));
 
         // Nothing of the journal's is left in a course once the step is
-        // closed (in shadow recovery never writes into a working folder).
-        if (!folded.Steps[seq].IsInFlight && !shadow && !away && !recoveryCase.TryGetProperty("keptAside", out _) && !keptBeside)
+        // closed.
+        if (!folded.Steps[seq].IsInFlight && !away && !recoveryCase.TryGetProperty("keptAside", out _) && !keptBeside)
             Assert.Empty(UndoStepContractTests.StagedFilesUnder(scribe.FullPath("A", "")));
 
         if (recoveryCase.TryGetProperty("undo", out JsonElement undo))
@@ -511,7 +509,7 @@ public sealed class UndoRecoveryContractTests
                         atTheUndo.Add(new FileStream(scribe.FullPath("A", path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
                 }
                 lock (scribe.TrailLines) scribe.TrailLines.Clear();
-                Assert.Equal(undo.GetString(), scribe.Door(mode: undoMode).Undo().Word);
+                Assert.Equal(undo.GetString(), scribe.Door().Undo().Word);
             }
             finally
             {

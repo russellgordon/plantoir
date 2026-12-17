@@ -61,7 +61,7 @@ public sealed class PreviewHeldActivityLinesTests : IDisposable
 
     private string Trail() => File.Exists(TrailFile) ? File.ReadAllText(TrailFile) : "";
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Live, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     private Course MakeCourse() => SectionAdderTests.MakeCourse(_root, "ICS3U", ConfigBefore);
 

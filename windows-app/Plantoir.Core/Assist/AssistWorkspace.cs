@@ -1896,7 +1896,7 @@ public sealed partial class AssistWorkspace
     {
         UndoForThisProcess list = UndoList ?? UndoForThisProcess.Current;
         UndoDoor? door = UndoDoorOfATest
-            ?? (UndoSeams is null ? null : new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams: UndoSeams, trail: list.Trail));
+            ?? (UndoSeams is null ? null : new UndoDoor(list.Journal, list.Maintainers, seams: UndoSeams, trail: list.Trail));
         PreflightReport report = PreflightReport.InBuildsFolder(BuildOutputLocation.BuildsRootFor(_folder), course,
             new UndoStepMaker(UndoMadeBy, PreviewReportStep.ActionKey), list, door);
         LaunchOutcome build;
@@ -5253,7 +5253,7 @@ public sealed partial class AssistWorkspace
     {
         UndoForThisProcess list = UndoList ?? UndoForThisProcess.Current;
         UndoDoor? door = UndoDoorOfATest
-            ?? (UndoSeams is null ? null : new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams: UndoSeams, trail: list.Trail));
+            ?? (UndoSeams is null ? null : new UndoDoor(list.Journal, list.Maintainers, seams: UndoSeams, trail: list.Trail));
         return new(new UndoStepMaker(madeBy ?? UndoMadeBy, actionKey), _folder, courseCode, section, undo: list, door: door);
     }
 
@@ -5267,7 +5267,7 @@ public sealed partial class AssistWorkspace
     {
         UndoForThisProcess list = UndoList ?? UndoForThisProcess.Current;
         UndoDoor? door = UndoDoorOfATest
-            ?? (UndoSeams is null ? null : new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams: UndoSeams, trail: list.Trail));
+            ?? (UndoSeams is null ? null : new UndoDoor(list.Journal, list.Maintainers, seams: UndoSeams, trail: list.Trail));
         return new(new UndoStepMaker(UndoMadeBy, actionKey), _folder, courseCode, section: null, holds: "course", undo: list, door: door);
     }
 

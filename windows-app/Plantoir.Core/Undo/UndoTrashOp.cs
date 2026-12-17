@@ -157,9 +157,7 @@ internal sealed partial class UndoDoor
     /// where its file went; a step that cannot be recorded puts every file it
     /// sent back where it was (any that cannot be put back:
     /// <see cref="UndoOutcomeKind.InTheRecycleBinWithoutAStep"/>, naming where
-    /// the first is). In shadow, when the list cannot take the step, each file
-    /// still to go is sent with no record and ONE could-not-record trail line
-    /// is written (<c>rule.shadow</c>; the mac's <c>trashWithoutARecord</c>).
+    /// the first is).
     /// <c>draft.Ops</c> is not read.
     /// </summary>
     internal UndoTrashEachOutcome PerformTrashingEach(IReadOnlyList<string> paths, UndoOpsDraft draft, IUndoRecycleBin bin)
@@ -203,11 +201,10 @@ internal sealed partial class UndoDoor
         }
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
-            if (!Live) return SendWithoutARecord(candidates, root, result, draft, bin, error);
             return NothingRecorded(candidates, result, UndoOutcomeKind.CouldNotRecordTheStep, UndoNotSentCase.CouldNotBeRecorded);
         }
 
-        if (Live) Recover();
+        Recover();
         bool holdFailed = false;
         string? heldStepId = null;
         string? leftInTheBinAt = null;
@@ -224,22 +221,21 @@ internal sealed partial class UndoDoor
         {
             seq = _journal.WithLock<long?>(writer =>
             {
-                UndoRecovery.Run(writer, _journal, _mode, trySwapsNow: false, leavingStepsThatRederive: true, _maintainers, _trail, _seams, _places);
-                if (Live && UndoRecovery.DeadStepThatKeepsAFileTrue(writer, _journal, draft.Course) is not null)
+                UndoRecovery.Run(writer, _journal, trySwapsNow: false, leavingStepsThatRederive: true, _maintainers, _trail, _seams, _places);
+                if (UndoRecovery.DeadStepThatKeepsAFileTrue(writer, _journal, draft.Course) is not null)
                     throw new AnotherChangeIsUnderWayException();
                 long next = writer.Folded.NextSeq;
                 // One clock read: the hold's writtenAt is the step's madeAt (opKinds.storeHeld).
                 DateTimeOffset madeAt = _journal.Now;
                 // The step's pictures are held ONCE, before the first call
                 // (#899 W9b; the mac's U5d): a hold that cannot be written
-                // refuses the step with nothing sent (in shadow, the files go
-                // with no record), and every path below that records no step
+                // refuses the step with nothing sent, and every path below that records no step
                 // removes the hold.
                 var heldOps = new JsonArray();
                 if (draft.PicturesToHold.Count > 0)
                 {
                     try { heldStepId = HoldThePictures(root, next, draft.PicturesToHold, heldOps, madeAt); }
-                    catch (UndoJournalException) when (Live) { holdFailed = true; return null; }
+                    catch (UndoJournalException) { holdFailed = true; return null; }
                 }
                 // Anything that escapes from here on releases the hold while
                 // the lock is still held: once it is given up, another window
@@ -348,8 +344,7 @@ internal sealed partial class UndoDoor
                                 leftInTheBinAt ??= each.Resulting;
                             }
                         }
-                        // Every file back: the step could not be recorded (in
-                        // shadow, each goes again with no record, below).
+                        // Every file back: the step could not be recorded.
                         if (allBack) ExceptionDispatchInfo.Capture(error).Throw();
                         return null;
                     }
@@ -362,7 +357,7 @@ internal sealed partial class UndoDoor
                     ReleaseIfHeld();
                     throw;
                 }
-            }, inShadow: !Live);
+            });
         }
         catch (AnotherChangeIsUnderWayException)
         {
@@ -375,11 +370,6 @@ internal sealed partial class UndoDoor
                 result.NotSent.AddRange(notSentInside);
                 result.Outcome = new UndoOutcome(UndoOutcomeKind.InTheRecycleBinWithoutAStep) { ResultingPath = stranded };
                 return result;
-            }
-            if (!Live)
-            {
-                result.NotSent.AddRange(notSentInside);
-                return SendWithoutARecord(candidates, root, result, draft, bin, error);
             }
             return NothingRecorded(candidates, result, UndoOutcomeKind.CouldNotRecordTheStep, UndoNotSentCase.CouldNotBeRecorded);
         }
@@ -425,53 +415,6 @@ internal sealed partial class UndoDoor
         if (allNoRecycleBin) return new UndoOutcome(UndoOutcomeKind.NoRecycleBin);
         if (allRefused) return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: firstRefusal);
         return new UndoOutcome(UndoOutcomeKind.ChangedNothing);
-    }
-
-    /// <summary>
-    /// Shadow only (the mac's <c>trashWithoutARecord</c>): the list could not
-    /// take the step, so each candidate not already left out goes to the
-    /// Recycle Bin with no record, as it would with no list at all, and ONE
-    /// trail line says so (<c>wentAhead</c>, or <c>nothingWasChanged</c> when
-    /// none went). The size check still comes first: never a delete for good.
-    /// </summary>
-    private UndoTrashEachOutcome SendWithoutARecord(List<string> candidates, string root, UndoTrashEachOutcome result, UndoOpsDraft draft,
-                                                    IUndoRecycleBin bin, Exception problem)
-    {
-        bool sentAny = false;
-        var sentToTheDrive = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-        foreach (string path in candidates)
-        {
-            bool settled = false;
-            foreach (UndoNotSent each in result.NotSent)
-            {
-                if (each.Path == path) settled = true;
-            }
-            if (settled) continue;
-            string place = FullPath(root, path);
-            UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
-            if (RefusalBeforeTheCall(reading, path) is { } changed) { result.NotSent.Add(UndoNotSent.For(path, changed)); continue; }
-            string drive = bin.VolumeFor(place) ?? "";
-            sentToTheDrive.TryGetValue(drive, out long alreadySent);
-            if (bin.LimitFor(place) is not { } limit || reading.Identity!.Size > limit - alreadySent)
-            {
-                result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
-                continue;
-            }
-            try
-            {
-                bin.Recycle(place);
-                result.Sent.Add(path);
-                sentAny = true;
-                sentToTheDrive[drive] = alreadySent + reading.Identity!.Size;
-            }
-            catch (UndoNoRecycleBinException) { result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin)); }
-            catch (Exception error) { result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.CallFailed, error)); }
-        }
-        UndoUnrecordedChange change = sentAny ? UndoUnrecordedChange.WentAhead : UndoUnrecordedChange.NothingWasChanged;
-        _trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoCouldNotRecordAStep, draft.Course, draft.Section,
-                                         UndoTrail.CouldNotRecordWords(draft.ActionKey, WordFor(problem), change)));
-        result.Outcome = sentAny ? new UndoOutcome(UndoOutcomeKind.AppliedWithoutARecord) : OutcomeWithNothingSent(result.NotSent);
-        return result;
     }
 
     /// <summary>What refuses a trash before its call: a folder or a link (not readable), nothing (changed since), something unreadable (cannot tell now); null for a file.</summary>

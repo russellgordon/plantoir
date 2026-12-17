@@ -114,15 +114,9 @@ internal sealed class UndoStepStoppedByATestException()
 /// down first and stages every file beside its target and swaps them in
 /// together: all of them or none (<c>undo.rule.stagedThenSwapped</c>).
 ///
-/// <para><b>Shadow.</b> While the switch is off the files are written exactly
-/// as planned whether or not the list could take the step (a list that
-/// cannot leaves one trail line, "undo could not record a step"), and nothing
-/// is offered back.</para>
-///
 /// <para><b>A file a step cannot name</b> (no working folder above the course,
-/// a link leading outside it, a target that is a link): in shadow the files
-/// are staged and swapped in together WITHOUT the list, with one trail line;
-/// live, the step is refused before anything changes. A target that is a
+/// a link leading outside it, a target that is a link): the step is refused
+/// before anything changes. A target that is a
 /// folder, or a file that cannot be read when first planned, refuses the
 /// action before anything is written.</para>
 ///
@@ -146,10 +140,8 @@ internal sealed class UndoActionStep
     private readonly long? _section;
     private readonly string? _holds;
     private readonly UndoDoor _door;
-    private readonly UndoMode _mode;
     private readonly Action<UndoTrailLine>? _trail;
     private readonly IUndoMaintainers _maintainers;
-    private readonly UndoSeams? _plainSeams;
 
     /// <summary>Each planned file's full path, in the order first planned.</summary>
     private readonly List<string> _order = [];
@@ -183,10 +175,10 @@ internal sealed class UndoActionStep
     // ---- Initializer ---------------------------------------------------------------
 
     /// <param name="workingFolder">The folder holding <c>courses\</c>, or null when the course is not inside one.</param>
-    /// <param name="undo">The list, mode and trail: this process's by default (<see cref="UndoForThisProcess.Current"/>), a test's own in a test.</param>
+    /// <param name="undo">The list and trail: this process's by default (<see cref="UndoForThisProcess.Current"/>), a test's own in a test.</param>
     /// <param name="door">A test's door over <paramref name="undo"/> (seams); the list's own by default.</param>
     internal UndoActionStep(UndoStepMaker maker, string? workingFolder, string? course, long? section, string? holds = "section",
-                            UndoForThisProcess? undo = null, UndoDoor? door = null, UndoSeams? plainSeams = null)
+                            UndoForThisProcess? undo = null, UndoDoor? door = null)
     {
         UndoForThisProcess list = undo ?? UndoForThisProcess.Current;
         _maker = maker;
@@ -195,10 +187,8 @@ internal sealed class UndoActionStep
         _section = section;
         _holds = holds;
         _door = door ?? list.Door();
-        _mode = list.Mode;
         _trail = list.Trail;
         _maintainers = list.Maintainers;
-        _plainSeams = plainSeams;
     }
 
     /// <summary>
@@ -210,8 +200,7 @@ internal sealed class UndoActionStep
     /// (<c>undoJournal.stepKeys.holds</c>), and it is recorded, read back,
     /// undone and redone like any other. The working folder is the one given,
     /// never worked out from a course's folder; every file is named relative
-    /// to it, and one outside it refuses live and is written plainly in
-    /// shadow, as a course's step does. Its "undo could not record a step"
+    /// to it, and one outside it is refused, as a course's step is. Its "undo could not record a step"
     /// line names no course. No caller on Windows yet: the Reference Courses
     /// shelf's groups wait on #827.
     /// </summary>
@@ -746,14 +735,9 @@ internal sealed class UndoActionStep
             || (_folderMoves.Count > 0 && RecordableFolderMoves() is null)
             || (_fileMoves.Count > 0 && RecordableFileMoves(carrying: true) is null))
         {
-            if (_mode == UndoMode.Live)
-            {
-                CouldNotRecord("a file it writes cannot be named in a step", UndoUnrecordedChange.NothingWasChanged);
-                throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.NotReadable),
-                    "a file it writes cannot be named in a step");
-            }
-            WritePlainly();
-            return;
+            CouldNotRecord("a file it writes cannot be named in a step", UndoUnrecordedChange.NothingWasChanged);
+            throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.NotReadable),
+                "a file it writes cannot be named in a step");
         }
         var recomputes = new List<JsonObject>();
         foreach ((string full, long section) in _frontPages)
@@ -783,18 +767,7 @@ internal sealed class UndoActionStep
             Recomputes = recomputes,
         };
         HashSet<string> keptBefore = KeptOriginalsNow();
-        UndoOutcome outcome;
-        try { outcome = _door.Perform(draft); }
-        catch (Exception error) when (_mode == UndoMode.Shadow && error is not (IOException or UnauthorizedAccessException))
-        {
-            // Shadow: nothing the list does may stop the action (rule.shadow).
-            // The door handles every failure it knows, and nothing after its
-            // swap throws (its re-derivations are caught there: review 1,
-            // MEDIUM 4); an unforeseen one is thrown before its swap and
-            // changed nothing, so the step is made plainly with its line.
-            CouldNotRecord("the list could not be written", UndoUnrecordedChange.WentAhead, after: WritePlainlyQuietly);
-            return;
-        }
+        UndoOutcome outcome = _door.Perform(draft);
         Answer(outcome, keptBefore);
     }
 
@@ -820,9 +793,8 @@ internal sealed class UndoActionStep
     /// file as its <c>editJSON</c> ops (no blob) and every other file by the
     /// door's own rule, then its recomputes, through the door that takes every
     /// kind (<see cref="UndoDoor.Perform(UndoOpsDraft)"/>), which plans them
-    /// forward from the disk as it is at the make. In shadow, a list that
-    /// cannot take the step leaves one trail line and the files are written
-    /// as planned, all or none, unrecorded (the mac's <c>makeWithoutARecord</c>).
+    /// forward from the disk as it is at the make. A list that cannot take
+    /// the step refuses it before anything changes.
     /// </summary>
     private void MakeAsOps(List<UndoFileChange> changes, List<JsonObject> recomputes)
     {
@@ -884,24 +856,11 @@ internal sealed class UndoActionStep
             TakenIn = takenIn,
         };
         HashSet<string> keptBefore = KeptOriginalsNow();
-        UndoOutcome outcome;
-        try { outcome = _door.Perform(draft); }
-        catch (Exception error) when (_mode == UndoMode.Shadow && error is not (IOException or UnauthorizedAccessException))
-        {
-            // As in Make: an unforeseen failure of the list changed nothing.
-            CouldNotRecord("the list could not be written", UndoUnrecordedChange.WentAhead, after: WritePlainlyQuietly);
-            return;
-        }
-        // The door that takes every kind refuses, in either mode, a step the
-        // list cannot take; in shadow the action still goes ahead (the mac's
-        // makeAsOps), live it is refused before anything changes.
+        UndoOutcome outcome = _door.Perform(draft);
+        // The door refuses a step the list cannot take, before anything
+        // changes (the mac's makeAsOps).
         if (outcome.Kind == UndoOutcomeKind.CouldNotRecordTheStep)
-        {
-            if (_mode == UndoMode.Live)
-                throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), "the list of changes could not be written");
-            CouldNotRecord("the list could not take the step", UndoUnrecordedChange.WentAhead, after: WritePlainlyQuietly);
-            return;
-        }
+            throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), "the list of changes could not be written");
         Answer(outcome, keptBefore);
     }
 
@@ -943,7 +902,7 @@ internal sealed class UndoActionStep
     {
         switch (outcome.Kind)
         {
-            case UndoOutcomeKind.Applied or UndoOutcomeKind.AppliedWithoutARecord:
+            case UndoOutcomeKind.Applied:
                 return;
             case UndoOutcomeKind.ChangedNothing:
                 RederiveTheFrontPages();
@@ -992,84 +951,6 @@ internal sealed class UndoActionStep
         return changes;
     }
 
-    /// <summary>
-    /// A step that cannot be named, made in shadow WITHOUT the list: staged
-    /// and swapped in together, all or none (the mac's <c>writePlainly</c>),
-    /// with one trail line saying what became of it.
-    /// </summary>
-    private void WritePlainly() =>
-        CouldNotRecord("a file it writes cannot be named in a step", UndoUnrecordedChange.WentAhead, after: WritePlainlyQuietly);
-
-    private void WritePlainlyQuietly()
-    {
-        var targets = new List<UndoSwapTarget>();
-        // Each folder moved first, by the swap's own rename (MoveFileEx,
-        // never replacing, its listing judged again just before), never
-        // Directory.Move (W8b-15a). Named by full paths: no working folder is
-        // there to name them inside.
-        foreach ((string fromFull, string toFull, string listingSha) in _folderMoves)
-        {
-            string from = Slashed(fromFull);
-            string to = Slashed(toFull);
-            // The op names the places the plan listed by (#899 Win-24), so the
-            // swap's re-check reads by the same rule; the target stays full.
-            (string From, string To) named = MovePaths(fromFull, toFull) ?? (from, to);
-            UndoOp move = UndoLineOps.Read(FolderMoveOp(named.From, named.To, listingSha));
-            targets.Add(new UndoSwapTarget(toFull, to, null, null) { Change = new UndoSwapChange.MoveHere(fromFull, from, move) });
-        }
-        // Each file moved by the same rename, before the files (Win-17).
-        foreach ((string fromFull, string toFull, string sha) in _fileMoves)
-        {
-            string from = Slashed(fromFull);
-            string to = Slashed(toFull);
-            UndoOp move = UndoLineOps.Read(new JsonObject { ["kind"] = UndoOp.Move, ["from"] = from, ["to"] = to, ["sha"] = sha });
-            targets.Add(new UndoSwapTarget(toFull, to, null, null) { Change = new UndoSwapChange.MoveHere(fromFull, from, move) });
-        }
-        foreach (string path in _order)
-        {
-            if (Same(_before[path], _after[path])) continue;
-            // A file inside a moved folder is written at its new place,
-            // staged only once the move has made it there (#899 W8-2).
-            if (!string.Equals(PlaceOnDiskNow(path), path, StringComparison.OrdinalIgnoreCase) || IsAFileMovesTo(path))
-            {
-                targets.Add(new UndoSwapTarget(path, Slashed(path), _before[path], _after[path]) { StagesAtItsTurn = true });
-                continue;
-            }
-            // A link is written through, as File.WriteAllText wrote it: the
-            // swap goes in at the file it leads to. A link the step REMOVES
-            // (a rename of a linked page, #899 W7b2-1) is the link itself, as
-            // File.Delete removed it, and so is a page written where it stood
-            // (the next rename in the chain), as Save wrote a plain file
-            // there once the link was gone: the file it leads to is never
-            // touched.
-            string place = _removedOnce.Contains(path) ? path : PlaceWritten(path);
-            // Named by its full path: no working folder is there to name it
-            // inside, and the refusal's sentence checks the page it names.
-            targets.Add(new UndoSwapTarget(place, place, _before[path], _after[path]));
-        }
-        foreach ((string full, UndoTreeListing listing, Dictionary<string, byte[]> contents, string? takenInFrom) in _trees)
-        {
-            // A folder taken in goes in by the rename alone (W-U4c-1).
-            UndoSwapChange change = takenInFrom is null
-                ? new UndoSwapChange.MakeTree(listing, contents)
-                : new UndoSwapChange.TakeInTree(takenInFrom, listing.Sha);
-            targets.Add(new UndoSwapTarget(full, full, null, null) { Change = change });
-        }
-        foreach ((string target, UndoJson? before, UndoJson? after) in _externals)
-            targets.Add(new UndoSwapTarget("", target, null, null) { Change = new UndoSwapChange.SetExternal(target, before, after) });
-        HashSet<string> keptBefore = KeptOriginalsNow();
-        IUndoExternalPlaces? places = _externals.Count > 0 ? new UndoAppExternalPlaces() : null;
-        switch (UndoSwap.Swap(targets, UndoSwap.PlainLabel(), null, _plainSeams, places))
-        {
-            case UndoSwapResult.Refused { LeftPartWay: true } partWay:
-                throw LeftPartWay(partWay.Refusal, keptBefore);
-            case UndoSwapResult.Refused refused:
-                throw new UndoStepRefusedException(refused.Refusal, Reason(refused.Refusal));
-            case UndoSwapResult.StoppedByATest:
-                throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), "stopped by a test");
-        }
-        RederiveTheFrontPages();
-    }
 
     /// <summary>The trail line, written once what became of the change is known (the mac's <c>UndoTrailHook.couldNotRecord</c>).</summary>
     private void CouldNotRecord(string why, UndoUnrecordedChange change, Action? after = null)

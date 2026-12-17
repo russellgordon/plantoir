@@ -59,7 +59,7 @@ public sealed class UndoSheetRecordStepTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Shadow, null);
+    private UndoForThisProcess List() => new(ListFolder, null);
 
     private AssistWorkspace Open(UndoHistory? history = null, UndoSeams? seams = null) =>
         new(Folder, new FakeLauncher(), undo: history)
@@ -81,7 +81,7 @@ public sealed class UndoSheetRecordStepTests : IDisposable
     private bool KeepAtDeploy(UndoSeams? seams = null, DateTime? at = null)
     {
         UndoForThisProcess list = List();
-        UndoDoor? door = seams is null ? null : new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams: seams, trail: list.Trail);
+        UndoDoor? door = seams is null ? null : new UndoDoor(list.Journal, list.Maintainers, seams: seams, trail: list.Trail);
         return LaterClassesKept.KeepAtDeploy(Folder, Course, CourseDirectory, 1, [Ticked()], at ?? Answered,
                                              new UndoStepMaker("sheet", KeptKey), list, door);
     }

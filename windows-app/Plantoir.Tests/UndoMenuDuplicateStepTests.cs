@@ -46,7 +46,7 @@ public sealed class UndoMenuDuplicateStepTests : IDisposable
     private AssistWorkspace Workspace(UndoSeams? seams = null) => new(Folder, new FakeLauncher(), undo: _history)
     {
         Surface = AssistSurface.Menu,
-        UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null),
+        UndoList = new UndoForThisProcess(ListFolder, null),
         UndoSeams = seams,
     };
 
@@ -179,14 +179,14 @@ public sealed class UndoMenuDuplicateStepTests : IDisposable
         string target = Page("Unit 2, Day 2");
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var absentWhenPlanned = new UndoActionStep(new UndoStepMaker("menu", StepName), Folder, "ICS3U", 1,
-            undo: new UndoForThisProcess(ListFolder, UndoMode.Shadow, null));
+            undo: new UndoForThisProcess(ListFolder, null));
         absentWhenPlanned.Write(target, "the copy");
         File.WriteAllText(target, "Dropped here after the step read its before.\n");
 
         Assert.False(absentWhenPlanned.WasThereWhenPlanned(target));
 
         var presentWhenPlanned = new UndoActionStep(new UndoStepMaker("menu", StepName), Folder, "ICS3U", 1,
-            undo: new UndoForThisProcess(ListFolder, UndoMode.Shadow, null));
+            undo: new UndoForThisProcess(ListFolder, null));
         presentWhenPlanned.Write(target, "the copy");
         File.Delete(target);
 

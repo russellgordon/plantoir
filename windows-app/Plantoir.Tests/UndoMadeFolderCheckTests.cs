@@ -74,7 +74,7 @@ public sealed class UndoMadeFolderCheckTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Live, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     private static void Write(Dictionary<string, byte[]> files, string folder)
     {

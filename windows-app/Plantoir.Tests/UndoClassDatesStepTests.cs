@@ -39,7 +39,7 @@ public sealed class UndoClassDatesStepTests : IDisposable
 
     private bool Remember(IEnumerable<DateOnly> dates, string madeBy = "sheet") =>
         TimetableMemory.Write(Folder, "ICS3U", 1, dates, "block H", Today, new UndoStepMaker(madeBy, "rememberTimetable"),
-                              new UndoForThisProcess(ListFolder, UndoMode.Shadow, null));
+                              new UndoForThisProcess(ListFolder, null));
 
     private List<JsonObject> Begins()
     {
@@ -106,7 +106,7 @@ public sealed class UndoClassDatesStepTests : IDisposable
         var workspace = new AssistWorkspace(Folder, new FakeLauncher())
         {
             Surface = AssistSurface.LocalWindow,
-            UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null),
+            UndoList = new UndoForThisProcess(ListFolder, null),
         };
 
         new Plantoir.Mcp.PlantoirTools(workspace).RememberTimetable("ICS3U", 1, "2026-09-08; 2026-09-10");
@@ -146,8 +146,8 @@ public sealed class UndoClassDatesStepTests : IDisposable
     public void ATimetableLeftPartWayNamesTheKeptFile()
     {
         Assert.True(Remember(Dates));
-        var list = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null);
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams: TheTimetableIsLeftPartWay(), trail: list.Trail);
+        var list = new UndoForThisProcess(ListFolder, null);
+        var door = new UndoDoor(list.Journal, list.Maintainers, seams: TheTimetableIsLeftPartWay(), trail: list.Trail);
         var step = new UndoActionStep(new UndoStepMaker("sheet", "rememberTimetable"), Folder, "ICS3U", 1, undo: list, door: door);
 
         TimetableWriteOutcome written = TimetableMemory.WriteDown(Folder, "ICS3U", 1, [new DateOnly(2026, 9, 21)], "block H", Today, step);
@@ -172,7 +172,7 @@ public sealed class UndoClassDatesStepTests : IDisposable
         var workspace = new AssistWorkspace(Folder, new FakeLauncher())
         {
             Surface = AssistSurface.Outside,
-            UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null),
+            UndoList = new UndoForThisProcess(ListFolder, null),
             UndoSeams = TheTimetableIsLeftPartWay(),
         };
 

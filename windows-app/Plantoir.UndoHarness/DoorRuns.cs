@@ -23,7 +23,7 @@ internal static class DoorRuns
 
     private static UndoJournal Journal(string folder) =>
         new(Path.Combine(folder, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: new UndoProcessMemory());
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory());
 
     private static string WorkingFolder(string folder) => Path.Combine(folder, "wf");
 
@@ -72,7 +72,7 @@ internal static class DoorRuns
             bool undo = point.StartsWith("undo", StringComparison.Ordinal);
             if (undo)
             {
-                UndoOutcome made = new UndoDoor(Journal(run), UndoMode.Live).Perform(Publish(run, pages));
+                UndoOutcome made = new UndoDoor(Journal(run)).Perform(Publish(run, pages));
                 if (made.Kind != UndoOutcomeKind.Applied) { Console.WriteLine($"RESULT door-kill {point} setup {made.Word}"); failures++; continue; }
             }
             var start = new ProcessStartInfo(Exe) { RedirectStandardOutput = true, UseShellExecute = false };
@@ -148,7 +148,7 @@ internal static class DoorRuns
         };
         Console.WriteLine("STARTED");
         Console.Out.Flush();
-        var door = new UndoDoor(Journal(folder), UndoMode.Live, seams: at == "atRandom" ? null : seams);
+        var door = new UndoDoor(Journal(folder), seams: at == "atRandom" ? null : seams);
         UndoOutcome outcome = parts[0] switch
         {
             "undo" => door.Undo(),
@@ -191,9 +191,9 @@ internal static class DoorRuns
                 string work = point[..point.IndexOf(':')];
                 if (work is "undo" or "redo")
                 {
-                    UndoOutcome made = new UndoDoor(Journal(run), UndoMode.Live).Perform(Publish(run, pages));
+                    UndoOutcome made = new UndoDoor(Journal(run)).Perform(Publish(run, pages));
                     if (made.Kind != UndoOutcomeKind.Applied) { Console.WriteLine($"RESULT recovery-kill {point} setup {made.Word}"); failures++; continue; }
-                    if (work == "redo" && new UndoDoor(Journal(run), UndoMode.Live).Undo().Kind != UndoOutcomeKind.Undone)
+                    if (work == "redo" && new UndoDoor(Journal(run)).Undo().Kind != UndoOutcomeKind.Undone)
                     { Console.WriteLine($"RESULT recovery-kill {point} setup undo"); failures++; continue; }
                 }
                 KillAChild(["child-door", run, pages.ToString(CultureInfo.InvariantCulture), point], run, pages, work, point.EndsWith("atRandom", StringComparison.Ordinal));
@@ -324,7 +324,7 @@ internal static class DoorRuns
         Console.WriteLine("STARTED");
         Console.Out.Flush();
         var clock = Stopwatch.StartNew();
-        UndoRecoveryRun run = new UndoDoor(Journal(folder), UndoMode.Live, seams: point == "none" ? null : seams).Recover();
+        UndoRecoveryRun run = new UndoDoor(Journal(folder), seams: point == "none" ? null : seams).Recover();
         double ms = clock.Elapsed.TotalMilliseconds;
         string settled = string.Join(",", run.Settled.Select(result => $"{result.Seq}:{result.Outcome}:{result.FilesPutBack}"));
         Console.WriteLine($"DONE {Ms(ms)} {settled}");
@@ -343,7 +343,7 @@ internal static class DoorRuns
         {
             string place = Path.Combine(folder, $"run-{run}");
             MakePages(place, pages);
-            var door = new UndoDoor(Journal(place), UndoMode.Live);
+            var door = new UndoDoor(Journal(place));
             var clock = Stopwatch.StartNew();
             UndoOutcome made = door.Perform(Publish(place, pages));
             perform.Add(clock.Elapsed.TotalMilliseconds);

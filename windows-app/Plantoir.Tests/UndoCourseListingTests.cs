@@ -60,7 +60,7 @@ public sealed class UndoCourseListingTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Live, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     private UndoActionStep NewStep(UndoForThisProcess list) =>
         new(new UndoStepMaker("sheet", "newCourse"), Folder, "ICS3U", null, holds: "course", undo: list);
@@ -256,13 +256,13 @@ public sealed class UndoCourseListingTests : IDisposable
         Write(BuiltSite, Place);
         Write(BuiltSite, secondPlace);
         var stop = new UndoSeams { StopsHere = (point, index) => point == "beforeSwap" && index == 1 };
-        var door = new UndoDoor(list.Journal, UndoMode.Live, list.Maintainers, stop, AProcessThatIsGone(), trail: _trail.Add);
+        var door = new UndoDoor(list.Journal, list.Maintainers, stop, AProcessThatIsGone(), trail: _trail.Add);
 
         Assert.Equal(UndoOutcomeKind.StoppedByATest, door.Undo().Kind);
         Assert.NotEmpty(StagedNamesLeft());
 
-        var afterwards = new UndoJournal(ListFolder, TimeProvider.System, _ => false, _ => true, isLive: true, memory: new UndoProcessMemory());
-        new UndoDoor(afterwards, UndoMode.Live, list.Maintainers, trail: _trail.Add).Recover();
+        var afterwards = new UndoJournal(ListFolder, TimeProvider.System, _ => false, _ => true, memory: new UndoProcessMemory());
+        new UndoDoor(afterwards, list.Maintainers, trail: _trail.Add).Recover();
 
         Assert.Equal(0, FoldersFoundSetAside());
     }

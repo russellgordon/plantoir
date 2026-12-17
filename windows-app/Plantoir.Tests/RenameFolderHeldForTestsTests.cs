@@ -87,8 +87,8 @@ public sealed class RenameFolderHeldForTestsTests : IDisposable
     /// </summary>
     private RenameOutcome RenameAsTheSheetDoes(CourseActivity.FolderRenameClaim claim, Action<bool>? swapSawTheRelease = null)
     {
-        var list = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null);
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, null, trail: list.Trail);
+        var list = new UndoForThisProcess(ListFolder, null);
+        var door = new UndoDoor(list.Journal, list.Maintainers, null, trail: list.Trail);
         return SpecialFolderRenamer.Rename("Tasks", "Assessments", FolderScope.PerSection, CourseFolder, new[] { 1, 2 },
                                            null, false, list, door, () =>
                                            {

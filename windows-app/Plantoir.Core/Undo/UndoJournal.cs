@@ -59,8 +59,6 @@ internal sealed class UndoJournal
     /// <summary>The live wait for the lock (<c>rule.oneLock</c>: 2 seconds).</summary>
     internal static readonly TimeSpan LiveWait = TimeSpan.FromSeconds(2);
 
-    /// <summary>The shadow wait for the lock (<c>rule.oneLock</c>: 50 milliseconds).</summary>
-    internal static readonly TimeSpan ShadowWait = TimeSpan.FromMilliseconds(50);
 
     /// <summary>A new segment starts once the newest is at or past this (<c>undoJournal.files</c>: 4 MiB).</summary>
     internal const long SegmentBytesInTheApp = 4L * 1024 * 1024;
@@ -75,15 +73,14 @@ internal sealed class UndoJournal
     /// <param name="clock">The clock the limits are judged by.</param>
     /// <param name="isAlive">Whether the process a step in flight names is still running.</param>
     /// <param name="canReach">Whether a step's working folder can be reached (ruling 10; U7 widens it to the recent folders).</param>
-    /// <param name="isLive">The switch (<c>undoJournalIsLive</c>): off until W11a. Read here so nothing reads a static for it.</param>
     /// <param name="readRetry">How long a sharing violation on a segment is retried (two seconds in the app).</param>
     /// <param name="open">A seam for tests: opens a file of the list to read (a disk or permission failure); the real open by default.
     /// A journal given one always reads whole.</param>
-    /// <param name="memory">What this PROCESS remembers about the list (shadow try-once, pending closings): the
+    /// <param name="memory">What this PROCESS remembers about the list (pending closings): the
     /// one the app's start-up makes for the process (W4). Required.</param>
     /// <param name="segmentBytes">Where a new segment starts: 4 MiB in the app; a test's seam.</param>
     internal UndoJournal(string directory, TimeProvider clock, Func<UndoProcess?, bool> isAlive,
-                         Func<UndoStep, bool> canReach, bool isLive, UndoProcessMemory memory,
+                         Func<UndoStep, bool> canReach, UndoProcessMemory memory,
                          TimeSpan? readRetry = null, Func<string, Stream>? open = null,
                          long segmentBytes = SegmentBytesInTheApp)
     {
@@ -98,7 +95,6 @@ internal sealed class UndoJournal
         Clock = clock;
         IsAlive = isAlive;
         CanReach = canReach;
-        IsLive = isLive;
         _readRetry = readRetry ?? TimeSpan.FromSeconds(2);
     }
 
@@ -106,7 +102,6 @@ internal sealed class UndoJournal
     internal TimeProvider Clock { get; }
     internal Func<UndoProcess?, bool> IsAlive { get; }
     internal Func<UndoStep, bool> CanReach { get; }
-    internal bool IsLive { get; }
     internal UndoProcessMemory Memory { get; }
     internal long SegmentBytes { get; }
 
@@ -137,7 +132,7 @@ internal sealed class UndoJournal
     /// <summary>
     /// Runs <paramref name="body"/> holding the list's one lock
     /// (<c>rule.oneLock</c>), the mac's <c>withLock</c>: the folder made, the
-    /// lock taken (waiting at most 2 seconds live, 50 milliseconds in shadow,
+    /// lock taken (waiting at most 2 seconds,
     /// unless <paramref name="wait"/> says), a torn last line cut off, the
     /// journal read FRESH, any closing this process could not write earlier
     /// written first, then the body, then every line written made durable.
@@ -146,14 +141,14 @@ internal sealed class UndoJournal
     /// (<see cref="UndoJournalFailure.ListNotReadable"/>): nothing is written
     /// or deleted from a stale fold (the W1 review's M2).</para>
     /// </summary>
-    internal T WithLock<T>(Func<UndoJournalWriter, T> body, bool inShadow = false, TimeSpan? wait = null)
+    internal T WithLock<T>(Func<UndoJournalWriter, T> body, TimeSpan? wait = null)
     {
         try { Directory.CreateDirectory(Folder); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             throw new UndoJournalException(UndoJournalFailure.CouldNotOpenTheLock, "The list's folder could not be made.", error);
         }
-        using UndoLock held = UndoLock.Take(LockPath, wait ?? (inShadow ? ShadowWait : LiveWait), inShadow, Memory);
+        using UndoLock held = UndoLock.Take(LockPath, wait ?? LiveWait, Memory);
         CutTornLastLine();
         UndoReading reading = Read();
         if (!reading.IsFresh)
@@ -168,8 +163,8 @@ internal sealed class UndoJournal
     }
 
     /// <summary>The same, for a body with nothing to return.</summary>
-    internal void WithLock(Action<UndoJournalWriter> body, bool inShadow = false, TimeSpan? wait = null) =>
-        WithLock(writer => { body(writer); return true; }, inShadow, wait);
+    internal void WithLock(Action<UndoJournalWriter> body, TimeSpan? wait = null) =>
+        WithLock(writer => { body(writer); return true; }, wait);
 
     /// <summary>
     /// Writes a closing event (<c>applied</c>, <c>undone</c>, <c>redone</c>,
@@ -182,7 +177,7 @@ internal sealed class UndoJournal
     /// Returns whether it was written now.
     /// </summary>
     /// <param name="thenInTheSameHold">Run in the same hold, after the closing: the door's recovery then pruning (the door's closing hold is the ONLY hold of a step that prunes, W2a's review LOW 2).</param>
-    internal bool WriteClosingOrKeep(System.Text.Json.Nodes.JsonObject line, TimeSpan wait, bool inShadow = false,
+    internal bool WriteClosingOrKeep(System.Text.Json.Nodes.JsonObject line, TimeSpan wait,
                                      Action<UndoJournalWriter>? thenInTheSameHold = null)
     {
         try
@@ -191,7 +186,7 @@ internal sealed class UndoJournal
             {
                 WriteClosing(writer, line);
                 thenInTheSameHold?.Invoke(writer);
-            }, inShadow, wait);
+            }, wait);
             return true;
         }
         catch (UndoJournalException busy) when (busy.Failure == UndoJournalFailure.LockBusy)
@@ -354,14 +349,12 @@ internal sealed class UndoJournal
     /// <summary>
     /// A step closed <c>unsettled</c> leaves nothing of the journal's in a
     /// course (<c>rule.recovery</c>, <c>undoJournal.stagedFiles</c>, #899 W2b):
-    /// its staged files go now when its folder can be reached, and the journal
-    /// is live (in shadow nothing is written into a working folder). A folder
+    /// its staged files go now when its folder can be reached. A folder
     /// that cannot be reached keeps them for the first recovery that reaches it
     /// (W3; <c>knownLimits.stagedFilesOfAFolderAway</c>). Never fails the caller.
     /// </summary>
     private void TidyTheStagedFilesOf(UndoJournalWriter writer, long seq, Action<UndoTrailLine>? trail)
     {
-        if (!IsLive) return;
         if (!writer.Folded.Steps.TryGetValue(seq, out UndoFoldedStep? closed)) return;
         UndoStep step = closed.Step;
         if (step.WorkingFolder?.PathAtTheTime is not { } root || !CanReach(step)) return;
@@ -385,15 +378,13 @@ internal sealed class UndoJournal
     /// its blobs: off the list, whether pruned, cleared, dropped or failed,
     /// and never while the step is on the list. A step this version cannot
     /// read keeps its hold (its 61 days are the backstop), and so does one
-    /// whose working folder cannot be reached now. Live only: in shadow
-    /// nothing is written into a working folder, and a hold ends by its own
-    /// 61 days. Run at EVERY prune, not once: each off-list step still in the
+    /// whose working folder cannot be reached now. Run at EVERY prune, not once: each off-list step still in the
     /// list's files is released again (a list already gone is nothing), so a
     /// folder that could not be reached is tried again at the next prune.
     /// </summary>
     private void ReleaseUnneededHolds(UndoReading reading)
     {
-        if (!IsLive || !reading.IsFresh) return;
+        if (!reading.IsFresh) return;
         foreach (UndoFoldedStep folded in reading.Folded.Steps.Values)
         {
             if (folded.IsOnTheList || !folded.Readable) continue;

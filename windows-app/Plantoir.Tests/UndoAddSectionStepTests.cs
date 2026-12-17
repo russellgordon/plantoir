@@ -57,7 +57,7 @@ public sealed class UndoAddSectionStepTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Live, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     /// <summary>The mac's recording: section 1 (its landing page and one class page) and one course-level page carrying section 1's keys.</summary>
     private Course MakeCourse(string classPage = "---\ntitle: Unit 1, Day 1\npublish: true\n---\n## Agenda\n")
@@ -234,7 +234,7 @@ public sealed class UndoAddSectionStepTests : IDisposable
             },
             PutBackFailsAt = index => true,
         };
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams: seams, trail: list.Trail);
+        var door = new UndoDoor(list.Journal, list.Maintainers, seams: seams, trail: list.Trail);
 
         var failed = Assert.Throws<SectionAdder.SectionAddException>(() => SectionAdder.AddSection(2, course, Created, list, door));
 

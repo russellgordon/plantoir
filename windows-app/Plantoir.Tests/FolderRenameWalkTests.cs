@@ -76,8 +76,8 @@ public sealed class FolderRenameWalkTests : IDisposable
     /// <summary>The rename as the sheet runs it, through its own list and door, with <paramref name="cancellation"/>.</summary>
     private RenameOutcome RenameIn(string workingFolder, string listFolder, CancellationToken cancellation)
     {
-        var list = new UndoForThisProcess(listFolder, UndoMode.Shadow, null);
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, null, trail: list.Trail);
+        var list = new UndoForThisProcess(listFolder, null);
+        var door = new UndoDoor(list.Journal, list.Maintainers, null, trail: list.Trail);
         return SpecialFolderRenamer.Rename("Tasks", "Assessments", FolderScope.PerSection, CourseIn(workingFolder), new[] { 1, 2 },
                                            null, false, list, door, null, cancellation);
     }

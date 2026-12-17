@@ -384,11 +384,6 @@ public sealed class UndoStackContractTests
                     _scribe.Prune();
                     return;
                 }
-                case "goLive":
-                {
-                    if (_scribe.GoLive() is { } seq) Clearings.Add(("wentLive", seq));
-                    return;
-                }
                 case "wholeFileStep":
                 {
                     byte[] after = [.. Flipped("A", _p1), .. Encoding.UTF8.GetBytes("A line the step added.\n")];
@@ -840,7 +835,7 @@ public sealed class UndoStackContractTests
             JsonObject shelf = JsonNode.Parse(read)!.AsObject();
             shelf["noYearGroupName"] = "Example courses";
             byte[] after = Encoding.UTF8.GetBytes(shelf.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n");
-            var list = new UndoForThisProcess(_scribe.JournalFolder, UndoMode.Live, trail: null, maintainers: _scribe.Maintainers);
+            var list = new UndoForThisProcess(_scribe.JournalFolder, trail: null, maintainers: _scribe.Maintainers);
             UndoActionStep step = UndoActionStep.WithNoCourse(new UndoStepMaker("sheet", "renameReferenceGroup"), _scribe.FullPath("A", ""),
                                                               undo: list, door: _scribe.Door());
             step.EditJson(full, read, [new UndoMemberChange(["noYearGroupName"], null, new UndoJson.Text("Example courses"))], after);

@@ -90,7 +90,7 @@ internal static class UndoRestoreSetAside
                 swapRan = true;
                 replacedFiles = swap();
                 if (replacedFiles) setAside = SetAsideSteps(replacedPlaces, workingFolder, writer, list.Trail);
-            }, inShadow: list.Mode == UndoMode.Shadow, wait: list.FinishWait);
+            }, wait: list.FinishWait);
         }
         catch (UndoJournalException error) when (error.Failure == UndoJournalFailure.LockBusy && !swapRan)
         {
@@ -136,7 +136,7 @@ internal static class UndoRestoreSetAside
             list.Journal.WithLock(writer =>
             {
                 setAside = SetAsideSteps(["courses/" + course], workingFolder, writer, list.Trail);
-            }, inShadow: list.Mode == UndoMode.Shadow, wait: list.FinishWait);
+            }, wait: list.FinishWait);
         }
         catch (Exception)
         {
@@ -314,7 +314,7 @@ internal static class UndoRestoreSetAside
             // Durable before anything beside the pages goes.
             writer.Sync();
             touched.Add(step.Seq);
-            if (journal.IsLive && workingFolder.PathAtTheTime is { Length: > 0 } root)
+            if (workingFolder.PathAtTheTime is { Length: > 0 } root)
             {
                 // The ops set aside now: none naming a file still judged or
                 // one an earlier restore set aside.
@@ -341,16 +341,16 @@ internal static class UndoRestoreSetAside
 }
 
 /// <summary>
-/// The list a restore holds across its swap: its journal, its mode, where
+/// The list a restore holds across its swap: its journal, where
 /// its trail lines go, and how long the lock is waited for (the door's own
 /// finish wait, <see cref="UndoDoor.FinishWait"/>, in the app).
 /// </summary>
-internal sealed record UndoListForARestore(UndoJournal Journal, UndoMode Mode, Action<UndoTrailLine>? Trail, TimeSpan FinishWait)
+internal sealed record UndoListForARestore(UndoJournal Journal, Action<UndoTrailLine>? Trail, TimeSpan FinishWait)
 {
     /// <summary>This process's list (<see cref="UndoForThisProcess.Current"/>), asked for only when a restore needs it.</summary>
     internal static UndoListForARestore OfThisProcess()
     {
         UndoForThisProcess process = UndoForThisProcess.Current;
-        return new UndoListForARestore(process.Journal, process.Mode, process.Trail, UndoDoor.FinishWait);
+        return new UndoListForARestore(process.Journal, process.Trail, UndoDoor.FinishWait);
     }
 }

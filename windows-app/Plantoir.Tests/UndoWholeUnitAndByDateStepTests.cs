@@ -66,7 +66,7 @@ public sealed class UndoWholeUnitAndByDateStepTests : IDisposable
         new(Folder, new FakeLauncher(), undo: history)
         {
             Surface = surface,
-            UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, _trail.Add),
+            UndoList = new UndoForThisProcess(ListFolder, _trail.Add),
             UndoSeams = seams,
             Today = () => Today,
         };

@@ -15,7 +15,7 @@ namespace Plantoir.Tests;
 /// side a course's own folder, and any move deeper down, lists every item as
 /// before.
 ///
-/// <para>Every step is made through the door (shadow, as the folder-move
+/// <para>Every step is made through the door (live, as the folder-move
 /// tests); Undo and Redo through the door, LIVE judgement.</para>
 /// </summary>
 [Collection(SharedActivityState.Name)]
@@ -63,7 +63,7 @@ public sealed class UndoCourseFolderMoveListingTests : IDisposable
     }
 
     private UndoForThisProcess List(TimeProvider? clock = null) =>
-        clock is null ? new(ListFolder, UndoMode.Shadow, _trail.Add) : new(ListFolder, UndoMode.Shadow, _trail.Add, clock);
+        clock is null ? new(ListFolder, _trail.Add) : new(ListFolder, _trail.Add, clock);
 
     /// <summary>The course's folder moved from <paramref name="from"/> to <paramref name="to"/>, its page edited at the new place, as one step.</summary>
     private UndoForThisProcess MoveTheFolder(string from, string to, UndoForThisProcess? given = null)
@@ -227,26 +227,4 @@ public sealed class UndoCourseFolderMoveListingTests : IDisposable
         throw new InvalidOperationException("recovery did not judge the move");
     }
 
-    /// <summary>
-    /// 8. A course-folder move the list cannot record (its clock fails) is
-    /// made plainly, its swap reading the folder by the rule it was planned
-    /// with: a built site there at planning moves with the course. Passes
-    /// before Win-24 too (both read every item then).
-    /// </summary>
-    [Fact]
-    public void AnUnrecordedCoursesMoveIsMadePlainlyWithItsBuiltSite()
-    {
-        Write(OldCourse + "/" + BuiltSite, "<html></html>\n");
-
-        MoveTheFolder(OldCourse, NewCourse, List(new AClockThatFails()));
-
-        Assert.False(Directory.Exists(Full(OldCourse)), "the course was not moved");
-        Assert.True(File.Exists(Full(NewCourse + "/" + BuiltSite)), "the built site did not move with the course");
-        Assert.Equal("# Section 1, renamed\n", File.ReadAllText(Full(NewCourse + "/" + Page)));
-    }
-
-    private sealed class AClockThatFails : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => throw new InvalidOperationException("No clock today.");
-    }
 }

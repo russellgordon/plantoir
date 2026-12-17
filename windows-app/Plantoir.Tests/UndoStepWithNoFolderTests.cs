@@ -46,7 +46,7 @@ public sealed class UndoStepWithNoFolderTests : IDisposable
     /// <summary>A step with no working folder over the scribe's list, live, through a door given (the scribe's own by default).</summary>
     private UndoActionStep NoFolderStep(UndoDoor? door = null)
     {
-        var list = new UndoForThisProcess(_scribe.JournalFolder, UndoMode.Live, trail: null);
+        var list = new UndoForThisProcess(_scribe.JournalFolder, trail: null);
         return UndoActionStep.WithNoWorkingFolder(new UndoStepMaker("settings", "setPreference"), undo: list, door: door ?? _scribe.Door());
     }
 

@@ -52,21 +52,18 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
 
     private BackupItem Item(string name) => BackupItem.From(Path.Combine(Backups, name), "ICS3U")!;
 
-    private UndoJournal Journal(bool isLive = true) =>
+    private UndoJournal Journal() =>
         new(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: isLive, memory: _memory, readRetry: TimeSpan.Zero);
+            step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: _memory, readRetry: TimeSpan.Zero);
 
-    private UndoDoor Door(UndoJournal journal, UndoMode mode = UndoMode.Live) => new(journal, mode, trail: line => _trail.Add(line));
+    private UndoDoor Door(UndoJournal journal) => new(journal, trail: line => _trail.Add(line));
 
-    private BackupDeleter.Outcome Delete(UndoJournal journal, IUndoRecycleBin bin, UndoMode mode, params string[] names)
+    private BackupDeleter.Outcome Delete(UndoJournal journal, IUndoRecycleBin bin, params string[] names)
     {
         var items = new List<BackupItem>();
         foreach (string name in names) items.Add(Item(name));
-        return BackupDeleter.Delete(items, new HashSet<string>(), Courses, Folder, Door(journal, mode), bin);
+        return BackupDeleter.Delete(items, new HashSet<string>(), Courses, Folder, Door(journal), bin);
     }
-
-    private BackupDeleter.Outcome Delete(UndoJournal journal, IUndoRecycleBin bin, params string[] names) =>
-        Delete(journal, bin, UndoMode.Live, names);
 
     private bool IsAtItsPlace(string name) => File.Exists(Path.Combine(Backups, name));
 
@@ -233,7 +230,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         UndoJournal journal = Journal();
         BackupDeleter.Outcome outcome;
         using (new UndoLockHolder(new UndoJournal(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: true, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
+                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
         {
             outcome = Delete(journal, new UndoStandInRecycleBin(BinFolder), First, Second, Third);
         }
@@ -262,21 +259,22 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         Assert.Single(outcome.Deleted);
     }
 
-    /// <summary>(12) Shadow: a delete never fails for the list. The list busy, every backup still goes, with no record.</summary>
+    /// <summary>
+    /// (12) MUST FAIL row 2 (the trash door's send with no record restored):
+    /// in the app's one mode, a list that cannot take the step refuses the
+    /// delete, and every backup is left where it was (#949 W0).
+    /// </summary>
     [Fact]
-    public void InShadowADeleteNeverFailsForTheList()
+    public void AListThatCannotTakeTheStepLeavesEveryBackup()
     {
-        UndoJournal journal = Journal(isLive: false);
-        BackupDeleter.Outcome outcome;
-        using (new UndoLockHolder(new UndoJournal(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: false, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
-        {
-            outcome = Delete(journal, new UndoStandInRecycleBin(BinFolder), UndoMode.Shadow, First, Second);
-        }
-        Assert.Equal(2, outcome.Deleted.Count);
-        Assert.Empty(outcome.Failed);
-        Assert.True(IsInTheBin(First));
-        Assert.True(IsInTheBin(Second));
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "undo"), "not a folder");
+        UndoJournal journal = Journal();
+        BackupDeleter.Outcome outcome = Delete(journal, new UndoStandInRecycleBin(BinFolder), First, Second);
+        Assert.Empty(outcome.Deleted);
+        Assert.Equal(2, outcome.Failed.Count);
+        Assert.True(IsAtItsPlace(First));
+        Assert.True(IsAtItsPlace(Second));
     }
 
     /// <summary>(13) The trail lines (activityTrail.mustRecord, with round 13): "moved 1 backup of ICS3U to the Recycle Bin: …", "moved 3 backups of …".</summary>

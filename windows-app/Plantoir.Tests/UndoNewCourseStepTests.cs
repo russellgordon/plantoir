@@ -64,7 +64,7 @@ public sealed class UndoNewCourseStepTests : IDisposable
     }
 
     private NewCourseCreator Creator() =>
-        new(new ScriptRunner(new SynchronizationContext())) { Undo = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null) };
+        new(new ScriptRunner(new SynchronizationContext())) { Undo = new UndoForThisProcess(ListFolder, null) };
 
     private static JObject Configuration() => new() { ["course_code"] = "ICS3U", ["course_name"] = "Introduction to Computer Science" };
 

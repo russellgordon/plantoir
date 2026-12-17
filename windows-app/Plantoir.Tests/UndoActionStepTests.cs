@@ -9,7 +9,7 @@ namespace Plantoir.Tests;
 /// <summary>
 /// #899 W7a: a daily action is ONE step through the door (the mac's
 /// <c>JournaledStep</c>, U3a): planned first, its befores read at plan time,
-/// made once, all or none, in shadow, with "undo could not record a step"
+/// made once, all or none, refused with "undo could not record a step"
 /// when the list cannot take it; and Publish Pages and Hide Pages through it.
 /// </summary>
 public sealed class UndoActionStepTests : IDisposable
@@ -52,7 +52,7 @@ public sealed class UndoActionStepTests : IDisposable
         Write(Index, "---\ntitle: Section 1\ncreated: 2026-09-08T07:00:00.000-0400\ndraft: false\n---\n# Most Recent Class\n![[Unit 1, Day 1]]\n");
     }
 
-    private UndoForThisProcess List(UndoMode mode = UndoMode.Shadow) => new(ListFolder, mode, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     private UndoActionStep Step(UndoForThisProcess list, string key = "publishPages") =>
         new(new UndoStepMaker("menu", key), Folder, "ICS3U", 1, undo: list);
@@ -128,28 +128,6 @@ public sealed class UndoActionStepTests : IDisposable
     }
 
     [Fact]
-    public void AListThatCannotTakeTheStepLeavesTheFilesWrittenAsPlannedAndOneTrailLine()
-    {
-        ACourse();
-        // The list's folder is a file: nothing of the list can be written.
-        Directory.CreateDirectory(Path.GetDirectoryName(ListFolder)!);
-        File.WriteAllText(ListFolder, "not a folder");
-        UndoActionStep step = Step(List());
-        step.Write(Full(Day2), Class(2, draft: false));
-        step.KeepsTheFrontPageTrue(1, Full(Index));
-
-        step.Make();
-
-        Assert.Equal(Class(2, draft: false), File.ReadAllText(Full(Day2)));
-        Assert.Contains("![[Unit 1, Day 2]]", File.ReadAllText(Full(Index)));
-        UndoTrailLine line = Assert.Single(_trail);
-        Assert.Equal(Plantoir.Core.Scripting.ActivityTrail.Event.UndoCouldNotRecordAStep, line.Event);
-        Assert.Equal("ICS3U", line.Course);
-        Assert.Equal(1L, line.Section);
-        Assert.Equal("the undo list could not record publishPages: the list could not be written. The change went ahead (the list is not in use yet).", line.Words);
-    }
-
-    [Fact]
     public void TheTrailLineIsTheContractsExampleLineForABusyList()
     {
         JsonObject rules = JsonNode.Parse(File.ReadAllText(ContractLoader.GetContractPath("shared-rules.json")))!.AsObject();
@@ -159,10 +137,9 @@ public sealed class UndoActionStepTests : IDisposable
             if ((string?)row!["event"] == "undo could not record a step") example = (string?)row["line"];
         }
         Assert.NotNull(example);
-        // Since the mac's M0 (#899, one mode) the line says nothing was
-        // changed; held here in the shadow words until W0 (NamedGapLedger),
-        // and while held it must still differ.
-        string here = "ICS3U/1 · " + UndoTrail.CouldNotRecordWords("publishPages", "the list was busy", UndoUnrecordedChange.WentAhead);
+        // One mode since W0 (#949): the line says nothing was changed, as the
+        // mac's has since M0. A row held again under this event must fail.
+        string here = "ICS3U/1 · " + UndoTrail.CouldNotRecordWords("publishPages", "the list was busy", UndoUnrecordedChange.NothingWasChanged);
         NamedGapLedger.StillNamed(NamedGapLedger.TrailLineSaidDifferently,
             rules["activityTrail"]!["mustRecord"]!.AsArray().Select(e => (string)e!["event"]!));
         if (NamedGapLedger.Holding(NamedGapLedger.TrailLineSaidDifferently, "undo could not record a step") is { } owed)
@@ -208,7 +185,7 @@ public sealed class UndoActionStepTests : IDisposable
 
     /// <summary>A door over <paramref name="list"/>'s journal with seams, or with maintainers of a test's own.</summary>
     private static UndoDoor DoorOver(UndoForThisProcess list, UndoSeams? seams = null, IUndoMaintainers? maintainers = null) =>
-        new(list.Journal, list.Mode, maintainers ?? list.Maintainers, seams: seams, trail: list.Trail);
+        new(list.Journal, maintainers ?? list.Maintainers, seams: seams, trail: list.Trail);
 
     /// <summary>Day 1 goes in, Day 2 is read-only and refuses, and Day 1 cannot be put back: the step is left part way.</summary>
     private static UndoSeams PutBackOfTheFirstPageFails() => new() { PutBackFailsAt = index => index == 0 };
@@ -246,77 +223,15 @@ public sealed class UndoActionStepTests : IDisposable
         Assert.Single(Begins());
     }
 
-    /// <summary>Review 1, MEDIUM 2: the same when the list cannot take the step (the door's shadow swap without a record), with the trail line saying it stopped part way.</summary>
-    [Fact]
-    public void AnUnrecordedStepLeftPartWayIsSaidAsPartWayWithItsTrailLine()
-    {
-        ACourse();
-        Directory.CreateDirectory(Path.GetDirectoryName(ListFolder)!);
-        File.WriteAllText(ListFolder, "not a folder");
-        StepLeftPartWay(List());
-        UndoTrailLine line = Assert.Single(_trail);
-        Assert.Equal(UndoTrail.CouldNotRecordWords("publishPages", "the list could not be written", UndoUnrecordedChange.StoppedPartWay), line.Words);
-    }
-
     /// <summary>
-    /// Part two, review 1, LOW 5: a step that cannot be named (no working
-    /// folder above its pages) is written plainly, all or none; left part way
-    /// there, it is said as part way, names the kept file, and its trail line
-    /// says it stopped part way. Once with the first page a symbolic link to a
-    /// file outside, where the plain write goes in at the file the link leads
-    /// to and keeps the original beside THAT file, which is the one named.
-    /// </summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void APlainWriteLeftPartWayIsSaidAsPartWayAndNamesTheKeptFile(bool throughALink)
-    {
-        string plain = Path.Combine(_root, "plain");
-        Directory.CreateDirectory(plain);
-        string first = Path.Combine(plain, "a.md");
-        string second = Path.Combine(plain, "b.md");
-        string firstWritten = first;
-        if (throughALink)
-        {
-            string outside = Path.Combine(_root, "outside");
-            Directory.CreateDirectory(outside);
-            firstWritten = Path.Combine(outside, "a.md");
-            File.WriteAllText(firstWritten, "old a");
-            File.CreateSymbolicLink(first, firstWritten);
-        }
-        else File.WriteAllText(first, "old a");
-        File.WriteAllText(second, "old b");
-        File.SetAttributes(second, FileAttributes.ReadOnly);
-        var step = new UndoActionStep(new UndoStepMaker("menu", "publishPages"), plain, null, null, undo: List(),
-                                      plainSeams: PutBackOfTheFirstPageFails());
-        step.Write(first, "new a");
-        step.Write(second, "new b");
-
-        var partWay = Assert.Throws<UndoStepLeftPartWayException>(step.Make);
-
-        File.SetAttributes(second, FileAttributes.Normal);
-        Assert.Equal("new a", File.ReadAllText(firstWritten));
-        Assert.Equal("old b", File.ReadAllText(second));
-        if (throughALink) Assert.Equal(UndoLinks.What.Link, UndoLinks.Look(first));
-        string kept = Assert.Single(partWay.KeptOriginals);
-        Assert.Equal(Path.GetDirectoryName(firstWritten), Path.GetDirectoryName(kept));
-        Assert.Equal("old a", File.ReadAllText(kept));
-        Assert.Contains(UndoActionStep.KeptSentence("“a.md”", Path.GetFileName(kept)), partWay.Message, StringComparison.Ordinal);
-        Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.Hidden), "the kept file is not Hidden");
-        Assert.DoesNotContain("Nothing was", partWay.Message, StringComparison.Ordinal);
-        UndoTrailLine line = Assert.Single(_trail);
-        Assert.Equal(UndoTrail.CouldNotRecordWords("publishPages", "a file it writes cannot be named in a step", UndoUnrecordedChange.StoppedPartWay), line.Words);
-    }
-
-    /// <summary>
-    /// The sweep of W4c and W7a, item 1 (the invariant: with the switch off
-    /// nothing behaves differently from before Undo): a page inside the
-    /// working folder that is a symbolic link is written THROUGH the link, as
-    /// File.WriteAllText wrote it, and the link stays a link; the change goes
-    /// ahead and one trail line says the step could not be recorded.
+    /// A page inside the working folder that is a symbolic link to a file
+    /// outside it (#949 W0: one mode, live): the step cannot name the file it
+    /// writes, so it is refused before anything changes; the link stays a link,
+    /// the file it leads to is untouched, and one trail line says nothing was
+    /// changed.
     /// </summary>
     [Fact]
-    public void WithTheSwitchOffALinkedPageIsWrittenThroughItsLinkAndStaysALink()
+    public void ALinkedPageToAFileOutsideIsRefusedBeforeAnythingChanges()
     {
         ACourse();
         string outside = Path.Combine(_root, "outside");
@@ -328,13 +243,13 @@ public sealed class UndoActionStepTests : IDisposable
         UndoActionStep step = Step(List());
         step.Write(Full(Day2), Class(2, draft: false));
 
-        step.Make();
+        Assert.Throws<UndoStepRefusedException>(step.Make);
 
         Assert.Equal(UndoLinks.What.Link, UndoLinks.Look(Full(Day2)));
-        Assert.Equal(Class(2, draft: false), File.ReadAllText(target));
+        Assert.Equal(Class(2, draft: true), File.ReadAllText(target));
         Assert.Empty(Begins());
         UndoTrailLine line = Assert.Single(_trail);
-        Assert.Equal(UndoTrail.CouldNotRecordWords("publishPages", "a file it writes cannot be named in a step", UndoUnrecordedChange.WentAhead), line.Words);
+        Assert.Equal(UndoTrail.CouldNotRecordWords("publishPages", "a file it writes cannot be named in a step", UndoUnrecordedChange.NothingWasChanged), line.Words);
     }
 
     /// <summary>

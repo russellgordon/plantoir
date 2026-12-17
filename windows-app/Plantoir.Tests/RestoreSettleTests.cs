@@ -935,7 +935,7 @@ public sealed class RestoreSettleTests : IDisposable
     }
 
     private static Plantoir.Core.Undo.UndoListForARestore TheListOf(UndoScribe scribe) =>
-        new(scribe.Journal, Plantoir.Core.Undo.UndoMode.Live, null, TimeSpan.FromMilliseconds(200));
+        new(scribe.Journal, null, TimeSpan.FromMilliseconds(200));
 
     [Fact]
     public void ADoneRecordsSettleSetsAsideTheCoursesStepThenFinishes()

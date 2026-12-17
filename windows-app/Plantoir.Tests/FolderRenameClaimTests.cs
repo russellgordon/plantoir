@@ -83,8 +83,8 @@ public sealed class FolderRenameClaimTests : IDisposable
     /// <summary>The rename as the sheet runs it, through a test's own list and door, asking the claim's swap question.</summary>
     private RenameOutcome RenameAsTheSheetDoes(CourseActivity.FolderRenameClaim claim, UndoSeams? seams = null)
     {
-        var list = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null);
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams, trail: list.Trail);
+        var list = new UndoForThisProcess(ListFolder, null);
+        var door = new UndoDoor(list.Journal, list.Maintainers, seams, trail: list.Trail);
         var configuration = CourseConfiguration.Load(ConfigPath);
         var settings = SpecialFolderRenamer.RenamingTheSettings(configuration, ConfigPath, "Tasks", "Assessments", FolderScope.PerSection, CourseFolder);
         return SpecialFolderRenamer.Rename("Tasks", "Assessments", FolderScope.PerSection, CourseFolder, new[] { 1, 2 },

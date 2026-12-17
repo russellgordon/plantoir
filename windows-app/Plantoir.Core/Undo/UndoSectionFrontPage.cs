@@ -14,8 +14,7 @@ namespace Plantoir.Core.Undo;
 ///
 /// <para>The composition root (<see cref="UndoForThisProcess"/>) gives every
 /// door this runner (W4's review, LOW 5): a draft that carries a recompute is
-/// then never refused for want of one, and in shadow the door re-derives the
-/// front page itself, as the mac's <c>performAndRederive</c> does.</para>
+/// then never refused for want of one.</para>
 /// </summary>
 internal sealed class UndoSectionFrontPage : IUndoMaintainers
 {

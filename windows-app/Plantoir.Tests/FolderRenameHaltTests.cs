@@ -65,8 +65,8 @@ public sealed class FolderRenameHaltTests : IDisposable
         string listFolder = Path.Combine(_root, "list");
         return SpecialFolderRenamer.OnItsOwnThread(() =>
         {
-            var list = new UndoForThisProcess(listFolder, UndoMode.Shadow, null);
-            var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, null, trail: list.Trail);
+            var list = new UndoForThisProcess(listFolder, null);
+            var door = new UndoDoor(list.Journal, list.Maintainers, null, trail: list.Trail);
             return SpecialFolderRenamer.Rename("Tasks", "Assessments", FolderScope.PerSection, CourseFolder, new[] { 1, 2 },
                                                null, false, list, door, swapBegins ?? (() => CourseActivity.RenameSwapBegins(claim)), cancellation);
         });

@@ -49,7 +49,7 @@ public sealed class UndoStartOfYearStepTests : IDisposable
         new(Folder, new FakeLauncher(), undo: _today)
         {
             Surface = surface,
-            UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null),
+            UndoList = new UndoForThisProcess(ListFolder, null),
             UndoSeams = seams,
         };
 

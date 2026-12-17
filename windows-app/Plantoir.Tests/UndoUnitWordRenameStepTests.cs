@@ -62,7 +62,7 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Live, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     /// <summary>The mac's recording: two class pages in section 1 (the second links to the first) and one course-level page linking to the second.</summary>
     private Course MakeCourse()
@@ -325,7 +325,7 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
 
     /// <summary>A door over the test's list with a test's seams, as the process <paramref name="pid"/> (one that is gone, so recovery settles what it left).</summary>
     private static UndoDoor DoorWith(UndoForThisProcess list, UndoSeams seams, long pid) =>
-        new(list.Journal, list.Mode, list.Maintainers, seams,
+        new(list.Journal, list.Maintainers, seams,
             new JsonObject { ["host"] = Environment.MachineName, ["pid"] = pid, ["name"] = "plantoir-mcp", ["started"] = "1.000000" },
             trail: list.Trail);
 

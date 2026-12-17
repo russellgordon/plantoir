@@ -51,10 +51,10 @@ public sealed class UndoSaveCourseSettingsStepTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List(UndoMode mode = UndoMode.Shadow) => new(ListFolder, mode, null);
+    private UndoForThisProcess List() => new(ListFolder, null);
 
     private static UndoDoor Door(UndoForThisProcess list, UndoSeams? seams = null) =>
-        new(list.Journal, list.Mode, list.Maintainers, seams: seams, trail: list.Trail);
+        new(list.Journal, list.Maintainers, seams: seams, trail: list.Trail);
 
     private Course TheCourse() => new("ICS3U", CourseFolder, CourseConfiguration.Load(ConfigPath));
 
@@ -144,7 +144,7 @@ public sealed class UndoSaveCourseSettingsStepTests : IDisposable
     [Fact]
     public void AnotherWindowsSaveOfAnotherMemberIsLeftAtUndo()
     {
-        UndoForThisProcess list = List(UndoMode.Live);
+        UndoForThisProcess list = List();
         Course course = TheCourse();
         course.Configuration.HiddenItems = ["Media"];
         Save(course, list);
@@ -163,7 +163,7 @@ public sealed class UndoSaveCourseSettingsStepTests : IDisposable
     [Fact]
     public void TheStepsOwnMemberChangedAgainRefusesTheUndoNamingTheFile()
     {
-        UndoForThisProcess list = List(UndoMode.Live);
+        UndoForThisProcess list = List();
         Course course = TheCourse();
         course.Configuration.HiddenItems = ["Media"];
         Save(course, list);

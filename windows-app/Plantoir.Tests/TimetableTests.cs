@@ -607,7 +607,7 @@ public class ReDateTests : IDisposable
         string list = Path.Combine(_folder, "state-undo");
         var workspace = new AssistWorkspace(_folder, new FakeLauncher())
         {
-            UndoList = new Plantoir.Core.Undo.UndoForThisProcess(list, Plantoir.Core.Undo.UndoMode.Shadow, null),
+            UndoList = new Plantoir.Core.Undo.UndoForThisProcess(list, null),
         };
         var plan = workspace.PlanSyncDates("ICS3U", 1, new[] { "Unit 1, Day 1" });
         Assert.Equal(2, plan.Changing.Count());
@@ -649,7 +649,7 @@ public class ReDateTests : IDisposable
         string list = Path.Combine(_folder, "state-undo");
         var workspace = new AssistWorkspace(_folder, new FakeLauncher())
         {
-            UndoList = new Plantoir.Core.Undo.UndoForThisProcess(list, Plantoir.Core.Undo.UndoMode.Shadow, null),
+            UndoList = new Plantoir.Core.Undo.UndoForThisProcess(list, null),
         };
         List<string> before = WindowsActionsOnTheMacFixture.EveryFileBut(_folder, list);
 
@@ -674,7 +674,7 @@ public class ReDateTests : IDisposable
         Material("Concepts/Loops.md", "2026-02-01");
         var workspace = new AssistWorkspace(_folder, new FakeLauncher())
         {
-            UndoList = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "state-undo"), Plantoir.Core.Undo.UndoMode.Shadow, null),
+            UndoList = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "state-undo"), null),
             UndoSeams = new Plantoir.Core.Undo.UndoSeams { PutBackFailsAt = index => index == 0 },
         };
         var plan = workspace.PlanSyncDates("ICS3U", 1, new[] { "Unit 1, Day 1" });
@@ -814,11 +814,11 @@ public class ReDateTests : IDisposable
     {
         Class("Unit 1, Day 1", "2026-09-08");
         Class("Unit 1, Day 2", "2026-09-09");
-        var list = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "state-undo"), Plantoir.Core.Undo.UndoMode.Shadow, null);
+        var list = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "state-undo"), null);
         Assert.True(TimetableMemory.Write(_folder, "ICS3U", 1, new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 9) },
                                           "typed in by hand", new DateOnly(2026, 9, 8),
                                           new Plantoir.Core.Undo.UndoStepMaker("sheet", "rememberTimetable"),
-                                          new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "state-undo-sheet"), Plantoir.Core.Undo.UndoMode.Shadow, null)));
+                                          new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "state-undo-sheet"), null)));
         string timetable = Path.Combine(_folder, "courses", "ICS3U", ".internal", "timetable", "section1.json");
         byte[] timetableBefore = File.ReadAllBytes(timetable);
         var workspace = new AssistWorkspace(_folder, new FakeLauncher()) { UndoList = list, UndoSeams = seams };

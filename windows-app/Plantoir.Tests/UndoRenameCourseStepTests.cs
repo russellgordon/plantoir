@@ -64,7 +64,7 @@ public sealed class UndoRenameCourseStepTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Shadow, _undoTrail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _undoTrail.Add);
 
     private Course TheCourse() => new ScheduledRunCourse(Folder).Read();
 

@@ -237,8 +237,8 @@ public sealed class CourseSettingsHeldFileTests : IDisposable
             var window = CourseConfiguration.Load(ConfigPath);
             window.Values["show_reading_time"] = true;
             byte[] before = File.ReadAllBytes(ConfigPath);
-            var list = new Plantoir.Core.Undo.UndoForThisProcess(listFolder, Plantoir.Core.Undo.UndoMode.Shadow, null);
-            var door = new Plantoir.Core.Undo.UndoDoor(list.Journal, list.Mode, list.Maintainers, trail: list.Trail);
+            var list = new Plantoir.Core.Undo.UndoForThisProcess(listFolder, null);
+            var door = new Plantoir.Core.Undo.UndoDoor(list.Journal, list.Maintainers, trail: list.Trail);
 
             Plantoir.Core.Undo.UndoStepRefusedException refused;
             using (new SecondProcessHold(ConfigPath, FileShare.Read))

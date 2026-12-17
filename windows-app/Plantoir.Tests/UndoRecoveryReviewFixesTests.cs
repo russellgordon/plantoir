@@ -112,7 +112,7 @@ public sealed class UndoRecoveryReviewFixesTests : IDisposable
         File.WriteAllBytes(page, Old(First));
         bool inUse = false;
         var journal = new UndoJournal(Path.Combine(_root, "undo"), _clock, process => process is not null && process.Pid == Environment.ProcessId,
-            step => UndoJournalChecks.FolderIsReachable(step, _clock), isLive: true, memory: _memory, readRetry: TimeSpan.Zero,
+            step => UndoJournalChecks.FolderIsReachable(step, _clock), memory: _memory, readRetry: TimeSpan.Zero,
             open: path => inUse
                 ? throw new IOException("The process cannot access the file because it is being used by another process.", unchecked((int)0x80070020))
                 : File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
@@ -121,7 +121,7 @@ public sealed class UndoRecoveryReviewFixesTests : IDisposable
             ActionKey = "publishPages", MadeBy = "menu", WorkingFolder = folder, Course = "TST1O", Section = 1, Holds = "section",
             Changes = [new UndoFileChange(First, Old(First), New(First))],
         };
-        var door = new UndoDoor(journal, UndoMode.Live, seams: new UndoSeams
+        var door = new UndoDoor(journal, seams: new UndoSeams
         {
             StopsHere = (point, _) =>
             {
@@ -135,7 +135,7 @@ public sealed class UndoRecoveryReviewFixesTests : IDisposable
         UndoFoldedStep step = journal.Read().Folded.Steps[made.Seq!.Value];
         Assert.Equal(UndoStepState.Begun, step.State);
 
-        UndoOutcome undo = new UndoDoor(journal, UndoMode.Live).Undo();
+        UndoOutcome undo = new UndoDoor(journal).Undo();
         Assert.Equal(UndoOutcomeKind.Undone, undo.Kind);
         Assert.Equal(Old(First), File.ReadAllBytes(page));
     }

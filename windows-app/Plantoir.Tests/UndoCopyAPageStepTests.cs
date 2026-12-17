@@ -43,7 +43,7 @@ public sealed class UndoCopyAPageStepTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List() => new(ListFolder, UndoMode.Live, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     /// <summary>
     /// The mac's recording: last year's <c>Recursion</c>, which shows
@@ -113,7 +113,7 @@ public sealed class UndoCopyAPageStepTests : IDisposable
         UndoForThisProcess list = List();
         Directory.CreateDirectory(ListFolder);
         CoursePageCopy.Outcome outcome;
-        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, false, new UndoProcessMemory()))
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
         {
             outcome = CopyRecursion(source, destination, list);
         }

@@ -68,8 +68,7 @@ public sealed class UndoStepContractTests : IDisposable
         Directory.CreateDirectory(Path.Combine(folder, "courses", ".internal"));
         var clock = new UndoTestClock(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
         var journal = new UndoJournal(journalFolder, clock, process => process is not null && process.Pid == Environment.ProcessId,
-                                      step => UndoJournalChecks.FolderIsReachable(step, clock), isLive: true,
-                                      memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
+                                      step => UndoJournalChecks.FolderIsReachable(step, clock), memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
 
         int pages = stepCase.GetProperty("pages").GetInt32();
         string kind = stepCase.TryGetProperty("step", out JsonElement stepKind) ? stepKind.GetString()! : "oneLine";
@@ -95,7 +94,7 @@ public sealed class UndoStepContractTests : IDisposable
                     .Count(op => (string?)op!["kind"] == UndoOp.EditLine));
             }
         }
-        var door = new UndoDoor(journal, UndoMode.Live);
+        var door = new UndoDoor(journal);
         UndoOutcome made = door.Perform(new UndoStepDraft
         {
             ActionKey = "publishPages", MadeBy = "menu", WorkingFolder = folder, Course = "TST1O", Section = 1, Holds = "section",
@@ -133,7 +132,7 @@ public sealed class UndoStepContractTests : IDisposable
                 },
                 StagingWriteFailsAt = index => index == stagingFailsAt,
             };
-            outcome = new UndoDoor(journal, UndoMode.Live, seams: seams).Undo();
+            outcome = new UndoDoor(journal, seams: seams).Undo();
         }
         finally
         {

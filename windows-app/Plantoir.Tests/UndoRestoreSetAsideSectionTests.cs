@@ -77,11 +77,11 @@ public sealed partial class UndoRestoreSetAsideSectionTests : IDisposable
     private string SectionOneDir => _scribe.FullPath("A", "courses/TST1O/section1");
 
     private UndoListForARestore TheList() =>
-        new(_scribe.Journal, UndoMode.Live, line => { lock (_scribe.TrailLines) _scribe.TrailLines.Add(line); }, TestFinishWait);
+        new(_scribe.Journal, line => { lock (_scribe.TrailLines) _scribe.TrailLines.Add(line); }, TestFinishWait);
 
     /// <summary>The same list as another process holds it: its own journal and memory over the same folder.</summary>
     private UndoJournal AnotherProcessesList() =>
-        new(_scribe.JournalFolder, _scribe.Clock, process => true, step => true, isLive: true, memory: new UndoProcessMemory(),
+        new(_scribe.JournalFolder, _scribe.Clock, process => true, step => true, memory: new UndoProcessMemory(),
             readRetry: TimeSpan.Zero);
 
     /// <summary>Whether another process could take the list's lock now, with no wait.</summary>
@@ -362,9 +362,8 @@ public sealed partial class UndoRestoreSetAsideSectionTests : IDisposable
     {
         string notAFolder = _scribe.FullPath("A", "not-a-folder");
         File.WriteAllText(notAFolder, "a file where the list's folder would be");
-        var journal = new UndoJournal(notAFolder, _scribe.Clock, process => true, step => true, isLive: true,
-                                      memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
-        return new UndoListForARestore(journal, UndoMode.Live, line => { lock (_scribe.TrailLines) _scribe.TrailLines.Add(line); }, TestFinishWait);
+        var journal = new UndoJournal(notAFolder, _scribe.Clock, process => true, step => true, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
+        return new UndoListForARestore(journal, line => { lock (_scribe.TrailLines) _scribe.TrailLines.Add(line); }, TestFinishWait);
     }
 
     [Fact]

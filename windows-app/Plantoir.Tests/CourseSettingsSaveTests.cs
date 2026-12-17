@@ -59,8 +59,8 @@ public sealed class CourseSettingsSaveTests : IDisposable
     /// <summary>The window's Save, as Course Settings makes it since #899 W8-12 (one step), on this test's own list.</summary>
     private void Save(CourseConfiguration config)
     {
-        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), UndoMode.Shadow, null);
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, trail: list.Trail);
+        var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
+        var door = new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail);
         CourseConfiguration.SaveCourseSettings(new Course("ICS3U", CourseFolder, config), list, door);
     }
 

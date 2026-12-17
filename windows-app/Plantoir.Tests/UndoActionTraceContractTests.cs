@@ -237,7 +237,7 @@ public sealed class UndoActionTraceContractTests
                         var workspace = new Plantoir.Core.Assist.AssistWorkspace(scribe.FullPath("A", ""), new FakeLauncher())
                         {
                             Surface = WindowsActionsOnTheMacFixture.SurfaceFor(recorded.GetProperty("madeBy").GetString()!),
-                            UndoList = new UndoForThisProcess(scribe.JournalFolder, UndoMode.Live, null, scribe.Clock),
+                            UndoList = new UndoForThisProcess(scribe.JournalFolder, null, scribe.Clock),
                             UndoDoorOfATest = Door(),
                         };
                         measured.BeforeTheAction();

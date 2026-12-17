@@ -53,7 +53,7 @@ public sealed class UndoTakeInTreeTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private UndoForThisProcess List(UndoMode mode = UndoMode.Live) => new(ListFolder, mode, _trail.Add);
+    private UndoForThisProcess List() => new(ListFolder, _trail.Add);
 
     private UndoActionStep NewStep(UndoForThisProcess list) =>
         new(new UndoStepMaker("sheet", "newCourse"), Folder, "ICS3U", null, holds: "course", undo: list);
@@ -389,29 +389,4 @@ public sealed class UndoTakeInTreeTests : IDisposable
         Assert.Empty(StagedNamesLeft());
     }
 
-    // ---- Shadow --------------------------------------------------------------------------
-
-    /// <summary>
-    /// 7. With the switch off, a list that cannot be written still takes the
-    /// folder in (the rename alone), with one trail line saying it went
-    /// ahead (<c>rule.shadow</c>).
-    /// </summary>
-    [Fact]
-    public void InShadowAListThatCannotBeWrittenStillTakesTheFolderIn()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(ListFolder)!);
-        File.WriteAllText(ListFolder, "not a folder");
-        Dictionary<string, byte[]> files = BuildTheStagedFolder();
-        UndoActionStep step = NewStep(List(UndoMode.Shadow));
-
-        step.TakeInTree(Staged, Place);
-        step.Make();
-
-        SameFiles(files, FilesInside(Place));
-        Assert.Equal(StagedMadeAt, Directory.GetCreationTimeUtc(Place));
-        Assert.False(Directory.Exists(Staged));
-        UndoTrailLine line = Assert.Single(_trail);
-        Assert.Equal(Plantoir.Core.Scripting.ActivityTrail.Event.UndoCouldNotRecordAStep, line.Event);
-        Assert.Contains("The change went ahead", line.Words, StringComparison.Ordinal);
-    }
 }

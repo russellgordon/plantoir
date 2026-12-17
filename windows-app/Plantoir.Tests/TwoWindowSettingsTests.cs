@@ -35,8 +35,8 @@ public class TwoWindowSettingsTests : IDisposable
     /// </summary>
     private CourseConfiguration.SaveReport Save(CourseConfiguration window)
     {
-        var list = new UndoForThisProcess(Path.Combine(_dir, "state", "undo"), UndoMode.Shadow, null);
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, trail: list.Trail);
+        var list = new UndoForThisProcess(Path.Combine(_dir, "state", "undo"), null);
+        var door = new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail);
         return CourseConfiguration.SaveCourseSettings(new Course("ICS3U", CourseFolder, window), list, door);
     }
 

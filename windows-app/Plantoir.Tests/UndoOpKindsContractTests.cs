@@ -402,7 +402,7 @@ public sealed class UndoOpKindsContractTests : IDisposable
         JsonArray ops = scribe.OpsFor(page, before, after);
         ops.Add(UndoKindsForTheCases.External(UndoKindsForTheCases.Preference, null, "b", hasBefore: false));
         var refusing = new RefusingPlaces();
-        var door = new UndoDoor(scribe.Journal, UndoMode.Live, scribe.Maintainers, places: refusing);
+        var door = new UndoDoor(scribe.Journal, scribe.Maintainers, places: refusing);
         UndoOutcome outcome = door.Perform(scribe.OpsDraft("A", ops, []));
         Assert.Equal(UndoRefusalKind.CouldNotWrite, outcome.Refusal?.Kind);
         Assert.Equal(before, scribe.Page("A", page));

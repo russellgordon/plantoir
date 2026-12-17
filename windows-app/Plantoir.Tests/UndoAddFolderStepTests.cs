@@ -46,8 +46,8 @@ public sealed class UndoAddFolderStepTests : IDisposable
 
     private FolderScaffold.Outcome Add(string name, FolderScope scope, UndoSeams? seams = null)
     {
-        var list = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null);
-        var door = new UndoDoor(list.Journal, list.Mode, list.Maintainers, seams, trail: list.Trail);
+        var list = new UndoForThisProcess(ListFolder, null);
+        var door = new UndoDoor(list.Journal, list.Maintainers, seams, trail: list.Trail);
         return SpecialFolderRenamer.CreateFoldersOnDisk(name, scope, CourseFolder, new[] { 1, 2 }, Template(), null, Created, list, door);
     }
 
@@ -68,7 +68,7 @@ public sealed class UndoAddFolderStepTests : IDisposable
     private static string ListingText(JsonObject op, string listFolder)
     {
         string sha = (string)op["listingSha"]!;
-        byte[]? bytes = new UndoForThisProcess(listFolder, UndoMode.Shadow, null).Journal.Blob(sha);
+        byte[]? bytes = new UndoForThisProcess(listFolder, null).Journal.Blob(sha);
         Assert.NotNull(bytes);
         return Encoding.UTF8.GetString(bytes!);
     }

@@ -36,7 +36,7 @@ public sealed class UndoMakeRoomStepTests : IDisposable
     private AssistWorkspace Workspace(UndoSeams? seams = null) => new(Folder, new FakeLauncher())
     {
         Surface = AssistSurface.LocalWindow,
-        UndoList = new UndoForThisProcess(ListFolder, UndoMode.Shadow, null),
+        UndoList = new UndoForThisProcess(ListFolder, null),
         UndoSeams = seams,
     };
 
@@ -267,35 +267,17 @@ public sealed class UndoMakeRoomStepTests : IDisposable
     }
 
     /// <summary>
-    /// A later class page that is a symbolic link, with the switch off. Pinned
-    /// as Windows does it, which differs from the mac by name: the mac's
-    /// clause of <c>undo.rule.shadow</c> (U4b2-1, 2026-11-25) never follows a
-    /// link it removes or renames away, so its step is refused before anything
-    /// changes. Windows writes the step plainly, as Make Room always wrote it:
-    /// a plain copy at the new name, the link itself removed (and a page the
-    /// chain writes where it stood is a plain file), the file it led to never
-    /// touched, and no step recorded. The two platforms differ here by
-    /// Russell's rule on #1055 (no link code beyond reading and writing
-    /// through a link); this test holds the difference by name (it took the
-    /// place of the ledger's
-    /// Reason899W7b2MakeRoomLinkedPage row when Make Room was converted), and
-    /// it reads the clause: once the contract no longer states both sides, it
-    /// fails, so the difference never outlives its requirement. For a link to
-    /// a file outside the working folder and one inside it alike, as the
-    /// clause says.
+    /// A later class page that is a symbolic link (#949 W0: one mode, the
+    /// Mac's rule since M0): Insert Class never follows the link and is refused
+    /// before anything changes. The link stays a link, the file it leads to is
+    /// untouched, and no step is applied. For a link to a file outside the
+    /// working folder and one inside it alike.
     /// </summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void ALinkedLaterClassIsWrittenPlainlyWithTheLinkRemovedAndItsFileUntouched_WhereTheMacRefusesBeforeAnythingChanges(bool insideTheWorkingFolder)
+    public void ALinkedLaterClassRefusesBeforeAnythingChanges(bool insideTheWorkingFolder)
     {
-        string clause = UndoContract.Undo.GetProperty("rule").GetProperty("shadow").GetString()!;
-        const string settle = "undo.rule.shadow no longer states the linked-page difference this test holds: settle it (#1055) and change this test to the contract's one rule";
-        Assert.True(clause.Contains("never follows the link and is refused before anything changes", StringComparison.Ordinal), settle + " (the mac's refusal is gone)");
-        Assert.True(clause.Contains("saving a plain copy at the new name and deleting the link itself, the linked file left untouched", StringComparison.Ordinal), settle + " (Windows' plain copy is gone)");
-        Assert.True(clause.Contains("held by name in UndoMakeRoomStepTests." + nameof(ALinkedLaterClassIsWrittenPlainlyWithTheLinkRemovedAndItsFileUntouched_WhereTheMacRefusesBeforeAnythingChanges), StringComparison.Ordinal),
-                    "undo.rule.shadow no longer names this test as where the difference is held");
-
         WindowsActionsOnTheMacFixture.Lay(Folder, Recorded);
         string linked = Page("Unit 1, Day 3");
         string outside = insideTheWorkingFolder ? Path.Combine(Folder, "elsewhere") : Path.Combine(_root, "elsewhere");
@@ -308,16 +290,9 @@ public sealed class UndoMakeRoomStepTests : IDisposable
 
         string answered = WindowsActionsOnTheMacFixture.Run(StepName, Workspace());
 
-        Assert.Contains("Renamed 2,", answered, StringComparison.Ordinal);
+        Assert.DoesNotContain("Renamed", answered, StringComparison.Ordinal);
         Assert.Equal(targetBytes, File.ReadAllBytes(target));
-        Assert.Null(new FileInfo(Page("Unit 1, Day 4")).LinkTarget);
-        Assert.Null(new FileInfo(linked).LinkTarget);
-        foreach (JsonElement file in Recorded.GetProperty("files").EnumerateArray())
-        {
-            string full = UndoDoor.FullPath(Folder, file.GetProperty("path").GetString()!);
-            Assert.Equal(file.GetProperty("after").GetString(), File.ReadAllText(full));
-        }
-        // Written plainly, without the list: no step applied.
+        Assert.Equal(target, new FileInfo(linked).LinkTarget);
         Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
     }
 }
