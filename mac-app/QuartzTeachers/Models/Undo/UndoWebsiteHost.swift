@@ -37,6 +37,15 @@ nonisolated protocol UndoWebsiteHost: Sendable {
     /// or nil when it could not. Netlify's upload is a draft that
     /// `makeLive` makes live; Cloudflare Pages' is live at once.
     func standIn(destination: String, site: String, page: UndoOnePage) -> String?
+
+    /// #1071 D4e: `standIn`, awaited without holding a thread (D4d's
+    /// review, LOW 4): Netlify's draft, uploaded before the list's lock.
+    func standInAhead(destination: String, site: String, page: UndoOnePage) async -> String?
+
+    /// #1071 D4e: the version live on `site` when it carries the one page's
+    /// message (`UndoOnePage.cloudflareMessage`), or nil. Cloudflare Pages
+    /// only: how a recovery knows a one page whose upload no line names.
+    func onePageLive(destination: String, site: String) async -> String?
 }
 
 nonisolated extension UndoWebsiteHost {
@@ -49,6 +58,14 @@ nonisolated extension UndoWebsiteHost {
 
     func liveAhead(destination: String, site: String) async -> UndoWebsiteLive {
         return live(destination: destination, site: site)
+    }
+
+    func standInAhead(destination: String, site: String, page: UndoOnePage) async -> String? {
+        return standIn(destination: destination, site: site, page: page)
+    }
+
+    func onePageLive(destination: String, site: String) async -> String? {
+        return nil
     }
 }
 
@@ -134,6 +151,10 @@ nonisolated struct UndoOnePage: Sendable {
 
     /// The sentence every address shows, and the tab's title.
     static let sentence: String = "This class website is not available right now."
+
+    /// #1071 D4e: the message the one page carries on Cloudflare Pages
+    /// (`deploy.py`'s ONE_PAGE_COMMIT_MESSAGE, letter for letter).
+    static let cloudflareMessage: String = "Plantoir one page"
 
     /// The files the page is: the address asked for, and every other.
     static let fileNames: [String] = ["index.html", "404.html"]
@@ -699,6 +720,18 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
             }
             return after
         }
+        return nil
+    }
+
+    /// #1071 D4e: the live deployment's id in Cloudflare's answer about a
+    /// project, when it carries the one page's message.
+    static func onePageVersion(in data: Data) -> String? {
+        return nil
+    }
+
+    /// #1071 D4e: the launcher's own refusal (its "❌" line), for the
+    /// support log, with any path left out.
+    static func refusal(inOutput output: String) -> String? {
         return nil
     }
 

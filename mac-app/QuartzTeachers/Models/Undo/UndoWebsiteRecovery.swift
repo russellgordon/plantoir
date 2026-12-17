@@ -87,6 +87,13 @@ nonisolated enum UndoWebsiteRecovery {
         return result
     }
 
+    /// #1071 D4e: the one pages live on Cloudflare Pages for cut-off Undos
+    /// of a first deploy whose lines name none (Plantoir was stopped
+    /// mid-upload), known by their message, by target.
+    static func onePagesLiveByTheirMessage(_ journal: UndoJournal, host: UndoWebsiteHost) async -> [String: UndoJSON] {
+        return [:]
+    }
+
     /// The key of `journal`'s background tries on `UndoRefusedSwaps`'
     /// schedule.
     static func scheduleKey(of journal: UndoJournal) -> String {
