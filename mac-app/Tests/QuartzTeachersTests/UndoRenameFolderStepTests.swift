@@ -439,7 +439,7 @@ final class UndoRenameFolderStepTests: XCTestCase {
         let pagesBefore: [String: Data] = pages(of: course)
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.expandableItems = ["Tasks"]
-        view.save()
+        await view.saveNow()
         _ = await view.renameFolder("Tasks", to: "Assessments", scope: .perSection)
         XCTAssertEqual(try settings(of: course)["expandable"] as? [String], ["Assessments"])
 

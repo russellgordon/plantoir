@@ -142,7 +142,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         course.configuration.gradedFolders = ["Tests"]
         course.configuration.hiddenItems = ["Media"]
 
-        view.save()
+        await view.saveNow()
 
         XCTAssertEqual(try stepCount(), 1)
         let ops: [UndoOp] = try newestOps()
@@ -175,13 +175,13 @@ final class UndoCourseSettingsStepTests: XCTestCase {
     /// Only the members a Save changes change: every other byte of the file
     /// stays as it was. MUST FAIL with the Save written whole (the
     /// pretty-printed rewrite re-spells every member).
-    func testASaveChangesOnlyTheBytesOfWhatItChanges() throws {
+    func testASaveChangesOnlyTheBytesOfWhatItChanges() async throws {
         let course: Course = try course()
         let text: String = try String(contentsOf: course.configFileURL, encoding: .utf8)
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.hiddenItems = ["Media"]
 
-        view.save()
+        await view.saveNow()
 
         let after: String = try String(contentsOf: course.configFileURL, encoding: .utf8)
         let hiddenBefore: String = "\"hidden\" : [\n    \"Media\",\n    \"Tasks\"\n  ]"
@@ -194,12 +194,12 @@ final class UndoCourseSettingsStepTests: XCTestCase {
     /// its Undo: the Undo takes back this Save's setting and leaves the
     /// other one. MUST FAIL with Save as one `writeFile`: the whole file is
     /// then changed since, and the Undo is refused.
-    func testAnotherCopysSaveBetweenASaveAndItsUndoIsLeft() throws {
+    func testAnotherCopysSaveBetweenASaveAndItsUndoIsLeft() async throws {
         let course: Course = try course()
         let other: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.hiddenItems = ["Media"]
-        view.save()
+        await view.saveNow()
 
         other.expandableItems = ["Concepts", "Tests"]
         try other.write(to: course.configFileURL)
@@ -213,11 +213,11 @@ final class UndoCourseSettingsStepTests: XCTestCase {
     /// A build adds a folder it found to a list this Save did not change:
     /// the Undo takes back the Save and leaves the build's folder. MUST
     /// FAIL with Save as one `writeFile`.
-    func testABuildAddingAFolderToAListTheSaveDidNotChangeIsLeft() throws {
+    func testABuildAddingAFolderToAListTheSaveDidNotChangeIsLeft() async throws {
         let course: Course = try course()
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.showReadingTime = true
-        view.save()
+        await view.saveNow()
 
         try UndoCourseSettingsStepTests.changeOnDisk("shared_folders", to: ["Concepts", "Curriculum", "Tasks", "Tests", "Portfolios"], at: course.configFileURL)
 
@@ -230,11 +230,11 @@ final class UndoCourseSettingsStepTests: XCTestCase {
     /// A setting this Save changed, changed again by something else: the
     /// Undo is refused, names the settings file, and writes nothing (ruling
     /// 4; a refused Undo clears the list, ruling 13).
-    func testASettingTheSaveChangedThatWasChangedAgainRefusesTheUndo() throws {
+    func testASettingTheSaveChangedThatWasChangedAgainRefusesTheUndo() async throws {
         let course: Course = try course()
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.hiddenItems = ["Media"]
-        view.save()
+        await view.saveNow()
         try UndoCourseSettingsStepTests.changeOnDisk("hidden", to: ["Concepts"], at: course.configFileURL)
         let changed: Data = try Data(contentsOf: course.configFileURL)
 
@@ -312,7 +312,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
     /// #899 settings sweep, LOW A2).
     /// MUST FAIL with a fifth try, or with the Save written anyway as
     /// `write(to:)` did after its third read-again.
-    func testAFourthRefusalInARowWritesNothingAndKeepsTheEditsUnsaved() throws {
+    func testAFourthRefusalInARowWritesNothingAndKeepsTheEditsUnsaved() async throws {
         let course: Course = try course()
         course.configuration.hiddenItems = ["Media"]
         let configURL: URL = course.configFileURL
@@ -328,7 +328,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         var view: CourseSettingsView = CourseSettingsView(course: course)
         view.session = session
 
-        view.save()
+        await view.saveNow()
 
         UndoKillPoints.hook = nil
         XCTAssertEqual(races, 4, "tried four times in all")
@@ -344,10 +344,10 @@ final class UndoCourseSettingsStepTests: XCTestCase {
     }
 
     /// A Save that changes nothing on disk writes nothing and makes no step.
-    func testASaveThatChangesNothingMakesNoStep() throws {
+    func testASaveThatChangesNothingMakesNoStep() async throws {
         let course: Course = try course()
         let before: Data = try Data(contentsOf: course.configFileURL)
-        CourseSettingsView(course: course).save()
+        await CourseSettingsView(course: course).saveNow()
         XCTAssertEqual(try Data(contentsOf: course.configFileURL), before)
         XCTAssertEqual(try stepCount(), 0)
     }
@@ -502,7 +502,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
     /// refuses Save Course Settings before anything changes, and the
     /// settings file holds exactly what it held. MUST FAIL with the change
     /// made unrecorded when the begin cannot be written.
-    func testAListThatCannotBeWrittenRefusesTheSaveAndTheFileIsUnchanged() throws {
+    func testAListThatCannotBeWrittenRefusesTheSaveAndTheFileIsUnchanged() async throws {
         let broken: URL = listFolder.appendingPathComponent("broken", isDirectory: true)
         try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
         try Data("not a folder".utf8).write(to: broken.appendingPathComponent("undo"))
@@ -512,7 +512,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.hiddenItems = ["Media"]
 
-        view.save()
+        await view.saveNow()
 
         XCTAssertEqual(try Data(contentsOf: course.configFileURL), before, "the settings changed with no step")
         XCTAssertEqual(view.saveProblem, "Could not save: The file couldn’t be saved.", "Save said nothing about the refusal")

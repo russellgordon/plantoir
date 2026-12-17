@@ -99,7 +99,7 @@ enum SectionAdder {
     ) async throws {
         let plan: SectionPlan = try planTheSection(sectionNumber, to: course, created: created)
         do {
-            try plan.step.make()
+            try await plan.step.makeOffTheMainActor()
         } catch {
             throw refusal(error, of: plan, in: course)
         }

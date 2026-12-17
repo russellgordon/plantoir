@@ -602,7 +602,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
     /// Course Settings' Save with the list held says Round 27's sentence
     /// beside Save, and the file is unchanged. MUST FAIL with "Could not
     /// save: …".
-    func testCourseSettingsSaveSaysItsSentence() throws {
+    func testCourseSettingsSaveSaysItsSentence() async throws {
         let course: Course = try makeCourse()
         let before: Data = try Data(contentsOf: course.configFileURL)
         let session: CourseSettingsSession = CourseSettingsSession()
@@ -611,7 +611,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         let descriptor: Int32 = try holdTheListsLock()
         defer { close(descriptor) }
 
-        view.save()
+        await view.saveNow()
 
         XCTAssertEqual(
             session.saveProblem,

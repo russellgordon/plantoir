@@ -1724,7 +1724,7 @@ class CourseConfiguration {
             )
             let planned: PlannedWrite = try planWrite(to: url, into: step)
             do {
-                try step.make()
+                try await step.makeOffTheMainActor()
             } catch JournaledStepError.refused(.changedSince, _) where attempts < 3 {
                 attempts += 1
                 continue

@@ -34,6 +34,10 @@ struct CourseSettingsView: View {
     @State var renames: CourseSettingsRenames = CourseSettingsRenames()
     @State var isRenamingUnitWord: Bool = false
 
+    /// Save, greyed with a spinner beside it, from the press until the
+    /// settings are saved (#899 u7-11b-2, Round 19 number 2).
+    @State var saveWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
+
     /// Counts the times this window has become key, so the page is drawn
     /// again — and the course folder walked again for the marks questions —
     /// when the teacher comes back from Finder or Obsidian (issue #152). The
@@ -428,7 +432,7 @@ struct CourseSettingsView: View {
                 Button("Revert") {
                     revertToFile()
                 }
-                .disabled(!SaveEnablement.revertIsEnabled(hasUnsavedChanges: course.configuration.hasUnsavedChanges))
+                .disabled(!revertIsEnabled)
                 .accessibilityIdentifier("revertButton")
 
                 Spacer()
@@ -476,6 +480,7 @@ struct CourseSettingsView: View {
                 }
 
                 saveButton
+                    .greyedWithASpinner(whileWaiting: saveWait.isWaiting)
             }
             .padding(12)
         }
@@ -502,7 +507,7 @@ struct CourseSettingsView: View {
         // advertises it. Same predicates as the buttons, same actions.
         .focusedSceneValue(\.courseSettingsMenu, CourseSettingsCommands(
             maySave: saveIsEnabled,
-            mayRevert: SaveEnablement.revertIsEnabled(hasUnsavedChanges: course.configuration.hasUnsavedChanges),
+            mayRevert: revertIsEnabled,
             perform: performSettingsMenuItem
         ))
         // Open in Obsidian is in the course page's toolbar
@@ -677,9 +682,24 @@ struct CourseSettingsView: View {
         if course.isBeingUndone {
             return false
         }
+        // Nor while this Save waits for the Undo list (#899 u7-11b-2): a
+        // second press, or ⌘S, does nothing.
+        if saveWait.isWaiting {
+            return false
+        }
         return SaveEnablement.saveIsEnabled(
             hasUnsavedChanges: course.configuration.hasUnsavedChanges, holdingProblem: holdingProblem
         )
+    }
+
+    /// Revert, greyed too while a Save waits for the Undo list (#899
+    /// u7-11b-2): as when the window waited, nothing can be put back
+    /// between the press and the save, which then reads the file again.
+    var revertIsEnabled: Bool {
+        if saveWait.isWaiting {
+            return false
+        }
+        return SaveEnablement.revertIsEnabled(hasUnsavedChanges: course.configuration.hasUnsavedChanges)
     }
 
     var saveIsHeldBack: Bool {
@@ -848,7 +868,16 @@ struct CourseSettingsView: View {
         )
     }
 
+    /// Save's press: the save runs while Save is greyed with a spinner
+    /// beside it, its step made off the main actor (#899 u7-11b-2); a press
+    /// while one waits does nothing.
     func save() {
+        saveWait.start {
+            await saveNow()
+        }
+    }
+
+    func saveNow() async {
         if course.isRenamingAFolder {
             // Every control that saves is disabled meanwhile, in every
             // window; this is the same rule for any path that reaches here
@@ -875,7 +904,7 @@ struct CourseSettingsView: View {
             }
             // ONE step on the list, whatever it changes: one `editJSON` per
             // setting it changes (#899 U4a). Revert writes nothing.
-            let result: CourseConfiguration.WriteResult = try course.configuration.writeAsOneStep(
+            let result: CourseConfiguration.WriteResult = try await course.configuration.writeAsOneStepOffTheMainActor(
                 to: course.configFileURL, madeBy: UndoStepMaker.sheet("saveCourseSettings")
             )
             let notice: SettingsSaveNotice? = SettingsSaveNotice.afterSave(
@@ -1198,7 +1227,7 @@ struct CourseSettingsView: View {
                 save()
             }
         case .revertCourseSettings:
-            if SaveEnablement.revertIsEnabled(hasUnsavedChanges: course.configuration.hasUnsavedChanges) {
+            if revertIsEnabled {
                 revertToFile()
             }
         default:
