@@ -15,7 +15,12 @@ import Foundation
 /// A step whose action is a deploy (`deploySection`, #1071, whatever its Undo comes
 /// to be). The alert is shown for an Undo that leaves exactly one section
 /// out of step; a Redo, and a move that leaves two or more sections out of
-/// step, have no ruled words, so they leave a trail line and nothing else.
+/// step, leave a trail line and nothing else (Round 10 of 2026-12-13, M2
+/// and M1). Edit ▸ Undo reaches it through `WorkspaceModel.
+/// offerToDeployAfterTheMove` (#899 u7-15). With deploys on the list
+/// (#1071), the offer is reached only when the deploy that carried the
+/// change is not on this computer's list: one typed in Terminal, or one
+/// made on another computer that shares the working folder.
 nonisolated enum UndoDeployOffer {
 
     // MARK: - Stored properties
