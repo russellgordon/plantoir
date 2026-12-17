@@ -7698,6 +7698,68 @@ def patch_explorer_scroll_in_sidebar_only(inline_path, printer=print) -> bool:
     return True
 
 
+# The side lists' labels (#1085 F1). The ONE place that makes this change:
+# every build runs it over the section's own copy (so a scaffold copied
+# before it, under /tmp/quartz-builds or a Windows build folder, heals
+# itself), the Dockerfile over /opt/quartz, fetch-runtime.ps1 over the
+# Windows runtime.
+OVERFLOW_LIST_IDS_MARKER = "CQ4T-OVERFLOW-IDS: v1"
+
+# Stock Quartz v4.5.0 draws a random label; a scaffold patched by a released
+# version carries the single fixed label "j8p48f", shared by every list.
+_OVERFLOW_LIST_ID_LINE = re.compile(
+    r'^([ \t]*)const\s+id\s*=\s*(?:(?:\w+\.)?randomIdNonSecure\s*\(\s*\)|["\']j8p48f["\'])[ \t]*;?[ \t]*(?=\r?$)',
+    re.MULTILINE,
+)
+
+
+def patch_overflow_list_ids(tsx_path: Path) -> bool:
+    """
+    Give each overflow list (Explorer, Table of Contents, Backlinks) a label
+    from a counter, `overflow-1`, `overflow-2`, ..., instead of Quartz's
+    random one. The counter moves in the list's factory, which runs once per
+    component as quartz.layout.ts makes the site's components, before any
+    page is drawn: the order is the layout's, the same on every build, and
+    does not depend on which pages are built or in what order. Each list on
+    a page gets its own label, so `getElementById` finds each list's own fade.
+
+    Idempotent. True when the file carries the counter; False (and said) when
+    it is missing or of a shape this does not know, which is left untouched.
+    """
+    if not tsx_path.exists():
+        print(f"⚠️ OverflowList.tsx not found at {tsx_path}: the side lists keep a random label")
+        return False
+    src = tsx_path.read_text(encoding="utf-8")
+    if OVERFLOW_LIST_IDS_MARKER in src:
+        return True
+    match = _OVERFLOW_LIST_ID_LINE.search(src)
+    if match is None or "export default () => {" not in src:
+        print(f"⚠️ Could not give the side lists steady labels in {tsx_path}: "
+              "OverflowList.tsx is not the shape this build knows")
+        return False
+    indent = match.group(1)
+    new_src = (src[:match.start()]
+               + f"{indent}overflowListCount += 1\n"
+               + f"{indent}const id = `overflow-${{overflowListCount}}`"
+               + src[match.end():])
+    new_src = new_src.replace(
+        'import { randomIdNonSecure } from "../util/random"\n', "", 1)
+    new_src = new_src.replace(
+        "export default () => {",
+        f"// {OVERFLOW_LIST_IDS_MARKER}: each list's label comes from this counter,\n"
+        "// moved as the site's components are made, never from chance.\n"
+        "let overflowListCount = 0\n\n"
+        "export default () => {",
+        1,
+    )
+    result = toolchain_paths.write_file(tsx_path, new_src.encode("utf-8"))
+    if result.returncode != 0:
+        print(f"❌ Could not write {tsx_path}: {result.stderr.decode()}")
+        return False
+    print(f"✅ Gave the side lists steady labels in {tsx_path}")
+    return True
+
+
 def patch_quartz_build_clean(build_ts_path: Path):
     """
     Patches quartz/build.ts so that directory cleaning handles virtiofs / Docker
@@ -11320,6 +11382,10 @@ def build_section_site(
     patch_explorer_tsx_expand_behavior(explorer_tsx)
     patch_explorer_inline_expand_on_navigate(explorer_inline)
     patch_explorer_scroll_in_sidebar_only(explorer_inline)
+
+    # #1085 F1, ALWAYS: each side list's label from a counter, so a page
+    # whose content did not change builds to the same bytes.
+    patch_overflow_list_ids(output_dir / "quartz" / "components" / "OverflowList.tsx")
 
     install_patched_backlinks(output_dir)
     install_quartz_additions(output_dir)

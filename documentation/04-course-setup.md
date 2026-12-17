@@ -790,7 +790,7 @@ pages, kept out of the built site until deliberately flipped.
 
 ### 8. Patch the in-container Quartz scaffold
 
-Finally, the wizard applies two idempotent patches to the pristine Quartz
+Finally, the wizard applies an idempotent patch to the pristine Quartz
 checkout at `/opt/quartz` (the template that every build copies from):
 
 1. **Explorer omit anchor** — replaces `Component.Explorer()` in
@@ -802,9 +802,9 @@ checkout at `/opt/quartz` (the template that every build copies from):
    `CQ4T-HIDE-RULE: v2`), and a section built before that is brought up to
    date on its next build — see
    [06 → B1](06-quartz-customizations.md#b1-explorer-omit-anchor-in-quartzlayoutts).
-2. **OverflowList stable ID** — replaces `const id = randomIdNonSecure()`
-   with a constant in `OverflowList.tsx`, so rebuilt pages do not differ
-   just because a random DOM id changed (fewer files re-uploaded on deploy).
+The side lists' steady ids in `OverflowList.tsx` are no longer the wizard's
+(#1085 F1): the image bakes them and every build applies them to the
+section's copy.
 
 Both are described fully in
 [customizations §B](06-quartz-customizations.md#b-patches-applied-at-setup-time-to-the-scaffold).
