@@ -1,0 +1,79 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "        let front: UndoMenuFront = UndoMenuState.frontmost(orderedWindows: ordered, folderWindows: folderWindows)\n        guard let path = front.workingFolderPath else {\n",
+    "replace": "        let front: UndoMenuFront = folderWindows.first?.front ?? UndoMenuFront.noWindow\n        guard let path = front.workingFolderPath else {\n",
+    "classes": [
+      "UndoSettingsOnTheFrontFolderTests"
+    ],
+    "mustFail": "testTheStepGoesOnTheFrontFoldersList",
+    "what": "the step put on the first folder window found (the last-used folder), not the frontmost"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/AppSettings.swift",
+    "find": "        if let frontFolder = windows().frontFolderURL {\n",
+    "replace": "        if false, let frontFolder = windows().frontFolderURL {\n",
+    "classes": [
+      "UndoSettingsOnTheFrontFolderTests"
+    ],
+    "mustFail": "testTheStepGoesOnTheFrontFoldersList",
+    "what": "the step put on the no-folder list with a folder window open"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "        let front: UndoMenuFront = UndoMenuState.frontmost(orderedWindows: ordered, folderWindows: folderWindows)\n        guard let path = front.workingFolderPath else {\n",
+    "replace": "        var front: UndoMenuFront = UndoMenuFront.noWindow\n        for folderWindow in folderWindows where folderWindow.window === ordered.first {\n            front = folderWindow.front\n        }\n        guard let path = front.workingFolderPath else {\n",
+    "classes": [
+      "UndoSettingsOnTheFrontFolderTests"
+    ],
+    "mustFail": "testTheSettingsWindowInFrontPutsTheStepOnTheFolderBehindIt",
+    "what": "the window in front read (the Settings window, as isMainWindow would) instead of the topmost folder window"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "            step.ops, direction: direction, root: root, journal: journal, places: places,\n            keptOriginal: UndoRecovery.keptOriginal(of: step, root: root),\n",
+    "replace": "            step.ops, direction: direction, root: root, journal: journal, places: UndoMemoryPlaces(),\n            keptOriginal: UndoRecovery.keptOriginal(of: step, root: root),\n",
+    "classes": [
+      "UndoSettingsOnTheFrontFolderTests"
+    ],
+    "mustFail": "testTheSameSettingChangedLaterFromBGreysAsUndo",
+    "what": "the menu judges a Settings step without reading the preference's value"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "                isEnabled: isEnabled, title: UndoMenuTitles.word(direction), course: nil,\n                hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil, seq: step.seq,\n                courseAfterTheMove: nil, settingKey: settingKey(of: step)\n",
+    "replace": "                isEnabled: isEnabled, title: UndoMenuTitles.word(direction) + \" \" + (settingKey(of: step) ?? \"\"), course: nil,\n                hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil, seq: step.seq,\n                courseAfterTheMove: nil, settingKey: settingKey(of: step)\n",
+    "classes": [
+      "UndoSettingsOnTheFrontFolderTests"
+    ],
+    "mustFail": "testTheTitleIsPlainUndo",
+    "what": "the setting named in the item's title"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        if let key = judged.settingKey {\n",
+    "replace": "        if false, let key = judged.settingKey {\n",
+    "classes": [
+      "UndoSettingsOnTheFrontFolderTests"
+    ],
+    "mustFail": "testTheTrailLineOfAnUndoneSettingNamesItsKey",
+    "what": "the trail line names only the plain title"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "            UndoFoldCache.forgetAListGone(journal.folderURL)\n",
+    "replace": "",
+    "classes": [
+      "UndoSettingsOnTheFrontFolderTests"
+    ],
+    "mustFail": "testATemporaryListTakenAwayLeavesNothingKept",
+    "what": "the temporary list's cache entry kept for the life of the process"
+  }
+]
