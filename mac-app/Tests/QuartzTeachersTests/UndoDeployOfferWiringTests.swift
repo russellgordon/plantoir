@@ -292,6 +292,7 @@ final class UndoDeployOfferWiringTests: XCTestCase {
 
     /// Holds the window the menu would read as the front one, so a test
     /// can bring another forward during the move.
+    @MainActor
     final class FrontWindow {
         var model: WorkspaceModel? = nil
         var shownIn: [WorkspaceModel?] = []
