@@ -109,6 +109,7 @@ public sealed class EditMenuWindowTests : IDisposable
         Assert.Equal(2, kept.Count);
         Assert.Same(edited, kept[0]);
         Assert.Equal("Typed, not saved", kept[0].Configuration.CourseName);
+        Assert.True(kept[0].Configuration.HasUnsavedChanges);
         Assert.Same(rereadTwo, kept[1]);
     }
 
@@ -117,8 +118,7 @@ public sealed class EditMenuWindowTests : IDisposable
     public void TheWindowShowsTheResultKeepingUnsavedEdits()
     {
         string edit = AppFile("MainWindow.EditMenu.cs");
-        Assert.Contains("Workspace.ReloadKeepingUnsavedEdits(Workspace.Courses);", edit);
-        Assert.Contains("new SidebarSelection.CourseItem(", edit);
+        Assert.Contains("UndoResultShown.ShowTheResult(", edit);
         string model = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "ViewModels", "WorkspaceViewModel.cs"));
         Assert.Contains("CourseRereading.KeepingUnsavedEdits(", model);
     }
