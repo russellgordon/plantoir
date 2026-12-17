@@ -1,0 +1,44 @@
+[
+  {
+    "name": "1 (E3 row 9, test made able to fail) 9 a refused choice skips its put-back while another control's change is in hand (LOW 6)",
+    "file": "windows-app/Plantoir.Core/Models/SettingsControlPutBack.cs",
+    "old": "            while (_settings.AChangeIsInHand) await Task.WhenAny(_settings.WhenTheChangesInHandEnd());\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.SettingsChangeOffTheWindowTests.ARefusedChoicePutsItsBoxBackAfterAnotherControlsChange"
+  },
+  {
+    "name": "2 (E3b row 2, test made able to fail) 2 the overtaken line carries no course",
+    "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+    "old": "            return EditUndoWording.RefusedTrailLine(drawnFrom, EditUndoWording.ReasonNotTheNamedStep, false);",
+    "new": "            return new UndoTrailLine(ActivityTrail.Event.UndoOrRedoRefused, null, null, EditUndoWording.RefusedLine(shown.Title, EditUndoWording.ReasonNotTheNamedStep, false));",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditUndoSaysWhyTests.AnOvertakenStepInAnotherCourseIsNamedWithoutTheBracket"
+  },
+  {
+    "name": "3 the menus take the keyboard and the box it left is not remembered",
+    "file": "windows-app/Plantoir.Core/Undo/EditMenuTakenBox.cs",
+    "old": "            if (!fromTheMenus) _taken = leftBox;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditMenuTakenBoxTests.TheKeyboardRouteActsOnTheBoxItLeft"
+  },
+  {
+    "name": "4 the box is kept when the keyboard leaves the menus",
+    "file": "windows-app/Plantoir.Core/Undo/EditMenuTakenBox.cs",
+    "old": "        _taken = null;\n    }\n",
+    "new": "    }\n",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditMenuTakenBoxTests.TheKeyboardLeavingTheMenusForgetsTheBox"
+  },
+  {
+    "name": "5 a box no longer here is acted on",
+    "file": "windows-app/Plantoir.Core/Undo/EditMenuTakenBox.cs",
+    "old": "if (box is null || !stillHere(box)) return null;",
+    "new": "if (box is null) return null;",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditMenuTakenBoxTests.ABoxNoLongerHereIsNotActedOn"
+  },
+  {
+    "name": "6 the window acts on a box without asking that it is loaded and in this window",
+    "file": "windows-app/Plantoir/MainWindow.EditMenu.cs",
+    "old": "box => box.IsLoaded && box.XamlRoot == Content?.XamlRoot",
+    "new": "box => true",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditMenuTakenBoxTests.TheBoxIsStillLoadedAndInThisWindowBeforeAnItemActs"
+  }
+]

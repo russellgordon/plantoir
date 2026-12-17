@@ -289,19 +289,31 @@ public sealed class SettingsChangeOffTheWindowTests : IDisposable
     [Fact]
     public void ARefusedChoicePutsItsBoxBackAfterAnotherControlsChange()
     {
-        Task<bool> Unchanged(bool asked) => _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, true);
-        var (box, _, begun) = DeployBox(Unchanged);
+        // E3c: the refusal must arrive while the other control's change is in
+        // hand. The box's change is refused when the test says so (on the
+        // window's thread), after the other change has begun and while the
+        // list is held, so it cannot end first. Begun the old way, the refused
+        // choice ended at once, with nothing in hand, and the test could not fail.
+        var refusal = new TaskCompletionSource<bool>();
+        var (box, _, begun) = DeployBox(asked => refusal.Task);
+        bool share = _settings.AsksBeforeStoppingAShare;
         Task<bool> other;
         using (HoldTheList())
         {
             Finished(_window.Start(() => { box.Set(false); return Task.FromResult(true); }), "the click");
-            other = _window.Start(() => _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Share, false));
+            other = _window.Start(() => _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Share, !share));
+            Finished(_window.Start(() =>
+            {
+                Assert.True(_settings.AChangeIsInHand);
+                refusal.SetResult(false);
+                return Task.FromResult(true);
+            }), "the refusal");
         }
-        AllEnded(begun);
         Assert.True(Finished(other, "the other control's change"));
         AllEnded(begun);
 
         Assert.True(AppSettings.Load(StoreFile).AsksBeforeStoppingADeploy);
+        Assert.Equal(!share, AppSettings.Load(StoreFile).AsksBeforeStoppingAShare);
         Assert.True(Finished(_window.Start(() => Task.FromResult(box.Shown)), "the look"));
     }
 
