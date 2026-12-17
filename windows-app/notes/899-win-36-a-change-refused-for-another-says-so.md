@@ -17,6 +17,11 @@ Started 21:03, hard stop 22:53 (110 minutes). Base fb101e696 (Win-35's head). Br
 - **Not said yet (no Undo step on Windows for these actions today):** Remove Course, Remove Section, Deploy Later set and cancelled. The ledger's hold on `refusedForAnotherChange` stays and names them.
 - Left out (not among the sentences): Install Example Course's landing says the old clause if refused; the assistant's timetable tool says "not saved" as before.
 
+## The three suite failures at 7e96592a1 (director's request)
+
+- `DialogTitleScanTests.EveryDialogIsCounted`: Win-38's OneDrive question is a new dialog (no title, its message the content): census 16 to 17.
+- `MenuSectionRestoreClickTests.TheCourseIsBusyWhileTheSectionRestoreZipsAndTheResultWaitsForTheSlot` and `WholeCourseRestoreInTheBackgroundTests.TheDoorReturnsAtRestoreWaitsThenMarksTheCopyAndUnmarksItHoweverItEnds`: Win-38's folder guards renamed `folder` to `askedIn` in both doors; the order (RestoreWaits, then the mark inside the try, released in the finally) still holds, so only the scans' names changed. Commit 5cd696477.
+
 ## Mac
 
 The Mac says the four new keys in a later piece. `mac-app/Tests/QuartzTeachersTests/RefusedForAnotherChangeTests.swift` → `testTheContractsKeysAreTheSwiftSentences` compares every key of `refusedForAnotherChange` and **will fail** until the Mac says `renameFolder`, `saveCourseSettings`, `redateClasses` and `makeRoomForClasses`.
