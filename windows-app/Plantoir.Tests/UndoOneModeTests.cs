@@ -154,6 +154,73 @@ public sealed class UndoOneModeTests : IDisposable
     }
 
     /// <summary>
+    /// The review of W0, MEDIUM 1 (MUST FAIL row of 949-w5: the ops entry's
+    /// catch lets the step through): a step given as its ops, the entry every
+    /// editJSON, trash, store-held and Settings step takes (Save Course
+    /// Settings among them), is refused before anything changes when the list
+    /// cannot be written, in both shapes, as the files entry above.
+    /// </summary>
+    [Theory]
+    [InlineData("lines", "folderUnmakeable")]
+    [InlineData("whole", "folderUnmakeable")]
+    [InlineData("lines", "listUnreadable")]
+    [InlineData("whole", "listUnreadable")]
+    public void AStepGivenAsItsOpsIsRefusedBeforeAnythingChangesWhenTheListCannotBeWritten(string shape, string failure)
+    {
+        byte[] after = shape == "lines" ? New : Rewritten;
+        Write(APage, Old);
+        UndoJournal journal = Journal();
+        if (failure == "folderUnmakeable")
+        {
+            Directory.CreateDirectory(_root);
+            File.WriteAllText(JournalFolder, "not a folder");
+        }
+        else
+        {
+            Door(Journal()).Perform(Draft((AnotherPage, null, Old)));
+            journal = Journal(open: path => path.EndsWith(".jsonl", StringComparison.Ordinal)
+                ? throw new IOException("The device is not ready.")
+                : File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        }
+        var draft = new UndoOpsDraft
+        {
+            ActionKey = "publishPages", MadeBy = "menu", WorkingFolder = Folder, Course = "TST1O", Section = 1, Holds = "section",
+            Ops = UndoLineOps.ForAFile(APage, Old, after), Blobs = [Old, after],
+        };
+        NothingChanged(Door(journal).Perform(draft), Old);
+    }
+
+    /// <summary>
+    /// The review of W0, MEDIUM 2: the closing cannot read the list after the
+    /// pages are in. The change stands, the action reports it applied, and the
+    /// step is given up by this process for recovery to settle by content.
+    /// </summary>
+    [Fact]
+    public void AClosingThatCannotReadTheListLeavesTheChangeAsItIs()
+    {
+        Write(APage, Old);
+        bool failing = false;
+        UndoJournal journal = Journal(open: path =>
+        {
+            if (failing) throw new IOException("The device is not ready.");
+            return File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        });
+        UndoDoor door = Door(journal, new UndoSeams
+        {
+            StopsHere = (point, _) =>
+            {
+                if (point == "beforeApplied") failing = true;
+                return false;
+            },
+        });
+        UndoOutcome outcome = door.Perform(Draft((APage, Old, New)));
+        Assert.Equal(UndoOutcomeKind.Applied, outcome.Kind);
+        Assert.Equal(New, File.ReadAllBytes(Full(APage)));
+        Assert.True(_memory.IsAbandoned(UndoRecovery.AbandonedKeyOf(journal, 1, UndoStepState.Begun, Environment.ProcessId)),
+                    "the step was not given up for recovery");
+    }
+
+    /// <summary>
     /// MUST FAIL row 4 (a shadow case put back): no code of Undo names the
     /// record-only mode, its switch or its waits.
     /// </summary>
