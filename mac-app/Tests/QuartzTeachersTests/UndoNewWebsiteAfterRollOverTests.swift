@@ -227,6 +227,26 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         XCTAssertEqual(text(UndoNewWebsiteAfterRollOverTests.markerPath, made), UndoNewWebsiteAfterRollOverTests.thisYear)
     }
 
+    /// "Offered, not deleted" says why on the support log (#899 u7-11b-3,
+    /// the sweep of tree 35, LOW 3): the kind of error, never a token, a
+    /// site id or the host's address. MUST FAIL with the line saying no why.
+    func testNotDeletedSaysWhy() {
+        XCTAssertEqual(
+            UndoNewWebsiteAfterRollOver.trailLine(.notDeleted, why: "no token"),
+            "Undo Roll Over to a New Year: the new website offered, not deleted (no token)"
+        )
+        XCTAssertEqual(
+            UndoNewWebsiteAfterRollOver.trailLine(.kept, why: nil),
+            "Undo Roll Over to a New Year: the new website offered, kept"
+        )
+        XCTAssertEqual(UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: false, hasAddress: true, status: nil), "no token")
+        XCTAssertEqual(UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: false, status: nil), "no account")
+        XCTAssertEqual(UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: nil), "did not answer")
+        XCTAssertEqual(UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: 403), "the host answered 403")
+        XCTAssertNil(UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: 404))
+        XCTAssertNil(UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: true, status: 200))
+    }
+
     /// A record naming last year's website (the deploy went on with it) is
     /// never offered. MUST FAIL if it is.
     func testARecordNamingLastYearsWebsiteOffersNothing() async throws {
