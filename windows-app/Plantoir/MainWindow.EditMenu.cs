@@ -48,6 +48,15 @@ public sealed partial class MainWindow
     /// <summary>The text box that had focus as a menu began to open (null: none); focus is in the menu by the time an item is clicked.</summary>
     private EditUndoTextBox? _editBoxAtOpening;
 
+    private MenuFlyoutItem _editCutItem = null!;
+
+    private MenuFlyoutItem _editCopyItem = null!;
+
+    private MenuFlyoutItem _editPasteItem = null!;
+
+    /// <summary>The text box that had the keyboard as a menu began to open (null: none): Cut, Copy and Paste act on it, with its selection as it was.</summary>
+    private Control? _clipboardBoxAtOpening;
+
     // ---- Functions -------------------------------------------------------------------
 
     private void BuildEditMenu()
@@ -57,6 +66,21 @@ public sealed partial class MainWindow
         _editRedoItem = Add(edit, "Redo", "editRedo", null, Key(VirtualKey.Y, VirtualKeyModifiers.Control, "Ctrl+Y"), () => ChooseEditItem(backward: false));
         _editUndoItem.IsEnabled = false;
         _editRedoItem.IsEnabled = false;
+
+        // #949 E3b (Round 34 number 4): Cut, Copy and Paste for the text box
+        // that has the keyboard. Their keys are shown, never registered: the
+        // text box's own Ctrl+X, Ctrl+C and Ctrl+V go on doing the work, so a
+        // key is never handled twice. Greyed until a menu opens over a box.
+        edit.Add(new MenuFlyoutSeparator());
+        _editCutItem = Add(edit, "Cut", "editCut", null, null, () => UseTheClipboard(EditClipboardAction.Cut));
+        _editCopyItem = Add(edit, "Copy", "editCopy", null, null, () => UseTheClipboard(EditClipboardAction.Copy));
+        _editPasteItem = Add(edit, "Paste", "editPaste", null, null, () => UseTheClipboard(EditClipboardAction.Paste));
+        ShowTheKey(_editCutItem, "Ctrl+X");
+        ShowTheKey(_editCopyItem, "Ctrl+C");
+        ShowTheKey(_editPasteItem, "Ctrl+V");
+        _editCutItem.IsEnabled = false;
+        _editCopyItem.IsEnabled = false;
+        _editPasteItem.IsEnabled = false;
 
         // E1b review, HIGH 1: this window's own folder, never the app's
         // frontmost (at this window's activation that may still be the window
@@ -114,8 +138,86 @@ public sealed partial class MainWindow
     private void EditMenuIsOpening()
     {
         if (IsClosed || _editUndoItem is null) return;
-        if (!FocusIsInTheMenus()) _editBoxAtOpening = TheFocusedTextBox();
+        if (!FocusIsInTheMenus())
+        {
+            _editBoxAtOpening = TheFocusedTextBox();
+            _clipboardBoxAtOpening = TheFocusedClipboardBox();
+        }
         ApplyTheEditMenu(_editBoxAtOpening);
+        ApplyTheClipboardItems();
+    }
+
+    /// <summary>The key an item's own text box answers to, shown beside it as the other items' keys are.</summary>
+    private static void ShowTheKey(MenuFlyoutItem item, string key) => item.KeyboardAcceleratorTextOverride = key;
+
+    /// <summary>The text box with the keyboard, if it is one Cut, Copy and Paste can act on.</summary>
+    private Control? TheFocusedClipboardBox()
+    {
+        if (Content?.XamlRoot is not { } root) return null;
+        return FocusManager.GetFocusedElement(root) switch
+        {
+            TextBox box => box,
+            RichEditBox rich => rich,
+            _ => null,
+        };
+    }
+
+    /// <summary>What Cut, Copy and Paste need to know about a box; null for none.</summary>
+    private static EditClipboardBox? FactsAbout(Control? box)
+    {
+        if (box is TextBox text)
+        {
+            return new EditClipboardBox(text.SelectionLength, text.IsReadOnly, text.CanPasteClipboardContent);
+        }
+        if (box is RichEditBox rich)
+        {
+            int length = Math.Abs(rich.TextDocument.Selection.Length);
+            return new EditClipboardBox(length, rich.IsReadOnly, rich.TextDocument.CanPaste());
+        }
+        return null;
+    }
+
+    /// <summary>Cut, Copy and Paste greyed or not for the box remembered as the menu opened.</summary>
+    private void ApplyTheClipboardItems()
+    {
+        if (IsClosed || _editCutItem is null) return;
+        (bool cut, bool copy, bool paste) = EditClipboardItems.Enabled(FactsAbout(_clipboardBoxAtOpening));
+        _editCutItem.IsEnabled = cut;
+        _editCopyItem.IsEnabled = copy;
+        _editPasteItem.IsEnabled = paste;
+    }
+
+    private enum EditClipboardAction { Cut, Copy, Paste }
+
+    /// <summary>
+    /// An item chosen: the box remembered as the menu opened does it with its
+    /// own selection, asked again first (the clipboard may have changed), and
+    /// the keyboard goes back to it.
+    /// </summary>
+    private void UseTheClipboard(EditClipboardAction action)
+    {
+        Control? box = _clipboardBoxAtOpening;
+        (bool cut, bool copy, bool paste) = EditClipboardItems.Enabled(FactsAbout(box));
+        bool can = action switch
+        {
+            EditClipboardAction.Cut => cut,
+            EditClipboardAction.Copy => copy,
+            _ => paste,
+        };
+        if (!can || box is null) return;
+        if (box is TextBox text)
+        {
+            if (action == EditClipboardAction.Cut) text.CutSelectionToClipboard();
+            else if (action == EditClipboardAction.Copy) text.CopySelectionToClipboard();
+            else text.PasteFromClipboard();
+        }
+        else if (box is RichEditBox rich)
+        {
+            if (action == EditClipboardAction.Cut) rich.TextDocument.Selection.Cut();
+            else if (action == EditClipboardAction.Copy) rich.TextDocument.Selection.Copy();
+            else rich.TextDocument.Selection.Paste(0);
+        }
+        box.Focus(FocusState.Programmatic);
     }
 
     /// <summary>
