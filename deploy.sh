@@ -1816,6 +1816,10 @@ TO_FOLDER=""
 # passes it (a hidden place it owns); never a default, so a deploy typed in
 # Terminal keeps nothing and leaves nothing behind.
 KEEP_REPLACED_IN=""
+# #1071 D4c, Plantoir's own use: a folder holding the one page an Undo of
+# a section's first deploy stands in for the class site. deploy.py uploads
+# it to the section's recorded website and nothing is built or recorded.
+ONE_PAGE=""
 TARGET="netlify"
 # Whether --target was typed. Without it, and without --to-folder, the
 # destination comes from the course's own settings (#668, below).
@@ -1871,6 +1875,11 @@ while [[ $# -gt 0 ]]; do
       KEEP_REPLACED_IN="$2"; shift ;;
     --keep-replaced-in=*)
       KEEP_REPLACED_IN="${1#*=}" ;;
+    --one-page)
+      if [[ $# -lt 2 ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
+      ONE_PAGE="$2"; shift ;;
+    --one-page=*)
+      ONE_PAGE="${1#*=}" ;;
     --diagnose) DIAGNOSE="--diagnose" ;;
     --non-interactive) NON_INTERACTIVE="true" ;;
     --team|--team-slug)
@@ -1892,6 +1901,15 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+
+if [[ -n "$ONE_PAGE" && ( -n "$TO_FOLDER" || "$TARGET_WAS_GIVEN" != "true" ) ]]; then
+  echo "❌ --one-page goes to a website: give it with --target netlify or --target cloudflare. Nothing was uploaded."
+  exit 1
+fi
+if [[ -n "$ONE_PAGE" && ! -f "${ONE_PAGE}/index.html" ]]; then
+  echo "❌ No page to upload at ${ONE_PAGE}. Nothing was uploaded."
+  exit 1
+fi
 
 if [[ "$TARGET" != "netlify" && "$TARGET" != "cloudflare" ]]; then
   echo "❌ Unknown deploy target '${TARGET}'. Use netlify or cloudflare."
@@ -2732,7 +2750,7 @@ why_this_deploy_builds_first() {
 }
 # END why_this_deploy_builds_first
 _REBUILD_FOR=""
-if [[ "$RESET_TOKEN" != "true" && "$PLANS_MODE" != "true" ]]; then
+if [[ "$RESET_TOKEN" != "true" && "$PLANS_MODE" != "true" && -z "$ONE_PAGE" ]]; then
   _ASKED_COURSE="$(pwd)/courses/${COURSE_CODE}"
   _ASKED_SECTION="${_ASKED_COURSE}/.merged_output/section${SECTION_NUM}"
   _REBUILD_FOR="$(why_this_deploy_builds_first "${_ASKED_COURSE}" "${_ASKED_SECTION}" "$IMAGE")" || _REBUILD_FOR=""
@@ -2761,7 +2779,7 @@ if [[ ! -d "${COURSE_DIR_HOST}" ]]; then
   refuse_a_course_folder_not_found
 fi
 
-if [[ "$PLANS_MODE" != "true" && ! -d "${SECTION_DIR_HOST}" ]]; then
+if [[ "$PLANS_MODE" != "true" && -z "$ONE_PAGE" && ! -d "${SECTION_DIR_HOST}" ]]; then
   echo "❌ Section directory not found on host:"
   echo " ${SECTION_DIR_HOST}"
   echo
@@ -2780,7 +2798,7 @@ fi
 
 _BUILT_FOUND="false"
 # A share has no built site to wait for (#709).
-if [[ "$PLANS_MODE" == "true" ]]; then _BUILT_FOUND="true"; fi
+if [[ "$PLANS_MODE" == "true" || -n "$ONE_PAGE" ]]; then _BUILT_FOUND="true"; fi
 for ((_i=0; _i<10; _i++)); do
   [[ "$_BUILT_FOUND" != "true" ]] || break
   if [[ -d "${PUBLIC_DIR_HOST}" && -n "$(ls -A "${PUBLIC_DIR_HOST}" 2>/dev/null || true)" ]]; then
@@ -6083,6 +6101,7 @@ docker exec $_EXEC_TTY \
   -e TEAM_SLUG="${TEAM_SLUG}" \
   -e TARGET="${TARGET}" \
   -e CF_ACCOUNT="${CF_ACCOUNT}" \
+  -e ONE_PAGE="${ONE_PAGE}" \
   -e PLANTOIR_PAGES_ALREADY_ASKED=1 \
   -e PAT_FILE="${DEPLOY_PAT_FILE}" \
   "$CONTAINER_NAME" \
@@ -6094,13 +6113,16 @@ docker exec $_EXEC_TTY \
     # never forwarded it would leave a green test suite and an unchanged hang.
     [ "$NON_INTERACTIVE" = "true" ] && opts="$opts --non-interactive";
     [ -n "$TEAM_SLUG" ] && opts="$opts --team $TEAM_SLUG";
+    # The one page (#1071 D4c) as one word whatever its folder is called
+    # (the builds folder is under "Application Support"), so never in opts.
+    if [ -n "$ONE_PAGE" ]; then set -- --one-page "$ONE_PAGE"; else set --; fi;
     # The course in double quotes: a code may carry one space ("AP CALC"),
     # and unquoted it reached deploy.py as two words (#378 review N1).
     if [ "$TARGET" = "cloudflare" ]; then
       CLOUDFLARE_API_TOKEN="$tok" CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT" \
-        python3 /opt/scripts/deploy.py --host-os mac --target cloudflare --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts
+        python3 /opt/scripts/deploy.py --host-os mac --target cloudflare --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts "$@"
     else
       NETLIFY_AUTH_TOKEN="$tok" \
-        python3 /opt/scripts/deploy.py --host-os mac --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts
+        python3 /opt/scripts/deploy.py --host-os mac --course "'"$COURSE_CODE"'" --section '"$SECTION_NUM"' $opts "$@"
     fi
   '

@@ -40,6 +40,44 @@ nonisolated enum UndoFolderDeploy {
         case cannotTell
     }
 
+    /// Where an exchange can be stopped by a test, as a process killed
+    /// there would stop: no reversal, no tidying.
+    enum ExchangeStop: Equatable {
+        /// Both copies are whole under their temporary names; nothing
+        /// renamed yet.
+        case afterTheCopies
+        /// The destination holds its new file; the held place not yet.
+        case afterTheFirstRename
+        /// The settle of a leftover is about to rename the held place's
+        /// copy in; a stop here stands for that rename refused.
+        case atTheSettleRename
+    }
+
+    /// What a cut-off exchange left for one file, and what settles it.
+    enum Leftover: Equatable {
+        /// No temporary copy beside either place.
+        case none
+        /// The places are a side already: each temporary copy is a spare.
+        case removeTheCopies
+        /// The destination holds its new file; the copy beside the held
+        /// place is renamed into it.
+        case renameTheCopyIntoTheHeldPlace
+        /// The destination holds its new file and the held place a second
+        /// copy of it, where the side wants nothing: that copy goes.
+        case removeTheHeldDuplicate
+        /// Not something an exchange leaves: judged as it stands.
+        case notAnExchange
+    }
+
+    // MARK: - Stored properties
+
+    /// Answers true to stop the exchange of this destination file at that
+    /// point. Set only by tests.
+    nonisolated(unsafe) static var stopsAt: ((ExchangeStop, URL) -> Bool)?
+
+    /// The start of a temporary copy's name, beside the place it goes to.
+    static let copyPrefix: String = ".plantoir-exchange-"
+
     // MARK: - Functions
 
     /// Every file path the op names, kept and written together, sorted.
@@ -134,8 +172,13 @@ nonisolated enum UndoFolderDeploy {
         var everyOneThere: Bool = true
         var anyToMove: Bool = false
         for path in filePaths(of: op) {
-            let atDestination: Holding = holding(at: URL(fileURLWithPath: destination).appendingPathComponent(path))
-            let atKept: Holding = holding(at: kept.appendingPathComponent(path))
+            let destinationURL: URL = URL(fileURLWithPath: destination).appendingPathComponent(path)
+            let keptURL: URL = kept.appendingPathComponent(path)
+            // Judged as a cut-off exchange's leftovers will be once settled
+            // (review of D4b, MEDIUM 1); nothing is written by a reading.
+            let settled = settledHoldings(of: op, path: path, destination: destinationURL, kept: keptURL)
+            let atDestination: Holding = settled.destination
+            let atKept: Holding = settled.kept
             let leaving = side(of: op, path: path, afterTheDeploy: leavingAfter)
             let wanted = side(of: op, path: path, afterTheDeploy: !leavingAfter)
             if atDestination == wanted.destination && atKept == wanted.kept {
@@ -154,16 +197,129 @@ nonisolated enum UndoFolderDeploy {
         return .canMove
     }
 
+    /// The temporary copy's place beside `url`, on `url`'s own disk.
+    static func copyPlace(beside url: URL) -> URL {
+        return url.deletingLastPathComponent().appendingPathComponent(copyPrefix + url.lastPathComponent)
+    }
+
+    /// What a cut-off exchange left for `path`, read without writing. An
+    /// exchange (below) copies each file beside the place it goes to, then
+    /// renames the destination's copy in, then the held place's; so the
+    /// only states it leaves are a side with spare copies, or the
+    /// destination done with the held place's copy (or a duplicate) still
+    /// to go in.
+    static func leftover(of op: UndoOp, path: String, destination: URL, kept: URL) -> Leftover {
+        let destinationCopy: URL = copyPlace(beside: destination)
+        let keptCopy: URL = copyPlace(beside: kept)
+        let manager: FileManager = FileManager.default
+        let anyCopy: Bool = manager.fileExists(atPath: destinationCopy.path) || manager.fileExists(atPath: keptCopy.path)
+        let atDestination: Holding = holding(at: destination)
+        let atKept: Holding = holding(at: kept)
+        let after = side(of: op, path: path, afterTheDeploy: true)
+        let before = side(of: op, path: path, afterTheDeploy: false)
+        let isASide: Bool = (atDestination == after.destination && atKept == after.kept)
+            || (atDestination == before.destination && atKept == before.kept)
+        if isASide {
+            return anyCopy ? .removeTheCopies : .none
+        }
+        let keptCopyHolds: Holding = holding(at: keptCopy)
+        if case .file = keptCopyHolds {
+            if (atDestination == after.destination && keptCopyHolds == after.kept)
+                || (atDestination == before.destination && keptCopyHolds == before.kept) {
+                return .renameTheCopyIntoTheHeldPlace
+            }
+        }
+        if atKept == atDestination, atDestination != .nothing,
+           (atDestination == after.destination && after.kept == .nothing)
+            || (atDestination == before.destination && before.kept == .nothing) {
+            return .removeTheHeldDuplicate
+        }
+        return .notAnExchange
+    }
+
+    /// What the two places will hold once `leftover` is settled.
+    static func settledHoldings(of op: UndoOp, path: String, destination: URL, kept: URL) -> (destination: Holding, kept: Holding) {
+        let atDestination: Holding = holding(at: destination)
+        switch leftover(of: op, path: path, destination: destination, kept: kept) {
+        case .renameTheCopyIntoTheHeldPlace:
+            return (destination: atDestination, kept: holding(at: copyPlace(beside: kept)))
+        case .removeTheHeldDuplicate:
+            return (destination: atDestination, kept: .nothing)
+        case .none, .removeTheCopies, .notAnExchange:
+            return (destination: atDestination, kept: holding(at: kept))
+        }
+    }
+
+    /// What settling one file's leftover came to.
+    enum SettleAnswer: Equatable {
+        /// Nothing was left to settle.
+        case nothing
+        /// The leftover was settled.
+        case repaired
+        /// The held place's copy could not be renamed in: it may be the
+        /// only copy of the teacher's replaced file, so nothing may go on
+        /// (review of D4b's fix, FL1).
+        case couldNotRepair
+    }
+
+    /// Settles what a cut-off exchange left for `path` (in the list's lock,
+    /// before a move).
+    @discardableResult
+    static func settleTheLeftover(of op: UndoOp, path: String, destination: URL, kept: URL) -> SettleAnswer {
+        let manager: FileManager = FileManager.default
+        let destinationCopy: URL = copyPlace(beside: destination)
+        let keptCopy: URL = copyPlace(beside: kept)
+        switch leftover(of: op, path: path, destination: destination, kept: kept) {
+        case .none, .notAnExchange:
+            return .nothing
+        case .removeTheCopies:
+            try? manager.removeItem(at: destinationCopy)
+            try? manager.removeItem(at: keptCopy)
+        case .renameTheCopyIntoTheHeldPlace:
+            if stopsAt?(.atTheSettleRename, destination) == true || !renameInPlace(keptCopy, onto: kept) {
+                return .couldNotRepair
+            }
+            try? manager.removeItem(at: destinationCopy)
+        case .removeTheHeldDuplicate:
+            try? manager.removeItem(at: kept)
+            try? manager.removeItem(at: destinationCopy)
+            try? manager.removeItem(at: keptCopy)
+        }
+        return .repaired
+    }
+
     /// Moves every file of the op this way, then (going back) removes the
-    /// folders the deploy added when empty. A file already on the side
-    /// wanted is left. On a failure every file moved is moved back and the
-    /// path that failed is returned; nil when every file went in.
+    /// folders the deploy added when empty. A cut-off exchange's leftovers
+    /// are settled first, with one trail line naming the leg. A file
+    /// already on the side wanted is left. On a failure every file moved is
+    /// moved back and the path that failed is returned; nil when every file
+    /// went in.
     static func move(_ op: UndoOp, direction: UndoDirection, root: URL) -> String? {
         guard let destination = op.destination, let kept = keptPlace(of: op, root: root) else {
             return op.destination ?? ""
         }
         let destinationURL: URL = URL(fileURLWithPath: destination, isDirectory: true)
         let leavingAfter: Bool = direction == .backward
+        var repaired: Int = 0
+        for path in filePaths(of: op) {
+            let answer: SettleAnswer = settleTheLeftover(
+                of: op, path: path, destination: destinationURL.appendingPathComponent(path),
+                kept: kept.appendingPathComponent(path)
+            )
+            if answer == .repaired {
+                repaired += 1
+            }
+            if answer == .couldNotRepair {
+                if repaired > 0 {
+                    noteTheLeftoversRepaired(repaired)
+                }
+                noteALeftoverNotRepaired()
+                return path
+            }
+        }
+        if repaired > 0 {
+            noteTheLeftoversRepaired(repaired)
+        }
         var moved: [String] = []
         for path in filePaths(of: op) {
             let atDestination: URL = destinationURL.appendingPathComponent(path)
@@ -184,64 +340,170 @@ nonisolated enum UndoFolderDeploy {
         }
         if direction == .backward {
             removeEmptyAddedFolders(of: op, in: destinationURL)
+        } else {
+            removeEmptyFoldersOfRemovedFiles(of: op, in: destinationURL)
         }
         return nil
     }
 
-    /// Exchanges what `first` and `second` hold (either may hold nothing):
-    /// a file moved aside beside `second` first, so neither is overwritten.
-    /// Moves across disks copy then remove (`FileManager.moveItem`).
+    /// Exchanges what `first` (in the destination) and `second` (in the
+    /// held place) hold; either may hold nothing. All or nothing at a kill
+    /// on any disk (review of D4b, MEDIUM 1): each file is first COPIED to
+    /// a temporary name beside the place it goes to, on that place's own
+    /// disk; only when both copies are whole is each renamed into place
+    /// (one atomic rename, which replaces what was there), the destination
+    /// first. Nothing is removed before its whole copy stands in its new
+    /// place, so a kill leaves a side with spare copies, or the destination
+    /// done and the held place's copy still to go in: `leftover` settles
+    /// both.
     static func exchange(_ first: URL, _ second: URL) -> Bool {
         let manager: FileManager = FileManager.default
         let firstHolds: Bool = manager.fileExists(atPath: first.path)
         let secondHolds: Bool = manager.fileExists(atPath: second.path)
-        let aside: URL = second.deletingLastPathComponent()
-            .appendingPathComponent(".plantoir-exchange-" + second.lastPathComponent)
+        let firstCopy: URL = copyPlace(beside: first)
+        let secondCopy: URL = copyPlace(beside: second)
         do {
+            try? manager.removeItem(at: firstCopy)
+            try? manager.removeItem(at: secondCopy)
             if firstHolds {
                 try manager.createDirectory(at: second.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try manager.moveItem(at: first, to: aside)
+                try manager.copyItem(at: first, to: secondCopy)
             }
             if secondHolds {
                 try manager.createDirectory(at: first.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try manager.moveItem(at: second, to: first)
-            }
-            if firstHolds {
-                try manager.moveItem(at: aside, to: second)
+                try manager.copyItem(at: second, to: firstCopy)
             }
         } catch {
-            if manager.fileExists(atPath: aside.path) && !manager.fileExists(atPath: first.path) {
-                try? manager.moveItem(at: aside, to: first)
+            try? manager.removeItem(at: firstCopy)
+            try? manager.removeItem(at: secondCopy)
+            return false
+        }
+        if stopsAt?(.afterTheCopies, first) == true {
+            return false
+        }
+        if secondHolds {
+            if !renameInPlace(firstCopy, onto: first) {
+                try? manager.removeItem(at: firstCopy)
+                try? manager.removeItem(at: secondCopy)
+                return false
             }
+        } else {
+            do {
+                try manager.removeItem(at: first)
+            } catch {
+                try? manager.removeItem(at: secondCopy)
+                return false
+            }
+        }
+        if stopsAt?(.afterTheFirstRename, first) == true {
+            return false
+        }
+        // The destination is done; from here a failure leaves a leftover
+        // `leftover` settles, never a lost file.
+        if firstHolds {
+            return renameInPlace(secondCopy, onto: second)
+        }
+        do {
+            try manager.removeItem(at: second)
+        } catch {
             return false
         }
         return true
     }
 
+    /// One atomic rename of `copy` onto `place`, replacing what is there;
+    /// both are in the same folder, so on the same disk.
+    static func renameInPlace(_ copy: URL, onto place: URL) -> Bool {
+        let result: Int32 = copy.withUnsafeFileSystemRepresentation { (from: UnsafePointer<CChar>?) -> Int32 in
+            return place.withUnsafeFileSystemRepresentation { (to: UnsafePointer<CChar>?) -> Int32 in
+                guard let from, let to else {
+                    return -1
+                }
+                return rename(from, to)
+            }
+        }
+        return result == 0
+    }
+
+    /// One trail line when a cut-off exchange's leftovers were settled
+    /// (Round 30): the leg, never a path.
+    static func noteTheLeftoversRepaired(_ files: Int) {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange,
+            step: "finishing a folder deploy's move that was cut off (\(files) file\(files == 1 ? "" : "s"))",
+            about: UndoDeployOffer.deployActionKey, errorKind: nil,
+            next: "The folder was set right; nothing was lost."
+        )
+        ActivityTrail.note(.actionMetAnError, line)
+    }
+
+    /// One trail line when a cut-off exchange's leftover could not be
+    /// settled, so the move stopped (review of D4b's fix, FL1; Round 30).
+    /// Names the leg, never the path.
+    static func noteALeftoverNotRepaired() {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange,
+            step: "could not finish a folder deploy's move that was cut off",
+            about: UndoDeployOffer.deployActionKey, errorKind: nil,
+            next: "Nothing was moved; the files kept aside are still there."
+        )
+        ActivityTrail.note(.actionMetAnError, line)
+    }
+
+    /// Removes `folder` when it is empty but for a lone `.DS_Store` (a
+    /// folder the teacher opened in Finder; review of D4b, LOW 1). `rmdir`
+    /// never removes one holding anything else.
+    static func removeIfEmpty(_ folder: URL) {
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
+            return
+        }
+        let entries: [String] = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        if entries == [".DS_Store"] {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(".DS_Store"))
+        }
+        _ = folder.withUnsafeFileSystemRepresentation { (name: UnsafePointer<CChar>?) -> Int32 in
+            guard let name else {
+                return -1
+            }
+            return rmdir(name)
+        }
+    }
+
     /// Each folder the deploy added (the op's `added` entries that are
-    /// folders, deepest first as recorded), removed when it is empty;
-    /// `rmdir` never removes one holding anything.
+    /// folders), removed when it is empty, deepest first.
     static func removeEmptyAddedFolders(of op: UndoOp, in destination: URL) {
         let added: [String] = op.added ?? []
         var folders: [String] = []
         for path in added where op.written?[path] == nil {
             folders.append(path)
         }
-        // Deepest first, whatever order they were recorded in.
-        folders.sort { (first: String, second: String) -> Bool in
+        removeDeepestFirst(folders, in: destination)
+    }
+
+    /// Redo (review of D4b, LOW 2): the folders that held only files the
+    /// deploy removed (rsync `--delete`) are removed again when empty,
+    /// deepest first, never the destination itself.
+    static func removeEmptyFoldersOfRemovedFiles(of op: UndoOp, in destination: URL) {
+        var folders: Set<String> = []
+        for (path, _) in op.keptFiles ?? [:] where op.written?[path] == nil {
+            var parent: String = (path as NSString).deletingLastPathComponent
+            while !parent.isEmpty && parent != "/" && parent != "." {
+                folders.insert(parent)
+                parent = (parent as NSString).deletingLastPathComponent
+            }
+        }
+        removeDeepestFirst(Array(folders), in: destination)
+    }
+
+    /// Removes each folder when empty, the deepest first.
+    static func removeDeepestFirst(_ folders: [String], in destination: URL) {
+        var ordered: [String] = folders
+        ordered.sort { (first: String, second: String) -> Bool in
             return first.count > second.count
         }
-        for path in folders {
-            let url: URL = destination.appendingPathComponent(path)
-            var isFolder: ObjCBool = false
-            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue {
-                _ = url.withUnsafeFileSystemRepresentation { (name: UnsafePointer<CChar>?) -> Int32 in
-                    guard let name else {
-                        return -1
-                    }
-                    return rmdir(name)
-                }
-            }
+        for path in ordered {
+            removeIfEmpty(destination.appendingPathComponent(path))
         }
     }
 }

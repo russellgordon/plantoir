@@ -46,9 +46,17 @@ struct EditUndoButton: View {
 
     var body: some View {
         let item: EditUndoItem = model.item(direction)
-        Button(item.title) {
+        Button {
             Task { @MainActor in
                 await model.choose(direction)
+            }
+        } label: {
+            // A second Text in a menu item's label is shown by macOS as its
+            // subtitle, under the title (#1071 D5: why a deploy's Undo is
+            // greyed; nil for every other item).
+            Text(item.title)
+            if let reason = item.reason {
+                Text(reason)
             }
         }
         .keyboardShortcut(EditUndoCommandsModel.shortcut(direction))
@@ -92,6 +100,9 @@ nonisolated struct EditUndoItem: Equatable, Sendable {
     let isEnabled: Bool
 
     let route: EditUndoRoute
+
+    /// The line shown under the greyed item saying why (#1071 D5), or nil.
+    var reason: String? = nil
 }
 
 /// What the key window holds, read on the main actor when the items are
@@ -566,7 +577,7 @@ final class EditUndoCommandsModel {
         if answer.isEnabled {
             return EditUndoItem(title: answer.title, isEnabled: true, route: .theList)
         }
-        return EditUndoItem(title: answer.title, isEnabled: false, route: .greyed)
+        return EditUndoItem(title: answer.title, isEnabled: false, route: .greyed, reason: answer.reason)
     }
 
     /// Runs the item chosen, judged again now: the field's own undo, or the

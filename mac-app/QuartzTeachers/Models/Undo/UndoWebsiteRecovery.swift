@@ -68,6 +68,46 @@ nonisolated enum UndoWebsiteRecovery {
         return steps
     }
 
+    /// The one-page versions the lines of each cut-off step name (#1071
+    /// D4d), by target: what stood in for a first deploy's website, named
+    /// before (Netlify) or at (Cloudflare Pages) its upload.
+    static func standInsOfCutOffSteps(_ journal: UndoJournal) -> [String: UndoJSON] {
+        var result: [String: UndoJSON] = [:]
+        guard let fold = try? journal.read() else {
+            return result
+        }
+        for step in cutOffWebsiteSteps(journal) {
+            guard let record = fold.records[step.seq] else {
+                continue
+            }
+            for (target, version) in record.stoodIn {
+                result[target] = version
+            }
+        }
+        return result
+    }
+
+    /// #1071 D4e: the one pages live on Cloudflare Pages for cut-off Undos
+    /// of a first deploy whose lines name none (Plantoir was stopped
+    /// mid-upload), known by their message, by target.
+    static func onePagesLiveByTheirMessage(_ journal: UndoJournal, host: UndoWebsiteHost) async -> [String: UndoJSON] {
+        var result: [String: UndoJSON] = [:]
+        let known: [String: UndoJSON] = standInsOfCutOffSteps(journal)
+        for step in cutOffWebsiteSteps(journal) {
+            for op in step.ops where op.knownKind == .external && op.valueBefore == .null {
+                guard let target = op.target, UndoDeployStep.isWebsiteTarget(target), known[target] == nil,
+                      let destination = UndoDeployStep.destination(ofTarget: target), destination != "netlify",
+                      let named = UndoWebsitePlace.parts(of: op.valueAfter, destination: destination) else {
+                    continue
+                }
+                if let version = await host.onePageLive(destination: destination, site: named.site) {
+                    result[target] = UndoWebsitePlace.version(version, site: named.site, destination: destination)
+                }
+            }
+        }
+        return result
+    }
+
     /// The key of `journal`'s background tries on `UndoRefusedSwaps`'
     /// schedule.
     static func scheduleKey(of journal: UndoJournal) -> String {
@@ -101,6 +141,9 @@ nonisolated enum UndoWebsiteRecovery {
         }
         let watching: UndoWebsiteAnswerWatcher = UndoWebsiteAnswerWatcher(base: host)
         let places: UndoMovePlaces = UndoMovePlaces(website: watching)
+        // A cut-off Undo of a first deploy is judged against the one page
+        // its lines name (#1071 D4d).
+        places.standIns.know(standInsOfCutOffSteps(journal))
         let leases: [UndoStepLease] = await UndoRecoveryLeases.leasesOfWhatItMayMove(
             journal, resolveRoot: resolveRoot, settlingStepsLeftHere: false
         )
@@ -112,6 +155,9 @@ nonisolated enum UndoWebsiteRecovery {
         for step in steps {
             await places.readAhead(step)
         }
+        // Plantoir stopped mid-upload: a Cloudflare one page no line names
+        // is known by its message (#1071 D4e).
+        places.standIns.know(await onePagesLiveByTheirMessage(journal, host: watching))
         let settled: Int = await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot, places: places)
         await MainActor.run {
             for lease in leases {
@@ -205,6 +251,26 @@ nonisolated final class UndoWebsiteAnswerWatcher: UndoWebsiteHost, @unchecked Se
             noteItDidNotAnswer()
         }
         return madeLive
+    }
+
+    func standIn(destination: String, site: String, page: UndoOnePage) -> String? {
+        let made: String? = base.standIn(destination: destination, site: site, page: page)
+        if made == nil {
+            noteItDidNotAnswer()
+        }
+        return made
+    }
+
+    func standInAhead(destination: String, site: String, page: UndoOnePage) async -> String? {
+        let made: String? = await base.standInAhead(destination: destination, site: site, page: page)
+        if made == nil {
+            noteItDidNotAnswer()
+        }
+        return made
+    }
+
+    func onePageLive(destination: String, site: String) async -> String? {
+        return await base.onePageLive(destination: destination, site: site)
     }
 
     private func noted(_ live: UndoWebsiteLive) -> UndoWebsiteLive {

@@ -169,6 +169,10 @@ final class UndoMenuState {
 
     @ObservationIgnored let resolveRoot: @Sendable (UndoWorkingFolder) -> URL?
 
+    /// The network, the tokens in Settings ▸ Deploying and the clock, read
+    /// off the main actor at each refresh (#1071 D5).
+    @ObservationIgnored let deployFacts: UndoDeployFacts
+
     @ObservationIgnored private var listening: Task<Void, Never>?
 
     /// Which watch of the holds is the newest: only its change asks for a
@@ -200,6 +204,7 @@ final class UndoMenuState {
         return [
             UndoMenuReading.listChanged,
             UndoMenuReading.frontFolderChanged,
+            UndoMenuReading.networkChanged,
             NSApplication.didBecomeActiveNotification,
             NSWindow.didBecomeMainNotification,
             NSWindow.willCloseNotification
@@ -212,12 +217,14 @@ final class UndoMenuState {
         listOfFolder: @escaping @Sendable (_ folderPath: String?) -> UndoJournal? = UndoMenuState.listOfFolder,
         frontWindow: @escaping @MainActor () -> UndoMenuFront = UndoMenuState.frontFolderAndCourse,
         holdsInThisCopy: @escaping @MainActor () -> UndoHoldsInThisCopy = { UndoHoldsInThisCopy.now() },
-        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
+        deployFacts: UndoDeployFacts = UndoDeployFacts.live
     ) {
         self.listOfFolder = listOfFolder
         self.frontWindow = frontWindow
         self.holdsInThisCopy = holdsInThisCopy
         self.resolveRoot = resolveRoot
+        self.deployFacts = deployFacts
     }
 
     /// A menu over ONE list, whichever folder is in front: for a test of one
@@ -226,7 +233,8 @@ final class UndoMenuState {
         journal: UndoJournal,
         frontWindow: @escaping @MainActor () -> UndoMenuFront,
         holdsInThisCopy: @escaping @MainActor () -> UndoHoldsInThisCopy = { UndoHoldsInThisCopy.now() },
-        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
+        deployFacts: UndoDeployFacts = UndoDeployFacts.live
     ) {
         self.init(
             listOfFolder: { (_: String?) -> UndoJournal? in
@@ -234,7 +242,8 @@ final class UndoMenuState {
             },
             frontWindow: frontWindow,
             holdsInThisCopy: holdsInThisCopy,
-            resolveRoot: resolveRoot
+            resolveRoot: resolveRoot,
+            deployFacts: deployFacts
         )
     }
 
@@ -248,7 +257,8 @@ final class UndoMenuState {
         let folderPath: String? = frontWindow().workingFolderPath
         let holds: UndoHoldsInThisCopy = holdsWatched()
         let fresh: UndoMenuFolderAnswer = await UndoMenuReading.judgedAnswers(
-            ofFolder: folderPath, listOfFolder: listOfFolder, inThisCopy: holds, resolveRoot: resolveRoot
+            ofFolder: folderPath, listOfFolder: listOfFolder, inThisCopy: holds, resolveRoot: resolveRoot,
+            deployFacts: deployFacts
         )
         if asked == newestAsked {
             judged = fresh.answers

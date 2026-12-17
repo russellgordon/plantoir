@@ -57,6 +57,14 @@ nonisolated struct UndoEventLine: Codable, Equatable, Sendable {
     /// has run, which the step named by `seq` set.
     var job: String?
 
+    /// `undoing` and `undone` of an Undo of a section's first deploy
+    /// (#1071 D4d): the one-page version that stands in for the class
+    /// site, by the op's target. On `undoing` when it is known before the
+    /// swap (Netlify's draft), on a second `undoing` written at the upload
+    /// (Cloudflare Pages: a line that moves nothing, ignored by every
+    /// reader's table of moves), and on `undone`.
+    var stoodIn: [String: UndoJSON]?
+
     // MARK: - Initializer
 
     init(
@@ -69,7 +77,8 @@ nonisolated struct UndoEventLine: Codable, Equatable, Sendable {
         reason: String? = nil,
         paths: [String]? = nil,
         movedFrom: String? = nil,
-        job: String? = nil
+        job: String? = nil,
+        stoodIn: [String: UndoJSON]? = nil
     ) {
         self.v = UndoJournal.formatVersion
         self.seq = seq
@@ -84,6 +93,7 @@ nonisolated struct UndoEventLine: Codable, Equatable, Sendable {
         self.paths = paths
         self.movedFrom = movedFrom
         self.job = job
+        self.stoodIn = stoodIn
     }
 
     // MARK: - Functions

@@ -11,7 +11,11 @@ import Foundation
 /// step stays.
 ///
 /// What the legs replaced is read from D1's `PLANTOIR_DEPLOY_REPLACED:`
-/// lines in the job's log, from where the log ended before the run.
+/// lines in the job's log, from where the log ended before the run. A
+/// folder leg keeps what it replaced in a held folder the run named, and
+/// the build reports its preflight's changes in a file the run named; both
+/// land in the step as an app deploy's do (#1071 D6b), so Undo Deploy takes
+/// back the same things whichever way the deploy was started.
 nonisolated enum UndoScheduledDeployRun {
 
     // MARK: - Stored properties
@@ -65,9 +69,18 @@ nonisolated enum UndoScheduledDeployRun {
         logText: String?,
         fragmentsBefore: Set<String>,
         fingerprint: String?,
-        stampDestinations: [String]?
+        stampDestinations: [String]?,
+        folderLegs: [String: String] = [:],
+        buildReportFile: URL? = nil
     ) -> Bool {
         let replaced: [UndoDeployRecord.Replaced] = replacedLines(in: logText)
+        // The build's report is read (and its file removed) whatever
+        // happens; it lands only in a step (#1071 D6b, as D3b).
+        let report: PreviewSettingsStep.Report? = buildReport(in: logText, file: buildReportFile)
+        var recordedKeptPlaces: Set<String> = []
+        defer {
+            removeKeptPlaces(folderLegs, exceptThoseNamedIn: recordedKeptPlaces)
+        }
         guard !replaced.isEmpty else {
             // No leg succeeded (or none said what it replaced): nothing is
             // recorded, and the Schedule Deploy step stays.
@@ -86,9 +99,17 @@ nonisolated enum UndoScheduledDeployRun {
         )
         for leg in replaced {
             if leg.destination == "local_folder" {
-                // A job's wrapper keeps nothing a folder leg replaced, so
-                // Undo Deploy leaves the folder as the deploy made it.
-                noteAFolderLegNotRecorded(courseCode: courseCode, section: section)
+                // #1071 D6b: the run's wrapper named a held folder for the
+                // leg, so its op is the one an app deploy's leg records.
+                if let kept = leg.kept, let destinationPath = folderLegs[kept], let op = UndoDeployRecord.folderOp(
+                    destinationPath: destinationPath, keptPlace: URL(fileURLWithPath: kept, isDirectory: true),
+                    root: workingFolder, replaced: leg
+                ) {
+                    step.recordAlreadyMade(op)
+                    recordedKeptPlaces.insert(kept)
+                } else {
+                    noteAFolderLegNotRecorded(courseCode: courseCode, section: section)
+                }
                 continue
             }
             UndoDeployRecord.recordTheWebsite(into: step, courseCode: courseCode, section: section, replaced: leg)
@@ -103,6 +124,9 @@ nonisolated enum UndoScheduledDeployRun {
             step.write(bytes, to: SectionPublishState.stampURL(courseDirectory: courseDirectory, sectionNumber: section))
             stampPlanned = true
         }
+        if let report {
+            landTheReport(report, courseDirectory: courseDirectory, courseCode: courseCode, section: section, into: step)
+        }
         step.scheduledDeployThatRan = job
         do {
             try step.make()
@@ -114,12 +138,118 @@ nonisolated enum UndoScheduledDeployRun {
             )
             ActivityTrail.note(.actionMetAnError, line, course: courseCode, section: section)
             if MultiDestinationDeployRunner.theDoorChangedNothing(error) {
+                recordedKeptPlaces = []
                 return stampDirectly(courseDirectory: courseDirectory, section: section,
                                      fingerprint: fingerprint, destinations: stampDestinations)
             }
-            return stampPlanned
+            // A step left part way: the stamp went out only if it is on the
+            // disk now (review of D6, LOW 2).
+            return stampPlanned && stampIsWritten(courseDirectory: courseDirectory, section: section,
+                                                  fingerprint: fingerprint, destinations: stampDestinations)
         }
         return stampPlanned
+    }
+
+    /// Whether the stamp on the disk is the one this run planned.
+    static func stampIsWritten(courseDirectory: URL, section: Int, fingerprint: String?, destinations: [String]?) -> Bool {
+        guard let fingerprint, let destinations,
+              let bytes = SectionPublishState.stampBytes(fingerprint: fingerprint, destinations: destinations) else {
+            return false
+        }
+        let onTheDisk: Data? = try? Data(contentsOf: SectionPublishState.stampURL(courseDirectory: courseDirectory, sectionNumber: section))
+        return onTheDisk == bytes
+    }
+
+    /// The build's report, from its `PLANTOIR_PREFLIGHT_CHANGES:` line in
+    /// the run's log and its file (removed here whatever is found); nil
+    /// when the build did not run, or the report does not read.
+    static func buildReport(in logText: String?, file: URL?) -> PreviewSettingsStep.Report? {
+        guard let file else {
+            return nil
+        }
+        // The run is the app's own process, on its main thread.
+        return MainActor.assumeIsolated {
+            var markerLine: String?
+            for line in (logText ?? "").components(separatedBy: "\n") {
+                let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.hasPrefix(PreviewSettingsStep.markerPrefix) {
+                    markerLine = trimmed
+                }
+            }
+            guard let markerLine else {
+                try? FileManager.default.removeItem(at: file)
+                return nil
+            }
+            return PreviewSettingsStep.report(line: markerLine, file: file)
+        }
+    }
+
+    /// The report planned last into the run's step, compared on the bytes
+    /// the plan is built from, as an app deploy's (D3b). A page or the
+    /// settings changed since the build: its part is dropped, with one
+    /// trail line, and the deploy is still a step.
+    static func landTheReport(
+        _ report: PreviewSettingsStep.Report, courseDirectory: URL, courseCode: String, section: Int,
+        into step: JournaledStep
+    ) {
+        if report.members.isEmpty && report.pages.isEmpty {
+            return
+        }
+        // The run is the app's own process, on its main thread, and the
+        // step is this function's caller's alone.
+        nonisolated(unsafe) let stepToPlan: JournaledStep = step
+        let planned: Bool = MainActor.assumeIsolated {
+            guard let configuration = try? CourseConfiguration(
+                contentsOf: courseDirectory.appendingPathComponent("course_config.json")
+            ) else {
+                return false
+            }
+            let course: Course = Course(code: courseDirectory.lastPathComponent, directoryURL: courseDirectory,
+                                        configuration: configuration)
+            guard let reads = PreviewSettingsStep.comparedReads(of: report, in: course) else {
+                return false
+            }
+            do {
+                _ = try PreviewSettingsStep.plan(report, reads: reads, in: course, into: stepToPlan)
+                return true
+            } catch {
+                return false
+            }
+        }
+        if !planned {
+            let line: String = ActivityTrail.actionMetAnErrorLine(
+                action: JournaledStep.recordingAChange, step: "recording the folders and folder notes the build found",
+                about: UndoDeployOffer.deployActionKey, errorKind: nil,
+                next: "A page or the settings changed during the upload; the next build finds them again."
+            )
+            ActivityTrail.note(.actionMetAnError, line, course: courseCode, section: section)
+        }
+    }
+
+    /// Removes each held folder the run named for a folder leg that no
+    /// recorded op names: a leg that failed, a line that did not match, a
+    /// step the door refused. Only a folder in the held place is removed;
+    /// one that cannot be removed is said on the trail, with no path.
+    static func removeKeptPlaces(_ folderLegs: [String: String], exceptThoseNamedIn recorded: Set<String>) {
+        for (kept, _) in folderLegs where !recorded.contains(kept) {
+            let keptPlace: URL = URL(fileURLWithPath: kept, isDirectory: true)
+            let parent: URL = keptPlace.deletingLastPathComponent()
+            guard parent.lastPathComponent == (UndoHeldByZip.heldPlace as NSString).lastPathComponent,
+                  keptPlace.lastPathComponent.hasPrefix(UndoDeployRecord.keptFolderPrefix),
+                  FileManager.default.fileExists(atPath: keptPlace.path) else {
+                continue
+            }
+            do {
+                try FileManager.default.removeItem(at: keptPlace)
+            } catch {
+                let line: String = ActivityTrail.actionMetAnErrorLine(
+                    action: JournaledStep.recordingAChange, step: "removing a deploy's kept folder",
+                    about: UndoDeployOffer.deployActionKey, errorKind: ActivityTrail.errorKind(error),
+                    next: "The folder is left as it was."
+                )
+                ActivityTrail.note(.actionMetAnError, line)
+            }
+        }
     }
 
     /// The stamp written as before the list, when no step holds it.
