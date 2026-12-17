@@ -129,10 +129,18 @@ struct CourseSettingsView: View {
                                 isRenamingUnitWord = true
                             }
                             // A numbered course's word is part of the
-                            // vocabulary chosen in the wizard (#267).
-                            .disabled(configuration.classPageNaming.isNumbered)
+                            // vocabulary chosen in the wizard (#267); and
+                            // greyed while the course is being renamed or
+                            // restored (#899 u7-24, Round 23 number 4).
+                            .disabled(configuration.classPageNaming.isNumbered || unitWordRenameWaits != nil)
                             .accessibilityIdentifier("renameUnitWordButton")
                         }
+                    }
+                    if !configuration.classPageNaming.isNumbered, let unitWordRenameWaits {
+                        Text(unitWordRenameWaits)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("unitWordRenameWaits")
                     }
                     Text(UnitWordRenameWording.rowCaption(naming: configuration.classPageNaming))
                         .font(.callout)
@@ -914,8 +922,14 @@ struct CourseSettingsView: View {
         } catch {
             // A refusal never names the file to a teacher (#899, the
             // settings sweep's LOW A2): it is the course's settings file
-            // every time, and the trail keeps the full sentence.
-            if case .refused? = error as? JournaledStepError {
+            // every time, and the trail keeps the full sentence. Refused
+            // because the list was held by another change: Round 27's
+            // sentence (#899 u7-24), told by type.
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                saveProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.saveCourseSettings(
+                    course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                ))
+            } else if case .refused? = error as? JournaledStepError {
                 saveProblem = "Could not save: " + JournaledStepError.notMade.localizedDescription
             } else {
                 saveProblem = "Could not save: \(error.localizedDescription)"
@@ -928,6 +942,25 @@ struct CourseSettingsView: View {
     /// course's own line while the course itself is being renamed, the
     /// folder's otherwise, by the rule the menus use (#899 pm-5;
     /// Russell, 2026-12-12, round 6 Q4: "the same words everywhere").
+    /// Why the Unit word's "Rename…" is greyed, or nil when it is not
+    /// (#899 u7-24, Round 23 number 4): while the course, or a folder in
+    /// it, is being renamed, the rename's line; while it is being restored,
+    /// the restore's; the other controls' words.
+    static func whyTheUnitWordRenameWaits(course: Course) -> String? {
+        if course.isRenamingAFolder {
+            return whySaveWaitsForTheRename(folderPath: course.workingFolderPath, courseCode: course.code)
+        }
+        if course.isBeingRestored {
+            return CourseActivity.availableOnceTheCourseIsRestored
+        }
+        return nil
+    }
+
+    /// The reason line under the Unit word's "Rename…", read where it renders.
+    var unitWordRenameWaits: String? {
+        return CourseSettingsView.whyTheUnitWordRenameWaits(course: course)
+    }
+
     static func whySaveWaitsForTheRename(folderPath: String, courseCode: String) -> String {
         let renamingTheCourse: Bool = CourseActivity.courseRenameTarget(folderPath: folderPath, courseCode: courseCode) != nil
         return SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse)
@@ -1290,6 +1323,19 @@ struct CourseSettingsView: View {
         )
     }
 
+    /// A rename refused because the Undo list is held by another change
+    /// (#899 u7-24, Round 27 number 2): its two paragraphs, the folder named
+    /// as the sidebar shows it before the rename; nil for any other refusal.
+    /// Told by type, never by text.
+    func refusedForAnotherChange(_ error: Error, renaming oldName: String) -> String? {
+        if !RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+            return nil
+        }
+        return RefusedForAnotherChange.said(RefusedForAnotherChange.renameFolder(
+            folder: oldName, course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+        ))
+    }
+
     /// Renames the folder on disk, relinks the pages that named it and
     /// rewrites the configuration keys that named it, as ONE step through
     /// the door (#899 U4b, key `renameFolder`): every folder's move, every
@@ -1364,7 +1410,7 @@ struct CourseSettingsView: View {
                     renaming: oldName, said: CancellationError().localizedDescription
                 ))
             } catch let refused as JournaledStepError {
-                return .failed(SpecialFolderRenamer.nothingWasChanged(
+                return .failed(refusedForAnotherChange(refused, renaming: oldName) ?? SpecialFolderRenamer.nothingWasChanged(
                     renaming: oldName, said: refused.localizedDescription
                 ))
             } catch {
@@ -1378,6 +1424,9 @@ struct CourseSettingsView: View {
             do {
                 plannedSettings = try course.configuration.planRecordOnDisk(change, at: course.configFileURL, into: step)
             } catch {
+                if let said = refusedForAnotherChange(error, renaming: oldName) {
+                    return .failed(said)
+                }
                 return .failed(SpecialFolderRenamer.nothingWasChanged(
                     renaming: oldName, said: error.localizedDescription
                 ))
@@ -1458,6 +1507,11 @@ struct CourseSettingsView: View {
                     return .failed(SpecialFolderRenamer.nothingWasChanged(
                         renaming: oldName, said: partWay.localizedDescription
                     ))
+                }
+                // Refused because the list was held by another change
+                // (#899 u7-24, Round 27 number 2): its own sentence.
+                if let said = refusedForAnotherChange(partWay, renaming: oldName) {
+                    return .failed(said)
                 }
                 return .failed(SpecialFolderRenamer.nothingWasChanged(
                     renaming: oldName, said: partWay.localizedDescription

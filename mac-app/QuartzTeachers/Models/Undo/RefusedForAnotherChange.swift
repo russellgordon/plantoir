@@ -135,6 +135,34 @@ nonisolated struct RefusedForAnotherChange: Error, LocalizedError, Equatable {
         return "The timetable for Section \(section) could not be saved " + ending(course: course, listIsBusy: listIsBusy)
     }
 
+    // Round 27 number 2 (Russell, 2026-12-16): {folder} the special folder's
+    // name as the sidebar shows it before the rename; {nouns} the course's
+    // own class word, plural and lower case.
+
+    static func renameFolder(folder: String, course: String, listIsBusy: Bool) -> String {
+        return "“\(folder)” could not be renamed " + ending(course: course, listIsBusy: listIsBusy)
+    }
+
+    static func saveCourseSettings(course: String, listIsBusy: Bool) -> String {
+        return "The settings for \(course) could not be saved " + ending(course: course, listIsBusy: listIsBusy)
+    }
+
+    static func redateClasses(section: Int, course: String, noun: ClassNoun, listIsBusy: Bool) -> String {
+        return "The \(noun.plural) in Section \(section) could not be re-dated "
+            + ending(course: course, listIsBusy: listIsBusy)
+    }
+
+    static func makeRoomForClasses(section: Int, course: String, noun: ClassNoun, listIsBusy: Bool) -> String {
+        return "Room for new \(noun.plural) could not be made in Section \(section) "
+            + ending(course: course, listIsBusy: listIsBusy)
+    }
+
+    // Round 23 number 3 (Russell, 2026-12-16).
+
+    static func replaceReferenceCourse(course: String, listIsBusy: Bool) -> String {
+        return "\(course) could not be replaced " + ending(course: course, listIsBusy: listIsBusy)
+    }
+
     // MARK: - Functions: the support log (Round 15 ruling 3, Round 18 item 5)
 
     /// The trail's line for a whole-course restore refused for this reason.

@@ -5404,6 +5404,23 @@ final class AssistToolRunner {
                     sectionNumber: asked.located.sectionNumber
                 ) + "\n\nThe pages already re-dated:\n" + listing(stopped.written))
             } catch {
+                // An ordinary re-date refused because the list was held by
+                // another change (#899 u7-24, Round 27 number 2): its own
+                // sentence; the model reads the class form, the teacher the
+                // course's own word. A rollover keeps its words.
+                if !rolling && RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                    let course: Course = asked.located.course
+                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
+                    return AssistToolOutcome.refused(
+                        RefusedForAnotherChange.said(RefusedForAnotherChange.redateClasses(
+                            section: asked.located.sectionNumber, course: course.displayCode, noun: .class, listIsBusy: listIsBusy
+                        )),
+                        showingTheTeacher: RefusedForAnotherChange.said(RefusedForAnotherChange.redateClasses(
+                            section: asked.located.sectionNumber, course: course.displayCode,
+                            noun: course.configuration.classNoun, listIsBusy: listIsBusy
+                        ))
+                    )
+                }
                 return AssistToolOutcome.refused(
                     saidWhenTheRolloverStopped(error, what: "the section's class dates", sectionNumber: asked.located.sectionNumber)
                 )
@@ -6294,6 +6311,21 @@ final class AssistToolRunner {
                     asked.plan, in: asked.located.course, by: undoMaker("makeRoomForClasses")
                 )
             } catch {
+                // Refused because the list was held by another change
+                // (#899 u7-24, Round 27 number 2): its own sentence.
+                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                    let course: Course = asked.located.course
+                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
+                    return AssistToolOutcome.refused(
+                        RefusedForAnotherChange.said(RefusedForAnotherChange.makeRoomForClasses(
+                            section: asked.located.sectionNumber, course: course.displayCode, noun: .class, listIsBusy: listIsBusy
+                        )),
+                        showingTheTeacher: RefusedForAnotherChange.said(RefusedForAnotherChange.makeRoomForClasses(
+                            section: asked.located.sectionNumber, course: course.displayCode,
+                            noun: course.configuration.classNoun, listIsBusy: listIsBusy
+                        ))
+                    )
+                }
                 return AssistToolOutcome.refused(
                     saidWhenTheStepStopped(error, what: "the classes you made room among", sectionNumber: asked.located.sectionNumber)
                 )

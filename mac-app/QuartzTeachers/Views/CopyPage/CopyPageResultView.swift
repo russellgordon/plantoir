@@ -67,12 +67,13 @@ struct CopyPageResultView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(outcome.skipped.indices, id: \.self) { index in
-                Text(CopyPageSheet.sentence(
-                    for: outcome.skipped[index], couldNotBeRemoved: outcome.couldNotBeRemoved
-                ))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            let skipLines: [String] = CopyPageResultView.skipLines(
+                for: outcome.skipped, couldNotBeRemoved: outcome.couldNotBeRemoved
+            )
+            ForEach(skipLines.indices, id: \.self) { index in
+                Text(skipLines[index])
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !outcome.sourceSettingsUnreadable.isEmpty {
                 Text(CopyPageWording.theSourcesSettingsCouldNotBeRead(
@@ -89,6 +90,31 @@ struct CopyPageResultView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    // MARK: - Functions
+
+    /// One line per skipped page, in order. A page refused because another
+    /// change is still being made reads as its first paragraph only, and
+    /// "Wait a moment for it to finish, then try again." follows once,
+    /// after the last line (#899 u7-24, Round 23 number 1).
+    static func skipLines(for skipped: [CopySkip], couldNotBeRemoved: [String]) -> [String] {
+        var lines: [String] = []
+        var anyRefusedForAnotherChange: Bool = false
+        for skip in skipped {
+            if skip.reason == .anotherChangeIsStillBeingMade {
+                anyRefusedForAnotherChange = true
+                lines.append(RefusedForAnotherChange.copyPage(
+                    page: skip.name, course: skip.courseCode, listIsBusy: skip.listIsBusy
+                ))
+            } else {
+                lines.append(CopyPageSheet.sentence(for: skip, couldNotBeRemoved: couldNotBeRemoved))
+            }
+        }
+        if anyRefusedForAnotherChange {
+            lines.append(RefusedForAnotherChange.waitAMoment)
+        }
+        return lines
     }
 
     // MARK: - Body
