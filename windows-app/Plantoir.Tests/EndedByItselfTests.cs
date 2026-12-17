@@ -67,6 +67,24 @@ public sealed class EndedByItselfTests
         Assert.Empty(EndedByItself.UnclosedRuns(lines));
     }
 
+    /// <summary>
+    /// The 1084 review's L2: a run opened before Windows last started, whose
+    /// last line is stamped after it (another writer, a launcher or a scheduled
+    /// deploy, wrote it after the power cut), ended with the computer, never by
+    /// End task. With a crash record it still quit unexpectedly. MUST FAIL
+    /// with the run judged by a line written after the start of Windows.
+    /// </summary>
+    [Fact]
+    public void ALineWrittenAfterWindowsStartedIsNotTheRunsLastLine()
+    {
+        DateTime windowsStarted = Opened.AddHours(3);
+        var run = new EndedByItself.EndedRun(4711, Opened, windowsStarted.AddMinutes(5));
+        Assert.Equal(EndedByItself.Ending.ComputerStartedAgain, EndedByItself.JudgeRun(run, windowsStarted, null));
+        Assert.Equal(EndedByItself.Ending.QuitUnexpectedly, EndedByItself.JudgeRun(run, windowsStarted, "crash-4711.txt"));
+        var stillUp = new EndedByItself.EndedRun(4711, Opened, Opened.AddMinutes(28));
+        Assert.Equal(EndedByItself.Ending.ForcedToQuit, EndedByItself.JudgeRun(stillUp, Opened.AddDays(-2), null));
+    }
+
     /// <summary>The decision, in the contract's order. MUST FAIL if any branch changes.</summary>
     [Theory]
     [InlineData(true, false, EndedByItself.Ending.QuitUnexpectedly)]

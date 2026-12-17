@@ -200,6 +200,11 @@ public sealed class EditUndoMenuTests : IDisposable
         await menu.Refresh();
 
         Assert.Equal(new UndoMenuItem("Undo", false, null), menu.Shown(new UndoMenuFront(reread.Folder, "TST1O")).Undo);
+        // The guard that answers first is the list's own offer (UndoOffer: an
+        // unreadable newest step is not available); the menu's own readability
+        // check behind it is a second guard.
+        UndoOffered offeredNow = reread.List.Journal.Offer(reread.List.Journal.Read());
+        Assert.Equal(UndoAnswerKind.NotAvailable, offeredNow.Undo.Kind);
     }
 
     /// <summary>#949 E1f: menuAnswerCases' "a redo refused and dropped" (ruling 20), judged over a real list: the page made again by hand, Redo refused, and Redo greyed and plain after.</summary>
