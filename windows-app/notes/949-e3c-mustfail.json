@@ -40,5 +40,19 @@
     "old": "box => box.IsLoaded && box.XamlRoot == Content?.XamlRoot",
     "new": "box => true",
     "test": "FullyQualifiedName~Plantoir.Tests.EditMenuTakenBoxTests.TheBoxIsStillLoadedAndInThisWindowBeforeAnItemActs"
+  },
+  {
+    "name": "7 the keyboard coming back from nothing inside the menus forgets the box (an item chosen acts on none)",
+    "file": "windows-app/Plantoir.Core/Undo/EditMenuTakenBox.cs",
+    "old": "KeyboardMoves(_inTheMenus, intoTheMenus, null);",
+    "new": "KeyboardMoves(false, intoTheMenus, null);",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditMenuTakenBoxTests.AnItemChosenPassesTheKeyboardThroughNothingAndKeepsTheBox"
+  },
+  {
+    "name": "8 the menu's popup does not count as the menus (the box is forgotten on the way in)",
+    "file": "windows-app/Plantoir/MainWindow.EditMenu.cs",
+    "old": "            if (at is Popup { Child: MenuFlyoutPresenter }) return true;\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.EditMenuTakenBoxTests.TheWindowRemembersTheBoxFromTheFocusMoveForEveryItem"
   }
 ]

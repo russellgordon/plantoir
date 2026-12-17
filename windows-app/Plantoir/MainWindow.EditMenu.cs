@@ -5,7 +5,9 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
 using Plantoir.Services;
@@ -166,8 +168,15 @@ public sealed partial class MainWindow
     {
         if (IsClosed) return;
         if (!InThisWindow(args.NewFocusedElement) && !InThisWindow(args.OldFocusedElement)) return;
-        _boxTheMenusTook.KeyboardMoves(IsInTheMenus(args.OldFocusedElement), IsInTheMenus(args.NewFocusedElement),
-                                       AsTextBox(args.OldFocusedElement));
+        // To nothing (an item being chosen, the window losing the keyboard): where it was stands.
+        if (args.NewFocusedElement is null) return;
+        bool intoTheMenus = IsInTheMenus(args.NewFocusedElement);
+        if (args.OldFocusedElement is null)
+        {
+            _boxTheMenusTook.KeyboardComesBack(intoTheMenus);
+            return;
+        }
+        _boxTheMenusTook.KeyboardMoves(IsInTheMenus(args.OldFocusedElement), intoTheMenus, AsTextBox(args.OldFocusedElement));
     }
 
     /// <summary>Whether an element belongs to this window (its menus' flyouts share its root).</summary>
@@ -411,7 +420,20 @@ public sealed partial class MainWindow
         return IsInTheMenus(FocusManager.GetFocusedElement(root) as DependencyObject);
     }
 
-    /// <summary>Whether an element is the menu bar, a title on it, an open menu or one of its items.</summary>
-    private static bool IsInTheMenus(DependencyObject? element) =>
-        element is MenuFlyoutItemBase or MenuBarItem or MenuFlyoutPresenter or MenuBar;
+    /// <summary>
+    /// Whether an element is the menu bar, a title on it, an open menu or one
+    /// of its items, or inside one of them; or the popup an open menu sits in.
+    /// Seen in the VM: the keyboard passes from the title through the menu's
+    /// popup to the menu, so the popup must count or the box is forgotten
+    /// on the way in.
+    /// </summary>
+    private static bool IsInTheMenus(DependencyObject? element)
+    {
+        for (DependencyObject? at = element; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is MenuFlyoutItemBase or MenuBarItem or MenuFlyoutPresenter or MenuBar) return true;
+            if (at is Popup { Child: MenuFlyoutPresenter }) return true;
+        }
+        return false;
+    }
 }

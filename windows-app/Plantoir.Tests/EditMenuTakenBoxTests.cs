@@ -80,6 +80,30 @@ public class EditMenuTakenBoxTests
     }
 
     [Fact]
+    public void AnItemChosenPassesTheKeyboardThroughNothingAndKeepsTheBox()
+    {
+        // Seen in the VM: title, the menu's popup, the menu, an item; then,
+        // as the item is chosen, the item to nothing and back to an item.
+        var taken = new EditMenuTakenBox<Box>();
+        var name = new Box("name");
+        taken.KeyboardMoves(false, true, name);
+        taken.KeyboardMoves(true, true, null);
+        taken.KeyboardComesBack(intoTheMenus: true);
+        Assert.Same(name, taken.ToActOn(true, null, StillHere));
+    }
+
+    [Fact]
+    public void ComingBackFromNothingOutsideTheMenusForgetsTheBox()
+    {
+        var taken = new EditMenuTakenBox<Box>();
+        taken.KeyboardMoves(false, true, new Box("name"));
+        taken.KeyboardComesBack(intoTheMenus: false);
+        // And a later return into the menus from nothing takes no box.
+        taken.KeyboardComesBack(intoTheMenus: true);
+        Assert.Null(taken.ToActOn(true, null, StillHere));
+    }
+
+    [Fact]
     public void TheWindowRemembersTheBoxFromTheFocusMoveForEveryItem()
     {
         string edit = EditMenu;
@@ -87,6 +111,10 @@ public class EditMenuTakenBoxTests
         Assert.Contains("FocusManager.GettingFocus -= KeyboardMoving;", edit);
         Assert.Contains("args.OldFocusedElement", edit);
         Assert.Contains("_boxTheMenusTook.KeyboardMoves(", edit);
+        Assert.Contains("if (args.NewFocusedElement is null) return;", edit);
+        Assert.Contains("_boxTheMenusTook.KeyboardComesBack(intoTheMenus);", edit);
+        // The menu's popup counts as the menus: the keyboard passes through it.
+        Assert.Contains("if (at is Popup { Child: MenuFlyoutPresenter }) return true;", edit);
         // One box for all four items, asked for as each acts.
         Assert.DoesNotContain("_editBoxAtOpening", edit);
         Assert.DoesNotContain("_clipboardBoxAtOpening", edit);

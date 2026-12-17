@@ -16,6 +16,9 @@ public sealed class EditMenuTakenBox<TBox> where TBox : class
     /// <summary>The box the menus took the keyboard from (null: none, or not in the menus).</summary>
     private TBox? _taken;
 
+    /// <summary>Whether the keyboard last went into the menus (a move to nothing changes nothing).</summary>
+    private bool _inTheMenus;
+
     // ---- Functions -------------------------------------------------------------------
 
     /// <summary>
@@ -25,6 +28,7 @@ public sealed class EditMenuTakenBox<TBox> where TBox : class
     /// </summary>
     public void KeyboardMoves(bool fromTheMenus, bool intoTheMenus, TBox? leftBox)
     {
+        _inTheMenus = intoTheMenus;
         if (intoTheMenus)
         {
             if (!fromTheMenus) _taken = leftBox;
@@ -32,6 +36,14 @@ public sealed class EditMenuTakenBox<TBox> where TBox : class
         }
         _taken = null;
     }
+
+    /// <summary>
+    /// The keyboard coming back from nothing (no element had it). Seen in the
+    /// VM: an item chosen passes the keyboard from the item to nothing and
+    /// back within the menu, so it counts as coming from where it last was.
+    /// A move TO nothing is not reported: it changes nothing.
+    /// </summary>
+    public void KeyboardComesBack(bool intoTheMenus) => KeyboardMoves(_inTheMenus, intoTheMenus, null);
 
     /// <summary>
     /// The box an item acts on now: with the keyboard in the menus, the box
