@@ -64,17 +64,17 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
 
     // MARK: - Functions
 
-    /// Every preview, preview build, deploy, whole-course restore, copy of a
-    /// course being zipped, rename (Rename Course, Rename folder, Rename
-    /// Unit Word),
-    /// working in-app assistant and Undo or Redo of this copy, now.
+    /// Every preview build, deploy, whole-course restore, copy of a course
+    /// being zipped, rename (Rename Course, Rename folder, Rename Unit
+    /// Word), working in-app assistant and Undo or Redo of this copy, now.
+    /// A preview that is up and only being looked at is not among them
+    /// (#899 M4, Round 26): it serves pages already built and reads none of
+    /// the course's files until the teacher asks for it again, so settings
+    /// changed in one window can be undone from a second one previewing.
     /// `excluding` is the lease an Undo has just taken, left out once, so
     /// the look after taking does not find the Undo itself.
     @MainActor static func now(excluding: UndoStepLease? = nil) -> UndoHoldsInThisCopy {
         var found: UndoHoldsInThisCopy = UndoHoldsInThisCopy()
-        for preview in PreviewLeases.active {
-            found.add(preview.folderPath, preview.courseCode, preview.sectionNumber)
-        }
         for build in CourseActivity.activePreviewBuilds {
             found.add(build.folderPath, build.courseCode, build.sectionNumber)
         }
@@ -131,12 +131,12 @@ nonisolated enum UndoLeaseCheck {
     // MARK: - Functions
 
     /// True when `lease` is held by this copy's own work (`inThisCopy`) or
-    /// by another live program's lease file of any kind.
+    /// by another live program's lease file of any kind but a preview.
     static func isHeld(_ lease: UndoStepLease, inThisCopy: UndoHoldsInThisCopy, ownPID: Int32 = getpid()) -> Bool {
         for work in inThisCopy.held where lease.meets(folderPath: work.folderPath, courseCode: work.courseCode, section: work.section) {
             return true
         }
-        // Another program's lease of any kind: a build, a preview, a deploy,
+        // Another program's lease of any kind but a preview: a build, a deploy,
         // or an assistant's session (which names no sections, so it holds
         // the whole course). One that names no sections holds every one.
         let coursesDirectory: URL = URL(fileURLWithPath: lease.folderPath, isDirectory: true)
@@ -145,6 +145,11 @@ nonisolated enum UndoLeaseCheck {
             courseCode: lease.courseCode, coursesDirectory: coursesDirectory, ownPID: ownPID
         )
         for holding in holdings where holding.holds(section: lease.section) {
+            // A preview only up holds nothing, there as here (#899 M4); its
+            // build is a build lease.
+            if holding.kind.lowercased() == WorkLeaseFiles.previewKind {
+                continue
+            }
             return true
         }
         return false

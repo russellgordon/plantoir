@@ -298,7 +298,11 @@ final class EditUndoCommandsModel {
                 EditUndoCommandsModel.sendToTheFocusedField(direction)
             },
             showCourse: { (course: String?, folderPath: String?) in
-                EditUndoCommandsModel.showTheCourse(course, inFolderAt: folderPath)
+                // Every window on the folder shows the result; the course is
+                // selected in the window the teacher is in (#899 M4).
+                WorkspaceModel.showTheResult(
+                    ofStepInFolderAt: folderPath, course: course, chosenIn: UndoMenuState.frontmostWindowModel()
+                )
             },
             say: { (sentence: String) in
                 EditUndoCommandsModel.sayOnce(sentence)
@@ -566,10 +570,16 @@ final class EditUndoCommandsModel {
         if moved {
             EditUndoCommandsModel.noteTheMove(judged)
         }
-        if moved && judged.course != nil {
-            // Ruling 11: "Plantoir shows that course afterwards.", as it is
-            // now called (the review of u7-14, LOW 6).
-            showCourse(judged.courseAfterTheMove, judged.workingFolderPath)
+        if moved {
+            // Round 26 (#899 M4): every window on the folder the list
+            // belongs to shows the result, for every kind of step; ruling
+            // 11: "Plantoir shows that course afterwards.", as it is now
+            // called (the review of u7-14, LOW 6), in the window used.
+            var course: String? = nil
+            if judged.course != nil {
+                course = judged.courseAfterTheMove
+            }
+            showCourse(course, menuState.judgedFolderPath ?? judged.workingFolderPath)
         }
         if !startsAtTheNextLogin.isEmpty {
             say(AssistWording.undoScheduleStartsAtTheNextLogin)
@@ -657,57 +667,6 @@ final class EditUndoCommandsModel {
             action = Selector(("undo:"))
         }
         NSApp.sendAction(action, to: nil, from: nil)
-    }
-
-    /// The window on the step's working folder, its courses read again,
-    /// brought to the front with the course as it is now called selected,
-    /// or none when that course is gone (the review of u7-14, LOW 6); when no
-    /// window has that folder open, nothing is shown (the review of u7-14,
-    /// LOW 5, waits for PARKED 18).
-    static func showTheCourse(_ course: String?, inFolderAt folderPath: String?) {
-        var chosen: WorkspaceModel? = nil
-        for model in WorkspaceModel.windowModels {
-            if folderPath != nil && model.undoMenuFolderPath == folderPath {
-                chosen = model
-                break
-            }
-        }
-        guard let chosen else {
-            return
-        }
-        chosen.reloadCourses()
-        var code: String? = nil
-        if let course {
-            for candidate in chosen.courses where candidate.code.uppercased() == course.uppercased() {
-                code = candidate.code
-            }
-        }
-        if let code {
-            chosen.selection = SidebarSelection.course(code)
-        } else if !selectionIsListed(chosen.selection, in: chosen.courses) {
-            // The course is gone: a selection that named it names nothing;
-            // one on another course stays.
-            chosen.selection = nil
-        }
-        chosen.window?.makeKeyAndOrderFront(nil)
-    }
-
-    /// Whether `selection` names a course or a section of one of `courses`;
-    /// any other selection (an archive, a backup) counts as listed.
-    static func selectionIsListed(_ selection: SidebarSelection?, in courses: [Course]) -> Bool {
-        var code: String? = nil
-        switch selection {
-        case .course(let selectedCode):
-            code = selectedCode
-        case .section(let selectedCode, _):
-            code = selectedCode
-        default:
-            return true
-        }
-        for course in courses where course.code == code {
-            return true
-        }
-        return false
     }
 
     /// One of the contract's sentences, said once in an alert: its first

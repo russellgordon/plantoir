@@ -236,13 +236,71 @@ class WorkspaceModel {
         return reloadedCount
     }
 
-    /// After Edit ▸ Undo or Redo moved a step (#899 M4, Round 26).
+    /// After Edit ▸ Undo or Redo moved a step (#899 M4, Round 26): every
+    /// open window on the step's working folder reads again what a folder
+    /// reload reads (sidebar, courses and sections, each course's settings,
+    /// and so the page on screen), at once, with nothing to close or click.
+    ///
+    /// - A course whose settings hold edits nobody saved keeps its own
+    ///   object in that window (#265), as `followWrite` leaves such a copy.
+    /// - The step's course (`course`, as it is now called) is selected only
+    ///   in `chosen`, the window the teacher is in; a selection that names a
+    ///   course the step took away names nothing, in every window.
+    /// - No window is brought forward ("The frontmost window that people
+    ///   view is an app's main window"), and the preview is not rebuilt:
+    ///   "Refresh can happen manually" (Russell, Round 26).
+    ///
+    /// One refresh for every kind of step, so a kind added later is covered.
     static func showTheResult(
         ofStepInFolderAt folderPath: String?,
         course: String?,
         chosenIn chosen: WorkspaceModel?,
         in models: [WorkspaceModel] = windowModels
     ) {
+        guard let folderPath else {
+            return
+        }
+        for model in models {
+            guard let shownPath = model.undoMenuFolderPath else {
+                continue
+            }
+            if !FolderIdentity.isSameFolder(shownPath, folderPath) {
+                continue
+            }
+            model.reloadCourses(keepingUnsavedEdits: true)
+            model.undoResultsShown += 1
+            var code: String? = nil
+            if model === chosen, let course {
+                for candidate in model.courses where candidate.code.uppercased() == course.uppercased() {
+                    code = candidate.code
+                }
+            }
+            if let code {
+                model.selection = SidebarSelection.course(code)
+            } else if !selectionIsListed(model.selection, in: model.courses) {
+                // The course is gone: a selection that named it names
+                // nothing; one on another course stays.
+                model.selection = nil
+            }
+        }
+    }
+
+    /// Whether `selection` names a course or a section of one of `courses`;
+    /// any other selection (an archive, a backup) counts as listed.
+    static func selectionIsListed(_ selection: SidebarSelection?, in courses: [Course]) -> Bool {
+        var code: String? = nil
+        switch selection {
+        case .course(let selectedCode):
+            code = selectedCode
+        case .section(let selectedCode, _):
+            code = selectedCode
+        default:
+            return true
+        }
+        for course in courses where course.code == code {
+            return true
+        }
+        return false
     }
 
     /// Whether ANY open window's copy of the course whose settings live at
@@ -2356,8 +2414,10 @@ class WorkspaceModel {
     }
 
     /// Scans `<workspace>/courses/` for course folders containing a
-    /// `course_config.json` and loads each one.
-    func reloadCourses() {
+    /// `course_config.json` and loads each one. `keepingUnsavedEdits`: a
+    /// course whose settings hold edits nobody saved keeps its object, as
+    /// after a recovery (the reading after an Edit ▸ Undo, #899 M4).
+    func reloadCourses(keepingUnsavedEdits keepsUnsavedEdits: Bool = false) {
         let earlierCourses: [Course] = courses
         courses = []
         archivedItems = []
@@ -2472,7 +2532,7 @@ class WorkspaceModel {
             return
         }
         var loadedCourses: [Course] = WorkspaceModel.courses(among: entryURLs)
-        if isTheReadingAfterRecovery {
+        if isTheReadingAfterRecovery || keepsUnsavedEdits {
             loadedCourses = WorkspaceModel.keepingUnsavedEdits(of: earlierCourses, in: loadedCourses)
         }
         courses = loadedCourses

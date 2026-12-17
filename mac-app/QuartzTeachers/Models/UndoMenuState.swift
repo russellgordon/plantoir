@@ -275,13 +275,44 @@ final class UndoMenuState {
     /// The first of `orderedWindows`, front to back, that is one of
     /// `folderWindows` with a folder open; with none, `noWindow`.
     static func frontmost(orderedWindows: [NSWindow], folderWindows: [UndoMenuFolderWindow]) -> UndoMenuFront {
+        guard let found = frontmostFolderWindow(orderedWindows: orderedWindows, folderWindows: folderWindows) else {
+            return UndoMenuFront.noWindow
+        }
+        return found.front
+    }
+
+    /// The window `frontmost` reads, itself: the one rule, also for the
+    /// window an Undo or Redo was chosen in (#899 M4).
+    static func frontmostFolderWindow(orderedWindows: [NSWindow], folderWindows: [UndoMenuFolderWindow]) -> UndoMenuFolderWindow? {
         for window in orderedWindows {
             for folderWindow in folderWindows where folderWindow.window === window {
                 if folderWindow.front.workingFolderPath != nil {
-                    return folderWindow.front
+                    return folderWindow
                 }
             }
         }
-        return UndoMenuFront.noWindow
+        return nil
+    }
+
+    /// The model of the window the teacher is in: the front folder window,
+    /// by the same rule as the menu's (#899 M4), or nil with none.
+    static func frontmostWindowModel() -> WorkspaceModel? {
+        guard let application = NSApp else {
+            return nil
+        }
+        var folderWindows: [UndoMenuFolderWindow] = []
+        for model in WorkspaceModel.windowModels {
+            if let window = model.window {
+                let front: UndoMenuFront = UndoMenuFront(workingFolderPath: model.undoMenuFolderPath, courseCode: nil)
+                folderWindows.append(UndoMenuFolderWindow(window: window, front: front))
+            }
+        }
+        guard let found = frontmostFolderWindow(orderedWindows: application.orderedWindows, folderWindows: folderWindows) else {
+            return nil
+        }
+        for model in WorkspaceModel.windowModels where model.window === found.window {
+            return model
+        }
+        return nil
     }
 }

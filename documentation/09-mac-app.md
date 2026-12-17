@@ -20981,6 +20981,28 @@ Publish Pages from the Edit menu"). Rejected: judging every open folder's
 list at each refresh (work for lists nobody is looking at); reading
 `isMainWindow`, which is the Settings window when it is in front.
 
+**Every window on the folder shows an Undo's result (#899 M4, Round 26).**
+When Edit ▸ Undo or Redo moves a step, `WorkspaceModel.showTheResult`
+runs once: every open window on the folder the list belongs to reads what
+a folder reload reads (`reloadCourses(keepingUnsavedEdits: true)`: the
+sidebar, courses and sections, each course's settings, and so the page on
+screen), and a course whose Course Settings hold edits nobody saved keeps
+its own object (#265, as `followWrite` does). The step's course, as it is
+now called, is selected only in the window the teacher is in
+(`UndoMenuState.frontmostWindowModel`, the menu's own rule); a selection
+naming a course the step took away names nothing. No window is ordered
+forward, and the preview is not rebuilt (Russell: "Refresh can happen
+manually"). The Planning tab reads its files again when
+`undoResultsShown` moves. One refresh for every kind of step, never one
+per kind, so a kind added later is covered. A preview that is up and only
+being looked at no longer holds a step, in this copy or another program
+(a `preview` lease): it serves pages already built and reads none of the
+course's files, so Round 26's example (settings changed in one window,
+undone from a second one previewing) is not greyed; a preview being built
+still holds its section (`undo.holdCases`). The end of a turn of the
+built-in assistant redraws the menu already: the agent's `activity` is
+observable and is read inside the holds' watch (a test pins it).
+
 Russell's rulings on #899 make Undo and Redo ONE list for the whole app:
 every change made through Plantoir (a menu, a sheet, the wizard, the
 built-in assistant's window, an outside assistant calling Plantoir's
