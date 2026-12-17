@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
@@ -12,6 +13,7 @@ namespace Plantoir.Tests;
 /// other reason says nothing; every choice that did not move the step it named
 /// writes one "undo or redo refused" line.
 /// </summary>
+[Collection(SharedActivityState.Name)]
 public sealed class EditUndoSaysWhyTests : IDisposable
 {
     // ---- Stored properties ---------------------------------------------------------
@@ -202,5 +204,47 @@ public sealed class EditUndoSaysWhyTests : IDisposable
         UndoTrailLine line = Assert.Single(lines);
         Assert.Equal(ActivityTrail.Event.UndoOrRedoRefused, line.Event);
         Assert.EndsWith(EditUndoWording.ReasonNotTheNamedStep + ". The list is kept.", line.Words);
+    }
+
+    [Fact]
+    public async Task AHoldBegunWhileTheObsidianQuestionWasOpenQuitsNothingAndSaysStillWorking()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        string page = folder.Make("addSection", "TST1O", "One");
+        var done = new List<string>();
+        IDisposable? deploy = null;
+        var obsidian = new EditUndoObsidian(
+            (list, seq, direction) => new UndoObsidianHold.Request(seq, UndoObsidianHold.Question.UndoRenameCourse,
+                folder.Full("courses/ICS4U"), folder.Full("courses/ICS3U"), [folder.Full("courses/ICS4U")]),
+            (request, direction) =>
+            {
+                // A deploy of the step's section begins while the question is open.
+                deploy = CourseActivity.BeginPublish(folder.Folder, "TST1O", 1);
+                return Task.FromResult(true);
+            },
+            new UndoObsidianHold.ObsidianCalls(
+                () => { done.Add("quit"); return Task.CompletedTask; },
+                () => false,
+                (from, to) => done.Add("repointed"),
+                vaults => { done.Add("reopened"); return Task.CompletedTask; }));
+        var menu = new EditUndoMenu(() => folder.Folder, candidate => folder.List, obsidian);
+        await menu.Refresh();
+        var lines = new List<UndoTrailLine>();
+        try
+        {
+            EditUndoChoice choice = await menu.Choose(true, menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo, lines.Add);
+
+            Assert.False(choice.MovedTheStep);
+            Assert.True(File.Exists(page));
+            Assert.DoesNotContain("quit", done);
+            Assert.NotNull(choice.Said);
+            Assert.Contains("still working on TST1O.", choice.Said!.Title);
+            UndoTrailLine line = Assert.Single(lines);
+            Assert.EndsWith("another change was under way. The list is kept.", line.Words);
+        }
+        finally
+        {
+            deploy?.Dispose();
+        }
     }
 }

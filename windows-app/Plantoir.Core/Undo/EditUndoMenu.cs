@@ -194,11 +194,21 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                     await Refresh();
                     return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder);
                 }
+                // A hold begun while the question was open (an assistant's
+                // turn starting) is looked for too, before Obsidian is quit
+                // (the review of E2a, LOW 2): nothing is quit for an Undo the
+                // hold would refuse.
+                bool heldAfterTheYes = false;
                 UndoObsidianHold.Held<UndoOutcome> held = await UndoObsidianHold.ClosingObsidianAsync(
                     request, obsidian.Calls,
                     // Judged off this thread: it takes the journal's lock and
                     // reads its files (E1e's review, MEDIUM 1).
-                    () => Task.Run(() => StillTheNamedStep(folder, seq, direction)),
+                    () => Task.Run(() =>
+                    {
+                        if (!StillTheNamedStep(folder, seq, direction)) return false;
+                        heldAfterTheYes = judged.Lease is { } lease && UndoLeaseCheck.IsHeld(lease, UndoHoldsInThisCopy.Now());
+                        return !heldAfterTheYes;
+                    }),
                     () => Move(backward, folder, seq),
                     result => result.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone);
                 if (held.Kind != UndoObsidianHold.HeldKind.ActRan || held.ActOutcome is null)
@@ -211,6 +221,13 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                         stillOpen = request.Question;
                         said = new EditUndoSaid(UndoObsidianHold.DidNotCloseTitle, UndoObsidianHold.DidNotCloseText(request.Question));
                         trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, EditUndoWording.ReasonObsidianStillOpen, false));
+                    }
+                    else if (held.Kind == UndoObsidianHold.HeldKind.NotTheNamedStep && heldAfterTheYes)
+                    {
+                        // Held elsewhere now: refused as the move would refuse it, with its words.
+                        var busy = new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+                        trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, EditUndoWording.Reason(busy)!, false));
+                        said = EditUndoWording.WhatToSay(busy, backward, judged);
                     }
                     else if (held.Kind == UndoObsidianHold.HeldKind.NotTheNamedStep)
                     {

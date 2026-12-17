@@ -164,10 +164,13 @@ public sealed class AssistantSettingsPane
             // Unchanged, or the Undo step refused (#899 Win-32): the switch
             // goes back to what is stored once no later change is in hand, and
             // that put-back is never a choice (#949 E1d2).
-            if (!await togglePutBack.ChooseAsync(toggle.IsOn, _settings.ChangeAssistantAsksBeforeChangingAsync)) return;
+            // The choice read before the await, so the line names the choice
+            // made, not a later toggle's state (the review of E1d2, LOW 7).
+            bool on = toggle.IsOn;
+            if (!await togglePutBack.ChooseAsync(on, _settings.ChangeAssistantAsksBeforeChangingAsync)) return;
             ActivityTrail.Note(
                 ActivityTrail.Event.AssistantConfirmationChanged,
-                toggle.IsOn
+                on
                     ? "turned ON asking before the assistant changes anything"
                     : "turned OFF asking before the assistant changes anything — it will now act straight away");
             UpdateUI();

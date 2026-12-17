@@ -1,0 +1,72 @@
+[
+ {
+  "name": "1 the second paragraph shown on a Redo",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoWording.cs",
+  "old": "if (backward && outcome.ClearedTheList)",
+  "new": "if (outcome.ClearedTheList)",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoSaysWhyTests.TheSecondParagraphFollowsOnlyAnUndoThatClearedTheList"
+ },
+ {
+  "name": "2 your Mac left in",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoWording.cs",
+  "old": "return filled.Replace(\"{computer}\", MachineWord.Name, StringComparison.Ordinal);",
+  "new": "return filled.Replace(\"{computer}\", \"Mac\", StringComparison.Ordinal);",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoSaysWhyTests.TheListUnreadableSaysYourPC"
+ },
+ {
+  "name": "3 no trail line for a silent refusal",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "            trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, reason, outcome.ClearedTheList));\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoSaysWhyTests.AStepNoLongerTheNamedOneSaysNothingAndWritesOneLine"
+ },
+ {
+  "name": "4 the busy refusal names no course",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoWording.cs",
+  "old": "return Parts(backward ? UndoStillWorking : RedoStillWorking, action, course: course);",
+  "new": "return Parts(backward ? UndoStillWorking : RedoStillWorking, action, course: null);",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoSaysWhyTests.StillWorkingNamesTheCourse"
+ },
+ {
+  "name": "5 a refusal with no ruled words shows a dialog",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoWording.cs",
+  "old": "if (outcome.Refusal is not { Kind: UndoRefusalKind.ChangedSince } refusal) return null;",
+  "new": "UndoRefusal refusal = outcome.Refusal!;",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoSaysWhyTests.AReasonWithNoRuledWordsSaysNothingButHasATrailReason"
+ },
+ {
+  "name": "6 the cleared flag ignored",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoWording.cs",
+  "old": "if (backward && outcome.ClearedTheList)",
+  "new": "if (backward && outcome.LeftPartWay)",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoSaysWhyTests.TheSecondParagraphFollowsOnlyAnUndoThatClearedTheList"
+ },
+ {
+  "name": "7 a step no longer the named one said as still working",
+  "file": "windows-app/Plantoir.Core/Undo/UndoStepLease.cs",
+  "old": "return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay) { NotTheNamedStep = true };",
+  "new": "return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoSaysWhyTests.AStepNoLongerTheNamedOneSaysNothingAndWritesOneLine"
+ },
+ {
+  "name": "8 E1d's put-back shape, all three guards gone: the box flips on its own (the review of E1d2, LOW 5)",
+  "file": "windows-app/Plantoir.Core/Models/SettingsControlPutBack.cs",
+  "old": "        if (_puttingBack) return false;\n        bool changed = await change(choice);\n        if (!changed)\n        {\n            // Put back once no change on any Settings control is in hand: a\n            // change made on another control puts nothing back for this one\n            // (the review of E1d2, LOW 6). Waited on its event, never a timer.\n            while (_settings.AChangeIsInHand) await Task.WhenAny(_settings.WhenTheChangesInHandEnd());\n            ShowWhatIsStored();\n        }\n        return changed;\n    }\n\n    /// <summary>\n    /// Sets the control to what is stored, unless a change is still in hand\n    /// (that change, when it ends, shows its own outcome). Begins no change.\n    /// </summary>\n    public void ShowWhatIsStored()\n    {\n        if (_settings.AChangeIsInHand) return;\n",
+  "new": "        bool changed = await change(choice);\n        ShowWhatIsStored();\n        return changed;\n    }\n\n    /// <summary>\n    /// Sets the control to what is stored, unless a change is still in hand\n    /// (that change, when it ends, shows its own outcome). Begins no change.\n    /// </summary>\n    public void ShowWhatIsStored()\n    {\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.SettingsChangeOffTheWindowTests.TwoClicksWhileTheListIsHeldEndWithTheLastShownAndStored"
+ },
+ {
+  "name": "9 a refused choice skips its put-back while another control's change is in hand (LOW 6)",
+  "file": "windows-app/Plantoir.Core/Models/SettingsControlPutBack.cs",
+  "old": "            while (_settings.AChangeIsInHand) await Task.WhenAny(_settings.WhenTheChangesInHandEnd());\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.SettingsChangeOffTheWindowTests.ARefusedChoicePutsItsBoxBackAfterAnotherControlsChange"
+ },
+ {
+  "name": "10 Obsidian quit for an Undo a hold begun during the question refuses (the review of E2a, LOW 2)",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "heldAfterTheYes = judged.Lease is { } lease && UndoLeaseCheck.IsHeld(lease, UndoHoldsInThisCopy.Now());",
+  "new": "heldAfterTheYes = false;",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoSaysWhyTests.AHoldBegunWhileTheObsidianQuestionWasOpenQuitsNothingAndSaysStillWorking"
+ }
+]

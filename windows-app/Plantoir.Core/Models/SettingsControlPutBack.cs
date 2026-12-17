@@ -41,7 +41,14 @@ public sealed class SettingsControlPutBack<T>
     {
         if (_puttingBack) return false;
         bool changed = await change(choice);
-        if (!changed) ShowWhatIsStored();
+        if (!changed)
+        {
+            // Put back once no change on any Settings control is in hand: a
+            // change made on another control puts nothing back for this one
+            // (the review of E1d2, LOW 6). Waited on its event, never a timer.
+            while (_settings.AChangeIsInHand) await Task.WhenAny(_settings.WhenTheChangesInHandEnd());
+            ShowWhatIsStored();
+        }
         return changed;
     }
 
