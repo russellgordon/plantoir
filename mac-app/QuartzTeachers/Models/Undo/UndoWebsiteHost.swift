@@ -46,6 +46,11 @@ nonisolated protocol UndoWebsiteHost: Sendable {
     /// message (`UndoOnePage.cloudflareMessage`), or nil. Cloudflare Pages
     /// only: how a recovery knows a one page whose upload no line names.
     func onePageLive(destination: String, site: String) async -> String?
+
+    /// #899 u7-28: deletes `site` from its host, the new website a Roll Over
+    /// taken back by Undo was deployed to, when the teacher chose Delete
+    /// Website. False when the host did not answer or turned it down.
+    func deleteSite(destination: String, site: String) async -> Bool
 }
 
 nonisolated extension UndoWebsiteHost {
@@ -66,6 +71,10 @@ nonisolated extension UndoWebsiteHost {
 
     func onePageLive(destination: String, site: String) async -> String? {
         return nil
+    }
+
+    func deleteSite(destination: String, site: String) async -> Bool {
+        return false
     }
 }
 
@@ -824,6 +833,25 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
             return nil
         }
         return UndoWebsiteHostOverHTTPS.onePageVersion(in: data)
+    }
+
+    /// #899 u7-28: the website deleted on its host (Netlify: `DELETE
+    /// /sites/{id}`; Cloudflare Pages: `DELETE …/pages/projects/{name}`),
+    /// awaited without holding a thread. A site already gone counts as
+    /// deleted.
+    func deleteSite(destination: String, site: String) async -> Bool {
+        guard let token = token(for: destination), let address = liveAddress(destination: destination, site: site),
+              let request = request("DELETE", address, token: token) else {
+            return false
+        }
+        guard let (_, response) = try? await UndoWebsiteHostOverHTTPS.session.data(for: request),
+              let http = response as? HTTPURLResponse else {
+            return false
+        }
+        if http.statusCode == 404 {
+            return true
+        }
+        return http.statusCode >= 200 && http.statusCode <= 299
     }
 
     /// Where the live version of `site` is read, or nil with no account.
