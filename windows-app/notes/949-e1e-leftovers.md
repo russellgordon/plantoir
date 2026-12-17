@@ -26,8 +26,15 @@ Writer started 03:33 on 2026-12-17; hard stop 05:13 (100 minutes). Base
   `UndoMenuReading.Judge` write no line): parked on words, below.
 - L2 of `2026-12-17-review-1083-win.md` (a test per recovery catch site): not started.
 - The two looks (an unsaved Course Settings edit survives an Undo; two windows
-  on two folders, each its own Undo): see "The looks".
+  on two folders, each its own Undo): not looked at, for budget; both still owed.
 - E1d: not started (budget).
+
+## Runs (VM A)
+
+- 9e047ebbd, 24 classes: 3 red, all source scans counting the new code
+  (`DialogTitleScanTests` census, `ObsidianNeverClosedUnaskedTests` quit count,
+  `EditMenuWindowTests` constructor text); updated in 7edfa277a.
+- 7edfa277a, 11 classes: 108 of 108 passed.
 
 ## Parked (words with no ruling)
 
