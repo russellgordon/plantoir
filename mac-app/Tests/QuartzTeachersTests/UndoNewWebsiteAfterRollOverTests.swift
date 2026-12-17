@@ -241,6 +241,30 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         XCTAssertEqual(host.asked(), [])
     }
 
+    /// Last year's kept record gone (moved or rewritten outside Plantoir):
+    /// nothing says which website is last year's, so nothing is offered.
+    /// MUST FAIL if the website the record now names is offered.
+    func testAKeptRecordMissingOffersNothing() async throws {
+        let made: AssistFixture.Made = try await rolledOver()
+        try deploySince(made)
+        let undone = try undoTheRollOver(made)
+        var keptRecordsRemoved: Int = 0
+        for op in undone.step.ops {
+            guard let from = op.from, let to = op.to, undone.leftApart.contains(from) else {
+                continue
+            }
+            try FileManager.default.removeItem(at: made.root.appendingPathComponent(to))
+            keptRecordsRemoved += 1
+        }
+        XCTAssertGreaterThan(keptRecordsRemoved, 0)
+        let host: DeletingWebsiteHost = DeletingWebsiteHost(deletes: true)
+        var asked: [String] = []
+        let answer = await ask(made, undone, delete: true, host: host, asked: &asked)
+        XCTAssertEqual(answer, .notOffered)
+        XCTAssertEqual(asked, [])
+        XCTAssertEqual(host.asked(), [])
+    }
+
     /// A record that names no site offers nothing.
     func testARecordNamingNoSiteOffersNothing() async throws {
         let made: AssistFixture.Made = try await rolledOver()
