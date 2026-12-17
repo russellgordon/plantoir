@@ -86,15 +86,14 @@ nonisolated struct EditUndoFocus: Equatable, Sendable {
     /// A sheet or an alert is open (2026-11-19 ruling 1).
     let sheetOrAlertIsOpen: Bool
 
-    /// A text field has focus: typing keeps its own undo, and with nothing
-    /// to undo the item is greyed, never the list's.
+    /// A text field has focus, or a web view with any typing history of
+    /// its own (the website preview's search box, the code runner's text
+    /// area and input box; #899 u7-14d): typing keeps its own undo, and an
+    /// item with nothing to move is greyed, never the list's.
     let textFieldHasFocus: Bool
 
     /// The field's own titles ("Undo Typing"), nil when it has nothing to
-    /// undo or redo. With `textFieldHasFocus` false, a non-nil title is a
-    /// web view's typing (the website preview's search box, the code
-    /// runner's text area and input box): that item alone is the web view's
-    /// (#899 u7-14d, HIGH 1 and the review's MEDIUM 1).
+    /// undo or redo.
     let typingUndoTitle: String?
 
     let typingRedoTitle: String?
@@ -139,10 +138,11 @@ nonisolated struct EditUndoFocus: Equatable, Sendable {
 
     /// What `firstResponder` holds. An editable `NSTextView` (every text
     /// field's field editor) is typing, titled by its own undo manager.
-    /// Anything inside a `WKWebView` gives only its undo manager's titles,
-    /// for the direction it can move: a page clicked to read, with no typing
-    /// history, leaves both items to the list (the review of u7-14d,
-    /// MEDIUM 1). Measured in a real window (#899
+    /// Anything inside a `WKWebView` is typing only while its undo manager
+    /// can undo or redo: then both items are the page's, so a second
+    /// Command-Z after undoing the typing does nothing (the sweep of int31,
+    /// item 1); a page clicked to read, with no typing history, leaves both
+    /// items to the list (the review of u7-14d, MEDIUM 1). Measured in a real window (#899
     /// u7-14d): with a page's `<textarea>` or `<input>` focused, the first
     /// responder is the `WKWebView` itself, its undo manager is the window's,
     /// typing makes "Undo Typing" and "Redo Typing", and `undo:` sent down
@@ -167,7 +167,11 @@ nonisolated struct EditUndoFocus: Equatable, Sendable {
                 redoTitle = manager.redoMenuItemTitle
             }
         }
-        return EditUndoFocus(sheetOrAlertIsOpen: sheetOpen, textFieldHasFocus: typingHasFocus, typingUndoTitle: undoTitle, typingRedoTitle: redoTitle)
+        let webViewHasTypingHistory: Bool = webViewHasFocus && (undoTitle != nil || redoTitle != nil)
+        if !typingHasFocus && !webViewHasTypingHistory {
+            return EditUndoFocus(sheetOrAlertIsOpen: sheetOpen, textFieldHasFocus: false, typingUndoTitle: nil, typingRedoTitle: nil)
+        }
+        return EditUndoFocus(sheetOrAlertIsOpen: sheetOpen, textFieldHasFocus: true, typingUndoTitle: undoTitle, typingRedoTitle: redoTitle)
     }
 
     /// Whether `responder` is a `WKWebView` or a view inside one.
@@ -440,15 +444,6 @@ final class EditUndoCommandsModel {
                 return EditUndoItem(title: typingTitle, isEnabled: true, route: .typing)
             }
             return EditUndoItem(title: plain, isEnabled: false, route: .greyed)
-        }
-        // A web view's own typing, in the direction it can move (the review
-        // of u7-14d, MEDIUM 1); otherwise the item is the list's, named.
-        var webTypingTitle: String? = now.typingRedoTitle
-        if direction == .backward {
-            webTypingTitle = now.typingUndoTitle
-        }
-        if let webTypingTitle {
-            return EditUndoItem(title: webTypingTitle, isEnabled: true, route: .typing)
         }
         if now.sheetOrAlertIsOpen {
             // 2026-11-19 ruling 1: greyed until the sheet closes.

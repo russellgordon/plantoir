@@ -417,24 +417,47 @@ final class EditUndoCommandsTests: XCTestCase {
         manager.setActionName("Typing")
         manager.endUndoGrouping()
         let focus: EditUndoFocus = EditUndoFocus.reading(firstResponder: made.window.firstResponder, sheetOrAlertIsOpen: false)
-        XCTAssertEqual(focus, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: false, typingUndoTitle: "Undo Typing", typingRedoTitle: nil))
+        XCTAssertEqual(focus, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: true, typingUndoTitle: "Undo Typing", typingRedoTitle: nil))
         manager.undo()
         let afterUndo: EditUndoFocus = EditUndoFocus.reading(firstResponder: made.window.firstResponder, sheetOrAlertIsOpen: false)
-        XCTAssertEqual(afterUndo, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: false, typingUndoTitle: nil, typingRedoTitle: "Redo Typing"))
+        XCTAssertEqual(afterUndo, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: true, typingUndoTitle: nil, typingRedoTitle: "Redo Typing"))
     }
 
-    /// A web view that can only redo its typing: Redo is the web view's,
-    /// Undo is the list's step, named (the review of u7-14d, MEDIUM 1). MUST
-    /// FAIL with Undo greyed while the web view can redo.
-    func testAWebViewThatCanOnlyRedoLeavesUndoToTheList() async throws {
+    /// A web view that can only redo its typing keeps both items (the sweep
+    /// of int31, item 1): Redo is the web view's, Undo is greyed and plain,
+    /// so a second Command-Z after undoing the typing in the code box does
+    /// nothing, never a course step. MUST FAIL with Undo reaching the list
+    /// while the web view can redo.
+    func testAWebViewThatCanOnlyRedoKeepsBothItems() async throws {
         let seen: EditUndoSeen = EditUndoSeen()
         let model: EditUndoCommandsModel = try await aModel(named: "webredo", seen: seen)
-        seen.focus = EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: false, typingUndoTitle: nil, typingRedoTitle: "Redo Typing")
+        seen.focus = EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: true, typingUndoTitle: nil, typingRedoTitle: "Redo Typing")
         XCTAssertEqual(model.item(.forward), EditUndoItem(title: "Redo Typing", isEnabled: true, route: .typing))
-        XCTAssertEqual(model.item(.backward), EditUndoItem(title: "Undo Add Section", isEnabled: true, route: .theList))
+        XCTAssertEqual(model.item(.backward), EditUndoItem(title: "Undo", isEnabled: false, route: .greyed))
+        await model.choose(.backward)
+        XCTAssertEqual(seen.moves, [])
         await model.choose(.forward)
         XCTAssertEqual(seen.typing, [.forward])
         XCTAssertEqual(seen.moves, [])
+
+        // Read from a real web view: only a redo left still counts as typing.
+        let made = aWindowWithAWebView()
+        defer {
+            made.window.close()
+        }
+        XCTAssertTrue(made.window.makeFirstResponder(made.webView))
+        let manager: UndoManager = try XCTUnwrap(made.webView.undoManager)
+        manager.groupsByEvent = false
+        manager.beginUndoGrouping()
+        manager.registerUndo(withTarget: made.webView) { (webView: WKWebView) in
+            manager.registerUndo(withTarget: webView) { (_: WKWebView) in }
+            manager.setActionName("Typing")
+        }
+        manager.setActionName("Typing")
+        manager.endUndoGrouping()
+        manager.undo()
+        seen.focus = EditUndoFocus.reading(firstResponder: made.window.firstResponder, sheetOrAlertIsOpen: false)
+        XCTAssertEqual(model.item(.backward), EditUndoItem(title: "Undo", isEnabled: false, route: .greyed))
     }
 
     /// A web view with focus and no typing history (the preview or a plan
