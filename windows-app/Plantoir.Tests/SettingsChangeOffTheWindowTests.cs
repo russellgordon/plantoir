@@ -163,4 +163,201 @@ public sealed class SettingsChangeOffTheWindowTests : IDisposable
         Assert.False(_settings.AChangeIsInHand);
         Assert.False(AppSettings.Load(StoreFile).AsksBeforeStoppingADeploy);
     }
+
+    // ---- #949 E1d2: a control's put-back is never a teacher's choice -----------------
+
+    /// <summary>A box as WinUI's is: setting it to a new value raises its change.</summary>
+    private sealed class Box
+    {
+        public bool Shown;
+        public Action<bool>? Changed;
+
+        public void Set(bool value)
+        {
+            if (Shown == value) return;
+            Shown = value;
+            Changed?.Invoke(value);
+        }
+    }
+
+    /// <summary>The Stopping box for a deploy, wired as the Deploying pane wires it.</summary>
+    private (Box Box, SettingsControlPutBack<bool> PutBack, List<Task<bool>> Begun) DeployBox(Func<bool, Task<bool>> change)
+    {
+        var box = new Box { Shown = _settings.AsksBeforeStoppingADeploy };
+        var putBack = new SettingsControlPutBack<bool>(_settings, () => box.Shown, () => _settings.AsksBeforeStoppingADeploy, stored => box.Set(stored));
+        var begun = new List<Task<bool>>();
+        box.Changed = asked => begun.Add(putBack.ChooseAsync(asked, change));
+        return (box, putBack, begun);
+    }
+
+    private Task<bool> ChangeDeployAsked(bool asked) =>
+        StopQuestionWording.SetAskedAsync(StopQuestion.Deploy, asked, _settings, StopQuestionChangedFrom.Settings, note: _ => { });
+
+    /// <summary>Waits for every change begun on the box, then for the list's turn to be free.</summary>
+    private void AllEnded(List<Task<bool>> begun)
+    {
+        int seen = 0;
+        while (true)
+        {
+            Task<Task<bool>[]> look = _window.Start(() => Task.FromResult(begun.ToArray()));
+            Task<bool>[] now = Finished(look, "the look");
+            if (now.Length == seen && !_settings.AChangeIsInHand) return;
+            Assert.True(now.Length <= 10, "the box kept changing on its own");
+            foreach (Task<bool> one in now) Finished(one, "a change");
+            seen = now.Length;
+        }
+    }
+
+    /// <summary>
+    /// Two quick clicks on one Stopping box while the list is held: each is
+    /// one step, the store holds the second, and the box shows it; the box
+    /// never flips on its own (the review's HIGH 1).
+    /// </summary>
+    [Fact]
+    public void TwoClicksWhileTheListIsHeldEndWithTheLastShownAndStored()
+    {
+        var (box, _, begun) = DeployBox(ChangeDeployAsked);
+        using (HoldTheList())
+        {
+            Finished(_window.Start(() => { box.Set(false); box.Set(true); return Task.FromResult(true); }), "the clicks");
+        }
+        AllEnded(begun);
+
+        Assert.Equal(2, begun.Count);
+        Assert.Equal(new[] { "true→false", "false→true" }, StepsMade());
+        Assert.True(AppSettings.Load(StoreFile).AsksBeforeStoppingADeploy);
+        Assert.True(Finished(_window.Start(() => Task.FromResult(box.Shown)), "the look"));
+    }
+
+    /// <summary>
+    /// Three quick clicks, the first of which changes nothing (refused): it
+    /// never puts the box back while the later clicks are in hand, so the
+    /// last choice is shown and stored. MUST FAIL with the put-back made while
+    /// a change is in hand: the box shows on, the store says off.
+    /// </summary>
+    [Fact]
+    public void AChoiceThatChangesNothingNeverOverridesALaterOne()
+    {
+        int calls = 0;
+        Task<bool> Change(bool asked)
+        {
+            calls += 1;
+            // The first change goes in turn but changes nothing, as a refused one does.
+            return calls == 1 ? _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, true) : ChangeDeployAsked(asked);
+        }
+        var (box, _, begun) = DeployBox(Change);
+        using (HoldTheList())
+        {
+            Finished(_window.Start(() => { box.Set(false); box.Set(true); box.Set(false); return Task.FromResult(true); }), "the clicks");
+        }
+        AllEnded(begun);
+
+        Assert.Equal(new[] { "true→false" }, StepsMade());
+        Assert.False(AppSettings.Load(StoreFile).AsksBeforeStoppingADeploy);
+        Assert.False(Finished(_window.Start(() => Task.FromResult(box.Shown)), "the look"));
+    }
+
+    /// <summary>
+    /// A choice that changes nothing puts the box back, and that put-back
+    /// begins no change of its own. MUST FAIL with the put-back taken for a
+    /// choice: a second change is begun.
+    /// </summary>
+    [Fact]
+    public void ThePutBackIsNeverAChoice()
+    {
+        int calls = 0;
+        Task<bool> Change(bool asked)
+        {
+            calls += 1;
+            return _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, true);
+        }
+        var (box, _, begun) = DeployBox(Change);
+        Finished(_window.Start(() => { box.Set(false); return Task.FromResult(true); }), "the click");
+        AllEnded(begun);
+
+        Assert.Equal(1, calls);
+        Assert.Empty(StepsMade());
+        Assert.True(Finished(_window.Start(() => Task.FromResult(box.Shown)), "the look"));
+    }
+
+    /// <summary>
+    /// Preview: "Last viewed" then "Front page" at once, both begun before the
+    /// first is made, end with the front page stored and shown, two steps (the
+    /// review's MEDIUM 2). MUST FAIL with the pane comparing the choice with
+    /// the store before its turn (the source check below).
+    /// </summary>
+    [Fact]
+    public void TwoPreviewChoicesEndWithTheSecondStoredAndShown()
+    {
+        var shown = PreviewStartPage.Setting.FrontPage;
+        var putBack = new SettingsControlPutBack<PreviewStartPage.Setting>(
+            _settings, () => shown, () => PreviewStartPage.Read(_settings.PreviewOpensAt), stored => shown = stored);
+        var begun = new List<Task<bool>>();
+        using (HoldTheList())
+        {
+            Finished(_window.Start(() =>
+            {
+                shown = PreviewStartPage.Setting.LastViewed;
+                begun.Add(putBack.ChooseAsync(shown, _settings.ChangePreviewOpensAtAsync));
+                shown = PreviewStartPage.Setting.FrontPage;
+                begun.Add(putBack.ChooseAsync(shown, _settings.ChangePreviewOpensAtAsync));
+                return Task.FromResult(true);
+            }), "the choices");
+        }
+        AllEnded(begun);
+
+        Assert.Equal(new[] { "\"frontPage\"→\"lastViewed\"", "\"lastViewed\"→\"frontPage\"" }, StepsMade());
+        Assert.Equal("frontPage", AppSettings.Load(StoreFile).PreviewOpensAt);
+        Assert.Equal(PreviewStartPage.Setting.FrontPage, Finished(_window.Start(() => Task.FromResult(shown)), "the look"));
+    }
+
+    /// <summary>
+    /// Every Settings control that puts its stored value back goes through
+    /// <see cref="SettingsControlPutBack{T}"/>, and Preview never compares a
+    /// choice with the store before its turn.
+    /// </summary>
+    [Fact]
+    public void EverySettingsControlPutsBackThroughTheOneGuard()
+    {
+        foreach (string pane in new[] { "DeployingSettingsPane.cs", "PreviewSettingsPane.cs", "AssistantSettingsPane.cs", "ObsidianSettingsPane.cs" })
+        {
+            string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", pane));
+            Assert.Contains("SettingsControlPutBack<", source);
+            Assert.Contains(".ChooseAsync(", source);
+        }
+        string preview = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "PreviewSettingsPane.cs"));
+        Assert.DoesNotContain("_settings.PreviewOpensAt) == choice", preview);
+    }
+
+    /// <summary>
+    /// A change that throws does not stop the changes begun after it (the
+    /// review's LOW 4). MUST FAIL with the turn handed on only when a change
+    /// ends without throwing.
+    /// </summary>
+    [Fact]
+    public void AChangeThatThrowsDoesNotStopTheNextOne()
+    {
+        Func<UndoDoor> door = _settings.StepDoor!;
+        int doors = 0;
+        _settings.StepDoor = () =>
+        {
+            doors += 1;
+            if (doors == 1) throw new InvalidOperationException("a door that throws once");
+            return door();
+        };
+        Task<bool> first;
+        Task<bool> second;
+        using (HoldTheList())
+        {
+            first = _window.Start(() => _settings.ChangeAssistantAsksBeforeChangingAsync(false));
+            second = _window.Start(() => _settings.ChangePreviewOpensAtAsync(PreviewStartPage.Setting.LastViewed));
+            Finished(_window.Start(() => Task.FromResult(true)), "the window");
+        }
+
+        Assert.True(((IAsyncResult)first).AsyncWaitHandle.WaitOne(Limit), "the first change never ended");
+        Assert.True(first.IsFaulted);
+        Assert.True(Finished(second, "the second change"));
+        Assert.Equal(new[] { "\"frontPage\"→\"lastViewed\"" }, StepsMade());
+        Assert.Equal("lastViewed", AppSettings.Load(StoreFile).PreviewOpensAt);
+    }
 }
