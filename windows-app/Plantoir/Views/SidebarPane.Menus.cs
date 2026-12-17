@@ -113,6 +113,7 @@ public sealed partial class SidebarPane
             CourseActivity.PublishChanged -= Changed;
             CourseActivity.PreviewChanged -= Changed;
             CourseActivity.AssistChanged -= Changed;
+            CourseActivity.UndoHoldsChanged -= Changed;
             _openMenusStopListening.Remove(menu);
         }
         // Listening from the moment the state is read, not from Opened (n9cw review LOW 1): a change raised between
@@ -125,6 +126,8 @@ public sealed partial class SidebarPane
                 CourseActivity.PublishChanged += Changed;
                 CourseActivity.PreviewChanged += Changed;
                 CourseActivity.AssistChanged += Changed;
+                // #949 E3: an Undo of this copy beginning or ending (E2b's leftover).
+                CourseActivity.UndoHoldsChanged += Changed;
                 _openMenusStopListening[menu] = StopListening;
                 listening = true;
             }

@@ -364,6 +364,12 @@ public static class ActivityTrail
         /// </summary>
         UndidOrRedidAChange,
         /// <summary>
+        /// Edit ▸ Undo or Edit ▸ Redo did not move the step it named: the course
+        /// and section, the item's title, the reason, whether the list was
+        /// cleared (#949 E3, the mac's u7-25).
+        /// </summary>
+        UndoOrRedoRefused,
+        /// <summary>
         /// An error caught on the Undo, Redo or launch recovery paths that
         /// used to be dropped (#1083, Round 30): the action, the step's fixed
         /// words, the action's key, the kind of error by type and HResult, and
@@ -1096,6 +1102,7 @@ public static class ActivityTrail
         Event.UndoKeptWhatItReplaced => "undo kept what it replaced",
         Event.UndoRefusedForAChangeLeftPartWay => "undo refused for a change left part way",
         Event.UndidOrRedidAChange => "undid or redid a change",
+        Event.UndoOrRedoRefused => "undo or redo refused",
         Event.ActionMetAnError => "action met an error",
         Event.UndoCouldNotRecordAStep => "undo could not record a step",
         Event.UndoMovedChangesMadeWithNoFolderOpen => "undo moved changes made with no folder open",

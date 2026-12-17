@@ -59,7 +59,10 @@ public sealed class EditUndoCommandsTests : IDisposable
         Assert.False(choice.MovedTheStep);
         Assert.True(File.Exists(first));
         Assert.True(File.Exists(second));
-        Assert.Empty(lines);
+        // Nothing said, one "undo or redo refused" line (#949 E3).
+        Assert.True(choice.Outcome.NotTheNamedStep);
+        Assert.Null(choice.Said);
+        Assert.Equal(Plantoir.Core.Scripting.ActivityTrail.Event.UndoOrRedoRefused, Assert.Single(lines).Event);
     }
 
     [Fact]

@@ -120,8 +120,8 @@ public sealed partial class MainWindow
     /// <summary>
     /// An item chosen, from the menu or by its key: the focused text box's own
     /// undo, or the step the item named moved off this thread; then the step's
-    /// course shown and the menu drawn again. A refused move says nothing here
-    /// (E3 gives it words) and changes nothing.
+    /// course shown and the menu drawn again. A move that did not go ahead
+    /// changes nothing and says its ruled words, if its reason has any (E3).
     /// </summary>
     private async void ChooseEditItem(bool backward)
     {
@@ -146,9 +146,9 @@ public sealed partial class MainWindow
         if (IsClosed) return;
         if (choice.MovedTheStep) ShowTheResult(choice);
         ApplyTheEditMenu(TheFocusedTextBox());
-        if (choice.ObsidianDidNotCloseTitle is { } title && choice.ObsidianDidNotCloseText is { } text)
+        if (choice.Said is { } said)
         {
-            await SayObsidianDidNotClose(title, text);
+            await SayWhyNothingMoved(said);
         }
     }
 
@@ -194,21 +194,25 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>Obsidian still running after the yes: nothing moved, and the ruled title and sentence say so (Round 28 number 4).</summary>
-    private async Task SayObsidianDidNotClose(string title, string text)
+    /// <summary>
+    /// Nothing moved, and the reason has ruled words (#949 E3; Round 21 numbers
+    /// 1 to 3, Round 28 number 4): one dialog built from its title and its
+    /// message, never joined, with the one OK the app's other alerts have.
+    /// </summary>
+    private async Task SayWhyNothingMoved(EditUndoSaid said)
     {
         if (IsClosed || Content?.XamlRoot is not { } root) return;
         var dialog = new ContentDialog
         {
-            Title = title,
-            Content = FormBuilders.DialogExplanation(text),
+            Title = said.Title,
+            Content = FormBuilders.DialogExplanation(said.Message),
             CloseButtonText = "OK",
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = root,
         };
-        AutomationProperties.SetAutomationId(dialog, "editUndoObsidianDidNotClose");
+        AutomationProperties.SetAutomationId(dialog, "editUndoRefused");
         try { await dialog.ShowAsync(); }
-        catch (Exception ex) { App.LogDiagnostic($"Edit menu Obsidian refusal could not be shown: {ex.Message}"); }
+        catch (Exception ex) { App.LogDiagnostic($"Edit menu refusal could not be shown: {ex.Message}"); }
     }
 
     /// <summary>

@@ -9,6 +9,9 @@ internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved
 
     /// <summary>The question asked when Obsidian was still running after the yes: nothing moved (Round 28 number 4); null otherwise.</summary>
     internal UndoObsidianHold.Question? ObsidianDidNotClose { get; init; }
+
+    /// <summary>What the window says because nothing moved: the ruled title and message (#949 E3); null says nothing.</summary>
+    internal EditUndoSaid? Said { get; init; }
 }
 
 /// <summary>
@@ -146,7 +149,9 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     /// The item chosen: the step it named moved, off the UI thread, in the
     /// list the answer was judged from; another step newest now is refused
     /// before anything moves. One trail line "undid or redid a change" on a
-    /// move, none on a refusal. The menu is judged again either way.
+    /// move; "undo or redo refused" for a choice that did not move the step it
+    /// named, with the ruled words to say where a reason has them (#949 E3,
+    /// the mac's u7-25). The menu is judged again either way.
     /// </summary>
     internal async Task<EditUndoChoice> Choose(bool backward, UndoMenuItem shown, Action<UndoTrailLine>? trail)
     {
@@ -155,6 +160,12 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         if (shown.Seq is not { } seq || !shown.IsEnabled || judged.Seq != seq)
         {
             // Overtaken or greyed: nothing moves, and the menu is judged again (E1a's review, LOW 2).
+            // An item that named a step now overtaken says nothing (the menu redraws): one trail line (E3).
+            if (shown.Seq is not null && shown.IsEnabled)
+            {
+                trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoOrRedoRefused, null, null,
+                    EditUndoWording.RefusedLine(shown.Title, EditUndoWording.ReasonNotTheNamedStep, false)));
+            }
             await Refresh();
             return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder);
         }
@@ -183,19 +194,47 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                     await Refresh();
                     return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder);
                 }
+                // A hold begun while the question was open (an assistant's
+                // turn starting) is looked for too, before Obsidian is quit
+                // (the review of E2a, LOW 2): nothing is quit for an Undo the
+                // hold would refuse.
+                bool heldAfterTheYes = false;
                 UndoObsidianHold.Held<UndoOutcome> held = await UndoObsidianHold.ClosingObsidianAsync(
                     request, obsidian.Calls,
                     // Judged off this thread: it takes the journal's lock and
                     // reads its files (E1e's review, MEDIUM 1).
-                    () => Task.Run(() => StillTheNamedStep(folder, seq, direction)),
+                    () => Task.Run(() =>
+                    {
+                        if (!StillTheNamedStep(folder, seq, direction)) return false;
+                        heldAfterTheYes = judged.Lease is { } lease && UndoLeaseCheck.IsHeld(lease, UndoHoldsInThisCopy.Now());
+                        return !heldAfterTheYes;
+                    }),
                     () => Move(backward, folder, seq),
                     result => result.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone);
                 if (held.Kind != UndoObsidianHold.HeldKind.ActRan || held.ActOutcome is null)
                 {
-                    await Refresh();
                     UndoObsidianHold.Question? stillOpen = null;
-                    if (held.Kind == UndoObsidianHold.HeldKind.ObsidianDidNotClose) stillOpen = request.Question;
-                    return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder) { ObsidianDidNotClose = stillOpen };
+                    EditUndoSaid? said = null;
+                    if (held.Kind == UndoObsidianHold.HeldKind.ObsidianDidNotClose)
+                    {
+                        // Round 28 number 4: the ruled title and sentence, and one trail line.
+                        stillOpen = request.Question;
+                        said = new EditUndoSaid(UndoObsidianHold.DidNotCloseTitle, UndoObsidianHold.DidNotCloseText(request.Question));
+                        trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, EditUndoWording.ReasonObsidianStillOpen, false));
+                    }
+                    else if (held.Kind == UndoObsidianHold.HeldKind.NotTheNamedStep && heldAfterTheYes)
+                    {
+                        // Held elsewhere now: refused as the move would refuse it, with its words.
+                        var busy = new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+                        trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, EditUndoWording.Reason(busy)!, false));
+                        said = EditUndoWording.WhatToSay(busy, backward, judged);
+                    }
+                    else if (held.Kind == UndoObsidianHold.HeldKind.NotTheNamedStep)
+                    {
+                        trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, EditUndoWording.ReasonNotTheNamedStep, false));
+                    }
+                    await Refresh();
+                    return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder) { ObsidianDidNotClose = stillOpen, Said = said };
                 }
                 outcome = held.ActOutcome;
             }
@@ -204,9 +243,20 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         if (moved)
         {
             trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndidOrRedidAChange, judged.Course, judged.Section, shown.Title));
+            await Refresh();
+            return new EditUndoChoice(outcome, judged, folder);
         }
+        // Nothing moved (#949 E3): one trail line for every reason but not
+        // available and nothing to undo, and the ruled words where a reason
+        // has them; each other reason says nothing. The list and the files are
+        // as they were.
+        if (EditUndoWording.Reason(outcome) is { } reason)
+        {
+            trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, reason, outcome.ClearedTheList));
+        }
+        EditUndoSaid? toSay = EditUndoWording.WhatToSay(outcome, backward, judged);
         await Refresh();
-        return new EditUndoChoice(outcome, moved ? judged : null, folder);
+        return new EditUndoChoice(outcome, null, folder) { Said = toSay };
     }
 
     /// <summary>The step named, moved off the UI thread in the list it was judged from; a list that cannot be read answers ListUnavailable.</summary>

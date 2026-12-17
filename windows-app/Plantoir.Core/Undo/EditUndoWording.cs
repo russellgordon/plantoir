@@ -1,0 +1,167 @@
+using Plantoir.Core.Models;
+
+namespace Plantoir.Core.Undo;
+
+/// <summary>What a dialog says: its title, then its message, kept apart (the review of the mac's u7-25, MEDIUM 1).</summary>
+public sealed record EditUndoSaid(string Title, string Message);
+
+/// <summary>
+/// #949 E3 (the mac's <c>EditUndoWording</c>, u7-25): what Edit ▸ Undo and
+/// Edit ▸ Redo say when they do not go ahead, and the trail line that records
+/// it. The sentences are <c>shared-rules.json → undo.wording</c>, letter for
+/// letter (Round 21 numbers 1 to 3); the action is named as the item names it,
+/// without "Undo " or "Redo ", and the computer is "your PC". A reason with no
+/// ruled words says nothing and writes its trail line only.
+/// </summary>
+internal static class EditUndoWording
+{
+    // ---- Stored properties ---------------------------------------------------------
+
+    /// <summary><c>undo.wording.editUndoRefusedChangedSince</c>.</summary>
+    internal const string UndoRefusedChangedSince = "Plantoir did not undo {action}, because “{page}” has been changed since then. Nothing was changed.";
+
+    /// <summary><c>undo.wording.editRedoRefusedChangedSince</c>.</summary>
+    internal const string RedoRefusedChangedSince = "Plantoir did not redo {action}, because “{page}” has been changed since then. Nothing was changed.";
+
+    /// <summary><c>undo.wording.editUndoEarlierChangesGone</c>: the second paragraph of an Undo refused for a change since, when the list was cleared.</summary>
+    internal const string EarlierChangesGone = "Earlier changes can no longer be undone. To get an earlier version back, restore the course from a backup.";
+
+    /// <summary><c>undo.wording.editUndoStillWorking</c>.</summary>
+    internal const string UndoStillWorking = "Plantoir did not undo {action}, because it is still working on {course}. Wait until it has finished, then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoStillWorking</c>.</summary>
+    internal const string RedoStillWorking = "Plantoir did not redo {action}, because it is still working on {course}. Wait until it has finished, then choose Edit > Redo again.";
+
+    /// <summary><c>undo.wording.editUndoListUnreadable</c>.</summary>
+    internal const string UndoListUnreadable = "Plantoir could not undo {action}, because it could not read its record of your recent changes. Nothing was changed. Check that your {computer} has free disk space, then try again. If it happens again, quit and reopen Plantoir.";
+
+    /// <summary><c>undo.wording.editRedoListUnreadable</c>.</summary>
+    internal const string RedoListUnreadable = "Plantoir could not redo {action}, because it could not read its record of your recent changes. Nothing was changed. Check that your {computer} has free disk space, then try again. If it happens again, quit and reopen Plantoir.";
+
+    /// <summary>The trail's reason when the step the item named is no longer the newest.</summary>
+    internal const string ReasonNotTheNamedStep = "the step it named was no longer the newest";
+
+    /// <summary>The trail's reason when Obsidian did not close.</summary>
+    internal const string ReasonObsidianStillOpen = "Obsidian was still open";
+
+    // ---- Functions -------------------------------------------------------------------
+
+    /// <summary>
+    /// A ruled sentence as a dialog's title and message: the template is cut at
+    /// its first ". " BEFORE anything is put in, so a page named "Unit 1.
+    /// Introduction" is never cut (the mac's u7-25 review, MEDIUM 1).
+    /// </summary>
+    internal static EditUndoSaid Parts(string template, string action, string? page = null, string? course = null)
+    {
+        int end = template.IndexOf(". ", StringComparison.Ordinal);
+        string title = template.Substring(0, end + 1);
+        string message = template.Substring(end + 2);
+        return new EditUndoSaid(Fill(title, action, page, course), Fill(message, action, page, course));
+    }
+
+    /// <summary>The placeholders put in: the action, the page, the course, and this app's word for the computer.</summary>
+    private static string Fill(string text, string action, string? page, string? course)
+    {
+        string filled = text.Replace("{action}", action, StringComparison.Ordinal);
+        if (page is not null) filled = filled.Replace("{page}", page, StringComparison.Ordinal);
+        if (course is not null) filled = filled.Replace("{course}", course, StringComparison.Ordinal);
+        return filled.Replace("{computer}", MachineWord.Name, StringComparison.Ordinal);
+    }
+
+    /// <summary>A page as the sentence names it: its file name, without ".md".</summary>
+    internal static string PageName(string path)
+    {
+        string forward = path.Replace('\\', '/');
+        int slash = forward.LastIndexOf('/');
+        string fileName = slash >= 0 ? forward.Substring(slash + 1) : forward;
+        if (fileName.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return fileName.Substring(0, fileName.Length - 3);
+        return fileName;
+    }
+
+    /// <summary>
+    /// What is said for an outcome that did not move, or null where none is
+    /// ruled: not available and nothing to undo (ruling 10), the other
+    /// refusals, a plain item (a Settings change), a busy course not known, a
+    /// step no longer the one named.
+    /// </summary>
+    internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged)
+    {
+        if (outcome.NotTheNamedStep) return null;
+        if (judged.Name is not { } action) return null;
+        switch (outcome.Kind)
+        {
+            case UndoOutcomeKind.Refused:
+                if (outcome.Refusal is not { Kind: UndoRefusalKind.ChangedSince } refusal) return null;
+                string page = PageName(refusal.Path ?? "");
+                EditUndoSaid parts = Parts(backward ? UndoRefusedChangedSince : RedoRefusedChangedSince, action, page: page);
+                // The second paragraph only for an Undo that cleared the list: a Redo keeps its list (ruling 20).
+                if (backward && outcome.ClearedTheList) return parts with { Message = parts.Message + "\n\n" + EarlierChangesGone };
+                return parts;
+            case UndoOutcomeKind.AnotherChangeIsUnderWay:
+                if (judged.Course is not { } course) return null;
+                return Parts(backward ? UndoStillWorking : RedoStillWorking, action, course: course);
+            case UndoOutcomeKind.ListUnavailable:
+                return Parts(backward ? UndoListUnreadable : RedoListUnreadable, action);
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>The trail's reason for an outcome that did not move, or null when nothing is written (not available, nothing to undo).</summary>
+    internal static string? Reason(UndoOutcome outcome)
+    {
+        if (outcome.NotTheNamedStep) return ReasonNotTheNamedStep;
+        switch (outcome.Kind)
+        {
+            case UndoOutcomeKind.Refused:
+                UndoRefusal? refusal = outcome.Refusal;
+                string path = refusal?.Path ?? "";
+                switch (refusal?.Kind)
+                {
+                    case UndoRefusalKind.ChangedSince:
+                        if (refusal.Others > 0) return path + " changed since and " + refusal.Others + " more";
+                        return path + " changed since";
+                    case UndoRefusalKind.FileIsInUse:
+                        return path + " is in use by another program";
+                    case UndoRefusalKind.CannotTellNow:
+                        return path + " could not be read just now";
+                    case UndoRefusalKind.CouldNotWrite:
+                        return "nothing could be written to " + path;
+                    case UndoRefusalKind.ContentMissing:
+                        return "what " + path + " held before is no longer kept";
+                    default:
+                        return "the step could not be read by this version";
+                }
+            case UndoOutcomeKind.AnotherChangeIsUnderWay:
+                return "another change was under way";
+            case UndoOutcomeKind.ListUnavailable:
+                return "the undo list could not be read";
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// The "undo or redo refused" line, after the place: "Undo Publish Pages
+    /// from the Edit menu was refused: A.md changed since. The list is kept."
+    /// </summary>
+    internal static string RefusedLine(string title, string reason, bool clearedTheList)
+    {
+        string start = title + " from the Edit menu was refused: " + reason;
+        if (clearedTheList) return start + "; the list was cleared.";
+        return start + ". The list is kept.";
+    }
+
+    /// <summary>The item's title as the trail names it: "Undo " or "Redo " and the step's name, or plain, never the course in brackets.</summary>
+    internal static string TitleOf(UndoMenuJudged judged)
+    {
+        string word = UndoMenuTitles.Word(judged.Backward);
+        if (judged.Name is null) return word;
+        return word + " " + judged.Name;
+    }
+
+    /// <summary>The one trail line for a choice that did not move the step it named.</summary>
+    internal static UndoTrailLine RefusedTrailLine(UndoMenuJudged judged, string reason, bool clearedTheList) =>
+        new(Scripting.ActivityTrail.Event.UndoOrRedoRefused, judged.Course, judged.Section,
+            RefusedLine(TitleOf(judged), reason, clearedTheList));
+}

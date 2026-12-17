@@ -281,6 +281,31 @@ public sealed class SettingsChangeOffTheWindowTests : IDisposable
     }
 
     /// <summary>
+    /// A choice that changes nothing on one box while a change on ANOTHER
+    /// control is in hand: the box is put back once that change ends (the
+    /// review of E1d2, LOW 6). MUST FAIL with the put-back skipped while any
+    /// change is in hand: the box keeps the choice the store never took.
+    /// </summary>
+    [Fact]
+    public void ARefusedChoicePutsItsBoxBackAfterAnotherControlsChange()
+    {
+        Task<bool> Unchanged(bool asked) => _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, true);
+        var (box, _, begun) = DeployBox(Unchanged);
+        Task<bool> other;
+        using (HoldTheList())
+        {
+            Finished(_window.Start(() => { box.Set(false); return Task.FromResult(true); }), "the click");
+            other = _window.Start(() => _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Share, false));
+        }
+        AllEnded(begun);
+        Assert.True(Finished(other, "the other control's change"));
+        AllEnded(begun);
+
+        Assert.True(AppSettings.Load(StoreFile).AsksBeforeStoppingADeploy);
+        Assert.True(Finished(_window.Start(() => Task.FromResult(box.Shown)), "the look"));
+    }
+
+    /// <summary>
     /// Preview: "Last viewed" then "Front page" at once, both begun before the
     /// first is made, end with the front page stored and shown, two steps (the
     /// review's MEDIUM 2). MUST FAIL with the pane comparing the choice with

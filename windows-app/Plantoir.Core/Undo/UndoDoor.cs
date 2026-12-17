@@ -133,6 +133,13 @@ internal sealed record UndoOutcome(UndoOutcomeKind Kind, long? Seq = null, UndoR
     /// </summary>
     internal bool ListIsBusy { get; init; }
 
+    /// <summary>
+    /// <see cref="UndoOutcomeKind.AnotherChangeIsUnderWay"/> because the step
+    /// Edit ▸ Undo or Redo named is no longer the newest (#949 E3, the mac's
+    /// u7-14c item 4): said nothing, the menu redraws, one trail line.
+    /// </summary>
+    internal bool NotTheNamedStep { get; init; }
+
     /// <summary><see cref="UndoOutcomeKind.InTheRecycleBinWithoutAStep"/>: where the file is now.</summary>
     internal string? ResultingPath { get; init; }
 
@@ -558,7 +565,7 @@ internal sealed partial class UndoDoor
         long seq = record.Seq;
         // The Edit menu moves only the step it named (the mac's u7-14c item 4):
         // a newer step judged since is another change, and nothing moves.
-        if (namedSeq is { } named && named != seq) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+        if (namedSeq is { } named && named != seq) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay) { NotTheNamedStep = true };
         if (RootOf(record.Step) is not { } root) return new UndoOutcome(UndoOutcomeKind.NotAvailable);
         // Never undone or redone with its re-derivation skipped.
         foreach (UndoOp op in record.Step.Ops)
