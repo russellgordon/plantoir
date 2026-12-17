@@ -181,7 +181,7 @@ public static class CourseActivity
     /// </summary>
     public static string? StartOfYearGroupWaits(string folderPath, string courseCode)
     {
-        if (RenameMenuReason(folderPath, courseCode) is { } renaming) return renaming;
+        if (LongChangeMenuReason(folderPath, courseCode) is { } renaming) return renaming;
         if (IsPublishing(folderPath, courseCode)) return AvailableOnceDeployCompleted;
         return null;
     }
@@ -195,7 +195,7 @@ public static class CourseActivity
     /// the source course.
     /// </summary>
     public static string? CopyAPageWaits(string folderPath, string courseCode) =>
-        RenameMenuReason(folderPath, courseCode);
+        LongChangeMenuReason(folderPath, courseCode);
 
     /// <summary>
     /// The short line naming what stands in the way of structural work on
@@ -204,8 +204,9 @@ public static class CourseActivity
     public static string? BusyReason(string folderPath, string courseCode)
     {
         // A Rename folder of the course is said FIRST, as the mac's
-        // structuralHoldReason does (#899 W8b-19b1).
-        if (RenameMenuReason(folderPath, courseCode) is { } renaming) return renaming;
+        // structuralHoldReason does (#899 W8b-19b1), then a whole-course
+        // restore of it (#899 Win-37, the mac's u7-23).
+        if (LongChangeMenuReason(folderPath, courseCode) is { } renaming) return renaming;
         bool previewing = IsPreviewing(folderPath, courseCode);
         bool publishing = IsPublishing(folderPath, courseCode);
         if (previewing && publishing) return "Available once preview and deploy complete";
@@ -412,12 +413,51 @@ public static class CourseActivity
             : SpecialNames.RenameFolderUnderWayMenuReason;
     }
 
+    /// <summary>
+    /// True while a LONG change holds the course, in any window (#899 Win-37,
+    /// the mac's <c>longChangeIsUnderWay</c>; Round 16 ruling 1): a Rename
+    /// folder or a Rename Course of it, or a whole-course restore of it from a
+    /// backup. Everything a rename greys reads this, so a restore greys the
+    /// same items; quick changes grey nothing.
+    /// </summary>
+    public static bool LongChangeIsUnderWay(string folderPath, string courseCode) =>
+        CourseIsRenamingAFolder(folderPath, courseCode) || CourseIsBeingRestored(folderPath, courseCode);
+
+    /// <summary>
+    /// The reason under an item a long change of the course greys, or null
+    /// when none holds it, in the mac's order (u7-23: rename, then restore):
+    /// <see cref="RenameMenuReason"/>, else
+    /// <c>undo.wording.restoreCourseUnderWayMenuReason</c> while the course
+    /// is being restored (Round 17).
+    /// </summary>
+    public static string? LongChangeMenuReason(string folderPath, string courseCode)
+    {
+        if (RenameMenuReason(folderPath, courseCode) is { } renaming) return renaming;
+        if (CourseIsBeingRestored(folderPath, courseCode)) return SpecialNames.RestoreCourseUnderWayMenuReason;
+        return null;
+    }
+
+    /// <summary>
+    /// Why Course Settings' Unit word Rename… is greyed, or null when it is
+    /// not (#899 Win-37, Round 23 number 4): while the course is being renamed
+    /// (<c>renameCourseUnderWayMenuReason</c>) or restored
+    /// (<c>restoreCourseUnderWayMenuReason</c>). A Rename folder keeps its
+    /// refusal at the sheet's click, as the mac's does.
+    /// </summary>
+    public static string? UnitWordRenameWaits(string folderPath, string courseCode)
+    {
+        if (CourseIsBeingRenamed(folderPath, courseCode)) return SpecialNames.RenameCourseUnderWayMenuReason;
+        if (CourseIsBeingRestored(folderPath, courseCode)) return SpecialNames.RestoreCourseUnderWayMenuReason;
+        return null;
+    }
+
     private static readonly List<FolderRenameClaim> _folderRenames = new();
 
     /// <summary>
     /// Raised, outside the gate, when a Rename folder's claim begins, begins
-    /// its swap, or ends (#899 W8b-19b1): each window re-applies what a
-    /// rename greys on its own thread. Never raised for a refused claim, a
+    /// its swap, or ends (#899 W8b-19b1), and when a whole-course restore
+    /// begins or ends (#899 Win-37): each window re-applies what a long
+    /// change greys on its own thread. Never raised for a refused claim, a
     /// refused swap, or a second end. Static: a subscriber lets go on close.
     /// </summary>
     public static event Action? FolderRenameChanged;
@@ -433,7 +473,7 @@ public static class CourseActivity
         row switch
         {
             SubjectMenuRules.Row.Course or SubjectMenuRules.Row.Section => BusyReason(folderPath, courseCode) is not null,
-            SubjectMenuRules.Row.Backup or SubjectMenuRules.Row.Archived => CourseIsRenamingAFolder(folderPath, courseCode),
+            SubjectMenuRules.Row.Backup or SubjectMenuRules.Row.Archived => LongChangeIsUnderWay(folderPath, courseCode),
             _ => false,
         };
 
@@ -445,7 +485,7 @@ public static class CourseActivity
     /// </summary>
     public static bool FolderRenameUnderWayOn(SubjectMenuRules.Row row, string folderPath, string courseCode) =>
         row is SubjectMenuRules.Row.Course or SubjectMenuRules.Row.Section
-        && CourseIsRenamingAFolder(folderPath, courseCode);
+        && LongChangeIsUnderWay(folderPath, courseCode);
 
     /// <summary>
     /// The sentence an act on a course is refused with at the click while a
@@ -715,7 +755,16 @@ public static class CourseActivity
     {
         var record = new PublishRecord(folderPath, courseCode, 0);
         lock (_gate) _restores.Add(record);
-        return new Token(() => { lock (_gate) _restores.Remove(record); });
+        // #899 Win-37: each window re-applies what a long change greys, when
+        // the restore begins and when it ends, however it ends (the token is
+        // disposed on every exit; a second dispose raises nothing).
+        FolderRenameChanged?.Invoke();
+        return new Token(() =>
+        {
+            bool ended;
+            lock (_gate) ended = _restores.Remove(record);
+            if (ended) FolderRenameChanged?.Invoke();
+        });
     }
 
     /// <summary>True while a whole course is being restored, in any window: a Rename folder of it may not begin its swap. The mac's <c>courseIsBeingRestored</c>.</summary>

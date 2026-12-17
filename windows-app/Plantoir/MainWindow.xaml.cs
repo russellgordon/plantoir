@@ -1505,10 +1505,9 @@ public sealed partial class MainWindow : Window
                 ShowRestorePane("archived:" + item.Id, archivedEnabled, made => EmptyState(item.Title,
                     $"{item.Subtitle}. It is not part of your courses until you restore it.",
                     "Restore…", () => Sidebar.ConfirmRestore(item),
-                    // The SAME confirmation the sidebar's menu asks: a
-                    // destructive action reached from a different place must
-                    // not ask a different question.
-                    "Delete Archive…", () => Sidebar.ConfirmDeleteArchive(item),
+                    // The SAME delete the sidebar's menu makes: asks nothing,
+                    // to the Recycle Bin as one Undo step (#899 W9e).
+                    BackupDeleteWording.DeleteArchiveTitle, () => Sidebar.DeleteArchive(item),
                     actionEnabled: archivedEnabled,
                     actionMade: made));
                 break;
@@ -1570,7 +1569,7 @@ public sealed partial class MainWindow : Window
             $"{backup.SubtitleFor(Workspace.ClassNounOf(backup.CourseCode))}. Restoring puts {backup.CourseCode} back to exactly this " +
             "moment — the current version is archived first, and the backup is kept.",
             "Restore…", () => Sidebar.ConfirmRestoreBackup(backup),
-            "Delete Backup…", () => Sidebar.ConfirmDeleteBackup(backup),
+            BackupDeleteWording.DeleteBackupsCommand(1), () => Sidebar.DeleteBackup(backup),
             actionEnabled: enabled,
             actionMade: made));
     }
@@ -1593,7 +1592,7 @@ public sealed partial class MainWindow : Window
     /// Whether the backup or archived pane on show would now draw its
     /// Restore… otherwise than it did. Only then does a Rename folder's change
     /// notice draw it again, so a rename of another course leaves the pane,
-    /// and the keyboard focus on its Delete…, alone (#899 W8b-19b review 1,
+    /// and the keyboard focus on its Delete Backup, alone (#899 W8b-19b review 1,
     /// LOW 3). False when no such pane is shown.
     /// </summary>
     private bool RestorePaneIsStale()

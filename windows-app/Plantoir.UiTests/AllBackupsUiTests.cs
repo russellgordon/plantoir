@@ -46,11 +46,11 @@ public class AllBackupsUiTests
         app.PressRowMenuItem("backupsGroup", "All Backups…");
 
         // Nothing chosen yet: the button is greyed and offers no count — never
-        // "Delete 0 Backups…" (bundle 11, ruling U9).
+        // "Delete 0 Backups" (bundle 11, ruling U9); no ellipsis (#899 W9d).
         var none = app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
         Assert.True(Retry.WhileNull(() => none = app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")),
                                     TimeSpan.FromSeconds(10)).Result is not null, "All Backups opened no dialog");
-        Assert.Equal("Delete Backups…", none!.Name);
+        Assert.Equal("Delete Backups", none!.Name);
         Assert.False(none.IsEnabled, "Delete was offered with nothing chosen");
 
         var first = app.Find("allBackups-" + Names[0], "the first backup's line");
@@ -72,21 +72,14 @@ public class AllBackupsUiTests
 
         // Read in the dialog itself, not a whole-desktop query by name.
         var button = Retry.WhileNull(
-            () => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")) is { Name: "Delete 2 Backups…" } b ? b : null,
+            () => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")) is { Name: "Delete 2 Backups" } b ? b : null,
             TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(button is not null, "two backups were not chosen together; the dialog's button reads \"" +
             (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Properties.Name.ValueOrDefault ?? "(no dialog)") + "\"");
         button!.AsButton().Invoke();
 
-        // The CONFIRMATION's own button, found inside the dialog titled for it
-        // and pressed by Invoke: a mouse click while the dialog was still
-        // animating in landed nowhere and nothing was deleted (run 3).
-        var confirm = Retry.WhileNull(
-            () => app.OpenDialog() is { Name: "Delete 2 backups?" } d ? d.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")) : null,
-            TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
-        Assert.NotNull(confirm);
-        Assert.Equal("Delete", confirm!.Name);
-        confirm.AsButton().Invoke();
+        // Asked nothing (#899 W9d): the two go to the Recycle Bin (the run's
+        // own folder under --state-dir) as one Undo step.
 
         // The sidebar's Backups group starts FOLDED, and a folded TreeView
         // item's children are not in the tree at all — so before bundle 11
@@ -98,8 +91,7 @@ public class AllBackupsUiTests
                                      TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(300)).Result,
                     "the two backups were not deleted from disk");
         Assert.True(File.Exists(Path.Combine(dir, Names[2])));
-        // All Backups closes with Done (never the confirmation's Cancel).
-        Retry.WhileTrue(() => app.OpenDialog()?.Name == "Delete 2 backups?", TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200));
+        // All Backups closed with its Delete button; Done only if it is still up.
         if (app.OpenDialog()?.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton")) is { Name: "Done" } done) done.AsButton().Invoke();
         Thread.Sleep(1500);
         var group = app.Find("backupsGroup", "the Backups group");
@@ -126,7 +118,7 @@ public class AllBackupsUiTests
     /// <summary>
     /// #491 item 7: newest first until a header is pressed; pressing Made flips
     /// it; the header's buttons take no row's id; and a right-click offers
-    /// Restore…, Show in File Explorer and Delete… — Delete… last. (Show in
+    /// Restore…, Show in File Explorer and Delete — Delete last. (Show in
     /// File Explorer is not pressed: it would open a window on the desk.)
     /// </summary>
     [UiFact]
@@ -151,7 +143,7 @@ public class AllBackupsUiTests
             return restore?.Parent?.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem));
         }, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
         Assert.NotNull(menuItems);
-        Assert.Equal(new[] { "Restore…", "Show in File Explorer", "Delete…" }, menuItems!.Select(item => item.Name).ToArray());
+        Assert.Equal(new[] { "Restore…", "Show in File Explorer", "Delete Backup" }, menuItems!.Select(item => item.Name).ToArray());
         Assert.True(menuItems[0].IsEnabled, "Restore… was greyed with one backup chosen by the right-click");
         Assert.True(app.Find("allBackups-" + Names[1], "the middle backup's line").AsListBoxItem().IsSelected,
                     "the right-click did not select the row it was on");

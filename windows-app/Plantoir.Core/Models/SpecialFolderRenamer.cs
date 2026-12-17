@@ -472,8 +472,10 @@ public static class SpecialFolderRenamer
     public static async Task<RenameOutcome> RenameHoldingTheCourse(
         string workingFolder, string courseCode, Func<CourseActivity.FolderRenameClaim, Task<RenameOutcome>> rename)
     {
+        // Refused at the click in the words of the change that holds the course: a Rename Course's own (#899 Win-37).
         using var claim = CourseActivity.BeginFolderRename(workingFolder, courseCode)
-            ?? throw new RenameException(CourseActivity.FolderRenameIsUnderWay(courseCode));
+            ?? throw new RenameException(CourseActivity.FolderRenameRefusal(workingFolder, courseCode)
+                                         ?? CourseActivity.FolderRenameIsUnderWay(courseCode));
         return await rename(claim);
     }
 
@@ -620,6 +622,13 @@ public static class SpecialFolderRenamer
                 Scripting.ActivityTrail.Note(Scripting.ActivityTrail.Event.FolderRenamed,
                     SettingPutBack.OfferedLine("folder name " + oldName, course));
                 throw new SettingCouldNotFinishException(new SettingPutBackOffer(couldNotFinish.Seq, "folder name", oldName));
+            }
+            catch (UndoStepAnotherChangeException another)
+            {
+                // Another change still being made: nothing was changed, said
+                // in Round 27 item 2's two paragraphs (#899 Win-36).
+                record.NothingWasChanged();
+                throw new RenameException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RenameFolder(oldName, course, another.ListIsBusy)));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

@@ -3278,6 +3278,10 @@ public sealed partial class AssistWorkspace
             // (#550's list of pages written one by one is gone with the
             // writing one by one). An AssistRefusal, so re_date_classes and
             // roll_over_section both ANSWER it, each through its own catch.
+            // Re-date refused for another change: Round 27 item 2's two
+            // paragraphs, the course's own class word (#899 Win-36).
+            if (error is UndoStepAnotherChangeException another && !isARollover)
+                throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.RedateClasses(nouns, section, course.Code, another.ListIsBusy));
             if (error is not UndoStepLeftPartWayException) throw new AssistRefusal(NothingWasChanged(error));
             NoteAChangeWithNoUndoEntry();
             throw new AssistRefusal(StoppedPartWay("the section's class dates", error, section));
@@ -4259,6 +4263,9 @@ public sealed partial class AssistWorkspace
             // All or none: "Nothing was changed" unless the door left a page
             // holding the new content, said as part way (the mac's
             // saidWhenTheStepStopped, "the classes you made room among").
+            // Refused for another change: Round 27 item 2's two paragraphs (#899 Win-36).
+            if (error is UndoStepAnotherChangeException another)
+                throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.MakeRoomForClasses(nouns, section, course.Code, another.ListIsBusy));
             throw RefusalForAStepThatStopped(error, "the classes you made room among", section);
         }
         return room.Reply(this, plan, course, section, backup);
@@ -5230,6 +5237,18 @@ public sealed partial class AssistWorkspace
 
     /// <summary>A step for one daily action, made by this workspace's surface (#899 W7a): <c>madeBy</c> is <c>menu</c>, <c>builtInAssistant:&lt;id&gt;</c> or <c>outsideAssistant::&lt;id&gt;</c>.</summary>
     /// <param name="madeBy">Who makes it when that is not this workspace's surface: <c>sheet</c> for a sheet's own button (#899 W7b2-5, the start of the year's Go, as the mac's <c>UndoStepMaker.sheet</c>).</param>
+    /// <summary>
+    /// A refusal for another change still being made (#899 Win-36): the
+    /// sentence in the class form for the model, and in the course's own class
+    /// word for the teacher, each followed by <c>waitAMoment</c>.
+    /// </summary>
+    private static AssistRefusal RefusedForAnotherChangeOf(Course course, Func<string, string> sentence)
+    {
+        string forTheModel = RefusedForAnotherChange.Said(sentence("classes"));
+        string forTheTeacher = RefusedForAnotherChange.Said(sentence(course.Configuration.ClassNoun == ClassNoun.Meeting ? "meetings" : "classes"));
+        return new AssistRefusal(forTheModel, forTheTeacher == forTheModel ? null : forTheTeacher);
+    }
+
     internal UndoActionStep NewUndoStep(string actionKey, string courseCode, int section, string? madeBy = null)
     {
         UndoForThisProcess list = UndoList ?? UndoForThisProcess.Current;

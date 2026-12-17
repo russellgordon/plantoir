@@ -3,78 +3,366 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.ComponentModel;
+using System.Globalization;
 using Plantoir.Core.Assist;
 using Plantoir.Core.SharedMedia;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
 /// <summary>
-/// Deletes several backups at once (#283 / mac #242,
-/// <c>course-management.json → backups.deleteCases</c>).
+/// Deletes backups (#283 / mac #242, <c>course-management.json → backups.deleteCases</c>;
+/// #899 W9d, the mac's U5b, <c>deleteBackup</c>): one, or several from All
+/// Backups, asking nothing. Every backup that may go is sent to the Recycle Bin
+/// through Undo's door as ONE step (action <c>deleteBackup</c>, one <c>trash</c>
+/// op per backup, the store's pictures of each small backup held under the
+/// step), so Undo brings every one back.
 ///
 /// <para><b>Never the backup an open assistant conversation can restore
 /// from</b> (<c>backups.neverDeletedWhileAConversationCanRestoreFromIt</c>):
 /// that one is KEPT, the rest asked for still go, and the caller says which
-/// assistant window to close. One refusal, or one file that will not delete,
-/// is not a reason to stop.</para>
+/// assistant window to close. One refusal, or one backup that will not go, is
+/// not a reason to stop: it is named in the failure sentence with its ruled
+/// reason (<c>deleteBackup.notMoved</c>).</para>
+///
+/// <para>Only when ONE backup was asked for and its drive keeps no Recycle Bin
+/// (off, or the backup over its limit) is the teacher asked, in
+/// <c>deleteBackup.noTrashQuestion</c>'s words (<see cref="Outcome.AskAboutDeletingForGood"/>);
+/// Delete then goes through <see cref="DeleteForGood"/>, with no step.</para>
 /// </summary>
 public static class BackupDeleter
 {
     public sealed record Failure(BackupItem Item, string Problem);
 
     public sealed record Outcome(
-        IReadOnlyList<BackupItem> Deleted, IReadOnlyList<BackupItem> Kept, IReadOnlyList<Failure> Failed);
+        IReadOnlyList<BackupItem> Deleted, IReadOnlyList<BackupItem> Kept, IReadOnlyList<Failure> Failed)
+    {
+        /// <summary>
+        /// Backups already gone from disk (deleted in File Explorer, or in
+        /// another window): their rows leave the list and nothing is said
+        /// (Round 27 item 6). Neither deleted nor failed.
+        /// </summary>
+        public IReadOnlyList<BackupItem> AlreadyGone { get; init; } = Array.Empty<BackupItem>();
 
+        /// <summary>The one backup asked for whose drive keeps no Recycle Bin: the caller asks the question about it. Nothing was done to it.</summary>
+        public BackupItem? AskAboutDeletingForGood { get; init; }
+
+        /// <summary>True for the delete the question asked about: gone for good, with no Undo step.</summary>
+        public bool DeletedForGood { get; init; }
+
+        /// <summary>
+        /// True when <see cref="AskAboutDeletingForGood"/> is a backup OneDrive
+        /// keeps online only: the question is OneDrive's (Round 22 number 4).
+        /// </summary>
+        public bool AsksAboutOneDrive { get; init; }
+
+        /// <summary>The question asked before a file kept online only is deleted (Round 28), or null when none is.</summary>
+        public string? OnlineOnlyMessage { get; init; }
+
+        /// <summary>True when several were chosen and some are kept online only by OneDrive: asked once, nothing done yet.</summary>
+        public bool AsksBeforeDeletingSeveral { get; init; }
+
+        /// <summary>The backups kept online only that were deleted for good after the teacher chose Delete (no Undo step).</summary>
+        public IReadOnlyList<BackupItem> DeletedOnlineOnly { get; init; } = Array.Empty<BackupItem>();
+    }
+
+    /// <summary>
+    /// Deletes <paramref name="asked"/> through this process's Undo list and
+    /// Recycle Bin (a folder of the run's own under <c>--state-dir</c>, as the
+    /// mac's <c>UndoTrashLocation.forThisProcess</c>).
+    /// </summary>
     /// <param name="coursesDirectory">
     /// The working folder's <c>courses</c> folder, from the caller
     /// (<c>Workspace.CoursesDirectory(askedIn)</c>), never guessed from a zip's path: the
-    /// one sweep after the delete runs there. Null only in a test that sweeps nothing.
+    /// one sweep after the delete runs there.
     /// </param>
-    public static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string? coursesDirectory,
-                                 Action<BackupItem>? deleteOne = null)
+    /// <param name="workingFolder">The working folder the delete was asked in: the step's root.</param>
+    /// <param name="onlineOnlyAnswered">
+    /// True after the teacher chose Delete in the question several backups kept
+    /// online only by OneDrive ask (<see cref="Outcome.AsksBeforeDeletingSeveral"/>):
+    /// those go for good, the rest as one step.
+    /// </param>
+    public static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string coursesDirectory, string workingFolder,
+                                 bool onlineOnlyAnswered = false) =>
+        Delete(asked, held, coursesDirectory, workingFolder, UndoForThisProcess.Current.Door(), UndoRecycleBinForThisProcess.Current,
+               onlineOnlyAnswered: onlineOnlyAnswered);
+
+    /// <summary>
+    /// The delete through a given door and Recycle Bin (a test's own; never the
+    /// real Recycle Bin in a test). <paramref name="keptOnlineOnly"/> says
+    /// whether OneDrive keeps a file online only (<see cref="OneDriveFile.IsKeptOnlineOnly"/>
+    /// unless a test gives its own): such a backup is never sent through the
+    /// door, since OneDrive's online recycle bin would take it and Undo could
+    /// not bring it back.
+    /// </summary>
+    internal static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string? coursesDirectory,
+                                   string workingFolder, UndoDoor door, IUndoRecycleBin bin, Func<string, bool>? keptOnlineOnly = null,
+                                   Func<string, bool>? keptOnlineOnlyElsewhere = null, bool onlineOnlyAnswered = false, Action<BackupItem>? deleteOne = null)
     {
+        keptOnlineOnly ??= OneDriveFile.IsKeptOnlineOnly;
+        keptOnlineOnlyElsewhere ??= OneDriveFile.IsKeptOnlineOnlyByAnotherService;
         deleteOne ??= CourseRestorer.DeleteBackup;
-        var deleted = new List<BackupItem>();
+        var askedList = asked.ToList();
         var kept = new List<BackupItem>();
-        var failed = new List<Failure>();
-        foreach (var item in asked)
+        var going = new List<BackupItem>();
+        foreach (var item in askedList)
         {
-            if (held.Contains(Path.GetFullPath(item.FilePath))) { kept.Add(item); continue; }
+            if (held.Contains(Path.GetFullPath(item.FilePath))) kept.Add(item);
+            else going.Add(item);
+        }
+        var deleted = new List<BackupItem>();
+        var failed = new List<Failure>();
+        BackupItem? askAbout = null;
+        var oneDriveKeeps = new List<BackupItem>();
+        var elsewhereKeeps = new List<BackupItem>();
+        var alreadyGone = new List<BackupItem>();
+        // Which of several are kept online only, read once before anything is
+        // done: OneDrive's, and another service's (Round 28 number 3, "several
+        // in the pattern of number 2"). A choice that mixes the two is set
+        // aside: OneDrive's are asked about, the other service's go as before.
+        var oneDrivesOnes = new HashSet<BackupItem>();
+        var elsewhereOnes = new HashSet<BackupItem>();
+        if (askedList.Count > 1)
+        {
+            foreach (BackupItem item in going)
+            {
+                if (keptOnlineOnly(item.FilePath)) oneDrivesOnes.Add(item);
+            }
+            if (oneDrivesOnes.Count == 0)
+            {
+                foreach (BackupItem item in going)
+                {
+                    if (keptOnlineOnlyElsewhere(item.FilePath)) elsewhereOnes.Add(item);
+                }
+            }
+        }
+        // The step was refused for a moment (another change being saved): the
+        // ones kept online only are left too, so Try Again deletes all of them.
+        bool stepWasRefused = false;
+        if (going.Count > 0)
+        {
+            UndoTrashEachOutcome? each = null;
+            var itemOfPath = new Dictionary<string, BackupItem>(StringComparer.Ordinal);
+            var paths = new List<string>();
+            var pictures = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in going)
+            {
+                string relative = Path.GetRelativePath(workingFolder, Path.GetFullPath(item.FilePath));
+                if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
+                {
+                    failed.Add(new Failure(item, NoSuchFileSentence));
+                    continue;
+                }
+                // Kept online only by OneDrive (Round 22 number 4, Round 28
+                // numbers 2 and 2b): one asked for is asked about in OneDrive's
+                // words; several are asked about once, before anything goes,
+                // and after Delete these go for good while the rest are a step.
+                if (askedList.Count == 1 && keptOnlineOnly(item.FilePath))
+                    return new Outcome(deleted, kept, failed)
+                    {
+                        AskAboutDeletingForGood = item, AsksAboutOneDrive = true, OnlineOnlyMessage = BackupDeleteWording.OneDriveMessage,
+                    };
+                if (oneDrivesOnes.Contains(item))
+                {
+                    oneDriveKeeps.Add(item);
+                    continue;
+                }
+                // Kept online only by another service (Round 28 number 3): one
+                // asked for is asked about in its words; several once, as
+                // OneDrive's are.
+                if (askedList.Count == 1 && keptOnlineOnlyElsewhere(item.FilePath))
+                    return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = item, OnlineOnlyMessage = BackupDeleteWording.AnotherServiceMessage };
+                if (elsewhereOnes.Contains(item))
+                {
+                    elsewhereKeeps.Add(item);
+                    continue;
+                }
+                relative = relative.Replace(Path.DirectorySeparatorChar, '/');
+                paths.Add(relative);
+                itemOfPath[relative] = item;
+                // A small backup's pictures stay in the store while the step
+                // is on the Undo list (#899 W9b, the mac's U5d): the sweep
+                // after the delete keeps what the step holds.
+                if (item.IsSmall && coursesDirectory is not null)
+                {
+                    try
+                    {
+                        var list = new SharedMediaStore(coursesDirectory).ListOfBackupNamed(Path.GetFileName(item.FilePath), item.FilePath);
+                        pictures.UnionWith(list.Checksums);
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or SharedMediaProblem) { }
+                }
+            }
+            // Asked once before anything is deleted; Cancel leaves every one.
+            if (oneDriveKeeps.Count > 0 && !onlineOnlyAnswered)
+                return new Outcome(Array.Empty<BackupItem>(), Array.Empty<BackupItem>(), Array.Empty<Failure>())
+                {
+                    AsksBeforeDeletingSeveral = true,
+                    OnlineOnlyMessage = BackupDeleteWording.OneDriveSeveralMessage(oneDriveKeeps.Count, askedList.Count),
+                };
+            if (elsewhereKeeps.Count > 0 && !onlineOnlyAnswered)
+                return new Outcome(Array.Empty<BackupItem>(), Array.Empty<BackupItem>(), Array.Empty<Failure>())
+                {
+                    AsksBeforeDeletingSeveral = true,
+                    OnlineOnlyMessage = BackupDeleteWording.AnotherServiceSeveralMessage(elsewhereKeeps.Count, askedList.Count),
+                };
+            oneDriveKeeps.AddRange(elsewhereKeeps);
+            if (paths.Count > 0)
+            {
+                var courses = going.Select(b => b.CourseCode).Distinct(StringComparer.Ordinal).ToList();
+                string? course = courses.Count == 1 ? courses[0] : null;
+                var draft = new UndoOpsDraft
+                {
+                    ActionKey = "deleteBackup",
+                    ActionArguments = new Dictionary<string, string>(StringComparer.Ordinal) { ["backupCount"] = paths.Count.ToString(CultureInfo.InvariantCulture) },
+                    MadeBy = "menu",
+                    WorkingFolder = workingFolder,
+                    Course = course,
+                    Class = "A",
+                    Holds = course is null ? null : "course",
+                    Ops = [],
+                    PicturesToHold = pictures,
+                };
+                each = door.PerformTrashingEach(paths, draft, bin);
+            }
+            if (each is not null)
+            {
+                foreach (string path in each.Sent) deleted.Add(itemOfPath[path]);
+                // How many stay where they were, so the sentence follows the
+                // count and names the command for how many were LEFT (the
+                // mac's moveToTheTrash, round 11).
+                int notMovedCount = 0;
+                foreach (UndoNotSent notSent in each.NotSent)
+                {
+                    if (notSent.Case != UndoNotSentCase.NoLongerAtItsPlace) notMovedCount++;
+                }
+                string action = BackupDeleteWording.DeleteBackupsCommand(notMovedCount);
+                foreach (UndoNotSent notSent in each.NotSent)
+                {
+                    if (notSent.Case is UndoNotSentCase.CouldNotBeRecorded or UndoNotSentCase.AnotherChangeIsUnderWay or UndoNotSentCase.CouldNotBeReadJustNow)
+                        stepWasRefused = true;
+                }
+                foreach (UndoNotSent notSent in each.NotSent)
+                {
+                    BackupItem item = itemOfPath[notSent.Path];
+                    if (notSent.Case == UndoNotSentCase.NoLongerAtItsPlace)
+                    {
+                        alreadyGone.Add(item);
+                        continue;
+                    }
+                    if (notSent.Case == UndoNotSentCase.NoRecycleBin && askedList.Count == 1)
+                    {
+                        // One backup on a drive with no Recycle Bin is asked
+                        // about (round 6 Q2); nothing else is.
+                        askAbout = item;
+                        continue;
+                    }
+                    failed.Add(new Failure(item, WhyNotSent(notSent, notMovedCount, action)));
+                }
+                // One left in the Recycle Bin without a step is gone from the
+                // list, as a delete (the mac's .inTheTrashWithoutAStep).
+                if (each.Outcome.Kind == UndoOutcomeKind.InTheRecycleBinWithoutAStep)
+                {
+                    foreach ((string path, BackupItem item) in itemOfPath)
+                    {
+                        if (each.Sent.Contains(path) || each.NotSent.Any(n => n.Path == path)) continue;
+                        if (!File.Exists(item.FilePath)) deleted.Add(item);
+                    }
+                }
+            }
+        }
+        // The teacher chose Delete in the question: these go to OneDrive's
+        // recycle bin, with no Undo step.
+        var deletedOnlineOnly = new List<BackupItem>();
+        foreach (BackupItem item in oneDriveKeeps)
+        {
+            if (stepWasRefused)
+            {
+                failed.Add(new Failure(item, BackupDeleteWording.NotMovedForAMoment("backup", oneDriveKeeps.Count, BackupDeleteWording.DeleteBackupsCommand(oneDriveKeeps.Count))));
+                continue;
+            }
             try
             {
-                // Only the zip leaves here; its pictures and its list in the
-                // store are the sweep's, started once after this loop (#912
-                // W14, the mac's 785b-8). #899's Windows W9 (the Undo of
-                // Delete Backup) inserts, BEFORE this removal,
-                // SharedMediaStore.KeepForUndo(stepId,
-                // store.ListOfBackupNamed(zipName, zipPath).Checksums, writtenAt),
-                // so the sweep after the delete keeps the pictures while the
-                // step is on the Undo list.
                 deleteOne(item);
                 deleted.Add(item);
+                deletedOnlineOnly.Add(item);
             }
-            catch (Exception error)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 failed.Add(new Failure(item, error.Message));
             }
         }
         // ONE sweep for the whole delete, after every zip is gone (#912 W14):
         // the only way a picture a deleted small backup listed leaves the disk.
+        // A picture the step holds is kept by its hold.
         if (deleted.Count > 0 && coursesDirectory is not null)
         {
             SharedMediaSweeping.Start(coursesDirectory);
         }
-        return new Outcome(deleted, kept, failed);
+        return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = askAbout, AlreadyGone = alreadyGone, DeletedOnlineOnly = deletedOnlineOnly };
     }
+
+    /// <summary>
+    /// Deletes ONE backup for good, with no Undo step: only after the teacher
+    /// chose Delete in the question a drive with no Recycle Bin asks (the
+    /// mac's <c>deleteBackupForGood</c>). It checks nothing again: the backup
+    /// passed <see cref="Delete(IEnumerable{BackupItem}, IReadOnlySet{string}, string, string, bool)"/>'s
+    /// checks before the question was asked.
+    /// </summary>
+    public static Outcome DeleteForGood(BackupItem item, string? coursesDirectory, Action<BackupItem>? deleteOne = null)
+    {
+        deleteOne ??= CourseRestorer.DeleteBackup;
+        var deleted = new List<BackupItem>();
+        var failed = new List<Failure>();
+        try
+        {
+            deleteOne(item);
+            deleted.Add(item);
+        }
+        catch (Exception error)
+        {
+            failed.Add(new Failure(item, error.Message));
+        }
+        if (deleted.Count > 0 && coursesDirectory is not null) SharedMediaSweeping.Start(coursesDirectory);
+        return new Outcome(deleted, Array.Empty<BackupItem>(), failed) { DeletedForGood = true };
+    }
+
+    /// <summary>The system's own sentence for a file no longer at its place (ERROR_FILE_NOT_FOUND).</summary>
+    private static string NoSuchFileSentence => new Win32Exception(2).Message;
+
+    /// <summary>Why one backup was not sent, in the ruled words (<c>deleteBackup.notMoved</c>, round 11 with round 13).</summary>
+    private static string WhyNotSent(UndoNotSent notSent, int count, string action) => notSent.Case switch
+    {
+        UndoNotSentCase.CouldNotBeRecorded or UndoNotSentCase.AnotherChangeIsUnderWay or UndoNotSentCase.CouldNotBeReadJustNow =>
+            BackupDeleteWording.NotMovedForAMoment("backup", count, action),
+        // notAFileUndoCanBringBack, and a drive with no Recycle Bin among
+        // several (the ruled sentence is true for both, the amendment of
+        // 2026-12-15): it says to delete it in File Explorer.
+        UndoNotSentCase.NotAFileUndoCanBringBack or UndoNotSentCase.NoRecycleBin =>
+            BackupDeleteWording.NotMovedRecycleBinCannotTakeIt("backup", count),
+        UndoNotSentCase.NoLongerAtItsPlace => NoSuchFileSentence,
+        _ => notSent.Error?.Message ?? NoSuchFileSentence,
+    };
 
     /// <summary>
     /// Whether a delete leaves a <c>backups deleted</c> line: only when at least
     /// one backup went ("One line per delete, and none when nothing was
     /// deleted" — <c>activityTrail.mustRecord</c>). The single Delete Backup and
     /// the delete-several both ask this, so a hold that appears between the
-    /// confirmation and the delete for every chosen backup writes nothing.
+    /// click and the delete for every chosen backup writes nothing.
     /// </summary>
     public static bool WritesATrailLine(Outcome outcome) => outcome.Deleted.Count > 0;
+
+    /// <summary>
+    /// Whether the window re-reads its Backups after a delete: when a backup
+    /// went, and also when one failed, so a backup already gone from disk
+    /// (deleted in File Explorer, or in another window) loses its row
+    /// (sweep int-29 MEDIUM), with nothing said (Round 27 item 6). Only a
+    /// delete that kept everything leaves the list as it is.
+    /// </summary>
+    public static bool ReloadsTheWindow(Outcome outcome) =>
+        outcome.Deleted.Count > 0 || outcome.AlreadyGone.Count > 0 || outcome.Failed.Count > 0;
 
     /// <summary>
     /// The trail line for <c>backups deleted</c>: course codes, how many (no
@@ -90,9 +378,19 @@ public static class BackupDeleter
     {
         var codes = outcome.Deleted.Concat(outcome.Kept).Concat(outcome.Failed.Select(f => f.Item))
             .Select(b => b.CourseCode).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.Ordinal);
-        string line = $"deleted {outcome.Deleted.Count} backup{(outcome.Deleted.Count == 1 ? "" : "s")} of {string.Join(", ", codes)}";
-        if (outcome.Deleted.Count > 0)
-            line += ": " + string.Join(", ", outcome.Deleted.Select(b => Path.GetFileName(b.FilePath)));
+        // "moved ... to the Recycle Bin" for a step; "deleted" after the
+        // no-Recycle-Bin question (activityTrail.mustRecord, with round 13).
+        // The Recycle Bin clause names only what went there; those deleted for
+        // good because they were kept online only have their own clause.
+        var movedOrDeleted = outcome.Deleted.Except(outcome.DeletedOnlineOnly).ToList();
+        string what = $"{movedOrDeleted.Count} backup{(movedOrDeleted.Count == 1 ? "" : "s")} of {string.Join(", ", codes)}";
+        string line = outcome.DeletedForGood
+            ? "deleted " + what
+            : "moved " + what + " " + BackupDeleteWording.ForWindows("to the Trash");
+        if (movedOrDeleted.Count > 0)
+            line += ": " + string.Join(", ", movedOrDeleted.Select(b => Path.GetFileName(b.FilePath)));
+        if (outcome.DeletedOnlineOnly.Count > 0)
+            line += "; deleted for good, stored online only: " + string.Join(", ", outcome.DeletedOnlineOnly.Select(b => Path.GetFileName(b.FilePath)));
         var bySession = outcome.Kept.Where(b => madeByOtherSessions?.Contains(Path.GetFullPath(b.FilePath)) == true).ToList();
         var byWindow = outcome.Kept.Except(bySession).ToList();
         if (byWindow.Count > 0)

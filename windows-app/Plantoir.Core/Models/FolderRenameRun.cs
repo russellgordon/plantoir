@@ -73,8 +73,10 @@ public sealed class FolderRenameRun
         string workingFolder, string courseCode,
         Func<CourseActivity.FolderRenameClaim, CancellationToken, Task<RenameOutcome>> rename)
     {
+        // Refused in the words of the change that holds the course: a Rename Course's own (#899 Win-37).
         using var claim = CourseActivity.BeginFolderRename(workingFolder, courseCode)
-            ?? throw new SpecialFolderRenamer.RenameException(CourseActivity.FolderRenameIsUnderWay(courseCode));
+            ?? throw new SpecialFolderRenamer.RenameException(CourseActivity.FolderRenameRefusal(workingFolder, courseCode)
+                                                              ?? CourseActivity.FolderRenameIsUnderWay(courseCode));
         _claim = claim;
         lock (_registryGate) _runsUnderWay.Add(this);
         try

@@ -22,9 +22,9 @@ public static class ReferenceCourseUpkeep
     public static void BringUpToDate(string workingFolder, IReadOnlyList<Course> courses)
     {
         string coursesDirectory = Workspace.CoursesDirectory(workingFolder);
-        var swept = ReferenceStaging.SweepLeftovers(coursesDirectory);
-        if (swept.Count > 0)
-            ActivityTrail.Note(ActivityTrail.Event.UnfinishedImportForReferenceTidiedAway, ReferenceStaging.SweptTrailLine(swept));
+        var swept = ReferenceStaging.SweepLeftoversNamingEach(coursesDirectory);
+        foreach (string line in ReferenceStaging.TrailLines(swept))
+            ActivityTrail.Note(ActivityTrail.Event.UnfinishedImportForReferenceTidiedAway, line);
 
         foreach (var course in courses.Where(ReferenceCourse.IsKeptForReference))
         {

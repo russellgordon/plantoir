@@ -129,6 +129,13 @@ internal sealed record UndoOutcome(UndoOutcomeKind Kind, long? Seq = null, UndoR
     /// </summary>
     internal IReadOnlyList<string> LeftApart { get; init; } = [];
 
+    /// <summary>
+    /// <see cref="UndoOutcomeKind.AnotherChangeIsUnderWay"/> because the list's
+    /// lock was held (#899 Win-36): it covers every course, so the refusal names
+    /// none. False for a step of the same course left part way.
+    /// </summary>
+    internal bool ListIsBusy { get; init; }
+
     /// <summary><see cref="UndoOutcomeKind.InTheRecycleBinWithoutAStep"/>: where the file is now.</summary>
     internal string? ResultingPath { get; init; }
 
@@ -194,9 +201,9 @@ internal interface IUndoMaintainers
 /// reversed, or a closing that could not be written or kept, leaves the step
 /// IN FLIGHT and noted as abandoned by this process, so recovery settles it
 /// by content: never <c>failed</c> for a half-applied step (W2b's review,
-/// LOW 1). The app calls only <see cref="Recover"/> yet, at launch, through
-/// <see cref="UndoForThisProcess"/> (W4); its actions come through the door
-/// from W7, and the switch stays off until W11a.</para>
+/// LOW 1). The app calls <see cref="Recover"/> at launch, through
+/// <see cref="UndoForThisProcess"/> (W4); Delete Backup and Delete Archive
+/// come through the door (W9d, W9e).</para>
 /// </summary>
 internal sealed partial class UndoDoor
 {
@@ -303,6 +310,12 @@ internal sealed partial class UndoDoor
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
         }
+        catch (UndoJournalException busy) when (busy.Failure == UndoJournalFailure.LockBusy && Live)
+        {
+            // The list's lock is held by another change (#899 Win-36, the mac's
+            // u7-22): another change, not a step that could not be recorded.
+            return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay) { ListIsBusy = true };
+        }
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
             string why = WordFor(error);
@@ -364,7 +377,7 @@ internal sealed partial class UndoDoor
         {
             ["id"] = "00000000-0000-0000-0000-000000000000", ["pathAtTheTime"] = draft.WorkingFolder,
         };
-        JsonObject trial = BeginLine(1, header, trialFolder, (JsonArray)draft.Ops.DeepClone());
+        JsonObject trial = BeginLine(1, header, trialFolder, (JsonArray)draft.Ops.DeepClone(), _journal.Now);
         UndoLine readBack = UndoFormat.Parse(UndoJournalWriter.Encode(Stamped(trial)));
         if (!readBack.Readable || readBack.Step is not { Readable: true } step)
             return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: new UndoRefusal(UndoRefusalKind.NotReadable));
@@ -431,6 +444,10 @@ internal sealed partial class UndoDoor
         catch (AnotherChangeIsUnderWayException)
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+        }
+        catch (UndoJournalException busy) when (busy.Failure == UndoJournalFailure.LockBusy && Live)
+        {
+            return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay) { ListIsBusy = true };
         }
         catch (UndoBlobFileChangedException changed)
         {
@@ -891,12 +908,14 @@ internal sealed partial class UndoDoor
                 foreach (UndoBlobFile blobFile in blobFiles) writer.WriteBlob(blobFile);
             }
             long seq = writer.Folded.NextSeq;
+            // One clock read: the hold's writtenAt is the step's madeAt (opKinds.storeHeld).
+            DateTimeOffset madeAt = _journal.Now;
             string? heldStepId = picturesToHold is { Count: > 0 } && workingFolder is not null
-                ? HoldThePictures(workingFolder, seq, picturesToHold, ops)
+                ? HoldThePictures(workingFolder, seq, picturesToHold, ops, madeAt)
                 : null;
             try
             {
-                writer.Append(BeginLine(seq, header, folder, ops));
+                writer.Append(BeginLine(seq, header, folder, ops, madeAt));
                 writer.Sync();
             }
             catch
@@ -920,12 +939,12 @@ internal sealed partial class UndoDoor
     /// A hold that cannot be written throws <see cref="UndoJournalException"/>
     /// (could not record the step), nothing written.
     /// </summary>
-    private string HoldThePictures(string workingFolder, long seq, IReadOnlySet<string> pictures, JsonArray ops)
+    private string HoldThePictures(string workingFolder, long seq, IReadOnlySet<string> pictures, JsonArray ops, DateTimeOffset madeAt)
     {
         string stepId = $"{_journal.ComputerId()}-{seq}";
         try
         {
-            new SharedMediaStore(Path.Combine(workingFolder, "courses")).KeepForUndo(stepId, pictures, _journal.Now);
+            new SharedMediaStore(Path.Combine(workingFolder, "courses")).KeepForUndo(stepId, pictures, madeAt);
         }
         catch (SharedMediaProblem problem)
         {
@@ -1123,11 +1142,11 @@ internal sealed partial class UndoDoor
         return header;
     }
 
-    private JsonObject BeginLine(long seq, JsonObject header, JsonObject? workingFolder, JsonArray ops)
+    private JsonObject BeginLine(long seq, JsonObject header, JsonObject? workingFolder, JsonArray ops, DateTimeOffset madeAt)
     {
         var step = (JsonObject)header.DeepClone();
         step["seq"] = seq;
-        step["madeAt"] = UndoMoment.Format(_journal.Now);
+        step["madeAt"] = UndoMoment.Format(madeAt);
         if (workingFolder is not null) step["workingFolder"] = workingFolder.DeepClone();
         step["ops"] = ops.DeepClone();
         return new JsonObject { ["seq"] = seq, ["event"] = "begin", ["step"] = step, ["process"] = _process.DeepClone() };

@@ -261,6 +261,14 @@ public static class SpecialNames
     /// <summary><c>undo.wording.renameCourseUnderWayMenuReason</c>: the reason under every item a Rename Course greys.</summary>
     public const string RenameCourseUnderWayMenuReason = "Available once the course rename has finished";
 
+    /// <summary>
+    /// <c>undo.wording.restoreCourseUnderWayMenuReason</c>: the reason under
+    /// every item a whole-course restore greys, the same items a Rename Course
+    /// greys (#899 Win-37, the mac's u7-23; Round 17). Pinned by key
+    /// (<c>CourseRestoreGreysTests</c>).
+    /// </summary>
+    public const string RestoreCourseUnderWayMenuReason = "Available once the course restore has finished";
+
     /// <summary><c>undo.wording.renameCourseUnderWaySidebarRow</c>: the spoken name and tooltip of the course row's ring while Rename Course is under way.</summary>
     public const string RenameCourseUnderWaySidebarRow = "Renaming the course";
 

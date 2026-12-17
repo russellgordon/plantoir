@@ -101,6 +101,33 @@ public sealed class UndoCopyAPageStepTests : IDisposable
     /// 1. Two pages and their picture are ONE step, <c>copyAPage</c> made by
     /// the sheet: three new files, pages first. MUST FAIL before Win-15 (no step).
     /// </summary>
+    /// <summary>
+    /// #899 Win-36 (Round 18 number 1, Round 23 number 1): a copy refused
+    /// because the list is held by another change names each page as refused
+    /// for it, and the dialog says the wait once at the end; nothing written.
+    /// </summary>
+    [Fact]
+    public void ACopyRefusedForAnotherChangeNamesEachPageForIt()
+    {
+        (Course source, Course destination) = MakeCourses();
+        UndoForThisProcess list = List();
+        Directory.CreateDirectory(ListFolder);
+        CoursePageCopy.Outcome outcome;
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, false, new UndoProcessMemory()))
+        {
+            outcome = CopyRecursion(source, destination, list);
+        }
+        Assert.Empty(outcome.PagesCreated);
+        Assert.True(outcome.AnotherChangeListIsBusy == true, "the copy was not said as refused for another change");
+        int refusedPages = 0;
+        foreach (CoursePageCopy.Skip skip in outcome.Skipped)
+        {
+            if (skip.Reason == CoursePageCopy.RefusedForAnotherChangeReason) refusedPages++;
+        }
+        Assert.Equal(2, refusedPages);
+        Assert.False(File.Exists(RecursionCopy), "a page was written");
+    }
+
     [Fact]
     public void TwoPagesAndAPictureAreOneStep()
     {

@@ -20,13 +20,16 @@ public static class SectionButtons
 
     /// <summary>
     /// Why both buttons are greyed, or null: the folder's readiness first,
-    /// then a Rename folder of the course (<c>undo.wording.renameFolderUnderWayMenuReason</c>).
+    /// then a long change of the course: <paramref name="heldReason"/>, the
+    /// reason <c>CourseActivity.LongChangeMenuReason</c> chose by its kind (a
+    /// Rename Course's, a restore's or a Rename folder's; #899 Win-37), or
+    /// <c>undo.wording.renameFolderUnderWayMenuReason</c> when none is given.
     /// The mac's <c>SectionDetailView.greyedReason</c>.
     /// </summary>
-    public static string? GreyedReason(string? notReady, bool renamingAFolder)
+    public static string? GreyedReason(string? notReady, bool renamingAFolder, string? heldReason = null)
     {
         if (notReady is not null) return notReady;
-        if (renamingAFolder) return SpecialNames.RenameFolderUnderWayMenuReason;
+        if (renamingAFolder) return heldReason ?? SpecialNames.RenameFolderUnderWayMenuReason;
         return null;
     }
 
@@ -38,10 +41,10 @@ public static class SectionButtons
     /// the mac's <c>isBeingCopied</c>), which adds no reason: the tip stays
     /// (Russell's ruling 7, the mac's <c>.help</c> 867).
     /// </summary>
-    public static Look Preview(bool running, bool busy, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode)
+    public static Look Preview(bool running, bool busy, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null)
     {
         if (running) return new Look(true, StopPreviewHelp, "");
-        string? greyed = GreyedReason(notReady, renamingAFolder);
+        string? greyed = GreyedReason(notReady, renamingAFolder, heldReason);
         return new Look(!busy && !building && !copying && greyed is null,
             greyed ?? (building ? BuildingElsewhere(courseCode) : PreviewOrdinaryHelp),
             greyed ?? "");
@@ -54,9 +57,9 @@ public static class SectionButtons
     /// app saves a copy of the course (<paramref name="copying"/>, 873-9d3, the
     /// mac's <c>deployIsAvailable</c> 588), which adds no reason (ruling 7).
     /// </summary>
-    public static Look Deploy(bool deployUnderWay, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode)
+    public static Look Deploy(bool deployUnderWay, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null)
     {
-        string? greyed = GreyedReason(notReady, renamingAFolder);
+        string? greyed = GreyedReason(notReady, renamingAFolder, heldReason);
         return new Look(!deployUnderWay && !building && !copying && greyed is null,
             greyed ?? (building ? BuildingElsewhere(courseCode) : DeployOrdinaryHelp),
             greyed ?? "");

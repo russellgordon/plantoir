@@ -471,7 +471,7 @@ public sealed class SectionScheduleDialog : ContentDialog
             }
             else
             {
-                _statusBlock.Text = "Could not save timetable to disk.";
+                _statusBlock.Text = written.RefusedForAnotherChange ?? "Could not save timetable to disk.";
                 _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
                 args.Cancel = true;
             }

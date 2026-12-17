@@ -359,6 +359,17 @@ public sealed class CourseConfiguration
             ? "Could not save: " + SettingPutBack.NamingNoFile
             : "Could not save: " + error.Message;
 
+    /// <summary>
+    /// Save's failure line for <paramref name="courseCode"/>: a Save refused
+    /// because another change is still being made says <c>saveCourseSettings</c>
+    /// and <c>waitAMoment</c> (#899 Win-36, Round 27 item 2); any other failure
+    /// as <see cref="SaveFailureLine(Exception)"/> says it.
+    /// </summary>
+    public static string SaveFailureLine(Exception error, string courseCode) =>
+        error is UndoStepAnotherChangeException another
+            ? RefusedForAnotherChange.Said(RefusedForAnotherChange.SaveCourseSettings(courseCode, another.ListIsBusy))
+            : SaveFailureLine(error);
+
     /// <summary>The Course Settings sheet's Save, as Plantoir's window calls it: <see cref="SaveCourseSettings(Course, UndoForThisProcess?, UndoDoor?)"/> on this process's list.</summary>
     public static SaveReport SaveCourseSettings(Course course) => SaveCourseSettings(course, null, null);
 

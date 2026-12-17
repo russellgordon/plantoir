@@ -33,11 +33,11 @@ public static class AssistSectionRestore
     public static string UnreadableBackup(string name) =>
         $"The copy saved for this conversation ({Plantoir.Core.Models.BackupItem.NameAsShown(name)}) could not be read.";
 
-    /// <summary>Whether Restore Section N… waits for a Rename folder of the course (the mac's <c>waitsForARename</c>).</summary>
+    /// <summary>Whether Restore Section N… waits for a long change of the course: a rename, or a whole-course restore (the mac's <c>waitsForARename</c> and u7-23's <c>waitsForAWholeCourseRestore</c>; #899 Win-37).</summary>
     /// <remarks>Disables the button before the click (#899 W8b-19b2); <see cref="Restore"/>'s refusal stays as the backstop.</remarks>
     public static bool WaitsForARename(string courseCode, string? coursesDirectory) =>
         coursesDirectory is not null
-        && Plantoir.Core.Models.CourseActivity.CourseIsRenamingAFolder(WorkingFolderOf(coursesDirectory), courseCode);
+        && Plantoir.Core.Models.CourseActivity.LongChangeIsUnderWay(WorkingFolderOf(coursesDirectory), courseCode);
 
     /// <summary>The working folder a courses directory sits in.</summary>
     private static string WorkingFolderOf(string coursesDirectory) =>

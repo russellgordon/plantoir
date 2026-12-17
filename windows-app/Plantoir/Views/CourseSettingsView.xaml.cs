@@ -117,14 +117,28 @@ public sealed partial class CourseSettingsView : UserControl
     private void OnFolderRenameChanged() => DispatcherQueue?.TryEnqueue(() =>
     {
         RefreshDirtyState();
+        RefreshUnitWordButton();
         // #899 W8b-20a2: the swap beginning (or the rename ending) greys or
         // frees the sheet's Cancel.
         _showTheSheetsCancel?.Invoke();
     });
 
-    /// <summary>A Rename folder of this course is under way, in any window.</summary>
-    private bool RenamingAFolder =>
-        _window.Workspace.WorkspacePath is { } folder && CourseActivity.CourseIsRenamingAFolder(folder, _course.Code);
+
+    /// <summary>
+    /// Greys the Unit word's Rename… while the course is being renamed or
+    /// restored, its reason shown on the line beneath it, as its tooltip and
+    /// as its help text (#899 Win-37, Round 23 number 4); gives it back after.
+    /// </summary>
+    private void RefreshUnitWordButton()
+    {
+        if (_renameUnitWordButton is null || _renameUnitWordWaits is null) return;
+        string? waits = _window.Workspace.WorkspacePath is { } folder ? CourseActivity.UnitWordRenameWaits(folder, _course.Code) : null;
+        _renameUnitWordButton.IsEnabled = waits is null;
+        _renameUnitWordWaits.Text = waits ?? "";
+        _renameUnitWordWaits.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
+        ToolTipService.SetToolTip(_renameUnitWordButton, waits);
+        AutomationProperties.SetHelpText(_renameUnitWordButton, waits ?? "");
+    }
 
     private void OnAccountChangedInSettings() => DispatcherQueue?.TryEnqueue(RefreshDirtyState);
 
@@ -777,6 +791,10 @@ public sealed partial class CourseSettingsView : UserControl
     /// </summary>
     private readonly List<(int Section, TextBlock Block)> _fontSampleHeaders = new();
 
+    /// <summary>The Unit word's Rename… and the reason line beneath it while it waits (#899 Win-37, Round 23 number 4); null for a numbered course, whose Rename… never opens.</summary>
+    private Button? _renameUnitWordButton;
+    private TextBlock? _renameUnitWordWaits;
+
     private string SampleHeaderText(int section) =>
         CourseConfiguration.ComputedSiteTitle(Config.CourseName, _course.Code, section,
             Config.ShowsGradeInTitle(section), Config.ShowsSectionMarker(section));
@@ -798,7 +816,10 @@ public sealed partial class CourseSettingsView : UserControl
         // and nothing near Save said why.
         // #899 W8b-19b2: and not while a Rename folder of the course runs
         // (the mac's maySave), the reason said beside Save.
-        var state = SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? "", RenamingAFolder);
+        // #899 Win-37: and not while the course is renamed or restored, each
+        // with its own reason (CourseActivity.LongChangeMenuReason).
+        string? held = _window.Workspace.WorkspacePath is { } folder ? CourseActivity.LongChangeMenuReason(folder, _course.Code) : null;
+        var state = SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? "", held is not null, held);
         SaveButton.IsEnabled = state.SaveEnabled;
         RevertButton.IsEnabled = state.RevertEnabled;
 
@@ -857,6 +878,8 @@ public sealed partial class CourseSettingsView : UserControl
     private void BuildForm()
     {
         Form.Children.Clear();
+        _renameUnitWordButton = null;
+        _renameUnitWordWaits = null;
         _fontSampleHeaders.Clear();   // rebuilt below; Revert re-enters here
 
         // Walked once per pass, before anything asks what the Marks list
@@ -896,6 +919,13 @@ public sealed partial class CourseSettingsView : UserControl
         else
         {
             Form.Children.Add(FormBuilders.ExampleCaption(UnitWordRenameWording.RowCaption(Config.UnitWord)));
+            // #899 Win-37 (Round 23 number 4): greyed while the course is
+            // renamed or restored, with that change's reason line beneath it.
+            _renameUnitWordButton = renameUnitWord;
+            _renameUnitWordWaits = FormBuilders.ExampleCaption("");
+            AutomationProperties.SetAutomationId(_renameUnitWordWaits, "renameUnitWordWaits");
+            Form.Children.Add(_renameUnitWordWaits);
+            RefreshUnitWordButton();
         }
 
         // The club's three settings, LOCKED — a label and the value, no
@@ -1629,7 +1659,7 @@ public sealed partial class CourseSettingsView : UserControl
             // (#899 W8c-1b, the mac's LOW A2); the trail keeps it all.
             ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved,
                 "could not save the settings for " + _course.Code + " — " + error.Message);
-            SaveStatus.Text = CourseConfiguration.SaveFailureLine(error);
+            SaveStatus.Text = CourseConfiguration.SaveFailureLine(error, _course.Code);
             SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
         }
     }

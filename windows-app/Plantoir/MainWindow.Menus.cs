@@ -122,8 +122,8 @@ public sealed partial class MainWindow
         Add(course, "Show in File Explorer", "courseShowInFileExplorer", Item.CourseShowInFinder);
         Add(course, "Open in Terminal", "courseOpenInTerminal", Item.CourseNewTerminalAtFolder);
         course.Add(new MenuFlyoutSeparator());
-        Add(course, "Delete Backup…", "courseDeleteBackup", Item.DeleteBackup);
-        Add(course, "Delete Archive…", "courseDeleteArchive", Item.DeleteArchive);
+        Add(course, "Delete Backup", "courseDeleteBackup", Item.DeleteBackup);
+        Add(course, "Delete Archive", "courseDeleteArchive", Item.DeleteArchive);
         Add(course, "Remove Course…", "courseRemoveCourse", Item.RemoveCourse);
 
         // ---- Section and Classes (#990, Russell's ruling of 2026-11-20:

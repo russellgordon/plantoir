@@ -36,7 +36,7 @@ internal sealed record UndoMemberChange(IReadOnlyList<string> KeyPath, UndoJson?
 /// <see cref="IOException"/>, so a caller that said "Nothing was changed: …"
 /// for a failed first write says the same sentence now.
 /// </summary>
-internal sealed class UndoStepRefusedException(UndoRefusal refusal, string message) : IOException(message)
+internal class UndoStepRefusedException(UndoRefusal refusal, string message) : IOException(message)
 {
     internal UndoRefusal Refusal { get; } = refusal;
 }
@@ -91,6 +91,16 @@ internal sealed class UndoStepCouldNotFinishException(long seq, UndoRefusal? ref
 /// process that died would leave (Rename folder's record) and treat every
 /// other exception as nothing changed (#899 W8b window B, LOW 1).
 /// </summary>
+/// <summary>
+/// A step made with no working folder (<see cref="UndoActionStep.WithNoWorkingFolder"/>)
+/// had a file, a move, a folder or a front page planned into it (#899 Win-31,
+/// the mac's <c>JournaledStepError.aStepWithNoWorkingFolderNamesAPath</c>): a
+/// programming error, refused at the make before anything is written or
+/// recorded, and never a sentence a teacher sees.
+/// </summary>
+internal sealed class UndoStepWithNoWorkingFolderNamesAPathException()
+    : InvalidOperationException("a step with no working folder cannot name a path");
+
 internal sealed class UndoStepStoppedByATestException()
     : InvalidOperationException("The step was stopped by a test.");
 
@@ -167,6 +177,9 @@ internal sealed class UndoActionStep
     /// <summary>Each value outside every working folder the step sets (<see cref="SetExternal"/>), in the order planned (#899 Win-26).</summary>
     private readonly List<(string Target, UndoJson? Before, UndoJson? After)> _externals = [];
 
+    /// <summary>Made by <see cref="WithNoWorkingFolder"/>: only external ops, never a path (#899 Win-31).</summary>
+    private bool _hasNoWorkingFolderByDesign;
+
     // ---- Initializer ---------------------------------------------------------------
 
     /// <param name="workingFolder">The folder holding <c>courses\</c>, or null when the course is not inside one.</param>
@@ -205,6 +218,22 @@ internal sealed class UndoActionStep
     internal static UndoActionStep WithNoCourse(UndoStepMaker maker, string workingFolder,
                                                 UndoForThisProcess? undo = null, UndoDoor? door = null) =>
         new(maker, workingFolder, course: null, section: null, holds: null, undo: undo, door: door);
+
+    /// <summary>
+    /// A step with no course, no section and no working folder, holding only
+    /// <c>external</c> ops (#899 Win-31, the mac's <c>JournaledStep(maker:)</c>):
+    /// its draft reaches the door with no working folder, so its begin has no
+    /// <c>workingFolder</c> member and no folder identity file is read or
+    /// written. A file, a move, a folder or a front page planned into it is
+    /// refused at <see cref="Make"/> before anything is written or recorded
+    /// (<see cref="UndoStepWithNoWorkingFolderNamesAPathException"/>). A
+    /// factory beside <see cref="WithNoCourse"/>, not a constructor: the
+    /// constructor's null working folder already means "a course not inside
+    /// one", which keeps its own refusal. Its steps are the no-folder stack's
+    /// (Round 27 number 4); W5 hands them to the next folder opened.
+    /// </summary>
+    internal static UndoActionStep WithNoWorkingFolder(UndoStepMaker maker, UndoForThisProcess? undo = null, UndoDoor? door = null) =>
+        new(maker, workingFolder: null, course: null, section: null, holds: null, undo: undo, door: door) { _hasNoWorkingFolderByDesign = true };
 
     // ---- Computed properties ---------------------------------------------------------
 
@@ -703,6 +732,11 @@ internal sealed class UndoActionStep
     /// </summary>
     internal void Make()
     {
+        if (_hasNoWorkingFolderByDesign)
+        {
+            MakeWithNoWorkingFolder();
+            return;
+        }
         if (!ChangesAnything)
         {
             RederiveTheFrontPages();
@@ -762,6 +796,22 @@ internal sealed class UndoActionStep
             return;
         }
         Answer(outcome, keptBefore);
+    }
+
+    /// <summary>
+    /// A step made by <see cref="WithNoWorkingFolder"/> (#899 Win-31, the mac's
+    /// <c>makeAsOps</c> for a step with no folder): anything that names a path
+    /// is refused first, before anything is written or recorded, in every
+    /// mode; then its external ops go through the door that takes every kind
+    /// with no working folder (its begin has no <c>workingFolder</c>, and no
+    /// identity file is read).
+    /// </summary>
+    private void MakeWithNoWorkingFolder()
+    {
+        if (_order.Count > 0 || _trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0 || _frontPages.Count > 0)
+            throw new UndoStepWithNoWorkingFolderNamesAPathException();
+        if (_externals.Count == 0) return;
+        MakeAsOps([], []);
     }
 
     /// <summary>
@@ -912,7 +962,8 @@ internal sealed class UndoActionStep
                 // (review 1, LOW).
                 throw new UndoStepStoppedByATestException();
             case UndoOutcomeKind.AnotherChangeIsUnderWay:
-                throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.FileIsInUse), "another change to this folder is under way");
+                // Told apart by type (#899 Win-36): each action says its own sentence.
+                throw new UndoStepAnotherChangeException(outcome.ListIsBusy);
             default:
                 throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), "the list of changes could not be written");
         }

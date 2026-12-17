@@ -228,7 +228,7 @@ public sealed class WholeCourseRestoreInTheBackgroundTests : IDisposable
     public void TheDoorReturnsAtRestoreWaitsThenMarksTheCopyAndUnmarksItHoweverItEnds()
     {
         string body = DoorBody();
-        Assert.Matches(@"^\s*(//[^\n]*\n\s*)*string\? folder = Workspace\.WorkspacePath;\s*if \(folder is null \|\| RestoreWaits\(item\.CourseCode\)\) return;", body);
+        Assert.Matches(@"^\s*(//[^\n]*\n\s*)*string\? askedIn = Workspace\.WorkspacePath;\s*if \(askedIn is null \|\| RestoreWaits\(item\.CourseCode\)\) return;", body);
         Assert.Matches(@"try\s*\{\s*lock \(_zipping\) _zipping\.Add\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*restored = await CourseRestorer\.RestoreWholeCourse\(", body);
         Assert.Matches(@"finally\s*\{\s*lock \(_zipping\) _zipping\.Remove\(zipKey\);\s*CopyMarkChanged\?\.Invoke\(\);\s*_window\.ApplyMenuEnablement\(\);\s*RestoreAvailabilityChanged\?\.Invoke\(this, EventArgs\.Empty\);\s*\}", body);
         Assert.True(body.IndexOf("RestoreWaits(", StringComparison.Ordinal) < body.IndexOf("_zipping.Add(", StringComparison.Ordinal),
