@@ -166,8 +166,8 @@ public sealed class UnitWordRenameRefusesAtTheClickTests : IDisposable
 
     /// <summary>
     /// A typed "add the next class" in the assistant window, Confirm Changes
-    /// on: the PLAN is refused with Round 21 number 4's sentence, the server
-    /// is never called and no "Shall I go ahead?" goes up. MUST FAIL with the
+    /// on: the PLAN is refused with Round 21 number 4's sentence and no
+    /// "Shall I go ahead?" goes up; only S3's read-only reading reaches the server. MUST FAIL with the
     /// plan not asking the claim before the server.
     /// </summary>
     [Fact]
@@ -190,7 +190,8 @@ public sealed class UnitWordRenameRefusesAtTheClickTests : IDisposable
 
         string seen = string.Join(" | ", lines.Select(line => line.Speaker + ": " + line.Text))
                       + " || calls: " + string.Join(",", tools.Calls.Select(call => call.Name));
-        Assert.True(tools.Calls.Count == 0, seen);
+        // Only S3's read-only reading of the next class (#440) reaches the server; the plan shown is never asked for.
+        Assert.True(tools.Calls.Count == 1 && tools.Calls[0].Name == "plan_add_next_class", seen);
         Assert.False(agent.IsAwaitingApproval, "a plan went up during the rename: " + seen);
         Assert.True(lines.Any(line => line.Text == Sentence("addClass")), seen);
     }
