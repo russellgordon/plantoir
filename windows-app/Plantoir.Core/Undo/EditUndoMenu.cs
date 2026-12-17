@@ -73,9 +73,6 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     /// <summary>The answers the items were last drawn from: an overtaken choice's trail line names the step's course, section and bare title from it.</summary>
     private UndoMenuJudgedAnswers _drawn = UndoMenuJudgedAnswers.BothGreyed;
 
-    /// <summary>#949 E6: what the last move read just before it moved.</summary>
-    private UndoDeployOffer.Before? _readBefore;
-
     // ---- Computed properties ---------------------------------------------------------
 
     /// <summary>The folder the front window shows now (null: none).</summary>
@@ -199,7 +196,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             await Refresh();
             return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder);
         }
-        UndoOutcome outcome;
+        MoveResult outcome;
         if (obsidian is null)
         {
             outcome = await Move(backward, folder, seq);
@@ -229,7 +226,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                 // (the review of E2a, LOW 2): nothing is quit for an Undo the
                 // hold would refuse.
                 bool heldAfterTheYes = false;
-                UndoObsidianHold.Held<UndoOutcome> held = await UndoObsidianHold.ClosingObsidianAsync(
+                UndoObsidianHold.Held<MoveResult> held = await UndoObsidianHold.ClosingObsidianAsync(
                     request, obsidian.Calls,
                     // Judged off this thread: it takes the journal's lock and
                     // reads its files (E1e's review, MEDIUM 1).
@@ -240,7 +237,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                         return !heldAfterTheYes;
                     }),
                     () => Move(backward, folder, seq),
-                    result => result.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone);
+                    result => result.Outcome.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone);
                 if (held.Kind != UndoObsidianHold.HeldKind.ActRan || held.ActOutcome is null)
                 {
                     UndoObsidianHold.Question? stillOpen = null;
@@ -269,53 +266,53 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                 outcome = held.ActOutcome;
             }
         }
-        bool moved = outcome.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone;
+        UndoDeployOffer.Before? before = outcome.Before;
+        bool moved = outcome.Outcome.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone;
         if (moved)
         {
             trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndidOrRedidAChange, judged.Course, judged.Section, shown.Title));
-            UndoDeployOffer.Before? before;
-            lock (_guard) before = _readBefore;
-            UndoDeployDecision? offer = before is null ? null : await DecideTheOffer(before, outcome.Kind == UndoOutcomeKind.Undone);
+            UndoDeployDecision? offer = before is null ? null : await DecideTheOffer(before, outcome.Outcome.Kind == UndoOutcomeKind.Undone);
             await Refresh();
-            return new EditUndoChoice(outcome, judged, folder) { ReadBeforeTheMove = before, DeployOffer = offer };
+            return new EditUndoChoice(outcome.Outcome, judged, folder) { ReadBeforeTheMove = before, DeployOffer = offer };
         }
         // Nothing moved (#949 E3): one trail line for every reason but not
         // available and nothing to undo, and the ruled words where a reason
         // has them; each other reason says nothing. The list and the files are
         // as they were.
-        if (EditUndoWording.Reason(outcome) is { } reason)
+        if (EditUndoWording.Reason(outcome.Outcome) is { } reason)
         {
-            trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, reason, outcome.ClearedTheList));
+            trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, reason, outcome.Outcome.ClearedTheList));
         }
-        EditUndoSaid? toSay = EditUndoWording.WhatToSay(outcome, backward, judged);
+        EditUndoSaid? toSay = EditUndoWording.WhatToSay(outcome.Outcome, backward, judged);
         await Refresh();
-        return new EditUndoChoice(outcome, null, folder) { Said = toSay };
+        return new EditUndoChoice(outcome.Outcome, null, folder) { Said = toSay };
     }
 
+    /// <summary>A move's outcome, with the step's pages read just before it (#949 E6), returned together (E6's review, LOW 2: no field to race on).</summary>
+    private sealed record MoveResult(UndoOutcome Outcome, UndoDeployOffer.Before? Before);
+
     /// <summary>The step named, moved off the UI thread in the list it was judged from; a list that cannot be read answers ListUnavailable.</summary>
-    private async Task<UndoOutcome> Move(bool backward, string? folder, long seq)
+    private async Task<MoveResult> Move(bool backward, string? folder, long seq)
     {
         try
         {
-            lock (_guard) _readBefore = null;
             return await Task.Run(() =>
             {
                 UndoForThisProcess list = listFor(folder);
                 // #949 E6 (the mac's readBefore): the step's pages just before
                 // it moves, on every path here, inside Obsidian's close too.
                 UndoDeployOffer.Before? before = ReadBefore(list, folder, seq, backward);
-                lock (_guard) _readBefore = before;
                 // The step's lease held while it moves, and let go however it ends (#949 E2).
-                return UndoLeaseTaking.Move(list, backward, seq);
+                return new MoveResult(UndoLeaseTaking.Move(list, backward, seq), before);
             });
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {
-            return new UndoOutcome(UndoOutcomeKind.ListUnavailable);
+            return new MoveResult(new UndoOutcome(UndoOutcomeKind.ListUnavailable), null);
         }
     }
 
-    /// <summary>The Obsidian answer for the named step, off the UI thread; a list that cannot be read asks nothing (the move refuses on its own).</summary>
+    /// <summary>The step's pages just before it moves (#949 E6); a list or file that cannot be read gives no offer.</summary>
     private static UndoDeployOffer.Before? ReadBefore(UndoForThisProcess list, string? folder, long seq, bool backward)
     {
         try
@@ -328,6 +325,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         }
     }
 
+    /// <summary>The step's pages read again after the move, off the UI thread, and the offer decided from both reads.</summary>
     private static async Task<UndoDeployDecision?> DecideTheOffer(UndoDeployOffer.Before before, bool backward)
     {
         try
@@ -340,6 +338,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         }
     }
 
+    /// <summary>The Obsidian answer for the named step, off the UI thread; a list that cannot be read asks nothing (the move refuses on its own).</summary>
     private async Task<UndoObsidianHold.Request?> CheckObsidian(string? folder, long seq, UndoObsidianHold.Direction direction)
     {
         try

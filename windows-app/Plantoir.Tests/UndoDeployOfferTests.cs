@@ -16,7 +16,9 @@ internal sealed class OfferingWindow(string? folder) : IWindowOfferingToDeploy
 {
     internal List<string> Asked { get; } = [];
     internal List<int> Pressed { get; } = [];
-    internal bool Answer { get; set; } = true;
+    internal DeployOfferAnswer Answer { get; set; } = DeployOfferAnswer.Deploy;
+    internal bool DialogOpen { get; set; }
+    internal bool PressGreyedByThen { get; set; }
     internal HashSet<int> Greyed { get; } = [];
     internal int GreyedAsked { get; private set; }
 
@@ -28,13 +30,20 @@ internal sealed class OfferingWindow(string? folder) : IWindowOfferingToDeploy
         return Greyed.Contains(section);
     }
 
-    public Task<bool> AskToDeploy(string title, string message, string deployButton, string cancelButton)
+    public bool ADialogIsOpen => DialogOpen;
+
+    public Task<DeployOfferAnswer> AskToDeploy(string title, string message, string deployButton, string cancelButton)
     {
         Asked.Add(title + " | " + message + " | " + deployButton + " | " + cancelButton);
         return Task.FromResult(Answer);
     }
 
-    public void SelectAndPressDeploy(string courseCode, int section) => Pressed.Add(section);
+    public bool SelectAndPressDeploy(string courseCode, int section)
+    {
+        if (PressGreyedByThen) return false;
+        Pressed.Add(section);
+        return true;
+    }
 }
 
 /// <summary>
@@ -104,7 +113,7 @@ public sealed class UndoDeployOfferTests
             Assert.True(expected.SequenceEqual(offers), name + ": offers " + string.Join(",", offers));
 
             bool backward = c["direction"]!.GetValue<string>() == "undo";
-            var window = new OfferingWindow(Folder) { Answer = c["chooses"]?.GetValue<string>() != "cancel" };
+            var window = new OfferingWindow(Folder) { Answer = c["chooses"]?.GetValue<string>() == "cancel" ? DeployOfferAnswer.Cancel : DeployOfferAnswer.Deploy };
             var lines = new List<UndoTrailLine>();
             await UndoDeployOffer.OfferInTheChosenWindow(new UndoDeployDecision("ICS3U", offers, backward), Folder, window, lines.Add);
             bool alert = c["alert"]?.GetValue<bool>() ?? expected.Count == 1;
@@ -117,6 +126,50 @@ public sealed class UndoDeployOfferTests
             if (expected.Count == 0) Assert.Empty(lines);
             else Assert.Single(lines);
         }
+    }
+
+    /// <summary>
+    /// E6's review, MEDIUM 2: another dialog up in the chosen window: no
+    /// dialog, nothing pressed, one line saying why. MUST FAIL with the
+    /// ADialogIsOpen check taken out.
+    /// </summary>
+    [Fact]
+    public async Task AnotherDialogOpenOffersNothingAndSaysSo()
+    {
+        var window = new OfferingWindow(Folder) { DialogOpen = true };
+        var lines = new List<UndoTrailLine>();
+        await UndoDeployOffer.OfferInTheChosenWindow(new UndoDeployDecision("ICS3U", [1], true), Folder, window, lines.Add);
+        Assert.Empty(window.Asked);
+        Assert.Empty(window.Pressed);
+        UndoTrailLine line = Assert.Single(lines);
+        Assert.EndsWith("another dialog was open, so nothing was offered", line.Words);
+    }
+
+    /// <summary>
+    /// E6's review, MEDIUM 2: a dialog that could not be shown is never
+    /// written as "the teacher chose Cancel". MUST FAIL with NotShown read as Cancel.
+    /// </summary>
+    [Fact]
+    public async Task ADialogNotShownIsNeverACancel()
+    {
+        var window = new OfferingWindow(Folder) { Answer = DeployOfferAnswer.NotShown };
+        var lines = new List<UndoTrailLine>();
+        await UndoDeployOffer.OfferInTheChosenWindow(new UndoDeployDecision("ICS3U", [1], true), Folder, window, lines.Add);
+        Assert.Empty(window.Pressed);
+        UndoTrailLine line = Assert.Single(lines);
+        Assert.DoesNotContain("chose", line.Words);
+        Assert.EndsWith("the dialog could not be shown, so nothing was chosen", line.Words);
+    }
+
+    /// <summary>E6's review, LOW 1: Deploy chosen but greyed by the press: the line says nothing was pressed.</summary>
+    [Fact]
+    public async Task DeployChosenButGreyedByThenSaysNothingWasPressed()
+    {
+        var window = new OfferingWindow(Folder) { PressGreyedByThen = true };
+        var lines = new List<UndoTrailLine>();
+        await UndoDeployOffer.OfferInTheChosenWindow(new UndoDeployDecision("ICS3U", [1], true), Folder, window, lines.Add);
+        UndoTrailLine line = Assert.Single(lines);
+        Assert.EndsWith("the teacher chose Deploy, but its Deploy was greyed by then, so nothing was pressed", line.Words);
     }
 
     [Fact]

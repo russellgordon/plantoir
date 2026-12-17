@@ -64,3 +64,16 @@ Must-fail: `vm-tools/guest/949-e6-mustfail.json`, 8 rows (not run by the writer)
 - Deploy chosen after the section's Deploy became greyed while the dialog was
   up: nothing is pressed; the answer line still reads "chose Deploy". Trail
   line: "undo offered to deploy … chose Deploy" with no deploy line after it.
+
+## E6's review fixes (2026-12-17, in E5's branch)
+
+- MEDIUM 1: `TheOffersDefaultButtonIsDeploy` reads only `AskToDeploy`'s dialog; must-fail row 7 now names it.
+- MEDIUM 2: `IWindowOfferingToDeploy.ADialogIsOpen` (the window answers from `DialogGate.IsOpen`): another dialog up offers nothing, one line "...; another dialog was open, so nothing was offered". `AskToDeploy` answers Deploy, Cancel or NotShown; a throw writes "the dialog could not be shown, so nothing was chosen", never "chose Cancel". Rows 9 to 11. No wait-and-show-after: not in the brief.
+- LOW 1: `PressDeploy` and `SelectAndPressDeploy` say whether they pressed; Deploy chosen but greyed by then writes "..., but its Deploy was greyed by then, so nothing was pressed". The Mac has the same gap (for when Mac work resumes).
+- LOW 2: `Move` returns its read before the move with the outcome (`MoveResult`); the `_readBefore` field is gone.
+- LOW 3: each of `ReadBefore`, `DecideTheOffer` and `CheckObsidian` has its own summary.
+
+Microsoft's guidance, read by E6's reviewer on 2026-12-17 (Microsoft Learn, "Dialog controls" and the ContentDialog API pages):
+- "Ensure that your dialog has at least one button corresponding to a safe, nondestructive action like "Got it!", "Close", or "Cancel". Use the CloseButton API to add this button. Use the DefaultButton API to differentiate one of the buttons."
+- CloseButtonText: "The dialog's close button is also invoked when the user performs a Cancel action, like pressing the ESC key or pressing the system back button."
+- DefaultButton: "By default, no default button is set."

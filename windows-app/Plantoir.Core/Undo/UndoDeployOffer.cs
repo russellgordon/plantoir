@@ -21,12 +21,18 @@ public interface IWindowOfferingToDeploy
     /// <summary>Whether that section's own Deploy would be greyed at this moment.</summary>
     bool DeployIsGreyed(string courseCode, int section);
 
-    /// <summary>The one dialog: true for Deploy (the default), false for Cancel.</summary>
-    Task<bool> AskToDeploy(string title, string message, string deployButton, string cancelButton);
+    /// <summary>Whether a dialog is up in this window now (WinUI shows one at a time).</summary>
+    bool ADialogIsOpen { get; }
 
-    /// <summary>Selects the section in this window, as a click on its row does, and presses its own Deploy.</summary>
-    void SelectAndPressDeploy(string courseCode, int section);
+    /// <summary>The one dialog: Deploy (the default), Cancel (Esc too), or not shown at all.</summary>
+    Task<DeployOfferAnswer> AskToDeploy(string title, string message, string deployButton, string cancelButton);
+
+    /// <summary>Selects the section in this window, as a click on its row does, and presses its own Deploy; false when its Deploy was greyed by then (nothing pressed).</summary>
+    bool SelectAndPressDeploy(string courseCode, int section);
 }
+
+/// <summary>What became of the offer's dialog (E6's review, MEDIUM 2).</summary>
+public enum DeployOfferAnswer { Deploy, Cancel, NotShown }
 
 /// <summary>
 /// The offer to deploy after an Undo (#949 E6; the mac's U6a and u7-15;
@@ -220,13 +226,32 @@ public static class UndoDeployOffer
             trail(Line(code, section, $"Section {section} of {code} no longer matches its website {afterIt}; its Deploy is greyed, so nothing was offered"));
             return;
         }
-        bool deploy = await chosen.AskToDeploy(Title(section), Message(section), DeployButton, CancelButton);
-        if (deploy && chosen.Folder is { } stillShown && WorkingFolder.Comparer.Equals(stillShown, stepFolder)
-            && !chosen.DeployIsGreyed(code, section))
+        // E6's review, MEDIUM 2: another dialog up in this window would make
+        // ShowAsync throw; nothing is offered, and the line says so.
+        if (chosen.ADialogIsOpen)
         {
-            chosen.SelectAndPressDeploy(code, section);
+            trail(Line(code, section, $"Section {section} of {code} no longer matches its website {afterIt}; another dialog was open, so nothing was offered"));
+            return;
         }
-        trail(Line(code, section, $"offered to deploy Section {section} of {code} after an undo; the teacher chose {(deploy ? DeployButton : CancelButton)}"));
+        DeployOfferAnswer answer = await chosen.AskToDeploy(Title(section), Message(section), DeployButton, CancelButton);
+        string offered = $"offered to deploy Section {section} of {code} after an undo";
+        if (answer == DeployOfferAnswer.NotShown)
+        {
+            trail(Line(code, section, $"{offered}; the dialog could not be shown, so nothing was chosen"));
+            return;
+        }
+        if (answer == DeployOfferAnswer.Cancel)
+        {
+            trail(Line(code, section, $"{offered}; the teacher chose {CancelButton}"));
+            return;
+        }
+        // E6's review, LOW 1: the line tells a press from no press.
+        bool pressed = chosen.Folder is { } stillShown && WorkingFolder.Comparer.Equals(stillShown, stepFolder)
+            && !chosen.DeployIsGreyed(code, section)
+            && chosen.SelectAndPressDeploy(code, section);
+        trail(Line(code, section, pressed
+            ? $"{offered}; the teacher chose {DeployButton}"
+            : $"{offered}; the teacher chose {DeployButton}, but its Deploy was greyed by then, so nothing was pressed"));
     }
 
     private static UndoTrailLine Line(string code, int? section, string words) =>

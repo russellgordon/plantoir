@@ -347,9 +347,11 @@ public sealed partial class MainWindow
             return SectionDetailView.DeployIsGreyedFor(folder, course, section);
         }
 
-        public async Task<bool> AskToDeploy(string title, string message, string deployButton, string cancelButton)
+        public bool ADialogIsOpen => !window.IsClosed && DialogGate.IsOpen(window.Content?.XamlRoot);
+
+        public async Task<DeployOfferAnswer> AskToDeploy(string title, string message, string deployButton, string cancelButton)
         {
-            if (window.IsClosed || window.Content?.XamlRoot is not { } root) return false;
+            if (window.IsClosed || window.Content?.XamlRoot is not { } root) return DeployOfferAnswer.NotShown;
             var dialog = new ContentDialog
             {
                 Title = title,
@@ -362,24 +364,24 @@ public sealed partial class MainWindow
             AutomationProperties.SetAutomationId(dialog, "undoDeployOffer");
             try
             {
-                return await dialog.ShowAsync() == ContentDialogResult.Primary;
+                return await dialog.ShowAsync() == ContentDialogResult.Primary ? DeployOfferAnswer.Deploy : DeployOfferAnswer.Cancel;
             }
             catch (Exception ex)
             {
                 App.LogDiagnostic($"The offer to deploy after an Undo could not be shown: {ex.Message}");
-                return false;
+                return DeployOfferAnswer.NotShown;
             }
         }
 
-        public void SelectAndPressDeploy(string courseCode, int section)
+        public bool SelectAndPressDeploy(string courseCode, int section)
         {
-            if (window.IsClosed) return;
+            if (window.IsClosed) return false;
             if (window.SelectedSectionDetail() is not { } shown
                 || !string.Equals(shown.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) || shown.SectionNumber != section)
             {
                 window.Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
             }
-            if (window.SelectedSectionDetail() is { } detail) detail.PressDeploy();
+            return window.SelectedSectionDetail() is { } detail && detail.PressDeploy();
         }
     }
 

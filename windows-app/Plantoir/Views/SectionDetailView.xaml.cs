@@ -3627,10 +3627,12 @@ public sealed partial class SectionDetailView : UserControl
         return !SectionButtons.Deploy(underWay, building, notReady, held is not null, copying || undoing, course.Code, held).Enabled;
     }
 
-    /// <summary>Section > Deploy…: the toolbar button's own handler, on its own predicate, asked again now.</summary>
-    internal void PressDeploy()
+    /// <summary>Section > Deploy…: the toolbar button's own handler, on its own predicate, asked again now; false when it was greyed (nothing pressed).</summary>
+    internal bool PressDeploy()
     {
-        if (DeployButtonIsEnabled) Deploy_Click(DeployButton, new RoutedEventArgs());
+        if (!DeployButtonIsEnabled) return false;
+        Deploy_Click(DeployButton, new RoutedEventArgs());
+        return true;
     }
 
     /// <summary>Section > Open in Browser: the toolbar button's own handler.</summary>

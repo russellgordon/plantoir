@@ -153,7 +153,34 @@ public sealed class UndoDeployOfferWiringTests : IDisposable
         int shown = source.IndexOf("ShowTheResult(choice);", StringComparison.Ordinal);
         int offered = source.IndexOf("UndoDeployOffer.OfferInTheChosenWindow(", StringComparison.Ordinal);
         Assert.True(shown > 0 && offered > shown, "the offer comes after the result is shown");
-        Assert.Contains("DefaultButton = ContentDialogButton.Primary", source);
         Assert.Contains("detail.PressDeploy()", source);
+    }
+
+    /// <summary>
+    /// E6's review, MEDIUM 1: Deploy is the default button of the offer's own
+    /// dialog, read inside AskToDeploy only (Obsidian's dialog has the same
+    /// line). MUST FAIL with DefaultButton = ContentDialogButton.Close there.
+    /// </summary>
+    [Fact]
+    public void TheOffersDefaultButtonIsDeploy()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.EditMenu.cs"))
+            .Replace("\r\n", "\n", StringComparison.Ordinal);
+        int start = source.IndexOf("public async Task<DeployOfferAnswer> AskToDeploy(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "AskToDeploy is there");
+        int end = source.IndexOf("SetAutomationId(dialog, \"undoDeployOffer\")", start, StringComparison.Ordinal);
+        Assert.True(end > start, "the offer's dialog is made in AskToDeploy");
+        string dialog = source.Substring(start, end - start);
+        Assert.Contains("PrimaryButtonText = deployButton,", dialog);
+        Assert.Contains("CloseButtonText = cancelButton,", dialog);
+        Assert.Contains("DefaultButton = ContentDialogButton.Primary,", dialog);
+    }
+
+    /// <summary>E6's review, MEDIUM 2: the window answers whether a dialog is up from DialogGate. MUST FAIL with ADialogIsOpen answering false.</summary>
+    [Fact]
+    public void TheWindowSaysWhetherADialogIsOpen()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.EditMenu.cs"));
+        Assert.Contains("public bool ADialogIsOpen => !window.IsClosed && DialogGate.IsOpen(window.Content?.XamlRoot);", source);
     }
 }
