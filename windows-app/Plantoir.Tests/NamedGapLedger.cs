@@ -471,6 +471,12 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>undo.holdCases</c>, by case <c>name</c>: the mac's u7-12, an Undo or Redo takes the work lease its step's <c>holds</c> names while it runs, and is not available while anything else holds it. Windows takes no lease for an Undo until its copy, so every row is held.</summary>
     internal const string UndoHoldCases = "shared-rules.json → undo.holdCases";
 
+    /// <summary><c>shared-rules.json</c> → <c>undo.menuAnswerCases</c>, by case <c>name</c>: the mac's u7-13, what Edit ▸ Undo and Edit ▸ Redo show for the front window (greyed plain, greyed titled, or enabled and titled, the course in brackets for another course or window), computed off the UI thread. Windows has no Edit ▸ Undo until its copy, so every row is held.</summary>
+    internal const string UndoMenuAnswerCases = "shared-rules.json → undo.menuAnswerCases";
+
+    /// <summary><c>shared-rules.json</c> → <c>undo.menuTitleCases</c>, by action key (with " section N" for a row that carries a section): the mac's u7-13, each step's Undo and Redo title. Windows names no step until its copy, so every row is held.</summary>
+    internal const string UndoMenuTitleCases = "shared-rules.json → undo.menuTitleCases";
+
     /// <summary><c>shared-rules.json</c> → <c>undo.replaceContentsSectionShapeCases</c>, by case <c>name</c>: the mac's u7-6b-1 <c>replaceContents</c> at a section's own folder with <c>outside</c>. Windows' reader treats <c>replaceContents</c> as unknown until W9, so every row is held.</summary>
     internal const string UndoReplaceContentsSectionShapeCases = "shared-rules.json → undo.replaceContentsSectionShapeCases";
 
@@ -583,14 +589,19 @@ internal static class NamedGapLedger
     // the Windows copy of U4c
     // The Windows copy of the mac's #899 u7-22: a change refused because another is still being made.
     private const string Reason899U7_22 = "the mac's u7-22 for #899 (2026-12-15; Win-36 copies it): an action refused because the Undo list is held by another change to the course (the list's lock held, or a step left part way to settle first) says its own first paragraph from undo.wording.refusedForAnotherChange, names filled in, ending with endingForTheCourse when a step of the same course is left part way and with endingWhenTheListIsBusy when the list's lock is held (it covers every course, so no course is named; whenTheListIsBusy), then waitAMoment as a second short paragraph (Round 15 rulings 2 and 3, Round 18), and a restore refused for that reason writes restoreCourseTrailLine or restoreSectionTrailLine, or their WhenTheListIsBusy forms, to the activity trail; Windows still says the door's own refusal, so the member is held whole until Win-36 says every sentence";
-    // The Windows copy of the mac's #899 u7-23: the items greyed while a course is restored from a backup.
     // the Windows copy of u7-12
     private const string Reason899U7_12 = "the mac's u7-12 for #899 (2026-12-16): an Undo or Redo of a step takes, for as long as it runs, the work lease its step's holds names (section: that section's, written as a build lease naming the section; course: course-wide; a step with no course: none) and lets it go however it ends; while another program's lease of any kind holding that section (or naming no sections), or this copy's preview, preview build, deploy, working in-app assistant, whole-course restore, a copy of the course into a backup (u7-12b), rename, or another Undo of it, holds it, the step's availability is heldElsewhere (greyed, its title still naming the step), and a lease taken between the menu and the choice is refused as anotherChangeIsUnderWay; Windows takes no lease for an Undo until its copy";
+
+    // the Windows copy of u7-13
+    private const string Reason899U7_13 = "the mac's u7-13 for #899 (2026-12-16): one value says what Edit > Undo and Edit > Redo show for the front window, enabled or greyed and the title (\"Undo \" or \"Redo \" and the name of the action the teacher took, \" (CODE)\" for a step in another course or window, or plain), the step's answer judged off the main actor from the list and the head step's own checks at the refresh points (a change to the list, becoming the active app, another window in front, a window closing), while the \" (CODE)\" is decided when the menu reads the answer (each time it opens), from the front window as it is then, never at a refresh point; Windows' copy of U7 computes the same answer off the UI thread and replays these (documentation 12)";
 
     // the Windows copy of u7-18
     private const string Reason899U7_18 = "the mac's u7-18 for #899 (2026-12-16): a step's working folder is found first at the path the step was made at, taken only when the folder there carries the step's id (courses/.internal/folder-id), and otherwise at the ONE folder in the recent list (each entry where it leads now: its bookmark first, its path second, never into a Recycle Bin or onto a drive not connected) that carries the id; none, or two or more (a duplicated folder), is not reached and Undo is greyed plain (ruling 10); Windows looks only at the step's own path until its copy reads its recent list by this rule";
 
+    // The Windows copy of the mac's #899 u7-23: the items greyed while a course is restored from a backup.
     private const string Reason899U7_23 = "the mac's u7-23 for #899 (2026-12-15; Win-37 copies it): while a whole course is being restored from a backup, every item Rename Course greys is greyed, with restoreCourseUnderWayMenuReason under each (Round 17); Windows greys nothing for a restore yet, so the sentence is held until Win-37 says it";
+    // The Windows copy of the mac's #899 u7-19c: the items greyed while a course's Unit word is renamed.
+    private const string Reason899U7_19c = "the mac's u7-19c for #899 (2026-12-16): while a course's Unit word is being renamed, every item a Rename folder greys is greyed, Restore Whole Course, Rename Course and the assistant's Put Back among them, with unitWordRenameUnderWayMenuReason under each (Round 19 number 1); Windows greys nothing for a Unit word rename yet, so the sentence is held until its copy says it";
     private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them; and the mac's u7-7a (2026-12-15): a REPLACEMENT PAIR, a removeTree immediately followed by a createTree at the very same path, is one place judged and moved as one (file-formats.json -> undoJournal.opKinds.wholeOps, the second exception; undo.replacementPairCases): after when the place holds the createTree's folder, before when it holds the removeTree's, changed since otherwise; undone by taking the folder there out first and renaming the other in, redone the mirror, the folder taken out deleted only once both are in; recovery puts a folder set aside back into a free place, and deletes it when the place already holds the folder the work was moving to; Windows' copy reads the pair, judges, moves and recovers it the same way and replays these rows; until then its reader treats two ops at one path as an unreadable step";
     // the Windows copy of U5
     // the Windows copy of U7
@@ -935,6 +946,9 @@ internal static class NamedGapLedger
         // #899 u7-23 (2026-12-15): the greying of a whole-course restore from a backup; Win-37.
         Owed(UndoWordingHeldHere, 899, V200, Reason899U7_23, "restoreCourseUnderWayMenuReason"),
 
+        // #899 u7-19c (2026-12-16): the greying of a Unit word rename.
+        Owed(UndoWordingHeldHere, 899, V200, Reason899U7_19c, "unitWordRenameUnderWayMenuReason"),
+
         // #899 U4d-6 (2026-12-12): Rename Course's under-way sentences are read
         // by name on Windows since Win-27 (CourseRenameUnderWayTests): none is held.
 
@@ -1003,6 +1017,77 @@ internal static class NamedGapLedger
              "a redo holds its section by the same rule",
              "a lease taken between the menu and the choice is refused as another change, and let go",
              "a lease taken between the judging and the take is refused as another change, and let go"),
+        // #899 u7-13 (2026-12-16): what Edit > Undo and Redo show; the Windows copy of u7-13 computes it.
+        Owed(UndoMenuAnswerCases, 899, V200, Reason899U7_13,
+             "nothing on the list: Undo is greyed and plain",
+             "nothing undone: Redo is greyed and plain",
+             "a working folder that cannot be reached: greyed, plain, the step not named (ruling 10)",
+             "a step this version cannot read at the head: greyed, plain",
+             "a step whose section something else holds: greyed, its title naming the step (u7-12)",
+             "a page changed outside Plantoir since: greyed, its title naming the step (round 4)",
+             "the step in the front window's course: enabled, named for the action",
+             "the step in another course: the course named (ruling 11)",
+             "the step in another window's working folder: the course named (ruling 11)",
+             "no Plantoir window in front: the course named (ruling 11)",
+             "a Settings change: plain Undo, enabled (Q-T)",
+             "a step undone: Redo enabled and named for the action",
+             "a step undone whose page was changed since: Redo greyed, its title naming the step",
+             "a redo refused and dropped: Redo greyed and plain (ruling 20)",
+             "an action key Round 20 named: Add Folder, enabled"),
+        // #899 u7-13 (2026-12-16): each step's Undo and Redo title; the Windows copy of u7-13 names them.
+        Owed(UndoMenuTitleCases, 899, V200, Reason899U7_13,
+             "newCourse",
+             "installExampleCourse",
+             "keepACopyForReference",
+             "importForReference",
+             "replaceReferenceCourse",
+             "newReferenceGroup",
+             "renameReferenceGroup",
+             "moveToReferenceGroup",
+             "removeReferenceGroup",
+             "startReferenceGroupsAgain",
+             "addSection",
+             "copyAPage",
+             "renameUnitWord",
+             "renameCourse",
+             "preview",
+             "changeSetting",
+             "deleteBackup",
+             "deleteArchive",
+             "publishPages",
+             "hidePages",
+             "publishClassForADate",
+             "addNextClass",
+             "addNextClassInANewUnit",
+             "duplicateAsTheNextClass",
+             "addClasses",
+             "duplicateClass",
+             "reDateClasses",
+             "makeRoomForClasses",
+             "rollOver",
+             "getReadyForTheStartOfTheYear",
+             "scheduleDeploy",
+             "cancelScheduledDeploy",
+             "deploySection",
+             "setSchoolYear",
+             "saveCourseSettings",
+             "restoreFromBackup",
+             "restoreFromArchive",
+             "removeCourse",
+             "removeSection",
+             "rememberTimetable",
+             "addCurriculumMentions",
+             "writeHowITeach",
+             "startHowITeachPage",
+             "showTodaysClassOnTheFrontPage",
+             "notTodayOnTheFrontPage",
+             "answerTheLinksChecklist",
+             "keepClassesDatedLater",
+             "addFolder",
+             "renameFolder",
+             "addFigureAddOns",
+             "repairSiteHealth",
+             "restoreFromBackup section 2"),
         // #899 u7-18 (2026-12-16): Open Recent is the second place a step's folder is looked for; the Windows copy of u7-18 reads its recent list.
         Owed(UndoReachCases, 899, V200, Reason899U7_18,
              "the folder at the step's own path is reached there",

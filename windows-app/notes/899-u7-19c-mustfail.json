@@ -1,0 +1,156 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {\n            return AssistToolOutcome.refused(",
+    "replace": "        if surface == .menu && CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {\n            return AssistToolOutcome.refused(",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testTheChatRefusesANewUnitWhileTheWordIsRenamed",
+    "what": "item 1: the claim asked on .menu only"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "        let asACopy: Bool = !text(\"duplicate\", in: arguments).isEmpty\n",
+    "replace": "        let asACopy: Bool = false\n",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testTheChatRefusesACopyWhileTheWordIsRenamed",
+    "what": "item 1: a copy not asked"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/CourseActivity.swift",
+    "find": "        if courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode) {\n            return availableOnceTheUnitWordIsRenamed\n        }\n",
+    "replace": "",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testWhileTheWordIsRenamedEverythingARenameGreysIsGreyed",
+    "what": "item 2: the structural hold (row menu, Course > Rename, Restore Whole Course) not greyed"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "        return isRenamingAFolder(courseCode) || isBeingRestored(courseCode) || isRenamingItsUnitWord(courseCode)\n",
+    "replace": "        return isRenamingAFolder(courseCode) || isBeingRestored(courseCode)\n",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testWhileTheWordIsRenamedEverythingARenameGreysIsGreyed",
+    "what": "item 2: the long change (Copy a Page, Preview, Deploy, Section menu, restores) not greyed"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistSectionRestore.swift",
+    "find": "        return CourseActivity.courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode)\n    }\n",
+    "replace": "        return false\n    }\n",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testWhileTheWordIsRenamedEverythingARenameGreysIsGreyed",
+    "what": "item 2: Put Back's button not greyed"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "        if course.isRenamingItsUnitWord {\n            return CourseActivity.availableOnceTheUnitWordIsRenamed\n        }\n",
+    "replace": "",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testWhileTheWordIsRenamedEverythingARenameGreysIsGreyed",
+    "what": "item 2: Rename Folder not greyed"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "        if course.isRenamingItsUnitWord {\n            return false\n        }\n",
+    "replace": "",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testWhileTheWordIsRenamedEverythingARenameGreysIsGreyed",
+    "what": "item 2: Save not greyed"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/WholeCourseRestore.swift",
+    "find": "        if facts.unitWordRenameUnderWay {\n            return .unitWordRenameUnderWay\n        }\n",
+    "replace": "",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testRestoreWholeCourseIsRefusedAtTheClick",
+    "what": "item 2: Restore Whole Course not refused at the click"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "        if isRenamingItsUnitWord(course.code) {\n            renamingCourseCode = nil\n",
+    "replace": "        if false {\n            renamingCourseCode = nil\n",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testRenameCourseIsRefusedAtTheClick",
+    "what": "item 2: Rename Course not refused at the click"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistSectionRestore.swift",
+    "find": "            throw Problem.unitWordRenameUnderWay(course: courseCode, section: sectionNumber)\n",
+    "replace": "            _ = sectionNumber\n",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testPutBackIsRefusedWhileTheWordIsRenamed",
+    "what": "item 2: Put Back not refused"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/Models/CourseActivity.swift",
+    "find": "        store.activeUnitWordRenames = []\n        store.activeUndoMoves = []\n",
+    "replace": "        store.activeUndoMoves = []\n",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testResetLetsGoOfAUnitWordRename",
+    "what": "item 3: reset leaves the claim"
+  },
+  {
+    "row": 12,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            return RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(\n                section: sectionNumber, course: course.displayCode, listIsBusy: false\n            ))\n        }\n        if OneSectionRestore.renameIsUnfinished",
+    "replace": "            _ = 0\n        }\n        if OneSectionRestore.renameIsUnfinished",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testRestoreSectionIsRefusedAtTheClick",
+    "what": "item 3: the click-time Restore Section N refusal gone (WorkspaceModel 3710)"
+  },
+  {
+    "row": 13,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "        if goneAlready && deleted.isEmpty",
+    "replace": "        if false && goneAlready && deleted.isEmpty",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testDeleteBackupOfAFileAlreadyGoneTakesItsRowAway",
+    "what": "item 4: no reload for a backup already gone"
+  },
+  {
+    "row": 14,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "        if FileManager.default.fileExists(atPath: item.fileURL.path) {\n            return false\n        }\n        if selection == SidebarSelection.archived(item.id) {",
+    "replace": "        if true {\n            return false\n        }\n        if selection == SidebarSelection.archived(item.id) {",
+    "classes": [
+      "UnitWordRenameHoldsTests"
+    ],
+    "mustFail": "testDeleteArchiveOfAFileAlreadyGoneTakesItsRowAway",
+    "what": "item 4: no reload for an archive already gone"
+  }
+]

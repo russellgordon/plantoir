@@ -415,6 +415,10 @@ struct CopyPageSheet: View {
         if CourseActivity.courseIsBeingRestored(folderPath: workspacePath, courseCode: destination.code) {
             return CourseActivity.availableOnceTheCourseIsRestored
         }
+        // A Rename Unit Word of it (#899 u7-19c).
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspacePath, courseCode: destination.code) {
+            return CourseActivity.availableOnceTheUnitWordIsRenamed
+        }
         if CourseActivity.coursePublishIsRunning(folderPath: workspacePath, courseCode: destination.code) {
             return CopyPageWording.thatCourseIsDeployingRightNow(course: destination.displayCode)
         }
@@ -431,6 +435,10 @@ struct CopyPageSheet: View {
         }
         if CourseActivity.courseIsBeingRestored(folderPath: workspacePath, courseCode: source.code) {
             return CourseActivity.availableOnceTheCourseIsRestored
+        }
+        // A Rename Unit Word of it (#899 u7-19c).
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspacePath, courseCode: source.code) {
+            return CourseActivity.availableOnceTheUnitWordIsRenamed
         }
         return nil
     }

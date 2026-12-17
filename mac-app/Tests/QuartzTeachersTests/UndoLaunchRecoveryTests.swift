@@ -590,3 +590,122 @@ extension UndoLaunchRecoveryTests {
         XCTAssertTrue(theWindowLists("ICS3U", workspace))
     }
 }
+
+/// #899 u7-10c (MEDIUM 1, LOW 2 and LOW 3 of the sweep of window int28): a
+/// recovery holds what it moves as an Undo does, and the reading after it
+/// happens only when it is needed and loses nothing the teacher typed.
+extension UndoLaunchRecoveryTests {
+
+    // MARK: - Functions: helpers
+
+    /// A course TST1O in this test's working folder, so a window lists it.
+    func aCourseInTheFolder() throws {
+        try WholeCourseFixture.writeCourse(at: root.appendingPathComponent("courses/TST1O"), tag: "TST1O")
+    }
+
+    // MARK: - Functions: 11, MEDIUM 1, an edit made while recovery is held
+
+    /// 11. A whole-course restore killed after its commit, the folder
+    /// opened while launch recovery is owed, and a setting changed in
+    /// Course Settings and not saved before recovery ends: once it has
+    /// ended, the window's course is the one holding the edit, still
+    /// unsaved. MUST FAIL with the reading after recovery replacing every
+    /// course.
+    func testAnEditMadeWhileRecoveryIsHeldIsStillThereAndUnsaved() async throws {
+        let killed = try await aRestoreKilled(at: "remove the old copy")
+        UndoJournalLocation.folderOverride = killed.list
+        UndoLaunchRecovery.oweARecoveryForATest()
+        let workspace: WorkspaceModel = aWindowOpened(on: killed.root)
+        XCTAssertNotNil(workspace.readingAfterRecovery, "the reading reads again after recovery")
+        let course: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace))
+        course.configuration.hiddenItems = ["An edit not yet saved"]
+        XCTAssertTrue(course.configuration.hasUnsavedChanges)
+
+        await UndoLaunchRecovery.start(
+            journal: theListAfterTheKill(killed.list), mode: .live, resolveRoot: { _ in killed.root }
+        ).value
+        await workspace.readingAfterRecovery?.value
+
+        XCTAssertEqual(restoresWaiting(in: killed.root), 0, "the restore is settled")
+        let shown: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace))
+        XCTAssertTrue(shown === course, "the course holding the edit is kept")
+        XCTAssertEqual(shown.configuration.hiddenItems, ["An edit not yet saved"])
+        XCTAssertTrue(shown.configuration.hasUnsavedChanges, "the edit is still unsaved")
+    }
+
+    // MARK: - Functions: 12 and 13, LOW 3, a second reading only when needed
+
+    /// 12. The switch off: shadow recovery records a dead step and settles
+    /// nothing in the folder, and no restore was left unsettled, so the
+    /// folder is read once: the course the window shows is the one the
+    /// first reading made. MUST FAIL with a second reading at every launch.
+    func testWithTheSwitchOffTheFolderIsReadOnce() async throws {
+        try aCourseInTheFolder()
+        try leaveAStepInFlight(mode: .shadow)
+        UndoJournalLocation.folderOverride = listFolder
+        UndoLaunchRecovery.oweARecoveryForATest()
+        let workspace: WorkspaceModel = aWindowOpened(on: root)
+        let first: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("TST1O", in: workspace))
+
+        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .shadow, resolveRoot: resolve()).value
+        await workspace.readingAfterRecovery?.value
+
+        XCTAssertEqual(try phaseOfTheStep(), .interrupted, "shadow recorded what it found")
+        let shown: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("TST1O", in: workspace))
+        XCTAssertTrue(shown === first, "no second reading")
+    }
+
+    /// 13. Live, recovery puts a dead step back: the folder is read again
+    /// once it has ended.
+    func testALiveRecoveryThatSettlesAStepReadsTheFolderAgain() async throws {
+        try aCourseInTheFolder()
+        try leaveAStepInFlight(mode: .live)
+        UndoJournalLocation.folderOverride = listFolder
+        UndoLaunchRecovery.oweARecoveryForATest()
+        let workspace: WorkspaceModel = aWindowOpened(on: root)
+        let first: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("TST1O", in: workspace))
+
+        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .live, resolveRoot: resolve()).value
+        await workspace.readingAfterRecovery?.value
+
+        XCTAssertEqual(try phaseOfTheStep(), .rolledBack)
+        let shown: Course = try XCTUnwrap(WholeCourseRestoreDoorTests.course("TST1O", in: workspace))
+        XCTAssertFalse(shown === first, "the folder was read again")
+    }
+
+    // MARK: - Functions: 14, LOW 2, recovery holds what it moves
+
+    /// 14. While launch recovery puts a dead step of section 1 back, this
+    /// copy holds section 1's lease, as an Undo does, so a deploy, a
+    /// preview or a backup of that section waits; section 2 is not held,
+    /// and nothing is held once recovery has ended. MUST FAIL with recovery
+    /// taking no lease.
+    func testRecoveryHoldsTheSectionItMoves() async throws {
+        CourseActivity.reset()
+        WorkLeaseRegistry.reconcile()
+        addTeardownBlock { @MainActor in
+            CourseActivity.reset()
+            WorkLeaseRegistry.reconcile()
+        }
+        try leaveAStepInFlight(mode: .live)
+        let rolledBackLineBefore: ((String, Int?, UndoPhase, Int) -> Void)? = UndoTrailHook.rolledBackLine
+        addTeardownBlock { @MainActor in
+            UndoTrailHook.rolledBackLine = rolledBackLineBefore
+        }
+        let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
+        let sectionOne: UndoLeaseSeen = UndoLeaseSeen()
+        let sectionTwo: UndoLeaseSeen = UndoLeaseSeen()
+        UndoTrailHook.rolledBackLine = { _, _, _, _ in
+            let holdings: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(courseCode: "TST1O", coursesDirectory: courses, ownPID: 0)
+            sectionOne.record(WorkLeaseFiles.blocking(among: holdings, asker: .aBuild, claim: nil, section: 1) != nil)
+            sectionTwo.record(WorkLeaseFiles.blocking(among: holdings, asker: .aBuild, claim: nil, section: 2) != nil)
+        }
+
+        await UndoLaunchRecovery.start(journal: theNextLaunchsList(), mode: .live, resolveRoot: resolve()).value
+
+        XCTAssertEqual(try phaseOfTheStep(), .rolledBack)
+        XCTAssertEqual(sectionOne.all, [true], "section 1 is held while recovery moves it")
+        XCTAssertEqual(sectionTwo.all, [false])
+        XCTAssertTrue(CourseActivity.activeUndoMoves.isEmpty, "let go once recovery has ended")
+    }
+}

@@ -24,6 +24,18 @@
    "key": "\u2318Q",
    "source": "mac-app/QuartzTeachers/App/QuartzTeachersApp.swift",
    "why": "Supplied by macOS for every SwiftUI app; AppDelegate's quit question (an NSAlert) is asked from it."
+  },
+  {
+   "path": "Edit \u25b8 Undo",
+   "key": "\u2318Z",
+   "source": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+   "why": "#899 u7-14: with the one list live, CommandGroup(replacing: .undoRedo) puts the app's own item first in the Edit menu, titled for the step (\"Undo Publish Pages\") or for the focused field's typing; with the switch off it is the system's own item, which reads the same when nothing can be undone."
+  },
+  {
+   "path": "Edit \u25b8 Redo",
+   "key": "\u21e7\u2318Z",
+   "source": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+   "why": "#899 u7-14: with the one list live, CommandGroup(replacing: .undoRedo) puts the app's own item first in the Edit menu, titled for the step (\"Undo Publish Pages\") or for the focused field's typing; with the switch off it is the system's own item, which reads the same when nothing can be undone."
   }
  ]
 }

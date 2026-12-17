@@ -23,7 +23,9 @@ nonisolated final class UndoRestoreSectionStep {
 
     // MARK: - Stored properties
 
-    /// The menu item's key, so the menu reads "Undo Restore from Backup".
+    /// The menu item's key, the whole restore's. The step carries its
+    /// section; the Edit menu names it for the whole restore, "Undo Restore
+    /// from Backup" (Round 20, 2026-12-16; `UndoMenuTitles.name(of:classNoun:)`).
     static let actionKey: String = UndoRestoreBackupStep.actionKey
 
     let courseCode: String

@@ -4272,7 +4272,7 @@ final class AssistToolRunner {
         if let fromTheMenu = menuDuplicateAsked(arguments) {
             return planMenuDuplicate(fromTheMenu, arguments)
         }
-        if let waiting = menuNewUnitWaitsForARename(arguments) {
+        if let waiting = addClassWaitsForARename(arguments) {
             return waiting
         }
         // Duplicating renames pages the teacher's links point at, so it is
@@ -4819,8 +4819,8 @@ final class AssistToolRunner {
         }
         let course: Course = located.course
         let noun: ClassNoun = course.configuration.classNoun
-        if UnitWordRenamer.interruptedRenameTarget(in: course, clearingAStaleRecord: false) != nil {
-            return .failure(AssistWording.menuUnitWordRenameUnfinished(noun: noun))
+        if let waiting = UnitWordRenamer.addClassWaits(in: course) {
+            return .failure(waiting)
         }
 
         // Both sides with their FOLDER in the disk's own spelling, as the app
@@ -5001,21 +5001,32 @@ final class AssistToolRunner {
         )
     }
 
-    /// Add Class…, in a new unit and as a copy, waits for an
-    /// unfinished unit-word rename (#897). Only on `.menu`, and only for the
-    /// new unit: the window's "Start a new unit" phrasing and every other
-    /// call behave exactly as before.
-    private func menuNewUnitWaitsForARename(_ arguments: [String: Any]) -> AssistToolOutcome? {
-        if surface != .menu || text("unit", in: arguments).lowercased() != "next" {
+    /// Every class added waits for the course's Unit word rename (#899
+    /// u7-19c and u7-19d, Round 21 number 4): the next class in the current
+    /// unit, days on the end of a unit, a class in a new unit and a copy,
+    /// on EVERY surface while a rename of the word is under way, in any
+    /// window, since the new page would keep the old word among pages that
+    /// took the new one (the window's own Add Class is greyed for every
+    /// unit too). A stopped rename's record is asked for a new unit on
+    /// `.menu` only, as #897 ruled.
+    private func addClassWaitsForARename(_ arguments: [String: Any]) -> AssistToolOutcome? {
+        guard case .success(let located) = locate(arguments) else {
             return nil
         }
-        guard case .success(let located) = locate(arguments),
-              UnitWordRenamer.interruptedRenameTarget(in: located.course, clearingAStaleRecord: false) != nil else {
+        let course: Course = located.course
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+            return AssistToolOutcome.refused(RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
+                noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
+            )))
+        }
+        let inANewUnit: Bool = text("unit", in: arguments).lowercased() == "next"
+        if surface != .menu || !inANewUnit {
             return nil
         }
-        return AssistToolOutcome.refused(
-            AssistWording.menuUnitWordRenameUnfinished(noun: located.course.configuration.classNoun)
-        )
+        guard let waiting = UnitWordRenamer.addClassWaits(in: course) else {
+            return nil
+        }
+        return AssistToolOutcome.refused(waiting)
     }
 
     // MARK: - Re-dating a whole section
@@ -6622,7 +6633,7 @@ final class AssistToolRunner {
         if let fromTheMenu = menuDuplicateAsked(arguments) {
             return await duplicateAsTheNextClassFromTheMenu(arguments, asked: fromTheMenu)
         }
-        if let waiting = menuNewUnitWaitsForARename(arguments) {
+        if let waiting = addClassWaitsForARename(arguments) {
             return waiting
         }
         if let duplicated = await duplicateClassRequested(arguments) {

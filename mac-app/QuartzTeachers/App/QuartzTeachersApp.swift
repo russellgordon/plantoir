@@ -11,6 +11,10 @@ struct QuartzTeachersApp: App {
     /// Used to open the About window from the application menu.
     @Environment(\.openWindow) var openWindow
 
+    /// Edit ▸ Undo and Redo for the one list, live mode only (#899 u7-14):
+    /// nil with the switch off, so the Edit menu is the system's own.
+    @State var editUndo: EditUndoCommandsModel? = EditUndoCommandsModel.forTheApp()
+
     // MARK: - Initializer
 
     init() {
@@ -147,6 +151,7 @@ struct QuartzTeachersApp: App {
             // own again: Rename moved to Course, where a teacher looks for
             // "do something to this course".
             FileCommands(openWindow: openWindow)
+            EditUndoCommands(model: editUndo)
             ViewCommands()
             CourseMenu()
             SectionMenu(layout: .section)

@@ -257,10 +257,12 @@ enum SpecialFolderRenamer {
     /// Where a rename records that it has started, so that one interrupted
     /// half way can be recognised rather than guessed at.
     ///
-    /// Kept while the switch is off (#899 U4b): the rename is one step,
-    /// made in shadow, and shadow recovery repairs nothing, so a rename
-    /// killed part way is finished from this record, as before. Dropping it
-    /// belongs to the piece that turns the switch on (U7).
+    /// Written in shadow only (#899 U4b, u7-19): the rename is one step,
+    /// and shadow recovery repairs nothing, so a rename killed part way is
+    /// finished from this record, as before. Live, the list's recovery
+    /// settles a stopped rename all or none, so no record is written
+    /// (`RenameRecordClaim.writesTheRecord`); the record goes with shadow
+    /// mode.
     ///
     /// Inside `courses/.internal/`, which is where this project already keeps
     /// transient per-course state (the work leases, the tokens). Deliberately
@@ -1423,7 +1425,8 @@ enum SpecialFolderRenamer {
 ///
 /// One window is accepted (review 1, L1): a kill between this run's write
 /// and the put-back leaves only this run's record, so the earlier one is lost,
-/// as it always was before U4b2-3. U7 drops the record altogether.
+/// as it always was before U4b2-3. Live, no record is written (#899 u7-19);
+/// shadow keeps it until u7-21 deletes shadow mode and the record with it.
 nonisolated struct RenameRecordClaim {
 
     // MARK: - Stored properties
@@ -1444,6 +1447,18 @@ nonisolated struct RenameRecordClaim {
     /// Whether the record on disk is this run's own.
     private(set) var thisRunWroteTheRecord: Bool = false
 
+    /// The mode the rename's step is made in, read once with the record.
+    let mode: UndoMode
+
+    // MARK: - Computed properties
+
+    /// Live, the list's recovery settles a rename stopped part way, all or
+    /// none, so no rename record is written (#899 u7-19); in shadow it
+    /// repairs nothing, and the record finishes the rename as before.
+    var writesTheRecord: Bool {
+        return mode == .shadow
+    }
+
     // MARK: - Initializer
 
     /// Read once, before the record is written for the first time.
@@ -1451,6 +1466,7 @@ nonisolated struct RenameRecordClaim {
         from oldName: String, to newName: String, scope: FolderScope, courseDirectory: URL,
         changesTheSettings: Bool
     ) {
+        self.mode = JournaledStep.modeOverride ?? UndoSwitch.currentMode
         self.oldName = oldName
         self.newName = newName
         self.scope = scope
@@ -1482,6 +1498,9 @@ nonisolated struct RenameRecordClaim {
     /// so are carried forward as `mayHaveMoved` (U4b2-6), so a later ending
     /// still says it cannot tell, rather than that nothing was renamed.
     mutating func renameIsStarting(moving moves: [FolderRenamePlan.Move], sectionNumbers: [Int]) {
+        if !writesTheRecord {
+            return
+        }
         var moved: [String] = []
         if let recorded = SpecialFolderRenamer.placesMoved(
             byTheRecord: earlierRecord, renaming: oldName, to: newName, scope: scope

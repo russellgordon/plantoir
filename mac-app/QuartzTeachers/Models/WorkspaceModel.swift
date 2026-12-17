@@ -350,7 +350,16 @@ class WorkspaceModel {
     }
 
     /// The active working folder, or nil before one has been chosen.
-    var workspaceURL: URL?
+    var workspaceURL: URL? {
+        didSet {
+            undoMenuFolderPath = UndoMenuFront.canonicalFolderPath(of: workspaceURL)
+        }
+    }
+
+    /// `workspaceURL` as the Edit menu's Undo and Redo compare it with a
+    /// step's folder, spelled once each time the folder is set (the review
+    /// of u7-10c, LOW 3), so the menu reads no files when it opens.
+    @ObservationIgnored private(set) var undoMenuFolderPath: String?
 
     /// True while this window is still waiting to learn which restored
     /// folder is its own — the brief moment between launch and the claim
@@ -368,6 +377,11 @@ class WorkspaceModel {
 
     /// True while the reading after a recovery runs.
     @ObservationIgnored var isTheReadingAfterRecovery: Bool = false
+
+    /// True when a reading that left its settles to a recovery found a
+    /// restore not yet settled in the folder (#899 u7-10c): the folder is
+    /// then read again after the recovery whatever it settled.
+    @ObservationIgnored var aReadingLeftARestoreToRecovery: Bool = false
 
     /// True only while choosing the folder points the window at it: the
     /// reading made then is the folder's opening, which settles a step this
@@ -2260,8 +2274,19 @@ class WorkspaceModel {
     /// (`readingAfterRecovery`). The reading made then starts no recovery
     /// of its own, so a step that is still not put back is never retried
     /// in a loop.
+    ///
+    /// That second reading happens only when it can show something new
+    /// (#899 u7-10c, LOW 3 of the sweep of window int28): when the
+    /// recovery settled a step, or when a reading left it a restore to
+    /// settle. With the switch off, shadow settles nothing, so an ordinary
+    /// launch reads the folder once.
     func leavesItsSettlesToARecovery(workingFolderAt root: URL) -> Bool {
+        let restoring: URL = RestoreSwap.restoringFolder(root.appendingPathComponent("courses", isDirectory: true))
+        let holdsARestore: Bool = FileManager.default.fileExists(atPath: restoring.path)
         if readingAfterRecovery != nil {
+            if holdsARestore {
+                aReadingLeftARestoreToRecovery = true
+            }
             return true
         }
         if isTheReadingAfterRecovery {
@@ -2272,12 +2297,20 @@ class WorkspaceModel {
         guard let recovery = UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: root, opening: opening) else {
             return false
         }
+        aReadingLeftARestoreToRecovery = holdsARestore
+        let settledBefore: Int = UndoLaunchRecovery.settledSoFar
         readingAfterRecovery = Task { @MainActor [weak self] in
             await recovery.value
             guard let self else {
                 return
             }
             self.readingAfterRecovery = nil
+            let recoverySettledAStep: Bool = UndoLaunchRecovery.settledSoFar != settledBefore
+            let readsAgain: Bool = recoverySettledAStep || self.aReadingLeftARestoreToRecovery
+            self.aReadingLeftARestoreToRecovery = false
+            if !readsAgain {
+                return
+            }
             self.isTheReadingAfterRecovery = true
             self.reloadCourses()
             self.isTheReadingAfterRecovery = false
@@ -2285,9 +2318,32 @@ class WorkspaceModel {
         return true
     }
 
+    /// The reading after a recovery comes by itself while the window is in
+    /// use (#899 u7-10c, MEDIUM 1 of the sweep of window int28), so a course
+    /// whose Course Settings hold edits nobody saved keeps its own object,
+    /// as `followWrite` leaves such a copy alone, while its folder is still
+    /// there (it is among `loaded`); every other course is the one just
+    /// read. A course whose folder is gone goes with it.
+    static func keepingUnsavedEdits(of earlier: [Course], in loaded: [Course]) -> [Course] {
+        var result: [Course] = []
+        for course in loaded {
+            let path: String = FolderIdentity.canonicalPath(course.directoryURL.standardizedFileURL.path)
+            var shown: Course = course
+            for earlierCourse in earlier where earlierCourse.configuration.hasUnsavedChanges {
+                let earlierPath: String = FolderIdentity.canonicalPath(earlierCourse.directoryURL.standardizedFileURL.path)
+                if earlierPath == path {
+                    shown = earlierCourse
+                }
+            }
+            result.append(shown)
+        }
+        return result
+    }
+
     /// Scans `<workspace>/courses/` for course folders containing a
     /// `course_config.json` and loads each one.
     func reloadCourses() {
+        let earlierCourses: [Course] = courses
         courses = []
         archivedItems = []
         workspaceProblem = nil
@@ -2400,7 +2456,10 @@ class WorkspaceModel {
             workspaceProblem = "Could not read the courses folder: \(error.localizedDescription)"
             return
         }
-        let loadedCourses: [Course] = WorkspaceModel.courses(among: entryURLs)
+        var loadedCourses: [Course] = WorkspaceModel.courses(among: entryURLs)
+        if isTheReadingAfterRecovery {
+            loadedCourses = WorkspaceModel.keepingUnsavedEdits(of: earlierCourses, in: loadedCourses)
+        }
         courses = loadedCourses
         referenceShelf = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL)
         // A reference course says it is frozen; this is what makes that still
@@ -2649,7 +2708,17 @@ class WorkspaceModel {
     /// Rename Course of it, or a restore of it from a backup. Everything a
     /// rename greys is greyed while it is true.
     func longChangeIsUnderWay(_ courseCode: String) -> Bool {
-        return isRenamingAFolder(courseCode) || isBeingRestored(courseCode)
+        return isRenamingAFolder(courseCode) || isBeingRestored(courseCode) || isRenamingItsUnitWord(courseCode)
+    }
+
+    /// Whether a Rename Unit Word of this course is under way, in any window
+    /// (#899 u7-19c, Round 19 number 1): what a Rename folder greys is greyed
+    /// meanwhile.
+    func isRenamingItsUnitWord(_ courseCode: String) -> Bool {
+        guard let workspacePath = workspaceURL?.path else {
+            return false
+        }
+        return CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspacePath, courseCode: courseCode)
     }
 
     /// The code a course is being renamed to, while its Rename Course is
@@ -2778,9 +2847,19 @@ class WorkspaceModel {
     /// The sentence a structural act is refused with at the click (#458):
     /// a Claude, Codex or GitHub Copilot session open on the course elsewhere is said as itself, and
     /// anything else this process is doing keeps the sentence it had.
-    func structuralRefusal(courseCode: String, act: String, whenBusy: String) -> String? {
+    ///
+    /// `whenTheUnitWordIsRenamed` is the act's own sentence for a Rename Unit
+    /// Word of the course under way in any window (#899 u7-19d, Round 19
+    /// number 1); nil for a caller that asks the rename itself, first.
+    func structuralRefusal(
+        courseCode: String, act: String, whenBusy: String, whenTheUnitWordIsRenamed: String? = nil
+    ) -> String? {
         guard let workspacePath = workspaceURL?.path else {
             return nil
+        }
+        if let whenTheUnitWordIsRenamed,
+           CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspacePath, courseCode: courseCode) {
+            return whenTheUnitWordIsRenamed
         }
         // A Rename folder of the course under way in any window (#899 U4b):
         // said as itself, since `whenBusy` names a preview or a deploy.
@@ -2873,6 +2952,16 @@ class WorkspaceModel {
     @discardableResult
     func rename(_ course: Course, to requestedCode: String) -> Task<Void, Never>? {
         guard coursesDirectoryURL != nil else {
+            return nil
+        }
+        // A Rename Unit Word of the course, in any window (#899 u7-19c,
+        // Round 19 number 1): greyed first, refused here when the click beat
+        // the grey, since the course rename moves the folder its swaps name.
+        if isRenamingItsUnitWord(course.code) {
+            renamingCourseCode = nil
+            renameProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.renameCourse(
+                course: course.displayCode, listIsBusy: false
+            ))
             return nil
         }
         // A Claude, Codex or GitHub Copilot session open on the course elsewhere holds it too (#458):
@@ -3320,6 +3409,9 @@ class WorkspaceModel {
         facts.folderRenameUnderWay = CourseActivity.courseIsRenamingAFolder(
             folderPath: workspacePath, courseCode: courseCode
         )
+        facts.unitWordRenameUnderWay = CourseActivity.courseIsRenamingItsUnitWord(
+            folderPath: workspacePath, courseCode: courseCode
+        )
         facts.busyHere = CourseActivity.courseIsBusy(folderPath: workspacePath, courseCode: courseCode)
         facts.revisingAssistant = CourseActivity.revisingAssistant(folderPath: workspacePath, courseCode: courseCode)
         refreshCoursesRevisedElsewhere()
@@ -3452,7 +3544,7 @@ class WorkspaceModel {
             maker: item.maker,
             sectionExistsNow: sectionExistsNow,
             keptForReference: course.isKeptForReference,
-            renameUnfinished: OneSectionRestore.renameIsUnfinished(courseDirectory: course.directoryURL),
+            renameUnfinished: OneSectionRestore.renameHoldsTheSections(of: course),
             backupHasTheSection: backupHasTheSection,
             namingSameAsNow: namingSameAsNow
         )
@@ -3647,6 +3739,11 @@ class WorkspaceModel {
         )
         if !course.sectionNumbers.contains(sectionNumber) || !folderIsThere {
             return OneSectionRestoreWording.sectionNotInCourse(section: sectionNumber, course: item.courseCode)
+        }
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+            return RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(
+                section: sectionNumber, course: course.displayCode, listIsBusy: false
+            ))
         }
         if OneSectionRestore.renameIsUnfinished(courseDirectory: course.directoryURL) {
             return OneSectionRestoreWording.renameUnfinished(section: sectionNumber, course: item.courseCode)
@@ -4023,6 +4120,28 @@ class WorkspaceModel {
             }
         }
 
+        // A backup already gone from the disk (deleted in the Finder) leaves
+        // the list and nothing is said (#899 u7-19c, Round 27 item 6).
+        var goneAlready: Bool = false
+        var stillThere: [(item: BackupItem, reason: String)] = []
+        for failure in failed {
+            if FileManager.default.fileExists(atPath: failure.item.fileURL.path) {
+                stillThere.append(failure)
+            } else {
+                goneAlready = true
+            }
+        }
+        failed = stillThere
+        if goneAlready && deleted.isEmpty && failed.isEmpty && kept.isEmpty && keptForASession.isEmpty {
+            reloadCourses()
+            if let coursesDirectoryURL {
+                WorkspaceModel.followBackupDeletion(
+                    inCoursesDirectory: coursesDirectoryURL, besides: self, in: otherWindows
+                )
+            }
+            return BackupDeletion(deleted: [], keptForTheAssistant: [], failed: [])
+        }
+
         let deletion: BackupDeletion = BackupDeletion(
             deleted: deleted, keptForTheAssistant: kept, failed: failed,
             keptForAClaudeSession: keptForASession, sessionAssistants: sessionAssistants
@@ -4372,14 +4491,23 @@ class WorkspaceModel {
                 archiveDeleteForGoodRequest = item
                 return
             }
+            if reloadIfTheArchiveIsGone(item) {
+                return
+            }
             showArchiveProblem(failure.error.localizedDescription)
             return
         }
         for refused in each.refused {
+            if reloadIfTheArchiveIsGone(item) {
+                return
+            }
             showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: "archive", count: 1, action: action))
             return
         }
         if let reason = WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: "archive", count: 1, action: action) {
+            if reloadIfTheArchiveIsGone(item) {
+                return
+            }
             showArchiveProblem(reason)
             return
         }
@@ -4412,6 +4540,20 @@ class WorkspaceModel {
             selection = nil
         }
         reloadCourses()
+    }
+
+    /// An archive already gone from the disk (deleted in the Finder)
+    /// leaves the list and nothing is said (#899 u7-19c, Round 27 item 6).
+    /// Returns whether it was gone.
+    private func reloadIfTheArchiveIsGone(_ item: ArchivedItem) -> Bool {
+        if FileManager.default.fileExists(atPath: item.fileURL.path) {
+            return false
+        }
+        if selection == SidebarSelection.archived(item.id) {
+            selection = nil
+        }
+        reloadCourses()
+        return true
     }
 
     /// Today's alert for an archive that could not be deleted.

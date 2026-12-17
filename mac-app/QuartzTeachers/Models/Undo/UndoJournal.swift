@@ -103,6 +103,14 @@ nonisolated final class UndoJournal: @unchecked Sendable {
         _ body: (UndoJournalWriter) throws -> Result
     ) throws -> Result {
         try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        // Once the lock is given back after a line was written, the Edit
+        // menu's answer is asked for again (#899 u7-13).
+        var wroteALine: Bool = false
+        defer {
+            if wroteALine {
+                UndoMenuReading.postListChanged()
+            }
+        }
         let lock: UndoLock = try UndoLock.take(at: lockFileURL, waitingAtMost: seconds, inShadow: inShadow)
         defer {
             lock.release()
@@ -110,6 +118,7 @@ nonisolated final class UndoJournal: @unchecked Sendable {
         try cutTornLastLine()
         let writer: UndoJournalWriter = UndoJournalWriter(journal: self, fold: try read())
         defer {
+            wroteALine = writer.hasWritten
             writer.close()
         }
         let pendingClosings: [UndoEventLine] = UndoFoldCache.takePendingClosings(for: folderURL)
@@ -636,6 +645,13 @@ nonisolated final class UndoJournalWriter {
     private var openSegment: (number: Int, handle: FileHandle, lines: Int)?
 
     private var wroteSomething: Bool = false
+
+    // MARK: - Computed properties
+
+    /// Whether this hold of the lock has written a line.
+    var hasWritten: Bool {
+        return wroteSomething
+    }
 
     // MARK: - Initializer
 

@@ -447,6 +447,12 @@ struct CourseSettingsView: View {
                         .foregroundStyle(.secondary)
                         .font(.callout)
                         .accessibilityIdentifier("saveWaitsForTheRestore")
+                } else if course.isRenamingItsUnitWord && course.configuration.hasUnsavedChanges {
+                    // And while its Unit word is being renamed (#899 u7-19c).
+                    Text(CourseActivity.availableOnceTheUnitWordIsRenamed)
+                        .foregroundStyle(.secondary)
+                        .font(.callout)
+                        .accessibilityIdentifier("saveWaitsForTheUnitWordRename")
                 } else if saveIsHeldBack, let holdingProblem {
                     // It stops Save, so the stopping red and its symbol (#994).
                     StatusColour.blocking.sentence(CourseSettingsWording.saveHeldBack(reason: holdingProblem.sentence))
@@ -652,6 +658,11 @@ struct CourseSettingsView: View {
         // its swap would be refused or would race it. Nor while the course
         // is being restored (#899 u7-23), which replaces that file.
         if course.isRenamingAFolder || course.isBeingRestored {
+            return false
+        }
+        // Nor while its Unit word is being renamed (#899 u7-19c), whose
+        // step rewrites that file too.
+        if course.isRenamingItsUnitWord {
             return false
         }
         // Nor for the moment an Undo is moving the course (#899 u7-12b).
@@ -1242,6 +1253,10 @@ struct CourseSettingsView: View {
         if course.isBeingRestored {
             return CourseActivity.availableOnceTheCourseIsRestored
         }
+        // And while its Unit word is being renamed (#899 u7-19c).
+        if course.isRenamingItsUnitWord {
+            return CourseActivity.availableOnceTheUnitWordIsRenamed
+        }
         // A copy of the course being zipped (#351), a backup or the archive
         // before a removal or restore: the same, naming the copy (part
         // seven's review, L1).
@@ -1380,9 +1395,10 @@ struct CourseSettingsView: View {
                     renaming: oldName, said: CancellationError().localizedDescription
                 ))
             }
-            // Recorded BEFORE the step is made, so that a rename killed part
-            // way can be recognised and finished: with the switch off, recovery
-            // records and repairs nothing (`interruptedRenameTarget`).
+            // Recorded BEFORE the step is made, in shadow only (#899 u7-19; it
+            // goes with shadow mode in u7-21), so that a rename killed part way
+            // can be recognised and finished (`interruptedRenameTarget`). Live,
+            // no record is written: the list's recovery settles a killed rename.
             if !planned.moves.isEmpty {
                 record.renameIsStarting(moving: planned.moves, sectionNumbers: sectionNumbers)
             }

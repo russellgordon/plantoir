@@ -175,13 +175,18 @@ nonisolated enum UndoRecovery {
     /// re-derivation of every step it settled (`UndoMaintainers`). The
     /// runner is awaited on its own actor, so the main actor is never
     /// blocked while the lock is held, and the lock never waits on it.
+    ///
+    /// Returns how many steps it settled (none left alone), so a reading
+    /// that waited for it reads the folder again only when it settled
+    /// something (#899 u7-10c).
+    @discardableResult
     @concurrent
     static func recoverAndRederive(
         _ journal: UndoJournal,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?,
         places: UndoExternalPlaces = UndoAppPreferences(),
         settlingStepsLeftHere: Bool = false
-    ) async {
+    ) async -> Int {
         var settled: [UndoRecoveryResult] = []
         do {
             settled = try journal.withLock { writer -> [UndoRecoveryResult] in
@@ -195,11 +200,14 @@ nonisolated enum UndoRecovery {
                 return results
             }
         } catch {
-            return
+            return 0
         }
+        var settledCount: Int = 0
         for result in settled where result.outcome != .leftAlone {
+            settledCount += 1
             await UndoMaintainers.rederive(stepNumbered: result.seq, in: journal, resolveRoot: resolveRoot)
         }
+        return settledCount
     }
 
     /// Removes the staged files of every step closed `interrupted` that this

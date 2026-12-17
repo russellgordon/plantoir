@@ -274,6 +274,18 @@ enum OneSectionRestore {
         return sectionNumber
     }
 
+    /// Whether Restore Section N is withdrawn and refused for the course
+    /// (#897, #899 u7-19b): a rename of its unit word or a folder did not
+    /// finish (`renameIsUnfinished`), or a Rename Unit Word of it is under
+    /// way in any window (its `CourseActivity` claim).
+    @MainActor
+    static func renameHoldsTheSections(of course: Course) -> Bool {
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+            return true
+        }
+        return renameIsUnfinished(courseDirectory: course.directoryURL)
+    }
+
     /// Whether a course's unit word or folder rename did not finish: its
     /// record is still on disk. The cheap fact (the file is there) rather
     /// than `UnitWordRenamer.interruptedRenameTarget`, which walks every

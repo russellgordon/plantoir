@@ -292,6 +292,10 @@ final class AssistToolchainWork: AssistSiteWork {
         await ToolchainReadiness.shared.waitUntilReady(workspaceURL)
         // Not while an Undo or Redo of this copy is moving the section
         // (#899 u7-12b): it waits the moment that lasts, then goes on.
+        // A recovery moving it holds the same lease (u7-10c), so this waits
+        // for that too. Never `UndoLaunchRecovery.untilItHasRun()` here:
+        // the assistant's server runs this, owes a recovery it never
+        // starts, and would wait for good.
         await CourseActivity.untilNoUndoMoveMeets(folderPath: workspaceURL.path, courseCode: course.code, section: sectionNumber)
         if CourseActivity.courseIsBeingCopied(folderPath: workspaceURL.path, courseCode: course.code) {
             return AssistSiteWorkResult(

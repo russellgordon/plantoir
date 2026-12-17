@@ -28,6 +28,9 @@ enum AssistSectionRestore {
         /// the review after the merge of `dev`, HIGH 1): the rename's own
         /// sentence, `undo.wording.renameFolderUnderWay`.
         case folderRenameUnderWay(String)
+        /// A Rename Unit Word of the course is under way in some window
+        /// (#899 u7-19c): Round 15's sentence for a section restore.
+        case unitWordRenameUnderWay(course: String, section: Int)
 
         var errorDescription: String? {
             switch self {
@@ -40,6 +43,10 @@ enum AssistSectionRestore {
                 return "The copy saved for this conversation (\(name)) could not be read."
             case .folderRenameUnderWay(let course):
                 return CourseActivity.folderRenameIsUnderWay(course: course)
+            case .unitWordRenameUnderWay(let course, let section):
+                return RefusedForAnotherChange.said(RefusedForAnotherChange.restoreSection(
+                    section: section, course: course, listIsBusy: false
+                ))
             }
         }
     }
@@ -199,7 +206,25 @@ enum AssistSectionRestore {
         guard let coursesDirectoryURL else {
             return false
         }
-        return CourseActivity.courseIsRenamingAFolder(
+        let folderPath: String = coursesDirectoryURL.deletingLastPathComponent().path
+        if CourseActivity.courseIsRenamingAFolder(folderPath: folderPath, courseCode: courseCode) {
+            return true
+        }
+        // And for a Rename Unit Word of the course (#899 u7-19c, Round 19
+        // number 1): Put Back would move pages the rename's swaps name.
+        return CourseActivity.courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode)
+    }
+
+    /// The reason line beside Put Back while it is greyed for a long change
+    /// of the course in any window, or nil (#899 u7-19d, Round 19 number 1):
+    /// "Available once the Unit word has been renamed" for a rename of the
+    /// Unit word, and the menus' own line for a Rename folder or a restore.
+    @MainActor
+    static func whyPutBackWaits(courseCode: String, coursesDirectoryURL: URL?) -> String? {
+        guard let coursesDirectoryURL else {
+            return nil
+        }
+        return CourseActivity.longChangeHoldReason(
             folderPath: coursesDirectoryURL.deletingLastPathComponent().path, courseCode: courseCode
         )
     }
@@ -254,6 +279,10 @@ enum AssistSectionRestore {
         }
         guard let coursesDirectoryURL else {
             throw Problem.noWorkingFolder
+        }
+        let folderPath: String = coursesDirectoryURL.deletingLastPathComponent().path
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode) {
+            throw Problem.unitWordRenameUnderWay(course: courseCode, section: sectionNumber)
         }
         if waitsForARename(courseCode: courseCode, coursesDirectoryURL: coursesDirectoryURL) {
             throw Problem.folderRenameUnderWay(courseCode)

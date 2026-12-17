@@ -181,6 +181,13 @@ enum WorkLeaseRegistry {
             let key: Wanted = Wanted(folderPath: restore.folderPath, courseCode: restore.courseCode, kind: WorkLeaseFiles.buildKind)
             wanted[key] = adding(section: 0, port: nil, to: wanted[key])
         }
+        // A Rename Unit Word holds the whole course while it runs, from its
+        // plan to its last swap (#899 u7-19b), so another program (the
+        // outside assistant's server) knows, as for a restore.
+        for rename in CourseActivity.activeUnitWordRenames {
+            let key: Wanted = Wanted(folderPath: rename.folderPath, courseCode: rename.courseCode, kind: WorkLeaseFiles.buildKind)
+            wanted[key] = adding(section: 0, port: nil, to: wanted[key])
+        }
         // An Undo or Redo holds its step's lease while it runs (#899 u7-12):
         // its section, or the whole course (section 0).
         for move in CourseActivity.activeUndoMoves {
