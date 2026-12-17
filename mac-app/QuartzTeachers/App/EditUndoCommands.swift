@@ -796,9 +796,16 @@ final class EditUndoCommandsModel {
         guard let journal = fresh.journal else {
             return EditUndoForTheWindow.greyed
         }
-        var judged: UndoMenuJudgedAnswer = fresh.answers.redo
+        // A Redo Deploy whose website the host said was changed after the
+        // Undo is greyed here too (#1071 D7), by the menu's kept answer.
+        var answers: UndoMenuJudgedAnswers = fresh.answers
+        if direction == .forward && UndoMenuState.mayAskTheHost(about: answers.redo) {
+            let redoNow: UndoRedoAsked? = await UndoRedoChangedSince.asked(in: journal)
+            answers = menuState.withTheHostsAnswer(answers, redoNow: redoNow)
+        }
+        var judged: UndoMenuJudgedAnswer = answers.redo
         if direction == .backward {
-            judged = fresh.answers.undo
+            judged = answers.undo
         }
         if !judged.isEnabled {
             return EditUndoForTheWindow.greyed

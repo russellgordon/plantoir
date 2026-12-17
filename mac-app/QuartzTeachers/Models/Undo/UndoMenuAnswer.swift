@@ -110,6 +110,21 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
 
     // MARK: - Computed properties
 
+    /// This answer greyed, its title kept, with `reason` under it (#1071
+    /// D7: a Redo Deploy whose website was changed after the Undo).
+    func greyed(saying reason: String) -> UndoMenuJudgedAnswer {
+        var greyed: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer(
+            isEnabled: false, title: title, course: course,
+            hasWorkingFolder: hasWorkingFolder, workingFolderID: workingFolderID, workingFolderPath: workingFolderPath,
+            seq: seq, courseAfterTheMove: courseAfterTheMove
+        )
+        greyed.section = section
+        greyed.settingKey = settingKey
+        greyed.actionKey = actionKey
+        greyed.reason = reason
+        return greyed
+    }
+
     /// Greyed and plain.
     static func greyedPlain(_ direction: UndoDirection) -> UndoMenuJudgedAnswer {
         return UndoMenuJudgedAnswer(

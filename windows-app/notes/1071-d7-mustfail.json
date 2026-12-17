@@ -1,0 +1,90 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRedoChangedSince.swift",
+    "find": "            if verdict != UndoDeployStep.Verdict.changedSince {\n",
+    "replace": "            if true {\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testRedoIsGreyedWhenTheWebsiteChangedAfterTheUndo",
+    "what": "the host's changed-since verdict ignored"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRedoChangedSince.swift",
+    "find": "listFolder: journal.folderURL.standardizedFileURL.path, seq: seq, listState: fold.newestPosition\n",
+    "replace": "listFolder: journal.folderURL.standardizedFileURL.path, seq: seq, listState: nil\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testALateAnswerForAnotherStateChangesNothing",
+    "what": "the answer kept with the step alone, not the list's state"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "                if askAgain || !askedTheHost.contains(redoNow) {\n",
+    "replace": "                if !askedTheHost.contains(redoNow) {\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testAskedOnceAndAgainWhenPlantoirComesToTheFront",
+    "what": "not asked again when Plantoir comes to the front"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "        askedTheHost.insert(redo)\n",
+    "replace": "        _ = redo\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testAskedOnceAndAgainWhenPlantoirComesToTheFront",
+    "what": "asked at every refresh, not once"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "            flag.raise()\n",
+    "replace": "            _ = flag\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testAskedOnceAndAgainWhenPlantoirComesToTheFront",
+    "what": "coming to the front not noted"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRedoChangedSince.swift",
+    "find": "        if RealHome.isInsideTestBundle {\n            return nil\n        }\n        return UndoWebsiteHostOverHTTPS",
+    "replace": "        if RealHome.isInsideTestBundle && false {\n            return nil\n        }\n        return UndoWebsiteHostOverHTTPS",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testUnderTheTestHostTheAppAsksNoHost",
+    "what": "the real host used under the test host"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "            isEnabled: false, title: title, course: course,\n",
+    "replace": "            isEnabled: false, title: \"Redo\", course: course,\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testRedoIsGreyedWhenTheWebsiteChangedAfterTheUndo",
+    "what": "the greyed Redo loses the step's title"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            answers = menuState.withTheHostsAnswer(answers, redoNow: redoNow)\n",
+    "replace": "            _ = redoNow\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testTheAssistantWindowsRedoIsGreyedToo",
+    "what": "the assistant window's Redo not greyed by the kept answer"
+  }
+]
