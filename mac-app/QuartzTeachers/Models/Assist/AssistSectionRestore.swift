@@ -245,6 +245,49 @@ enum AssistSectionRestore {
         sectionNumber: Int,
         coursesDirectoryURL: URL?
     ) throws -> CourseRestorer.SectionPutBack {
+        let ready: ReadyToRestore = try checkBeforeRestoring(
+            backupURL: backupURL, courseCode: courseCode,
+            sectionNumber: sectionNumber, coursesDirectoryURL: coursesDirectoryURL
+        )
+        return try CourseRestorer.restoreSectionSayingWhatWasKept(
+            sectionNumber, from: ready.item, coursesDirectoryURL: ready.coursesDirectoryURL
+        )
+    }
+
+    /// What a restore that every refusal let go ahead works from.
+    struct ReadyToRestore: Sendable {
+
+        // MARK: - Stored properties
+
+        let item: BackupItem
+
+        let coursesDirectoryURL: URL
+    }
+
+    /// The restore itself, off the main actor, so the window does not
+    /// freeze while the section's zips are made and swapped (#899 M6, the
+    /// review's L3); the window's button is greyed meanwhile
+    /// (`AssistSession.isRestoring`).
+    @concurrent
+    nonisolated static func restoreOffTheMainActor(
+        _ ready: ReadyToRestore,
+        sectionNumber: Int,
+        hooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks.real
+    ) async throws -> CourseRestorer.SectionPutBack {
+        return try CourseRestorer.restoreSectionSayingWhatWasKept(
+            sectionNumber, from: ready.item, coursesDirectoryURL: ready.coursesDirectoryURL, hooks: hooks
+        )
+    }
+
+    /// Every refusal before the restore, on the main actor, where the
+    /// courses' activity is read.
+    @MainActor
+    static func checkBeforeRestoring(
+        backupURL: URL?,
+        courseCode: String,
+        sectionNumber: Int,
+        coursesDirectoryURL: URL?
+    ) throws -> ReadyToRestore {
         guard let backupURL else {
             throw Problem.nothingToRestore
         }
@@ -268,8 +311,6 @@ enum AssistSectionRestore {
         if !FileManager.default.fileExists(atPath: backupURL.path) {
             throw Problem.unreadableBackup(backupURL.lastPathComponent)
         }
-        return try CourseRestorer.restoreSectionSayingWhatWasKept(
-            sectionNumber, from: item, coursesDirectoryURL: coursesDirectoryURL
-        )
+        return ReadyToRestore(item: item, coursesDirectoryURL: coursesDirectoryURL)
     }
 }

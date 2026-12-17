@@ -75,5 +75,38 @@
     ],
     "mustFail": "testTheHandOverWritesOneTrailLine",
     "what": "no trail line for a hand-over"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "        for assistant in assistantWindows {\n",
+    "replace": "        for assistant in assistantWindows.prefix(0) {\n",
+    "classes": [
+      "AssistRestoreSectionStepTests"
+    ],
+    "mustFail": "testWithTheAssistantInFrontEditUndoActsOnItsOwnFolder",
+    "what": "assistant windows left out of the one rule (MEDIUM)"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistSectionRestore.swift",
+    "find": "    @concurrent\n    nonisolated static func restoreOffTheMainActor(\n",
+    "replace": "    @MainActor\n    static func restoreOffTheMainActor(\n",
+    "classes": [
+      "AssistRestoreSectionStepTests"
+    ],
+    "mustFail": "testTheRestoreRunsOffTheMainActorWithTheButtonGreyed",
+    "what": "the restore on the main actor (L3)"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "        guard let root = workingFolderURL, let changes = recordableChanges(under: root) else {\n            noteAPathThatCannotBeNamed()\n",
+    "replace": "        guard let root = workingFolderURL, let changes = recordableChanges(under: root) else {\n",
+    "classes": [
+      "JournaledStepTests"
+    ],
+    "mustFail": "testAPageThatCannotBeNamedWritesTheActionMetAnErrorLine",
+    "what": "no action met an error line for a page that cannot be named (extra)"
   }
 ]

@@ -1040,6 +1040,7 @@ nonisolated final class JournaledStep {
             return
         }
         guard let root = workingFolderURL, let changes = recordableChanges(under: root) else {
+            noteAPathThatCannotBeNamed()
             throw JournaledStepError.couldNotRecordTheStep
         }
         var recomputes: [UndoOp] = []
@@ -1153,6 +1154,28 @@ nonisolated final class JournaledStep {
     /// files, moves and trees are all empty, so naming them under the file
     /// system's root (the root `UndoCheck.root` answers for such a step)
     /// names nothing.
+    /// A page the change writes cannot be named inside the working folder
+    /// (a course folder that is a link to somewhere outside it), so the step
+    /// cannot be recorded and the change is refused before anything moves:
+    /// #1083's line, the action's key and fixed words, never the path
+    /// (Round 30).
+    private func noteAPathThatCannotBeNamed() {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange, step: JournaledStep.namingAPageInTheWorkingFolder,
+            about: maker.actionKey, errorKind: nil, next: "The change is left as it was."
+        )
+        if let courseCode {
+            ActivityTrail.note(.actionMetAnError, line, course: courseCode, section: section ?? 0)
+        } else {
+            ActivityTrail.note(.actionMetAnError, line)
+        }
+    }
+
+    /// The action and the step of `noteAPathThatCannotBeNamed`'s line.
+    static let recordingAChange: String = "recording a change"
+
+    static let namingAPageInTheWorkingFolder: String = "naming a page in the working folder"
+
     private func makeAsOps() throws {
         let root: URL? = hasNoWorkingFolder ? nil : workingFolderURL
         let namingRoot: URL = root ?? URL(fileURLWithPath: "/", isDirectory: true)
@@ -1161,6 +1184,7 @@ nonisolated final class JournaledStep {
               let moveOps = recordableMoves(under: namingRoot),
               let treeOps = recordableTrees(under: namingRoot),
               let folderMoveOps = recordableFolderMoves(under: namingRoot) else {
+            noteAPathThatCannotBeNamed()
             throw JournaledStepError.couldNotRecordTheStep
         }
         var ops: [UndoOp] = []

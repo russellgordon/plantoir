@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import QuartzTeachers
 
@@ -101,6 +102,16 @@ final class AssistRestoreSectionStepTests: XCTestCase {
             }
         }
         return count
+    }
+
+    /// A window that is never shown.
+    func aWindow() -> NSWindow {
+        let window: NSWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+            styleMask: [.titled], backing: .buffered, defer: true
+        )
+        window.isReleasedWhenClosed = false
+        return window
     }
 
     func source(_ relativePath: String) throws -> String {
@@ -232,6 +243,71 @@ final class AssistRestoreSectionStepTests: XCTestCase {
         )
     }
 
+    // MARK: - Tests: the window Edit ▸ Undo reads
+
+    /// The review's MEDIUM: with two working folders open and the
+    /// assistant window of B in front of A's window, Edit ▸ Undo acts on B,
+    /// the assistant's own folder, as the sentence it shows promises. MUST
+    /// FAIL with assistant windows left out of the one rule.
+    func testWithTheAssistantInFrontEditUndoActsOnItsOwnFolder() throws {
+        let folderA: URL = FileManager.default.temporaryDirectory.appendingPathComponent("assist-front-A-\(UUID().uuidString)")
+        let folderB: URL = FileManager.default.temporaryDirectory.appendingPathComponent("assist-front-B-\(UUID().uuidString)")
+        let windowOfA: NSWindow = aWindow()
+        let windowOfB: NSWindow = aWindow()
+        let assistantOfB: NSWindow = aWindow()
+        let mainWindows: [UndoMenuFolderWindow] = [
+            UndoMenuFolderWindow(window: windowOfA, front: UndoMenuFront(
+                workingFolderPath: UndoMenuFront.canonicalFolderPath(of: folderA), courseCode: "ICS3U"
+            )),
+            UndoMenuFolderWindow(window: windowOfB, front: UndoMenuFront(
+                workingFolderPath: UndoMenuFront.canonicalFolderPath(of: folderB), courseCode: "ICS4U"
+            )),
+        ]
+        UndoMenuAssistantWindows.register(assistantOfB, workingFolderURL: folderB, courseCode: "ICS4U")
+        defer { UndoMenuAssistantWindows.forget(assistantOfB) }
+        let assistants: [UndoMenuFolderWindow] = UndoMenuState.folderWindows(
+            models: [], assistantWindows: UndoMenuAssistantWindows.open, withCourses: true
+        )
+        var every: [UndoMenuFolderWindow] = mainWindows
+        for assistant in assistants {
+            every.append(assistant)
+        }
+
+        let front: UndoMenuFront = UndoMenuState.frontmost(
+            orderedWindows: [assistantOfB, windowOfA, windowOfB], folderWindows: every
+        )
+
+        XCTAssertEqual(front.workingFolderPath, UndoMenuFront.canonicalFolderPath(of: folderB), "the assistant's own folder")
+        XCTAssertEqual(front.courseCode, "ICS4U")
+    }
+
+    /// The review's L3: the restore runs off the main actor, and the button
+    /// is greyed while it runs. MUST FAIL with the restore on the main actor.
+    func testTheRestoreRunsOffTheMainActorWithTheButtonGreyed() async throws {
+        let made = try await makeCourse()
+        let ready: AssistSectionRestore.ReadyToRestore = try AssistSectionRestore.checkBeforeRestoring(
+            backupURL: made.item.fileURL, courseCode: "ICS3U", sectionNumber: 2,
+            coursesDirectoryURL: made.fixture.coursesDirectoryURL
+        )
+        let seen: ThreadSeen = ThreadSeen()
+        nonisolated(unsafe) let hooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks(
+            move: { (source: URL, destination: URL) throws in
+                try FileManager.default.moveItem(at: source, to: destination)
+            },
+            reached: { (point: CourseRestorer.SwapPoint) throws in
+                if point == .staged {
+                    seen.record(Thread.isMainThread)
+                }
+            }
+        )
+
+        _ = try await AssistSectionRestore.restoreOffTheMainActor(ready, sectionNumber: 2, hooks: hooks)
+
+        XCTAssertEqual(seen.onTheMainThread, [false], "the restore ran off the main thread")
+        let window: String = try source("Views/Assist/AssistWindowView.swift")
+        XCTAssertTrue(window.contains(".disabled(session.isRestoring ||"), "the button is greyed while it runs")
+    }
+
     // MARK: - Tests: the trail
 
     /// Steps made with no folder open that join a folder's list are named
@@ -268,5 +344,31 @@ final class AssistRestoreSectionStepTests: XCTestCase {
             UndoNoFolderHandOver.handedOverLine(actionKeys: ["changeSetting", "changeSetting"]),
             "the undo list moved 2 changes made with no working folder open onto the list of the folder just opened (changeSetting, changeSetting)"
         )
+    }
+}
+
+/// What a swap hook saw, written from whichever thread the restore ran on.
+final class ThreadSeen: @unchecked Sendable {
+
+    // MARK: - Stored properties
+
+    private let lock: NSLock = NSLock()
+
+    private var seen: [Bool] = []
+
+    // MARK: - Computed properties
+
+    var onTheMainThread: [Bool] {
+        lock.lock()
+        defer { lock.unlock() }
+        return seen
+    }
+
+    // MARK: - Functions
+
+    func record(_ isMainThread: Bool) {
+        lock.lock()
+        seen.append(isMainThread)
+        lock.unlock()
     }
 }

@@ -67,6 +67,10 @@ final class AssistSession {
     /// The restores done during this conversation, oldest first.
     private(set) var restoreNotes: [RestoreNote] = []
 
+    /// Whether Restore Section N is running (#899 M6, the review's L3): the
+    /// button is greyed meanwhile, so a second click makes no second step.
+    private(set) var isRestoring: Bool = false
+
     /// Where the window is up to.
     private(set) var readiness: Readiness = .checkingHardware
 
@@ -636,12 +640,16 @@ final class AssistSession {
     /// 1). What it does do is write down the outcome either way: a restore
     /// that quietly failed would leave a teacher believing their section had
     /// gone back when it had not.
-    func restoreSection() {
+    @discardableResult
+    func restoreSection() -> Task<Void, Never>? {
+        if isRestoring {
+            return nil
+        }
         let saidSoFar: Int = agent?.entries.count ?? 0
         let backupURL: URL? = toolRunner?.conversationBackupURL
-        let putBack: CourseRestorer.SectionPutBack
+        let ready: AssistSectionRestore.ReadyToRestore
         do {
-            putBack = try AssistSectionRestore.restoreSayingWhatWasKept(
+            ready = try AssistSectionRestore.checkBeforeRestoring(
                 backupURL: backupURL,
                 courseCode: courseCode,
                 sectionNumber: sectionNumber,
@@ -653,8 +661,30 @@ final class AssistSession {
                 isProblem: true,
                 saidSoFar: saidSoFar
             ))
-            return
+            return nil
         }
+        isRestoring = true
+        let section: Int = sectionNumber
+        return Task { @MainActor in
+            let putBack: CourseRestorer.SectionPutBack
+            do {
+                putBack = try await AssistSectionRestore.restoreOffTheMainActor(ready, sectionNumber: section)
+            } catch {
+                isRestoring = false
+                restoreNotes.append(RestoreNote(
+                    text: AssistSession.restoreProblemText(for: error),
+                    isProblem: true,
+                    saidSoFar: saidSoFar
+                ))
+                return
+            }
+            isRestoring = false
+            restored(putBack, backupURL: backupURL, saidSoFar: saidSoFar)
+        }
+    }
+
+    /// What the conversation and the trail say once the section is back.
+    private func restored(_ putBack: CourseRestorer.SectionPutBack, backupURL: URL?, saidSoFar: Int) {
         // On the trail as well as in the transcript, and only once the restore
         // has actually happened. The transcript lives inside a conversation the
         // teacher will close; the trail is what is still there next week, when
