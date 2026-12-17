@@ -39,7 +39,8 @@ public static class SettingsSaveState
     /// <param name="Check">Which check holds Save back, or null.</param>
     /// <param name="Reason">The problem's own sentence, or null.</param>
     /// <param name="WaitsForTheRename">Save waits for a Rename folder of the course, with an unsaved change.</param>
-    public sealed record State(bool SaveEnabled, bool RevertEnabled, string? Check, string? Reason, bool WaitsForTheRename = false)
+    /// <param name="HeldReason">The long change's own reason, chosen by its kind (#899 Win-37), or null for the Rename folder's.</param>
+    public sealed record State(bool SaveEnabled, bool RevertEnabled, string? Check, string? Reason, bool WaitsForTheRename = false, string? HeldReason = null)
     {
         public bool HeldBack => Check is not null;
 
@@ -51,7 +52,7 @@ public static class SettingsSaveState
         /// before "saveHeldBackReason"), else a destination problem's.
         /// </summary>
         public string? Sentence =>
-            WaitsForTheRename ? SpecialNames.RenameFolderUnderWayMenuReason
+            WaitsForTheRename ? HeldReason ?? SpecialNames.RenameFolderUnderWayMenuReason
             : Reason is not null ? SaveHeldBack(Reason)
             : null;
     }
@@ -70,7 +71,7 @@ public static class SettingsSaveState
         // #899 W8b-19b2 (the mac's CourseDetailView maySave: "&& !course.isRenamingAFolder"):
         // Save is disabled while a Rename folder of the course runs, in any window.
         return new State(check is null && !renamingAFolder, true, check, reason,
-                         WaitsForTheRename: renamingAFolder);
+                         WaitsForTheRename: renamingAFolder, HeldReason: renamingAFolder ? heldReason : null);
     }
 
     /// <summary>Whether the unsaved edit changes where the course publishes.</summary>

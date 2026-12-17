@@ -472,8 +472,10 @@ public static class SpecialFolderRenamer
     public static async Task<RenameOutcome> RenameHoldingTheCourse(
         string workingFolder, string courseCode, Func<CourseActivity.FolderRenameClaim, Task<RenameOutcome>> rename)
     {
+        // Refused at the click in the words of the change that holds the course: a Rename Course's own (#899 Win-37).
         using var claim = CourseActivity.BeginFolderRename(workingFolder, courseCode)
-            ?? throw new RenameException(CourseActivity.FolderRenameIsUnderWay(courseCode));
+            ?? throw new RenameException(CourseActivity.FolderRenameRefusal(workingFolder, courseCode)
+                                         ?? CourseActivity.FolderRenameIsUnderWay(courseCode));
         return await rename(claim);
     }
 

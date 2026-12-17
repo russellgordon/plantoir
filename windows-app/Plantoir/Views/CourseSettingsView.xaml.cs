@@ -122,9 +122,6 @@ public sealed partial class CourseSettingsView : UserControl
         _showTheSheetsCancel?.Invoke();
     });
 
-    /// <summary>A Rename folder of this course is under way, in any window.</summary>
-    private bool RenamingAFolder =>
-        _window.Workspace.WorkspacePath is { } folder && CourseActivity.CourseIsRenamingAFolder(folder, _course.Code);
 
     private void OnAccountChangedInSettings() => DispatcherQueue?.TryEnqueue(RefreshDirtyState);
 
@@ -798,7 +795,10 @@ public sealed partial class CourseSettingsView : UserControl
         // and nothing near Save said why.
         // #899 W8b-19b2: and not while a Rename folder of the course runs
         // (the mac's maySave), the reason said beside Save.
-        var state = SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? "", RenamingAFolder);
+        // #899 Win-37: and not while the course is renamed or restored, each
+        // with its own reason (CourseActivity.LongChangeMenuReason).
+        string? held = _window.Workspace.WorkspacePath is { } folder ? CourseActivity.LongChangeMenuReason(folder, _course.Code) : null;
+        var state = SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? "", held is not null, held);
         SaveButton.IsEnabled = state.SaveEnabled;
         RevertButton.IsEnabled = state.RevertEnabled;
 

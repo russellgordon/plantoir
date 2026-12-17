@@ -82,13 +82,16 @@ public static class CoursePageCopy
     public static string? WhyCopyWaits(string workspacePath, Course source, int pagesOffered, int destinationsOffered, Course? destination)
     {
         if (CourseActivity.FolderRenameRefusal(workspacePath, source.Code) is { } sourceRenaming) return sourceRenaming;
+        // A whole-course restore of the source greys Copy too, with its reason (#899 Win-37, the mac's u7-23 M1).
+        if (CourseActivity.CourseIsBeingRestored(workspacePath, source.Code)) return SpecialNames.RestoreCourseUnderWayMenuReason;
         string course = ReferenceCourse.ShownCode(source);
         if (pagesOffered == 0) return CopyPageWording.Say("thisCourseHasNoPagesToCopy", ("course", course));
         if (destinationsOffered == 0) return CopyPageWording.Say("thereIsNoCourseToCopyInto");
         if (destination is null) return null;
         if (FoldersOffered(destination).Count == 0)
             return CopyPageWording.Say("thatCourseHasNowhereToPutIt", ("course", ReferenceCourse.ShownCode(destination)));
-        return CourseActivity.FolderRenameRefusal(workspacePath, destination.Code);
+        if (CourseActivity.FolderRenameRefusal(workspacePath, destination.Code) is { } destinationRenaming) return destinationRenaming;
+        return CourseActivity.CourseIsBeingRestored(workspacePath, destination.Code) ? SpecialNames.RestoreCourseUnderWayMenuReason : null;
     }
 
     /// <summary>The destination's shared folders that are listed AND on disk — the only places a page may land.</summary>

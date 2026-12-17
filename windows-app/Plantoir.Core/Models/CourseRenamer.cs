@@ -128,6 +128,18 @@ public static class CourseRenamer
     public static Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory, IEnumerable<string> existingCodes) =>
         RenameUnderWayAsync(course, requestedCode, coursesDirectory, existingCodes, undo: null);
 
+    /// <summary>
+    /// A Rename Course refused because a whole-course restore holds either
+    /// code says the restore's reason, never that the course "is being
+    /// renamed right now" (#899 Win-37, Win-27's review LOW 2); null when no
+    /// restore holds it. Rename Course is greyed meanwhile, so this is said
+    /// only when the restore began after the sheet opened.
+    /// </summary>
+    private static string? RestoreHolds(string workingFolder, string oldCode, string newCode) =>
+        CourseActivity.CourseIsBeingRestored(workingFolder, oldCode) || CourseActivity.CourseIsBeingRestored(workingFolder, newCode)
+            ? SpecialNames.RestoreCourseUnderWayMenuReason
+            : null;
+
     internal static async Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory,
         IEnumerable<string> existingCodes, UndoForThisProcess? undo)
     {
@@ -143,6 +155,7 @@ public static class CourseRenamer
         CourseActivity.CourseRenameClaim claim = CourseActivity.BeginCourseRename(workingFolder, course.Code, newCode)
             ?? throw new InvalidOperationException(CourseActivity.FolderRenameRefusal(workingFolder, course.Code)
                                                    ?? CourseActivity.FolderRenameRefusal(workingFolder, newCode)
+                                                   ?? RestoreHolds(workingFolder, course.Code, newCode)
                                                    ?? SpecialNames.RenameCourseUnderWay.Replace("{course}", course.Code));
         try
         {

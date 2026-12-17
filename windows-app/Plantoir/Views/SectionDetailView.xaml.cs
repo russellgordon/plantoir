@@ -632,13 +632,17 @@ public sealed partial class SectionDetailView : UserControl
         // reason. Read from the folder on screen, like `building` above.
         string? notReady = ToolchainReadiness.Refusal(_window.Workspace.WorkspacePath);
         // #899 W8b-19b2: a Rename folder of the course, in any window, greys
-        // both, said after the folder's readiness (the mac's greyedReason).
-        bool renaming = _window.Workspace.WorkspacePath is { } renamingIn
-                        && CourseActivity.CourseIsRenamingAFolder(renamingIn, _course.Code);
+        // both, said after the folder's readiness (the mac's greyedReason);
+        // #899 Win-37: and a Rename Course or a whole-course restore of it,
+        // each with its own reason (rename, then restore).
+        string? held = _window.Workspace.WorkspacePath is { } renamingIn
+                       ? CourseActivity.LongChangeMenuReason(renamingIn, _course.Code)
+                       : null;
+        bool renaming = held is not null;
         // 873-9d3: a copy of the course being saved greys both, with no reason
         // added (Russell's ruling 7); a running preview stays live as Stop Preview.
         bool copying = CourseIsBeingCopied;
-        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying, _course.Code);
+        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying, _course.Code, held);
         DeployButton.IsEnabled = deploy.Enabled;
         ToolTipService.SetToolTip(DeployButton, deploy.Tip);
 
@@ -650,7 +654,7 @@ public sealed partial class SectionDetailView : UserControl
         AutomationProperties.SetName(PreviewButton, PreviewLabel.Text);
         PreviewIcon.Glyph = running ? Glyphs.Stop : Glyphs.Play;
         // Stopping a preview already under way is always allowed.
-        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying, _course.Code);
+        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying, _course.Code, held);
         ToolTipService.SetToolTip(PreviewButton, preview.Tip);
         PreviewButton.IsEnabled = preview.Enabled;
         // The reason, where a screen reader reads it too (a tooltip is not).

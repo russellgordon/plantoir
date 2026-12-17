@@ -216,8 +216,10 @@ public static class CourseRestorer
     /// <summary>A refusal's own sentence, by its key (the mac's <c>WholeCourseRestore.sentence</c>).</summary>
     public static string RefusalSentence(WholeCourseRefusal refusal, string workingFolder, string courseCode) => refusal switch
     {
-        // undo.wording.renameFolderUnderWay: one sentence for every act a Rename folder refuses.
-        WholeCourseRefusal.FolderRenameUnderWay => CourseActivity.FolderRenameIsUnderWay(courseCode),
+        // undo.wording.renameFolderUnderWay: one sentence for every act a Rename folder refuses; a Rename Course's
+        // own, renameCourseUnderWay, while the course is being renamed (#899 Win-37, the rider).
+        WholeCourseRefusal.FolderRenameUnderWay => CourseActivity.FolderRenameRefusal(workingFolder, courseCode)
+                                                   ?? CourseActivity.FolderRenameIsUnderWay(courseCode),
         WholeCourseRefusal.Busy => BusyMessage,
         WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore =>
             CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore)
