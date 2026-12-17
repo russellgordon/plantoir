@@ -1,0 +1,352 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// #1071 D4b, the folder half: Edit ▸ Undo Deploy for a folder destination
+/// takes away the files the deploy added, then the folders it added once
+/// they are empty, and puts back every file it replaced or removed, from
+/// the step's held place, byte for byte; Redo Deploy puts the deploy's
+/// files back and sets the replaced ones aside again. A file the deploy
+/// wrote that has changed since is refused with the first alert, nothing
+/// moved, the list cleared. A destination that cannot be found (its disk
+/// not connected) is never judged changed: the list is kept.
+///
+/// The deploy is made by the real runner with a stand-in launcher that acts
+/// as `deploy.sh --to-folder --keep-replaced-in` does; Undo is chosen
+/// through the menu's own model. No host is ever reached: the web host is
+/// `FakeWebsiteHost`, and no web leg is deployed here.
+///
+/// Resets `CourseActivity`, `PreviewLeases` and `WorkLeaseRegistry` —
+/// process-wide state — around every test; safe only because the scheme runs
+/// test classes one at a time (`parallelizable = "NO"`).
+@MainActor
+final class UndoDeployFolderAndFirstTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    var root: URL = URL(fileURLWithPath: "/")
+
+    var listFolder: URL = URL(fileURLWithPath: "/")
+
+    /// The folder destination, outside the working folder.
+    var siteFolder: URL = URL(fileURLWithPath: "/")
+
+    var previousTrail: ProblemReportStore = ActivityTrail.store
+
+    var host: FakeWebsiteHost = FakeWebsiteHost()
+
+    /// Every alert said: title, then message.
+    var said: [String] = []
+
+    /// The destination's files before the deploy, by path inside it.
+    var siteBefore: [String: Data] = [:]
+
+    // MARK: - Computed properties
+
+    var courseURL: URL {
+        return root.appendingPathComponent("courses/ICS3U", isDirectory: true)
+    }
+
+    var fragmentFolder: URL {
+        return courseURL.appendingPathComponent(".publish_state/section1.published-pages", isDirectory: true)
+    }
+
+    var folder: CourseConfiguration.DeployDestination {
+        return CourseConfiguration.DeployDestination(type: "local_folder", path: siteFolder.path)
+    }
+
+    // MARK: - Setting up
+
+    override func setUp() async throws {
+        CourseActivity.reset()
+        PreviewLeases.reset()
+        WorkLeaseRegistry.reset()
+        ScriptRunner.refusesNewRuns = false
+        let unique: String = UUID().uuidString
+        let temporary: URL = FileManager.default.temporaryDirectory
+        root = temporary.appendingPathComponent("undo-deploy-folder-\(unique)", isDirectory: true)
+        listFolder = temporary.appendingPathComponent("undo-deploy-folder-list-\(unique)", isDirectory: true)
+        siteFolder = temporary.appendingPathComponent("undo-deploy-folder-site-\(unique)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: courseURL.appendingPathComponent("section1/All Classes"), withIntermediateDirectories: true
+        )
+        try FileManager.default.createDirectory(
+            at: siteFolder.appendingPathComponent("lessons"), withIntermediateDirectories: true
+        )
+        try Data("old home\n".utf8).write(to: siteFolder.appendingPathComponent("index.html"))
+        try Data("old lesson\n".utf8).write(to: siteFolder.appendingPathComponent("lessons/one.html"))
+        try Data("a page the deploy removes\n".utf8).write(to: siteFolder.appendingPathComponent("lessons/gone.html"))
+        siteBefore = files(under: siteFolder)
+        let configuration: [String: Any] = [
+            "course_code": "ICS3U",
+            "course_name": "Introduction to Computer Science",
+            "section_numbers": [1],
+            "num_sections": 1,
+            "per_section_folders": ["All Classes"],
+            "per_section_files": [],
+        ]
+        try JSONSerialization.data(withJSONObject: configuration, options: [.prettyPrinted])
+            .write(to: courseURL.appendingPathComponent("course_config.json"))
+        UndoJournalLocation.folderOverride = listFolder
+        previousTrail = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
+        ScheduledDeploy.launchAgentsDirectoryOverride = root.appendingPathComponent("LaunchAgents")
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = root.appendingPathComponent("scheduled")
+        try stubTheDeployLauncher()
+        SectionWindowControllers.shared.forgetAll()
+        host = FakeWebsiteHost()
+        said = []
+    }
+
+    override func tearDown() async throws {
+        XCTAssertEqual(host.everyCall(), [], "a folder deploy's Undo reaches no web host")
+        CourseActivity.reset()
+        PreviewLeases.reset()
+        WorkLeaseRegistry.reset()
+        UndoJournalLocation.folderOverride = nil
+        ScheduledDeploy.launchAgentsDirectoryOverride = nil
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = nil
+        ActivityTrail.store = previousTrail
+        try? FileManager.default.removeItem(at: root)
+        try? FileManager.default.removeItem(at: listFolder)
+        try? FileManager.default.removeItem(at: siteFolder)
+    }
+
+    // MARK: - Helpers
+
+    /// A stand-in `deploy.sh` for a folder leg, as rsync with
+    /// `--backup --backup-dir` leaves it: the replaced `index.html` and
+    /// `lessons/one.html` and the removed `lessons/gone.html` kept in the
+    /// held place, `new.html` and `extra/deep/page.html` added (with their
+    /// folders), and its line naming what it added, folders deepest first.
+    func stubTheDeployLauncher() throws {
+        let script: String = """
+        #!/bin/bash
+        dest=netlify; folder=""; kept=""
+        while [[ $# -gt 0 ]]; do
+          case "$1" in
+            --target) dest="$2"; shift ;;
+            --to-folder) dest=local_folder; folder="$2"; shift ;;
+            --keep-replaced-in) kept="$2"; shift ;;
+          esac
+          shift
+        done
+        [[ "$dest" == "local_folder" ]] || exit 3
+        mkdir -p "$kept/lessons"
+        mv "$folder/index.html" "$kept/index.html"
+        mv "$folder/lessons/one.html" "$kept/lessons/one.html"
+        mv "$folder/lessons/gone.html" "$kept/lessons/gone.html"
+        echo "new home" > "$folder/index.html"
+        echo "new lesson" > "$folder/lessons/one.html"
+        echo "new page" > "$folder/new.html"
+        mkdir -p "$folder/extra/deep"
+        echo "deep page" > "$folder/extra/deep/page.html"
+        mkdir -p "\(fragmentFolder.path)"
+        echo '{"pages":["index"]}' > "\(fragmentFolder.path)/20261217T010000Z-local_folder.json"
+        echo "PLANTOIR_DEPLOY_REPLACED: {\\"destination\\":\\"local_folder\\",\\"before\\":null,\\"after\\":null,\\"kept\\":\\"$kept\\",\\"added\\":[\\"new.html\\",\\"extra/deep/page.html\\",\\"extra/deep\\",\\"extra\\"]}"
+        exit 0
+        """
+        try script.write(to: root.appendingPathComponent("deploy.sh"), atomically: true, encoding: .utf8)
+        try "#!/bin/bash\nexit 0\n".write(to: root.appendingPathComponent("preview.sh"), atomically: true, encoding: .utf8)
+    }
+
+    func course() throws -> Course {
+        let configuration: CourseConfiguration = try CourseConfiguration(
+            contentsOf: courseURL.appendingPathComponent("course_config.json")
+        )
+        return Course(code: "ICS3U", directoryURL: courseURL, configuration: configuration)
+    }
+
+    func deploy() async throws {
+        let runner: MultiDestinationDeployRunner = MultiDestinationDeployRunner()
+        await runner.run(
+            course: try course(),
+            sectionNumber: 1,
+            destinations: [folder],
+            cloudflareAccountID: "acct",
+            workingDirectory: root,
+            buildReason: nil,
+            maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)
+        )
+    }
+
+    func journal() throws -> UndoJournal {
+        return try XCTUnwrap(UndoJournalLocation.existingJournal(forWorkingFolderAt: root), "the deploy made a list")
+    }
+
+    func head() throws -> UndoStepRecord? {
+        return try journal().read().offer(now: Date()).head
+    }
+
+    func redoCandidate() throws -> UndoStepRecord? {
+        return try journal().read().offer(now: Date()).redoCandidate
+    }
+
+    /// The step's one `folderDeploy` op.
+    func folderOp() throws -> UndoOp {
+        let step: UndoStep = try XCTUnwrap(try head()?.step ?? redoCandidate()?.step)
+        var found: UndoOp?
+        for op in step.ops where op.knownKind == .folderDeploy {
+            found = op
+        }
+        return try XCTUnwrap(found)
+    }
+
+    /// Every regular file under `folder`, by its path inside it, with its
+    /// bytes.
+    func files(under folder: URL) -> [String: Data] {
+        var result: [String: Data] = [:]
+        let base: String = folder.resolvingSymlinksInPath().path + "/"
+        guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]) else {
+            return result
+        }
+        for case let url as URL in walker {
+            let values: URLResourceValues? = try? url.resourceValues(forKeys: [.isRegularFileKey])
+            if values?.isRegularFile != true {
+                continue
+            }
+            let path: String = url.resolvingSymlinksInPath().path
+            if path.hasPrefix(base), let data = try? Data(contentsOf: url) {
+                result[String(path.dropFirst(base.count))] = data
+            }
+        }
+        return result
+    }
+
+    func exists(_ path: String) -> Bool {
+        return FileManager.default.fileExists(atPath: siteFolder.appendingPathComponent(path).path)
+    }
+
+    /// Chooses Edit ▸ Undo (or Redo) through the menu's own model.
+    func choose(_ direction: UndoDirection) async throws {
+        let list: UndoJournal = try journal()
+        let workingFolder: URL = root
+        let places: UndoMovePlaces = UndoMovePlaces(website: host)
+        let state: UndoMenuState = UndoMenuState(
+            journal: list,
+            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: workingFolder), courseCode: "ICS3U") },
+            holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
+            resolveRoot: { _ in workingFolder }
+        )
+        await state.refresh()
+        let model: EditUndoCommandsModel = EditUndoCommandsModel(
+            menuState: state,
+            focus: { EditUndoFocus.nothing },
+            move: { (direction: UndoDirection, named: UndoJudgedStep, journal: UndoJournal) async -> UndoOutcome in
+                return await UndoLeaseTaking.move(
+                    direction, in: journal, named: named, resolveRoot: { _ in workingFolder }, places: places
+                )
+            },
+            typing: { (_: UndoDirection) in },
+            showCourse: { (_: String?, _: String?, _: WorkspaceModel?) in },
+            say: { (sentence: String) in
+                self.said.append(sentence)
+            },
+            sayTitled: { (title: String, message: String) in
+                self.said.append(title)
+                self.said.append(message)
+            },
+            showSection: { (_: String, _: Int, _: String?, _: WorkspaceModel?) in }
+        )
+        await model.choose(direction)
+    }
+
+    // MARK: - Tests
+
+    /// The stand-in deploy left the destination as a real one would, and
+    /// recorded one folderDeploy op naming it.
+    func testTheDeployIsRecordedAsOneFolderOp() async throws {
+        try await deploy()
+        let op: UndoOp = try folderOp()
+        XCTAssertTrue(UndoDeployStep.folderShapeIsKnown(op), "\(op)")
+        XCTAssertEqual(op.added ?? [], ["new.html", "extra/deep/page.html", "extra/deep", "extra"])
+        XCTAssertEqual(op.keptFiles?.count, 3)
+        XCTAssertTrue(exists("extra/deep/page.html"))
+    }
+
+    /// (1) Undo takes the added files and folders away and puts back every
+    /// replaced and removed file, byte for byte; no alert; the step is on
+    /// the Redo side.
+    func testUndoPutsTheFolderBackAsItWas() async throws {
+        try await deploy()
+        try await choose(.backward)
+        XCTAssertEqual(said, [], "a folder Undo that goes in says nothing")
+        XCTAssertEqual(files(under: siteFolder), siteBefore, "the destination is exactly as before the deploy")
+        XCTAssertFalse(exists("extra"), "the folders the deploy added are gone")
+        XCTAssertTrue(exists("lessons"), "a folder that was there before stays")
+        XCTAssertNil(try head(), "the step left the Undo side")
+        XCTAssertNotNil(try redoCandidate(), "Redo Deploy is offered")
+    }
+
+    /// (2) Redo puts the deploy's own files back, byte for byte, and the
+    /// replaced ones are set aside again.
+    func testRedoPutsTheDeploysFilesBack() async throws {
+        try await deploy()
+        let deployed: [String: Data] = files(under: siteFolder)
+        try await choose(.backward)
+        try await choose(.forward)
+        XCTAssertEqual(said, [])
+        XCTAssertEqual(files(under: siteFolder), deployed, "the destination is exactly as the deploy left it")
+        XCTAssertNotNil(try head(), "Undo Deploy is offered again")
+        try await choose(.backward)
+        XCTAssertEqual(files(under: siteFolder), siteBefore, "and a second Undo puts it back again")
+    }
+
+    /// (3) A file the deploy added, changed since: the first alert, nothing
+    /// moved, the list cleared.
+    func testAnAddedFileChangedSinceIsRefusedWithTheFirstAlert() async throws {
+        try await deploy()
+        try Data("changed by hand\n".utf8).write(to: siteFolder.appendingPathComponent("new.html"))
+        let siteNow: [String: Data] = files(under: siteFolder)
+        try await choose(.backward)
+        XCTAssertEqual(said.first, "Section 1\u{2019}s website was changed after this deploy.", "\(said)")
+        XCTAssertEqual(files(under: siteFolder), siteNow, "nothing in the destination moved")
+        XCTAssertNil(try head(), "the list is cleared")
+        XCTAssertNil(try redoCandidate())
+    }
+
+    /// The same for a file the deploy replaced, changed since.
+    func testAReplacedFileChangedSinceIsRefusedWithTheFirstAlert() async throws {
+        try await deploy()
+        try Data("changed by hand\n".utf8).write(to: siteFolder.appendingPathComponent("lessons/one.html"))
+        let siteNow: [String: Data] = files(under: siteFolder)
+        try await choose(.backward)
+        XCTAssertEqual(said.first, "Section 1\u{2019}s website was changed after this deploy.", "\(said)")
+        XCTAssertEqual(files(under: siteFolder), siteNow, "nothing in the destination moved")
+    }
+
+    /// A destination that cannot be found (its disk not connected) is
+    /// never judged changed: nothing moves and the list is kept (ruling 10:
+    /// an unreachable place).
+    func testADestinationNotThereKeepsTheList() async throws {
+        try await deploy()
+        let away: URL = siteFolder.deletingLastPathComponent()
+            .appendingPathComponent(siteFolder.lastPathComponent + "-unplugged")
+        try FileManager.default.moveItem(at: siteFolder, to: away)
+        defer {
+            try? FileManager.default.moveItem(at: away, to: siteFolder)
+        }
+        let journalBefore: UndoJournal = try journal()
+        let plan: UndoPlan = UndoCheck.plan(
+            [try folderOp()], direction: .backward, root: root, journal: journalBefore
+        )
+        guard case .refused(let refusal) = plan, case .cannotTellNow = refusal else {
+            XCTFail("an unreachable destination is cannotTellNow, never changed since: \(plan)")
+            return
+        }
+        try await choose(.backward)
+        XCTAssertNotNil(try head(), "the list is kept")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: siteFolder.path), "nothing was made where the disk was")
+    }
+
+    /// (8) The held place is pruned when the step leaves the list.
+    func testTheHeldPlaceIsPrunedWithTheStep() async throws {
+        try await deploy()
+        let keptIn: String = try XCTUnwrap(try folderOp().keptIn)
+        try await choose(.backward)
+        let step: UndoStep = try XCTUnwrap(try redoCandidate()?.step)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.path + "/" + keptIn + "/new.html"),
+                      "after Undo the held place holds the deploy's files for Redo")
+        UndoHeldByZip.releaseZipsInTheHeldPlace(of: step, root: root)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path + "/" + keptIn))
+    }
+}
