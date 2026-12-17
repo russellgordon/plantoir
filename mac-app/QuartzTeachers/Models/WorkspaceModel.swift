@@ -3161,6 +3161,10 @@ class WorkspaceModel {
         /// Opens these vaults, in order: the last is left in front.
         var reopen: ([String]) -> Void
 
+        /// Whether Obsidian is still running, asked after the quit by an
+        /// Undo or Redo (#899 u7-25).
+        var isStillRunning: () -> Bool = { () -> Bool in false }
+
         // MARK: - Computed properties
 
         static var real: ObsidianCalls {
@@ -3173,6 +3177,9 @@ class WorkspaceModel {
                 },
                 reopen: { (vaultPaths: [String]) in
                     FolderActions.reopenVaults(vaultPaths)
+                },
+                isStillRunning: { () -> Bool in
+                    return FolderActions.obsidianIsRunning
                 }
             )
         }
@@ -3194,14 +3201,25 @@ class WorkspaceModel {
     /// vault opens again either way, where it is now: a folder taken out
     /// leaves its own vaults out, and the moved folder's vaults open last so
     /// the course the teacher was just working on is the one in front.
+    ///
+    /// `stopIfStillRunning` (an Undo or Redo, #899 u7-25, Round 28 number
+    /// 4): Obsidian still running after the quit takes no act, repoints and
+    /// reopens nothing, and answers false. The forward rename keeps its own
+    /// behaviour. Answers whether the act was taken.
+    @discardableResult
     static func closingObsidian(
         from oldPath: String,
         after: UndoObsidianHold.FolderAfter,
         openVaultPaths: [String],
         calls: ObsidianCalls = ObsidianCalls.real,
+        stopIfStillRunning: Bool = false,
         act: () async -> Bool
-    ) async {
+    ) async -> Bool {
         await calls.quit()
+
+        if stopIfStillRunning && calls.isStillRunning() {
+            return false
+        }
 
         let actWorked: Bool = await act()
 
@@ -3225,6 +3243,7 @@ class WorkspaceModel {
             // Otherwise the folder was taken out: its vault is not opened.
         }
         calls.reopen(others + moved)
+        return true
     }
 
     /// The rename itself, once nothing is in the way. Awaited, never held

@@ -1322,6 +1322,11 @@ nonisolated enum ActivityTrail {
         /// item's own title, without the course in brackets. Never page
         /// text.
         case undoMovedAStep = "undid or redid a change"
+        /// Edit ▸ Undo or Edit ▸ Redo did not move the step it named
+        /// (#899 u7-25, #1083): the step's course and section, the item's
+        /// own title and the reason in words, and whether the list was
+        /// cleared. Never page text.
+        case undoOrRedoRefused = "undo or redo refused"
         /// Recovery found a teacher's folder a step that died had set aside
         /// (#899, U2b): being put back in its place though it changed while
         /// aside, with what changed, or kept under a visible name beside its
