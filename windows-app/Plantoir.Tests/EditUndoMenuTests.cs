@@ -11,8 +11,11 @@ internal sealed class EditUndoFolder
     {
         Folder = Path.Combine(root, name);
         Directory.CreateDirectory(Path.Combine(Folder, "courses"));
-        List = new UndoForThisProcess(Path.Combine(root, "state-" + name), null);
+        State = Path.Combine(root, "state-" + name);
+        List = new UndoForThisProcess(State, null);
     }
+
+    internal string State { get; }
 
     internal string Folder { get; }
     internal UndoForThisProcess List { get; }
@@ -157,6 +160,54 @@ public sealed class EditUndoMenuTests : IDisposable
         Assert.Equal(new UndoMenuItem("Undo", false, null), menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo);
     }
 
+    /// <summary>#949 E1f: menuAnswerCases' "a step this version cannot read at the head", judged over a real list (E1a's review, MEDIUM 2).</summary>
+    [Fact]
+    public async Task AStepThisVersionCannotReadAtTheHeadGreysUndoPlain()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        folder.Make("addSection", "TST1O", "One");
+        // The newest step's op becomes a kind no version of this app defines,
+        // as a later version's step reads here.
+        foreach (string segment in Directory.EnumerateFiles(folder.State, "journal-*.jsonl", SearchOption.AllDirectories))
+        {
+            var lines = new List<string>();
+            foreach (string line in File.ReadAllLines(segment))
+            {
+                var read = System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject();
+                if ((string?)read["event"] == "begin")
+                    foreach (var op in read["step"]!["ops"]!.AsArray()) op!["kind"] = "notAKind";
+                lines.Add(read.ToJsonString());
+            }
+            File.WriteAllLines(segment, lines);
+        }
+        var reread = new EditUndoFolder(_root, "A");
+        EditUndoMenu menu = Menu(() => reread.Folder, reread);
+
+        await menu.Refresh();
+
+        Assert.Equal(new UndoMenuItem("Undo", false, null), menu.Shown(new UndoMenuFront(reread.Folder, "TST1O")).Undo);
+    }
+
+    /// <summary>#949 E1f: menuAnswerCases' "a redo refused and dropped" (ruling 20), judged over a real list: the page made again by hand, Redo refused, and Redo greyed and plain after.</summary>
+    [Fact]
+    public async Task ARedoRefusedAndDroppedGreysRedoPlain()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        string page = folder.Make("addSection", "TST1O", "One");
+        EditUndoMenu menu = Menu(() => folder.Folder, folder);
+        await menu.Refresh();
+        EditUndoChoice undone = await menu.Choose(true, menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo, null);
+        Assert.True(undone.MovedTheStep);
+        long redoSeq = menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Redo.Seq!.Value;
+        File.WriteAllText(page, "# made again by hand\n");
+
+        UndoOutcome refused = folder.List.Door().Redo(redoSeq);
+        await menu.Refresh();
+
+        Assert.NotEqual(UndoOutcomeKind.Redone, refused.Kind);
+        Assert.Equal(new UndoMenuItem("Redo", false, null), menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Redo);
+    }
+
     [Fact]
     public async Task NothingUndoneLeavesRedoGreyedAndPlain()
     {
@@ -273,6 +324,87 @@ public sealed class EditUndoMenuObsidianTests : IDisposable
         Assert.False(File.Exists(page));
         Assert.DoesNotContain("quit", _said);
         Assert.Equal(1, CountAsked());
+    }
+
+    /// <summary>
+    /// E1e's review, MEDIUM 1: after the yes, the check that the named step is
+    /// still next opens the list (the journal's lock, its files) off the
+    /// window's thread. Run as the window runs it, on one thread with its own
+    /// context: the list is never opened on that thread.
+    /// </summary>
+    [Fact]
+    public void AfterTheYesTheNamedStepIsJudgedOffTheWindowsThread()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        string page = folder.Make("addSection", "TST1O", "One");
+        var openedOn = new List<int>();
+        var obsidian = new EditUndoObsidian(
+            (list, seq, direction) => new UndoObsidianHold.Request(seq, UndoObsidianHold.Question.UndoRenameCourse,
+                folder.Full("courses/ICS4U"), folder.Full("courses/ICS3U"), [folder.Full("courses/ICS4U")]),
+            (request, direction) => Task.FromResult(true),
+            new UndoObsidianHold.ObsidianCalls(() => Task.CompletedTask, () => false, (from, to) => { }, vaults => Task.CompletedTask));
+        var menu = new EditUndoMenu(() => folder.Folder, candidate =>
+        {
+            lock (openedOn) openedOn.Add(Environment.CurrentManagedThreadId);
+            return folder.List;
+        }, obsidian);
+
+        using var window = new OneThreadContext();
+        Task<EditUndoChoice> chosen = window.Start(async () =>
+        {
+            await menu.Refresh();
+            return await menu.Choose(true, menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo, null);
+        });
+        Assert.True(((IAsyncResult)chosen).AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(60)), "the choice never ended");
+        EditUndoChoice choice = chosen.GetAwaiter().GetResult();
+
+        Assert.True(choice.MovedTheStep);
+        Assert.False(File.Exists(page));
+        lock (openedOn)
+        {
+            Assert.NotEmpty(openedOn);
+            Assert.DoesNotContain(window.ThreadId, openedOn);
+        }
+    }
+
+    /// <summary>One thread that runs everything posted to it, in order, as the window's interface thread does.</summary>
+    private sealed class OneThreadContext : SynchronizationContext, IDisposable
+    {
+        private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback Callback, object? State)> _work = new();
+        private readonly Thread _thread;
+
+        public OneThreadContext()
+        {
+            _thread = new Thread(Pump) { IsBackground = true, Name = "the test's window thread" };
+            _thread.Start();
+        }
+
+        public int ThreadId => _thread.ManagedThreadId;
+
+        public override void Post(SendOrPostCallback d, object? state) => _work.Add((d, state));
+
+        public override void Send(SendOrPostCallback d, object? state) => throw new NotSupportedException("the window's thread is never waited on");
+
+        public Task<T> Start<T>(Func<Task<T>> work)
+        {
+            var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            async Task Run()
+            {
+                try { done.SetResult(await work()); }
+                catch (Exception error) { done.SetException(error); }
+            }
+            Post(_ => _ = Run(), null);
+            return done.Task;
+        }
+
+        public void Dispose() => _work.CompleteAdding();
+
+        private void Pump()
+        {
+            SetSynchronizationContext(this);
+            foreach (var (callback, state) in _work.GetConsumingEnumerable())
+                callback(state);
+        }
     }
 
     private int CountAsked()

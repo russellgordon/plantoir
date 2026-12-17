@@ -256,6 +256,37 @@ public sealed class PreviewHeldActivityLinesTests : IDisposable
         Assert.True(repairedAt < datedAt, "written out of the order printed");
     }
 
+    /// <summary>
+    /// 7b. W10's review, MEDIUM 1: an outside assistant's rebuild (the default
+    /// surface) makes no step (Round 27 number 3) and still writes the held
+    /// lines to the trail, in the order printed (Round 30).
+    /// </summary>
+    [Fact]
+    public async Task AnOutsideAssistantsRebuildMakesNoStepAndStillWritesTheHeldLinesInOrder()
+    {
+        MakeCourse();
+        File.Copy(Path.Combine(ContractLoader.RepositoryRoot, "preview.ps1"), Path.Combine(_root, "preview.ps1"));
+        UndoForThisProcess list = List();
+        var launcher = new HoldingLauncher(this, rightLine: true);
+        var workspace = new AssistWorkspace(_root, launcher) { UndoList = list };
+        try
+        {
+            AssistResult result = await workspace.RebuildPreview("ICS3U", 1);
+            Assert.True(result.Succeeded, result.Message);
+        }
+        finally
+        {
+            try { Directory.Delete(BuildOutputLocation.BuildsRootFor(_root), recursive: true); } catch { }
+        }
+
+        Assert.Equal(0, Steps());
+        string written = Trail();
+        int repairedAt = written.IndexOf(RepairedSentence, StringComparison.Ordinal);
+        int datedAt = written.IndexOf(DatedSentence, StringComparison.Ordinal);
+        Assert.True(repairedAt >= 0 && datedAt >= 0, "an outside assistant's rebuild did not write the held lines");
+        Assert.True(repairedAt < datedAt, "written out of the order printed");
+    }
+
     /// <summary>8. plantoir-mcp's real launcher run, given the report flag, holds a printed dated line and hands it back instead of writing it.</summary>
     [Fact]
     public async Task TheMcpLauncherRunHoldsTheLinesWhenItNamesAReport()

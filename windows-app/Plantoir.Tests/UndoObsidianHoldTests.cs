@@ -248,7 +248,7 @@ public sealed class UndoObsidianHoldTests : IDisposable
         new(7, UndoObsidianHold.Question.UndoRenameCourse, from, movedTo, open);
 
     private Task<UndoObsidianHold.Held<bool>> Run(UndoObsidianHold.Request request, bool actWorks, bool stillNamed = true) =>
-        UndoObsidianHold.ClosingObsidianAsync(request, Fakes, () => stillNamed,
+        UndoObsidianHold.ClosingObsidianAsync(request, Fakes, () => Task.FromResult(stillNamed),
             () => { _calls.Add("act"); return Task.FromResult(actWorks); }, worked => worked);
 
     [Fact]
@@ -280,7 +280,7 @@ public sealed class UndoObsidianHoldTests : IDisposable
     public async Task AnActThatThrowsReopensEveryVaultThenRethrows()
     {
         UndoObsidianHold.Request request = Request(NewPlace, OldPlace, NewPlace, OtherCourse);
-        await Assert.ThrowsAsync<IOException>(() => UndoObsidianHold.ClosingObsidianAsync<bool>(request, Fakes, () => true,
+        await Assert.ThrowsAsync<IOException>(() => UndoObsidianHold.ClosingObsidianAsync<bool>(request, Fakes, () => Task.FromResult(true),
             () => { _calls.Add("act"); throw new IOException("the door's wrapper failed"); }, worked => worked));
         Assert.Equal(new[] { "quit", "act", "reopen " + NewPlace + " | " + OtherCourse }, _calls);
     }
