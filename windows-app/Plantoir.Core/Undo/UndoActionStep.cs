@@ -170,6 +170,14 @@ internal sealed class UndoActionStep
     /// <summary>Each folder the step moves whole (<see cref="MoveFolder"/>), in the order planned, with its listing's hash as it stood when planned.</summary>
     private readonly List<(string FromFull, string ToFull, string ListingSha)> _folderMoves = [];
 
+    /// <summary>
+    /// Each folder taken out held by its zip (#949 S2, the mac's
+    /// <c>takeOutTree</c>), by the full path its tree entry names: the op's
+    /// <c>heldBy</c>, written as given. Such a tree is a <c>removeTree</c>
+    /// whose only blob is its listing.
+    /// </summary>
+    private readonly Dictionary<string, JsonObject> _heldBy = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Each file the step moves (<see cref="MoveAFile"/>), in the order planned, with its bytes' hash as they stood when planned.</summary>
     private readonly List<(string FromFull, string ToFull, string Sha)> _fileMoves = [];
 
@@ -452,6 +460,24 @@ internal sealed class UndoActionStep
     }
 
     /// <summary>Each folder planned to be made, as planned (a test reads it: a taken-in folder holds no bytes).</summary>
+    /// <summary>
+    /// Plans a folder taken out of its place, held by the zip <paramref name="heldBy"/>
+    /// names (#949 S2): read now by the place's listing rule; a link, or a folder
+    /// that cannot be read, refuses the step before anything is written.
+    /// </summary>
+    internal void TakeOutTree(string fullPath, JsonObject heldBy)
+    {
+        string full = Path.GetFullPath(fullPath);
+        UndoListingRule rule = RelativeOf(full) is { } place ? UndoListingRules.ForPlace(place) : UndoListingRule.EveryItem;
+        if (UndoLinks.Look(full) is not UndoLinks.What.Folder || UndoTreeReading.Read(full, rule) is not UndoTreeReading.Tree tree)
+        {
+            var refusal = new UndoRefusal(UndoRefusalKind.CannotTellNow, RelativeOf(full) ?? full);
+            throw new UndoStepRefusedException(refusal, Reason(refusal));
+        }
+        _trees.Add((full, tree.Listing, new Dictionary<string, byte[]>(StringComparer.Ordinal), null));
+        _heldBy[full] = heldBy;
+    }
+
     internal IReadOnlyList<(string FullPath, UndoTreeListing Listing, IReadOnlyDictionary<string, byte[]> Contents, string? TakenInFrom)> PlannedTrees
     {
         get
@@ -667,6 +693,15 @@ internal sealed class UndoActionStep
             var names = new JsonArray(listing.Sha);
             var blobs = new List<byte[]> { listing.Bytes };
             var blobFiles = new List<UndoBlobFile>();
+            if (_heldBy.TryGetValue(full, out JsonObject? heldBy))
+            {
+                result.Add((new JsonObject
+                {
+                    ["kind"] = UndoOp.RemoveTree, ["path"] = relative, ["listingSha"] = listing.Sha, ["blobs"] = names,
+                    ["heldBy"] = heldBy.DeepClone(),
+                }, blobs, blobFiles, null));
+                continue;
+            }
             var seen = new HashSet<string>(StringComparer.Ordinal) { listing.Sha };
             foreach ((string path, string sha) in listing.Files)
             {
