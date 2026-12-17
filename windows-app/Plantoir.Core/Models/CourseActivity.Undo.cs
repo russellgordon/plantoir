@@ -143,6 +143,22 @@ public static partial class CourseActivity
         return held;
     }
 
+    /// <summary>
+    /// #949 E2b (the mac's u7-12b <c>sectionIsBeingUndone</c>): true while an
+    /// Undo or Redo of this copy is moving <paramref name="section"/> of the
+    /// course (null or 0: any part of it; a course-wide move meets every
+    /// section). Every window on the folder asks it; what asks it is greyed
+    /// with no sentence, and redrawn on <see cref="UndoHoldsChanged"/>.
+    /// </summary>
+    public static bool SectionIsBeingUndone(string folderPath, string courseCode, int? section)
+    {
+        return false;
+    }
+
+    /// <summary>True while an Undo or Redo of this copy is moving any part of the course (the mac's <c>courseIsBeingUndone</c>).</summary>
+    public static bool CourseIsBeingUndone(string folderPath, string courseCode) =>
+        SectionIsBeingUndone(folderPath, courseCode, null);
+
     /// <summary>Every Undo hold forgotten and its lease file let go, for tests.</summary>
     private static void ResetTheUndoHolds()
     {
