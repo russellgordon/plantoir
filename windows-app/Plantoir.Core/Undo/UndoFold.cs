@@ -18,6 +18,9 @@ internal sealed class UndoFoldedStep
     /// <summary>A clearing came while it was in flight: it leaves the list when its work ends in done or undone.</summary>
     internal bool MarkedByAClearing { get; set; }
 
+    /// <summary>Where a step handed over from <c>undo\no-folder\</c> came from (#949 W5): <c>&lt;computer-id&gt;/&lt;seq there&gt;</c>.</summary>
+    internal string? MovedFrom { get; init; }
+
     /// <summary>Every segment that holds an event about it.</summary>
     internal SortedSet<int> Segments { get; } = [];
 
@@ -116,7 +119,7 @@ internal sealed class UndoFolded
         };
         foreach ((long seq, UndoFoldedStep step) in Steps)
         {
-            var stepCopy = new UndoFoldedStep { Step = step.Step, State = step.State, Process = step.Process, MarkedByAClearing = step.MarkedByAClearing };
+            var stepCopy = new UndoFoldedStep { Step = step.Step, State = step.State, Process = step.Process, MarkedByAClearing = step.MarkedByAClearing, MovedFrom = step.MovedFrom };
             foreach (int segment in step.Segments) stepCopy.Segments.Add(segment);
             stepCopy.SetAsidePaths.AddRange(step.SetAsidePaths);
             copy.Steps[seq] = stepCopy;
@@ -232,7 +235,7 @@ internal static class UndoFold
                     line.Step is { } second ? second.Blobs : []);
                 return;
             }
-            var step = new UndoFoldedStep { Step = line.Step!, Process = line.Process };
+            var step = new UndoFoldedStep { Step = line.Step!, Process = line.Process, MovedFrom = line.MovedFrom };
             step.Segments.Add(line.Segment);
             folded.Steps[seq] = step;
             if (!step.Readable)

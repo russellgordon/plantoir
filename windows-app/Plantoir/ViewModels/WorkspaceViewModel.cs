@@ -294,6 +294,11 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
         // Plantoir, and is one of the later sweeps the rule's day of waiting
         // needs. Here, not in Reload, which runs on every read.
         Plantoir.Core.SharedMedia.SharedMediaSweeping.Start(Workspace.CoursesDirectory(path));
+        // The steps made with no working folder open join the first working
+        // folder a window opens (#949 W5, Round 27 number 4; the mac's
+        // pointAtFolder): the picker, Open Recent, a restored window and a new
+        // window all come here.
+        if (State == WorkspaceState.Ready) Plantoir.Core.Undo.UndoFolderOpening.Start(path);
         // Only when a folder was actually left, so a window adopting its
         // FIRST folder still notifies exactly what it always did — that one
         // runs mid-construction, before the window has finished building

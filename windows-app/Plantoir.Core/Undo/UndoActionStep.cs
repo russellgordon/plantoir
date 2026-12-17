@@ -771,6 +771,9 @@ internal sealed class UndoActionStep
     /// when nothing was written and <see cref="UndoStepLeftPartWayException"/>
     /// when a file could not be put back.
     /// </summary>
+    /// <summary>The folder of an outside change's list of its own (none for any other step); for a test.</summary>
+    internal string? ListOfItsOwnFolder => _listOfItsOwn?.Folder;
+
     internal void Make()
     {
         try
@@ -782,7 +785,14 @@ internal sealed class UndoActionStep
             if (_listOfItsOwn is not null)
             {
                 try { Directory.Delete(_listOfItsOwn.Folder, recursive: true); }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // Copies of the teacher's page stay in it, in %TEMP%: said
+                    // once, never its place (the review of W1, LOW 2; Round 30).
+                    string words = ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, UndoRecovery.RemovingAnOutsideChangesOwnList,
+                                                                       _maker.ActionKey, ActivityTrail.ErrorKind(error), UndoRecovery.ListLeftAsItWas);
+                    _trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.ActionMetAnError, _course, _section, words));
+                }
             }
         }
     }

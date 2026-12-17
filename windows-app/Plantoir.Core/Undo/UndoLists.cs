@@ -63,16 +63,31 @@ internal sealed class UndoLists
         return Made(UndoJournalLocation.FolderFor(Root, identity));
     }
 
-    /// <summary>The working folder's list when the folder already has an id, for a reading; never makes one.</summary>
-    internal UndoForThisProcess? ExistingForWorkingFolder(string workingFolder)
-    {
-        FolderIdentityFile.Answer answer = new FolderIdentityFile(IdentityFileOf(workingFolder), _clock).Read();
-        if (answer.Outcome != FolderIdentityFile.Outcome.Identifier || answer.Identifier is not { } identity) return null;
-        return Made(UndoJournalLocation.FolderFor(Root, identity));
-    }
-
     /// <summary>The list of steps made with no working folder open (Round 27 number 4; W5 hands them over).</summary>
     internal UndoForThisProcess NoFolder() => Made(UndoJournalLocation.NoFolder(Root));
+
+    /// <summary>
+    /// A window has just opened the working folder at <paramref name="workingFolder"/>:
+    /// the steps made with no working folder open join its list (#949 W5,
+    /// Round 27 number 4; <see cref="UndoNoFolderHandOver"/>). Never throws: a
+    /// failure writes one line and leaves the steps for the next folder opened.
+    /// </summary>
+    internal int HandOverTheNoFolderSteps(string workingFolder)
+    {
+        if (!Directory.Exists(UndoJournalLocation.NoFolder(Root))) return 0;
+        UndoForThisProcess noFolder = NoFolder();
+        try
+        {
+            return UndoNoFolderHandOver.HandOver(noFolder.Journal, () => ForWorkingFolder(workingFolder).Journal, workingFolder, Trail);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or UndoJournalException or UndoListUnreadableException)
+        {
+            string words = Plantoir.Core.Scripting.ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, UndoRecovery.HandingOverChangesMadeWithNoFolderOpen,
+                                                                                    null, Plantoir.Core.Scripting.ActivityTrail.ErrorKind(error), UndoRecovery.TriesAgain);
+            Trail?.Invoke(new UndoTrailLine(Plantoir.Core.Scripting.ActivityTrail.Event.ActionMetAnError, null, null, words));
+            return 0;
+        }
+    }
 
     /// <summary>
     /// A list of its own in the temporary folder, never one of these lists

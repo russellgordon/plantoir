@@ -454,6 +454,9 @@ internal sealed record UndoLine
     internal UndoProcess? Process { get; init; }
     internal string? Reason { get; init; }
 
+    /// <summary>A <c>begin</c> moved from <c>undo\no-folder\</c> (#949 W5, <c>eventKeys.movedFrom</c>): <c>&lt;computer-id&gt;/&lt;seq there&gt;</c>.</summary>
+    internal string? MovedFrom { get; init; }
+
     /// <summary>A <c>filesReplacedByARestore</c> line's <c>paths</c>: the files a restore replaced (empty on every other line).</summary>
     internal IReadOnlyList<string> Paths { get; init; } = [];
 
@@ -602,6 +605,11 @@ internal static class UndoFormat
                 ? reasonElement.GetString()
                 : null;
 
+            string? movedFrom = kind == UndoEvent.Begin
+                && root.TryGetProperty("movedFrom", out JsonElement movedFromElement) && movedFromElement.ValueKind == JsonValueKind.String
+                ? movedFromElement.GetString()
+                : null;
+
             // The files a restore replaced: a list of paths, or the line is
             // one this version cannot read, a barrier, never passed over as
             // if it named none (the next recovery would judge them).
@@ -628,6 +636,7 @@ internal static class UndoFormat
                 Step = step,
                 Process = process,
                 Reason = reason,
+                MovedFrom = movedFrom,
                 Paths = paths,
                 Segment = segment,
                 Place = place,

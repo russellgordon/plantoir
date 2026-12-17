@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Tests;
@@ -195,6 +196,102 @@ public sealed class UndoListPerFolderTests : IDisposable
         Assert.Empty(Begins(ofATest.Folder));
         Assert.False(Directory.Exists(Path.Combine(StateUndo, "folders")));
         Assert.False(Directory.Exists(Path.Combine(StateUndo, "no-folder")));
+        // The review of W1, LOW 2: its list of its own is gone once it is made.
+        Assert.NotNull(step.ListOfItsOwnFolder);
+        Assert.False(Directory.Exists(step.ListOfItsOwnFolder));
+    }
+
+    /// <summary>
+    /// The review of W1, LOW 2 (MUST FAIL row of 949-w5: the catch writes
+    /// nothing): an outside change's list of its own that cannot be removed
+    /// (a file in it held open) writes one line, never its place.
+    /// </summary>
+    [Fact]
+    public void AnOutsideChangesListThatCannotBeRemovedIsOnTheTrail()
+    {
+        AWorkingFolder(FolderA);
+        UndoLists lists = Lists();
+        var ofATest = new UndoForThisProcess(Path.Combine(_root, "a-test-list"), _trail.Add);
+        FileStream? holding = null;
+        UndoActionStep? step = null;
+        var seams = new UndoSeams
+        {
+            StopsHere = (point, _) =>
+            {
+                if (point == "beforeApplied" && holding is null)
+                {
+                    holding = new FileStream(Path.Combine(step!.ListOfItsOwnFolder!, "held"), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+                }
+                return false;
+            },
+        };
+        step = new(new UndoStepMaker("outsideAssistant::session-1", "publishPages"), FolderA, "ICS3U", 1,
+                   undo: ofATest, door: new UndoDoor(ofATest.Journal, seams: seams), lists: lists);
+        step.Write(UndoDoor.FullPath(FolderA, Day1), "Outside\n");
+        try { step.Make(); }
+        finally { holding?.Dispose(); }
+
+        Assert.Equal("Outside\n", File.ReadAllText(UndoDoor.FullPath(FolderA, Day1)));
+        var said = new List<string>();
+        foreach (UndoTrailLine line in _trail)
+        {
+            if (line.Event == ActivityTrail.Event.ActionMetAnError) said.Add(line.Words);
+        }
+        string words = Assert.Single(said);
+        Assert.Contains("removing an outside change's own list", words, StringComparison.Ordinal);
+        Assert.DoesNotContain(_root, words, StringComparison.OrdinalIgnoreCase);
+        try { Directory.Delete(step.ListOfItsOwnFolder!, recursive: true); } catch (IOException) { }
+    }
+
+    /// <summary>The review of W1, LOW 1 (M1's row): an unreadable line in A's list never bars a step or an Undo in B.</summary>
+    [Fact]
+    public void AnUnreadableLineInOneFoldersListLeavesAnothersUndo()
+    {
+        AWorkingFolder(FolderA);
+        AWorkingFolder(FolderB);
+        UndoLists lists = Lists();
+        Publish(lists, FolderA, "A one\n");
+        string segmentOfA = Directory.EnumerateFiles(lists.ForWorkingFolder(FolderA).Folder, "journal-*.jsonl").First();
+        File.AppendAllText(segmentOfA, "{ not a line of the list\n");
+
+        Publish(lists, FolderB, "B one\n");
+
+        Assert.Equal(UndoOutcomeKind.Undone, lists.ForWorkingFolder(FolderB).Door().Undo().Kind);
+        Assert.Equal("---\ntitle: Unit 1, Day 1\ndraft: true\n---\nThe lesson.\n", File.ReadAllText(UndoDoor.FullPath(FolderB, Day1)));
+    }
+
+    /// <summary>The review of W1, LOW 1 (M1's row): an Undo in A refused and clearing A's list leaves B's list whole.</summary>
+    [Fact]
+    public void ARefusedUndoThatClearsOneFoldersListLeavesAnothers()
+    {
+        AWorkingFolder(FolderA);
+        AWorkingFolder(FolderB);
+        UndoLists lists = Lists();
+        Publish(lists, FolderA, "A one\n");
+        Publish(lists, FolderB, "B one\n");
+        File.WriteAllText(UndoDoor.FullPath(FolderA, Day1), "Changed by hand\n");
+
+        Assert.Equal(UndoOutcomeKind.Refused, lists.ForWorkingFolder(FolderA).Door().Undo().Kind);
+
+        Assert.Equal(UndoOutcomeKind.Undone, lists.ForWorkingFolder(FolderB).Door().Undo().Kind);
+        Assert.Equal("Changed by hand\n", File.ReadAllText(UndoDoor.FullPath(FolderA, Day1)));
+    }
+
+    /// <summary>The review of W1, LOW 1 (M1's row): 51 steps in B prune none of A's.</summary>
+    [Fact]
+    public void FiftyOneStepsInOneFolderPruneNoneOfAnothers()
+    {
+        AWorkingFolder(FolderA);
+        AWorkingFolder(FolderB);
+        UndoLists lists = Lists();
+        Publish(lists, FolderA, "A one\n");
+        for (int count = 1; count <= 51; count++)
+        {
+            Publish(lists, FolderB, "B " + count + "\n");
+        }
+
+        Assert.Equal(UndoOutcomeKind.Undone, lists.ForWorkingFolder(FolderA).Door().Undo().Kind);
+        Assert.Equal("---\ntitle: Unit 1, Day 1\ndraft: true\n---\nThe lesson.\n", File.ReadAllText(UndoDoor.FullPath(FolderA, Day1)));
     }
 
     [Fact]

@@ -369,6 +369,12 @@ public static class ActivityTrail
         /// </summary>
         UndoCouldNotRecordAStep,
         /// <summary>
+        /// Steps made with no working folder open joined the list of the folder
+        /// just opened (#949 W5, the mac's M6, Round 30): how many, and their
+        /// action keys in order. Never page text.
+        /// </summary>
+        UndoMovedChangesMadeWithNoFolderOpen,
+        /// <summary>
         /// A whole course was put back, from one of its backups (Restore…) or
         /// from Archived: the code it shows, its folder, the zip's FILE NAME,
         /// what became of the course as it was first (the archive made of it,
@@ -1080,6 +1086,7 @@ public static class ActivityTrail
         Event.UndoRefusedForAChangeLeftPartWay => "undo refused for a change left part way",
         Event.ActionMetAnError => "action met an error",
         Event.UndoCouldNotRecordAStep => "undo could not record a step",
+        Event.UndoMovedChangesMadeWithNoFolderOpen => "undo moved changes made with no folder open",
         Event.CourseRestoredFromABackup => "course restored from a backup",
         Event.AssistantEngineSaid => "assistant engine said",
         Event.ItemExcluded => "item excluded",
