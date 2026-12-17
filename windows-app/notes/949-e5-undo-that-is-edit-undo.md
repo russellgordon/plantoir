@@ -26,6 +26,7 @@ Branch `issue/949-e5-undo-that-is-edit-undo` from E6's head e9ec14cda. Started 1
 - MEDIUM 2: the window's Undo returns `AssistEditUndoAnswer(Reply, MovedTheStep)`; the runner's `TheLastUndoMovedAStep` alone sets "put it back" as a Redo (`PutItBackGoesToTheModelAfterAnUndoThatMovedNothing`).
 - LOW 1: Cancel at the Obsidian question says Round 37 number 3 (`EditUndoCancelled`, `EditRedoCancelled`, in `WindowsOnlyWording`); a step gone or greyed when judged again (overtaken, not the named step, not available, nothing to undo or redo) says the nothing line. Still blank, for piece E3d: a refusal because a file is in use (`FileIsInUse`) or cannot be told now (`CannotTellNow`).
 - LOW 2: comments back above their own code. LOW 3: notes. LOW 4: `TheModelIsShownTheSameWithOrWithoutEditUndo` compares the model's messages and tools with and without the window's Undo wired in, in place of a hash. LOW 5: kept in `WindowsOnlyWording`, as the review accepts.
+- Classes in VM A at 35384fb57: AssistUndoIsEditUndo, AssistAgent, ContractTests, EditUndoMenu*, AssistToolRunner*: 2022 of 2022 passed; the app builds (x64 Debug, at 3be0de388).
 - Must-fail rows 8 to 11 added to `vm-tools/guest/949-e5-mustfail.json`.
 
 ## Set aside
