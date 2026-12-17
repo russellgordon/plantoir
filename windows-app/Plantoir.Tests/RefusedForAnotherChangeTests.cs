@@ -67,7 +67,7 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
     private static UndoLock HoldTheList(UndoForThisProcess list)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(list.Journal.LockPath)!);
-        return UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, false, new UndoProcessMemory());
+        return UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory());
     }
 
     // ---- Functions: the words --------------------------------------------------------

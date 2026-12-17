@@ -60,6 +60,15 @@ public sealed class UndoStoreHoldTests : IDisposable
         new(Path.Combine(_root, "undo"), _clock, process => process is not null && _alive.Contains(process.Pid),
             step => UndoJournalChecks.FolderIsReachable(step, _clock), memory: _memory, readRetry: TimeSpan.Zero);
 
+    /// <summary>Every step leaves the list at once (a cleared line, as a page changed by hand writes one), then the prune.</summary>
+    private static bool ClearTheList(UndoJournal journal) => journal.WithLock(writer =>
+    {
+        if (!writer.Folded.OnTheList.Any()) return false;
+        writer.Append(new JsonObject { ["seq"] = writer.Folded.Highest, ["event"] = "cleared", ["reason"] = "changedSince" });
+        new UndoDoor(journal).RecoverThenPrune(writer);
+        return true;
+    });
+
     private static UndoDoor Door(UndoJournal journal, bool stopAfterTheBegin = false) =>
         stopAfterTheBegin
             ? new UndoDoor(journal, seams: new UndoSeams { StopsHere = (point, _) => point == "afterBegin" })
@@ -188,7 +197,7 @@ public sealed class UndoStoreHoldTests : IDisposable
     {
         UndoJournal journal = Journal();
         Assert.Equal(UndoOutcomeKind.Applied, MoveThePage(journal, Holding(HeldChecksum)).Kind);
-        Assert.True(Door(journal).ClearTheListAsTheSwitchGoesLive());
+        Assert.True(ClearTheList(journal));
         Assert.False(File.Exists(HoldPath(journal, 1)));
     }
 
@@ -425,7 +434,7 @@ public sealed class UndoStoreHoldTests : IDisposable
             string call = callElement.GetString()!;
             if (call == "undo") Assert.True(Door(journal).Undo().Word == "undone", name + ": undo");
             else if (call == "redo") Assert.True(Door(journal).Redo().Word == "redone", name + ": redo");
-            else if (call == "clearTheList") Assert.True(Door(journal).ClearTheListAsTheSwitchGoesLive(), name + ": clear");
+            else if (call == "clearTheList") Assert.True(ClearTheList(journal), name + ": clear");
             else if (call.StartsWith("stepsAfter:", StringComparison.Ordinal))
             {
                 int count = int.Parse(call["stepsAfter:".Length..], System.Globalization.CultureInfo.InvariantCulture);

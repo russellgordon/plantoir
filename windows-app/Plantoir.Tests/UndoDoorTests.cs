@@ -125,7 +125,7 @@ public sealed class UndoDoorTests : IDisposable
             StopsHere = (point, _) =>
             {
                 // Another process takes the lock between the swap and the closing.
-                if (point == "beforeApplied") held = UndoLock.Take(journal.LockPath, UndoJournal.LiveWait, false, new UndoProcessMemory());
+                if (point == "beforeApplied") held = UndoLock.Take(journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory());
                 return false;
             },
         };

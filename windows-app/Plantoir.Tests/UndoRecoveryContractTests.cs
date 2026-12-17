@@ -494,8 +494,8 @@ public sealed class UndoRecoveryContractTests
             Assert.Equal(stepInFlight.GetString(), UndoContract.Spelled(folded.Steps[otherSeq!.Value].State));
 
         // Nothing of the journal's is left in a course once the step is
-        // closed (in shadow recovery never writes into a working folder).
-        if (!folded.Steps[seq].IsInFlight && !shadow && !away && !recoveryCase.TryGetProperty("keptAside", out _) && !keptBeside)
+        // closed.
+        if (!folded.Steps[seq].IsInFlight && !away && !recoveryCase.TryGetProperty("keptAside", out _) && !keptBeside)
             Assert.Empty(UndoStepContractTests.StagedFilesUnder(scribe.FullPath("A", "")));
 
         if (recoveryCase.TryGetProperty("undo", out JsonElement undo))

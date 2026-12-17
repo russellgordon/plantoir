@@ -217,14 +217,12 @@ public sealed class UndoActionStepTests : IDisposable
     }
 
     /// <summary>
-    /// The sweep of W4c and W7a, item 1 (the invariant: with the switch off
-    /// nothing behaves differently from before Undo): a page inside the
-    /// working folder that is a symbolic link is written THROUGH the link, as
-    /// File.WriteAllText wrote it, and the link stays a link; the change goes
-    /// ahead and one trail line says the step could not be recorded.
+    /// rule.links (#949 W0: one mode, live): a page inside the working folder
+    /// that is a symbolic link is written THROUGH the link, and the link stays
+    /// a link; the step is recorded.
     /// </summary>
     [Fact]
-    public void WithTheSwitchOffALinkedPageIsWrittenThroughItsLinkAndStaysALink()
+    public void ALinkedPageIsWrittenThroughItsLinkAndStaysALink()
     {
         ACourse();
         string outside = Path.Combine(_root, "outside");
@@ -240,9 +238,8 @@ public sealed class UndoActionStepTests : IDisposable
 
         Assert.Equal(UndoLinks.What.Link, UndoLinks.Look(Full(Day2)));
         Assert.Equal(Class(2, draft: false), File.ReadAllText(target));
-        Assert.Empty(Begins());
-        UndoTrailLine line = Assert.Single(_trail);
-        Assert.Equal(UndoTrail.CouldNotRecordWords("publishPages", "a file it writes cannot be named in a step", UndoUnrecordedChange.WentAhead), line.Words);
+        Assert.Single(Begins());
+        Assert.Empty(_trail);
     }
 
     /// <summary>

@@ -113,7 +113,7 @@ public sealed class UndoCopyAPageStepTests : IDisposable
         UndoForThisProcess list = List();
         Directory.CreateDirectory(ListFolder);
         CoursePageCopy.Outcome outcome;
-        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, false, new UndoProcessMemory()))
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
         {
             outcome = CopyRecursion(source, destination, list);
         }

@@ -17728,23 +17728,20 @@ Piece W4 (branch `issue/899-w4-switch`, on W3, 2026-11-20) wires the list to
 the app's two processes and keeps it switched off. Nothing a teacher sees
 changed. The plan is `vm-tools/reference/899-w4-plan.md`.
 
-- **The switch.** `UndoSwitch.UndoJournalIsLive` is `false`, a
-  `static readonly` field rather than a setting, because a half-covered Undo
-  is worse than none: the step it silently passes over is the one a teacher
-  needed back. Nobody turns it on early from a test, a command line or the
-  settings file. `static readonly` rather than `const` only so the live paths
-  compile without an unreachable-code warning. W11a flips it, and
-  `UndoWriterScanTests.TheSwitchStaysOffWhileWritersWait` fails while any
-  writer still waits for a piece.
+- **One mode, live (#949 W0, the Mac's M0, Round 25 number 2).** The switch
+  and the record-only (shadow) mode are gone: every step is recorded, and an
+  action whose step cannot be recorded is refused before anything changes,
+  with the sentence it already shows. `UndoWriterScanTests.NoWriterWaitsBeforeARelease`
+  is a release check, skipped in the suite unless `PLANTOIR_RELEASE_CHECK=1`.
 - **One list per process, found the same way by both programs.**
   `UndoForThisProcess` is the composition root (the plan review's H1): the
-  only code that reads the switch and `UndoJournalLocation`. It is made the
+  only code that reads `UndoJournalLocation`. It is made the
   first time it is asked for, which both programs do only after `--state-dir`
   has been applied, so the window, the window's own `plantoir-mcp` (handed
   `--state-dir` by `McpClient`, #641) and an outside door's `plantoir-mcp`
   (handed none) all find one list: `%LOCALAPPDATA%\Plantoir\undo`, or
   `undo\` under the redirected state folder. A test makes its own instance
-  with its own folder, mode and trail and never touches the process's.
+  with its own folder and trail and never touches the process's.
 - **Recovery at launch.** `UndoAtLaunch.Recover()` runs W3's
   `UndoDoor.Recover()` on a thread of its own, so the window's UI thread never
   waits on the lock and `plantoir-mcp` answers its client meanwhile. It never
@@ -17754,23 +17751,8 @@ changed. The plan is `vm-tools/reference/899-w4-plan.md`.
   In the window it runs after the marketing scenes (which must never open the
   list); a deploy set for later leaves `Program.Main` before it and never
   opens the list.
-- **Shadow, as `rule.shadow` defines it.** With the switch off, a failure of
-  the list never stops or changes what a teacher asked for: ANY exception from
-  the list in shadow, the unforeseen included, lets the change go ahead
-  unrecorded at the begin; a closing that cannot be written or kept leaves the
-  change as it is; giving a step up never reads the list and never throws.
-  Recovery in shadow records what it finds and writes nothing into a working
-  folder, so a step killed part way leaves its staged files beside the pages
-  (`staged=8` below); that is moot until W7 puts actions through the door.
-  A shadow step that goes ahead unrecorded still has the files a rule keeps
-  true re-derived (the section's front page), as the mac's
-  `performAndRederive` does on `appliedWithoutARecord`: every door the
-  process makes is given the app's own runner (`UndoSectionFrontPage`).
-  The exception, as on the mac's `JournaledWrite.perform(ops:)`: a step given
-  only as its ops is refused (`couldNotRecordTheStep`) before anything changes
-  in either mode, since the door cannot carry out an ops step it has not
-  recorded. (The W4 plan first said the ops entry would go ahead in shadow;
-  the mid-piece sweep corrected it.)
+- **No shadow (#949 W0).** What this bullet said of the record-only mode is
+  history: a failure of the list refuses the change before anything changes.
 - **A waiter behind a long put-back.** W3 measured a 232-page put-back holding
   the lock 1.2 s outside OneDrive and 2.7 s inside, past the 2 s live wait.
   Every waiter gives up after its bounded wait (`rule.oneLock`) and nothing is

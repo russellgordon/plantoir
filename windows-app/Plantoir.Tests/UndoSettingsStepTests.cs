@@ -277,7 +277,7 @@ public sealed class UndoSettingsStepTests : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_scribe.Journal.LockPath)!);
         bool changed;
-        using (UndoLock.Take(_scribe.Journal.LockPath, UndoJournal.LiveWait, false, new UndoProcessMemory()))
+        using (UndoLock.Take(_scribe.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
         {
             changed = _settings.ChangeAssistantAsksBeforeChanging(false);
         }
@@ -468,7 +468,7 @@ public sealed class UndoSettingsStepTests : IDisposable
         TypeLetterByLetter(AValidId);
         Directory.CreateDirectory(Path.GetDirectoryName(_scribe.Journal.LockPath)!);
         AppSettings.AccountIdChange? refused;
-        using (UndoLock.Take(_scribe.Journal.LockPath, UndoJournal.LiveWait, false, new UndoProcessMemory()))
+        using (UndoLock.Take(_scribe.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
         {
             refused = _settings.CommitCloudflareAccountId();
         }
