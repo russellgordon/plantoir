@@ -47,6 +47,19 @@ enum SectionAdder {
         }
     }
 
+    /// A section planned whole, its step not yet made (#899 u7-11b-2).
+    struct SectionPlan {
+
+        // MARK: - Stored properties
+
+        let step: JournaledStep
+        let planned: CourseConfiguration.PlannedWrite
+        let previousValues: [String: Any]
+        let sectionNumber: Int
+        let pagesGivenKeys: Int
+        let pagesKeptHiddenUnreadable: Int
+    }
+
     // MARK: - Stored properties
 
     /// Called once every page the step is planned from has been read and
@@ -66,6 +79,67 @@ enum SectionAdder {
     /// planned, because whatever is in the way may be newer work — and a
     /// step the door refuses changes nothing at all.
     static func addSection(_ sectionNumber: Int, to course: Course, created: String = timestamp()) throws {
+        let plan: SectionPlan = try planTheSection(sectionNumber, to: course, created: created)
+        do {
+            try plan.step.make()
+        } catch {
+            throw refusal(error, of: plan, in: course)
+        }
+        finish(plan, in: course)
+    }
+
+    /// `addSection` from a sheet's button (#899 u7-11b-2, Round 19 number
+    /// 2): the same plan, the same step and the same finish, in the same
+    /// order, but the step is made off the main actor
+    /// (`makeOffTheMainActor()`), so while another change holds the list
+    /// the window keeps answering and the sheet stays open, its Add Section
+    /// greyed with a spinner beside it.
+    static func addSectionOffTheMainActor(
+        _ sectionNumber: Int, to course: Course, created: String = timestamp()
+    ) async throws {
+        let plan: SectionPlan = try planTheSection(sectionNumber, to: course, created: created)
+        do {
+            try plan.step.make()
+        } catch {
+            throw refusal(error, of: plan, in: course)
+        }
+        finish(plan, in: course)
+    }
+
+    /// A refused step changes nothing: the course's own copy keeps the
+    /// sections it had, and the refusal is told as `addSection` tells it.
+    static func refusal(_ error: Error, of plan: SectionPlan, in course: Course) -> Error {
+        course.configuration.values = plan.previousValues
+        let sectionNumber: Int = plan.sectionNumber
+        return RefusedForAnotherChange.or(error) { (listIsBusy: Bool) -> String in
+            return RefusedForAnotherChange.addSection(
+                section: sectionNumber, course: course.displayCode, listIsBusy: listIsBusy
+            )
+        }
+    }
+
+    /// Once the step is made: the course's copy follows the file, then the
+    /// trail's line, only for a section that landed (#899 U4c-7's order).
+    static func finish(_ plan: SectionPlan, in course: Course) {
+        course.configuration.finishWrite(plan.planned)
+
+        // Rule 5: this writes into pages the teacher never opened, so the
+        // trail says it happened and how many — never which.
+        ActivityTrail.note(
+            .sectionAdded,
+            SectionAdder.trailLine(
+                sectionNumber: plan.sectionNumber,
+                pagesGivenKeys: plan.pagesGivenKeys,
+                pagesKeptHiddenUnreadable: plan.pagesKeptHiddenUnreadable
+            ),
+            course: course.code,
+            section: plan.sectionNumber
+        )
+    }
+
+    /// Everything `addSection` does before the step is made: the checks,
+    /// the section read whole into the step, and the settings planned.
+    static func planTheSection(_ sectionNumber: Int, to course: Course, created: String) throws -> SectionPlan {
         // Adding a section re-runs the course setup, which rewrites the
         // course's folders. A course kept for reference does not gain one.
         if course.isKeptForReference {
@@ -144,7 +218,6 @@ enum SectionAdder {
         let planned: CourseConfiguration.PlannedWrite
         do {
             planned = try course.configuration.planWrite(to: course.configFileURL, into: step)
-            try step.make()
         } catch {
             // Nothing landed, so the course's own copy keeps the sections
             // it had.
@@ -155,20 +228,10 @@ enum SectionAdder {
                 )
             }
         }
-        course.configuration.finishWrite(planned)
-
-        // Rule 5: this writes into pages the teacher never opened, so the
-        // trail says it happened and how many — never which. Written after
-        // the step, only for a section that landed (#899 U4c-7's order).
-        ActivityTrail.note(
-            .sectionAdded,
-            SectionAdder.trailLine(
-                sectionNumber: sectionNumber,
-                pagesGivenKeys: ownPages.givenKeys + courseLevel.givenKeys,
-                pagesKeptHiddenUnreadable: ownPages.keptHiddenUnreadable + courseLevel.keptHiddenUnreadable
-            ),
-            course: course.code,
-            section: sectionNumber
+        return SectionPlan(
+            step: step, planned: planned, previousValues: previousValues, sectionNumber: sectionNumber,
+            pagesGivenKeys: ownPages.givenKeys + courseLevel.givenKeys,
+            pagesKeptHiddenUnreadable: ownPages.keptHiddenUnreadable + courseLevel.keptHiddenUnreadable
         )
     }
 

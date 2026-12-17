@@ -1708,6 +1708,32 @@ class CourseConfiguration {
         }
     }
 
+    /// `writeAsOneStep` from a button (#899 u7-11b-2, Round 19 number 2):
+    /// the same plan, the same read-again loop and the same finish, but
+    /// each step is made off the main actor (`makeOffTheMainActor()`), so
+    /// while another change holds the list the window keeps answering and
+    /// Save stays greyed with a spinner beside it until the change is made.
+    @discardableResult
+    func writeAsOneStepOffTheMainActor(to url: URL, madeBy maker: UndoStepMaker) async throws -> WriteResult {
+        var attempts: Int = 0
+        while true {
+            let courseFolder: URL = url.deletingLastPathComponent()
+            let step: JournaledStep = JournaledStep(
+                courseCode: courseFolder.lastPathComponent, courseDirectory: courseFolder,
+                section: nil, maker: maker, holds: "course"
+            )
+            let planned: PlannedWrite = try planWrite(to: url, into: step)
+            do {
+                try step.make()
+            } catch JournaledStepError.refused(.changedSince, _) where attempts < 3 {
+                attempts += 1
+                continue
+            }
+            finishWrite(planned)
+            return planned.result
+        }
+    }
+
     /// The top-level members whose values differ between the file's bytes
     /// and `wanted`, each as an `editJSON` change, and the bytes the file
     /// holds once each is moved in turn by the member rule
