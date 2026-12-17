@@ -95,15 +95,187 @@ internal static class UndoObsidianHold
 
     // ---- Functions -----------------------------------------------------------------
 
-    // Tests first: stubs.
-    internal static string QuestionText(Question question, int openVaultCount) => "";
-    internal static string TitleText(string course) => "";
-    internal static string ButtonText(Direction direction) => "";
-    internal static Request? Answer(UndoStep step, Direction direction, string root, IReadOnlyList<string> openVaultPaths) => null;
+    /// <summary>The question's words; Redo Rename Course asks the forward rename's own question.</summary>
+    internal static string QuestionText(Question question, int openVaultCount)
+    {
+        switch (question)
+        {
+            case Question.UndoRenameCourse: return UndoRenameCourseWords;
+            case Question.RedoRenameCourse: return CourseRenamer.ObsidianQuestion(openVaultCount);
+            case Question.UndoNewCourse: return UndoNewCourseWords;
+            case Question.UndoInstallExampleCourse: return UndoInstallExampleCourseWords;
+            case Question.UndoImportForReference: return UndoImportForReferenceWords;
+            default: return UndoKeepACopyForReferenceWords;
+        }
+    }
+
+    /// <summary>The question's title: the rename's own (<c>undoObsidianHoldTitle</c>).</summary>
+    internal static string TitleText(string course) => CourseRenamer.ObsidianHoldTitle(course);
+
+    /// <summary>The go-ahead's words, by direction.</summary>
+    internal static string ButtonText(Direction direction) => direction == Direction.Undo ? UndoButtonWords : RedoButtonWords;
+
+    /// <summary>
+    /// The answer for one step taken in one direction, given the working
+    /// folder it was made in and the vaults open now; null asks nothing.
+    /// </summary>
+    internal static Request? Answer(UndoStep step, Direction direction, string root, IReadOnlyList<string> openVaultPaths)
+    {
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Kind == UndoOp.Move && op.From is { } opFrom && op.To is { } opTo)
+            {
+                if (!IsACourseFolder(opFrom) && !IsACourseFolder(opTo)) continue;
+                // An Undo moves the folder from the op's `to` back to its
+                // `from`; a Redo moves it again, as the step did.
+                string placeNow = direction == Direction.Undo ? opTo : opFrom;
+                string placeAfter = direction == Direction.Undo ? opFrom : opTo;
+                string pathNow = UndoDoor.FullPath(root, placeNow);
+                if (!WouldBeStranded(pathNow, openVaultPaths)) continue;
+                Question question = direction == Direction.Undo ? Question.UndoRenameCourse : Question.RedoRenameCourse;
+                return new Request(step.Seq, question, pathNow, UndoDoor.FullPath(root, placeAfter), openVaultPaths);
+            }
+            // A made course folder is taken out only by an Undo; a Redo puts
+            // it back, and nothing can be open on a folder that is not there.
+            if (op.Kind == UndoOp.CreateTree && direction == Direction.Undo && op.Path is { } path)
+            {
+                if (!IsACourseFolder(path)) continue;
+                string pathNow = UndoDoor.FullPath(root, path);
+                if (!WouldBeStranded(pathNow, openVaultPaths)) continue;
+                return new Request(step.Seq, QuestionForTakingOut(step), pathNow, null, openVaultPaths);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The answer for the step the menu named (<paramref name="namedSeq"/>),
+    /// given from the start: nothing is asked when Undo (or Redo) would now
+    /// take another step, none, or its working folder cannot be reached.
+    /// </summary>
+    /// <param name="rootOf">The working folder a step's paths are under, or null when it cannot be reached; by default the door's own (<see cref="UndoRecovery.RootOf"/>).</param>
     internal static Request? AnswerForTheNamedStep(UndoJournal journal, long namedSeq, Direction direction,
-                                                   IReadOnlyList<string> openVaultPaths, Func<UndoStep, string?>? rootOf = null) => null;
-    internal static bool IsStillTheNamedStep(UndoJournal journal, long namedSeq, Direction direction) => false;
-    internal static Task<Held<T>> ClosingObsidianAsync<T>(Request request, ObsidianCalls calls, Func<bool> stillTheNamedStep,
-                                                         Func<Task<T>> act, Func<T, bool> worked) =>
-        Task.FromResult(new Held<T>(HeldKind.ActRan, default));
+                                                   IReadOnlyList<string> openVaultPaths, Func<UndoStep, string?>? rootOf = null)
+    {
+        UndoStep? step = NewestStep(journal, direction);
+        if (step is null || step.Seq != namedSeq) return null;
+        string? root = rootOf is null ? UndoRecovery.RootOf(step, journal) : rootOf(step);
+        if (string.IsNullOrEmpty(root)) return null;
+        return Answer(step, direction, root, openVaultPaths);
+    }
+
+    /// <summary>Whether Undo (or Redo) would still take the step the question was about: judged again after the yes.</summary>
+    internal static bool IsStillTheNamedStep(UndoJournal journal, long namedSeq, Direction direction) =>
+        NewestStep(journal, direction) is { } step && step.Seq == namedSeq;
+
+    /// <summary>The step Undo (or Redo) would take next, or null; the list read without its lock.</summary>
+    private static UndoStep? NewestStep(UndoJournal journal, Direction direction)
+    {
+        try
+        {
+            UndoOffered offered = journal.Offer(journal.Read());
+            UndoAnswer side = direction == Direction.Undo ? offered.Undo : offered.Redo;
+            if (side.Kind != UndoAnswerKind.Step) return null;
+            return side.Step!.Step;
+        }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Whether moving <paramref name="folderPath"/> leaves an open vault
+    /// showing files that are no longer there: a vault that is the folder or
+    /// sits under it. Compared as Windows compares Obsidian's paths
+    /// (<see cref="ObsidianFigureAddOnsOffer.SamePath"/>: either separator, any
+    /// case, whole folder names). A vault holding the whole <c>courses</c>
+    /// folder is not stranded.
+    /// </summary>
+    internal static bool WouldBeStranded(string folderPath, IReadOnlyList<string> openVaultPaths)
+    {
+        foreach (string vault in openVaultPaths)
+        {
+            if (IsTheFolderOrUnderIt(vault, folderPath)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The sequence, the rename's: judge once more that the step is still the
+    /// one named (nothing quit if not), quit Obsidian and wait, stop if it is
+    /// still running, run the act, repoint the registry only when the act
+    /// worked and the folder moved, then reopen every vault
+    /// (<see cref="VaultsToReopen"/>). The act's outcome reaches the caller as
+    /// it was, never silenced.
+    /// </summary>
+    internal static async Task<Held<T>> ClosingObsidianAsync<T>(Request request, ObsidianCalls calls, Func<bool> stillTheNamedStep,
+                                                               Func<Task<T>> act, Func<T, bool> worked)
+    {
+        if (!stillTheNamedStep()) return new Held<T>(HeldKind.NotTheNamedStep, default);
+        await calls.Quit();
+        // Obsidian did not close (a question of its own on screen): nothing is
+        // moved or written under it, as the rename refuses today.
+        if (calls.StillRunning()) return new Held<T>(HeldKind.ObsidianDidNotClose, default);
+        T outcome = await act();
+        bool actWorked = worked(outcome);
+        if (actWorked && request.MovedTo is { } movedTo) calls.Repoint(request.From, movedTo);
+        IReadOnlyList<string> reopen = VaultsToReopen(request, actWorked);
+        if (reopen.Count > 0) await calls.Reopen(reopen);
+        return new Held<T>(HeldKind.ActRan, outcome);
+    }
+
+    /// <summary>
+    /// The vaults opened again: those outside the folder first, in the order
+    /// given, then the folder's own at their new paths. An act that failed
+    /// reopens every vault where it was; a folder taken out leaves its own out.
+    /// </summary>
+    internal static IReadOnlyList<string> VaultsToReopen(Request request, bool actWorked)
+    {
+        var reopen = new List<string>();
+        if (!actWorked)
+        {
+            foreach (string vault in request.OpenVaultPaths) reopen.Add(vault);
+            return reopen;
+        }
+        var theFolders = new List<string>();
+        foreach (string vault in request.OpenVaultPaths)
+        {
+            if (IsTheFolderOrUnderIt(vault, request.From)) theFolders.Add(vault);
+            else reopen.Add(vault);
+        }
+        if (request.MovedTo is not { } movedTo) return reopen;
+        foreach (string vault in theFolders)
+        {
+            string inside = Normal(vault).Substring(Normal(request.From).Length);
+            reopen.Add(Normal(movedTo) + inside);
+        }
+        return reopen;
+    }
+
+    /// <summary>Whether a place inside the working folder is a course's own folder (<c>courses/&lt;name&gt;</c>), by the listing rule's own test.</summary>
+    private static bool IsACourseFolder(string relativePath) =>
+        UndoListingRules.ForPlace(relativePath) == UndoListingRule.CourseFolder;
+
+    /// <summary>The question for an Undo that takes a course's folder out, by the action that made it.</summary>
+    private static Question QuestionForTakingOut(UndoStep step)
+    {
+        switch (step.ActionKey)
+        {
+            case "installExampleCourse": return Question.UndoInstallExampleCourse;
+            case "importForReference": return Question.UndoImportForReference;
+            case "keepACopyForReference": return Question.UndoKeepACopyForReference;
+            default: return Question.UndoNewCourse;
+        }
+    }
+
+    private static bool IsTheFolderOrUnderIt(string path, string folder)
+    {
+        string place = Normal(path);
+        string whole = Normal(folder);
+        if (string.Equals(place, whole, StringComparison.OrdinalIgnoreCase)) return true;
+        return place.StartsWith(whole + "\\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Normal(string path) => path.Replace('/', '\\').TrimEnd('\\');
 }
