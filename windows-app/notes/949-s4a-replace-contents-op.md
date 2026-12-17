@@ -19,7 +19,13 @@ Brief: `vm-tools/briefs/2026-12-17-win-S4a-a-courses-contents-replaced-in-place.
 
 ## Tests
 
-`UndoReplaceContentsTests` (new, 8 tests, one a theory of 10): tests-first cf210fd07, red by build (`UndoReplaceContents`, `UndoOp.ContentsBefore` absent). Classes run in VM A at the head: see the hand-back.
+`UndoReplaceContentsTests` (new, 8 tests, one a theory of 10): tests-first cf210fd07, red by build (`UndoReplaceContents`, `UndoOp.ContentsBefore` absent). VM A at ae17447ab (the code commit): 13 classes, 549 passed of 551, 1 skipped, 1 failed (`UndoWriterScanTests`: the new file's one delete not counted; fixed in the next commit). The run at the head (ea4709de8, the 13 plus `UndoRestoreFromArchivedStepTests` and `UndoRemoveCourseStepTests`) gave no RUN_DONE in 45 minutes: stopped, VM A parked, lock freed. The head is NOT proven; the S3 review commit's tests 12 to 14 have never run.
+
+## S3 review round (commit "#949 S3 review:")
+
+- M1: the course route of `CourseRestorer.Restore` is wrapped in one catch, `NoteArchivedCourseLeftAsItWas` ("left as it was", unreadable or other problem, the unpacker's words); refusals are noted where asked (`RefuseIfAnyApplies` now gets the archive's name and when), another restore holding the course is noted before its throw, the another-change refusal is marked so it is not noted twice. Tests 12 (`UnreadableSettingsLeaveTheLineAndEverythingAsItWas`), 13 (`AnotherRestoreOfTheCourseRefusesThisOne`). A different course's archive: no test (owed).
+- L1: `UnitWordRenamer.ClearRenameRecord` after the restore; test 14 `TheRenameRecordIsCleared`.
+- Must-fail `949-s3-mustfail.json` rows 10, 11, 12 added. Not done: L2's missing tests (prune of the held archive, the Edit menu's answer, a section stopped part way), must-fail row 2's assertion, the untrue comment. No separate tests-first commit for this round.
 
 ## Must-fail
 
