@@ -305,7 +305,9 @@ final class ObsidianFigureAddOnsTests: XCTestCase {
         for (index, testCase) in cases.enumerated() {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let caseURL: URL = rootURL.appendingPathComponent("vault-\(index)")
-            let courseURL: URL = caseURL.appendingPathComponent("MPM2D")
+            // Inside a working folder's `courses`, as every teacher's course
+            // is: the pass is a step, recorded in its working folder.
+            let courseURL: URL = caseURL.appendingPathComponent("courses").appendingPathComponent("MPM2D")
             try FileManager.default.createDirectory(at: courseURL, withIntermediateDirectories: true)
             let made: (addOns: [ObsidianFigureAddOn], carried: URL) = try fakeAddOns(
                 in: caseURL, mismatched: (testCase["carried"] as? String) == "mismatch"
@@ -1170,7 +1172,9 @@ final class ObsidianFigureAddOnsTests: XCTestCase {
     }
 
     func makeCourse(named code: String) throws -> URL {
-        let courseURL: URL = rootURL.appendingPathComponent(UUID().uuidString).appendingPathComponent(code)
+        // Inside a working folder's `courses`, as every teacher's course is.
+        let courseURL: URL = rootURL.appendingPathComponent(UUID().uuidString)
+            .appendingPathComponent("courses").appendingPathComponent(code)
         try FileManager.default.createDirectory(at: courseURL, withIntermediateDirectories: true)
         return courseURL
     }
