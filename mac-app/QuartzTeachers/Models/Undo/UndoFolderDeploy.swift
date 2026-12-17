@@ -48,6 +48,9 @@ nonisolated enum UndoFolderDeploy {
         case afterTheCopies
         /// The destination holds its new file; the held place not yet.
         case afterTheFirstRename
+        /// The settle of a leftover is about to rename the held place's
+        /// copy in; a stop here stands for that rename refused.
+        case atTheSettleRename
     }
 
     /// What a cut-off exchange left for one file, and what settles it.
