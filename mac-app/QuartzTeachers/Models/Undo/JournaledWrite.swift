@@ -407,12 +407,13 @@ nonisolated enum JournaledWrite {
         phase: UndoPhase?,
         reason: String?,
         in journal: UndoJournal,
-        takingOffTheScheduleOf job: String? = nil
+        takingOffTheScheduleOf job: String? = nil,
+        stoodIn: [String: UndoJSON]? = nil
     ) {
         // Longer than a begin waits: a step left unfinished holds Undo back
         // until its process has gone and recovery settles it.
         let wait: Double = UndoSwitch.finishWaitSeconds
-        let closing: UndoEventLine = UndoEventLine(seq: seq, event: event, phase: phase, reason: reason)
+        let closing: UndoEventLine = UndoEventLine(seq: seq, event: event, phase: phase, reason: reason, stoodIn: stoodIn)
         do {
             try journal.withLock(waitingAtMost: wait) { writer in
                 if event == .applied {

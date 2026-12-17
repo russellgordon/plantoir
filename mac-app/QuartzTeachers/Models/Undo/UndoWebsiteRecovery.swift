@@ -68,6 +68,25 @@ nonisolated enum UndoWebsiteRecovery {
         return steps
     }
 
+    /// The one-page versions the lines of each cut-off step name (#1071
+    /// D4d), by target: what stood in for a first deploy's website, named
+    /// before (Netlify) or at (Cloudflare Pages) its upload.
+    static func standInsOfCutOffSteps(_ journal: UndoJournal) -> [String: UndoJSON] {
+        var result: [String: UndoJSON] = [:]
+        guard let fold = try? journal.read() else {
+            return result
+        }
+        for step in cutOffWebsiteSteps(journal) {
+            guard let record = fold.records[step.seq] else {
+                continue
+            }
+            for (target, version) in record.stoodIn {
+                result[target] = version
+            }
+        }
+        return result
+    }
+
     /// The key of `journal`'s background tries on `UndoRefusedSwaps`'
     /// schedule.
     static func scheduleKey(of journal: UndoJournal) -> String {
@@ -101,6 +120,9 @@ nonisolated enum UndoWebsiteRecovery {
         }
         let watching: UndoWebsiteAnswerWatcher = UndoWebsiteAnswerWatcher(base: host)
         let places: UndoMovePlaces = UndoMovePlaces(website: watching)
+        // A cut-off Undo of a first deploy is judged against the one page
+        // its lines name (#1071 D4d).
+        places.standIns.know(standInsOfCutOffSteps(journal))
         let leases: [UndoStepLease] = await UndoRecoveryLeases.leasesOfWhatItMayMove(
             journal, resolveRoot: resolveRoot, settlingStepsLeftHere: false
         )
@@ -205,6 +227,14 @@ nonisolated final class UndoWebsiteAnswerWatcher: UndoWebsiteHost, @unchecked Se
             noteItDidNotAnswer()
         }
         return madeLive
+    }
+
+    func standIn(destination: String, site: String, page: UndoOnePage) -> String? {
+        let made: String? = base.standIn(destination: destination, site: site, page: page)
+        if made == nil {
+            noteItDidNotAnswer()
+        }
+        return made
     }
 
     private func noted(_ live: UndoWebsiteLive) -> UndoWebsiteLive {

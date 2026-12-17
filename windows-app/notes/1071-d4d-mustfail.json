@@ -1,0 +1,90 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+  "find": "        if UndoDeployStep.isWebsiteTarget(target) && value == .null {\n            return standIn(target)\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testNetlifyFirstDeployUndoStandsTheOnePageInAndRedoBringsTheSiteBack",
+  "what": "the null write never stands the page in"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+  "find": "            standIns.noteDraft(target, UndoWebsitePlace.version(version, site: named.site, destination: destination))\n",
+  "replace": "",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testNetlifyFirstDeployUndoStandsTheOnePageInAndRedoBringsTheSiteBack",
+  "what": "Netlify draft not kept before the lock"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "                let drafts: [String: UndoJSON]? = direction == .backward ? (places as? UndoMovePlaces)?.standIns.everyDraft() : nil\n",
+  "replace": "                let drafts: [String: UndoJSON]? = nil\n",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testNetlifyFirstDeployUndoStandsTheOnePageInAndRedoBringsTheSiteBack",
+  "what": "the undoing line does not name the draft"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "                    try writer.append(UndoEventLine(seq: seq, event: .undoing, process: owner, stoodIn: stoodIn))\n",
+  "replace": "                    _ = stoodIn\n",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testCloudflareFirstDeployUndoUploadsInTheSwapAndNamesItAtTheUpload",
+  "what": "no line at the Cloudflare upload"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "                    if direction == .forward && op.valueBefore == .null {\n                        expected = stoodIn\n                    }\n",
+  "replace": "",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testCloudflareFirstDeployUndoUploadsInTheSwapAndNamesItAtTheUpload",
+  "what": "Redo expects null, not the stood-in page"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFold.swift",
+  "find": "            if kind == .undoing && record.phase == .undoing {\n",
+  "replace": "            if false {\n",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testTheStoodInCasesFoldAsTheContractSays",
+  "what": "a second undoing line is ignored, its stoodIn lost"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoOpKinds.swift",
+  "find": "        if op.valueBefore == .null, let stoodIn = places.stoodIn(target), UndoCheck.externalMatches(found, stoodIn) {\n            return .before\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testACutOffUndoIsJudgedByTheStoodInItsLinesName",
+  "what": "recovery does not judge by stoodIn"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+  "find": "            for fileName in UndoOnePage.fileNames {\n",
+  "replace": "            for fileName in [\"index.html\"] {\n",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testTheOnePageHoldsTheRuledSentenceAtEveryAddress",
+  "what": "no 404.html: other addresses do not show the page"
+ }
+]
