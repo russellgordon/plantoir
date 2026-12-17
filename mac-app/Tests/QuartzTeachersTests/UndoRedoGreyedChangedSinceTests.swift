@@ -262,4 +262,33 @@ extension UndoDeployGreyedTests {
         await state.hostAnswered()
         XCTAssertEqual(host.everyCall(), [], "the host is asked only about a Redo Deploy")
     }
+
+    /// (D7-10) Redo chosen from the built-in assistant's window is greyed
+    /// by the same kept answer, and moves nothing.
+    func testTheAssistantWindowsRedoIsGreyedToo() async throws {
+        try await deployAndUndo()
+        host.show("netlify", "3f1c", UndoWebsiteLive.version("67later"))
+        let state: UndoMenuState = try menuState(asking: host)
+        await state.refresh()
+        await state.hostAnswered()
+        let rollBacksBefore: [String] = host.rollBacks()
+        let model: EditUndoCommandsModel = EditUndoCommandsModel(
+            menuState: state,
+            focus: { EditUndoFocus.nothing },
+            move: { (_: UndoDirection, _: UndoJudgedStep, _: UndoJournal) async -> UndoOutcome in
+                return UndoOutcome.nothingToUndo
+            },
+            typing: { (_: UndoDirection) in },
+            showCourse: { (_: String?, _: String?, _: WorkspaceModel?) in },
+            say: { (_: String) in },
+            sayTitled: { (_: String, _: String) in },
+            showSection: { (_: String, _: Int, _: String?, _: WorkspaceModel?) in }
+        )
+        let folderPath: String = UndoMenuFront.canonicalFolderPath(of: root) ?? root.path
+        let result: EditUndoForTheWindow = await model.chooseFromTheAssistantWindow(
+            .forward, folderPath: folderPath, courseCode: "ICS3U"
+        )
+        XCTAssertEqual(result, EditUndoForTheWindow.greyed)
+        XCTAssertEqual(host.rollBacks(), rollBacksBefore)
+    }
 }
