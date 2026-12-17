@@ -141,6 +141,7 @@ public static class BackupDeleter
         // The step was refused for a moment (another change being saved): the
         // ones kept online only are left too, so Try Again deletes all of them.
         bool stepWasRefused = false;
+        int refusedCount = 0;
         if (going.Count > 0)
         {
             UndoTrashEachOutcome? each = null;
@@ -238,12 +239,17 @@ public static class BackupDeleter
                 {
                     if (notSent.Case != UndoNotSentCase.NoLongerAtItsPlace) notMovedCount++;
                 }
-                string action = BackupDeleteWording.DeleteBackupsCommand(notMovedCount);
                 foreach (UndoNotSent notSent in each.NotSent)
                 {
                     if (notSent.Case is UndoNotSentCase.CouldNotBeRecorded or UndoNotSentCase.AnotherChangeIsUnderWay or UndoNotSentCase.CouldNotBeReadJustNow)
                         stepWasRefused = true;
                 }
+                // A refused step leaves those kept online only too (below): ONE
+                // count for both groups, as the button's "Delete 3 Backups" had
+                // it (#949 E7, sweep of tree 32 item 6).
+                if (stepWasRefused) notMovedCount += oneDriveKeeps.Count;
+                string action = BackupDeleteWording.DeleteBackupsCommand(notMovedCount);
+                refusedCount = notMovedCount;
                 foreach (UndoNotSent notSent in each.NotSent)
                 {
                     BackupItem item = itemOfPath[notSent.Path];
@@ -280,7 +286,7 @@ public static class BackupDeleter
         {
             if (stepWasRefused)
             {
-                failed.Add(new Failure(item, BackupDeleteWording.NotMovedForAMoment("backup", oneDriveKeeps.Count, BackupDeleteWording.DeleteBackupsCommand(oneDriveKeeps.Count))));
+                failed.Add(new Failure(item, BackupDeleteWording.NotMovedForAMoment("backup", refusedCount, BackupDeleteWording.DeleteBackupsCommand(refusedCount))));
                 continue;
             }
             try
