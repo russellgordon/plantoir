@@ -1,0 +1,23 @@
+[
+ {
+  "name": "1 a step the menu's server made is not heard when the call ends",
+  "file": "windows-app/Plantoir/MainWindow.Verbs.cs",
+  "old": "        if (_verbs is { IsRunning: false }) JudgeTheEditMenuAgain();\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditMenuWindowTests.AStepTheMenusServerMadeIsHeardWhenTheCallEnds"
+ },
+ {
+  "name": "2 the Edit menu judges the app's frontmost folder, not its own window's",
+  "file": "windows-app/Plantoir/MainWindow.EditMenu.cs",
+  "old": "        _editUndo = new EditMenuUndo(TheWindowsOwnFolder);\n",
+  "new": "        _editUndo = new EditMenuUndo(App.FrontmostWorkingFolder);\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditMenuWindowTests.TheEditMenuJudgesItsOwnWindowsFolder"
+ },
+ {
+  "name": "3 the window's folder changing does not judge the Edit menu again",
+  "file": "windows-app/Plantoir/MainWindow.EditMenu.cs",
+  "old": "                or nameof(WorkspaceViewModel.State)) JudgeTheEditMenuAgain();\n",
+  "new": "                or nameof(WorkspaceViewModel.State)) { }\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditMenuWindowTests.TheWindowsFolderChangingJudgesTheMenuAgain"
+ }
+]

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
+using Plantoir.ViewModels;
 using Windows.System;
 
 namespace Plantoir;
@@ -12,7 +13,7 @@ namespace Plantoir;
 /// <summary>
 /// #949 E1b: Edit ▸ Undo (Ctrl+Z) and Edit ▸ Redo (Ctrl+Y), between File and
 /// Course, on visible items. Each item's title and greyed state come only from
-/// the front window's working folder's list (<see cref="EditMenuUndo"/>),
+/// this window's own working folder's list (<see cref="EditMenuUndo"/>),
 /// judged off the UI thread at the refresh points: this window activated or
 /// deactivated (another window in front, a window closed), and a list's lock
 /// given back in this process (<see cref="EditMenuUndo.ListGivenBack"/>), by
@@ -52,12 +53,23 @@ public sealed partial class MainWindow
         _editUndoItem.IsEnabled = false;
         _editRedoItem.IsEnabled = false;
 
-        _editUndo = new EditMenuUndo(App.FrontmostWorkingFolder);
+        // E1b review, HIGH 1: this window's own folder, never the app's
+        // frontmost (at this window's activation that may still be the window
+        // just left). HIGH 2: judged again when the folder changes or becomes Ready.
+        _editUndo = new EditMenuUndo(TheWindowsOwnFolder);
         EditMenuUndo.ListGivenBack += EditListGivenBack;
         Activated += (_, _) => JudgeTheEditMenuAgain();
+        Workspace.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)
+                or nameof(WorkspaceViewModel.State)) JudgeTheEditMenuAgain();
+        };
         Closed += (_, _) => EditMenuUndo.ListGivenBack -= EditListGivenBack;
         JudgeTheEditMenuAgain();
     }
+
+    /// <summary>The working folder this window shows, or null (the no-folder list) when it has none Ready.</summary>
+    private string? TheWindowsOwnFolder() => Workspace.State == WorkspaceState.Ready ? Workspace.WorkspacePath : null;
 
     /// <summary>A lock given back, on whatever thread gave it: judged again, drawn on this window's thread.</summary>
     private void EditListGivenBack()

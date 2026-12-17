@@ -170,4 +170,53 @@ public sealed class EditMenuWindowTests : IDisposable
         Assert.DoesNotContain("DispatcherTimer", edit);
         Assert.DoesNotContain("Thread.Sleep", edit);
     }
+
+    /// <summary>
+    /// #949 E1c, seen in the look (VM A): a step the menu's own server makes
+    /// (Hide Pages…, Publish Pages…, in plantoir-mcp, another process) gives
+    /// back no lock in this one, so Edit ▸ Undo stayed greyed after the hide.
+    /// The window judges the menu again when its menu call ends.
+    /// </summary>
+    [Fact]
+    public void AStepTheMenusServerMadeIsHeardWhenTheCallEnds()
+    {
+        string verbs = AppFile("MainWindow.Verbs.cs");
+        int at = verbs.IndexOf("private void VerbsChanged()", StringComparison.Ordinal);
+        Assert.True(at >= 0, "VerbsChanged is gone");
+        string body = verbs.Substring(at, verbs.IndexOf("});", at, StringComparison.Ordinal) - at);
+        Assert.Contains("JudgeTheEditMenuAgain()", body);
+        Assert.Contains("IsRunning", body);
+    }
+
+    /// <summary>
+    /// #949 E1b review, HIGH 1: each window has its own menu bar, so its Edit
+    /// menu judges THIS window's working folder (the no-folder list when it
+    /// has none), never the app's frontmost, which at this window's own
+    /// activation may still be the window just left.
+    /// </summary>
+    [Fact]
+    public void TheEditMenuJudgesItsOwnWindowsFolder()
+    {
+        string edit = AppFile("MainWindow.EditMenu.cs");
+        Assert.Contains("new EditMenuUndo(TheWindowsOwnFolder)", edit);
+        Assert.DoesNotContain("App.FrontmostWorkingFolder", edit);
+        Assert.Contains("Workspace.State == WorkspaceState.Ready ? Workspace.WorkspacePath : null", edit);
+    }
+
+    /// <summary>
+    /// #949 E1b review, HIGH 2: another folder opened in the same window, or
+    /// the folder becoming Ready at launch, judges the menu again (an event,
+    /// never a timer), so a choice never moves a step in the folder just left.
+    /// </summary>
+    [Fact]
+    public void TheWindowsFolderChangingJudgesTheMenuAgain()
+    {
+        string edit = AppFile("MainWindow.EditMenu.cs");
+        int at = edit.IndexOf("Workspace.PropertyChanged +=", StringComparison.Ordinal);
+        Assert.True(at >= 0, "the Edit menu does not hear the window's folder change");
+        string handler = edit.Substring(at, edit.IndexOf("};", at, StringComparison.Ordinal) - at);
+        Assert.Contains("nameof(WorkspaceViewModel.WorkspacePath)", handler);
+        Assert.Contains("nameof(WorkspaceViewModel.State)", handler);
+        Assert.Contains("JudgeTheEditMenuAgain()", handler);
+    }
 }
