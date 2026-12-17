@@ -378,7 +378,7 @@ public sealed class UndoEveryWindowShowsItTests : IDisposable
     /// <summary>The body of the window's handler for being told an Undo's result was shown.</summary>
     private static string TheWindowsToldHandler()
     {
-        string edit = AppFile("MainWindow.EditMenu.cs");
+        string edit = AppFile("MainWindow.EditMenu.cs").Replace("\r\n", "\n", StringComparison.Ordinal);
         int start = edit.IndexOf("private void ShowTheUndoResultHere(", StringComparison.Ordinal);
         Assert.True(start >= 0, "the window's handler is there");
         int end = edit.IndexOf("\n    }\n", start, StringComparison.Ordinal);
