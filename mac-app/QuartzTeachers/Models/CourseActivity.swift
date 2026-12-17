@@ -431,6 +431,13 @@ enum CourseActivity {
     /// a Rename Course of it would grey.
     static let availableOnceTheCourseIsRestored: String = "Available once the course restore has finished"
 
+    /// The menu-length reason while the course's Unit word is being renamed
+    /// (#899 u7-19c, Round 19 number 1;
+    /// `undo.wording.unitWordRenameUnderWayMenuReason`), said under every
+    /// item a Rename folder of it would grey, and under Restore Whole Course,
+    /// Rename Course and the assistant's Put Back.
+    static let availableOnceTheUnitWordIsRenamed: String = "Available once the Unit word has been renamed"
+
     /// Every course code a Rename Course holds right now, old and new (#899
     /// pm-5), behind a lock because the refusal's sentence
     /// (`folderRenameIsUnderWay(course:)`) is asked from any thread.
@@ -1014,6 +1021,11 @@ enum CourseActivity {
         if courseIsBeingRestored(folderPath: folderPath, courseCode: courseCode) {
             return availableOnceTheCourseIsRestored
         }
+        // A Rename Unit Word of the course, in any window (#899 u7-19c,
+        // Round 19 number 1): it greys what a Rename folder greys.
+        if courseIsRenamingItsUnitWord(folderPath: folderPath, courseCode: courseCode) {
+            return availableOnceTheUnitWordIsRenamed
+        }
         if let busy = busyDescription(folderPath: folderPath, courseCode: courseCode) {
             return busy
         }
@@ -1088,6 +1100,7 @@ enum CourseActivity {
         store.activePlanWork = []
         store.activeRestores = []
         store.activeFolderRenames = []
+        store.activeUnitWordRenames = []
         store.activeUndoMoves = []
         let undoWaiters: [CheckedContinuation<Void, Never>] = store.undoMoveWaiters
         store.undoMoveWaiters = []

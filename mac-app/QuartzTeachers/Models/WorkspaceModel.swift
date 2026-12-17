@@ -2708,7 +2708,17 @@ class WorkspaceModel {
     /// Rename Course of it, or a restore of it from a backup. Everything a
     /// rename greys is greyed while it is true.
     func longChangeIsUnderWay(_ courseCode: String) -> Bool {
-        return isRenamingAFolder(courseCode) || isBeingRestored(courseCode)
+        return isRenamingAFolder(courseCode) || isBeingRestored(courseCode) || isRenamingItsUnitWord(courseCode)
+    }
+
+    /// Whether a Rename Unit Word of this course is under way, in any window
+    /// (#899 u7-19c, Round 19 number 1): what a Rename folder greys is greyed
+    /// meanwhile.
+    func isRenamingItsUnitWord(_ courseCode: String) -> Bool {
+        guard let workspacePath = workspaceURL?.path else {
+            return false
+        }
+        return CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspacePath, courseCode: courseCode)
     }
 
     /// The code a course is being renamed to, while its Rename Course is
@@ -2932,6 +2942,16 @@ class WorkspaceModel {
     @discardableResult
     func rename(_ course: Course, to requestedCode: String) -> Task<Void, Never>? {
         guard coursesDirectoryURL != nil else {
+            return nil
+        }
+        // A Rename Unit Word of the course, in any window (#899 u7-19c,
+        // Round 19 number 1): greyed first, refused here when the click beat
+        // the grey, since the course rename moves the folder its swaps name.
+        if isRenamingItsUnitWord(course.code) {
+            renamingCourseCode = nil
+            renameProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.renameCourse(
+                course: course.displayCode, listIsBusy: false
+            ))
             return nil
         }
         // A Claude, Codex or GitHub Copilot session open on the course elsewhere holds it too (#458):
@@ -3377,6 +3397,9 @@ class WorkspaceModel {
         // actor, so a restore meanwhile would move the course's items while
         // the rename is moving folders inside them.
         facts.folderRenameUnderWay = CourseActivity.courseIsRenamingAFolder(
+            folderPath: workspacePath, courseCode: courseCode
+        )
+        facts.unitWordRenameUnderWay = CourseActivity.courseIsRenamingItsUnitWord(
             folderPath: workspacePath, courseCode: courseCode
         )
         facts.busyHere = CourseActivity.courseIsBusy(folderPath: workspacePath, courseCode: courseCode)

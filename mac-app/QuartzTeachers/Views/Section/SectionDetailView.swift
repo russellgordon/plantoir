@@ -526,7 +526,8 @@ struct SectionDetailView: View {
             folderReadinessReason: workspace.folderReadinessReason,
             renamingAFolder: workspace.isRenamingAFolder(course.code),
             renamingTheCourse: workspace.courseRenameTarget(course.code) != nil,
-            restoring: workspace.isBeingRestored(course.code)
+            restoring: workspace.isBeingRestored(course.code),
+            renamingTheUnitWord: workspace.isRenamingItsUnitWord(course.code)
         )
     }
 
@@ -534,7 +535,8 @@ struct SectionDetailView: View {
     /// is the one the menus say (`SidebarView.renameMenuReason`, #899 pm-5),
     /// so every greyed place says the same words (Russell, 2026-12-12).
     static func greyedReason(
-        folderReadinessReason: String?, renamingAFolder: Bool, renamingTheCourse: Bool = false, restoring: Bool = false
+        folderReadinessReason: String?, renamingAFolder: Bool, renamingTheCourse: Bool = false, restoring: Bool = false,
+        renamingTheUnitWord: Bool = false
     ) -> String? {
         if let folderReadinessReason {
             return folderReadinessReason
@@ -544,6 +546,10 @@ struct SectionDetailView: View {
         }
         if restoring {
             return CourseActivity.availableOnceTheCourseIsRestored
+        }
+        // A Rename Unit Word of the course (#899 u7-19c).
+        if renamingTheUnitWord {
+            return CourseActivity.availableOnceTheUnitWordIsRenamed
         }
         return nil
     }

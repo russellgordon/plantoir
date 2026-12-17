@@ -41,6 +41,13 @@ class Course: Identifiable {
         return CourseActivity.courseIsBeingRestored(folderPath: workingFolderPath, courseCode: code)
     }
 
+    /// Whether this course's Unit word is being renamed, in any window
+    /// (#899 u7-19c, Round 19 number 1): what a Rename folder greys is
+    /// greyed meanwhile.
+    var isRenamingItsUnitWord: Bool {
+        return CourseActivity.courseIsRenamingItsUnitWord(folderPath: workingFolderPath, courseCode: code)
+    }
+
     /// Whether an Undo or Redo is moving this course, or a section of it, in
     /// any window (#899 u7-12b): Save is greyed for the moment it lasts.
     var isBeingUndone: Bool {

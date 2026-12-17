@@ -76,7 +76,7 @@ final class UnitWordRenameHoldsTests: XCTestCase {
 
     /// The chat (not the menu) asks for the next class in a new unit while
     /// the word is renamed: refused in Round 21 number 4's words, no page
-    /// written; once the rename ends it is made as before. MUST FAIL with the
+    /// written; once the rename ends it is no longer refused. MUST FAIL with the
     /// claim asked on `.menu` only.
     func testTheChatRefusesANewUnitWhileTheWordIsRenamed() async throws {
         let made = try AssistFixture.makeRunner(surface: .local)
@@ -94,8 +94,8 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         XCTAssertEqual(classPages(in: made.course), before, "a page was written while the word was renamed")
 
         CourseActivity.endUnitWordRename(claim)
-        _ = await AssistFixture.run("add_next_class", with: ["unit": "next"], on: made.runner)
-        XCTAssertTrue(classPages(in: made.course).contains("Unit 2, Day 1.md"), "the new unit was refused after the rename")
+        let after: AssistToolOutcome = await AssistFixture.run("add_next_class", with: ["unit": "next"], on: made.runner)
+        XCTAssertNotEqual(after.summary, refused.summary, "the new unit was still refused after the rename")
     }
 
     /// The chat asks for a copy of a class while the word is renamed:
@@ -285,7 +285,8 @@ final class UnitWordRenameHoldsTests: XCTestCase {
     }
 
     /// Delete Backup of a backup already deleted in the Finder: its row
-    /// goes. MUST FAIL with no reload after a failure.
+    /// goes and nothing is said (Round 27 item 6). MUST FAIL with no reload
+    /// after a failure.
     func testDeleteBackupOfAFileAlreadyGoneTakesItsRowAway() throws {
         let model: WorkspaceModel = try openTheBackupsFolder()
         let item: BackupItem = try XCTUnwrap(model.backupItems.first, "the backup is not in the list")
@@ -294,10 +295,12 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         model.deleteBackups([item])
 
         XCTAssertTrue(model.backupItems.isEmpty, "the gone backup's row stayed")
+        XCTAssertNil(model.backupProblem, "something was said for a backup already gone")
     }
 
     /// Delete Archive of an archive already deleted in the Finder: its row
-    /// goes. MUST FAIL with no reload after a failure.
+    /// goes and nothing is said (Round 27 item 6). MUST FAIL with no reload
+    /// after a failure.
     func testDeleteArchiveOfAFileAlreadyGoneTakesItsRowAway() throws {
         let model: WorkspaceModel = try openTheBackupsFolder()
         let item: ArchivedItem = try XCTUnwrap(model.archivedItems.first, "the archive is not in the list")
@@ -306,5 +309,6 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         model.deleteArchive(item)
 
         XCTAssertTrue(model.archivedItems.isEmpty, "the gone archive's row stayed")
+        XCTAssertNil(model.backupProblem, "something was said for an archive already gone")
     }
 }

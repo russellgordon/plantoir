@@ -579,6 +579,10 @@ extension SectionDetailView {
         if CourseActivity.courseIsBeingRestored(folderPath: workspaceURL.path, courseCode: course.code) {
             return true
         }
+        // Nor while its Unit word is being renamed (#899 u7-19c).
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspaceURL.path, courseCode: course.code) {
+            return true
+        }
         let anyWindowHasUnsavedSettings: Bool = course.configuration.hasUnsavedChanges
             || WorkspaceModel.anyCopyHasUnsavedChanges(configFileURL: course.configFileURL)
         let uses: (

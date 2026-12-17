@@ -5001,16 +5001,30 @@ final class AssistToolRunner {
         )
     }
 
-    /// Add Class…, in a new unit and as a copy, waits for an
-    /// unfinished unit-word rename (#897). Only on `.menu`, and only for the
-    /// new unit: the window's "Start a new unit" phrasing and every other
-    /// call behave exactly as before.
+    /// A class in a new unit, or a copy of a class, waits for the course's
+    /// Unit word rename (#899 u7-19c, Round 21 number 4): on EVERY surface
+    /// while a rename of the word is under way, in any window, since the new
+    /// page would keep the old word among pages that took the new one. A
+    /// stopped rename's record is asked on `.menu` only, as #897 ruled.
     private func menuNewUnitWaitsForARename(_ arguments: [String: Any]) -> AssistToolOutcome? {
-        if surface != .menu || text("unit", in: arguments).lowercased() != "next" {
+        let inANewUnit: Bool = text("unit", in: arguments).lowercased() == "next"
+        let asACopy: Bool = !text("duplicate", in: arguments).isEmpty
+        if !inANewUnit && !asACopy {
             return nil
         }
-        guard case .success(let located) = locate(arguments),
-              let waiting = UnitWordRenamer.addClassWaits(in: located.course) else {
+        guard case .success(let located) = locate(arguments) else {
+            return nil
+        }
+        let course: Course = located.course
+        if CourseActivity.courseIsRenamingItsUnitWord(folderPath: course.workingFolderPath, courseCode: course.code) {
+            return AssistToolOutcome.refused(RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
+                noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: false
+            )))
+        }
+        if surface != .menu || !inANewUnit {
+            return nil
+        }
+        guard let waiting = UnitWordRenamer.addClassWaits(in: course) else {
             return nil
         }
         return AssistToolOutcome.refused(waiting)

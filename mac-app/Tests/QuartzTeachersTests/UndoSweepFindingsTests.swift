@@ -435,6 +435,7 @@ final class UndoSweepFindingsTests: XCTestCase {
             "renameCourseUnderWay": CourseActivity.courseIsBeingRenamed(course: "{course}"),
             "renameCourseUnderWayMenuReason": CourseActivity.availableOnceTheCourseIsRenamed,
             "restoreCourseUnderWayMenuReason": CourseActivity.availableOnceTheCourseIsRestored,
+            "unitWordRenameUnderWayMenuReason": CourseActivity.availableOnceTheUnitWordIsRenamed,
             "renameCourseUnderWaySidebarRow": CourseRowLabel.workUnderWay(isBeingCopied: false, isRenamingAFolder: true, isRenamingTheCourse: true) ?? "",
             "undoRenameCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoRenameCourse, openVaultCount: 1),
             "undoNewCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .undoNewCourse, openVaultCount: 1),
