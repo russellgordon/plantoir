@@ -156,6 +156,18 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         XCTAssertEqual(seen.moves, [.backward])
     }
 
+    /// A sheet or alert is open in a folder window: "undo that" is greyed,
+    /// as Edit > Undo is (the ruling of 2026-11-19, number 1; sweep 33,
+    /// LOW 2). MUST FAIL with the sheet left unread on this path.
+    func testASheetOpenGreysTheWindowsUndo() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        seen.focus = EditUndoFocus(sheetOrAlertIsOpen: true, textFieldHasFocus: false, typingUndoTitle: nil, typingRedoTitle: nil)
+        let menu = try await aMenu(named: "sheet-open", seen: seen)
+        let answer: EditUndoForTheWindow = await menu.model.chooseFromTheAssistantWindow(.backward, folderPath: menu.folderPath, courseCode: "TST1O")
+        XCTAssertEqual(answer, EditUndoForTheWindow.greyed)
+        XCTAssertEqual(seen.moves, [])
+    }
+
     /// The window's folder's list, not the front window's: another folder in
     /// front still undoes the window's folder's step. MUST FAIL with the
     /// front window's folder read.
