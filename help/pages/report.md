@@ -25,7 +25,7 @@ A problem report is one file that says what Plantoir did on the last few things 
 1. Choose {{menu:helpReportAProblem}}. An alert titled {{control:problemReportAlertTitle}} opens.
 2. Read what the report includes and what it leaves out.
    - It includes the messages Plantoir showed, course codes and section numbers, the names of pages, and what kind of {{machine}} this is.
-   - It leaves out what you have written on your pages, your sign-in details for Netlify or Cloudflare, and your name.
+   - It leaves out your name, what you have written on your pages, and your sign-in details for Netlify or Cloudflare.
 
 {{picture:report-1}}
 alt: The Send a report about a problem alert, which lists what the report includes and leaves out, with a Save Report button.
