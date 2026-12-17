@@ -2584,6 +2584,14 @@
         "why" : "#799, Russell's ruling 2026-11-13. Until #799's review deploy.ps1 ran its folder branch for these flags as well, and with its freshness question skipped for them it mirrored a preview's pages and said \"Deployed.\" (measured on Windows); the first fix then cleared the PC's Netlify token instead, which a folder course never uses, so a scheduled deploy of ANOTHER course to Netlify stopped for its token next morning. A folder has nothing to sign out of, so the one answer that neither copies nor clears something unasked for is to refuse and say how to sign out of a service. A purely web course keeps signing out exactly as before. deploy.sh (the mac) is asked to refuse the same combination with the same words. windows-app/test_launcher_rules.ps1 runs the routes against deploy.ps1 and reads the sentence from here."
       },
       {
+        "flag" : "--one-page <folder>",
+        "meaning" : "Plantoir's own use (#1071 D4c), with --target netlify or --target cloudflare and never --to-folder (refused, exit 1, nothing uploaded): upload <folder>, which must hold index.html, to the website the section's record names (.netlify_sites/section<N>.json, .cloudflare_sites/section<N>.json) through the same upload a deploy uses, and print its PLANTOIR_DEPLOY_REPLACED: line (undo.deployStep, D1). Nothing is built, no build is looked for, no site is made (a section with no record is refused, exit 1, nothing uploaded), the pages are not recorded as published and the built site on disk is not touched. Netlify's upload is a draft: the website changes only when Plantoir makes that version live by Netlify's restore. Cloudflare Pages' upload is live when it finishes. The folder must be one the container sees at its own path (the builds folder).",
+        "usedFor" : [
+          "an Undo of a section's first deploy, which stands one page in for the class site (Round 9 Q1, Round 12 R2)"
+        ],
+        "why" : "An Undo of a first deploy keeps the website's address and shows one page in place of the class site; a second uploader would be a second set of rules for the hosts, so the one page goes through deploy.py. The token reaches it only as the launcher hands every token over (a file read inside the container), never in an argument list, a log or an error."
+      },
+      {
         "flag" : "--image <tag>",
         "macOnly" : true,
         "meaning" : "Publish using a particular already-built image instead of the one the recipe hashes to.",

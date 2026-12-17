@@ -1,0 +1,57 @@
+[
+  {
+    "row": 1,
+    "file": "scripts/deploy.py",
+    "find": "        made = create_delta_deploy(site_id, token, folder, draft=True, async_req=False)\n",
+    "replace": "        made = create_delta_deploy(site_id, token, folder, draft=False, async_req=False)\n",
+    "python": [
+      "scripts/test_deploy_one_page.py"
+    ],
+    "mustFail": "test_netlify_uploads_the_page_as_a_draft_and_names_its_version",
+    "what": "Netlify's page uploaded live, before the list's lock, rather than as a draft"
+  },
+  {
+    "row": 2,
+    "file": "scripts/deploy.py",
+    "find": "    if not site_id:\n        print(\"❌ \" + ONE_PAGE_NO_SITE.format(host=\"Netlify\"))\n",
+    "replace": "    if False:\n        print(\"❌ \" + ONE_PAGE_NO_SITE.format(host=\"Netlify\"))\n",
+    "python": [
+      "scripts/test_deploy_one_page.py"
+    ],
+    "mustFail": "test_netlify_with_no_website_record_uploads_nothing",
+    "what": "a section with no website record still uploads"
+  },
+  {
+    "row": 3,
+    "file": "scripts/deploy.py",
+    "find": "        upload_one_page(Path(args.one_page), course_dir, section_dir, str(args.section), args.target)\n        return\n",
+    "replace": "        upload_one_page(Path(args.one_page), course_dir, section_dir, str(args.section), args.target)\n",
+    "python": [
+      "scripts/test_deploy_one_page.py"
+    ],
+    "mustFail": "test_netlify_uploads_the_page_as_a_draft_and_names_its_version",
+    "what": "the one page goes on into the class site's build and deploy"
+  },
+  {
+    "row": 4,
+    "file": "scripts/deploy.py",
+    "find": "        print_what_the_deploy_replaced({\"destination\": \"cloudflare_pages\", \"project\": project_name,\n                                        \"before\": before, \"after\": after})\n",
+    "replace": "        print_what_the_deploy_replaced({\"destination\": \"cloudflare_pages\", \"project\": project_name,\n                                        \"before\": before, \"after\": before})\n",
+    "python": [
+      "scripts/test_deploy_one_page.py"
+    ],
+    "mustFail": "test_cloudflare_uploads_the_page_through_wrangler_and_names_its_version",
+    "what": "the page's version not named as after"
+  },
+  {
+    "row": 5,
+    "file": "deploy.sh",
+    "find": "    if [ -n \"$ONE_PAGE\" ]; then set -- --one-page \"$ONE_PAGE\"; else set --; fi;\n",
+    "replace": "    if [ -n \"$ONE_PAGE\" ]; then opts=\"$opts --one-page $ONE_PAGE\"; fi; set --;\n",
+    "python": [
+      "scripts/test_deploy_one_page.py"
+    ],
+    "mustFail": "test_the_flag_is_parsed_and_reaches_deploy_py_as_one_word",
+    "what": "the folder split on the space in Application Support"
+  }
+]
