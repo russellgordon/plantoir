@@ -38,6 +38,13 @@ public static class BackupDeleter
     public sealed record Outcome(
         IReadOnlyList<BackupItem> Deleted, IReadOnlyList<BackupItem> Kept, IReadOnlyList<Failure> Failed)
     {
+        /// <summary>
+        /// Backups already gone from disk (deleted in File Explorer, or in
+        /// another window): their rows leave the list and nothing is said
+        /// (Round 27 item 6). Neither deleted nor failed.
+        /// </summary>
+        public IReadOnlyList<BackupItem> AlreadyGone { get; init; } = Array.Empty<BackupItem>();
+
         /// <summary>The one backup asked for whose drive keeps no Recycle Bin: the caller asks the question about it. Nothing was done to it.</summary>
         public BackupItem? AskAboutDeletingForGood { get; init; }
 
@@ -74,6 +81,7 @@ public static class BackupDeleter
         var deleted = new List<BackupItem>();
         var failed = new List<Failure>();
         BackupItem? askAbout = null;
+        var alreadyGone = new List<BackupItem>();
         if (going.Count > 0)
         {
             UndoTrashEachOutcome? each = null;
@@ -137,6 +145,11 @@ public static class BackupDeleter
                 foreach (UndoNotSent notSent in each.NotSent)
                 {
                     BackupItem item = itemOfPath[notSent.Path];
+                    if (notSent.Case == UndoNotSentCase.NoLongerAtItsPlace)
+                    {
+                        alreadyGone.Add(item);
+                        continue;
+                    }
                     if (notSent.Case == UndoNotSentCase.NoRecycleBin && askedList.Count == 1)
                     {
                         // One backup on a drive with no Recycle Bin is asked
@@ -165,7 +178,7 @@ public static class BackupDeleter
         {
             SharedMediaSweeping.Start(coursesDirectory);
         }
-        return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = askAbout };
+        return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = askAbout, AlreadyGone = alreadyGone };
     }
 
     /// <summary>
@@ -223,10 +236,11 @@ public static class BackupDeleter
     /// Whether the window re-reads its Backups after a delete: when a backup
     /// went, and also when one failed, so a backup already gone from disk
     /// (deleted in File Explorer, or in another window) loses its row
-    /// (sweep int-29 MEDIUM). Only a delete that kept everything leaves the
-    /// list as it is.
+    /// (sweep int-29 MEDIUM), with nothing said (Round 27 item 6). Only a
+    /// delete that kept everything leaves the list as it is.
     /// </summary>
-    public static bool ReloadsTheWindow(Outcome outcome) => outcome.Deleted.Count > 0 || outcome.Failed.Count > 0;
+    public static bool ReloadsTheWindow(Outcome outcome) =>
+        outcome.Deleted.Count > 0 || outcome.AlreadyGone.Count > 0 || outcome.Failed.Count > 0;
 
     /// <summary>
     /// The trail line for <c>backups deleted</c>: course codes, how many (no

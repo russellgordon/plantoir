@@ -83,6 +83,20 @@ public sealed class UndoDeleteArchiveStepTests : IDisposable
 
     // ---- Functions: the tests ------------------------------------------------------
 
+    /// <summary>An archive already gone from disk: its row leaves the list and nothing is said (Round 27 item 6).</summary>
+    [Fact]
+    public void AnArchiveAlreadyGoneLeavesTheListWithNothingSaid()
+    {
+        UndoJournal journal = Journal();
+        ArchivedItem item = Item();
+        File.Delete(ArchivePath);
+        ArchiveDeleter.Outcome outcome = ArchiveDeleter.Delete(item, Folder, Door(journal), new UndoStandInRecycleBin(BinFolder));
+        Assert.True(outcome.WasAlreadyGone);
+        Assert.Null(outcome.Problem);
+        Assert.False(ArchiveDeleter.WritesATrailLine(outcome));
+        Assert.True(ArchiveDeleter.ReloadsTheWindow(outcome), "the row of an archive already gone stays");
+    }
+
     /// <summary>(1) The archive goes to the Recycle Bin, not deleted for good, as ONE step with one trash op, asking nothing.</summary>
     [Fact]
     public void DeleteArchiveIsOneStepAndGoesToTheRecycleBin()

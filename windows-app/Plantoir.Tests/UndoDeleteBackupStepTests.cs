@@ -76,6 +76,31 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
 
     // ---- Functions: the tests ------------------------------------------------------
 
+    /// <summary>A backup already gone from disk: its row leaves the list and nothing is said (Round 27 item 6); the others still go.</summary>
+    [Fact]
+    public void ABackupAlreadyGoneLeavesTheListWithNothingSaid()
+    {
+        UndoJournal journal = Journal();
+        var bin = new UndoStandInRecycleBin(BinFolder);
+        BackupItem gone = Item(First);
+        BackupItem there = Item(Second);
+        File.Delete(gone.FilePath);
+        BackupDeleter.Outcome outcome = BackupDeleter.Delete(new[] { gone, there }, new HashSet<string>(), Courses, Folder, Door(journal), bin);
+        Assert.Equal(gone.FilePath, Assert.Single(outcome.AlreadyGone).FilePath);
+        Assert.Empty(outcome.Failed);
+        Assert.Equal(there.FilePath, Assert.Single(outcome.Deleted).FilePath);
+        Assert.True(BackupDeleter.ReloadsTheWindow(outcome));
+
+        BackupItem third = Item(Third);
+        File.Delete(third.FilePath);
+        BackupDeleter.Outcome alone = BackupDeleter.Delete(new[] { third }, new HashSet<string>(), Courses, Folder, Door(journal), bin);
+        Assert.Single(alone.AlreadyGone);
+        Assert.Empty(alone.Failed);
+        Assert.Empty(alone.Deleted);
+        Assert.False(BackupDeleter.WritesATrailLine(alone));
+        Assert.True(BackupDeleter.ReloadsTheWindow(alone), "the row of a backup already gone stays");
+    }
+
     /// <summary>(1) One backup goes to the Recycle Bin, not deleted for good, as one step with one trash op, asking nothing.</summary>
     [Fact]
     public void OneBackupGoesToTheRecycleBinAsOneStep()

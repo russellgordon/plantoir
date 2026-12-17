@@ -33,6 +33,13 @@ public static class ArchiveDeleter
 
         /// <summary>True for the delete the question asked about: gone for good, with no Undo step.</summary>
         public bool DeletedForGood { get; init; }
+
+        /// <summary>
+        /// True when the archive was already gone from disk (deleted in File
+        /// Explorer, or in another window): its row leaves the list and
+        /// nothing is said (Round 27 item 6).
+        /// </summary>
+        public bool WasAlreadyGone { get; init; }
     }
 
     // ---- Functions -----------------------------------------------------------------
@@ -66,6 +73,7 @@ public static class ArchiveDeleter
             // The question only for a drive with no Recycle Bin (round 6 Q2,
             // Round 15 ruling 1): never for a permission error.
             if (notSent.Case == UndoNotSentCase.NoRecycleBin) return new Outcome(false, null) { AskAboutDeletingForGood = true };
+            if (notSent.Case == UndoNotSentCase.NoLongerAtItsPlace) return new Outcome(false, null) { WasAlreadyGone = true };
             return new Outcome(false, WhyNotSent(notSent));
         }
         // Left in the Recycle Bin without a step: gone from its place, a delete (the mac's .inTheTrashWithoutAStep).
@@ -97,9 +105,10 @@ public static class ArchiveDeleter
     /// <summary>
     /// Whether the window re-reads its list after Delete Archive: when the
     /// archive went, and also when it could not go, so an archive already
-    /// gone from disk loses its row (sweep int-29 MEDIUM).
+    /// gone from disk loses its row (sweep int-29 MEDIUM), with nothing said
+    /// (Round 27 item 6).
     /// </summary>
-    public static bool ReloadsTheWindow(Outcome outcome) => outcome.Deleted || outcome.Problem is not null;
+    public static bool ReloadsTheWindow(Outcome outcome) => outcome.Deleted || outcome.WasAlreadyGone || outcome.Problem is not null;
 
     /// <summary>
     /// The <c>archive deleted</c> line (<c>activityTrail.mustRecord</c>, with
