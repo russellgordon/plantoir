@@ -133,7 +133,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/ToolchainReadiness.cs"] = (6, "notAStep: the toolchain mirror's copy markers"),
         ["Plantoir.Core/Models/UnitWordRenamer.cs"] = (4, W8 + " (the unit-word rename's record, written before its one step and removed, put back or kept after it since Win-17, the mac's UnitWordRenameRecordClaim; U7 drops the record. Its pages and unit_word go through the door as one renameUnitWord step since Win-17)"),
         ["Plantoir.Core/Models/Workspace.cs"] = (1, "notAStep: names preview.ps1 as the marker of a working folder; runs nothing"),
-        ["Plantoir.Core/Scripting/ActivityTrail.cs"] = (2, "notAStep: the activity trail"),
+        ["Plantoir.Core/Scripting/ActivityTrail.cs"] = (3, "notAStep: the activity trail and its 30-day trim (#1083)"),
         ["Plantoir.Core/Scripting/EndedByItself.cs"] = (2, "notAStep: a crash record beside the trail, crash-<pid>.txt, outside every course (#1084)"),
         ["Plantoir.Core/Scripting/MultiDestinationDeployRunner.cs"] = (2, W8 + " (the build before a deploy is preview.ps1, whose preflight rewrites course_config.json; the deploy it runs by DeployCommand.ScriptName is not counted, rulings 17 and 18)"),
         ["Plantoir.Core/Scripting/NewCourseCreator.cs"] = (4, W8 + " (New Course: the course folder and setup.ps1)"),

@@ -23,7 +23,7 @@ public sealed class ReportOfferTests : IDisposable
         try { Directory.Delete(_logs, recursive: true); } catch (IOException) { }
     }
 
-    private static JsonNode Wording => ContractLoader.LoadJson("shared-rules.json")["problemReport"]!["wording"]!;
+    private static JsonNode Wording => ContractLoader.LoadJson("shared-rules.json")["problemReportDialog"]!["wording"]!;
 
     private static EndedByItself.EndedRun ARun => new(4711, new DateTime(2026, 12, 16, 21, 12, 3), new DateTime(2026, 12, 16, 21, 40, 0));
 
