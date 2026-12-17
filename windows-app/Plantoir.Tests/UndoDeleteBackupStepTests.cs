@@ -262,21 +262,22 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         Assert.Single(outcome.Deleted);
     }
 
-    /// <summary>(12) Shadow: a delete never fails for the list. The list busy, every backup still goes, with no record.</summary>
+    /// <summary>
+    /// (12) MUST FAIL row 2 (the trash door's send with no record restored):
+    /// in the app's one mode, a list that cannot take the step refuses the
+    /// delete, and every backup is left where it was (#949 W0).
+    /// </summary>
     [Fact]
-    public void InShadowADeleteNeverFailsForTheList()
+    public void AListThatCannotTakeTheStepLeavesEveryBackup()
     {
-        UndoJournal journal = Journal(isLive: false);
-        BackupDeleter.Outcome outcome;
-        using (new UndoLockHolder(new UndoJournal(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), isLive: false, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
-        {
-            outcome = Delete(journal, new UndoStandInRecycleBin(BinFolder), UndoMode.Shadow, First, Second);
-        }
-        Assert.Equal(2, outcome.Deleted.Count);
-        Assert.Empty(outcome.Failed);
-        Assert.True(IsInTheBin(First));
-        Assert.True(IsInTheBin(Second));
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "undo"), "not a folder");
+        UndoJournal journal = Journal(isLive: UndoSwitch.UndoJournalIsLive);
+        BackupDeleter.Outcome outcome = Delete(journal, new UndoStandInRecycleBin(BinFolder), UndoSwitch.CurrentMode, First, Second);
+        Assert.Empty(outcome.Deleted);
+        Assert.Equal(2, outcome.Failed.Count);
+        Assert.True(IsAtItsPlace(First));
+        Assert.True(IsAtItsPlace(Second));
     }
 
     /// <summary>(13) The trail lines (activityTrail.mustRecord, with round 13): "moved 1 backup of ICS3U to the Recycle Bin: …", "moved 3 backups of …".</summary>

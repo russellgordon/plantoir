@@ -104,23 +104,19 @@ public sealed class UndoForThisProcessTests : IDisposable
     }
 
     /// <summary>
-    /// Recovery at launch, as the app runs it (shadow): a gone process's step
-    /// is settled by content, recorded, and nothing is written into the
-    /// working folder (<c>rule.shadow</c>: "Recovery in this mode never writes
-    /// into a working folder"). Stopped after its begin: <c>failed</c>, nothing
-    /// took effect. Stopped half way: <c>interrupted</c>, partly took effect,
-    /// the list cleared, the pages left exactly as the stopped step left them.
+    /// MUST FAIL row 3 (recovery at launch not run): recovery at launch, as
+    /// the app runs it, settles a step a gone process left. Stopped after its
+    /// begin: <c>failed</c>, nothing took effect. Stopped half way: rolled
+    /// back, every page as it was before the step (#949 W0: one mode, live).
     /// </summary>
     [Theory]
     [InlineData("afterBegin", -1)]
     [InlineData("beforeSwap", 1)]
-    public void RecoveryAtLaunchInShadowRecordsAStepAGoneProcessLeftAndWritesNoPage(string point, int index)
+    public void RecoveryAtLaunchAsTheAppRunsItSettlesAStepAGoneProcessLeft(string point, int index)
     {
         AGoneProcessStopsAStepAt(point, index);
-        byte[] firstBefore = File.ReadAllBytes(Full(First));
-        byte[] secondBefore = File.ReadAllBytes(Full(Second));
         var trail = new List<UndoTrailLine>();
-        var app = new UndoForThisProcess(ListFolder, UndoMode.Shadow, trail.Add);
+        var app = new UndoForThisProcess(ListFolder, UndoSwitch.CurrentMode, trail.Add);
 
         UndoRecoveryRun? run = app.RecoverAtLaunch();
 
@@ -128,19 +124,9 @@ public sealed class UndoForThisProcessTests : IDisposable
         UndoRecoveryResult settled = Assert.Single(run!.Settled);
         UndoFoldedStep step = Assert.Single(app.Journal.Read().Folded.Steps.Values);
         Assert.False(step.IsInFlight);
-        if (point == "afterBegin")
-        {
-            Assert.Equal(UndoRecoveryOutcome.NothingTookEffect, settled.Outcome);
-            Assert.Equal(UndoStepState.Failed, step.State);
-        }
-        else
-        {
-            Assert.Equal(UndoRecoveryOutcome.LeftAlone, settled.Outcome);
-            Assert.Equal(UndoStepState.Interrupted, step.State);
-        }
-        Assert.Equal(firstBefore, File.ReadAllBytes(Full(First)));
-        Assert.Equal(secondBefore, File.ReadAllBytes(Full(Second)));
-        Assert.Empty(trail);
+        Assert.Equal(point == "afterBegin" ? UndoRecoveryOutcome.NothingTookEffect : UndoRecoveryOutcome.RolledBack, settled.Outcome);
+        Assert.Equal(Old(First), File.ReadAllBytes(Full(First)));
+        Assert.Equal(Old(Second), File.ReadAllBytes(Full(Second)));
     }
 
     /// <summary>
