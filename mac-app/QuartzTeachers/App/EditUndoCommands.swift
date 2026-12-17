@@ -85,6 +85,10 @@ nonisolated enum EditUndoForTheWindow: Equatable, Sendable {
     case greyed
     /// Nothing moved, and the menu says these words (Round 21).
     case refused(EditUndoMessage)
+    /// Cancel was chosen at the Obsidian question: nothing moved, the menu
+    /// says nothing, and the window says so (Round 37 number 3); the item's
+    /// title as the menu drew it.
+    case cancelled(title: String)
     /// Nothing moved, and the menu says nothing (not available, nothing to
     /// undo, another step newest).
     case movedNothing
@@ -681,7 +685,7 @@ final class EditUndoCommandsModel {
             let closeAndMove: Bool = await askToCloseObsidian(request, direction)
             if !closeAndMove {
                 await menuState.refresh()
-                return EditUndoForTheWindow.movedNothing
+                return EditUndoForTheWindow.cancelled(title: title)
             }
             // Judged once more after yes, before Obsidian is quit: the
             // question may have stayed open while another change landed

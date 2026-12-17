@@ -76,21 +76,21 @@ public static partial class ClassChangeWording
     }
 
     /// <summary>
-    /// Said after a change that shuffled other classes: the undo list cannot
-    /// take this back, and the backup is what can.
+    /// Said after a change that shuffled other classes: where the copy made
+    /// before it is.
     ///
-    /// <para>A partial undo — the new page deleted, every later class left
-    /// renamed and re-dated — is worse than no undo at all, so the way back is
-    /// named instead. With no path this is the contract's
-    /// <c>otherClassesMoved</c>; naming the FILE is a Windows extra, because a
-    /// teacher looking at a list of five is better off with the name.</para>
+    /// <para>Round 37 number 5: "“Undo that” will not take this back." is
+    /// dropped, so this is the contract's <c>otherClassesMoved</c> less its
+    /// first sentence (held in the ledger until the mac's half). Naming the
+    /// FILE is a Windows extra, because a teacher looking at a list of five is
+    /// better off with the name.</para>
     /// </summary>
     public static string OtherClassesMoved(string? backupPath)
     {
         string where = string.IsNullOrEmpty(backupPath)
             ? "The copy made before any of it is in Plantoir's Backups list."
             : $"The copy made before any of it is {NamedBackup(backupPath)}, in Plantoir's Backups list.";
-        return "Because other classes moved, “Undo that” will not take this back. " + where;
+        return where;
     }
 
     // ---- Refusals ----------------------------------------------------------

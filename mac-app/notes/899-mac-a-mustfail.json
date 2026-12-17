@@ -121,5 +121,27 @@
     ],
     "mustFail": "UndoWebsiteOpFormatTests (the words against the contract)",
     "breaks": "Undo Deploy's host alert names the old menu item"
+  },
+  {
+    "row": 12,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "                return EditUndoForTheWindow.cancelled(title: title)\n",
+    "replace": "                return EditUndoForTheWindow.movedNothing\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testCancelAtTheObsidianQuestionIsSaidInTheWindowOnly",
+    "breaks": "Cancel at the Obsidian question after \"undo that\" says there is nothing to undo"
+  },
+  {
+    "row": 13,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift",
+    "find": "        \"The copy made before any of it is in Plantoir's Backups list.\"",
+    "replace": "        \"Because other classes moved, “Undo that” will not take this back. The copy made before any of it is in Plantoir's Backups list.\"",
+    "classes": [
+      "AssistContractTests"
+    ],
+    "mustFail": "AssistContractTests (the generated wording against assist-wording.json)",
+    "breaks": "the dropped sentence after other classes move comes back"
   }
 ]

@@ -259,6 +259,40 @@ final class EditUndoCommandsTests: XCTestCase {
         XCTAssertEqual(seen.coursesShown, [])
     }
 
+    /// Cancel at the Obsidian question, asked from the assistant's window's
+    /// "undo that": nothing moves, the menu says nothing, and the window is
+    /// told Cancel was chosen, in Round 37 number 3's words. MUST FAIL with
+    /// Cancel answered as a move that moved nothing.
+    func testCancelAtTheObsidianQuestionIsSaidInTheWindowOnly() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        let model: EditUndoCommandsModel = try await anObsidianModel(named: "obsidian-cancel-window", seen: seen, yes: false)
+        let journal: UndoJournal = try XCTUnwrap(model.menuState.judgedJournal)
+        let answer: EditUndoForTheWindow = await model.moveTheJudgedStep(
+            .backward, judged: model.menuState.judged.undo, journal: journal,
+            judgedFolderPath: model.menuState.judgedFolderPath, title: "Undo Rename Course", chosenIn: nil
+        )
+        XCTAssertEqual(answer, EditUndoForTheWindow.cancelled(title: "Undo Rename Course"))
+        XCTAssertEqual(seen.moves, [])
+        XCTAssertEqual(seen.saidTitled, [])
+        XCTAssertEqual(seen.said, [])
+        let undoReply: AssistToolOutcome = AssistToolRunner.outcome(ofTheWindows: answer, direction: .backward)
+        XCTAssertEqual(undoReply.summary, "Plantoir did not undo Rename Course, because you chose Cancel.")
+        let redoReply: AssistToolOutcome = AssistToolRunner.outcome(
+            ofTheWindows: EditUndoForTheWindow.cancelled(title: "Redo Rename Course"), direction: .forward
+        )
+        XCTAssertEqual(redoReply.summary, "Plantoir did not redo Rename Course, because you chose Cancel.")
+    }
+
+    /// Edit > Undo itself stays silent after Cancel (Round 37 number 3).
+    /// MUST FAIL with the menu saying the window's sentence.
+    func testCancelAtTheObsidianQuestionFromTheMenuSaysNothing() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        let model: EditUndoCommandsModel = try await anObsidianModel(named: "obsidian-cancel-menu", seen: seen, yes: false)
+        await model.choose(.backward)
+        XCTAssertEqual(seen.saidTitled, [])
+        XCTAssertEqual(seen.said, [])
+    }
+
     /// The button that closes Obsidian: Obsidian is quit, the step moves,
     /// and the vaults open again, in that order (#899 u7-14c, HIGH 2).
     /// MUST FAIL with the move run outside the closing.

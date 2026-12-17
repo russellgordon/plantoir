@@ -4296,10 +4296,9 @@ public sealed partial class AssistWorkspace
                 AssistWording.LookTheSectionOverBeforePublishing;
             said += leftUndone;
 
-            // Said because it is TRUE: today's in-memory undo keeps no entry
-            // for this, so "undo that" afterwards reaches back past it. The
-            // mac says the same sentence, on the same condition
-            // (`makeRoomForClasses` → `movesAnythingElse`).
+            // Where the copy made before it is, on the mac's condition
+            // (`makeRoomForClasses` → `movesAnythingElse`); Round 37 number 5
+            // dropped the sentence that "undo that" would not take it back.
             if (plan.Renames.Count > 0 || plan.Moves.Count > 0)
                 said += "\n\n" + ClassChangeWording.OtherClassesMoved(backup);
 

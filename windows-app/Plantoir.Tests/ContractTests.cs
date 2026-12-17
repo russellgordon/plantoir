@@ -82,6 +82,9 @@ public class ContractTests
         // The assistant window's replies to "undo that" and "redo that" (#1090).
         Assert.Equal(wording["editUndoDone"]!.ToString(), AssistWording.EditUndoDone("{title}"));
         Assert.Equal(wording["editRedoDone"]!.ToString(), AssistWording.EditRedoDone("{title}"));
+        // After Cancel at the Obsidian question (Round 37 number 3): {step} is the title less its verb.
+        Assert.Equal(wording["editUndoCancelled"]!.ToString(), AssistWording.EditUndoCancelled("Undo {step}"));
+        Assert.Equal(wording["editRedoCancelled"]!.ToString(), AssistWording.EditRedoCancelled("Redo {step}"));
 
         // Both said straight to a teacher now that "back up this course" and
         // "what does publishing mean?" are fixed phrasings, matched in code.
@@ -580,8 +583,6 @@ public class ContractTests
     /// </summary>
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {
-        ["EditUndoCancelled"] = "Round 37 number 3 (#949 E5's review): the assistant window's reply after Cancel at the Obsidian question; said here first, the mac adds it (#1090)",
-        ["EditRedoCancelled"] = "Round 37 number 3 (#949 E5's review): the assistant window's reply after Cancel at the Obsidian question; said here first, the mac adds it (#1090)",
         ["DeployedToMultipleDestinations"] =
             "this app's own sentence for a deploy to more than one destination; the mac says " +
             "wording.deployed; the multi-destination sentences are the same on both apps but not generated into the contract",

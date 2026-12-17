@@ -3064,7 +3064,8 @@ final class AssistToolRunner {
     /// What the window shows for Edit ▸ Undo or Redo chosen from it: the
     /// approved reply naming the item's own title when the step moved
     /// (Round 34 number 1, Round 37 number 2), the menu's own words when it
-    /// refused (Round 21), and for a greyed item or a move that moved
+    /// refused (Round 21), that Cancel was chosen at the Obsidian question
+    /// (Round 37 number 3), and for a greyed item or a move that moved
     /// nothing, that there is nothing to undo or redo in this working folder.
     static func outcome(ofTheWindows answer: EditUndoForTheWindow, direction: UndoDirection) -> AssistToolOutcome {
         switch answer {
@@ -3076,6 +3077,13 @@ final class AssistToolRunner {
             return AssistToolOutcome.wrote(reply, detail: reply)
         case .refused(let words):
             return AssistToolOutcome.refused(words.sentence)
+        case .cancelled(let title):
+            // Cancel at the Obsidian question (Round 37 number 3): the
+            // step's own name, the title less its Undo or Redo.
+            if direction == UndoDirection.backward {
+                return AssistToolOutcome.refused(AssistWording.editUndoCancelled(AssistWording.theStep(inTitle: title, verb: "Undo ")))
+            }
+            return AssistToolOutcome.refused(AssistWording.editRedoCancelled(AssistWording.theStep(inTitle: title, verb: "Redo ")))
         case .greyed, .movedNothing:
             if direction == UndoDirection.backward {
                 return AssistToolOutcome.refused(AssistWording.nothingToUndoInThisWorkingFolder)

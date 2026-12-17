@@ -536,8 +536,8 @@ public static partial class AssistWording
 
     // #949 E5: the assistant window's replies to "undo that" and "redo that",
     // which are Edit > Undo and Redo on its working folder (Round 34 number 1,
-    // Round 37 number 2). assist-wording.json carries the four (#1090); the
-    // two Cancel replies below are still Windows' own (ContractTests.WindowsOnlyWording).
+    // Round 37 numbers 2 and 3). assist-wording.json carries the four and
+    // the two Cancel replies below (#1090).
 
     /// <summary>After "undo that" moved a step; <paramref name="title"/> is the menu's own item title ("Undo Add Section").</summary>
     public static string EditUndoDone(string title) =>

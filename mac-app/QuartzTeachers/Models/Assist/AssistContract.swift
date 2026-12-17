@@ -67,6 +67,10 @@ enum AssistContract {
     /// to "undo that" and "redo that" (#1090).
     static let titlePlaceholder: String = "{title}"
 
+    /// Stands in for the step's own name, the item's title without its Undo
+    /// or Redo, in the window's replies after Cancel (Round 37 number 3).
+    static let stepPlaceholder: String = "{step}"
+
     /// The page a teacher named, in the duplicate sentences.
     static let pagePlaceholder: String = "{page}"
 
@@ -430,6 +434,8 @@ enum AssistContract {
             "editRedoDone": AssistWording.editRedoDone(titlePlaceholder),
             "nothingToUndoInThisWorkingFolder": AssistWording.nothingToUndoInThisWorkingFolder,
             "nothingToRedoInThisWorkingFolder": AssistWording.nothingToRedoInThisWorkingFolder,
+            "editUndoCancelled": AssistWording.editUndoCancelled(stepPlaceholder),
+            "editRedoCancelled": AssistWording.editRedoCancelled(stepPlaceholder),
             "startOfYearNeedsItsPlan": AssistWording.startOfYearNeedsItsPlan(course: course, section: section),
             "startOfYearPlanHasChanged": AssistWording.startOfYearPlanHasChanged(
                 course: course, section: section
@@ -1015,6 +1021,8 @@ enum AssistContract {
                 "leftAlone": "how many pages an undo could not put back, here 2",
                 "title": "the Edit menu item's own title for the step, as the menu drew it: "
                        + "Undo Add Section, Redo Add Section",
+                "step": "the step's own name, the Edit menu item's title without its Undo or Redo: "
+                      + "Rename Course",
                 "moment": "when a deploy already scheduled for the section was set for, "
                         + "written the way the scheduled card writes its own moment "
                         + "(day, date and time in this Mac's own style), e.g. "
