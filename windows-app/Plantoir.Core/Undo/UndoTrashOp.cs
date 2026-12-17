@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -31,6 +32,13 @@ internal interface IUndoRecycleBin
     /// delete for good and it was refused.
     /// </summary>
     string Recycle(string fullPath);
+
+    /// <summary>
+    /// The drive (volume) that holds <paramref name="fullPath"/>, so one step
+    /// can count what it sends to each drive's Recycle Bin; null when it
+    /// cannot be told, and then every such file counts against one total.
+    /// </summary>
+    string? VolumeFor(string fullPath) => null;
 }
 
 /// <summary>
@@ -54,6 +62,9 @@ internal interface IUndoRecycleBinSettings
     /// <summary>The <c>{GUID}</c> of the volume that holds the file at <paramref name="fullPath"/> (junctions on the way followed); null when it cannot be read.</summary>
     string? VolumeOf(string fullPath);
 
+    /// <summary>The size in bytes of the volume that holds the file at <paramref name="fullPath"/>; null when it cannot be read.</summary>
+    long? CapacityOf(string fullPath);
+
     /// <summary>The value <paramref name="name"/> under <c>HKEY_CURRENT_USER\<paramref name="key"/></c>; null when absent.</summary>
     object? UserValue(string key, string name);
 
@@ -74,8 +85,14 @@ internal static class UndoRecycleBinLimit
     /// Measured in VM A, 2026-12-16 (W9c rider; notes of #899 W9c): the policy
     /// "Do not move deleted files to the Recycle Bin" (<c>NoRecycleFiles</c>)
     /// turns the bin off when it is not 0, the machine's value going first when
-    /// present; "Maximum allowed Recycle Bin size" (<c>RecycleBinSize</c>) did
-    /// not move the shell's limit at all, so it is not read.
+    /// present. "Maximum allowed Recycle Bin size" (<c>RecycleBinSize</c>) did
+    /// not move the shell's limit in one session, but was never measured after
+    /// a sign-out or a restart, and a file must never be deleted for good
+    /// without the question (director's rider, 2026-12-16): when it is present,
+    /// under the user or the machine, the limit is the SMALLER of
+    /// <c>MaxCapacity</c> and that share of the drive's size, and a value that
+    /// is not a whole number from 0 to 100, or a drive whose size cannot be
+    /// read, counts as no Recycle Bin.
     /// </summary>
     internal static long? For(string fullPath, IUndoRecycleBinSettings settings)
     {
@@ -86,7 +103,17 @@ internal static class UndoRecycleBinLimit
         string key = Volumes + @"\" + volume;
         if (settings.UserValue(key, "NukeOnDelete") is int nuke && nuke == 1) return null;
         if (settings.UserValue(key, "MaxCapacity") is not int megabytes) return null;
-        return (long)(uint)megabytes * 1048576;
+        long limit = (long)(uint)megabytes * 1048576;
+        object?[] sizePolicies = [settings.UserValue(Policies, "RecycleBinSize"), settings.MachineValue(Policies, "RecycleBinSize")];
+        foreach (object? sizePolicy in sizePolicies)
+        {
+            if (sizePolicy is null) continue;
+            if (sizePolicy is not int percent || percent < 0 || percent > 100) return null;
+            if (settings.CapacityOf(fullPath) is not { } capacity) return null;
+            long share = (long)((decimal)capacity * percent / 100);
+            if (share < limit) limit = share;
+        }
+        return limit;
     }
 }
 
@@ -201,6 +228,8 @@ internal sealed partial class UndoDoor
                 if (Live && UndoRecovery.DeadStepThatKeepsAFileTrue(writer, _journal, draft.Course) is not null)
                     throw new AnotherChangeIsUnderWayException();
                 long next = writer.Folded.NextSeq;
+                // One clock read: the hold's writtenAt is the step's madeAt (opKinds.storeHeld).
+                DateTimeOffset madeAt = _journal.Now;
                 // The step's pictures are held ONCE, before the first call
                 // (#899 W9b; the mac's U5d): a hold that cannot be written
                 // refuses the step with nothing sent (in shadow, the files go
@@ -209,85 +238,130 @@ internal sealed partial class UndoDoor
                 var heldOps = new JsonArray();
                 if (draft.PicturesToHold.Count > 0)
                 {
-                    try { heldStepId = HoldThePictures(root, next, draft.PicturesToHold, heldOps); }
+                    try { heldStepId = HoldThePictures(root, next, draft.PicturesToHold, heldOps, madeAt); }
                     catch (UndoJournalException) when (Live) { holdFailed = true; return null; }
                 }
-                // Each file, one call each; a file left out never stops the rest.
-                var trashOps = new JsonArray();
-                var sentHere = new List<(string Path, string Place, string Resulting)>();
-                foreach (string path in candidates)
-                {
-                    string place = FullPath(root, path);
-                    // Read again inside the lock: the identity the op records
-                    // is the file's just before the call.
-                    UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
-                    if (RefusalBeforeTheCall(reading, path) is { } changed) { notSentInside.Add(UndoNotSent.For(path, changed)); continue; }
-                    UndoTrashIdentity identity = reading.Identity!;
-                    // The size check (Round 15 ruling 1): never a delete for good.
-                    if (bin.LimitFor(place) is not { } limit || identity.Size > limit)
-                    {
-                        notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
-                        continue;
-                    }
-                    string resulting;
-                    try { resulting = bin.Recycle(place); }
-                    catch (UndoNoRecycleBinException) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin)); continue; }
-                    catch (Exception error) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.CallFailed, error)); continue; }
-
-                    var opJson = new JsonObject
-                    {
-                        ["kind"] = UndoOp.Trash, ["path"] = path, ["resultingPath"] = resulting,
-                        ["identity"] = new JsonObject { ["size"] = identity.Size, ["fileNumber"] = identity.FileNumber, ["modified"] = identity.Modified },
-                    };
-                    UndoOp op = UndoLineOps.Read(opJson);
-                    // A file no reader could undo is never in the step: it
-                    // goes back where it was.
-                    if (!op.Readable || !IsOutside(root, resulting) || UndoCheck.TrashPairState(place, resulting, identity) != UndoOpState.After)
-                    {
-                        if (UndoSwap.Rename(resulting, place, replace: false, _seams) == 0)
-                            notSentInside.Add(UndoNotSent.For(path, new UndoRefusal(UndoRefusalKind.NotReadable)));
-                        else leftInTheBinAt ??= resulting;
-                        continue;
-                    }
-                    trashOps.Add(opJson);
-                    sentHere.Add((path, place, resulting));
-                }
-                if (trashOps.Count == 0) { ReleaseIfHeld(); return null; }
-                // The trash ops, then the one storeHeld op (opKinds.storeHeld).
-                var stepOps = new JsonArray();
-                foreach (JsonNode? trashOp in trashOps) stepOps.Add(trashOp!.DeepClone());
-                foreach (JsonNode? heldOp in heldOps) stepOps.Add(heldOp!.DeepClone());
-                // The hold is released only when the begin line was never
-                // written: one appended but not made durable is on the list,
-                // and its step keeps its hold (the mac's late-3 review LOW).
-                bool beginWritten = false;
+                // Anything that escapes from here on releases the hold while
+                // the lock is still held: once it is given up, another window
+                // could take this number and write its own hold under it
+                // (Win-8 review LOW 1).
                 try
                 {
-                    writer.Append(BeginLine(next, header, folder, stepOps));
-                    beginWritten = true;
-                    writer.Sync();
-                }
-                catch (Exception error) when (IsAFailureOfTheList(error))
-                {
-                    if (beginWritten) heldStepId = null;
-                    else ReleaseIfHeld();
-                    bool allBack = true;
-                    foreach ((string Path, string Place, string Resulting) each in sentHere)
+                    // Each file, one call each; a file left out never stops the rest.
+                    var trashOps = new JsonArray();
+                    var sentHere = new List<(string Path, string Place, string Resulting)>();
+                    var identities = new List<UndoTrashIdentity>();
+                    // What this step has sent to each drive's Recycle Bin: no
+                    // file of the step may push another of it out (the shell
+                    // deletes older items for good to make room, Win-7's step 0).
+                    var sentToTheDrive = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+                    foreach (string path in candidates)
                     {
-                        if (UndoSwap.Rename(each.Resulting, each.Place, replace: false, _seams) != 0)
+                        string place = FullPath(root, path);
+                        // Read again inside the lock: the identity the op records
+                        // is the file's just before the call.
+                        UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
+                        if (RefusalBeforeTheCall(reading, path) is { } changed) { notSentInside.Add(UndoNotSent.For(path, changed)); continue; }
+                        UndoTrashIdentity identity = reading.Identity!;
+                        // The size check (Round 15 ruling 1): never a delete for
+                        // good, and never past what the drive's Recycle Bin
+                        // takes with this step's earlier files in it.
+                        string drive = bin.VolumeFor(place) ?? "";
+                        sentToTheDrive.TryGetValue(drive, out long alreadySent);
+                        if (bin.LimitFor(place) is not { } limit || identity.Size > limit - alreadySent)
                         {
-                            allBack = false;
-                            leftInTheBinAt ??= each.Resulting;
+                            notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
+                            continue;
                         }
+                        string resulting;
+                        try { resulting = bin.Recycle(place); }
+                        catch (UndoNoRecycleBinException) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin)); continue; }
+                        catch (Exception error) { notSentInside.Add(new UndoNotSent(path, UndoNotSentCase.CallFailed, error)); continue; }
+
+                        var opJson = new JsonObject
+                        {
+                            ["kind"] = UndoOp.Trash, ["path"] = path, ["resultingPath"] = resulting,
+                            ["identity"] = new JsonObject { ["size"] = identity.Size, ["fileNumber"] = identity.FileNumber, ["modified"] = identity.Modified },
+                        };
+                        UndoOp op = UndoLineOps.Read(opJson);
+                        // A file no reader could undo is never in the step: it
+                        // goes back where it was.
+                        if (!op.Readable || !IsOutside(root, resulting) || UndoCheck.TrashPairState(place, resulting, identity) != UndoOpState.After)
+                        {
+                            if (UndoSwap.Rename(resulting, place, replace: false, _seams) == 0)
+                                notSentInside.Add(UndoNotSent.For(path, new UndoRefusal(UndoRefusalKind.NotReadable)));
+                            else leftInTheBinAt ??= resulting;
+                            continue;
+                        }
+                        trashOps.Add(opJson);
+                        sentHere.Add((path, place, resulting));
+                        identities.Add(identity);
+                        sentToTheDrive[drive] = alreadySent + identity.Size;
                     }
-                    // Every file back: the step could not be recorded (in
-                    // shadow, each goes again with no record, below).
-                    if (allBack) ExceptionDispatchInfo.Capture(error).Throw();
-                    return null;
+                    // Once more before the step is recorded: every file sent is
+                    // still in the Recycle Bin. One that is not is left out of
+                    // the step: put back where it was when it can be, else told
+                    // as no longer at its place (Win-9 review, For Russell).
+                    var trashOpsStillThere = new JsonArray();
+                    var sentStillThere = new List<(string Path, string Place, string Resulting)>();
+                    for (int index = 0; index < sentHere.Count; index++)
+                    {
+                        (string Path, string Place, string Resulting) each = sentHere[index];
+                        if (UndoCheck.TrashPairState(each.Place, each.Resulting, identities[index]) == UndoOpState.After)
+                        {
+                            trashOpsStillThere.Add(trashOps[index]!.DeepClone());
+                            sentStillThere.Add(each);
+                            continue;
+                        }
+                        if (File.Exists(each.Resulting) && UndoSwap.Rename(each.Resulting, each.Place, replace: false, _seams) == 0)
+                            notSentInside.Add(UndoNotSent.For(each.Path, new UndoRefusal(UndoRefusalKind.NotReadable)));
+                        else
+                            notSentInside.Add(UndoNotSent.For(each.Path, new UndoRefusal(UndoRefusalKind.ChangedSince, each.Path)));
+                    }
+                    trashOps = trashOpsStillThere;
+                    sentHere = sentStillThere;
+                    if (trashOps.Count == 0) { ReleaseIfHeld(); return null; }
+                    // The trash ops, then the one storeHeld op (opKinds.storeHeld).
+                    var stepOps = new JsonArray();
+                    foreach (JsonNode? trashOp in trashOps) stepOps.Add(trashOp!.DeepClone());
+                    foreach (JsonNode? heldOp in heldOps) stepOps.Add(heldOp!.DeepClone());
+                    // The hold is released only when the begin line was never
+                    // written: one appended but not made durable is on the list,
+                    // and its step keeps its hold (the mac's late-3 review LOW).
+                    bool beginWritten = false;
+                    try
+                    {
+                        writer.Append(BeginLine(next, header, folder, stepOps, madeAt));
+                        beginWritten = true;
+                        writer.Sync();
+                    }
+                    catch (Exception error) when (IsAFailureOfTheList(error))
+                    {
+                        if (beginWritten) heldStepId = null;
+                        else ReleaseIfHeld();
+                        bool allBack = true;
+                        foreach ((string Path, string Place, string Resulting) each in sentHere)
+                        {
+                            if (UndoSwap.Rename(each.Resulting, each.Place, replace: false, _seams) != 0)
+                            {
+                                allBack = false;
+                                leftInTheBinAt ??= each.Resulting;
+                            }
+                        }
+                        // Every file back: the step could not be recorded (in
+                        // shadow, each goes again with no record, below).
+                        if (allBack) ExceptionDispatchInfo.Capture(error).Throw();
+                        return null;
+                    }
+                    heldStepId = null;   // recorded: the step keeps its hold
+                    foreach ((string Path, string Place, string Resulting) each in sentHere) sent.Add(each.Path);
+                    return next;
                 }
-                heldStepId = null;   // recorded: the step keeps its hold
-                foreach ((string Path, string Place, string Resulting) each in sentHere) sent.Add(each.Path);
-                return next;
+                catch
+                {
+                    ReleaseIfHeld();
+                    throw;
+                }
             }, inShadow: !Live);
         }
         catch (AnotherChangeIsUnderWayException)
@@ -296,7 +370,6 @@ internal sealed partial class UndoDoor
         }
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
-            ReleaseIfHeld();
             if (leftInTheBinAt is { } stranded)
             {
                 result.NotSent.AddRange(notSentInside);
@@ -365,6 +438,7 @@ internal sealed partial class UndoDoor
                                                     IUndoRecycleBin bin, Exception problem)
     {
         bool sentAny = false;
+        var sentToTheDrive = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         foreach (string path in candidates)
         {
             bool settled = false;
@@ -376,7 +450,9 @@ internal sealed partial class UndoDoor
             string place = FullPath(root, path);
             UndoIdentityReading reading = UndoFileIdentity.ReadingAt(place);
             if (RefusalBeforeTheCall(reading, path) is { } changed) { result.NotSent.Add(UndoNotSent.For(path, changed)); continue; }
-            if (bin.LimitFor(place) is not { } limit || reading.Identity!.Size > limit)
+            string drive = bin.VolumeFor(place) ?? "";
+            sentToTheDrive.TryGetValue(drive, out long alreadySent);
+            if (bin.LimitFor(place) is not { } limit || reading.Identity!.Size > limit - alreadySent)
             {
                 result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin));
                 continue;
@@ -386,6 +462,7 @@ internal sealed partial class UndoDoor
                 bin.Recycle(place);
                 result.Sent.Add(path);
                 sentAny = true;
+                sentToTheDrive[drive] = alreadySent + reading.Identity!.Size;
             }
             catch (UndoNoRecycleBinException) { result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.NoRecycleBin)); }
             catch (Exception error) { result.NotSent.Add(new UndoNotSent(path, UndoNotSentCase.CallFailed, error)); }
@@ -486,6 +563,8 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
     public long? LimitFor(string fullPath) =>
         OperatingSystem.IsWindows() ? UndoRecycleBinLimit.For(fullPath, new UndoSystemRecycleBinSettings()) : null;
 
+    public string? VolumeFor(string fullPath) => new UndoSystemRecycleBinSettings().VolumeOf(fullPath);
+
     public string Recycle(string fullPath)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The Recycle Bin is Windows' own.");
@@ -505,6 +584,40 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
         return resulting!;
     }
 
+    /// <summary>
+    /// The failure the shell's answer means, or null for none (Win-10 review
+    /// LOW 1): a file another program holds open is the system's own
+    /// sharing-violation sentence (<c>Win32Exception(32)</c>), whether
+    /// <c>PerformOperations</c> or <c>PostDeleteItem</c> says so; any other
+    /// Win32 code is the system's own sentence for it; never "Exception from
+    /// HRESULT".
+    /// </summary>
+    internal static Exception? FailureFor(int performResult, int postResult)
+    {
+        if (IsSharingViolation(postResult) || IsSharingViolation(performResult))
+            return new IOException(new Win32Exception(ErrorSharingViolation).Message, unchecked((int)0x80070020));
+        int failed = performResult != 0 ? performResult : postResult < 0 ? postResult : 0;
+        if (failed == 0) return null;
+        if ((failed & unchecked((int)0xFFFF0000)) == unchecked((int)0x80070000))
+            return new IOException(new Win32Exception(failed & 0xFFFF).Message, failed);
+        return Marshal.GetExceptionForHR(failed);
+    }
+
+    private const int ErrorSharingViolation = 32;
+
+    /// <summary>ERROR_SHARING_VIOLATION as an HRESULT, or the copy engine's own sharing-violation codes (source and destination).</summary>
+    private static bool IsSharingViolation(int result) =>
+        result == unchecked((int)0x80070020) || SharingViolationCodes.Contains(result);
+
+    /// <summary>
+    /// The copy engine's sharing-violation HRESULT, measured in VM B on
+    /// 2026-12-16 (<c>vm-tools/guest/899-w9e-held-open-measure.ps1</c>): a file
+    /// another program holds open, with any share mode (None, Read,
+    /// ReadWrite), answers 0x80270027 from both <c>PerformOperations</c> and
+    /// <c>PostDeleteItem</c>, the file left where it was.
+    /// </summary>
+    private static readonly HashSet<int> SharingViolationCodes = [unchecked((int)0x80270027)];
+
     private static string RecycleHere(string fullPath)
     {
         Type type = Type.GetTypeFromCLSID(new Guid("3ad05575-8857-4850-9277-11b85bdb8e09"), throwOnError: true)!;
@@ -519,7 +632,7 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
             // The second guard first: its E_ABORT is the refused delete for
             // good, the door's NoRecycleBin, not an error of the call.
             if (sink.Refused) throw new UndoNoRecycleBinException();
-            if (result != 0) Marshal.ThrowExceptionForHR(result);
+            if (FailureFor(result, sink.PostResult) is { } failure) throw failure;
             if (string.IsNullOrEmpty(sink.NewPath)) throw new IOException("The Recycle Bin did not say where the file went.");
             return sink.NewPath;
         }
@@ -595,6 +708,7 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
     {
         internal bool Refused;
         internal string NewPath = "";
+        internal int PostResult;
 
         public int PreDeleteItem(uint flags, IShellItem item)
         {
@@ -605,6 +719,7 @@ internal sealed class UndoSystemRecycleBin : IUndoRecycleBin
 
         public int PostDeleteItem(uint flags, IShellItem item, int result, IShellItem created)
         {
+            PostResult = result;
             if (created is null) return 0;
             created.GetDisplayName(0x80058000, out IntPtr name);   // SIGDN_FILESYSPATH
             NewPath = Marshal.PtrToStringUni(name) ?? "";
@@ -646,6 +761,18 @@ internal sealed class UndoSystemRecycleBinSettings : IUndoRecycleBinSettings
         return GuidIn(name.ToString());
     }
 
+    public long? CapacityOf(string fullPath)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        // The folder that holds the file: the size of the volume it is on
+        // (mount points on the way followed by the call).
+        string? folder = Path.GetDirectoryName(fullPath);
+        if (folder is null) return null;
+        if (!GetDiskFreeSpaceExW(UndoLock.LongPath(folder) + @"\", out _, out ulong total, out _)) return null;
+        if (total == 0 || total > long.MaxValue) return null;
+        return (long)total;
+    }
+
     public object? UserValue(string key, string name)
     {
         if (!OperatingSystem.IsWindows()) return null;
@@ -676,6 +803,10 @@ internal sealed class UndoSystemRecycleBinSettings : IUndoRecycleBinSettings
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetDiskFreeSpaceExW(string directory, out ulong freeToCaller, out ulong total, out ulong free);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, StringBuilder path, uint length, uint flags);

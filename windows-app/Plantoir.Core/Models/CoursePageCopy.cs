@@ -82,13 +82,16 @@ public static class CoursePageCopy
     public static string? WhyCopyWaits(string workspacePath, Course source, int pagesOffered, int destinationsOffered, Course? destination)
     {
         if (CourseActivity.FolderRenameRefusal(workspacePath, source.Code) is { } sourceRenaming) return sourceRenaming;
+        // A whole-course restore of the source greys Copy too, with its reason (#899 Win-37, the mac's u7-23 M1).
+        if (CourseActivity.CourseIsBeingRestored(workspacePath, source.Code)) return SpecialNames.RestoreCourseUnderWayMenuReason;
         string course = ReferenceCourse.ShownCode(source);
         if (pagesOffered == 0) return CopyPageWording.Say("thisCourseHasNoPagesToCopy", ("course", course));
         if (destinationsOffered == 0) return CopyPageWording.Say("thereIsNoCourseToCopyInto");
         if (destination is null) return null;
         if (FoldersOffered(destination).Count == 0)
             return CopyPageWording.Say("thatCourseHasNowhereToPutIt", ("course", ReferenceCourse.ShownCode(destination)));
-        return CourseActivity.FolderRenameRefusal(workspacePath, destination.Code);
+        if (CourseActivity.FolderRenameRefusal(workspacePath, destination.Code) is { } destinationRenaming) return destinationRenaming;
+        return CourseActivity.CourseIsBeingRestored(workspacePath, destination.Code) ? SpecialNames.RestoreCourseUnderWayMenuReason : null;
     }
 
     /// <summary>The destination's shared folders that are listed AND on disk — the only places a page may land.</summary>
@@ -131,6 +134,9 @@ public static class CoursePageCopy
 
     /// <summary>A page or file not copied, and the contract key (result tense) that says why.</summary>
     public sealed record Skip(string Name, string Reason);
+
+    /// <summary>A page's reason when the copy was refused because another change is still being made: said as <c>refusedForAnotherChange.copyPage</c>, the wait once at the end (#899 Win-36, Round 23 number 1).</summary>
+    public const string RefusedForAnotherChangeReason = "refusedForAnotherChange";
 
     public sealed record Plan(
         IReadOnlyList<PlannedPage> Pages,
@@ -500,6 +506,8 @@ public static class CoursePageCopy
     {
         public List<string> PagesCreated { get; } = new();
         public List<Skip> Skipped { get; } = new();
+        /// <summary>Null unless the copy was refused because another change is still being made; then whether the list's lock was held (no course named) (#899 Win-36).</summary>
+        public bool? AnotherChangeListIsBusy { get; set; }
         public List<string> MediaCreated { get; } = new();
         public List<string> MediaReused { get; } = new();
         public Dictionary<string, string> MediaRenamed { get; } = new();
@@ -704,6 +712,19 @@ public static class CoursePageCopy
                 foreach (var (_, target, _, _) in pagesToWrite) BeforeWritingAPage?.Invoke(target);
                 step.Make();
             }
+        }
+        catch (Plantoir.Core.Undo.UndoStepAnotherChangeException another)
+        {
+            // Another change still being made (#899 Win-36, Round 23 number
+            // 1): each page named as refused for it, the wait said once at the
+            // end by the dialog; each picture as not copied, as today.
+            outcome.AnotherChangeListIsBusy = another.ListIsBusy;
+            foreach (var (page, _, _, _) in pagesToWrite)
+                outcome.Skipped.Add(new Skip(page.Name, RefusedForAnotherChangeReason));
+            foreach (var (file, _) in picturesToWrite)
+                outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
+            ActivityTrail.Note(ActivityTrail.Event.PagesCopiedFromAnotherCourse, TrailLine(request, outcome));
+            return outcome;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

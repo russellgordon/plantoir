@@ -119,7 +119,9 @@ public sealed partial class UndoRestoreSetAsideSectionTests
         });
 
         Assert.NotNull(refused);
-        Assert.Equal(RestoreWholeCourseWording.LeftAsItWas(Code, CourseRestorer.ListBusyReason), refused!.Message);
+        // #899 Win-36 (Round 15 rulings 2 and 3): restoreCourse in two paragraphs, and ruling 3's trail line in place of "a file could not be moved".
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreCourse(Code, listIsBusy: true)), refused!.Message);
+        Assert.Contains(RefusedForAnotherChange.RestoreCourseTrailLine(Code, listIsBusy: true), File.ReadAllText(_trailPath), StringComparison.Ordinal);
         Assert.Equal(0, moves);
         Assert.Equal(courseBefore, SectionSwapFixture.Snapshot(CourseDir));
         Assert.True(!Directory.Exists(RestoringFolder) || Directory.GetFileSystemEntries(RestoringFolder).Length == 0,
@@ -127,12 +129,13 @@ public sealed partial class UndoRestoreSetAsideSectionTests
     }
 
     /// <summary>
-    /// Review 3b LOW 1 (873-9a): a restore refused for a busy Undo list moved
-    /// nothing, so its trail line says "it could not finish" (as 7c notes a
-    /// failure before anything moved), never that a file could not be moved.
+    /// Review 3b LOW 1 (873-9a), then #899 Win-36 (Round 15 ruling 3): a
+    /// restore refused for a busy Undo list moved nothing, so its trail line
+    /// is ruling 3's (another change was still being made), never that a file
+    /// could not be moved.
     /// </summary>
     [Fact]
-    public void AWholeCourseRestoreRefusedForABusyListWritesItCouldNotFinish()
+    public void AWholeCourseRestoreRefusedForABusyListWritesAnotherChangeWasBeingMade()
     {
         BackupItem backup = BackUpHoldingTheNewPages();
 
@@ -143,7 +146,6 @@ public sealed partial class UndoRestoreSetAsideSectionTests
 
         var lines = File.Exists(_trailPath) ? File.ReadAllLines(_trailPath) : [];
         Assert.DoesNotContain(lines, line => line.Contains("a file could not be moved", StringComparison.Ordinal));
-        Assert.Contains(lines, line => line.Contains("did not go ahead, and the course was left as it was", StringComparison.Ordinal)
-                                       && line.EndsWith(": it could not finish", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.EndsWith(RefusedForAnotherChange.RestoreCourseTrailLine(Code, listIsBusy: true), StringComparison.Ordinal));
     }
 }

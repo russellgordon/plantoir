@@ -348,7 +348,9 @@ public sealed partial class UndoRestoreSetAsideSectionTests : IDisposable
         });
 
         Assert.NotNull(refused);
-        Assert.Equal(OneSectionRestoreWording.LeftAsItWas(1, "another change in Plantoir was still being made"), refused!.Message);
+        // #899 Win-36 (Round 15 rulings 2 and 3, Round 18): restoreSection in two paragraphs, and its trail line.
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreSection(1, Code, listIsBusy: true)), refused!.Message);
+        Assert.Contains(RefusedForAnotherChange.RestoreSectionTrailLine(1, Code, listIsBusy: true), File.ReadAllText(_trailPath), StringComparison.Ordinal);
         Assert.Equal(0, moves);
         Assert.Equal(courseBefore, SectionSwapFixture.Snapshot(CourseDir));
     }
@@ -460,7 +462,7 @@ public sealed partial class UndoRestoreSetAsideSectionTests : IDisposable
         });
 
         Assert.NotNull(refused);
-        Assert.Equal(OneSectionRestoreWording.LeftAsItWas(1, "another change in Plantoir was still being made"), refused!.Message);
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreSection(1, Code, listIsBusy: true)), refused!.Message);
         Assert.Equal(0, moves);
         Assert.Equal(courseBefore, SectionSwapFixture.Snapshot(CourseDir));
     }

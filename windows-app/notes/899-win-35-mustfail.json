@@ -1,0 +1,58 @@
+[
+ {
+  "name": "38b: the OneDrive root check dropped",
+  "file": "windows-app/Plantoir.Core/Models/OneDriveFile.cs",
+  "old": "            if (IsInside(path, root)) return true;\n        }\n        return false;",
+  "new": "            if (IsInside(path, root) || root.Length > 0) return true;\n        }\n        return false;",
+  "test": "FullyQualifiedName~Plantoir.Tests.OneDriveOnlineOnlyBackupTests.AFileKeptOnlineOnlyOutsideEveryOneDriveIsNotAskedAboutInOneDrivesWords"
+ },
+ {
+  "name": "38b: a backup only already gone no longer reloads the window (Win-38 row 1)",
+  "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+  "old": "        outcome.Deleted.Count > 0 || outcome.AlreadyGone.Count > 0 || outcome.Failed.Count > 0;",
+  "new": "        outcome.Deleted.Count > 0 || outcome.Failed.Count > 0;",
+  "test": "FullyQualifiedName~Plantoir.Tests.BackgroundFinishFolderTests.ABackupOnlyAlreadyGoneReloadsTheWindow"
+ },
+ {
+  "name": "35-1: the stranded test dropped",
+  "file": "windows-app/Plantoir.Core/Undo/UndoObsidianHold.cs",
+  "old": "                if (!WouldBeStranded(pathNow, openVaultPaths)) continue;\n                Question question",
+  "new": "                Question question",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoObsidianHoldTests.NoVaultOpenAsksNothing"
+ },
+ {
+  "name": "35-2: the course-folder test dropped (any folder move counts)",
+  "file": "windows-app/Plantoir.Core/Undo/UndoObsidianHold.cs",
+  "old": "                if (!IsACourseFolder(opFrom) && !IsACourseFolder(opTo)) continue;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoObsidianHoldTests.RenameFolderAsksNothingWhateverIsOpen"
+ },
+ {
+  "name": "35-3: vaults repointed when the act failed",
+  "file": "windows-app/Plantoir.Core/Undo/UndoObsidianHold.cs",
+  "old": "        if (actWorked && request.MovedTo is { } movedTo) calls.Repoint(request.From, movedTo);",
+  "new": "        if (request.MovedTo is { } movedTo) calls.Repoint(request.From, movedTo);",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoObsidianHoldTests.AnActThatFailsRepointsNothingAndReopensEveryVaultWhereItWas"
+ },
+ {
+  "name": "35-4: a createTree's Redo treated as taking the folder out",
+  "file": "windows-app/Plantoir.Core/Undo/UndoObsidianHold.cs",
+  "old": "            if (op.Kind == UndoOp.CreateTree && direction == Direction.Undo && op.Path is { } path)",
+  "new": "            if (op.Kind == UndoOp.CreateTree && op.Path is { } path)",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoObsidianHoldTests.RedoNewCourseAsksNothing"
+ },
+ {
+  "name": "35-5: a step other than the one named is asked about",
+  "file": "windows-app/Plantoir.Core/Undo/UndoObsidianHold.cs",
+  "old": "        if (step is null || step.Seq != namedSeq) return null;",
+  "new": "        if (step is null) return null;",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoObsidianHoldTests.ANewerStepThanTheOneNamedIsNeverAskedAbout"
+ },
+ {
+  "name": "35-6: no second judging after the yes (Obsidian quit for a step no longer newest)",
+  "file": "windows-app/Plantoir.Core/Undo/UndoObsidianHold.cs",
+  "old": "        if (!stillTheNamedStep()) return new Held<T>(HeldKind.NotTheNamedStep, default);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoObsidianHoldTests.AYesForAStepNoLongerNewestQuitsNothing"
+ }
+]

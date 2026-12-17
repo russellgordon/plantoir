@@ -22,7 +22,7 @@ public enum PrimaryKind
     NotTheDefaultYet,
 
     /// <summary>
-    /// Not the dialog's default at all, enabled or not — All Backups' Delete…,
+    /// Not the dialog's default at all, enabled or not — All Backups' Delete Backups,
     /// a destructive button beside a Close that stays the default. Only its
     /// enablement changes.
     /// </summary>

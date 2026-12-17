@@ -143,6 +143,23 @@ public sealed class CourseRenameUnderWayTests : IDisposable
         Assert.True(CourseActivity.WhenEveryFolderRenameSwapEnds().IsCompleted);
     }
 
+    /// <summary>
+    /// #899 Win-37 (Win-27's review, LOW 2): a Rename Course refused because a
+    /// restore of the course holds it never says the course "is being renamed
+    /// right now"; it says the restore's own reason.
+    /// </summary>
+    [Fact]
+    public async Task ARenameRefusedDuringARestoreSaysTheRestoresReason()
+    {
+        using (CourseActivity.BeginRestore(Folder, "ICS3U"))
+        {
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => RenameTo("ICS3X"));
+            Assert.Equal(Wording("restoreCourseUnderWayMenuReason"), refused.Message);
+            Assert.DoesNotContain("is being renamed", refused.Message);
+        }
+        Assert.False(Directory.Exists(Path.Combine(Courses, "ICS3X")));
+    }
+
     /// <summary>3. A rename refused before planning (a code that cannot be used, a folder already there) takes no claim.</summary>
     [Fact]
     public async Task ARefusedRenameTakesNoClaim()

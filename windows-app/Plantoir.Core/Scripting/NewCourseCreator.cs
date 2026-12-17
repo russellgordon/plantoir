@@ -65,6 +65,21 @@ public sealed class NewCourseCreator
         step.Make();
     }
 
+    /// <summary>
+    /// What New Course says when its landing was refused or not made: a
+    /// course of that code there now is the code's own sentence; another
+    /// change still being made is <c>refusedForAnotherChange.newCourse</c> and
+    /// <c>waitAMoment</c> (#899 Win-36, Round 18 number 2); anything else as it came.
+    /// </summary>
+    internal static string ProblemAfterLanding(Exception error, string courseCode, string coursesDirectory)
+    {
+        string place = Path.Combine(coursesDirectory, courseCode);
+        if (Directory.Exists(place) || File.Exists(place)) return CourseCodeValidator.AlreadyExists(courseCode);
+        if (error is UndoStepAnotherChangeException)
+            return RefusedForAnotherChange.Said(RefusedForAnotherChange.NewCourse(courseCode));
+        return error.Message;
+    }
+
     public async Task CreateCourse(JObject configuration, string workspacePath)
     {
         PreparationProblem = null;
@@ -202,10 +217,7 @@ public sealed class NewCourseCreator
             {
                 // Refused or not made: the staged folder is still ours, and the
                 // caller's finally takes it away.
-                string place = Path.Combine(coursesDirectory, _courseCode);
-                PreparationProblem = Directory.Exists(place) || File.Exists(place)
-                    ? CourseCodeValidator.AlreadyExists(_courseCode)
-                    : error.Message;
+                PreparationProblem = ProblemAfterLanding(error, _courseCode, coursesDirectory);
             }
         }
         IsCreating = false;

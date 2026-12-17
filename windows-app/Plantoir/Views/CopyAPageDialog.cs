@@ -402,12 +402,16 @@ public sealed class CopyAPageDialog
             string sentence = skip.Reason switch
             {
                 "aPictureCouldNotBeCopied" => Say(skip.Reason, ("name", skip.Name)),
+                CoursePageCopy.RefusedForAnotherChangeReason =>
+                    Plantoir.Core.Undo.RefusedForAnotherChange.CopyPage(skip.Name, request.Destination.Code, outcome.AnotherChangeListIsBusy == true),
                 "theCopyIsStillThereAndMustBeRemoved" => Say(skip.Reason, ("page", skip.Name),
                     ("path", outcome.MustBeRemoved.FirstOrDefault(p => p.Contains(skip.Name, StringComparison.Ordinal)) ?? "")),
                 _ => Say(skip.Reason, ("page", skip.Name)),
             };
             Add(inside, sentence);
         }
+        // Round 23 number 1: the pages refused for another change as a list, then the wait once.
+        if (outcome.AnotherChangeListIsBusy is not null) Add(inside, Plantoir.Core.Undo.RefusedForAnotherChange.WaitAMoment);
         if (outcome.LinksLeadingNowhere.Count > 0) Add(inside, CopyPageWording.Names(outcome.LinksLeadingNowhere));
         if (inside.Children.Count > 0) outer.Children.Add(Scroll(inside, ResultMaxHeight));
 

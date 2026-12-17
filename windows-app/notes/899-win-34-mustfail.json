@@ -1,0 +1,42 @@
+[
+ {
+  "row": 1,
+  "file": "windows-app/Plantoir.Core/Models/ReferenceStaging.cs",
+  "find": "            LeftoverKind kind = KindOfLeftover(child.FullName, folderName);\n            if (Remove(child.FullName)) swept.Add(new SweptLeftover(folderName, kind));",
+  "replace": "            if (Remove(child.FullName)) swept.Add(new SweptLeftover(folderName, KindOfLeftover(child.FullName, folderName)));",
+  "classes": [
+   "UnfinishedStagingTrailTests"
+  ],
+  "mustFail": "ALeftoverNewCourseIsNamedAsOne"
+ },
+ {
+  "row": 2,
+  "file": "windows-app/Plantoir.Core/Models/ReferenceStaging.cs",
+  "find": "        if (folderName != settings.CourseCode.ToUpperInvariant()) return LeftoverKind.ImportForReference;\n",
+  "replace": "",
+  "classes": [
+   "UnfinishedStagingTrailTests"
+  ],
+  "mustFail": "AnUnfinishedReferenceCopyIsNeverCalledANewCourse"
+ },
+ {
+  "row": 3,
+  "file": "windows-app/Plantoir.Core/Models/ReferenceStaging.cs",
+  "find": "                    lines.Add(\"tidied away the example course, which was not finished\");",
+  "replace": "                    lines.Add($\"tidied away the example course, which was not finished \u2014 {leftover.FolderName}\");",
+  "classes": [
+   "UnfinishedStagingTrailTests"
+  ],
+  "mustFail": "ALeftoverExampleCourseIsNamedAsTheExample"
+ },
+ {
+  "row": 4,
+  "file": "windows-app/Plantoir.Core/Models/ReferenceStaging.cs",
+  "find": "\"an unfinished import\" : \"unfinished imports\")} left behind by an earlier run",
+  "replace": "\"an unfinished import\" : \"unfinished imports\")} left over from an earlier run",
+  "classes": [
+   "UnfinishedStagingTrailTests"
+  ],
+  "mustFail": "ALeftoverImportKeepsTodaysWords"
+ }
+]

@@ -651,6 +651,12 @@ public static class ActivityTrail
         /// </summary>
         BackupsDeleted,
         /// <summary>
+        /// Delete Archive (#899 W9e, the mac's U5c): the archive sent to the
+        /// Recycle Bin as one Undo step, or deleted for good after the
+        /// no-Recycle-Bin question; one line per delete that sent or deleted it.
+        /// </summary>
+        ArchiveDeleted,
+        /// <summary>
         /// The scheduled-publish toast (#324 / mac #212, #306): posted or could
         /// not be sent, and what a CLICK on it did — the section shown, in which
         /// window, or only Plantoir brought forward and why. Never the toast's
@@ -1109,6 +1115,7 @@ public static class ActivityTrail
         Event.CourseImportForReferenceStopped => "course import for reference stopped",
         Event.PagesCopiedFromAnotherCourse => "pages copied from another course",
         Event.BackupsDeleted => "backups deleted",
+        Event.ArchiveDeleted => "archive deleted",
         Event.ScheduledPublishNotification => "scheduled publish notification",
         Event.AppUpdated => "app updated",
         Event.UpdateFound => "update found",

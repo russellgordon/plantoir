@@ -1,0 +1,37 @@
+[
+  {
+    "name": "1 a placeholder working folder, so the identity file is read",
+    "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+    "old": "new(maker, workingFolder: null, course: null, section: null, holds: null, undo: undo, door: door) { _hasNoWorkingFolderByDesign = true }",
+    "new": "new(maker, workingFolder: Path.GetTempPath(), course: null, section: null, holds: null, undo: undo, door: door) { _hasNoWorkingFolderByDesign = true }",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoStepWithNoFolderTests.AnExternalOnlyStepIsOneStepWithNoWorkingFolder"
+  },
+  {
+    "name": "2 the old path: a step with no folder refused as cannot be named",
+    "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+    "old": "if (_hasNoWorkingFolderByDesign)",
+    "new": "if (false && _hasNoWorkingFolderByDesign)",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoStepWithNoFolderTests.AnExternalOnlyStepIsUndoneAndRedone"
+  },
+  {
+    "name": "3 a planned file accepted",
+    "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+    "old": "if (_order.Count > 0 || _trees.Count > 0",
+    "new": "if (_trees.Count > 0",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoStepWithNoFolderTests.AnythingThatNamesAPathIsRefusedAndNothingIsWritten"
+  },
+  {
+    "name": "4 a planned front page accepted",
+    "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+    "old": "_fileMoves.Count > 0 || _frontPages.Count > 0)",
+    "new": "_fileMoves.Count > 0)",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoStepWithNoFolderTests.AnythingThatNamesAPathIsRefusedAndNothingIsWritten"
+  },
+  {
+    "name": "5 the refusal a caller cannot tell from a list that could not be written",
+    "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+    "old": "throw new UndoStepWithNoWorkingFolderNamesAPathException();",
+    "new": "throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), \"the list of changes could not be written\");",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoStepWithNoFolderTests.AnythingThatNamesAPathIsRefusedAndNothingIsWritten"
+  }
+]

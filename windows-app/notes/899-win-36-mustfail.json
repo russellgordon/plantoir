@@ -1,0 +1,142 @@
+[
+ {
+  "name": "1 OneDrive: drop the registry's synced folders",
+  "file": "windows-app/Plantoir.Core/Models/OneDriveFile.cs",
+  "old": "if (!string.IsNullOrWhiteSpace(folder)) roots.Add(folder);",
+  "new": "if (string.IsNullOrWhiteSpace(folder)) roots.Add(folder);",
+  "test": "FullyQualifiedName~Plantoir.Tests.OneDriveOnlineOnlyBackupTests.AFolderNamedOnlyByOneDrivesListOfSyncedFoldersCounts"
+ },
+ {
+  "name": "2 Obsidian: an act that throws reopens nothing",
+  "file": "windows-app/Plantoir.Core/Undo/UndoObsidianHold.cs",
+  "old": "if (everyVault.Count > 0) await calls.Reopen(everyVault);",
+  "new": "_ = everyVault;",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoObsidianHoldTests.AnActThatThrowsReopensEveryVaultThenRethrows"
+ },
+ {
+  "name": "3 the case told by text: the door's clause again",
+  "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+  "old": "throw new UndoStepAnotherChangeException(outcome.ListIsBusy);",
+  "new": "throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.FileIsInUse), \"another change to this folder is under way\");",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.AddSectionSaysItsTwoParagraphs"
+ },
+ {
+  "name": "4 a held list names the course",
+  "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+  "old": "throw new UndoStepAnotherChangeException(outcome.ListIsBusy);",
+  "new": "throw new UndoStepAnotherChangeException(false);",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.AHeldListIsAnotherChangeThatNamesNoCourse"
+ },
+ {
+  "name": "5 the second paragraph dropped",
+  "file": "windows-app/Plantoir.Core/Undo/RefusedForAnotherChange.cs",
+  "old": "public static string Said(string firstParagraph) => firstParagraph + \"\\n\\n\" + WaitAMoment;",
+  "new": "public static string Said(string firstParagraph) => firstParagraph;",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.AddSectionSaysItsTwoParagraphs"
+ },
+ {
+  "name": "6 Add Section back to the door's words",
+  "file": "windows-app/Plantoir.Core/Models/SectionAdder.cs",
+  "old": "RefusedForAnotherChange.AddSection(number, course.Code, another.ListIsBusy)",
+  "new": "another.Message",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.AddSectionSaysItsTwoParagraphs"
+ },
+ {
+  "name": "7 the unit word back to the door's words",
+  "file": "windows-app/Plantoir.Core/Models/UnitWordRenamer.cs",
+  "old": "RefusedForAnotherChange.UnitWord(course.Code, another.ListIsBusy)",
+  "new": "another.Message",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.TheUnitWordSaysItsTwoParagraphs"
+ },
+ {
+  "name": "8 Course Settings' Save: the wrong ending",
+  "file": "windows-app/Plantoir.Core/Models/CourseConfiguration.cs",
+  "old": "RefusedForAnotherChange.SaveCourseSettings(courseCode, another.ListIsBusy)",
+  "new": "RefusedForAnotherChange.SaveCourseSettings(courseCode, !another.ListIsBusy)",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.CourseSettingsSaveSaysItsTwoParagraphsAndOtherFailuresKeepTheirWords"
+ },
+ {
+  "name": "9 Rename Folder names the new name",
+  "file": "windows-app/Plantoir.Core/Models/SpecialFolderRenamer.cs",
+  "old": "RefusedForAnotherChange.RenameFolder(oldName, course, another.ListIsBusy)",
+  "new": "RefusedForAnotherChange.RenameFolder(newName, course, another.ListIsBusy)",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.RenameFolderSaysItsTwoParagraphs"
+ },
+ {
+  "name": "10 Rename Course names the new code",
+  "file": "windows-app/Plantoir.Core/Models/CourseRenamer.cs",
+  "old": "RefusedForAnotherChange.RenameCourse(previousCode, another.ListIsBusy)",
+  "new": "RefusedForAnotherChange.RenameCourse(newCode, another.ListIsBusy)",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.RenameCourseSaysItsTwoParagraphs"
+ },
+ {
+  "name": "11 whole-course restore: the restore's old reason",
+  "file": "windows-app/Plantoir.Core/Models/RestoreWholeCourseWording.cs",
+  "old": "return new CourseRestorer.RestoreException(Plantoir.Core.Undo.RefusedForAnotherChange.Said(",
+  "new": "return new CourseRestorer.RestoreException(LeftAsItWas(courseCode, CourseRestorer.ListBusyReason) + (",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSetAsideSectionTests.AWholeCourseRestoreRefusesABusyListBeforeAnythingMoves"
+ },
+ {
+  "name": "12 whole-course restore: the trail's old line",
+  "file": "windows-app/Plantoir.Core/Models/WholeCourseRestoreTrail.cs",
+  "old": "Plantoir.Core.Undo.RefusedForAnotherChange.RestoreCourseTrailLine(courseCode, listIsBusy: true), courseCode, 0);",
+  "new": "ActivityTrail.CourseRestoreLeftAsItWasLine(backupFileName, \"a file could not be moved\", null, null, null), courseCode, 0);",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSetAsideSectionTests.AWholeCourseRestoreRefusedForABusyListWritesAnotherChangeWasBeingMade"
+ },
+ {
+  "name": "13 one-section restore: the restore's old reason",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "throw new RestoreException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreSection(sectionNumber, courseCode, listIsBusy: true)));",
+  "new": "throw new RestoreException(OneSectionRestoreWording.LeftAsItWas(sectionNumber, ListBusyReason));",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSetAsideSectionTests.ABusyListRefusesBeforeAnythingMoves"
+ },
+ {
+  "name": "14 one-section restore: no trail line",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "RefusedForAnotherChange.RestoreSectionTrailLine(sectionNumber, courseCode, listIsBusy: true), courseCode, sectionNumber);",
+  "new": "\"left as it was\", courseCode, sectionNumber);",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSetAsideSectionTests.ABusyListRefusesBeforeAnythingMoves"
+ },
+ {
+  "name": "15 the timetable says nothing of another change",
+  "file": "windows-app/Plantoir.Core/Assist/TimetableMemory.cs",
+  "old": "new(false, null) { RefusedForAnotherChange = said };",
+  "new": "new(false, null);",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.TheTimetableSaysItsTwoParagraphs"
+ },
+ {
+  "name": "16 New Course back to the door's words",
+  "file": "windows-app/Plantoir.Core/Scripting/NewCourseCreator.cs",
+  "old": "return RefusedForAnotherChange.Said(RefusedForAnotherChange.NewCourse(courseCode));",
+  "new": "return error.Message;",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.NewCourseSaysItsTwoParagraphs"
+ },
+ {
+  "name": "17 Copy a Page not said as refused for another change",
+  "file": "windows-app/Plantoir.Core/Models/CoursePageCopy.cs",
+  "old": "outcome.AnotherChangeListIsBusy = another.ListIsBusy;",
+  "new": "_ = another;",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoCopyAPageStepTests.ACopyRefusedForAnotherChangeNamesEachPageForIt"
+ },
+ {
+  "name": "18 Re-date back to Nothing was changed",
+  "file": "windows-app/Plantoir.Core/Assist/AssistWorkspace.cs",
+  "old": "if (error is UndoStepAnotherChangeException another && !isARollover)",
+  "new": "if (error is UndoStepAnotherChangeException another && isARollover)",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.ReDateAndMakeRoomSayTheirTwoParagraphs"
+ },
+ {
+  "name": "19 Make Room: the wrong ending",
+  "file": "windows-app/Plantoir.Core/Assist/AssistWorkspace.cs",
+  "old": "nouns => RefusedForAnotherChange.MakeRoomForClasses(nouns, section, course.Code, another.ListIsBusy)",
+  "new": "nouns => RefusedForAnotherChange.MakeRoomForClasses(nouns, section, course.Code, !another.ListIsBusy)",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.ReDateAndMakeRoomSayTheirTwoParagraphs"
+ },
+ {
+  "name": "20 a contract sentence Windows does not say",
+  "file": "contracts/shared-rules.json",
+  "old": "\"makeRoomForClasses\": \"Room for new {nouns}",
+  "new": "\"makeRoomForClasses\": \"Room for {nouns}",
+  "test": "FullyQualifiedName~Plantoir.Tests.RefusedForAnotherChangeTests.TheContractsKeysAreTheSentencesSaidHere"
+ }
+]

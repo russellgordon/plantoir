@@ -98,6 +98,11 @@ public static class WholeCourseRestoreTrail
     {
         switch (failure)
         {
+            case RestoreSwap.Failure.AnotherChangeIsUnderWay:
+                // Round 15 ruling 3: in place of the untrue "a file could not be moved".
+                ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
+                    Plantoir.Core.Undo.RefusedForAnotherChange.RestoreCourseTrailLine(courseCode, listIsBusy: true), courseCode, 0);
+                return;
             case RestoreSwap.Failure.Unreadable:
                 NoteDidNotGoAhead(DidNotGoAhead.Unreadable, courseCode, backupFileName);
                 return;

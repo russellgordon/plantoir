@@ -1,0 +1,194 @@
+[
+ {
+  "row": 1,
+  "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+  "find": "        outcome.Deleted.Count > 0 || outcome.AlreadyGone.Count > 0 || outcome.Failed.Count > 0;",
+  "replace": "        outcome.Deleted.Count > 0 || outcome.Failed.Count > 0;",
+  "classes": [
+   "BackgroundFinishFolderTests"
+  ],
+  "mustFail": "ABackupThatFailedReloadsTheWindowAndOneThatWasKeptDoesNot"
+ },
+ {
+  "row": 2,
+  "file": "windows-app/Plantoir.Core/Models/ArchiveDeleter.cs",
+  "find": "public static bool ReloadsTheWindow(Outcome outcome) => outcome.Deleted || outcome.WasAlreadyGone || outcome.Problem is not null;",
+  "replace": "public static bool ReloadsTheWindow(Outcome outcome) => outcome.Deleted || outcome.Problem is not null;",
+  "classes": [
+   "BackgroundFinishFolderTests",
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": "AnArchiveAlreadyGoneLeavesTheListWithNothingSaid"
+ },
+ {
+  "row": 3,
+  "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+  "find": "        if (BackupDeleter.ReloadsTheWindow(outcome))\n",
+  "replace": "        if (BackupDeleter.WritesATrailLine(outcome))\n",
+  "classes": [
+   "BackgroundFinishFolderTests"
+  ],
+  "mustFail": "BothDeletesReloadWhenSomethingFailedToo"
+ },
+ {
+  "row": 4,
+  "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+  "find": "        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;\n        Workspace.IsShowingBackups = true;",
+  "replace": "        Workspace.IsShowingBackups = true;",
+  "classes": [
+   "BackgroundFinishFolderTests"
+  ],
+  "mustFail": "BackUpNowAsksWhichFolderTheWindowShowsBeforeItShowsTheNewBackup"
+ },
+ {
+  "row": 5,
+  "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+  "find": "if ((result.ArchivePath is not null || result.Finished) && !TheFolderMovedUnderThisConfirmation(askedIn))",
+  "replace": "if (result.ArchivePath is not null || result.Finished)",
+  "classes": [
+   "BackgroundFinishFolderTests"
+  ],
+  "mustFail": "RestoreSectionNAsksWhichFolderTheWindowShowsBeforeItReloadsAndSelects"
+ },
+ {
+  "row": 6,
+  "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+  "find": "            if (!TheFolderMovedUnderThisConfirmation(askedIn))\n            {\n                Workspace.Reload();\n                Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);",
+  "replace": "            {\n                Workspace.Reload();\n                Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);",
+  "classes": [
+   "BackgroundFinishFolderTests"
+  ],
+  "mustFail": "TheWholeCourseRestoreAsksWhichFolderTheWindowShowsBeforeItReloadsAndSelects"
+ },
+ {
+  "row": 7,
+  "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+  "find": "                    Workspace.Selection = null;\n                Workspace.Reload();\n                _window.ApplyState();\n            }\n            RefreshTheOtherWindowsOn(askedIn);\n        }\n        if (outcome.Failed.Count > 0)",
+  "replace": "                    Workspace.Selection = null;\n                Workspace.Reload();\n            }\n            _window.ApplyState();\n            RefreshTheOtherWindowsOn(askedIn);\n        }\n        if (outcome.Failed.Count > 0)",
+  "classes": [
+   "BackgroundFinishFolderTests"
+  ],
+  "mustFail": "TheBackupDeletesFinishHoldsItsThreeWritesInsideTheGuardsBlock"
+ },
+ {
+  "row": 8,
+  "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+  "find": "                    _window.ApplyState();\n                }\n                RefreshTheOtherWindowsOn(askedIn);\n            }\n            if (outcome.Problem is { } problem)",
+  "replace": "                    _window.ApplyState();\n                }\n            }\n            if (outcome.Problem is { } problem)",
+  "classes": [
+   "BackgroundFinishFolderTests"
+  ],
+  "mustFail": "BothDeletesBringTheOtherWindowsOnTheSameFolderUpToDate"
+ },
+ {
+  "row": 9,
+  "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+  "find": "&& WorkingFolder.IsTheSame(folder, w.Workspace.WorkspacePath)))",
+  "replace": "&& w.Workspace.WorkspacePath is { } path\n                     && string.Equals(Path.GetFullPath(path), Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase)))",
+  "classes": [
+   "BackgroundFinishFolderTests"
+  ],
+  "mustFail": "BothDeletesBringTheOtherWindowsOnTheSameFolderUpToDate"
+ },
+ {
+  "row": 10,
+  "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+  "find": "            deleteItem.Text = BackupDeleteWording.DeleteBackupsCommand(Math.Max(1, Chosen().Count));\n",
+  "replace": "",
+  "classes": [
+   "BackgroundFinishFolderTests"
+  ],
+  "mustFail": "AllBackupsRowMenuSaysDeleteBackupOrDeleteSeveralBackups"
+ },
+ {
+  "row": 11,
+  "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+  "find": "        catch (Exception error)\n        {\n            // Anything that escapes the door is this alert, never a closed\n            // app: this is an async void (sweep int-29 LOW 2).\n            await ShowError(BackupProblemTitle.DeletingArchive, error.Message);\n        }\n",
+  "replace": "",
+  "classes": [
+   "BackgroundFinishFolderTests"
+  ],
+  "mustFail": "DeleteArchiveTurnsAnyOtherFailureIntoItsAlert"
+ },
+ {
+  "row": 12,
+  "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+  "find": "private static string NoSuchFileSentence => new Win32Exception(2).Message;",
+  "replace": "private static string NoSuchFileSentence => new Win32Exception(2).Message.TrimEnd('.');",
+  "classes": [
+   "BackgroundFinishFolderTests"
+  ],
+  "mustFail": "TheNoSuchFileSentenceEndsWithAFullStop"
+ },
+ {
+  "row": 13,
+  "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+  "find": "                    if (notSent.Case == UndoNotSentCase.NoLongerAtItsPlace)\n                    {\n                        alreadyGone.Add(item);\n                        continue;\n                    }\n",
+  "replace": "",
+  "classes": [
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "ABackupAlreadyGoneLeavesTheListWithNothingSaid"
+ },
+ {
+  "row": 14,
+  "file": "windows-app/Plantoir.Core/Models/ArchiveDeleter.cs",
+  "find": "            if (notSent.Case == UndoNotSentCase.NoLongerAtItsPlace) return new Outcome(false, null) { WasAlreadyGone = true };\n",
+  "replace": "",
+  "classes": [
+   "UndoDeleteArchiveStepTests"
+  ],
+  "mustFail": "AnArchiveAlreadyGoneLeavesTheListWithNothingSaid"
+ },
+ {
+  "row": 15,
+  "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+  "find": "                if (keptOnlineOnly(item.FilePath))\n",
+  "replace": "                if (keptOnlineOnly(item.FilePath) && askedList.Count < 0)\n",
+  "classes": [
+   "OneDriveOnlineOnlyBackupTests"
+  ],
+  "mustFail": "OneBackupKeptOnlineOnlyIsAskedAboutInOneDrivesWordsAndNothingIsSent"
+ },
+ {
+  "row": 16,
+  "file": "windows-app/Plantoir.Core/Models/BackupDeleter.cs",
+  "find": "                    oneDriveKeeps.Add(item);\n                    continue;\n",
+  "replace": "                    oneDriveKeeps.Add(item);\n",
+  "classes": [
+   "OneDriveOnlineOnlyBackupTests"
+  ],
+  "mustFail": "AmongSeveralTheOneKeptOnlineOnlyIsNamedAndTheRestGo"
+ },
+ {
+  "row": 17,
+  "file": "windows-app/Plantoir.Core/Models/OneDriveFile.cs",
+  "find": "(attributes & (RecallOnDataAccess | RecallOnOpen | FileAttributes.Offline)) != 0;",
+  "replace": "(attributes & FileAttributes.Offline) != 0;",
+  "classes": [
+   "OneDriveOnlineOnlyBackupTests"
+  ],
+  "mustFail": "TheAttributesOfAFileKeptOnlineOnlyAreRead"
+ },
+ {
+  "row": 18,
+  "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs",
+  "find": "                Content = new TextBlock { Text = BackupDeleteWording.OneDriveMessage, TextWrapping = TextWrapping.Wrap },",
+  "replace": "                Content = new TextBlock { Text = BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },",
+  "classes": [
+   "OneDriveOnlineOnlyBackupTests"
+  ],
+  "mustFail": "BothDeletesOfOneBackupAskInOneDrivesWordsWhenTheDeleterSaysSo"
+ },
+ {
+  "row": 19,
+  "file": "windows-app/Plantoir.Core/Models/BackupDeleteWording.cs",
+  "find": "\"This backup is stored in OneDrive. Deleting it moves it to OneDrive\u2019s recycle bin, and Undo can\u2019t bring it back.\",",
+  "replace": "\"This backup is stored in OneDrive. Deleting it moves it to OneDrive\u2019s recycle bin.\",",
+  "classes": [
+   "OneDriveOnlineOnlyBackupTests",
+   "UndoDeleteBackupStepTests"
+  ],
+  "mustFail": "TheQuestionSaysTheRuledWords"
+ }
+]

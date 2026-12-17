@@ -297,6 +297,13 @@ public sealed partial class SidebarPane : UserControl
     private const string RestoreGlyph = Glyphs.Restore;
 
     private MainWindow _window = null!;
+
+    /// <summary>
+    /// True while a Delete Backup or Delete Archive of this window waits off
+    /// the window's thread for the list and the shell (Win-10 review LOW 2):
+    /// a second click meanwhile does nothing.
+    /// </summary>
+    private bool _aDeleteIsUnderWay;
     private WorkspaceViewModel Workspace => _window.Workspace;
     private DateTime _lastTreeInteraction = DateTime.MinValue;
 
@@ -581,8 +588,9 @@ public sealed partial class SidebarPane : UserControl
     /// #491 item 7 (the mac's #457): sorted by Course or Made from the
     /// header (<see cref="AllBackupsOrder"/>; newest first until a header is
     /// pressed), a context menu — Restore… for one, Show in File Explorer,
-    /// Delete… last — and the Delete key, which is Delete…. Restore… and
-    /// Delete… close this dialog FIRST and ask once it has gone: WinUI shows
+    /// Delete Backup (or Delete 3 Backups) last — and the Delete key, which is
+    /// the same command. Restore… and Delete close this dialog FIRST and act
+    /// once it has gone: WinUI shows
     /// one ContentDialog per window, and their questions are dialogs too.
     /// </remarks>
     public async Task ShowAllBackups()
@@ -697,7 +705,7 @@ public sealed partial class SidebarPane : UserControl
             CloseButtonText = "Done",
             DefaultButton = ContentDialogButton.Close,
         };
-        // Delete… is destructive and never the default: Done keeps Enter.
+        // Delete is never the default: Done keeps Enter.
         DialogButtons.EnablePrimary(dialog, false, PrimaryKind.NotTheDefault);
         list.SelectionChanged += (_, _) =>
         {
@@ -707,7 +715,7 @@ public sealed partial class SidebarPane : UserControl
 
         List<BackupItem> Chosen() => list.SelectedItems.OfType<ListViewItem>().Select(r => (BackupItem)r.Tag).ToList();
 
-        // What to ask once this dialog has gone: Restore… or Delete… from the
+        // What to do once this dialog has gone: Restore… or Delete Backup from the
         // menu or the Delete key, or the Delete button itself.
         Func<Task>? pending = null;
         void AskAfterClosing(Func<Task> ask)
@@ -718,7 +726,7 @@ public sealed partial class SidebarPane : UserControl
         void DeleteChosen()
         {
             var chosen = Chosen();
-            if (chosen.Count > 0) AskAfterClosing(() => ConfirmDeleteBackups(chosen, askedIn));
+            if (chosen.Count > 0) AskAfterClosing(() => DeleteBackups(chosen, askedIn));
         }
 
         var restoreItem = new MenuFlyoutItem { Text = "Restore…", Icon = new FontIcon { Glyph = RestoreGlyph } };
@@ -733,7 +741,8 @@ public sealed partial class SidebarPane : UserControl
             foreach (var inFolder in Chosen().GroupBy(b => Path.GetDirectoryName(b.FilePath), StringComparer.OrdinalIgnoreCase))
                 FolderActions.ShowInFileExplorer(inFolder.First().FilePath);
         };
-        var deleteItem = new MenuFlyoutItem { Text = "Delete…", Icon = new FontIcon { Glyph = Glyphs.Remove } };
+        // Its words are set as the menu opens, for what it will delete (deleteBackup.titles).
+        var deleteItem = new MenuFlyoutItem { Text = BackupDeleteWording.DeleteBackupsCommand(1), Icon = new FontIcon { Glyph = Glyphs.Remove } };
         deleteItem.Click += (_, _) => DeleteChosen();
         menu.Items.Add(restoreItem);
         menu.Items.Add(showItem);
@@ -748,6 +757,7 @@ public sealed partial class SidebarPane : UserControl
                 list.SelectedItems.Clear();
                 target.IsSelected = true;
             }
+            deleteItem.Text = BackupDeleteWording.DeleteBackupsCommand(Math.Max(1, Chosen().Count));
         };
         // One backup, not while a question is asked or a copy of its course
         // is made (RestoreWaits, 873-9b), and not while a Rename folder of
@@ -770,98 +780,134 @@ public sealed partial class SidebarPane : UserControl
 
         var result = await ShowDialogSafelyAsync(dialog);
         if (pending is null && result == ContentDialogResult.Primary && Chosen() is { Count: > 0 } pressed)
-            pending = () => ConfirmDeleteBackups(pressed, askedIn);
+            pending = () => DeleteBackups(pressed, askedIn);
         if (pending is not { } ask) return;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         await ask();
     }
 
-    /// <summary>"Delete 2 Backups…" — the one button, carrying the count. With
-    /// nothing selected it is greyed and says "Delete Backups…", never "Delete 0
-    /// Backups…", which offers to delete nothing — the mac's own wording
-    /// (<c>AllBackupsView.deleteButtonTitle</c>); bundle 11, rulings U9 and V4.</summary>
-    internal static string DeleteBackupsLabel(int count) =>
-        count == 0 ? "Delete Backups…" : count == 1 ? "Delete 1 Backup…" : $"Delete {count} Backups…";
+    /// <summary>"Delete 2 Backups" — the one button, carrying the count. With
+    /// nothing selected it is greyed and says "Delete Backups", never "Delete 0
+    /// Backups", which offers to delete nothing — the mac's own wording
+    /// (<c>AllBackupsView.deleteButtonTitle</c>); bundle 11, rulings U9 and V4.
+    /// No ellipsis: the command asks nothing (#899 W9d, <c>deleteBackup.titles</c>).</summary>
+    internal static string DeleteBackupsLabel(int count) => BackupDeleteWording.AllBackupsButton(count);
 
-    private async Task ConfirmDeleteBackups(IReadOnlyList<BackupItem> chosen, string askedIn)
+    /// <summary>
+    /// Delete Backup for several, from All Backups (#899 W9d, the mac's
+    /// <c>deleteBackups</c>): asks nothing; every backup that may go is sent to
+    /// the Recycle Bin as ONE Undo step. What was kept, and what could not go,
+    /// is told after.
+    /// </summary>
+    private async Task DeleteBackups(IReadOnlyList<BackupItem> chosen, string askedIn)
     {
         if (chosen.Count == 0) return;
-        var held = HeldBackups.For(askedIn, Workspace.BackupItems);
-        var going = chosen.Where(b => !held.Contains(Path.GetFullPath(b.FilePath))).ToList();
-        var kept = chosen.Except(going).ToList();
-        // Told by SOURCE (#468, mac #458): a Claude or Codex session's backups,
-        // grouped per course, apart from the ones this app's window holds.
-        var bySessions = HeldBackups.ByOtherSessions(askedIn);
-        var keptBySession = kept.Where(k => bySessions.Contains(Path.GetFullPath(k.FilePath))).ToList();
-        var keptByWindow = kept.Except(keptBySession).ToList();
-        string content = going.Count == 0
-            ? ""
-            : $"{going.Count} backup{(going.Count == 1 ? " is" : "s are")} deleted for good. " +
-              "The courses themselves stay put.";
-        var keptLines = keptByWindow.Select(k =>
-                $"The backup of {k.CourseCode} made {k.WhenDescription} is kept: an open assistant conversation can still " +
-                $"restore from it. {KeptBackupAdvice(k)}")
-            .Concat(SessionKeptLines(keptBySession, nothingGoes: going.Count == 0))
-            .ToList();
-        if (keptLines.Count > 0)
-            content += (content.Length > 0 ? "\n\n" : "") + string.Join("\n", keptLines);
-        var dialog = new ContentDialog
-        {
-            Title = going.Count == 0 ? "These backups are kept" : $"Delete {going.Count} backup{(going.Count == 1 ? "" : "s")}?",
-            Content = new TextBlock { Text = content, TextWrapping = TextWrapping.Wrap },
-            PrimaryButtonText = going.Count == 0 ? "" : "Delete",
-            CloseButtonText = going.Count == 0 ? "OK" : "Cancel",
-            DefaultButton = ContentDialogButton.Close,
-        };
-        // A delete that cannot be undone: no default, the focus on Cancel (#979; the mac's destructive alert).
-        if (going.Count > 0) DialogButtons.AskWithNoDefault(dialog);
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
+        if (_aDeleteIsUnderWay) return;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        _aDeleteIsUnderWay = true;
+        try
+        {
+            // The hold is read at the moment of deleting: a conversation that made
+            // its backup a moment ago must not lose it.
+            var held = HeldBackups.For(askedIn, Workspace.BackupItems);
+            string courses = Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn);
+            var outcome = await Task.Run(() => BackupDeleter.Delete(chosen, held, courses, askedIn));
+            // Some of several kept online only by OneDrive: asked once, before
+            // anything is deleted (Round 28 numbers 2 and 2b); Delete removes
+            // every one chosen, Cancel none.
+            if (outcome.AsksBeforeDeletingSeveral)
+            {
+                if (!await TheTeacherChoseDeleteForGood("", askedIn, outcome.OnlineOnlyMessage)) return;
+                held = HeldBackups.For(askedIn, Workspace.BackupItems);
+                outcome = await Task.Run(() => BackupDeleter.Delete(chosen, held, courses, askedIn, onlineOnlyAnswered: true));
+            }
+            // One backup chosen on a drive with no Recycle Bin: the same
+            // question the row's Delete Backup asks (Win-10 review MEDIUM 1).
+            if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
+            {
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;   // All Backups, one chosen
+                outcome = await Task.Run(() => BackupDeleter.DeleteForGood(noRecycleBin, courses));
+            }
+            await FinishBackupDeletion(outcome, askedIn, chosen.Count);
+        }
+        finally { _aDeleteIsUnderWay = false; }
+    }
 
-        // Re-read the hold at the moment of deleting: a conversation that made
-        // its backup while the confirmation was up must not lose it.
-        var outcome = BackupDeleter.Delete(chosen, HeldBackups.For(askedIn, Workspace.BackupItems), Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn));
+    /// <summary>
+    /// What every delete of backups does after the files went (the mac's
+    /// <c>finishBackupDeletion</c>): the trail line, the selection let go, one
+    /// reload, every other window on this folder brought up to date, then
+    /// what could not be deleted and what was kept, in their own words.
+    /// </summary>
+    private async Task FinishBackupDeletion(BackupDeleter.Outcome outcome, string askedIn, int askedFor)
+    {
         var madeBySessions = HeldBackups.ByOtherSessions(askedIn);
         if (BackupDeleter.WritesATrailLine(outcome))
             ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted, BackupDeleter.TrailLine(outcome, madeBySessions));
-        if (Workspace.Selection is SidebarSelection.BackupEntry(var id) && outcome.Deleted.Any(b => b.Id == id))
-            Workspace.Selection = null;
-        Workspace.Reload();
-        _window.ApplyState();
-        // Every other window on this folder re-reads its Backups list ONLY.
+        // A backup already gone from disk failed rather than went: the list is
+        // re-read then too, so its row goes (sweep int-29 MEDIUM).
+        if (BackupDeleter.ReloadsTheWindow(outcome))
+        {
+            // The delete ran off this thread: a window that shows another
+            // folder by now keeps its own selection and list.
+            if (!TheFolderMovedUnderThisConfirmation(askedIn))
+            {
+                if (Workspace.Selection is SidebarSelection.BackupEntry(var id) && outcome.Deleted.Any(b => b.Id == id))
+                    Workspace.Selection = null;
+                Workspace.Reload();
+                _window.ApplyState();
+            }
+            RefreshTheOtherWindowsOn(askedIn);
+        }
+        if (outcome.Failed.Count > 0)
+            await ShowError(BackupProblemTitle.DeletingBackups(outcome.Failed.Count),
+                askedFor == 1
+                    ? outcome.Failed[0].Problem
+                    : string.Join("\n", outcome.Failed.Select(f => $"{f.Item.CourseCode}, {f.Item.WhenDescription}: {f.Problem}")));
+        // After the delete, what was kept, and how to let it go: a Claude or
+        // Codex session's apart from this app's window's (#468, mac #458).
+        var keptBySession = outcome.Kept.Where(k => madeBySessions.Contains(Path.GetFullPath(k.FilePath))).ToList();
+        var keptByWindow = outcome.Kept.Except(keptBySession).ToList();
+        if (askedFor == 1 && outcome.Kept.Count == 1 && KeptSentence(outcome.Kept[0], askedIn) is { } keptNow)
+        {
+            await ShowError("This backup is kept", keptNow);
+            return;
+        }
+        var keptLines = keptByWindow.Select(k =>
+                $"The backup of {k.CourseCode} made {k.WhenDescription} is kept: an open assistant conversation can still " +
+                $"restore from it. {KeptBackupAdvice(k)}")
+            .Concat(SessionKeptLines(keptBySession))
+            .ToList();
+        if (keptLines.Count > 0)
+            await ShowError("These backups are kept", string.Join("\n", keptLines));
+    }
+
+    /// <summary>
+    /// Every OTHER window on this working folder re-reads its Backups list
+    /// only, after a delete of a backup or an archive; matched as the same
+    /// working folder (<see cref="WorkingFolder.IsTheSame"/>), not by path text.
+    /// </summary>
+    private void RefreshTheOtherWindowsOn(string folder)
+    {
         foreach (var other in App.OpenWindows.Where(w => !ReferenceEquals(w, _window)
-                     && w.Workspace.WorkspacePath is { } path
-                     && string.Equals(Path.GetFullPath(path), Path.GetFullPath(askedIn), StringComparison.OrdinalIgnoreCase)))
+                     && WorkingFolder.IsTheSame(folder, w.Workspace.WorkspacePath)))
         {
             other.Workspace.ReloadBackupsOnly();
             other.SidebarPane.Refresh();
         }
-        if (outcome.Failed.Count > 0)
-            await ShowError(BackupProblemTitle.DeletingBackups(outcome.Failed.Count),
-                string.Join("\n", outcome.Failed.Select(f => $"{f.Item.CourseCode}, {f.Item.WhenDescription}: {f.Problem}")));
-        // After the delete, what a Claude or Codex session kept, and how to let it go.
-        var sessionKept = outcome.Kept.Where(k => madeBySessions.Contains(Path.GetFullPath(k.FilePath))).ToList();
-        if (sessionKept.Count > 0)
-            await ShowError("These backups are kept", string.Join("\n", SessionKeptLines(sessionKept, nothingGoes: true)));
     }
 
     /// <summary>
-    /// What a Claude or Codex session kept, one line per course (#468):
-    /// <c>backupKeptForAClaudeSession</c> / <c>backupsKeptForAClaudeSession</c>
-    /// while the teacher is choosing, <c>finishTheClaudeSessionToDeleteItsBackup(s)</c>
-    /// once nothing more will go.
+    /// What a Claude or Codex session kept, one line per course (#468), once
+    /// nothing more will go: <c>finishTheClaudeSessionToDeleteItsBackup(s)</c>.
     /// </summary>
-    private static IEnumerable<string> SessionKeptLines(IReadOnlyList<BackupItem> kept, bool nothingGoes) =>
+    private static IEnumerable<string> SessionKeptLines(IReadOnlyList<BackupItem> kept) =>
         kept.GroupBy(k => k.CourseCode, StringComparer.OrdinalIgnoreCase)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .Select(group => (Course: group.First().CourseCode, Count: group.Count()))
-            .Select(entry => nothingGoes
-                ? entry.Count == 1
-                    ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(entry.Course)
-                    : AssistWording.FinishTheClaudeSessionToDeleteItsBackups(entry.Course)
-                : entry.Count == 1
-                    ? AssistWording.BackupKeptForAClaudeSession(entry.Course)
-                    : AssistWording.BackupsKeptForAClaudeSession(entry.Course, entry.Count));
+            .Select(entry => entry.Count == 1
+                ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(entry.Course)
+                : AssistWording.FinishTheClaudeSessionToDeleteItsBackups(entry.Course));
 
     /// <summary>The words a second assistant window is refused with, turned to this case.</summary>
     private static string KeptBackupAdvice(BackupItem item) =>
@@ -1183,7 +1229,7 @@ public sealed partial class SidebarPane : UserControl
         ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, item.CourseCode));
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Delete Backup…", Glyphs.Remove, Selecting(row, () => ConfirmDeleteBackup(item))));
+        menu.Items.Add(MenuItem(BackupDeleteWording.DeleteBackupsCommand(1), Glyphs.Remove, Selecting(row, () => DeleteBackup(item))));
         return menu;
     }
 
@@ -1561,7 +1607,7 @@ public sealed partial class SidebarPane : UserControl
         ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode));
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Delete Archive…", Glyphs.Remove, Selecting(row, () => ConfirmDeleteArchive(item))));
+        menu.Items.Add(MenuItem(BackupDeleteWording.DeleteArchiveTitle, Glyphs.Remove, Selecting(row, () => DeleteArchive(item))));
         return menu;
     }
 
@@ -1775,16 +1821,18 @@ public sealed partial class SidebarPane : UserControl
     /// <summary>Zip the whole course, leave it untouched, show it in Backups.</summary>
     private async Task BackUpCourse(Course course)
     {
-        if (Workspace.WorkspacePath is null) return;
+        // Which folder this backup belongs to: File > Open Recent stays live while it zips.
+        string? askedIn = Workspace.WorkspacePath;
+        if (askedIn is null) return;
         string when;
         try
         {
             // Off the UI thread (ruling 10): zipping takes seconds, and a backup
             // landing in the same second waits up to a second for the next (#187).
-            string courses = Workspace.CoursesDirectory();
+            string courses = Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn);
             // Marked while it zips, so Back Up Now and Remove Course grey in
             // the menu bar meanwhile (subjectMenus.situationKeys.copying, #488).
-            string zipKey = ZipKey(Workspace.WorkspacePath!, course.Code);
+            string zipKey = ZipKey(askedIn, course.Code);
             string zipPath;
             try
             {
@@ -1818,6 +1866,9 @@ public sealed partial class SidebarPane : UserControl
             await ShowError(alert.Title, alert.Message);
             return;
         }
+        // The zip ran off this thread: a window that shows another folder by
+        // now keeps its own list, and is not told of a backup it does not show.
+        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         Workspace.IsShowingBackups = true;   // the new backup should be visible
         Workspace.Reload();
         _window.ApplyState();
@@ -2036,15 +2087,15 @@ public sealed partial class SidebarPane : UserControl
     private async Task RestoreOneSection(int section, BackupItem item, OneSectionRestore.BackupFacts facts)
     {
         string coursesDirectory = Workspace.CoursesDirectory();
-        string? folder = Workspace.WorkspacePath;
+        string? askedIn = Workspace.WorkspacePath;
         string? BusyRefusal()
         {
-            if (folder is null) return null;
-            if (CourseActivity.FolderRenameRefusal(folder, item.CourseCode) is { } renaming) return renaming;
-            if (CourseActivity.IsPreviewingOrPublishing(folder, item.CourseCode))
+            if (askedIn is null) return null;
+            if (CourseActivity.FolderRenameRefusal(askedIn, item.CourseCode) is { } renaming) return renaming;
+            if (CourseActivity.IsPreviewingOrPublishing(askedIn, item.CourseCode))
                 return $"{item.CourseCode} is previewing or deploying right now. Stop that first, then restore.";
-            if (CourseActivity.AssistHoldRefusal(folder, item.CourseCode, CourseActivity.StructuralWork.Restore) is { } held) return held;
-            if (SectionMenuActivity.IsChanging(folder, item.CourseCode, section) || AssistActivity.IsWorking(folder, item.CourseCode, section))
+            if (CourseActivity.AssistHoldRefusal(askedIn, item.CourseCode, CourseActivity.StructuralWork.Restore) is { } held) return held;
+            if (SectionMenuActivity.IsChanging(askedIn, item.CourseCode, section) || AssistActivity.IsWorking(askedIn, item.CourseCode, section))
                 return OneSectionRestoreWording.Busy(section, item.CourseCode);
             return null;
         }
@@ -2055,8 +2106,8 @@ public sealed partial class SidebarPane : UserControl
         // marks it: Back Up Now, Remove Course and every Restore… grey, and
         // the assistant is refused (CourseIsBeingCopied). The mac refuses at
         // the top of restoreOneSection on isBeingCopied for the same reason.
-        if (folder is null || RestoreWaits(item.CourseCode)) return;
-        string zipKey = ZipKey(folder, item.CourseCode);
+        if (askedIn is null || RestoreWaits(item.CourseCode)) return;
+        string zipKey = ZipKey(askedIn, item.CourseCode);
         MenuSectionRestore.Result result;
         // The mark is taken inside the try, so the finally takes it away whatever the redraw does (873-9b).
         try
@@ -2074,7 +2125,10 @@ public sealed partial class SidebarPane : UserControl
             _window.ApplyMenuEnablement();
             RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
         }
-        if (result.ArchivePath is not null || result.Finished)
+        // The restore ran off this thread: a window that shows another folder
+        // by now keeps its own list and selection; the sentence below still
+        // says what happened to the course it was asked for.
+        if ((result.ArchivePath is not null || result.Finished) && !TheFolderMovedUnderThisConfirmation(askedIn))
         {
             Workspace.Reload();
             if (result.Finished) Workspace.Selection = new SidebarSelection.SectionItem(item.CourseCode, section);
@@ -2098,9 +2152,9 @@ public sealed partial class SidebarPane : UserControl
     {
         // A press that got through while a copy of the course is being made returns, saying nothing (873-9d1, the
         // mac's restoreBackup 2859: if isBeingCopied(item.courseCode) { return }); every Restore… is greyed then.
-        string? folder = Workspace.WorkspacePath;
-        if (folder is null || RestoreWaits(item.CourseCode)) return;
-        string zipKey = ZipKey(folder, item.CourseCode);
+        string? askedIn = Workspace.WorkspacePath;
+        if (askedIn is null || RestoreWaits(item.CourseCode)) return;
+        string zipKey = ZipKey(askedIn, item.CourseCode);
         string? kept;
         PicturesMissingReport? picturesMissing;
         try
@@ -2130,9 +2184,14 @@ public sealed partial class SidebarPane : UserControl
                 _window.ApplyMenuEnablement();
                 RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
             }
-            Workspace.Reload();
-            Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
-            _window.ApplyState();
+            // The restore ran off this thread: a window that shows another
+            // folder by now keeps its own list and selection.
+            if (!TheFolderMovedUnderThisConfirmation(askedIn))
+            {
+                Workspace.Reload();
+                Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
+                _window.ApplyState();
+            }
             kept = RestoreWholeCourseWording.WhatWasKept(restored, item.CourseCode);
             picturesMissing = PicturesMissingReport.After(restored, item.CourseCode);
         }
@@ -2169,60 +2228,69 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// True when deleting this zip would erase the LAST copy of the course:
-    /// it is gone from Courses & Clubs and no other archive or backup of it
-    /// remains. The warning surveys the other copies before it speaks.
+    /// Delete Backup for one backup, from the sidebar, the Course menu or the
+    /// pane (#899 W9d, the mac's <c>deleteBackup</c>): the one-item case of
+    /// <see cref="DeleteBackups"/>, asking nothing. Only when the backup's
+    /// drive keeps no Recycle Bin (off, or the backup over its limit) is the
+    /// teacher asked, once, in the Finder's words (<c>deleteBackup.noTrashQuestion</c>);
+    /// Delete then removes it for good with no Undo step, Cancel leaves it.
     /// </summary>
-    private bool IsOnlyRemainingCopy(string courseCode, string zipPath) =>
-        !Workspace.Courses.Any(c => c.Code == courseCode)
-        && !Workspace.ArchivedItems.Any(a => a.CourseCode == courseCode && a.SectionNumber is null && a.FilePath != zipPath)
-        && !Workspace.BackupItems.Any(b => b.CourseCode == courseCode && b.FilePath != zipPath);
-
-    public async void ConfirmDeleteBackup(BackupItem item)
+    public async void DeleteBackup(BackupItem item)
     {
-        // Which folder this confirmation belongs to, taken BEFORE it goes up.
+        // Which folder this delete belongs to, taken before anything is asked.
         string? askedIn = Workspace.WorkspacePath;
-        // A backup an assistant can still restore from is KEPT, said at once
-        // (#468; doorCourseHold.holds.backups names this path). Until #468 the
-        // single delete went straight to the file, held or not.
-        if (askedIn is not null && KeptSentence(item, askedIn) is { } keptAtOnce)
-        {
-            await ShowError("This backup is kept", keptAtOnce);
-            return;
-        }
-        string consequence = IsOnlyRemainingCopy(item.CourseCode, item.FilePath)
-            ? $"This backup is the only remaining copy of {item.CourseCode} — the course is no longer " +
-              $"in Courses & Clubs. Deleting it removes {item.CourseCode} for good."
-            : $"The backup made {item.WhenDescription} is deleted for good. " +
-              $"{item.CourseCode} itself, and every other copy of it, stays put.";
-        var dialog = new ContentDialog
-        {
-            Title = $"Delete this backup of {item.CourseCode}?",
-            Content = consequence,
-            PrimaryButtonText = "Delete",
-            CloseButtonText = "Cancel",
-        };
-        DialogButtons.AskWithNoDefault(dialog);   // deleted for good: no default, the focus on Cancel (#979)
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         if (askedIn is null) return;
-        // The one-item case of the delete-several: re-read the hold at the
-        // moment of deleting, and leave the same trail line ("backups deleted":
-        // "written by the single delete and the delete-several alike").
-        var outcome = BackupDeleter.Delete(new[] { item }, HeldBackups.For(askedIn, Workspace.BackupItems), Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn));
-        if (BackupDeleter.WritesATrailLine(outcome))
+        if (_aDeleteIsUnderWay) return;
+        _aDeleteIsUnderWay = true;
+        try
         {
-            ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted,
-                BackupDeleter.TrailLine(outcome, HeldBackups.ByOtherSessions(askedIn)));
-            if (Workspace.Selection is SidebarSelection.BackupEntry(var id) && id == item.Id)
-                Workspace.Selection = null;
-            Workspace.Reload();
-            _window.ApplyState();
+            var held = HeldBackups.For(askedIn, Workspace.BackupItems);
+            string courses = Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn);
+            var outcome = await Task.Run(() => BackupDeleter.Delete(new[] { item }, held, courses, askedIn));
+            if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
+            {
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;
+                outcome = await Task.Run(() => BackupDeleter.DeleteForGood(noRecycleBin, courses));
+            }
+            await FinishBackupDeletion(outcome, askedIn, 1);
         }
-        else if (outcome.Kept.Count > 0 && KeptSentence(item, askedIn) is { } keptNow)
-            await ShowError("This backup is kept", keptNow);
-        if (outcome.Failed.Count > 0)
-            await ShowError(BackupProblemTitle.DeletingBackups(1), outcome.Failed[0].Problem);
+        finally { _aDeleteIsUnderWay = false; }
+    }
+
+    /// <summary>
+    /// The one question a delete of ONE file asks, only when its drive keeps
+    /// no Recycle Bin (off, or the file over its limit): the Finder's words
+    /// (<c>deleteBackup.noTrashQuestion</c>) with the file's name. True when
+    /// the teacher chose Delete and the folder is still the one asked in.
+    /// Every such caller asks through here, as the mac's model asks from
+    /// every caller (Win-10 review MEDIUM 1): the row's Delete Backup, All
+    /// Backups with one chosen or several, and Delete Archive. A file kept
+    /// online only is asked about in the sentence the deleter carries instead
+    /// (<paramref name="onlineOnlyMessage"/>), with no title (Round 22 number 4,
+    /// Round 28): Undo could not bring it back.
+    /// </summary>
+    private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn, string? onlineOnlyMessage = null)
+    {
+        var dialog = onlineOnlyMessage is not null
+            ? new ContentDialog
+            {
+                Content = new TextBlock { Text = onlineOnlyMessage, TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = BackupDeleteWording.OneDriveDelete,
+                CloseButtonText = BackupDeleteWording.OneDriveCancel,
+            }
+            : new ContentDialog
+            {
+                Title = BackupDeleteWording.NoRecycleBinTitle(fileName),
+                Content = new TextBlock { Text = BackupDeleteWording.NoRecycleBinMessage, TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,
+                CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,
+            };
+        // Delete is plain, never the accent (deleteIsDestructive false: the
+        // teacher chose the delete); no default, the focus on Cancel, which
+        // Esc presses (#979).
+        DialogButtons.AskWithNoDefault(dialog);
+        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return false;
+        return !TheFolderMovedUnderThisConfirmation(askedIn);
     }
 
     /// <summary>
@@ -2240,39 +2308,56 @@ public sealed partial class SidebarPane : UserControl
               $"{item.WhenDescription}. {KeptBackupAdvice(item)}";
     }
 
-    public async void ConfirmDeleteArchive(ArchivedItem item)
+    /// <summary>
+    /// Delete Archive (#899 W9e, the mac's <c>deleteArchive</c>): asks nothing
+    /// and sends the archive to the Recycle Bin as ONE Undo step. Only when
+    /// its drive keeps no Recycle Bin (off, or the archive over its limit) is
+    /// the teacher asked, once, in Delete Backup's words with the archive's
+    /// file name; Delete then removes it for good with no step, Cancel leaves
+    /// it. Any other failure is "Could not delete the archive" with its reason.
+    /// </summary>
+    public async void DeleteArchive(ArchivedItem item)
     {
-        // Which folder this confirmation belongs to, taken BEFORE it goes up.
+        // Which folder this delete belongs to, taken before anything is asked.
         string? askedIn = Workspace.WorkspacePath;
-        // Sections inside a still-present course are never the only copy;
-        // the survey matters for whole-course archives.
-        bool onlyCopy = item.SectionNumber is null && IsOnlyRemainingCopy(item.CourseCode, item.FilePath);
-        string consequence = onlyCopy
-            ? $"This archive is the only remaining copy of {item.CourseCode} — the course is no longer " +
-              $"in Courses & Clubs. Deleting it removes {item.CourseCode} for good."
-            : $"The archive of {item.Title} is deleted for good. Everything else stays put.";
-        var dialog = new ContentDialog
-        {
-            Title = $"Delete this archive of {item.Title}?",
-            Content = consequence,
-            PrimaryButtonText = "Delete",
-            CloseButtonText = "Cancel",
-        };
-        DialogButtons.AskWithNoDefault(dialog);   // deleted for good: no default, the focus on Cancel (#979)
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        if (askedIn is null) return;
+        if (_aDeleteIsUnderWay) return;
+        _aDeleteIsUnderWay = true;
         try
         {
-            CourseRestorer.DeleteArchive(item);
-            if (Workspace.Selection is SidebarSelection.ArchivedEntry(var id) && id == item.Id)
-                Workspace.Selection = null;
-            Workspace.Reload();
-            _window.ApplyState();
+            var outcome = await Task.Run(() => ArchiveDeleter.Delete(item, askedIn));
+            if (outcome.AskAboutDeletingForGood)
+            {
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;
+                outcome = await Task.Run(() => ArchiveDeleter.DeleteForGood(item));
+            }
+            if (ArchiveDeleter.WritesATrailLine(outcome))
+                ActivityTrail.Note(ActivityTrail.Event.ArchiveDeleted, ArchiveDeleter.TrailLine(item, outcome));
+            // An archive already gone from disk could not go: the list is
+            // re-read then too, so its row goes (sweep int-29 MEDIUM).
+            if (ArchiveDeleter.ReloadsTheWindow(outcome))
+            {
+                // The delete ran off this thread: a window that shows another
+                // folder by now keeps its own selection and list.
+                if (!TheFolderMovedUnderThisConfirmation(askedIn))
+                {
+                    if (Workspace.Selection is SidebarSelection.ArchivedEntry(var id) && id == item.Id)
+                        Workspace.Selection = null;
+                    Workspace.Reload();
+                    _window.ApplyState();
+                }
+                RefreshTheOtherWindowsOn(askedIn);
+            }
+            if (outcome.Problem is { } problem)
+                await ShowError(BackupProblemTitle.DeletingArchive, problem);
         }
         catch (Exception error)
         {
+            // Anything that escapes the door is this alert, never a closed
+            // app: this is an async void (sweep int-29 LOW 2).
             await ShowError(BackupProblemTitle.DeletingArchive, error.Message);
         }
+        finally { _aDeleteIsUnderWay = false; }
     }
 
     public async void ConfirmRestore(ArchivedItem item)

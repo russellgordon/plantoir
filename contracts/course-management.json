@@ -3531,6 +3531,38 @@
       "cancelKey": "Escape",
       "why": "The Finder's own words on a drive with no Trash (round 6 Q2, letter for letter). {fileName} is the backup's file name. Delete is a plain button, not the destructive style: HIG, Alerts: \"Use the destructive style to identify a button that performs a destructive action people didn’t deliberately choose.\" The teacher chose Delete Backup, so Delete carries out what they asked for, as the Finder's Empty Trash button does."
     },
+    "oneDriveOnlineOnlyQuestion": {
+      "platform": "windows",
+      "message": "This backup is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring it back.",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "why": "Windows only (Russell, Round 22 number 4, 2026-12-16, letter for letter): a backup OneDrive keeps online only goes to OneDrive's online recycle bin when deleted, not this PC's Recycle Bin, so Undo could not bring it back. One such backup is asked about first, as one on a drive with no Recycle Bin is, with no title, Delete plain and the focus on Cancel; Delete removes it with no Undo step. Among several, oneDriveOnlineOnlySeveralQuestion asks once (Round 28). The mac has no such file."
+    },
+    "oneDriveOnlineOnlySeveralQuestion": {
+      "platform": "windows",
+      "some": "{count} of these {total} backups are stored in OneDrive. Deleting them moves them to OneDrive’s recycle bin, and Undo can’t bring those {count} back.",
+      "one": "1 of these {total} backups is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring that one back.",
+      "all": "These {total} backups are stored in OneDrive. Deleting them moves them to OneDrive’s recycle bin, and Undo can’t bring them back.",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "why": "Windows only (Russell, Round 28 numbers 2 and 2b, 2026-12-16, letter for letter): several backups chosen, some kept online only by OneDrive, are asked about ONCE before anything is deleted; {total} is how many were chosen, {count} how many OneDrive keeps online only. Delete removes every one chosen: those kept online only for good (OneDrive's recycle bin, no step), the rest as one Undo step; Cancel removes none. No title, Delete plain, the focus on Cancel, as oneDriveOnlineOnlyQuestion."
+    },
+    "anotherServiceOnlineOnlyQuestion": {
+      "platform": "windows",
+      "message": "This backup is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring it back.",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "why": "Windows only (Russell, Round 28 number 3, 2026-12-16, letter for letter): ONE backup that a service other than OneDrive (Dropbox, iCloud, Box) keeps online only is asked about first, as oneDriveOnlineOnlyQuestion; Delete removes it with no Undo step. Several are asked about once, in anotherServiceOnlineOnlySeveralQuestion's words."
+    },
+    "anotherServiceOnlineOnlySeveralQuestion": {
+      "platform": "windows",
+      "some": "{count} of these {total} backups are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring those {count} back.",
+      "one": "1 of these {total} backups is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring that one back.",
+      "all": "These {total} backups are stored online only. Deleting them may not put them in the Recycle Bin, and Undo can’t bring them back.",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "why": "Windows only (Russell, Round 28 number 3, 2026-12-16: 'several in the pattern of number 2'; the words the Win-39 review built on that pattern, confirmed by the director): several backups chosen, some kept online only by a service other than OneDrive, are asked about ONCE before anything is deleted, as oneDriveOnlineOnlySeveralQuestion. A choice that mixes OneDrive and another service is set aside: OneDrive's question is asked, the other service's go through the Recycle Bin as before."
+    },
     "notMoved": {
       "couldNotRecord": {
         "one": "Another change was still being saved, so the {thing} was left where it was. Try {action} again in a moment.",
@@ -3556,6 +3588,9 @@
     "rule": "Delete Archive asks nothing: the archive goes to the Trash at once, as ONE Undo step (action deleteArchive, one trash op), and Undo brings it back. Only when the trash call says the drive has no Trash is the teacher asked, in deleteBackup.noTrashQuestion's words with the archive's file name as {fileName}; Delete then removes it for good with no step, Cancel leaves it. Any other failure is the alert titled 'Could not delete the archive', with the reasons of deleteBackup.notMoved ({thing} is archive, the one form, {action} is Delete Archive) when the item was not moved, nothing asked.",
     "why": "Russell's round 6 Q2 (2026-12-12): Delete Backup and Delete Archive like the Finder. The confirmation and its three for-good messages are gone (HIG, Alerts: \"Avoid displaying alerts for common, undoable actions, even when they're destructive.\").",
     "title": "Delete Archive",
+    "oneDriveOnlineOnlyQuestion": "This archive is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring it back.",
+    "anotherServiceOnlineOnlyQuestion": "This archive is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring it back.",
+    "onlineOnlyWhy": "Windows only (Russell, Round 28 numbers 1 and 3, 2026-12-16, letter for letter): an archive kept online only, by OneDrive or another service, is asked about first, with no title, Delete plain and the focus on Cancel; Delete removes it for good with no Undo step, Cancel leaves it. The mac has no such file.",
     "titleWhy": "HIG, Menus: an ellipsis only when the command needs more information before it acts; this one asks for none."
   }
 }
