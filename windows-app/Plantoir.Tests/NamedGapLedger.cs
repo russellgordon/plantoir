@@ -1091,6 +1091,7 @@ internal static class NamedGapLedger
         // #1071 D2 (2026-12-17): the scheduleRan line's fold row (a Schedule Deploy step leaves the list when its deploy runs); Windows' copy of #1071 D6 folds it.
         Owed(UndoFoldMoves, 1071, V200, Reason1071D2,
              "done, holding an external op that sets scheduledDeploy:<job> --scheduleRan (with that job)--> ranOut (off the list, nothing shown)"),
+        // #1071 D4d: undo.stoodInCases is read by no Windows replay yet; held whole (Reason1071D4d: the mac's #1071 D4d, 2026-12-17: stoodIn on the undoing and undone lines of an Undo of a first deploy; Windows' copy of #1071 folds it).
         // #1071 D2: undo.websiteCheckCases, undo.websiteReachCases and undo.deployStepCases are read by no Windows replay yet; held whole under Reason1071D2.
         // #1071 D2: the external family website and the op kind folderDeploy are unknown to Windows' reader (an unreadable op, a barrier) until its copy of #1071.
         // #899 u7-13 (2026-12-16): each step's Undo and Redo title; the Windows copy of u7-13 names them.
