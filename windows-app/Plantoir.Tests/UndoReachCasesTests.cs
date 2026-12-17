@@ -11,6 +11,7 @@ namespace Plantoir.Tests;
 /// reached must be the row's. The bookmark row alone is held by name
 /// (<see cref="NamedGapLedger"/>, Reason949E8): Windows keeps paths.
 /// </summary>
+[Collection(SharedActivityState.Name)]
 public sealed class UndoReachCasesTests : IDisposable
 {
     private const string TheStepsId = "0b4e7a52-1c2d-4e3f-8a9b-0c1d2e3f4a5b";

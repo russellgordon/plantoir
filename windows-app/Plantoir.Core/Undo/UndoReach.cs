@@ -17,9 +17,11 @@ namespace Plantoir.Core.Undo;
 /// <remarks>
 /// Windows keeps a path for each entry, not a bookmark: a folder moved after it
 /// was last opened is found once the teacher opens it at its new place, which
-/// puts it in Open Recent (<c>NamedGapLedger</c>, Reason949E8). Only the app
-/// reads this: <c>plantoir-mcp</c> keeps its own conversation's undo and never
-/// reads a working folder's Undo list.
+/// puts it in Open Recent (<c>NamedGapLedger</c>, Reason949E8). The app and
+/// <c>plantoir-mcp</c> both read it: the server opens the working folder's
+/// Undo list too (<c>AssistWorkspace</c>), with the Open Recent list its
+/// settings held when it started. Only the app sets <see cref="Diagnostic"/>,
+/// so the Round 30 line is said in the app's support log, never the server's.
 /// </remarks>
 public static class UndoReach
 {
@@ -57,7 +59,8 @@ public static class UndoReach
         var matching = new List<string>();
         foreach (string entry in recents)
         {
-            if (string.IsNullOrWhiteSpace(entry) || IsInARecycleBin(entry) || !DriveIsConnected(entry)) continue;
+            // A drive not connected is passed over by Carries' Directory.Exists.
+            if (string.IsNullOrWhiteSpace(entry) || IsInARecycleBin(entry)) continue;
             if (!Carries(entry, wanted, clock)) continue;
             if (!matching.Any(path => IsSameFolder(path, entry))) matching.Add(entry);
         }
@@ -93,13 +96,6 @@ public static class UndoReach
             if (string.Equals(part, "$Recycle.Bin", StringComparison.OrdinalIgnoreCase)) return true;
         }
         return false;
-    }
-
-    /// <summary>The path's drive (or share) is there now.</summary>
-    private static bool DriveIsConnected(string path)
-    {
-        string? root = Path.GetPathRoot(path);
-        return !string.IsNullOrEmpty(root) && Directory.Exists(root);
     }
 
     private static bool IsSameFolder(string one, string other) =>

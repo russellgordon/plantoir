@@ -13,5 +13,5 @@ Branch `issue/949-e8-a-moved-folder-is-found` from E7's head 154cacb3c (E5, E6).
 `UndoReachCasesTests` (replays 7 of the 8 rows), `UndoReachTests` (6, new). Tests first: 6ef0dd7d3 (a stub `UndoReach` that looks only at the own path). Seen RED at 6ef0dd7d3 (5 of 7 failed; the own-path and Recycle Bin cases pass on the stub by construction). Green at 3be0de388 in VM A: every class with Undo in its name, 2193 of 2194 (1 skipped, as before), and AssistUndoIsEditUndo, EditUndoMenu*, UndoMenuAnswer*, NamedGapLedger; the app builds (x64 Debug). Must-fail: `vm-tools/guest/949-e8-mustfail.json`, 6 rows, not run.
 
 ## Set aside
-- The Open Recent list read while another thread replaces it, or the MCP server's settings read once at its start (a folder reopened after the server started is not among its recents). Line: the Round 30 line above in that process's log.
+- The Open Recent list read while another thread replaces it, or the MCP server's settings read once at its start (a folder reopened after the server started is not among its recents). Line: in the app, the Round 30 line above; in the server, none (it sets no `UndoReach.Diagnostic`).
 - A duplicated folder (two copies both opened) or a folder moved while Plantoir was closed and not reopened: greyed plain, by the rule. Line: the Round 30 line with its count.

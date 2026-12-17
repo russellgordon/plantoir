@@ -40,7 +40,10 @@ internal sealed class UndoForThisProcess
         Memory = new UndoProcessMemory();
         Journal = new UndoJournal(folder, theClock, UndoJournalChecks.ProcessIsAlive,
                                   step => UndoJournalChecks.FolderIsReachable(step, theClock),
-                                  memory: Memory);
+                                  memory: Memory)
+        {
+            TrustsItsOwnCanReach = false,
+        };
     }
 
     internal string Folder { get; }

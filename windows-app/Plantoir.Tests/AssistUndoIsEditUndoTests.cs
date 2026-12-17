@@ -212,7 +212,7 @@ public sealed class AssistUndoIsEditUndoTests : IDisposable
 
         Assert.False(choice.MovedTheStep);
         Assert.True(File.Exists(page));
-        Assert.Equal(AssistWording.EditUndoCancelled(choice.Title!), AssistEditUndoReply.For(choice, true));
+        Assert.Equal("Plantoir did not undo Add Section, because you chose Cancel.", AssistEditUndoReply.For(choice, true));
         Assert.False(AssistEditUndoReply.Answer(choice, true).MovedTheStep);
     }
 

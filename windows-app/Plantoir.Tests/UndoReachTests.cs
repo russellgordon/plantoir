@@ -123,7 +123,11 @@ public sealed class UndoReachTests : IDisposable
         Assert.Null(UndoReach.Root(working, [binned], TimeProvider.System));
     }
 
-    /// <summary>A recent on a drive letter not present is passed over, and the one recent that is there is reached.</summary>
+    /// <summary>
+    /// A recent on a drive letter not present is passed over, and the one
+    /// recent that is there is reached. Holds by construction: a folder on a
+    /// drive not connected does not exist, so it carries no id (E8 review LOW 3).
+    /// </summary>
     [Fact]
     public void ADriveLetterNotPresentIsPassedOver()
     {

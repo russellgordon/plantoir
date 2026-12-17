@@ -113,14 +113,21 @@ internal sealed class UndoJournal
     /// <summary>
     /// #949 E8: the step's working folder as reached now (<see cref="UndoReach"/>:
     /// its own path, else the one Open Recent folder carrying its id); null: not
-    /// reached or no folder. A test's own <see cref="CanReach"/> that says yes
-    /// where <see cref="UndoReach"/> finds nothing is given the step's own path.
+    /// reached or no folder. Only a journal a test builds with its own
+    /// <see cref="CanReach"/> (<see cref="TrustsItsOwnCanReach"/>) is given the
+    /// step's own path where that says yes and <see cref="UndoReach"/> finds
+    /// nothing; the app's list never falls back to a path it did not check
+    /// (E8 review LOW 2).
     /// </summary>
     internal string? ReachedRoot(UndoStep step)
     {
         if (step.WorkingFolder is not { } folder || !CanReach(step)) return null;
-        return UndoReach.Root(folder, Clock) ?? folder.PathAtTheTime;
+        if (UndoReach.Root(folder, Clock) is { } reached) return reached;
+        return TrustsItsOwnCanReach ? folder.PathAtTheTime : null;
     }
+
+    /// <summary>A test's seam: true for a journal built with its own <see cref="CanReach"/>; false for this process's list (<see cref="UndoForThisProcess"/>).</summary>
+    internal bool TrustsItsOwnCanReach { get; init; } = true;
     internal UndoProcessMemory Memory { get; }
     internal long SegmentBytes { get; }
 
