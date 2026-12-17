@@ -35,6 +35,7 @@ public static class McpInstructions
         "Before the first change you make to a course in this conversation, back up that course with " + BackUpToolName + ".";
 
     public const string Text =
+        BackUpBeforeTheFirstChange + "\n\n" +
         "Plantoir turns a teacher's course notes into a website per class section. These tools act on one working folder.\n\n" +
         "Plan, show, then act. Most tools that change pages have a plan_ twin: call the plan first, show the teacher " +
         "what it said in full, and wait for them to agree before calling the tool that writes. For one that has none " +
