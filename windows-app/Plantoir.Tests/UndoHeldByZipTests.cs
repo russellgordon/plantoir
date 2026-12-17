@@ -232,7 +232,9 @@ public sealed class UndoHeldByZipTests : IDisposable
                 case "undo":
                 case "redo":
                     lastBackward = entry == "undo";
-                    if (expect == "greyed" && index == then.Count - 1)
+                    // The menu reads identity alone (a zip whose folder lists
+                    // differently is found out only by the Undo itself, test 3).
+                    if (expect == "greyed" && index == then.Count - 1 && zip != "listsDifferently")
                         Assert.False(new UndoDoor(journal).JudgeForTheMenu(lastBackward).IsEnabled, title + ": the menu did not grey it");
                     Dictionary<string, byte[]> listBefore = BytesUnder(fixture.ListFolder);
                     last = lastBackward ? new UndoDoor(journal).Undo() : new UndoDoor(journal).Redo();
