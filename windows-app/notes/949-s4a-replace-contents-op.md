@@ -17,6 +17,12 @@ Brief: `vm-tools/briefs/2026-12-17-win-S4a-a-courses-contents-replaced-in-place.
 - "Done" items 2 and 3 of the brief (a test-made step undone and redone through the door; a killed Undo settled first). The Mac's tests 4 to 14 that need the move are not copied.
 - The step's leftOut release when the leftOut zip is not in the held place: unreachable by the reader (it refuses that).
 
+## Second writer (from 18:21, hard stop 20:21)
+
+- The "hang": not reproduced. With `--blame-hang-timeout 2m` (now in `vm-tools/guest/win-proof.ps1`, with HANG lines in the summary) `UndoRestoreFromArchivedStepTests` alone (runs/s4a-hang1) and the fifteen classes (runs/s4a-hang2) finish in about two minutes at cd5afe169: 588 passed of 590, 1 skipped, 1 failed, test 13. No test or product wait without end was found; the stopped run left no log (the VM was parked), so its cause is unknown.
+- Test 13 failed because `RestoreSwap.HoldTheCourse` is a named mutex, which the thread that holds it may take again: the test's own hold let the restore go ahead. Fixed in the test (the other restore holds on a thread of its own), ffb08b101. The product is not changed: two restores of one course on one thread at once cannot happen.
+- Not started by this writer: everything under "Not done" above (the move, RestoreSettle in recovery, wholeOps, the greying, done-items 2 and 3).
+
 ## Tests
 
 `UndoReplaceContentsTests` (new, 8 tests, one a theory of 10): tests-first cf210fd07, red by build (`UndoReplaceContents`, `UndoOp.ContentsBefore` absent). VM A at ae17447ab (the code commit): 13 classes, 549 passed of 551, 1 skipped, 1 failed (`UndoWriterScanTests`: the new file's one delete not counted; fixed in the next commit). The run at the head (ea4709de8, the 13 plus `UndoRestoreFromArchivedStepTests` and `UndoRemoveCourseStepTests`) gave no RUN_DONE in 45 minutes: stopped, VM A parked, lock freed. The head is NOT proven; the S3 review commit's tests 12 to 14 have never run.
