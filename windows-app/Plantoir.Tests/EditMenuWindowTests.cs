@@ -170,4 +170,21 @@ public sealed class EditMenuWindowTests : IDisposable
         Assert.DoesNotContain("DispatcherTimer", edit);
         Assert.DoesNotContain("Thread.Sleep", edit);
     }
+
+    /// <summary>
+    /// #949 E1c, seen in the look (VM A): a step the menu's own server makes
+    /// (Hide Pages…, Publish Pages…, in plantoir-mcp, another process) gives
+    /// back no lock in this one, so Edit ▸ Undo stayed greyed after the hide.
+    /// The window judges the menu again when its menu call ends.
+    /// </summary>
+    [Fact]
+    public void AStepTheMenusServerMadeIsHeardWhenTheCallEnds()
+    {
+        string verbs = AppFile("MainWindow.Verbs.cs");
+        int at = verbs.IndexOf("private void VerbsChanged()", StringComparison.Ordinal);
+        Assert.True(at >= 0, "VerbsChanged is gone");
+        string body = verbs.Substring(at, verbs.IndexOf("\n\n", at, StringComparison.Ordinal) - at);
+        Assert.Contains("JudgeTheEditMenuAgain()", body);
+        Assert.Contains("IsRunning", body);
+    }
 }
