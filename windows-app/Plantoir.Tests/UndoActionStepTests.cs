@@ -224,12 +224,14 @@ public sealed class UndoActionStepTests : IDisposable
     }
 
     /// <summary>
-    /// rule.links (#949 W0: one mode, live): a page inside the working folder
-    /// that is a symbolic link is written THROUGH the link, and the link stays
-    /// a link; the step is recorded.
+    /// A page inside the working folder that is a symbolic link to a file
+    /// outside it (#949 W0: one mode, live): the step cannot name the file it
+    /// writes, so it is refused before anything changes; the link stays a link,
+    /// the file it leads to is untouched, and one trail line says nothing was
+    /// changed.
     /// </summary>
     [Fact]
-    public void ALinkedPageIsWrittenThroughItsLinkAndStaysALink()
+    public void ALinkedPageToAFileOutsideIsRefusedBeforeAnythingChanges()
     {
         ACourse();
         string outside = Path.Combine(_root, "outside");
@@ -241,12 +243,13 @@ public sealed class UndoActionStepTests : IDisposable
         UndoActionStep step = Step(List());
         step.Write(Full(Day2), Class(2, draft: false));
 
-        step.Make();
+        Assert.Throws<UndoStepRefusedException>(step.Make);
 
         Assert.Equal(UndoLinks.What.Link, UndoLinks.Look(Full(Day2)));
-        Assert.Equal(Class(2, draft: false), File.ReadAllText(target));
-        Assert.Single(Begins());
-        Assert.Empty(_trail);
+        Assert.Equal(Class(2, draft: true), File.ReadAllText(target));
+        Assert.Empty(Begins());
+        UndoTrailLine line = Assert.Single(_trail);
+        Assert.Equal(UndoTrail.CouldNotRecordWords("publishPages", "a file it writes cannot be named in a step", UndoUnrecordedChange.NothingWasChanged), line.Words);
     }
 
     /// <summary>

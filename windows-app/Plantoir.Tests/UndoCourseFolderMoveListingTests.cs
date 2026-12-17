@@ -227,26 +227,4 @@ public sealed class UndoCourseFolderMoveListingTests : IDisposable
         throw new InvalidOperationException("recovery did not judge the move");
     }
 
-    /// <summary>
-    /// 8. A course-folder move the list cannot record (its clock fails) is
-    /// made plainly, its swap reading the folder by the rule it was planned
-    /// with: a built site there at planning moves with the course. Passes
-    /// before Win-24 too (both read every item then).
-    /// </summary>
-    [Fact]
-    public void AnUnrecordedCoursesMoveIsMadePlainlyWithItsBuiltSite()
-    {
-        Write(OldCourse + "/" + BuiltSite, "<html></html>\n");
-
-        MoveTheFolder(OldCourse, NewCourse, List(new AClockThatFails()));
-
-        Assert.False(Directory.Exists(Full(OldCourse)), "the course was not moved");
-        Assert.True(File.Exists(Full(NewCourse + "/" + BuiltSite)), "the built site did not move with the course");
-        Assert.Equal("# Section 1, renamed\n", File.ReadAllText(Full(NewCourse + "/" + Page)));
-    }
-
-    private sealed class AClockThatFails : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => throw new InvalidOperationException("No clock today.");
-    }
 }

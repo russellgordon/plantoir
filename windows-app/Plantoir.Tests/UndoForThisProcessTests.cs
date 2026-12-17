@@ -217,7 +217,7 @@ public sealed class UndoForThisProcessTests : IDisposable
             Assert.True(holding.Wait(TimeSpan.FromSeconds(30)), "the put-back never started");
             var waiting = new UndoForThisProcess(ListFolder, null);
             UndoOutcome refused = waiting.Door().Perform(Draft(Third));
-            Assert.Equal(UndoOutcomeKind.CouldNotRecordTheStep, refused.Kind);
+            Assert.Equal(UndoOutcomeKind.AnotherChangeIsUnderWay, refused.Kind);
             Assert.Equal(Old(Third), File.ReadAllBytes(Full(Third)));
             Assert.Equal(UndoOutcomeKind.ListUnavailable, waiting.Door().Undo().Kind);
             UndoRecoveryRun? launch = waiting.RecoverAtLaunch();
