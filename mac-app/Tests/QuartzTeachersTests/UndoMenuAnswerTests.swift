@@ -248,6 +248,15 @@ final class UndoMenuAnswerTests: XCTestCase {
         XCTAssertEqual(judged.title, "Undo Add Meeting")
         let unreachable: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer.titled(.backward, of: step, isEnabled: true, resolveRoot: { (_: UndoWorkingFolder) -> URL? in nil })
         XCTAssertEqual(unreachable.title, "Undo Add Class", "a course that cannot be read is a class")
+        // A name with Classes in it, read through the same settings: the
+        // plural follows the word too (the review of u7-14d, LOW 2).
+        let reDate: UndoStep = UndoStep(
+            seq: 2, madeAt: "2026-12-16T08:00:00.000Z", action: UndoAction(key: "reDateClasses", arguments: [:]),
+            madeBy: "menu", workingFolder: folder, course: "CLB1O", section: 1,
+            actionClass: "A", holds: nil, ops: []
+        )
+        let reDated: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer.titled(.forward, of: reDate, isEnabled: true, resolveRoot: { (_: UndoWorkingFolder) -> URL? in root })
+        XCTAssertEqual(reDated.title, "Redo Re-date Meetings")
     }
 
     /// The guard for later pieces: every action key a step is made under has

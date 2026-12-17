@@ -419,17 +419,32 @@ final class EditUndoCommandsTests: XCTestCase {
         manager.setActionName("Typing")
         manager.endUndoGrouping()
         let focus: EditUndoFocus = EditUndoFocus.reading(firstResponder: made.window.firstResponder, sheetOrAlertIsOpen: false)
-        XCTAssertEqual(focus, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: true, typingUndoTitle: "Undo Typing", typingRedoTitle: nil))
+        XCTAssertEqual(focus, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: false, typingUndoTitle: "Undo Typing", typingRedoTitle: nil))
         manager.undo()
         let afterUndo: EditUndoFocus = EditUndoFocus.reading(firstResponder: made.window.firstResponder, sheetOrAlertIsOpen: false)
-        XCTAssertEqual(afterUndo, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: true, typingUndoTitle: nil, typingRedoTitle: "Redo Typing"))
+        XCTAssertEqual(afterUndo, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: false, typingUndoTitle: nil, typingRedoTitle: "Redo Typing"))
     }
 
-    /// A web view with focus and nothing of its own to undo greys the
-    /// items: choosing one does nothing, never the list's step (#899 u7-14d,
-    /// HIGH 1). A view inside a web view counts as the web view. MUST FAIL
-    /// with the list reachable while the preview has focus.
-    func testAWebViewWithNothingToUndoReachesNoStep() async throws {
+    /// A web view that can only redo its typing: Redo is the web view's,
+    /// Undo is the list's step, named (the review of u7-14d, MEDIUM 1). MUST
+    /// FAIL with Undo greyed while the web view can redo.
+    func testAWebViewThatCanOnlyRedoLeavesUndoToTheList() async throws {
+        let seen: EditUndoSeen = EditUndoSeen()
+        let model: EditUndoCommandsModel = try await aModel(named: "webredo", seen: seen)
+        seen.focus = EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: false, typingUndoTitle: nil, typingRedoTitle: "Redo Typing")
+        XCTAssertEqual(model.item(.forward), EditUndoItem(title: "Redo Typing", isEnabled: true, route: .typing))
+        XCTAssertEqual(model.item(.backward), EditUndoItem(title: "Undo Add Section", isEnabled: true, route: .theList))
+        await model.choose(.forward)
+        XCTAssertEqual(seen.typing, [.forward])
+        XCTAssertEqual(seen.moves, [])
+    }
+
+    /// A web view with focus and no typing history (the preview or a plan
+    /// clicked to read): both items are the list's, named, and Command-Z
+    /// takes the named step (the review of u7-14d, MEDIUM 1). A view inside
+    /// a web view counts as the web view. MUST FAIL with Edit > Undo greyed
+    /// after a click in the preview.
+    func testAWebViewWithNoTypingLeavesTheItemsToTheList() async throws {
         let made = aWindowWithAWebView()
         defer {
             made.window.close()
@@ -437,7 +452,7 @@ final class EditUndoCommandsTests: XCTestCase {
         XCTAssertTrue(made.window.makeFirstResponder(made.webView))
         made.webView.undoManager?.removeAllActions()
         let focus: EditUndoFocus = EditUndoFocus.reading(firstResponder: made.window.firstResponder, sheetOrAlertIsOpen: false)
-        XCTAssertEqual(focus, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: true, typingUndoTitle: nil, typingRedoTitle: nil))
+        XCTAssertEqual(focus, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: false, typingUndoTitle: nil, typingRedoTitle: nil))
         let inside: NSView = NSView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
         made.webView.addSubview(inside)
         XCTAssertTrue(EditUndoFocus.isInsideAWebView(inside))
@@ -447,9 +462,9 @@ final class EditUndoCommandsTests: XCTestCase {
         let seen: EditUndoSeen = EditUndoSeen()
         let model: EditUndoCommandsModel = try await aModel(named: "web", seen: seen)
         seen.focus = focus
-        XCTAssertEqual(model.item(.backward), EditUndoItem(title: "Undo", isEnabled: false, route: .greyed))
+        XCTAssertEqual(model.item(.backward), EditUndoItem(title: "Undo Add Section", isEnabled: true, route: .theList))
         await model.choose(.backward)
-        XCTAssertEqual(seen.moves, [])
+        XCTAssertEqual(seen.moves, [.backward])
         XCTAssertEqual(seen.typing, [])
     }
 
