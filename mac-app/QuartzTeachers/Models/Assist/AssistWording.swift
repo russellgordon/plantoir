@@ -388,7 +388,7 @@ nonisolated enum AssistWording {
         // The button's own title, spelled out so the contract can show
         // {section}; a test pins it to `AssistSectionRestore.buttonTitle`.
         return "A copy from before this conversation changed anything is saved — "
-             + "Restore Section \(section)… puts the section back."
+             + "Restore Section \(section) puts the section back."
     }
 
     /// The refusal of an open-ended publish — a start date with no end, which

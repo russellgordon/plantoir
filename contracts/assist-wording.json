@@ -394,7 +394,7 @@
     "rememberedTheClassDates" : "Remembered 12 class dates for {course} Section {section}.",
     "rememberedTheClassDatesForAMeeting" : "Remembered 12 meeting dates for {course} Section {section}.",
     "restoreFromBackupPutsItBack" : "A copy of the course from just before this change is in its Backups — Course ▸ Restore from Backup… puts it back.",
-    "restoreSectionPutsItBack" : "A copy from before this conversation changed anything is saved — Restore Section {section}… puts the section back.",
+    "restoreSectionPutsItBack" : "A copy from before this conversation changed anything is saved — Restore Section {section} puts the section back.",
     "rolloverANewWebsiteIsMadeAtTheNextDeploy" : "A new website is made the next time this section is deployed.",
     "rolloverCouldNotStartANewWebsite" : "I could not move this section off .netlify_sites/section1.json, so deploying it will still replace last year's website there. Try again, or check whether that file is locked or open somewhere else.",
     "rolloverCouldNotStartANewWebsiteFromTheMenu" : "This section could not be moved off .netlify_sites/section1.json, so deploying it will still replace last year's website there. Try again, or check whether that file is locked or open somewhere else.",

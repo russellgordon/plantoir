@@ -1,0 +1,79 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistSectionRestore.swift",
+    "find": "        return \"Restore Section \\(sectionNumber)\"\n",
+    "replace": "        return \"Restore Section \\(sectionNumber)…\"\n",
+    "classes": [
+      "AssistRestoreSectionStepTests"
+    ],
+    "mustFail": "testTheButtonRestoresAtOnceWithNoQuestion",
+    "what": "the button keeps its ellipsis, the promise of a question"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+    "find": "            try undoStep.begin(payload: payload, unpacked: unpacked, plan: plan)\n",
+    "replace": "            _ = plan\n",
+    "classes": [
+      "AssistRestoreSectionStepTests"
+    ],
+    "mustFail": "testTheRestoreIsOneStepNamedUndoRestoreSection",
+    "what": "the restore written plainly, no step"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/CourseRestorer.swift",
+    "find": "            try undoStep.begin(payload: payload, unpacked: unpacked, plan: plan)\n",
+    "replace": "            try undoStep.begin(payload: payload, unpacked: unpacked, plan: SectionKeysPlan())\n",
+    "classes": [
+      "AssistRestoreSectionStepTests"
+    ],
+    "mustFail": "testUndoPutsTheSectionBackAsItWasAndRedoRestoresAgain",
+    "what": "the shared pages planned left out of the step"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistSectionRestore.swift",
+    "find": "            return done + \" \" + editUndoTakesItBack\n",
+    "replace": "            return done\n",
+    "classes": [
+      "AssistRestoreSectionStepTests"
+    ],
+    "mustFail": "testTheDoneLineEndsWithEditUndo",
+    "what": "the chat line as it was, with no Edit > Undo"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "        UndoMenuTitles.Entry(actionKey: \"restoreSectionInTheAssistant\", name: \"Restore Section\"),\n",
+    "replace": "        UndoMenuTitles.Entry(actionKey: \"restoreSectionInTheAssistant\", name: \"Restore from Backup\"),\n",
+    "classes": [
+      "AssistRestoreSectionStepTests"
+    ],
+    "mustFail": "testTheRestoreIsOneStepNamedUndoRestoreSection",
+    "what": "named for the menu's whole restore"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+    "find": "            if let before = op.contentsBefore {\n",
+    "replace": "            if let before = op.contentsBefore, before.zip.isEmpty {\n",
+    "classes": [
+      "AssistRestoreSectionStepTests"
+    ],
+    "mustFail": "testTheStepsZipsAreHeldAndReleasedWhenTheStepGoes",
+    "what": "the held before zip never released"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNoFolderHandOver.swift",
+    "find": "            if moved > 0 {\n",
+    "replace": "            if moved > 99 {\n",
+    "classes": [
+      "AssistRestoreSectionStepTests"
+    ],
+    "mustFail": "testTheHandOverWritesOneTrailLine",
+    "what": "no trail line for a hand-over"
+  }
+]

@@ -175,7 +175,10 @@ final class AssistSectionRestoreTests: XCTestCase {
             courseCode: "ICS3U", sectionNumber: 1, settingsNotPutBack: notPutBack
         )
         XCTAssertTrue(
-            said.hasSuffix(AssistWording.sharedPagesWhoseSettingsCouldNotBePutBack(count: 1, section: "1")),
+            said.hasSuffix(
+                AssistWording.sharedPagesWhoseSettingsCouldNotBePutBack(count: 1, section: "1")
+                    + " " + AssistSectionRestore.editUndoTakesItBack
+            ),
             "The restore must say it left a page's setting as it was: \(said)"
         )
         XCTAssertEqual(

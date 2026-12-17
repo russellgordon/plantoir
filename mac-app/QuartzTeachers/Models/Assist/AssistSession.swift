@@ -631,9 +631,9 @@ final class AssistSession {
     /// Put this section back to how it was when the conversation started, and
     /// record in the transcript that it happened.
     ///
-    /// The teacher has already been asked — see
-    /// `AssistSectionRestore.confirmationMessage` — so this does not ask
-    /// again. What it does do is write down the outcome either way: a restore
+    /// The button acts at once, with no question first: the restore is ONE
+    /// Undo step, and Edit ▸ Undo takes it back (#899 M6, Round 27 number
+    /// 1). What it does do is write down the outcome either way: a restore
     /// that quietly failed would leave a teacher believing their section had
     /// gone back when it had not.
     func restoreSection() {

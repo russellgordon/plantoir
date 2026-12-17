@@ -28,7 +28,6 @@ struct AssistWindowView: View {
     @Namespace private var bottom
 
     /// Whether the Restore question is on screen.
-    @State private var isConfirmingRestore: Bool = false
 
     /// What has been asked for before, walked with the arrow keys.
     ///
@@ -231,8 +230,12 @@ struct AssistWindowView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("assistRestoreSectionWaits")
             }
+            // Acts at once, with no question first: Edit ▸ Undo takes it back
+            // (#899 M6, Round 27 number 1). HIG, Buttons: "Append a trailing
+            // ellipsis to the title when a push button opens another window,
+            // view, or app." It opens nothing, so the title has none.
             Button(AssistSectionRestore.buttonTitle(sectionNumber: session.sectionNumber)) {
-                isConfirmingRestore = true
+                session.restoreSection()
             }
             // And while a Rename folder of the course is under way in any
             // window (#909): the restore refuses then too.
@@ -247,40 +250,6 @@ struct AssistWindowView: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.bar)
-        .alert(
-            AssistSectionRestore.confirmationTitle(
-                courseCode: session.courseCode, sectionNumber: session.sectionNumber
-            ),
-            isPresented: $isConfirmingRestore
-        ) {
-            // Cancel answers Escape and Command-Period, and nothing is the
-            // default, so Return does nothing (#987, D1): putting a section
-            // back loses the teacher's own edits. Alerts: "Note that you
-            // don't want to make a Cancel button the default button"; "If
-            // you want to encourage people to read an alert and not just
-            // automatically press Return to dismiss it, avoid making any
-            // button the default button." Cancel with `.defaultAction` had
-            // Return and left Escape with no button (#832). In a SwiftUI
-            // alert the destructive role is the only way a button takes no
-            // Return (`AlertKeysTests`), so the go-ahead keeps it.
-            Button("Cancel", role: .cancel) {
-                isConfirmingRestore = false
-            }
-            .keyboardShortcut(.cancelAction)
-            .accessibilityIdentifier("assistCancelRestoreButton")
-
-            Button(
-                AssistSectionRestore.goAheadTitle(sectionNumber: session.sectionNumber),
-                role: .destructive
-            ) {
-                session.restoreSection()
-            }
-            .accessibilityIdentifier("assistConfirmRestoreButton")
-        } message: {
-            Text(AssistSectionRestore.confirmationMessage(
-                courseCode: session.courseCode, sectionNumber: session.sectionNumber
-            ))
-        }
     }
 
     /// The conversation, or whatever is standing in the way of having one.

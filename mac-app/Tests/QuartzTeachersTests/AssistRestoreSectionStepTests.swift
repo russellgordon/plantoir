@@ -165,8 +165,9 @@ final class AssistRestoreSectionStepTests: XCTestCase {
         let front: UndoMenuFront = UndoMenuFront(
             workingFolderPath: UndoMenuFront.canonicalFolderPath(of: root(made.fixture)), courseCode: "ICS3U"
         )
-        XCTAssertEqual(UndoMenuTitles.title(.undo, of: step, front: front), "Undo Restore Section")
-        XCTAssertEqual(UndoMenuTitles.title(.redo, of: step, front: front), "Redo Restore Section")
+        XCTAssertEqual(UndoMenuTitles.name(of: step, classNoun: ClassNoun.class), "Restore Section")
+        XCTAssertTrue(UndoMenuTitles.title(.backward, of: step, front: front).hasPrefix("Undo Restore Section"))
+        XCTAssertTrue(UndoMenuTitles.title(.forward, of: step, front: front).hasPrefix("Redo Restore Section"))
     }
 
     /// (3) Edit ▸ Undo puts the course back byte for byte as it was before

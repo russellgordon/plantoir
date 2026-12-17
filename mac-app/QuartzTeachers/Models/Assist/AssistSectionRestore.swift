@@ -8,13 +8,9 @@ import Foundation
 /// whole thing back. A teacher can be marking Section 2 in Obsidian while they
 /// chat about Section 1, and a whole-course restore would silently undo an
 /// evening's marking to fix a publishing mistake. So this puts back only what a
-/// conversation about ONE section could have changed, and says so in words
-/// before it does.
-///
-/// The wording lives here rather than in the window for one reason: the
-/// sentence a teacher reads before pressing the button and the sentence the
-/// transcript records afterwards have to describe the same act, and keeping
-/// them beside the code that performs it is what keeps them honest.
+/// conversation about ONE section could have changed. It acts at once, with
+/// no question first, as ONE Undo step: Edit ▸ Undo takes it back (#899 M6,
+/// Round 27 number 1).
 enum AssistSectionRestore {
 
     // MARK: - Types
@@ -53,10 +49,11 @@ enum AssistSectionRestore {
 
     // MARK: - Functions
 
-    /// What the banner's button says. The ellipsis is the promise that a
-    /// question comes next — pressing this alone changes nothing.
+    /// What the banner's button says: "Restore Section 2", no ellipsis,
+    /// because it acts at once with no question first; Edit ▸ Undo takes it
+    /// back (#899 M6, Round 27 number 1).
     static func buttonTitle(sectionNumber: Int) -> String {
-        return "Restore Section \(sectionNumber)…"
+        return "Restore Section \(sectionNumber)"
     }
 
     /// The banner's own line, which is also what makes the button make sense:
@@ -69,40 +66,9 @@ enum AssistSectionRestore {
         return "A copy from before it started is saved."
     }
 
-    /// The question at the top of the confirmation.
-    static func confirmationTitle(courseCode: String, sectionNumber: Int) -> String {
-        return "Put \(courseCode) Section \(sectionNumber) back to how it was?"
-    }
-
-    /// The three things a teacher has to know before saying yes.
-    ///
-    /// The third paragraph is the whole reason this is a question rather than a
-    /// button. Everything else here a teacher would guess correctly; that their
-    /// OWN work in this section — typed in Obsidian, minutes ago, having
-    /// nothing to do with the assistant — goes back too is the one nobody
-    /// guesses. It is said plainly, in the second person, and it is not
-    /// softened.
-    static func confirmationMessage(courseCode: String, sectionNumber: Int) -> String {
-        return """
-        Section \(sectionNumber) goes back to exactly how it was when this conversation started — \
-        its pages, and whether the course's shared pages are published for Section \(sectionNumber).
-
-        Your other sections are not touched. Their pages, and their own publishing, stay exactly \
-        as they are.
-
-        Anything YOU changed in Section \(sectionNumber) since this conversation started goes back \
-        too — work done in Obsidian included. Plantoir cannot bring that part back.
-        """
-    }
-
-    /// The button that actually does it. Named after the act rather than
-    /// "OK", so a teacher skimming the sheet still reads what will happen.
-    static func goAheadTitle(sectionNumber: Int) -> String {
-        return "Restore Section \(sectionNumber)"
-    }
-
     /// What the transcript records afterwards, so the conversation holds the
-    /// whole story of what happened during it.
+    /// whole story of what happened during it, ending with how to take it
+    /// back (`editUndoTakesItBack`).
     ///
     /// `settingsNotPutBack` is how many shared pages kept their current
     /// setting because there was nowhere on them to put the backup's back
@@ -114,12 +80,17 @@ enum AssistSectionRestore {
              + "started. Nothing in your other sections was touched. Ask me to rebuild the preview to "
              + "see it."
         if settingsNotPutBack <= 0 {
-            return done
+            return done + " " + editUndoTakesItBack
         }
         return done + " " + AssistWording.sharedPagesWhoseSettingsCouldNotBePutBack(
             count: settingsNotPutBack, section: String(sectionNumber)
-        )
+        ) + " " + editUndoTakesItBack
     }
+
+    /// The last sentence of the line once the section is back (#899 M6,
+    /// Round 27 number 1): the restore is one step on the folder's Undo list.
+    static let editUndoTakesItBack: String = "To take this back, choose Edit > Undo."
+
 
     /// What the window says once the section is back, line by line:
     /// `doneMessage` first, unchanged (#897 froze it), then, when the
