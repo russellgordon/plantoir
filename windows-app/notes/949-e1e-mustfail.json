@@ -1,0 +1,30 @@
+[
+ {
+  "name": "1 Cancel still moves the step",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "                if (!goAhead)\n",
+  "new": "                if (false)\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuObsidianTests.CancelMovesNothingAndQuitsNothing"
+ },
+ {
+  "name": "2 no question asked: the step moves with Obsidian open",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "        if (obsidian is null)\n        {\n            outcome = await Move(backward, folder, seq);\n        }\n",
+  "new": "        if (true)\n        {\n            outcome = await Move(backward, folder, seq);\n        }\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuObsidianTests.CancelMovesNothingAndQuitsNothing"
+ },
+ {
+  "name": "3 Obsidian still open is not said",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "                    if (held.Kind == UndoObsidianHold.HeldKind.ObsidianDidNotClose) stillOpen = request.Question;\n",
+  "new": "\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuObsidianTests.ObsidianStillRunningAfterTheYesMovesNothingAndSaysWhich"
+ },
+ {
+  "name": "4 the yes never moves the step",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "                outcome = held.ActOutcome;\n",
+  "new": "                outcome = new UndoOutcome(UndoOutcomeKind.NotAvailable);\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuObsidianTests.ObsidianClosedMovesTheNamedStepAndReopensTheVaults"
+ }
+]

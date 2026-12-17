@@ -22,7 +22,28 @@ public sealed class EditMenuItemShown
 }
 
 /// <summary>What a choice of Edit ▸ Undo or Redo did, for the window: whether the step moved, and its folder, course and section.</summary>
-public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, string? WorkingFolder, string? Course, long? Section);
+public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, string? WorkingFolder, string? Course, long? Section)
+{
+    /// <summary>Obsidian was still running after the yes and nothing moved: the ruled title (Round 28 number 4); null otherwise.</summary>
+    public string? ObsidianDidNotCloseTitle { get; init; }
+
+    /// <summary>The ruled sentence for that refusal; null when nothing was refused so, or when its words are not ruled (parked, #949 E1e).</summary>
+    public string? ObsidianDidNotCloseText { get; init; }
+}
+
+/// <summary>
+/// #949 E1e (Win-35's question): the window's half of asking about Obsidian
+/// before Edit ▸ Undo or Redo moves a course's folder: the vaults open now,
+/// the question (title, sentence, go-ahead button; true to go ahead), and the
+/// rename's own Obsidian calls.
+/// </summary>
+public sealed record EditMenuObsidian(
+    Func<IReadOnlyList<string>> OpenVaultPaths,
+    Func<string, string, string, Task<bool>> Ask,
+    Func<Task> Quit,
+    Func<bool> StillRunning,
+    Action<string, string> Repoint,
+    Func<IReadOnlyList<string>, Task> Reopen);
 
 /// <summary>
 /// #949 E1b: the window's door to Edit ▸ Undo and Redo (<see cref="EditUndoMenu"/>
@@ -59,8 +80,8 @@ public sealed class EditMenuUndo
     }
 
     /// <summary>The app's lists, by the front window's working folder (<c>App.FrontmostWorkingFolder</c>).</summary>
-    public EditMenuUndo(Func<string?> frontWorkingFolder)
-        : this(EditUndoMenu.ForTheApp(frontWorkingFolder), UndoTrail.ToTheActivityTrail)
+    public EditMenuUndo(Func<string?> frontWorkingFolder, EditMenuObsidian? obsidian = null)
+        : this(EditUndoMenu.ForTheApp(frontWorkingFolder, ObsidianFor(obsidian)), UndoTrail.ToTheActivityTrail)
     {
     }
 
@@ -81,6 +102,28 @@ public sealed class EditMenuUndo
     {
         EditUndoChoice choice = await _menu.Choose(backward, shown.Item, focused, _trail);
         UndoMenuJudged? moved = choice.Moved;
-        return new EditMenuChoice(choice.MovedTheStep, choice.ActedOnTheTextBox, choice.WorkingFolder, moved?.Course, moved?.Section);
+        var shownChoice = new EditMenuChoice(choice.MovedTheStep, choice.ActedOnTheTextBox, choice.WorkingFolder, moved?.Course, moved?.Section);
+        if (choice.ObsidianDidNotClose is { } question)
+        {
+            shownChoice = shownChoice with
+            {
+                ObsidianDidNotCloseTitle = UndoObsidianHold.DidNotCloseTitle,
+                ObsidianDidNotCloseText = UndoObsidianHold.DidNotCloseText(question),
+            };
+        }
+        return shownChoice;
+    }
+
+    /// <summary>The window's Obsidian half as the menu's: the question's ruled words (<see cref="UndoObsidianHold"/>) put together here.</summary>
+    private static EditUndoObsidian? ObsidianFor(EditMenuObsidian? window)
+    {
+        if (window is null) return null;
+        return new EditUndoObsidian(
+            EditUndoObsidian.CheckWith(window.OpenVaultPaths),
+            (request, direction) => window.Ask(
+                UndoObsidianHold.TitleText(request.CourseFolderName),
+                UndoObsidianHold.QuestionText(request.Question, request.OpenVaultPaths.Count),
+                UndoObsidianHold.ButtonText(direction)),
+            new UndoObsidianHold.ObsidianCalls(window.Quit, window.StillRunning, window.Repoint, window.Reopen));
     }
 }

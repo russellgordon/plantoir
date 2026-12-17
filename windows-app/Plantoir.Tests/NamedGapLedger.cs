@@ -1064,9 +1064,8 @@ internal static class NamedGapLedger
         // #949 E2: a step whose section something else holds; E1 replays every other row (UndoMenuAnswerCasesTests).
         Owed(UndoMenuAnswerCases, 949, V200, Reason949E2,
              "a step whose section something else holds: greyed, its title naming the step (u7-12)"),
-        // #949 E1a's review, MEDIUM 2: judged by the test's table only; held until driven through real lists.
+        // #949 E1a's review, MEDIUM 2: judged by the test's table only; held until driven through real lists (E1e drove the unreachable folder: EditUndoMenuTests).
         Owed(UndoMenuAnswerCases, 949, V200, Reason949E1Judge,
-             "a working folder that cannot be reached: greyed, plain, the step not named (ruling 10)",
              "a step this version cannot read at the head: greyed, plain",
              "a Settings change: plain Undo, enabled (Q-T)",
              "a redo refused and dropped: Redo greyed and plain (ruling 20)"),

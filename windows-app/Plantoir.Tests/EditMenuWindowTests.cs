@@ -198,7 +198,7 @@ public sealed class EditMenuWindowTests : IDisposable
     public void TheEditMenuJudgesItsOwnWindowsFolder()
     {
         string edit = AppFile("MainWindow.EditMenu.cs");
-        Assert.Contains("new EditMenuUndo(TheWindowsOwnFolder)", edit);
+        Assert.Contains("new EditMenuUndo(TheWindowsOwnFolder, TheEditMenusObsidian())", edit);
         Assert.DoesNotContain("App.FrontmostWorkingFolder", edit);
         Assert.Contains("Workspace.State == WorkspaceState.Ready ? Workspace.WorkspacePath : null", edit);
     }
