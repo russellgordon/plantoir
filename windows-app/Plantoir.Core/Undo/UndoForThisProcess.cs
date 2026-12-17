@@ -1,6 +1,9 @@
 namespace Plantoir.Core.Undo;
 
 /// <summary>
+/// One working folder's list as one PROCESS of the app holds it (#899 W4;
+/// one list per working folder since #949 W1, Round 24). Made by the
+/// composition root, <see cref="UndoLists"/>; the original W4 summary follows.
 /// The list as one PROCESS of the app holds it (#899 W4): the composition
 /// root the plan review's H1 asked for, and the only code that reads the
 /// state folder (<see cref="UndoJournalLocation"/>) for Undo. Both <c>Plantoir.exe</c>
@@ -23,10 +26,6 @@ namespace Plantoir.Core.Undo;
 /// </summary>
 internal sealed class UndoForThisProcess
 {
-    private static readonly Lazy<UndoForThisProcess> TheProcess = new(
-        () => new UndoForThisProcess(UndoJournalLocation.Folder, UndoTrail.ToTheActivityTrail),
-        LazyThreadSafetyMode.ExecutionAndPublication);
-
     /// <param name="folder">The list's folder (<c>undo\</c>).</param>
     /// <param name="trail">Where Undo's trail lines go: the real activity trail in the app.</param>
     /// <param name="clock">The clock the limits are judged by; the system's in the app.</param>
@@ -43,13 +42,6 @@ internal sealed class UndoForThisProcess
                                   step => UndoJournalChecks.FolderIsReachable(step, theClock),
                                   memory: Memory);
     }
-
-    /// <summary>
-    /// This process's list, made the first time it is asked for. Ask only after
-    /// <c>--state-dir</c> has been applied (both <c>Program</c>s apply it first
-    /// thing), since the folder is fixed when it is made.
-    /// </summary>
-    internal static UndoForThisProcess Current => TheProcess.Value;
 
     internal string Folder { get; }
     internal Action<UndoTrailLine>? Trail { get; }
@@ -88,20 +80,6 @@ internal sealed class UndoForThisProcess
             return null;
         }
     }
-
-    /// <summary>
-    /// <see cref="RecoverAtLaunch"/> for this process, on a thread of its own:
-    /// the window never waits on the list's lock on its UI thread, and
-    /// <c>plantoir-mcp.exe</c> answers its client while it runs. Never in a
-    /// deploy set for later (its run leaves <c>Program.Main</c> before the
-    /// window's start-up, and it never opens the list).
-    /// </summary>
-    internal static Task RecoverThisProcessAtLaunch(Action<string>? diagnostic = null) =>
-        Task.Run(() =>
-        {
-            try { Current.RecoverAtLaunch(diagnostic); }
-            catch (Exception error) { diagnostic?.Invoke($"undo recovery at launch did not run: {error.GetType().Name}: {error.Message}"); }
-        });
 }
 
 /// <summary>
@@ -113,5 +91,5 @@ internal sealed class UndoForThisProcess
 public static class UndoAtLaunch
 {
     /// <summary>Recovery at launch for this process, on a thread of its own; never throws, never waited for by a UI thread.</summary>
-    public static Task Recover(Action<string>? diagnostic = null) => UndoForThisProcess.RecoverThisProcessAtLaunch(diagnostic);
+    public static Task Recover(Action<string>? diagnostic = null) => UndoLists.RecoverThisProcessAtLaunch(diagnostic);
 }

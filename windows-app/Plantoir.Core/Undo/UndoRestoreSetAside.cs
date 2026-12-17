@@ -347,12 +347,16 @@ internal static class UndoRestoreSetAside
 /// </summary>
 internal sealed record UndoListForARestore(UndoJournal Journal, Action<UndoTrailLine>? Trail, TimeSpan FinishWait)
 {
-    /// <summary>This process's list (<see cref="UndoForThisProcess.Current"/>), asked for only when a restore needs it.</summary>
-    internal static Func<UndoListForARestore> OfThisProcess(string? coursesDirectory) => OfThisProcess;
-
-    internal static UndoListForARestore OfThisProcess()
+    /// <summary>
+    /// This process's list of the working folder holding <paramref name="coursesDirectory"/>
+    /// (#949 W1: each working folder has its own), asked for only when a restore needs it.
+    /// </summary>
+    internal static Func<UndoListForARestore> OfThisProcess(string? coursesDirectory) => () =>
     {
-        UndoForThisProcess process = UndoForThisProcess.Current;
+        string? workingFolder = coursesDirectory is null
+            ? null
+            : Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)));
+        UndoForThisProcess process = UndoLists.Current.ForWorkingFolder(workingFolder);
         return new UndoListForARestore(process.Journal, process.Trail, UndoDoor.FinishWait);
-    }
+    };
 }

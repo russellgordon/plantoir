@@ -139,7 +139,14 @@ internal sealed class UndoActionStep
     private readonly string? _course;
     private readonly long? _section;
     private readonly string? _holds;
-    private readonly UndoDoor _door;
+    /// <summary>The door the step is made through: given by a test, or found from the step's working folder at the make (#949 W1).</summary>
+    private UndoDoor? _door;
+
+    /// <summary>Every list of this process (or a test's), from which the step's own folder's list is found at the make.</summary>
+    private readonly UndoLists _lists;
+
+    /// <summary>An outside assistant's change (the mac's M7): made through a list of its own, removed once made, so no step is appended.</summary>
+    private readonly UndoForThisProcess? _listOfItsOwn;
     private readonly Action<UndoTrailLine>? _trail;
     private readonly IUndoMaintainers _maintainers;
 
@@ -175,20 +182,65 @@ internal sealed class UndoActionStep
     // ---- Initializer ---------------------------------------------------------------
 
     /// <param name="workingFolder">The folder holding <c>courses\</c>, or null when the course is not inside one.</param>
-    /// <param name="undo">The list and trail: this process's by default (<see cref="UndoForThisProcess.Current"/>), a test's own in a test.</param>
+    /// <param name="undo">The list and trail: a test's own in a test; with none, the step's working folder's list (#949 W1).</param>
     /// <param name="door">A test's door over <paramref name="undo"/> (seams); the list's own by default.</param>
+    /// <param name="lists">Every list a step may go to (#949 W1): this process's by default; a test's own in a test. With
+    /// <paramref name="undo"/> and <paramref name="door"/> both null, the step goes to its working folder's own list
+    /// (the no-folder list with none), found at the make.</param>
     internal UndoActionStep(UndoStepMaker maker, string? workingFolder, string? course, long? section, string? holds = "section",
                             UndoForThisProcess? undo = null, UndoDoor? door = null, UndoLists? lists = null)
     {
-        UndoForThisProcess list = undo ?? UndoForThisProcess.Current;
+        _lists = lists ?? UndoLists.Current;
         _maker = maker;
         _root = workingFolder is null ? null : Path.GetFullPath(workingFolder);
         _course = course;
         _section = section;
         _holds = holds;
-        _door = door ?? list.Door();
-        _trail = list.Trail;
-        _maintainers = list.Maintainers;
+        _trail = undo?.Trail ?? _lists.Trail;
+        _maintainers = undo?.Maintainers ?? _lists.Maintainers;
+        if (maker.MadeBy.StartsWith("outsideAssistant", StringComparison.Ordinal))
+        {
+            // An outside assistant's change is not a step (Round 27 numbers 3
+            // and 5, the mac's M7): all or none through the same door, on a
+            // list of its own, which no Undo ever reads.
+            _listOfItsOwn = _lists.OfItsOwn();
+            _door = new UndoDoor(_listOfItsOwn.Journal, _maintainers, seams: door?.Seams, trail: _trail);
+        }
+        else
+        {
+            _door = door ?? undo?.Door();
+        }
+    }
+
+    /// <summary>
+    /// The step's door: the one given, else its own working folder's list's
+    /// (#949 W1). Null when that list cannot be had (the folder's id can be
+    /// neither read nor made): the step is then refused before anything
+    /// changes, as a begin that cannot be written is.
+    /// </summary>
+    private UndoDoor? TheDoor()
+    {
+        if (_door is not null) return _door;
+        try
+        {
+            _door = _lists.ForWorkingFolder(_root).Door();
+            return _door;
+        }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Through the step's door; a list that cannot be had answers as a list that cannot record the step.</summary>
+    private UndoOutcome PerformThroughTheList(Func<UndoDoor, UndoOutcome> perform)
+    {
+        if (TheDoor() is not { } door)
+        {
+            CouldNotRecord("the working folder's identifier could not be read or made", UndoUnrecordedChange.NothingWasChanged);
+            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
+        }
+        return perform(door);
     }
 
     /// <summary>
@@ -721,6 +773,22 @@ internal sealed class UndoActionStep
     /// </summary>
     internal void Make()
     {
+        try
+        {
+            MakeTheStep();
+        }
+        finally
+        {
+            if (_listOfItsOwn is not null)
+            {
+                try { Directory.Delete(_listOfItsOwn.Folder, recursive: true); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            }
+        }
+    }
+
+    private void MakeTheStep()
+    {
         if (_hasNoWorkingFolderByDesign)
         {
             MakeWithNoWorkingFolder();
@@ -767,7 +835,7 @@ internal sealed class UndoActionStep
             Recomputes = recomputes,
         };
         HashSet<string> keptBefore = KeptOriginalsNow();
-        UndoOutcome outcome = _door.Perform(draft);
+        UndoOutcome outcome = PerformThroughTheList(door => door.Perform(draft));
         Answer(outcome, keptBefore);
     }
 
@@ -856,7 +924,7 @@ internal sealed class UndoActionStep
             TakenIn = takenIn,
         };
         HashSet<string> keptBefore = KeptOriginalsNow();
-        UndoOutcome outcome = _door.Perform(draft);
+        UndoOutcome outcome = PerformThroughTheList(door => door.Perform(draft));
         // The door refuses a step the list cannot take, before anything
         // changes (the mac's makeAsOps).
         if (outcome.Kind == UndoOutcomeKind.CouldNotRecordTheStep)

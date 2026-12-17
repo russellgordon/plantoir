@@ -96,7 +96,7 @@ public static class AssistSectionRestore
     /// <returns>How many shared pages kept their current setting; see <see cref="DoneMessage"/>.</returns>
     public static int Restore(string? backupPath, string courseCode, int sectionNumber, string? coursesDirectory,
                               CourseRestorer.SectionSwapHooks? hooks = null) =>
-        Restore(backupPath, courseCode, sectionNumber, coursesDirectory, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess, hooks);
+        Restore(backupPath, courseCode, sectionNumber, coursesDirectory, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess(coursesDirectory), hooks);
 
     /// <summary>
     /// The same, holding <paramref name="theList"/> across the swap (W8c-3b2):
@@ -115,7 +115,7 @@ public static class AssistSectionRestore
     /// after its success sentence, which #897 froze.
     /// </summary>
     public static CourseRestorer.SectionPutBack RestoreSayingWhatWasKept(string? backupPath, string courseCode, int sectionNumber, string? coursesDirectory) =>
-        RestoreSayingWhatWasKept(backupPath, courseCode, sectionNumber, coursesDirectory, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess);
+        RestoreSayingWhatWasKept(backupPath, courseCode, sectionNumber, coursesDirectory, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess(coursesDirectory));
 
     internal static CourseRestorer.SectionPutBack RestoreSayingWhatWasKept(string? backupPath, string courseCode, int sectionNumber, string? coursesDirectory,
                                 Func<Plantoir.Core.Undo.UndoListForARestore> theList, CourseRestorer.SectionSwapHooks? hooks = null)

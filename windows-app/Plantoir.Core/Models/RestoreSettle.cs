@@ -824,7 +824,7 @@ public static class RestoreSettle
         // aside now, inside the list's lock, before the finish (873-8a, the mac's review 2, L2). Only here: a
         // put-back, a remove or a keep sets nothing aside.
         Plantoir.Core.Undo.UndoRestoreSetAside.SetAsideAfterASettledRestore(record.Course, courses,
-            seams.TheList ?? Plantoir.Core.Undo.UndoListForARestore.OfThisProcess);
+            seams.TheList ?? Plantoir.Core.Undo.UndoListForARestore.OfThisProcess(courses));
         var hooks = RestoreSwap.Hooks.Real with { KeepingWhatWasReplaced = seams.KeepingWhatWasReplaced };
         var finished = RestoreSwap.FinishAfterTheCommit(staging, record, courses, hooks);
         string? keptAt = finished.KeptWhatWasReplacedAt ?? finished.KeptWhatTheArchiveMayNotHoldAt;

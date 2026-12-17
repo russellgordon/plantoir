@@ -85,7 +85,7 @@ public static class BackupDeleter
     /// </param>
     public static Outcome Delete(IEnumerable<BackupItem> asked, IReadOnlySet<string> held, string coursesDirectory, string workingFolder,
                                  bool onlineOnlyAnswered = false) =>
-        Delete(asked, held, coursesDirectory, workingFolder, UndoForThisProcess.Current.Door(), UndoRecycleBinForThisProcess.Current,
+        Delete(asked, held, coursesDirectory, workingFolder, UndoLists.Current.ForWorkingFolder(workingFolder).Door(), UndoRecycleBinForThisProcess.Current,
                onlineOnlyAnswered: onlineOnlyAnswered);
 
     /// <summary>

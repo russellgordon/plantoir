@@ -122,14 +122,14 @@ public static class SettingPutBack
     /// </summary>
     internal static string? Answer(SettingPutBackAnswer answer, SettingPutBackOffer offer, string course,
                                    ActivityTrail.Event trailEvent, string trailSetting, string failedSentence,
-                                   Action readTheFileAgain, UndoDoor? door)
+                                   Action readTheFileAgain, UndoDoor? door, string? workingFolder = null)
     {
         if (answer == SettingPutBackAnswer.NotNow)
         {
             ActivityTrail.Note(trailEvent, NotNowLine(trailSetting, course));
             return null;
         }
-        UndoDoor theDoor = door ?? UndoForThisProcess.Current.Door();
+        UndoDoor theDoor = door ?? UndoLists.Current.ForWorkingFolder(workingFolder).Door();
         UndoPutBackVerdict verdict = theDoor.PutBackAtOnce(offer.Seq);
         try { readTheFileAgain(); } catch { }
         // Settled as made meanwhile: the new value is saved, said as the new
@@ -147,7 +147,7 @@ public static class SettingPutBack
     internal static string? AnswerForTheSchoolYear(SettingPutBackAnswer answer, SettingPutBackOffer offer, Course course, UndoDoor? door) =>
         Answer(answer, offer, course.Code, ActivityTrail.Event.SettingsCouldNotBeSaved, "school year",
                ReferenceCourse.CouldNotSetSchoolYear(ReferenceCourse.ShownCode(course)),
-               () => ReadAgain(course), door);
+               () => ReadAgain(course), door, HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath));
 
     /// <summary>Save's answer: its line by the offer's setting; a failed Put It Back says Save's failure line, naming no file.</summary>
     public static string? AnswerForASave(SettingPutBackAnswer answer, SettingPutBackOffer offer, Course course) =>
@@ -156,7 +156,7 @@ public static class SettingPutBack
     internal static string? AnswerForASave(SettingPutBackAnswer answer, SettingPutBackOffer offer, Course course, UndoDoor? door) =>
         Answer(answer, offer, course.Code, ActivityTrail.Event.SettingsCouldNotBeSaved, offer.Setting,
                CourseConfiguration.SaveFailureLine(new UndoStepNotMadeException()),
-               () => ReadAgain(course), door);
+               () => ReadAgain(course), door, HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath));
 
     /// <summary>
     /// A rename's answer: its line by "folder name" and the old name, under
@@ -169,7 +169,7 @@ public static class SettingPutBack
     internal static string? AnswerForARename(SettingPutBackAnswer answer, SettingPutBackOffer offer, Course course, UndoDoor? door) =>
         Answer(answer, offer, course.Code, ActivityTrail.Event.FolderRenamed, "folder name " + (offer.ValueBefore ?? ""),
                SpecialNames.RenameFolderStoppedPartWay.Replace("{old}", offer.ValueBefore ?? "").Replace("{said}", NamingNoFile),
-               () => ReadAgain(course), door);
+               () => ReadAgain(course), door, HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath));
 
     /// <summary>The copy in memory read from the file again: what Put It Back wrote is what it now holds.</summary>
     private static void ReadAgain(Course course)

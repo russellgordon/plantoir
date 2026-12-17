@@ -1894,9 +1894,8 @@ public sealed partial class AssistWorkspace
     private async Task<LaunchOutcome> RunAPreviewBuild(Course course, int section, IProgress<string>? progress,
                                                        CancellationToken cancellation)
     {
-        UndoForThisProcess list = UndoList ?? UndoForThisProcess.Current;
-        UndoDoor? door = UndoDoorOfATest
-            ?? (UndoSeams is null ? null : new UndoDoor(list.Journal, list.Maintainers, seams: UndoSeams, trail: list.Trail));
+        UndoForThisProcess? list = UndoList;
+        UndoDoor? door = UndoDoorOfATest ?? DoorWithTheSeams();
         PreflightReport report = PreflightReport.InBuildsFolder(BuildOutputLocation.BuildsRootFor(_folder), course,
             new UndoStepMaker(UndoMadeBy, PreviewReportStep.ActionKey), list, door);
         LaunchOutcome build;
@@ -5251,9 +5250,8 @@ public sealed partial class AssistWorkspace
 
     internal UndoActionStep NewUndoStep(string actionKey, string courseCode, int section, string? madeBy = null)
     {
-        UndoForThisProcess list = UndoList ?? UndoForThisProcess.Current;
-        UndoDoor? door = UndoDoorOfATest
-            ?? (UndoSeams is null ? null : new UndoDoor(list.Journal, list.Maintainers, seams: UndoSeams, trail: list.Trail));
+        UndoForThisProcess? list = UndoList;
+        UndoDoor? door = UndoDoorOfATest ?? DoorWithTheSeams();
         return new(new UndoStepMaker(madeBy ?? UndoMadeBy, actionKey), _folder, courseCode, section, undo: list, door: door);
     }
 
@@ -5265,9 +5263,8 @@ public sealed partial class AssistWorkspace
     /// </summary>
     internal UndoActionStep NewCourseUndoStep(string actionKey, string courseCode)
     {
-        UndoForThisProcess list = UndoList ?? UndoForThisProcess.Current;
-        UndoDoor? door = UndoDoorOfATest
-            ?? (UndoSeams is null ? null : new UndoDoor(list.Journal, list.Maintainers, seams: UndoSeams, trail: list.Trail));
+        UndoForThisProcess? list = UndoList;
+        UndoDoor? door = UndoDoorOfATest ?? DoorWithTheSeams();
         return new(new UndoStepMaker(UndoMadeBy, actionKey), _folder, courseCode, section: null, holds: "course", undo: list, door: door);
     }
 
@@ -5343,8 +5340,16 @@ public sealed partial class AssistWorkspace
     private string ReadPlanned(string path) =>
         PlanningThrough is { } step ? step.ReadText(path) : File.ReadAllText(path);
 
-    /// <summary>The list a step goes to: this process's, or a test's own.</summary>
+    /// <summary>The list a step goes to: a test's own; none in the app, where each step goes to this workspace's working folder's own list (#949 W1).</summary>
     internal UndoForThisProcess? UndoList { get; init; }
+
+    /// <summary>A door with this workspace's test seams over its list (a test's, else the working folder's); none without seams.</summary>
+    private UndoDoor? DoorWithTheSeams()
+    {
+        if (UndoSeams is null) return null;
+        UndoForThisProcess list = UndoList ?? UndoLists.Current.ForWorkingFolder(_folder);
+        return new UndoDoor(list.Journal, list.Maintainers, seams: UndoSeams, trail: list.Trail);
+    }
 
     /// <summary>This workspace's conversation, as a step's <c>madeBy</c> names it (one per workspace: the window's or the outside assistant's session).</summary>
     private readonly string _undoConversation = Guid.NewGuid().ToString("D");

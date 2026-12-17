@@ -50,7 +50,7 @@ public static class ArchiveDeleter
     /// <summary>Delete Archive through this process's Undo list and Recycle Bin.</summary>
     /// <param name="workingFolder">The working folder the delete was asked in: the step's root.</param>
     public static Outcome Delete(ArchivedItem item, string workingFolder) =>
-        Delete(item, workingFolder, UndoForThisProcess.Current.Door(), UndoRecycleBinForThisProcess.Current);
+        Delete(item, workingFolder, UndoLists.Current.ForWorkingFolder(workingFolder).Door(), UndoRecycleBinForThisProcess.Current);
 
     /// <summary>The delete through a given door and Recycle Bin (a test's own; never the real Recycle Bin in a test).</summary>
     internal static Outcome Delete(ArchivedItem item, string workingFolder, UndoDoor door, IUndoRecycleBin bin,

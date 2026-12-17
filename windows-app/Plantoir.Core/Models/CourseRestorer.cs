@@ -432,7 +432,7 @@ public static class CourseRestorer
         // each sets aside the Undo steps left in flight in the course once its files are replaced, in the list's
         // lock held across the swap and its way back (873-8a, the mac's WholeCourseRestore 382).
         string workingFolderRoot = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
-        Func<UndoListForARestore> list = theList ?? UndoListForARestore.OfThisProcess;
+        Func<UndoListForARestore> list = theList ?? UndoListForARestore.OfThisProcess(coursesDirectory);
         hooks = hooks with
         {
             HoldingTheListAcrossTheSwap = swap =>
@@ -519,7 +519,7 @@ public static class CourseRestorer
     /// <param name="hooks">The moves and the points a test or the kill harness stops at; <see cref="SectionSwapHooks.Real"/> otherwise.</param>
     /// <returns>How many shared pages kept their current setting because there was nowhere on them to put the backup's back (#308).</returns>
     public static int RestoreSection(int sectionNumber, BackupItem item, string coursesDirectory, SectionSwapHooks? hooks = null) =>
-        RestoreSection(sectionNumber, item, coursesDirectory, UndoListForARestore.OfThisProcess, hooks);
+        RestoreSection(sectionNumber, item, coursesDirectory, UndoListForARestore.OfThisProcess(coursesDirectory), hooks);
 
     /// <summary>
     /// The same, holding <paramref name="theList"/> (this process's list in
@@ -618,7 +618,7 @@ public static class CourseRestorer
     /// </summary>
     public static OneSectionRestore.Outcome RestoreSectionFromTheMenu(int sectionNumber, BackupItem item, string coursesDirectory,
         SectionSwapHooks? hooks = null, Action<string>? keepingWhatWasReplaced = null) =>
-        RestoreSectionFromTheMenu(sectionNumber, item, coursesDirectory, UndoListForARestore.OfThisProcess, hooks, keepingWhatWasReplaced);
+        RestoreSectionFromTheMenu(sectionNumber, item, coursesDirectory, UndoListForARestore.OfThisProcess(coursesDirectory), hooks, keepingWhatWasReplaced);
 
     /// <summary>The same, holding <paramref name="theList"/> (this process's list in the app; a test's own in a test).</summary>
     internal static OneSectionRestore.Outcome RestoreSectionFromTheMenu(int sectionNumber, BackupItem item, string coursesDirectory,
