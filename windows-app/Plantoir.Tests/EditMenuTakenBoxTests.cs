@@ -106,7 +106,7 @@ public class EditMenuTakenBoxTests
     {
         // The pointer and the bar's GotFocus still draw the menus, but no
         // opening route chooses the box: only the focus move does.
-        string edit = EditMenu;
+        string edit = EditMenu.Replace("\r\n", "\n");
         int opening = edit.IndexOf("private void EditMenuIsOpening()", StringComparison.Ordinal);
         Assert.True(opening > 0);
         int end = edit.IndexOf("\n    }\n", opening, StringComparison.Ordinal);
