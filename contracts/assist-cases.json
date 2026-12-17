@@ -1756,7 +1756,7 @@
       "tools",
       "toolSchemas"
     ],
-    "note" : "These top-level keys are written by `Plantoir --write-contracts` from the app's own types and will be overwritten: cardPhrasings, tools, toolSchemas. Every other top-level key — nearMisses, scenarios, promptHistory, deployAtATime, windowBinding, hideIsUnpublish, echoedRequest, linksQuestion, pagesNamingNoPage, toolDescriptions, scheduleAndCancel, nextClassUnits, undoFiles, openInObsidian — is hand-written intent and is PRESERVED by a regeneration, so a case may be proposed from either platform. Listing them rather than naming two: the list was already two short when this was noticed, and a key nobody mentions is a key somebody deletes believing it was generated."
+    "note" : "These top-level keys are written by `Plantoir --write-contracts` from the app's own types and will be overwritten: cardPhrasings, tools, toolSchemas. Every other top-level key — nearMisses, scenarios, promptHistory, deployAtATime, windowBinding, hideIsUnpublish, echoedRequest, linksQuestion, pagesNamingNoPage, toolDescriptions, scheduleAndCancel, nextClassUnits, undoFiles, openInObsidian, redoThat — is hand-written intent and is PRESERVED by a regeneration, so a case may be proposed from either platform. Listing them rather than naming two: the list was already two short when this was noticed, and a key nobody mentions is a key somebody deletes believing it was generated."
   },
   "hideIsUnpublish" : {
     "accepted" : [
@@ -4011,6 +4011,15 @@
       ],
       "note" : "The two cases where the arrows must do their ORDINARY job instead — the key event is passed on to the text field rather than swallowed. A key that silently does nothing reads as a dropped keystroke."
     }
+  },
+  "redoThat" : {
+    "note" : "#899 u7-16 (Russell, 2026-11-14): the built-in assistant's window has ONE fixed phrasing for Edit > Redo, the single exception to that assistant's frozen surface. It is matched by the window before the model sees the message, on the whole message as the card phrasings are matched (case, surrounding spaces and a trailing full stop or exclamation mark ignored), and does what Edit > Redo does on the window's working folder. 'phrasings' match at any time; 'straightAfterAnUndo' only when the previous turn in this window was an Undo (no timer), and otherwise go to the model. A sentence merely containing one of them is the model's. 'undo that' is the card phrasing for undo_last_change, which on the built-in assistant is Edit > Undo on the window's working folder; the outside assistants' undo_last_change is unchanged (Round 27 number 5).",
+    "phrasings" : [
+      "redo that"
+    ],
+    "straightAfterAnUndo" : [
+      "put it back"
+    ]
   },
   "scenarios" : {
     "cases" : [

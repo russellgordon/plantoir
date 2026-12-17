@@ -273,14 +273,26 @@ final class UndoDeployLaterStepTests: XCTestCase {
         XCTAssertEqual(undoing.bootstrappedURLs, [])
     }
 
-    /// (5) Both assistants' `schedule_deploy` and
-    /// `cancel_scheduled_deploy` make the same steps, made by that
-    /// assistant: the outside one (`.mcp`) and the built-in one (`.local`),
-    /// each from a fresh fixture. MUST FAIL while either assistant's path
-    /// is not a step.
+    /// (5) The built-in assistant's `schedule_deploy` and
+    /// `cancel_scheduled_deploy` make the same steps, made by it. MUST FAIL
+    /// while its path is not a step.
     func testTheAssistantsSetAndCancelAreTheSameSteps() async throws {
-        try await assertSetAndCancelAreSteps(on: .mcp, madeByPrefix: "outsideAssistant:")
         try await assertSetAndCancelAreSteps(on: .local, madeByPrefix: "builtInAssistant:")
+    }
+
+    /// (5b) An outside assistant's set and cancel are made, and are no steps
+    /// (#899 M7, Round 27 number 3).
+    func testAnOutsideAssistantsSetAndCancelAreNoSteps() async throws {
+        let made = try AssistFixture.makeRunner(hasDeployedBefore: true, surface: .mcp)
+        root = made.root
+        let before: Int = try steps().count
+        let set: AssistToolOutcome = await AssistFixture.run(
+            "schedule_deploy", with: ["when": "2030-09-09 06:30"], on: made.runner
+        )
+        XCTAssertTrue(set.summary.hasPrefix("Scheduled:"), set.summary)
+        let cancelled: AssistToolOutcome = await AssistFixture.run("cancel_scheduled_deploy", with: [:], on: made.runner)
+        XCTAssertTrue(cancelled.summary.hasPrefix("Cancelled"), cancelled.summary)
+        XCTAssertEqual(try steps().count, before)
     }
 
     /// (5a) The sidebar's Cancel Scheduled Deploy passes a maker, so it is a

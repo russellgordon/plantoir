@@ -316,6 +316,38 @@ final class UndoObsidianHoldTests: XCTestCase {
         XCTAssertEqual(calls, ["quit", "act", "reopen \(place) | \(otherCourse)"])
     }
 
+    /// #899 u7-25, Round 28 number 4: an Undo or Redo whose quit leaves
+    /// Obsidian running takes no act, repoints and reopens nothing, and
+    /// answers false. MUST FAIL with the act taken after the quit.
+    func testAnUndoWithObsidianStillRunningTakesNoAct() async {
+        var stillRunning: WorkspaceModel.ObsidianCalls = fakes
+        stillRunning.isStillRunning = { () -> Bool in true }
+        let acted: Bool = await WorkspaceModel.closingObsidian(
+            from: newPlace, after: .movedTo(oldPlace), openVaultPaths: [newPlace], calls: stillRunning, stopIfStillRunning: true
+        ) {
+            self.calls.append("act")
+            return true
+        }
+        XCTAssertFalse(acted)
+        XCTAssertEqual(calls, ["quit"])
+    }
+
+    /// The forward rename keeps its own behaviour: it goes on after the
+    /// quit whatever Obsidian does (#899 u7-25 leaves it as it is).
+    func testTheForwardRenameGoesOnAfterTheQuitAsBefore() async {
+        var stillRunning: WorkspaceModel.ObsidianCalls = fakes
+        stillRunning.isStillRunning = { () -> Bool in true }
+        let acted: Bool = await WorkspaceModel.closingObsidian(
+            from: newPlace, after: .movedTo(oldPlace), openVaultPaths: [newPlace], calls: stillRunning
+        ) {
+            self.calls.append("act")
+            return true
+        }
+        XCTAssertTrue(acted)
+        XCTAssertEqual(calls.first, "quit")
+        XCTAssertEqual(calls.dropFirst().first, "act")
+    }
+
     // MARK: - 6. The rename's own path, today's calls in today's order
 
     func makeWorkspace() throws -> (root: URL, workspace: WorkspaceModel, course: Course) {

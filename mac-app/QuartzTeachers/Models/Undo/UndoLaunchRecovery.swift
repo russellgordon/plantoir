@@ -457,6 +457,14 @@ nonisolated enum UndoListsLongUnused {
                 removed = true
             }
         } catch {
+            // Another copy holds the list, or it could not be removed: it is
+            // left, and the trail says so once (#1083, Round 30). A removal
+            // that succeeds writes nothing: it is housekeeping.
+            let line: String = ActivityTrail.actionMetAnErrorLine(
+                action: UndoErrorsSaid.launchRecovery, step: "removing an unused list", about: nil,
+                errorKind: ActivityTrail.errorKind(error), next: "The list is left as it was."
+            )
+            UndoErrorsSaid.noteOnce(key: list.folderURL.standardizedFileURL.path + "#removing an unused list", line: line)
             return false
         }
         return removed

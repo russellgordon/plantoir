@@ -8,8 +8,15 @@ nonisolated struct UndoStepMaker: Equatable, Sendable {
 
     // MARK: - Stored properties
 
-    /// `menu`, `sheet`, `builtInAssistant:<id>` or `outsideAssistant:<client>:<id>`.
+    /// `menu`, `sheet` or `builtInAssistant:<id>`.
     let madeBy: String
+
+    /// True for an outside assistant's change (Claude, Codex or Copilot,
+    /// through `--mcp-stdio`; #899 M7, Round 27 numbers 3 and 5): it goes
+    /// through the same door, staged and swapped in whole, and appends
+    /// nothing to the working folder's Undo list. Its own `undo_last_change`
+    /// takes it back, from the conversation's `AssistChangeHistory`.
+    let appendsNothing: Bool
 
     /// The action's wording key (U7 names the words): `publishPages`,
     /// `makeRoomForClasses` and the rest (documentation 09, "U3").
@@ -17,9 +24,10 @@ nonisolated struct UndoStepMaker: Equatable, Sendable {
 
     // MARK: - Initializer
 
-    init(madeBy: String, action actionKey: String) {
+    init(madeBy: String, action actionKey: String, appendsNothing: Bool = false) {
         self.madeBy = madeBy
         self.actionKey = actionKey
+        self.appendsNothing = appendsNothing
     }
 
     // MARK: - Functions
@@ -29,9 +37,15 @@ nonisolated struct UndoStepMaker: Equatable, Sendable {
         return UndoStepMaker(madeBy: "sheet", action: actionKey)
     }
 
+    /// An outside assistant's change: no step (#899 M7). Its `madeBy` is
+    /// never written, because nothing is.
+    static func outsideAssistant(_ actionKey: String) -> UndoStepMaker {
+        return UndoStepMaker(madeBy: "", action: actionKey, appendsNothing: true)
+    }
+
     /// The same maker, for another action.
     func making(_ actionKey: String) -> UndoStepMaker {
-        return UndoStepMaker(madeBy: madeBy, action: actionKey)
+        return UndoStepMaker(madeBy: madeBy, action: actionKey, appendsNothing: appendsNothing)
     }
 }
 
@@ -1026,6 +1040,7 @@ nonisolated final class JournaledStep {
             return
         }
         guard let root = workingFolderURL, let changes = recordableChanges(under: root) else {
+            noteAPathThatCannotBeNamed()
             throw JournaledStepError.couldNotRecordTheStep
         }
         var recomputes: [UndoOp] = []
@@ -1050,9 +1065,20 @@ nonisolated final class JournaledStep {
             changes: changes,
             recomputes: recomputes
         )
-        // The step's own working folder's list (#899 M1).
-        guard let journal = try? UndoJournalLocation.standardJournal(forWorkingFolderAt: root) else {
-            throw JournaledStepError.couldNotRecordTheStep
+        // The step's own working folder's list (#899 M1), or, for a change
+        // that appends nothing, a list of its own that is gone once it is
+        // made (#899 M7).
+        let journal: UndoJournal
+        if maker.appendsNothing {
+            journal = JournaledStep.listOfItsOwn()
+        } else {
+            guard let folderList = try? UndoJournalLocation.standardJournal(forWorkingFolderAt: root) else {
+                throw JournaledStepError.couldNotRecordTheStep
+            }
+            journal = folderList
+        }
+        defer {
+            JournaledStep.removeIfItsOwn(journal, maker: maker)
         }
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: journal)
         switch outcome {
@@ -1083,6 +1109,25 @@ nonisolated final class JournaledStep {
         }
     }
 
+    /// Where a change that appends nothing (#899 M7: an outside
+    /// assistant's) is made through the door: a list of its own in the
+    /// temporary folder, never a working folder's, so the door that stages
+    /// and swaps it is the one every step uses (no second write path) and
+    /// nothing is added to the teacher's Undo list.
+    static func listOfItsOwn() -> UndoJournal {
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("plantoir-change-\(UUID().uuidString)", isDirectory: true)
+        return UndoJournal(folderURL: folder)
+    }
+
+    /// Takes away a list of its own once its change is made.
+    static func removeIfItsOwn(_ journal: UndoJournal, maker: UndoStepMaker) {
+        if maker.appendsNothing {
+            try? FileManager.default.removeItem(at: journal.folderURL)
+            UndoFoldCache.forgetAListGone(journal.folderURL)
+        }
+    }
+
     /// The action, its `pageCount` counting every file the step changes
     /// or moves. (A rollover's legacy marker is brought into the working
     /// folder before its step, `DeployCommand.moveTheLegacyMarkerIn`, so no
@@ -1109,6 +1154,28 @@ nonisolated final class JournaledStep {
     /// files, moves and trees are all empty, so naming them under the file
     /// system's root (the root `UndoCheck.root` answers for such a step)
     /// names nothing.
+    /// A page the change writes cannot be named inside the working folder
+    /// (a course folder that is a link to somewhere outside it), so the step
+    /// cannot be recorded and the change is refused before anything moves:
+    /// #1083's line, the action's key and fixed words, never the path
+    /// (Round 30).
+    private func noteAPathThatCannotBeNamed() {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange, step: JournaledStep.namingAPageInTheWorkingFolder,
+            about: maker.actionKey, errorKind: nil, next: "The change is left as it was."
+        )
+        if let courseCode {
+            ActivityTrail.note(.actionMetAnError, line, course: courseCode, section: section ?? 0)
+        } else {
+            ActivityTrail.note(.actionMetAnError, line)
+        }
+    }
+
+    /// The action and the step of `noteAPathThatCannotBeNamed`'s line.
+    static let recordingAChange: String = "recording a change"
+
+    static let namingAPageInTheWorkingFolder: String = "naming a page in the working folder"
+
     private func makeAsOps() throws {
         let root: URL? = hasNoWorkingFolder ? nil : workingFolderURL
         let namingRoot: URL = root ?? URL(fileURLWithPath: "/", isDirectory: true)
@@ -1117,6 +1184,7 @@ nonisolated final class JournaledStep {
               let moveOps = recordableMoves(under: namingRoot),
               let treeOps = recordableTrees(under: namingRoot),
               let folderMoveOps = recordableFolderMoves(under: namingRoot) else {
+            noteAPathThatCannotBeNamed()
             throw JournaledStepError.couldNotRecordTheStep
         }
         var ops: [UndoOp] = []
@@ -1217,12 +1285,18 @@ nonisolated final class JournaledStep {
         )
         // The step's own working folder's list, or the no-folder list for a
         // step with none (#899 M1).
+        // A change that appends nothing: a list of its own (#899 M7).
         var journal: UndoJournal = UndoJournalLocation.noFolderJournal()
-        if let root {
+        if maker.appendsNothing {
+            journal = JournaledStep.listOfItsOwn()
+        } else if let root {
             guard let folderList = try? UndoJournalLocation.standardJournal(forWorkingFolderAt: root) else {
                 throw JournaledStepError.couldNotRecordTheStep
             }
             journal = folderList
+        }
+        defer {
+            JournaledStep.removeIfItsOwn(journal, maker: maker)
         }
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, places: places)
         switch outcome {

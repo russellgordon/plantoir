@@ -267,6 +267,56 @@ final class UndoDeleteBackupStepTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: picture.path), "the sweep kept the held picture")
     }
 
+    /// The trail's text while `body` runs, written to a throwaway trail.
+    func trailWhile(_ body: () throws -> Void) rethrows -> String {
+        let previousStore: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: scratchURL.appendingPathComponent("trail-" + UUID().uuidString))
+        defer {
+            ActivityTrail.store = previousStore
+        }
+        try body()
+        return ActivityTrail.store.activityText(includingPrompts: false)
+    }
+
+    /// #1083 Piece 1, gap 3: a Delete Backup that moved nothing still
+    /// leaves its 'backups deleted' line, naming the backup and the kind of
+    /// error, never the system's own sentence. MUST FAIL with no line.
+    func testADeleteThatMovedNothingSaysWhichAndTheKindOfError() throws {
+        _ = try makeBackup(named: UndoDeleteBackupStepTests.firstName)
+        UndoTrashLocation.override = UndoOneFailingTrash(
+            fixture: UndoFixtureTrash(folder: trashFolder), failing: UndoDeleteBackupStepTests.firstName,
+            error: CocoaError(.fileWriteNoPermission)
+        )
+        let model: WorkspaceModel = openModel()
+        let backup: BackupItem = try item(named: UndoDeleteBackupStepTests.firstName, in: model)
+        let trail: String = trailWhile {
+            model.requestDeleteBackup(backup)
+        }
+        XCTAssertTrue(
+            trail.contains("could not move 1 backup of ICS3U to the Trash: " + UndoDeleteBackupStepTests.firstName + ": NSCocoaErrorDomain 513"),
+            trail
+        )
+    }
+
+    /// #1083 Piece 1, gap 3: a backup already gone from the disk (deleted in
+    /// the Finder) is said on the trail, though nothing is said to the
+    /// teacher. MUST FAIL with no line.
+    func testABackupAlreadyGoneIsSaidOnTheTrail() throws {
+        let zip: URL = try makeBackup(named: UndoDeleteBackupStepTests.firstName)
+        UndoTrashLocation.override = UndoOneFailingTrash(
+            fixture: UndoFixtureTrash(folder: trashFolder), failing: UndoDeleteBackupStepTests.firstName,
+            error: CocoaError(.fileNoSuchFile)
+        )
+        let model: WorkspaceModel = openModel()
+        let backup: BackupItem = try item(named: UndoDeleteBackupStepTests.firstName, in: model)
+        try FileManager.default.removeItem(at: zip)
+        let trail: String = trailWhile {
+            model.requestDeleteBackup(backup)
+        }
+        XCTAssertNil(model.backupProblem)
+        XCTAssertTrue(trail.contains("1 backup of ICS3U was already gone: " + UndoDeleteBackupStepTests.firstName), trail)
+    }
+
     /// (9) The trail line says the backup was moved to the Trash.
     func testTheTrailLineSaysMovedToTheTrash() throws {
         let one: WorkspaceModel.BackupDeletion = WorkspaceModel.BackupDeletion(

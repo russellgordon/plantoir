@@ -188,13 +188,30 @@ enum CourseRestorer {
     ///
     /// Reads the marker off DISK rather than from a loaded `Course`, because
     /// two of the three callers here have a folder and not a course.
-    private static func unlockIfKeptForReference(courseAt courseURL: URL) {
-        guard let configuration = try? CourseConfiguration(
-            contentsOf: courseURL.appendingPathComponent("course_config.json")
-        ), configuration.keptForReference else {
+    nonisolated private static func unlockIfKeptForReference(courseAt courseURL: URL) {
+        if keptForReferenceOnDisk(courseAt: courseURL) == nil {
             return
         }
         ReferenceLock.unlock(courseDirectory: courseURL)
+    }
+
+    /// The course's code as its settings record it when they say it is kept
+    /// for reference, or nil: read off disk with `CourseConfiguration`'s own
+    /// strict rule (a JSON boolean true, never the number 1), off the main
+    /// actor, for the assistant window's restore (#899 M6, the review's L3).
+    nonisolated static func keptForReferenceOnDisk(courseAt courseURL: URL) -> String? {
+        guard let data = try? Data(contentsOf: courseURL.appendingPathComponent("course_config.json")),
+              let decoded = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let stored = decoded["kept_for_reference"],
+              CFGetTypeID(stored as CFTypeRef) == CFBooleanGetTypeID(),
+              (stored as? NSNumber)?.boolValue == true else {
+            return nil
+        }
+        let recorded: String = (decoded["course_code"] as? String) ?? ""
+        if recorded.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return courseURL.lastPathComponent
+        }
+        return recorded
     }
 
     /// Locks a restored course again when what came back says it is kept for
@@ -207,10 +224,8 @@ enum CourseRestorer {
     /// NOW, after the restore, which is the only honest question: a backup
     /// made before the course was kept for reference restores a course that
     /// is not one.
-    private static func lockIfKeptForReference(courseAt courseURL: URL) {
-        guard let configuration = try? CourseConfiguration(
-            contentsOf: courseURL.appendingPathComponent("course_config.json")
-        ), configuration.keptForReference else {
+    nonisolated private static func lockIfKeptForReference(courseAt courseURL: URL) {
+        if keptForReferenceOnDisk(courseAt: courseURL) == nil {
             return
         }
         ReferenceLock.lock(courseDirectory: courseURL)
@@ -461,7 +476,7 @@ enum CourseRestorer {
     /// A one-section restore refused because the list is held by another
     /// change: the support log's line (Round 18 item 5), then the problem
     /// the alert says (Round 15 ruling 2). Nothing moved.
-    private static func refusedForAnotherChange(_ sectionNumber: Int, courseCode: String, listIsBusy: Bool) -> Problem {
+    nonisolated private static func refusedForAnotherChange(_ sectionNumber: Int, courseCode: String, listIsBusy: Bool) -> Problem {
         ActivityTrail.note(
             .courseRestoreLeftAsItWas,
             RefusedForAnotherChange.restoreSectionTrailLine(section: sectionNumber, course: courseCode, listIsBusy: listIsBusy),
@@ -656,7 +671,7 @@ enum CourseRestorer {
     /// back — see `restorePerSectionKeys`. Almost always 0. What else the
     /// window says is `restoreSectionSayingWhatWasKept`'s.
     @discardableResult
-    static func restoreSection(
+    nonisolated static func restoreSection(
         _ sectionNumber: Int,
         from item: BackupItem,
         coursesDirectoryURL: URL,
@@ -672,7 +687,7 @@ enum CourseRestorer {
     /// afterwards: how many shared pages kept their setting, and where the
     /// folders backups leave out that were inside the section were kept
     /// (#909), each by its path inside the section.
-    struct SectionPutBack: Equatable {
+    nonisolated struct SectionPutBack: Equatable, Sendable {
 
         // MARK: - Stored properties
 
@@ -686,7 +701,7 @@ enum CourseRestorer {
 
     /// `restoreSection`, saying what it kept as well as how many shared
     /// pages kept their setting.
-    static func restoreSectionSayingWhatWasKept(
+    nonisolated static func restoreSectionSayingWhatWasKept(
         _ sectionNumber: Int,
         from item: BackupItem,
         coursesDirectoryURL: URL,
@@ -700,10 +715,8 @@ enum CourseRestorer {
         // Putting ONE section back changes the course. Restoring the WHOLE
         // course is a different act and stays available: that is the teacher
         // putting a copy of the shelf back, not editing what is on it.
-        if let configuration = try? CourseConfiguration(
-            contentsOf: courseURL.appendingPathComponent("course_config.json")
-        ), configuration.keptForReference {
-            throw ReferenceCourseIsFrozen(displayCode: configuration.courseCode)
+        if let displayCode = keptForReferenceOnDisk(courseAt: courseURL) {
+            throw ReferenceCourseIsFrozen(displayCode: displayCode)
         }
         unlockIfKeptForReference(courseAt: courseURL)
         defer { lockIfKeptForReference(courseAt: courseURL) }
@@ -749,8 +762,37 @@ enum CourseRestorer {
         // way left it half empty. The aside folder is kept when the way back
         // did not finish, because it then holds the only copy of what the
         // section had.
+        // ONE Undo step (#899 M6, Round 27 number 1): the section's
+        // `replaceContents` between two zips the step holds, then the shared
+        // pages, planned on the bytes read now and written inside the lock
+        // exactly as planned, as the menu's route does (u7-6b-2).
+        let plan: SectionKeysPlan = planPerSectionKeys(
+            sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: false
+        )
+        let undoStep: UndoRestoreSectionStep = UndoRestoreSectionStep(
+            assistantWindowRestoreOf: item.courseCode,
+            sectionNumber: sectionNumber,
+            coursesDirectoryURL: coursesDirectoryURL,
+            backupURL: item.fileURL
+        )
+        do {
+            try undoStep.begin(payload: payload, unpacked: unpacked, plan: plan)
+        } catch {
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                throw refusedForAnotherChange(
+                    sectionNumber, courseCode: item.courseCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                )
+            }
+            throw error
+        }
+        try? hooks.reached(.stepBegun)
+
         let aside: URL = staging.appendingPathComponent(RestoreSwap.asideName)
         var notPutBack: Int = 0
+        var record: SectionRecord = SectionRecord(
+            staging: staging, backupName: item.fileURL.lastPathComponent, route: RestoreSwap.sectionRouteAssistant
+        )
+        record.journalStep = undoStep.stepID
         let leftOutKept: LeftOutFoldersKept
         do {
             leftOutKept = try swapSectionInPlace(
@@ -759,16 +801,18 @@ enum CourseRestorer {
                 from: payload,
                 outsideFiles: [],
                 asideURL: aside,
-                record: SectionRecord(staging: staging, backupName: item.fileURL.lastPathComponent, route: RestoreSwap.sectionRouteAssistant),
+                record: record,
                 hooks: hooks,
+                keepingStep: undoStep.seq,
                 keepingWhatWasReplaced: nil,
                 thenInsideTheLock: { () in
-                    notPutBack = restorePerSectionKeys(
-                        sectionNumber, inCourseAt: courseURL, from: payload, fromTheMenu: false
-                    ).pagesNotPutBack
+                    notPutBack = writePlannedKeys(plan, fromTheMenu: false, afterEachPage: { () in
+                        try? hooks.reached(.aSharedPageWritten)
+                    }).pagesNotPutBack
                 }
             )
         } catch is WayBackDidNotFinish {
+            undoStep.finish(restored: false, stoppedPartWay: true)
             // The window makes no archive first, so it may not say one is in
             // Archived.
             let kept: SetAsideFiles = keepTheSetAsideFiles(
@@ -777,7 +821,11 @@ enum CourseRestorer {
             )
             keepStaging = kept.isStillInStaging
             throw Problem.sectionRestoreStoppedPartWay(sectionNumber, keptAt: kept.pathToSay, archived: false)
+        } catch {
+            undoStep.finish(restored: false, stoppedPartWay: false)
+            throw error
         }
+        undoStep.finish(restored: true, stoppedPartWay: false)
         if !leftOutKept.everythingMoved {
             keepStaging = true
         }
@@ -1244,7 +1292,7 @@ enum CourseRestorer {
     /// (`kind` "section", every planned move) before its first move and
     /// `done` after its last, and `RestoreSettle` puts it back or finishes
     /// it at the next reading (`SectionRestoreSettleTests`).
-    private static func swapSectionInPlace(
+    nonisolated private static func swapSectionInPlace(
         _ sectionNumber: Int,
         inCourseAt courseURL: URL,
         from payload: URL,
@@ -1596,7 +1644,7 @@ enum CourseRestorer {
     /// `courses/.internal/restoring/`, where the next reading of the folder
     /// keeps it in `courses/_backups/` (`restoreWholeCourse.recoveryCases`,
     /// the rule for a folder with no record), never removing it.
-    struct LeftOutFoldersKept {
+    nonisolated struct LeftOutFoldersKept {
 
         // MARK: - Stored properties
 
@@ -2090,7 +2138,7 @@ enum CourseRestorer {
     /// rather than blaming a good backup. The unpacker's words go to the
     /// app's log, private, so support can tell a damaged zip from a
     /// permissions or disk fault (785b-6 review 1, L2); no trail event.
-    static func problemWhenTheUnpackerFails(said: String, courseCode: String) -> Problem {
+    nonisolated static func problemWhenTheUnpackerFails(said: String, courseCode: String) -> Problem {
         let words: String = RestoreSwap.wordsForTheTrail(said)
         AppLog.restore.error("The unpacker failed for \(courseCode, privacy: .public): \(words, privacy: .private)")
         if RestoreSwap.saysTheDiskIsFull(said) {
@@ -2101,7 +2149,7 @@ enum CourseRestorer {
 
     /// Unzips into the given staging folder and returns the payload — the
     /// folder the archive's name promised, or the single folder it holds.
-    private static func unpack(
+    nonisolated private static func unpack(
         _ archiveURL: URL,
         named expectedName: String,
         into staging: URL,

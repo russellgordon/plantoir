@@ -335,6 +335,43 @@ final class ProblemReportTests: XCTestCase {
         XCTAssertTrue(trimmed.hasSuffix("line \(ProblemReportStore.mostActivityLines + 49)"), trimmed.suffix(20).description)
     }
 
+    /// #1083 Piece 1: the trail keeps the last 30 days, counted back from
+    /// its newest line: a line 31 days older goes (with the lines of a turn
+    /// written under it), one 29 days older stays. MUST FAIL with lines
+    /// kept by count alone.
+    func testTheTrailKeepsTheLastThirtyDays() {
+        let newest: Date = Date(timeIntervalSince1970: 1_786_000_000)
+        let day: Double = 86_400
+        var lines: [String] = []
+        lines.append(ActivityTrail.line("forty days before", at: newest.addingTimeInterval(-40 * day)))
+        lines.append(ActivityTrail.line("thirty-one days before", at: newest.addingTimeInterval(-31 * day)))
+        lines.append("  a line of that turn with no time of its own")
+        lines.append(ActivityTrail.line("twenty-nine days before", at: newest.addingTimeInterval(-29 * day)))
+        lines.append(ActivityTrail.line("the newest", at: newest))
+        let trimmed: String = ProblemReportStore.trimmed(lines.joined(separator: "\n"))
+        XCTAssertFalse(trimmed.contains("forty days before"), trimmed)
+        XCTAssertFalse(trimmed.contains("thirty-one days before"), trimmed)
+        XCTAssertFalse(trimmed.contains("a line of that turn"), trimmed)
+        XCTAssertTrue(trimmed.hasPrefix(lines[3]), trimmed)
+        XCTAssertTrue(trimmed.hasSuffix("the newest"), trimmed)
+    }
+
+    /// #1083 Piece 1: thirty days is the rule and the line cap a backstop
+    /// for a runaway: 6000 lines at most, 4000 kept, within one day.
+    /// MUST FAIL with the old cap of 1200.
+    func testTheLineCapIsABackstopOfSixThousand() {
+        XCTAssertEqual(ProblemReportStore.keptActivityDays, 30)
+        XCTAssertEqual(ProblemReportStore.mostActivityLines, 6000)
+        XCTAssertEqual(ProblemReportStore.keptActivityLines, 4000)
+        let newest: Date = Date(timeIntervalSince1970: 1_786_000_000)
+        var lines: [String] = []
+        for index in 0..<2000 {
+            lines.append(ActivityTrail.line("line \(index)", at: newest.addingTimeInterval(Double(index))))
+        }
+        let text: String = lines.joined(separator: "\n")
+        XCTAssertEqual(ProblemReportStore.trimmed(text), text, "2000 lines of one day are all kept")
+    }
+
     // MARK: - How long redaction takes (#853)
 
     /// Lines that once made some rule read the rest of the line again from
@@ -916,7 +953,7 @@ final class ProblemReportTests: XCTestCase {
         var index: Int = 0
         while index < ProblemReportStore.mostActivityLines {
             bytes.append(contentsOf: Array("2026-09-26 08:31:39 · line \(index)".utf8))
-            if index == 1000 {
+            if index == ProblemReportStore.mostActivityLines - 100 {
                 bytes.append(0xC3)
             }
             bytes.append(0x0A)
@@ -935,7 +972,7 @@ final class ProblemReportTests: XCTestCase {
         XCTAssertLessThanOrEqual(
             reread.components(separatedBy: "\n").count, ProblemReportStore.keptActivityLines + 1
         )
-        XCTAssertTrue(reread.contains("line 1000\u{FFFD}"), String(reread.prefix(200)))
+        XCTAssertTrue(reread.contains("line \(ProblemReportStore.mostActivityLines - 100)\u{FFFD}"), String(reread.prefix(200)))
         XCTAssertTrue(
             store.activityText(includingPrompts: true)
                 .hasPrefix(ProblemReportStore.unreadableCharactersNote(lineCount: 1))

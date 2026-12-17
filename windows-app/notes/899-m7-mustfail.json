@@ -1,0 +1,46 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "        return UndoStepMaker(madeBy: \"\", action: actionKey, appendsNothing: true)\n",
+    "replace": "        return UndoStepMaker(madeBy: \"outsideAssistant::session\", action: actionKey, appendsNothing: false)\n",
+    "classes": [
+      "UndoOutsideAssistantOffTheStackTests"
+    ],
+    "mustFail": "testAnOutsidePublishLeavesTheListAsItWas",
+    "what": "an outside change appends a step"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistChangeHistory.swift",
+    "find": "    func record(_ change: AssistChange) {\n        if change.files.isEmpty {\n",
+    "replace": "    func record(_ change: AssistChange) {\n        if change.files.isEmpty || !change.files.isEmpty {\n",
+    "classes": [
+      "UndoOutsideAssistantOffTheStackTests"
+    ],
+    "mustFail": "testItsOwnUndoTakesItBack",
+    "what": "the conversation's history record dropped"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "        if case .changedSince = refusal {\n            return .changedSince\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoOutsideAssistantOffTheStackTests"
+    ],
+    "mustFail": "testEditUndoOfAPageTheOutsideAssistantChangedIsChangedSince",
+    "what": "the content check skipped"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+    "find": "        let journal: UndoJournal\n        if maker.appendsNothing {\n",
+    "replace": "        if maker.appendsNothing {\n            for change in changes {\n                if let after = change.after {\n                    try after.write(to: root.appendingPathComponent(change.relativePath))\n                }\n            }\n            return\n        }\n        let journal: UndoJournal\n        if maker.appendsNothing {\n",
+    "classes": [
+      "UndoOutsideAssistantOffTheStackTests"
+    ],
+    "mustFail": "testAHalfWrittenOutsideChangeNeverLands",
+    "what": "an outside change written file by file"
+  }
+]

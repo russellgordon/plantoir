@@ -1,0 +1,79 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "        guard let folderPath else {\n            return UndoJournalLocation.noFolderJournal()\n        }\n",
+    "replace": "        guard let folderPath else {\n            return nil\n        }\n",
+    "classes": [
+      "UndoNoFolderStackTests"
+    ],
+    "mustFail": "testWithNoFolderOpenEditUndoPutsTheSettingBack",
+    "what": "no list with no folder window"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            UndoNoFolderHandOver.whenAFolderOpens(url)\n",
+    "replace": "",
+    "classes": [
+      "UndoNoFolderStackTests"
+    ],
+    "mustFail": "testTheFirstFolderOpenedTakesTheStepAsItsNewest",
+    "what": "the steps left behind when a folder opens"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNoFolderHandOver.swift",
+    "find": "            try noFolderWriter.append(clearing)\n",
+    "replace": "            _ = clearing\n",
+    "classes": [
+      "UndoNoFolderStackTests"
+    ],
+    "mustFail": "testTheNoFolderListIsEmptyAfterTheHandOver",
+    "what": "copied, not moved"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNoFolderHandOver.swift",
+    "find": "                if alreadyMoved.contains(mark) {\n                    continue\n                }\n",
+    "replace": "",
+    "classes": [
+      "UndoNoFolderStackTests"
+    ],
+    "mustFail": "testAHandOverKilledBeforeTheClearingLeavesTheStepOnce",
+    "what": "no movedFrom check"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNoFolderHandOver.swift",
+    "find": "                seq: noFolderWriter.fold.highestSeq, event: .cleared,",
+    "replace": "                seq: 0, event: .cleared,",
+    "classes": [
+      "UndoNoFolderStackTests"
+    ],
+    "mustFail": "testTwoWindowsOpeningAtLaunchGiveTheStepsToOneFolderOnly",
+    "what": "the clearing takes no step, so the second folder takes them too"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNoFolderHandOver.swift",
+    "find": "                if record.phase == .done && record.isReadable {\n",
+    "replace": "                if record.isReadable {\n",
+    "classes": [
+      "UndoNoFolderStackTests"
+    ],
+    "mustFail": "testAnUndoneNoFolderStepIsNotMoved",
+    "what": "an undone step moved too"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            title: judged.title, settingKey: judged.settingKey, reason: reason,",
+    "replace": "            title: judged.title, settingKey: nil, reason: reason,",
+    "classes": [
+      "UndoSettingsOnTheFrontFolderTests"
+    ],
+    "mustFail": "testTheTrailLineOfARefusedSettingNamesItsKey",
+    "what": "the refused line names no key"
+  }
+]

@@ -67,6 +67,10 @@ final class AssistSession {
     /// The restores done during this conversation, oldest first.
     private(set) var restoreNotes: [RestoreNote] = []
 
+    /// Whether Restore Section N is running (#899 M6, the review's L3): the
+    /// button is greyed meanwhile, so a second click makes no second step.
+    private(set) var isRestoring: Bool = false
+
     /// Where the window is up to.
     private(set) var readiness: Readiness = .checkingHardware
 
@@ -369,6 +373,16 @@ final class AssistSession {
             workspace: workspace, openMainWindow: openMainWindow
         )
         self.toolRunner = runner
+        // "Undo that" and "redo that" are Edit ▸ Undo and Edit ▸ Redo on
+        // this window's working folder (#899 u7-16, Round 24).
+        let windowFolderPath: String = UndoMenuFront.canonicalFolderPath(of: workingFolder) ?? workingFolder.path
+        let windowCourse: String = courseCode
+        runner.editUndoFromThisWindow = { (direction: UndoDirection) async -> EditUndoForTheWindow in
+            guard let editUndo = EditUndoCommandsModel.theApp else {
+                return EditUndoForTheWindow.greyed
+            }
+            return await editUndo.chooseFromTheAssistantWindow(direction, folderPath: windowFolderPath, courseCode: windowCourse)
+        }
         // The backups this conversation makes are the ones its Restore button
         // puts the section back from, so nothing may delete them while this
         // window is open (#242). Asked of the runner each time rather than
@@ -631,17 +645,21 @@ final class AssistSession {
     /// Put this section back to how it was when the conversation started, and
     /// record in the transcript that it happened.
     ///
-    /// The teacher has already been asked — see
-    /// `AssistSectionRestore.confirmationMessage` — so this does not ask
-    /// again. What it does do is write down the outcome either way: a restore
+    /// The button acts at once, with no question first: the restore is ONE
+    /// Undo step, and Edit ▸ Undo takes it back (#899 M6, Round 27 number
+    /// 1). What it does do is write down the outcome either way: a restore
     /// that quietly failed would leave a teacher believing their section had
     /// gone back when it had not.
-    func restoreSection() {
+    @discardableResult
+    func restoreSection() -> Task<Void, Never>? {
+        if isRestoring {
+            return nil
+        }
         let saidSoFar: Int = agent?.entries.count ?? 0
         let backupURL: URL? = toolRunner?.conversationBackupURL
-        let putBack: CourseRestorer.SectionPutBack
+        let ready: AssistSectionRestore.ReadyToRestore
         do {
-            putBack = try AssistSectionRestore.restoreSayingWhatWasKept(
+            ready = try AssistSectionRestore.checkBeforeRestoring(
                 backupURL: backupURL,
                 courseCode: courseCode,
                 sectionNumber: sectionNumber,
@@ -653,8 +671,30 @@ final class AssistSession {
                 isProblem: true,
                 saidSoFar: saidSoFar
             ))
-            return
+            return nil
         }
+        isRestoring = true
+        let section: Int = sectionNumber
+        return Task { @MainActor in
+            let putBack: CourseRestorer.SectionPutBack
+            do {
+                putBack = try await AssistSectionRestore.restoreOffTheMainActor(ready, sectionNumber: section)
+            } catch {
+                isRestoring = false
+                restoreNotes.append(RestoreNote(
+                    text: AssistSession.restoreProblemText(for: error),
+                    isProblem: true,
+                    saidSoFar: saidSoFar
+                ))
+                return
+            }
+            isRestoring = false
+            restored(putBack, backupURL: backupURL, saidSoFar: saidSoFar)
+        }
+    }
+
+    /// What the conversation and the trail say once the section is back.
+    private func restored(_ putBack: CourseRestorer.SectionPutBack, backupURL: URL?, saidSoFar: Int) {
         // On the trail as well as in the transcript, and only once the restore
         // has actually happened. The transcript lives inside a conversation the
         // teacher will close; the trail is what is still there next week, when

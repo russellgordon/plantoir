@@ -219,10 +219,13 @@ class AppSettings {
         }
     }
 
-    /// The keys whose every change is ONE step on the undo list, with no
-    /// working folder, of one `external` op `preference:<key>` (#899 U4d-7b;
-    /// Russell's rulings of 2026-11-26 and 2026-12-12): every choice Settings
-    /// shows. Plantoir's own counts, a token's end date, the deploy tokens
+    /// The keys whose every change is ONE step of one `external` op
+    /// `preference:<key>` (#899 U4d-7b; Russell's rulings of 2026-11-26 and
+    /// 2026-12-12): every choice Settings shows. The step goes on the list
+    /// of the working folder frontmost when it is committed, carrying that
+    /// folder and no course or section (#899 M3, ruling Round 24: "They
+    /// should be added to the working folder that was front most."); with
+    /// no folder window open, on the no-folder list. Plantoir's own counts, a token's end date, the deploy tokens
     /// and window memory are never on the list. `contracts/shared-rules.json`
     /// -> `undo.settingsSteps` holds the same keys.
     static let keysThatAreSteps: [String] = [
@@ -255,6 +258,10 @@ class AppSettings {
     /// The observer of the store's changes, removed when this goes away.
     @ObservationIgnored private var storeObserver: NSObjectProtocol?
 
+    /// The app's windows, read at each commit to find the frontmost working
+    /// folder (#899 M3) by the Edit menu's own rule.
+    @ObservationIgnored private let windows: @MainActor () -> UndoMenuWindows
+
     // MARK: - Computed properties
 
     /// False while the hosted tests drive the real app, so a test run
@@ -268,8 +275,12 @@ class AppSettings {
 
     // MARK: - Initializer
 
-    init(defaults: UserDefaults = PlantoirDefaults.shared) {
+    init(
+        defaults: UserDefaults = PlantoirDefaults.shared,
+        windows: @escaping @MainActor () -> UndoMenuWindows = { UndoMenuState.windowsNow() }
+    ) {
         self.defaults = defaults
+        self.windows = windows
         let accountID: String = AppSettings.storedAccountID(in: defaults)
         self.cloudflareAccountID = accountID
         self.committedCloudflareAccountID = accountID
@@ -319,8 +330,9 @@ class AppSettings {
         return AccountIDChange(before: before, after: committedCloudflareAccountID)
     }
 
-    /// Makes one change of a choice ONE step with no working folder, of one
-    /// `external` op from the value as stored to `after`: the step is the
+    /// Makes one change of a choice ONE step, of one `external` op from the
+    /// value as stored to `after`, on the list of the working folder
+    /// frontmost now (#899 M3), or the no-folder list with none: the step is the
     /// only writer of the store for these keys. Nothing when the store
     /// already holds `after`, while the property only shows what the store
     /// now holds, or while the hosted tests drive the real app. A step
@@ -342,7 +354,11 @@ class AppSettings {
         case .notSet, .cannotTell:
             before = nil
         }
-        let step: JournaledStep = JournaledStep(maker: UndoStepMaker.sheet(AppSettings.changeSettingAction))
+        let maker: UndoStepMaker = UndoStepMaker.sheet(AppSettings.changeSettingAction)
+        var step: JournaledStep = JournaledStep(maker: maker)
+        if let frontFolder = windows().frontFolderURL {
+            step = JournaledStep(workingFolder: frontFolder, maker: maker)
+        }
         step.places = preferences
         step.setExternal(target, from: before, to: after)
         do {

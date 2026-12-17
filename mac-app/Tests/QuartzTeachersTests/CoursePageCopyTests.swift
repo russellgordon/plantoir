@@ -1171,7 +1171,12 @@ final class CoursePageCopyTests: XCTestCase {
         destinationPages: [(String, String)] = [],
         destinationMedia: [(String, String)] = []
     ) throws -> Built {
-        let coursesURL: URL = scratch.appendingPathComponent(folderName)
+        // Always a working folder's `courses`, as every teacher's course is:
+        // the copy is a step, and a step is recorded in its working folder.
+        var coursesURL: URL = scratch.appendingPathComponent(folderName)
+        if folderName != "courses" {
+            coursesURL = coursesURL.appendingPathComponent("courses")
+        }
         let sourcePages: [(String, String)] = [("Concepts/Recursion.md", pageText)]
         let source: CopyCourseFacts = try makeCourse(
             at: coursesURL.appendingPathComponent("ICS4U-2025"),

@@ -388,7 +388,7 @@ nonisolated enum AssistWording {
         // The button's own title, spelled out so the contract can show
         // {section}; a test pins it to `AssistSectionRestore.buttonTitle`.
         return "A copy from before this conversation changed anything is saved — "
-             + "Restore Section \(section)… puts the section back."
+             + "Restore Section \(section) puts the section back."
     }
 
     /// The refusal of an open-ended publish — a start date with no end, which
@@ -2197,6 +2197,18 @@ nonisolated enum AssistWording {
         return "The How I Teach page for \(course) is never put on the website — it is for you and your "
              + "assistant. To share something like it with students, make a page with a different name."
     }
+
+    /// The outside surface's back-up tool, as the instructions name it
+    /// (#899 M9): `AssistToolRunner.mcpTools` lists it.
+    static let backUpToolName: String = "back_up_course"
+
+    /// Said once in the MCP server's instructions, in every folder (#899 M9,
+    /// Round 27 number 5): an outside assistant's changes are not on
+    /// Edit ▸ Undo, so a backup is its way back beside its own
+    /// `undo_last_change`.
+    static let backUpBeforeTheFirstChange: String =
+        "Before the first change you make to a course in this conversation, back up that course with "
+        + backUpToolName + "."
 
     /// The MCP session briefing's paragraph (mac only —
     /// `howITeachPage.briefingInInstructions`), naming each live course whose

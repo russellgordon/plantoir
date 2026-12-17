@@ -1,0 +1,24 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistMCPServer.swift",
+    "find": "        var paragraphs: [String] = [AssistWording.backUpBeforeTheFirstChange]\n",
+    "replace": "        var paragraphs: [String] = []\n",
+    "classes": [
+      "OutsideAssistantBacksUpFirstTests"
+    ],
+    "mustFail": "testTheInstructionsSayItOnce",
+    "what": "the back-up sentence removed from the instructions"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift",
+    "find": "    static let backUpToolName: String = \"back_up_course\"\n",
+    "replace": "    static let backUpToolName: String = \"backup_course\"\n",
+    "classes": [
+      "OutsideAssistantBacksUpFirstTests"
+    ],
+    "mustFail": "testItNamesTheRealBackUpTool",
+    "what": "the sentence names a tool the outside surface does not list"
+  }
+]

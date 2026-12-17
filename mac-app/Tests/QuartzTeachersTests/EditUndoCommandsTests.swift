@@ -26,6 +26,16 @@ final class EditUndoSeen {
 
     var said: [String] = []
 
+    /// Alerts said with their own title, as "title | message" (#899 u7-25).
+    var saidTitled: [String] = []
+
+    /// Whether Obsidian is still running after the quit (#899 u7-25).
+    var obsidianStaysOpen: Bool = false
+
+    /// The front window's folder, changed by a test while a move runs
+    /// (#899 u7-25).
+    var frontPath: String? = nil
+
     var focus: EditUndoFocus = EditUndoFocus.nothing
 
     var outcome: UndoOutcome = UndoOutcome.undone(seq: 1)
@@ -99,13 +109,13 @@ final class EditUndoCommandsTests: XCTestCase {
 
     /// A model over an Add Section step of TST1O, answered once with TST1O
     /// in front, its seams recorded in `seen`.
-    func aModel(named name: String, seen: EditUndoSeen) async throws -> EditUndoCommandsModel {
+    func aModel(named name: String, seen: EditUndoSeen, course: String = "TST1O") async throws -> EditUndoCommandsModel {
         let places: UndoMemoryPlaces = UndoMemoryPlaces()
-        let made = try maker.makeStep(action: "addSection", course: "TST1O", holds: "section", named: name, places: places)
+        let made = try maker.makeStep(action: "addSection", course: course, holds: "section", named: name, places: places)
         let root: URL = made.root
         let state: UndoMenuState = UndoMenuState(
             journal: made.journal,
-            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: root), courseCode: "TST1O") },
+            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: root), courseCode: course) },
             holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
             resolveRoot: { _ in root }
         )
@@ -130,6 +140,9 @@ final class EditUndoCommandsTests: XCTestCase {
             },
             say: { (sentence: String) in
                 seen.said.append(sentence)
+            },
+            sayTitled: { (title: String, message: String) in
+                seen.saidTitled.append(title + " | " + message)
             }
         )
         return model
@@ -217,11 +230,17 @@ final class EditUndoCommandsTests: XCTestCase {
                 }
                 return yes
             },
-            closingObsidian: { (_: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome in
+            closingObsidian: { (_: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome? in
                 seen.obsidianEvents.append("quit")
+                if seen.obsidianStaysOpen {
+                    return nil
+                }
                 let outcome: UndoOutcome = await act()
                 seen.obsidianEvents.append("reopen")
                 return outcome
+            },
+            sayTitled: { (title: String, message: String) in
+                seen.saidTitled.append(title + " | " + message)
             }
         )
         seen.model = model
@@ -326,15 +345,14 @@ final class EditUndoCommandsTests: XCTestCase {
         XCTAssertEqual(seen.coursesShown, ["TST1O"])
     }
 
-    /// A refused Undo, "not available" and "another change is under way"
-    /// show no course, and say nothing the contract has no words for yet
-    /// (parked); never twice. MUST FAIL with a refusal said twice.
+    /// "Not available" and the refusals with no ruled words show no course
+    /// and say nothing (ruling 10; the rest parked, #899 u7-25). MUST FAIL
+    /// with a refusal said twice.
     func testOutcomesWithNoWordsYetSayNothingAndShowNoCourse() async throws {
         let outcomes: [UndoOutcome] = [
-            UndoOutcome.refused(UndoRefusal.changedSince(firstPath: "courses/TST1O/notes.md", others: 0), clearedTheList: true),
-            UndoOutcome.notAvailable,
-            UndoOutcome.anotherChangeIsUnderWay,
-            UndoOutcome.listUnavailable
+            UndoOutcome.refused(UndoRefusal.fileIsInUse(path: "courses/TST1O/notes.md"), clearedTheList: false),
+            UndoOutcome.refused(UndoRefusal.couldNotWrite(path: "courses/TST1O/notes.md"), clearedTheList: false),
+            UndoOutcome.notAvailable
         ]
         for outcome in outcomes {
             let seen: EditUndoSeen = EditUndoSeen()
@@ -345,6 +363,243 @@ final class EditUndoCommandsTests: XCTestCase {
             XCTAssertEqual(seen.coursesShown, [], String(describing: outcome))
             XCTAssertEqual(seen.said, [], String(describing: outcome))
         }
+    }
+
+    // MARK: - Functions: what Edit > Undo says when it does not go ahead (#899 u7-25)
+
+    /// Runs one Undo of `aModel` answering `outcome`, and answers what was
+    /// said and the trail's text.
+    func sayingAndTrail(for outcome: UndoOutcome, course: String = "TST1O") async throws -> (said: [String], trail: String) {
+        let trailFolder: URL = scratch.appendingPathComponent("trail-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: trailFolder, withIntermediateDirectories: true)
+        let previousStore: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: trailFolder)
+        defer {
+            ActivityTrail.store = previousStore
+        }
+        let seen: EditUndoSeen = EditUndoSeen()
+        seen.outcome = outcome
+        let model: EditUndoCommandsModel = try await aModel(named: "said-" + UUID().uuidString, seen: seen, course: course)
+        await model.choose(.backward)
+        XCTAssertEqual(seen.coursesShown, [], String(describing: outcome))
+        XCTAssertEqual(seen.said, [], String(describing: outcome))
+        return (seen.saidTitled, ActivityTrail.store.activityText(includingPrompts: false))
+    }
+
+    /// The trail's lines of one event.
+    func lines(_ trail: String, containing text: String) -> [String] {
+        var result: [String] = []
+        for line in trail.components(separatedBy: "\n") where line.contains(text) {
+            result.append(line)
+        }
+        return result
+    }
+
+    /// #1083 Piece 1: a move that left files where they were (a rollover's
+    /// marker, a deploy whose moment has gone by) says how many on its
+    /// 'undid or redid a change' line; a move that left none says nothing
+    /// of it. MUST FAIL with the count left off.
+    func testAMoveThatLeftFilesApartSaysHowManyOnItsLine() async throws {
+        let cases: [(leftApart: [String], ending: String)] = [
+            (leftApart: ["courses/TST1O/a.md", "courses/TST1O/b.md"], ending: "from the Edit menu; 2 files left as they were"),
+            (leftApart: ["courses/TST1O/a.md"], ending: "from the Edit menu; 1 file left as it was"),
+            (leftApart: [], ending: "from the Edit menu")
+        ]
+        for item in cases {
+            let trailFolder: URL = scratch.appendingPathComponent("trail-" + UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: trailFolder, withIntermediateDirectories: true)
+            let previousStore: ProblemReportStore = ActivityTrail.store
+            ActivityTrail.store = ProblemReportStore(folderURL: trailFolder)
+            defer {
+                ActivityTrail.store = previousStore
+            }
+            let seen: EditUndoSeen = EditUndoSeen()
+            seen.outcome = UndoOutcome.undone(seq: 1, leftApart: item.leftApart)
+            let model: EditUndoCommandsModel = try await aModel(named: "apart-" + UUID().uuidString, seen: seen)
+            await model.choose(.backward)
+            let moved: [String] = lines(ActivityTrail.store.activityText(includingPrompts: false), containing: "from the Edit menu")
+            XCTAssertEqual(moved.count, 1, moved.description)
+            XCTAssertTrue(moved.first?.hasSuffix(item.ending) == true, moved.description)
+        }
+    }
+
+    /// (1) Round 21 number 1: refused for a page changed since, the list
+    /// cleared: the sentence, then the second paragraph, once; one trail
+    /// line with the reason. MUST FAIL with nothing said.
+    func testChangedSinceSaysRoundTwentyOneNumberOne() async throws {
+        let result = try await sayingAndTrail(for: UndoOutcome.refused(
+            UndoRefusal.changedSince(firstPath: "courses/TST1O/Section 1/Classes/Lesson 3.md", others: 0), clearedTheList: true
+        ))
+        XCTAssertEqual(result.said, [
+            "Plantoir did not undo Add Section, because “Lesson 3” has been changed since then. | Nothing was changed."
+            + "\n\nEarlier changes can no longer be undone. To get an earlier version back, restore the course from a backup."
+        ])
+        let refused: [String] = lines(result.trail, containing: "was refused")
+        XCTAssertEqual(refused.count, 1, result.trail)
+        XCTAssertTrue(refused.first?.contains("TST1O") ?? false, result.trail)
+        XCTAssertTrue(refused.first?.hasSuffix(
+            "Undo Add Section from the Edit menu was refused: courses/TST1O/Section 1/Classes/Lesson 3.md changed since; the list was cleared."
+        ) ?? false, result.trail)
+    }
+
+    /// (1) A Redo refused for a change since keeps the list: no second
+    /// paragraph (ruling 20), "redo" in the sentence. MUST FAIL with the
+    /// second paragraph said.
+    func testARedoRefusedForAChangeSinceSaysNoSecondParagraph() {
+        let judged: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer(
+            isEnabled: true, title: "Redo Publish Pages", course: "ICS3U", hasWorkingFolder: true,
+            workingFolderID: "id", workingFolderPath: "/scratch", seq: 4, courseAfterTheMove: "ICS3U"
+        )
+        let outcome: UndoOutcome = UndoOutcome.refused(
+            UndoRefusal.changedSince(firstPath: "courses/ICS3U/Lesson 3.md", others: 2), clearedTheList: false
+        )
+        XCTAssertEqual(
+            EditUndoWording.whatToSay(outcome, .forward, judged: judged)?.sentence,
+            "Plantoir did not redo Publish Pages, because “Lesson 3” has been changed since then. Nothing was changed."
+        )
+        XCTAssertEqual(
+            EditUndoWording.refusedLine(title: judged.title, reason: EditUndoWording.reason(of: outcome) ?? "", clearedTheList: false),
+            "Redo Publish Pages from the Edit menu was refused: courses/ICS3U/Lesson 3.md changed since and 2 more. The list is kept."
+        )
+    }
+
+    /// (2) Round 21 number 2: another change under way names the course.
+    /// MUST FAIL with nothing said.
+    func testAnotherChangeUnderWaySaysRoundTwentyOneNumberTwo() async throws {
+        let result = try await sayingAndTrail(for: UndoOutcome.anotherChangeIsUnderWay)
+        XCTAssertEqual(result.said, [
+            "Plantoir did not undo Add Section, because it is still working on TST1O. | Wait until it has finished, then choose Edit > Undo again."
+        ])
+        let refused: [String] = lines(result.trail, containing: "was refused")
+        XCTAssertEqual(refused.count, 1, result.trail)
+        XCTAssertTrue(refused.first?.hasSuffix("was refused: another change was under way. The list is kept.") ?? false, result.trail)
+    }
+
+    /// (3) Round 21 number 3: the list could not be read. MUST FAIL with
+    /// nothing said.
+    func testTheListUnreadableSaysRoundTwentyOneNumberThree() async throws {
+        let result = try await sayingAndTrail(for: UndoOutcome.listUnavailable)
+        XCTAssertEqual(result.said, [
+            "Plantoir could not undo Add Section, because it could not read its record of your recent changes. | Nothing was changed. "
+            + "Check that your Mac has free disk space, then try again. If it happens again, quit and reopen Plantoir."
+        ])
+        XCTAssertEqual(lines(result.trail, containing: "was refused: the undo list could not be read").count, 1, result.trail)
+    }
+
+    /// A page or a course named with a full stop inside ("Unit 1.
+    /// Introduction", "Gr. 11 Physics"): the title is the whole first
+    /// sentence, the name never cut (the review of u7-25, MEDIUM 1). MUST
+    /// FAIL with the title cut at the first ". ".
+    func testAPageNameWithAFullStopInsideIsNeverCut() async throws {
+        let page = try await sayingAndTrail(for: UndoOutcome.refused(
+            UndoRefusal.changedSince(firstPath: "courses/TST1O/Unit 1. Introduction.md", others: 0), clearedTheList: false
+        ))
+        XCTAssertEqual(page.said, [
+            "Plantoir did not undo Add Section, because “Unit 1. Introduction” has been changed since then. | Nothing was changed."
+        ])
+    }
+
+    /// A course named with a full stop inside: the same. MUST FAIL with the
+    /// title cut at the first ". ".
+    func testACourseNameWithAFullStopInsideIsNeverCut() async throws {
+        let course = try await sayingAndTrail(for: UndoOutcome.anotherChangeIsUnderWay, course: "Gr. 11 Physics")
+        XCTAssertEqual(course.said, [
+            "Plantoir did not undo Add Section, because it is still working on Gr. 11 Physics. | Wait until it has finished, then choose Edit > Undo again."
+        ])
+    }
+
+    /// (4) A refusal with no ruled words still leaves its one line; not
+    /// available and nothing to undo leave none. MUST FAIL with no line
+    /// for the refusal.
+    func testEveryRefusalLeavesOneLineAndGreyedOutcomesNone() async throws {
+        let inUse = try await sayingAndTrail(for: UndoOutcome.refused(UndoRefusal.fileIsInUse(path: "courses/TST1O/A.md"), clearedTheList: false))
+        XCTAssertEqual(lines(inUse.trail, containing: "was refused: courses/TST1O/A.md is in use by another program. The list is kept.").count, 1, inUse.trail)
+        let notAvailable = try await sayingAndTrail(for: UndoOutcome.notAvailable)
+        XCTAssertEqual(lines(notAvailable.trail, containing: "was refused").count, 0, notAvailable.trail)
+        let nothing = try await sayingAndTrail(for: UndoOutcome.nothingToUndo)
+        XCTAssertEqual(lines(nothing.trail, containing: "was refused").count, 0, nothing.trail)
+    }
+
+    /// (5) Round 28 number 4: after "Close Obsidian and Undo", Obsidian
+    /// still running: nothing moves, the ruled title and sentence are said
+    /// once, one trail line. MUST FAIL with the move run after the quit.
+    func testObsidianStillOpenMovesNothingAndSaysTheRuledWords() async throws {
+        let trailFolder: URL = scratch.appendingPathComponent("trail-obsidian", isDirectory: true)
+        try FileManager.default.createDirectory(at: trailFolder, withIntermediateDirectories: true)
+        let previousStore: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: trailFolder)
+        defer {
+            ActivityTrail.store = previousStore
+        }
+        let seen: EditUndoSeen = EditUndoSeen()
+        seen.obsidianStaysOpen = true
+        let request: UndoObsidianHold.Request = UndoObsidianHold.Request(
+            question: UndoObsidianHold.Question.undoRenameCourse, from: "/scratch/courses/TST1O",
+            after: UndoObsidianHold.FolderAfter.movedTo("/scratch/courses/OLD1O"), openVaultPaths: ["/scratch/courses/TST1O"]
+        )
+        let model: EditUndoCommandsModel = try await anObsidianModel(
+            named: "obsidian-stays", seen: seen, yes: true, answers: [UndoObsidianHold.Answer.closeObsidianFirst(request)]
+        )
+        await model.choose(.backward)
+        XCTAssertEqual(seen.obsidianEvents, ["check", "ask undo", "check", "quit"])
+        XCTAssertEqual(seen.moves, [])
+        XCTAssertEqual(seen.coursesShown, [])
+        XCTAssertEqual(seen.saidTitled, [
+            "Obsidian didn’t close | Plantoir did not undo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again."
+        ])
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: false)
+        XCTAssertEqual(lines(trail, containing: "was refused: Obsidian was still open. The list is kept.").count, 1, trail)
+    }
+
+    /// (5) The steps that take a folder away use the same pattern with the
+    /// action's own name (parked: no ruled words), and Redo says "redo".
+    func testObsidianDidNotCloseNamesTheAction() {
+        XCTAssertEqual(
+            EditUndoWording.obsidianDidNotClose(.backward, action: EditUndoWording.actionName(of: .undoNewCourse)),
+            "Plantoir did not undo New Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again."
+        )
+        XCTAssertEqual(
+            EditUndoWording.obsidianDidNotClose(.forward, action: EditUndoWording.actionName(of: .redoRenameCourse)),
+            "Plantoir did not redo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Redo again."
+        )
+    }
+
+    /// (6) The sweep of tree 32, finding 3: the folder refreshed is the one
+    /// judged before the move, though another folder's window came forward
+    /// while it ran. MUST FAIL with the folder read after the move.
+    func testTheFolderRefreshedIsTheOneJudgedBeforeTheMove() async throws {
+        let places: UndoMemoryPlaces = UndoMemoryPlaces()
+        let made = try maker.makeStep(action: "addSection", course: "TST1O", holds: "section", named: "judged-folder", places: places)
+        let root: URL = made.root
+        let judgedPath: String? = UndoMenuFront.canonicalFolderPath(of: root)
+        let seen: EditUndoSeen = EditUndoSeen()
+        seen.frontPath = judgedPath
+        let state: UndoMenuState = UndoMenuState(
+            journal: made.journal,
+            frontWindow: { UndoMenuFront(workingFolderPath: seen.frontPath, courseCode: "TST1O") },
+            holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
+            resolveRoot: { _ in root }
+        )
+        await state.refresh()
+        let model: EditUndoCommandsModel = EditUndoCommandsModel(
+            menuState: state,
+            focus: { EditUndoFocus.nothing },
+            move: { (_: UndoDirection, _: UndoJudgedStep, _: UndoJournal) async -> UndoOutcome in
+                // Another folder's window comes forward while the move runs.
+                await MainActor.run {
+                    seen.frontPath = "/elsewhere/B"
+                }
+                await state.refresh()
+                return UndoOutcome.undone(seq: 1)
+            },
+            typing: { (_: UndoDirection) in },
+            showCourse: { (_: String?, folderPath: String?) in
+                seen.foldersShown.append(folderPath ?? "(none)")
+            },
+            say: { (_: String) in }
+        )
+        await model.choose(.backward)
+        XCTAssertEqual(seen.foldersShown, [judgedPath ?? "(none)"])
     }
 
     /// A sheet or an alert open: the list's items are greyed and plain, and

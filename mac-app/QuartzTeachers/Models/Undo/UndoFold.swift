@@ -108,6 +108,10 @@ nonisolated struct UndoStepRecord: Equatable, Sendable {
     /// The step's `madeAt`, read once when its `begin` is folded.
     let madeAt: Date?
 
+    /// Where it was moved from, for a step a hand-over moved from the
+    /// no-folder list (#899 M5; its `begin`'s `movedFrom`).
+    var movedFrom: String? = nil
+
     // MARK: - Computed properties
 
     var isReadable: Bool {
@@ -334,6 +338,7 @@ nonisolated struct UndoFold: Equatable, Sendable {
                 segments: [position.segment], beginPosition: position
             )
             record.referencedBlobs = line.referencedBlobs
+            record.movedFrom = event.movedFrom
             records[event.seq] = record
             orderedSeqs.append(event.seq)
             return

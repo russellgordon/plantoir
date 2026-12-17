@@ -308,6 +308,11 @@ final class DuplicateAsNextClassTests: XCTestCase {
     /// course folder that is itself a link keeps its name in the listing
     /// while its pages are listed at the link's target, which is the
     /// mismatch the fix is for, on any Mac.
+    ///
+    /// The link leads to a folder inside the working folder (outside its
+    /// `courses`): a copy is a step, and a link to a file outside the
+    /// working folder is a step that cannot be named, refused before
+    /// anything changes (`undo.rule.links`).
     func testACourseReachedThroughALinkCanBeCopied() async throws {
         let made = try AssistFixture.makeRunner(surface: .menu)
         defer {
@@ -315,12 +320,8 @@ final class DuplicateAsNextClassTests: XCTestCase {
         }
         try DuplicateAsNextClassTests.rememberTimetable(["2026-09-08", "2026-09-10"], in: made.course)
         try DuplicateAsNextClassTests.writeClass("Unit 1, Day 1", on: "2026-09-08", in: made.course)
-        let elsewhere: URL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("assist-linked-course-\(UUID().uuidString)")
+        let elsewhere: URL = made.root.appendingPathComponent("assist-linked-course-\(UUID().uuidString)")
         try FileManager.default.moveItem(at: made.course.directoryURL, to: elsewhere)
-        defer {
-            try? FileManager.default.removeItem(at: elsewhere)
-        }
         try FileManager.default.createSymbolicLink(at: made.course.directoryURL, withDestinationURL: elsewhere)
         let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         workspace.chooseWorkspace(at: made.root)

@@ -83,6 +83,12 @@ extension SectionDetailView {
             stopShowingTheDeployedFolder()
             return
         }
+        // Deploy in the offer after an Undo (#899 u7-15): the Section menu's
+        // Deploy, the button's own call and greying.
+        if request.item == .deploy {
+            performSiteMenuItem(.deploy)
+            return
+        }
         performVerb(request.item)
     }
 

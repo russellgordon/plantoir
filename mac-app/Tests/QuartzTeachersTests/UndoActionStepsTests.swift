@@ -433,7 +433,7 @@ final class UndoActionStepsTests: XCTestCase {
             _ = await AssistFixture.run("add_next_class", with: ["unit": "next"], on: newUnit.runner)
         })
 
-        let classes: AssistFixture.Made = try section(surface: .mcp)
+        let classes: AssistFixture.Made = try section(surface: .local)
         recorded.append(try await record("addClasses", root: classes.root) {
             _ = await AssistFixture.run("add_classes", with: ["unit": 2, "howMany": 2], on: classes.runner)
         })
@@ -467,14 +467,14 @@ final class UndoActionStepsTests: XCTestCase {
             )
         })
 
-        let mentions: AssistFixture.Made = try section(surface: .mcp)
+        let mentions: AssistFixture.Made = try section(surface: .local)
         recorded.append(try await record("addCurriculumMentions", root: mentions.root) {
             _ = await AssistFixture.run(
                 "add_curriculum_mentions", with: ["page": "Loops", "codes": "A1.1"], on: mentions.runner
             )
         })
 
-        let howITeach: AssistFixture.Made = try section(surface: .mcp)
+        let howITeach: AssistFixture.Made = try section(surface: .local)
         recorded.append(try await record("writeHowITeach", root: howITeach.root) {
             _ = await AssistFixture.run(
                 "write_how_i_teach", with: ["text": "I start every class with a question."], on: howITeach.runner
@@ -620,11 +620,11 @@ final class UndoActionStepsTests: XCTestCase {
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
-            "addNextClassInANewUnit": "menu", "addClasses": "outsideAssistant:",
+            "addNextClassInANewUnit": "menu", "addClasses": "builtInAssistant:",
             "makeRoomForClasses": "builtInAssistant:", "duplicateClass": "builtInAssistant:",
             "duplicateAsTheNextClass": "menu", "reDateClasses": "builtInAssistant:",
-            "rememberTimetable": "builtInAssistant:", "addCurriculumMentions": "outsideAssistant:",
-            "writeHowITeach": "outsideAssistant:", "startHowITeachPage": "sheet",
+            "rememberTimetable": "builtInAssistant:", "addCurriculumMentions": "builtInAssistant:",
+            "writeHowITeach": "builtInAssistant:", "startHowITeachPage": "sheet",
             "getReadyForTheStartOfTheYear": "builtInAssistant:", "showTodaysClassOnTheFrontPage": "sheet",
             "notTodayOnTheFrontPage": "sheet", "answerTheLinksChecklist": "sheet", "keepClassesDatedLater": "sheet",
             "rollOverOntoANewWebsite": "menu", "rollOverKeepingTheWebsite": "builtInAssistant:",

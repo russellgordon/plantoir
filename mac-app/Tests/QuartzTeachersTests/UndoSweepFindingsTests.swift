@@ -329,17 +329,7 @@ final class UndoSweepFindingsTests: XCTestCase {
         let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
         let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
         var wording: [String: String] = [:]
-        // Not said on the Mac yet: Round 28 number 4, the piece u7-25 (#899) says
-        // them and takes this list out.
-        let notSaidYet: Set<String> = [
-            "renameCourseObsidianDidNotCloseTitle",
-            "undoRenameCourseObsidianDidNotClose",
-            "redoRenameCourseObsidianDidNotClose",
-        ]
         for (key, value) in try XCTUnwrap(undo["wording"] as? [String: Any]) where key != "note" {
-            if notSaidYet.contains(key) {
-                continue
-            }
             wording[key] = value as? String
         }
         let ours: [String: String] = [
@@ -375,6 +365,19 @@ final class UndoSweepFindingsTests: XCTestCase {
             "undoObsidianHoldTitle": CourseRenamer.obsidianHoldTitle(course: "{course}"),
             "undoObsidianHoldUndoButton": CourseRenamer.obsidianHoldButton(for: .undo),
             "undoObsidianHoldRedoButton": CourseRenamer.obsidianHoldButton(for: .redo),
+            // What Edit > Undo says when it does not go ahead (#899 u7-25).
+            "renameCourseObsidianDidNotCloseTitle": EditUndoWording.obsidianDidNotCloseTitle,
+            "undoRenameCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.backward, action: "Rename Course"),
+            "redoRenameCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.forward, action: "Rename Course"),
+            "editUndoRefusedChangedSince": EditUndoWording.refusedChangedSince(.backward, action: "{action}", page: "{page}"),
+            "editRedoRefusedChangedSince": EditUndoWording.refusedChangedSince(.forward, action: "{action}", page: "{page}"),
+            "editUndoEarlierChangesGone": EditUndoWording.earlierChangesGone,
+            "editUndoStillWorking": EditUndoWording.stillWorking(.backward, action: "{action}", course: "{course}"),
+            "editRedoStillWorking": EditUndoWording.stillWorking(.forward, action: "{action}", course: "{course}"),
+            "editUndoListUnreadable": EditUndoWording.listUnreadable(.backward, action: "{action}")
+                .replacingOccurrences(of: "your Mac", with: "your {computer}"),
+            "editRedoListUnreadable": EditUndoWording.listUnreadable(.forward, action: "{action}")
+                .replacingOccurrences(of: "your Mac", with: "your {computer}"),
         ]
         XCTAssertEqual(ours, wording)
     }

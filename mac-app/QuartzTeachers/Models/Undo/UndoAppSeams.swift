@@ -573,6 +573,49 @@ nonisolated enum UndoTrail {
     }
 }
 
+/// When a working folder is opened in a window, the steps made with no
+/// folder open join it (#899 M5): off the main actor, so the window never
+/// waits on the lists' locks; a hand-over that fails leaves its line on the
+/// trail (Round 30) and the steps stay for the next folder opened.
+extension UndoNoFolderHandOver {
+
+    // MARK: - Stored properties
+
+    /// What opening a folder in a window does. A test makes the hand-over
+    /// where it is asked for, to read its result at once.
+    @MainActor static var whenAFolderOpens: @MainActor (URL) -> Void = UndoNoFolderHandOver.offTheMainActorUnlessTesting
+
+    // MARK: - Computed properties
+
+    /// The app's own: the hand-over on a task of its own; nothing under the
+    /// unit suite, whose windows are built on pretend folders.
+    @MainActor static var offTheMainActorUnlessTesting: @MainActor (URL) -> Void {
+        return { (root: URL) in
+            if WorkspaceModel.isRunningTests {
+                return
+            }
+            Task {
+                await UndoNoFolderHandOver.handOverOffTheMainActor(toWorkingFolderAt: root)
+            }
+        }
+    }
+
+    // MARK: - Functions
+
+    @concurrent
+    static func handOverOffTheMainActor(toWorkingFolderAt root: URL) async {
+        do {
+            try UndoNoFolderHandOver.handOver(toWorkingFolderAt: root)
+        } catch {
+            ActivityTrail.note(
+                .undoCouldNotRecordAStep,
+                "the undo list could not move the changes made with no working folder open onto the list of the folder "
+                    + "just opened: \(error). They stay on the list of changes made with no folder open, and the next folder opened takes them."
+            )
+        }
+    }
+}
+
 /// Which Trash the app's own trash calls go to (#899 U5b): the system's
 /// Trash in the app as a teacher runs it; a `.Trash` folder in the
 /// redirected home under the unit suite or `--state-dir` (UI tests), so no

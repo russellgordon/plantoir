@@ -47,6 +47,12 @@ nonisolated struct UndoEventLine: Codable, Equatable, Sendable {
     /// never content.
     var paths: [String]?
 
+    /// `begin` of a step moved from the no-folder list onto a working
+    /// folder's (#899 M5): `<the no-folder list's computer-id>/<its seq
+    /// there>`, so a hand-over stopped before the no-folder list was cleared
+    /// passes over a step already moved.
+    var movedFrom: String?
+
     // MARK: - Initializer
 
     init(
@@ -57,7 +63,8 @@ nonisolated struct UndoEventLine: Codable, Equatable, Sendable {
         process: UndoProcess? = nil,
         phase: UndoPhase? = nil,
         reason: String? = nil,
-        paths: [String]? = nil
+        paths: [String]? = nil,
+        movedFrom: String? = nil
     ) {
         self.v = UndoJournal.formatVersion
         self.seq = seq
@@ -70,6 +77,7 @@ nonisolated struct UndoEventLine: Codable, Equatable, Sendable {
         self.phase = phase?.rawValue
         self.reason = reason
         self.paths = paths
+        self.movedFrom = movedFrom
     }
 
     // MARK: - Functions
@@ -253,8 +261,9 @@ nonisolated struct UndoStep: Codable, Equatable, Sendable {
 
     var action: UndoAction?
 
-    /// `menu`, `sheet`, `wizard`, `builtInAssistant:<conversation id>` or
-    /// `outsideAssistant:<client name>:<session id>`.
+    /// `menu`, `sheet`, `wizard` or `builtInAssistant:<conversation id>`;
+    /// an open string, so another version's value is read and kept. An
+    /// outside assistant's change is no step (#899 M7).
     var madeBy: String?
 
     var workingFolder: UndoWorkingFolder?

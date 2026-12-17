@@ -66,6 +66,22 @@ nonisolated enum EditUndoRoute: Equatable, Sendable {
     case greyed
 }
 
+/// What Edit ▸ Undo or Edit ▸ Redo did when the built-in assistant's
+/// window asked for it (#899 u7-16, ruling 15 as replaced): "undo that" and
+/// "redo that" are the menu's own items, on the window's working folder.
+nonisolated enum EditUndoForTheWindow: Equatable, Sendable {
+    /// The step moved; the item's title as the menu drew it from the
+    /// window's folder and course ("Undo Add Section").
+    case moved(title: String)
+    /// The item was greyed: nothing moved and the menu says nothing.
+    case greyed
+    /// Nothing moved, and the menu says these words (Round 21).
+    case refused(EditUndoMessage)
+    /// Nothing moved, and the menu says nothing (not available, nothing to
+    /// undo, another step newest).
+    case movedNothing
+}
+
 /// One item as the menu shows it.
 nonisolated struct EditUndoItem: Equatable, Sendable {
 
@@ -230,8 +246,23 @@ final class EditUndoCommandsModel {
     @ObservationIgnored let askToCloseObsidian: @MainActor (UndoObsidianHold.Request, UndoDirection) async -> Bool
 
     /// Closes Obsidian, runs the move, and opens the vaults again
-    /// (`WorkspaceModel.closingObsidian`), answering the move's outcome.
-    @ObservationIgnored let closingObsidian: @MainActor (UndoObsidianHold.Request, @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome
+    /// (`WorkspaceModel.closingObsidian`), answering the move's outcome; nil
+    /// when Obsidian was still running after the quit, so nothing moved
+    /// (#899 u7-25, Round 28 number 4).
+    @ObservationIgnored let closingObsidian: @MainActor (UndoObsidianHold.Request, @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome?
+
+    /// Says an alert with its own title and message (#899 u7-25: "Obsidian
+    /// didn’t close").
+    @ObservationIgnored let sayTitled: @MainActor (_ title: String, _ message: String) -> Void
+
+    /// Reads the step the item named, and its pages' texts, just before
+    /// the move (#899 u7-15); nil when there is no such step.
+    @ObservationIgnored let readBeforeTheMove: @MainActor (UndoJudgedStep, UndoJournal, String?) async -> UndoDeployOffer.Before?
+
+    /// After a move: the offer to deploy, from what was read before it,
+    /// and the folder the list belongs to (#899 u7-15,
+    /// `WorkspaceModel.offerToDeployAfterTheMove`).
+    @ObservationIgnored let offerToDeploy: @MainActor (UndoOutcome, UndoDeployOffer.Before?, String?) -> Void
 
     @ObservationIgnored private var listening: Task<Void, Never>?
 
@@ -250,6 +281,10 @@ final class EditUndoCommandsModel {
     /// waits on its Obsidian check, does nothing.
     @ObservationIgnored private(set) var choosing: Bool = false
 
+    /// The app's own model, for the built-in assistant's window, which
+    /// asks the same items for "undo that" and "redo that" (#899 u7-16).
+    static private(set) weak var theApp: EditUndoCommandsModel?
+
     // MARK: - Initializer
 
     init(
@@ -265,9 +300,14 @@ final class EditUndoCommandsModel {
         askToCloseObsidian: @escaping @MainActor (UndoObsidianHold.Request, UndoDirection) async -> Bool = { (_: UndoObsidianHold.Request, _: UndoDirection) async -> Bool in
             return false
         },
-        closingObsidian: @escaping @MainActor (UndoObsidianHold.Request, @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome = { (_: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome in
+        closingObsidian: @escaping @MainActor (UndoObsidianHold.Request, @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome? = { (_: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome? in
             return await act()
-        }
+        },
+        sayTitled: @escaping @MainActor (_ title: String, _ message: String) -> Void = { (_: String, _: String) in },
+        readBeforeTheMove: @escaping @MainActor (UndoJudgedStep, UndoJournal, String?) async -> UndoDeployOffer.Before? = { (_: UndoJudgedStep, _: UndoJournal, _: String?) async -> UndoDeployOffer.Before? in
+            return nil
+        },
+        offerToDeploy: @escaping @MainActor (UndoOutcome, UndoDeployOffer.Before?, String?) -> Void = { (_: UndoOutcome, _: UndoDeployOffer.Before?, _: String?) in }
     ) {
         self.menuState = menuState
         self.focus = focus
@@ -278,6 +318,9 @@ final class EditUndoCommandsModel {
         self.obsidianCheck = obsidianCheck
         self.askToCloseObsidian = askToCloseObsidian
         self.closingObsidian = closingObsidian
+        self.sayTitled = sayTitled
+        self.readBeforeTheMove = readBeforeTheMove
+        self.offerToDeploy = offerToDeploy
     }
 
     // MARK: - Functions
@@ -325,19 +368,39 @@ final class EditUndoCommandsModel {
             askToCloseObsidian: { (request: UndoObsidianHold.Request, direction: UndoDirection) async -> Bool in
                 return EditUndoCommandsModel.askToCloseObsidian(request, direction)
             },
-            closingObsidian: { (request: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome in
+            closingObsidian: { (request: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome? in
                 var result: UndoOutcome = UndoOutcome.notAvailable
-                await WorkspaceModel.closingObsidian(
+                // Still running after the quit: nothing moves (#899 u7-25,
+                // Round 28 number 4).
+                let acted: Bool = await WorkspaceModel.closingObsidian(
                     from: request.from,
                     after: request.after,
-                    openVaultPaths: request.openVaultPaths
+                    openVaultPaths: request.openVaultPaths,
+                    stopIfStillRunning: true
                 ) {
                     result = await act()
                     return EditUndoCommandsModel.moved(result)
                 }
+                if !acted {
+                    return nil
+                }
                 return result
+            },
+            sayTitled: { (title: String, message: String) in
+                EditUndoCommandsModel.sayOnce(title: title, message: message)
+            },
+            readBeforeTheMove: { (named: UndoJudgedStep, journal: UndoJournal, folderPath: String?) async -> UndoDeployOffer.Before? in
+                return await EditUndoCommandsModel.readBefore(named, in: journal, folderPath: folderPath)
+            },
+            offerToDeploy: { (outcome: UndoOutcome, before: UndoDeployOffer.Before?, folderPath: String?) in
+                // The window Undo was chosen in, the one the course was just
+                // shown in (#899 M4); the alert and its Deploy are its own.
+                WorkspaceModel.offerToDeployAfterTheMove(
+                    outcome, before: before, folderPath: folderPath, chosenIn: UndoMenuState.frontmostWindowModel()
+                )
             }
         )
+        EditUndoCommandsModel.theApp = model
         state.startListening()
         model.startListening()
         Task { @MainActor in
@@ -491,14 +554,38 @@ final class EditUndoCommandsModel {
         if chosen.route != .theList {
             return
         }
-        // The list the item was judged from: the front folder's (#899 M2).
+        // The list the item was judged from: the front folder's (#899 M2),
+        // and its folder, read before the move: a window on another folder
+        // brought forward meanwhile must not become the folder refreshed
+        // (#899 u7-25, the sweep of tree 32, finding 3).
         guard let journal = menuState.judgedJournal else {
             return
         }
+        let judgedFolderPath: String? = menuState.judgedFolderPath
         var judged: UndoMenuJudgedAnswer = menuState.judged.redo
         if direction == .backward {
             judged = menuState.judged.undo
         }
+        let result: EditUndoForTheWindow = await moveTheJudgedStep(
+            direction, judged: judged, journal: journal, judgedFolderPath: judgedFolderPath, title: chosen.title
+        )
+        if case .refused(let words) = result {
+            sayTitled(words.title, words.message)
+        }
+    }
+
+    /// The step `judged` named, moved by the one path (the Obsidian
+    /// question, the move, the course shown, the offer to deploy, the trail
+    /// line), for the menu's item and for the built-in assistant's window
+    /// alike (#899 u7-16); the words a refusal says are answered, never
+    /// said here, so each caller says them once in its own place.
+    func moveTheJudgedStep(
+        _ direction: UndoDirection,
+        judged: UndoMenuJudgedAnswer,
+        journal: UndoJournal,
+        judgedFolderPath: String?,
+        title: String
+    ) async -> EditUndoForTheWindow {
         // The step the item named is the one the move may act on (u7-14c).
         var named: UndoJudgedStep = UndoJudgedStep.noStep
         if let judgedSeq = judged.seq {
@@ -510,15 +597,20 @@ final class EditUndoCommandsModel {
         // nothing, as the move itself would refuse (u7-19d).
         let hold: UndoObsidianHold.Answer = await obsidianCheck(direction, named, journal)
         if hold == UndoObsidianHold.Answer.notTheNamedStep {
+            EditUndoCommandsModel.noteTheRefusal(judged, reason: EditUndoWording.reasonNotTheNamedStep, clearedTheList: false)
             await menuState.refresh()
-            return
+            return EditUndoForTheWindow.movedNothing
         }
         let outcome: UndoOutcome
+        // The step's pages as they stand, read just before the move: the
+        // offer to deploy compares them with what the move leaves (#899
+        // u7-15).
+        var before: UndoDeployOffer.Before? = nil
         if case .closeObsidianFirst(let request) = hold {
             let closeAndMove: Bool = await askToCloseObsidian(request, direction)
             if !closeAndMove {
                 await menuState.refresh()
-                return
+                return EditUndoForTheWindow.movedNothing
             }
             // Judged once more after yes, before Obsidian is quit: the
             // question may have stayed open while another change landed
@@ -526,44 +618,68 @@ final class EditUndoCommandsModel {
             let holdAfterYes: UndoObsidianHold.Answer = await obsidianCheck(direction, named, journal)
             switch holdAfterYes {
             case .notTheNamedStep:
+                EditUndoCommandsModel.noteTheRefusal(judged, reason: EditUndoWording.reasonNotTheNamedStep, clearedTheList: false)
                 await menuState.refresh()
-                return
+                return EditUndoForTheWindow.movedNothing
             case .noQuestion:
+                before = await readBeforeTheMove(named, journal, judgedFolderPath)
                 outcome = await move(direction, named, journal)
             case .closeObsidianFirst(let requestNow):
-                outcome = await closingObsidian(requestNow) { () async -> UndoOutcome in
+                let closedOutcome: UndoOutcome? = await closingObsidian(requestNow) { () async -> UndoOutcome in
+                    before = await self.readBeforeTheMove(named, journal, judgedFolderPath)
                     return await self.move(direction, named, journal)
                 }
+                guard let closedOutcome else {
+                    // Obsidian did not close: nothing moved, and the ruled
+                    // title and sentence say so (#899 u7-25, Round 28
+                    // number 4).
+                    EditUndoCommandsModel.noteTheRefusal(judged, reason: EditUndoWording.reasonObsidianStillOpen, clearedTheList: false)
+                    await menuState.refresh()
+                    return EditUndoForTheWindow.refused(EditUndoMessage(
+                        title: EditUndoWording.obsidianDidNotCloseTitle,
+                        message: EditUndoWording.obsidianDidNotClose(direction, action: EditUndoWording.actionName(of: requestNow.question))
+                    ))
+                }
+                outcome = closedOutcome
             }
         } else {
+            before = await readBeforeTheMove(named, journal, judgedFolderPath)
             outcome = await move(direction, named, journal)
         }
         var startsAtTheNextLogin: [String] = []
         var moved: Bool = false
         var movedSeq: Int? = nil
+        var leftApartCount: Int = 0
+        var refusalWords: EditUndoMessage? = nil
         switch outcome {
-        case .undone(let seq, _, let starts):
+        case .undone(let seq, let leftApart, let starts):
             moved = true
             movedSeq = seq
+            leftApartCount = leftApart.count
             startsAtTheNextLogin = starts
-        case .redone(let seq, _, let starts):
+        case .redone(let seq, let leftApart, let starts):
             moved = true
             movedSeq = seq
+            leftApartCount = leftApart.count
             startsAtTheNextLogin = starts
         default:
-            // A refusal, another change under way, the list unavailable, a
-            // what is left apart: the contract has no words for Plantoir to
-            // say yet (parked in the notes); not available and nothing to
-            // undo say nothing (ruling 10).
+            // A refusal, another change under way or the list unavailable
+            // says Round 21's sentence and leaves one line (#899 u7-25); not
+            // available and nothing to undo say nothing (ruling 10).
             moved = false
+            if let reason = EditUndoWording.reason(of: outcome) {
+                EditUndoCommandsModel.noteTheRefusal(judged, reason: reason, clearedTheList: EditUndoWording.clearedTheList(outcome))
+            }
+            refusalWords = EditUndoWording.whatToSay(outcome, direction, judged: judged)
         }
-        if movedSeq != judged.seq {
+        if moved && movedSeq != judged.seq {
             // The course shown is the moved step's (u7-14c): a step other
             // than the one the item named shows none.
             moved = false
+            EditUndoCommandsModel.noteTheRefusal(judged, reason: EditUndoWording.reasonNotTheNamedStep, clearedTheList: false)
         }
         if moved {
-            EditUndoCommandsModel.noteTheMove(judged)
+            EditUndoCommandsModel.noteTheMove(judged, leftApartCount: leftApartCount)
         }
         if moved {
             // Round 26 (#899 M4): every window on the folder the list
@@ -574,27 +690,117 @@ final class EditUndoCommandsModel {
             if judged.course != nil {
                 course = judged.courseAfterTheMove
             }
-            showCourse(course, menuState.judgedFolderPath ?? judged.workingFolderPath)
+            showCourse(course, judgedFolderPath ?? judged.workingFolderPath)
         }
         if !startsAtTheNextLogin.isEmpty {
             say(AssistWording.undoScheduleStartsAtTheNextLogin)
         }
-        // For u7-15: the offer to deploy after a move
-        // (`WorkspaceModel.afterUndoMove`) is called from here once M1 to M3
-        // land; nothing calls it yet.
+        if moved {
+            // The offer to deploy (#899 u7-15): `afterUndoMove` once, after
+            // the course is shown, in the window Undo was chosen in.
+            offerToDeploy(outcome, before, judgedFolderPath ?? judged.workingFolderPath)
+        }
         await menuState.refresh()
+        if moved {
+            return EditUndoForTheWindow.moved(title: title)
+        }
+        if let refusalWords {
+            return EditUndoForTheWindow.refused(refusalWords)
+        }
+        return EditUndoForTheWindow.movedNothing
+    }
+
+    /// Edit ▸ Undo or Edit ▸ Redo chosen from the built-in assistant's
+    /// window (#899 u7-16): judged now from the list of the window's
+    /// working folder, never the front window's, and never the typing in
+    /// the window's own text field.
+    func chooseFromTheAssistantWindow(_ direction: UndoDirection, folderPath: String, courseCode: String) async -> EditUndoForTheWindow {
+        // One choice at a time, as the menu's own (u7-14c, LOW 2).
+        if choosing {
+            return EditUndoForTheWindow.movedNothing
+        }
+        choosing = true
+        defer {
+            choosing = false
+        }
+        let fresh: UndoMenuFolderAnswer = await UndoMenuReading.judgedAnswers(
+            ofFolder: folderPath,
+            listOfFolder: menuState.listOfFolder,
+            inThisCopy: menuState.holdsInThisCopy(),
+            resolveRoot: menuState.resolveRoot
+        )
+        guard let journal = fresh.journal else {
+            return EditUndoForTheWindow.greyed
+        }
+        var judged: UndoMenuJudgedAnswer = fresh.answers.redo
+        if direction == .backward {
+            judged = fresh.answers.undo
+        }
+        if !judged.isEnabled {
+            return EditUndoForTheWindow.greyed
+        }
+        // The title as the menu would draw it with the window's folder and
+        // course in front.
+        let front: UndoMenuFront = UndoMenuFront(workingFolderPath: folderPath, courseCode: courseCode)
+        let title: String = judged.shown(front: front).title
+        return await moveTheJudgedStep(direction, judged: judged, journal: journal, judgedFolderPath: folderPath, title: title)
+    }
+
+    /// One line on the activity trail for an Undo or Redo of the menu that
+    /// did not move the step it named (#899 u7-25, #1083 Piece 1's line):
+    /// the step's course and section, the item's own title and the reason,
+    /// never page text.
+    static func noteTheRefusal(_ judged: UndoMenuJudgedAnswer, reason: String, clearedTheList: Bool) {
+        let line: String = EditUndoWording.refusedLine(
+            title: judged.title, settingKey: judged.settingKey, reason: reason, clearedTheList: clearedTheList
+        )
+        guard let course = judged.course else {
+            ActivityTrail.note(ActivityTrail.Event.undoOrRedoRefused, line)
+            return
+        }
+        ActivityTrail.note(ActivityTrail.Event.undoOrRedoRefused, line, course: course, section: judged.section ?? 0)
     }
 
     /// One line on the activity trail for an Undo or Redo of the menu that
     /// moved the step it named (CLAUDE.md rule 5; #899 M2): the step's
-    /// course and section, and the item's own title, never page text.
-    static func noteTheMove(_ judged: UndoMenuJudgedAnswer) {
-        let line: String = judged.title + " from the Edit menu"
+    /// course and section, and the item's own title, never page text; for
+    /// a Settings change, the setting's key (#899 M3); and how many files
+    /// it left where they were, when it left any (#1083).
+    static func noteTheMove(_ judged: UndoMenuJudgedAnswer, leftApartCount: Int = 0) {
+        var line: String = judged.title + " from the Edit menu"
+        // A Settings change's item is plain "Undo": the line names the
+        // setting (#899 M3).
+        if let key = judged.settingKey {
+            line = judged.title + " of the setting " + key + " from the Edit menu"
+        }
+        if leftApartCount == 1 {
+            line += "; 1 file left as it was"
+        } else if leftApartCount > 1 {
+            line += "; \(leftApartCount) files left as they were"
+        }
         guard let course = judged.course else {
             ActivityTrail.note(ActivityTrail.Event.undoMovedAStep, line)
             return
         }
         ActivityTrail.note(ActivityTrail.Event.undoMovedAStep, line, course: course, section: judged.section ?? 0)
+    }
+
+    /// The step the item named and its pages' texts as they stand, off the
+    /// main actor (#899 u7-15); nil for no numbered step, or a list or
+    /// folder that cannot be read (then nothing is offered).
+    @concurrent
+    nonisolated static func readBefore(_ named: UndoJudgedStep, in journal: UndoJournal, folderPath: String?) async -> UndoDeployOffer.Before? {
+        guard case .numbered(let seq) = named, let folderPath else {
+            return nil
+        }
+        guard let fold = try? journal.read(), let record = fold.records[seq] else {
+            return nil
+        }
+        let workingFolder: URL = URL(fileURLWithPath: folderPath, isDirectory: true)
+        return UndoDeployOffer.Before(
+            step: record.step,
+            pageTexts: UndoDeployOffer.pageTexts(of: record.step, workingFolder: workingFolder)
+        )
     }
 
     /// The hold's answer for the step the item would move, off the main
@@ -668,13 +874,18 @@ final class EditUndoCommandsModel {
     /// sentence the title, the rest the message (Apple's "Alerts": "avoid
     /// overly long titles that wrap to more than two lines").
     static func sayOnce(_ sentence: String) {
-        let alert: NSAlert = NSAlert()
         var title: String = sentence
         var message: String = ""
         if let end = sentence.range(of: ". ") {
             title = String(sentence[sentence.startIndex..<end.upperBound]).trimmingCharacters(in: .whitespaces)
             message = String(sentence[end.upperBound...])
         }
+        sayOnce(title: title, message: message)
+    }
+
+    /// An alert with its own title and message, said once.
+    static func sayOnce(title: String, message: String) {
+        let alert: NSAlert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
         if let window = NSApp.mainWindow {
@@ -682,5 +893,234 @@ final class EditUndoCommandsModel {
         } else {
             alert.runModal()
         }
+    }
+}
+
+/// An alert's title and message, kept apart from the start (the review of
+/// u7-25, MEDIUM 1).
+nonisolated struct EditUndoMessage: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let title: String
+
+    let message: String
+
+    // MARK: - Computed properties
+
+    /// Both as one sentence, the contract's form.
+    var sentence: String {
+        return title + " " + message
+    }
+}
+
+/// What Edit ▸ Undo and Edit ▸ Redo say when they do not go ahead, and the
+/// trail line that records it (#899 u7-25): the contract's `undo.wording`,
+/// letter for letter (Round 21 numbers 1 to 3; Round 28 number 4), with
+/// the action named as the item named it, without "Undo " or "Redo ".
+nonisolated enum EditUndoWording {
+
+    // MARK: - Stored properties
+
+    /// The trail's reason when the step the item named is no longer the
+    /// newest.
+    static let reasonNotTheNamedStep: String = "the step it named was no longer the newest"
+
+    /// The trail's reason when Obsidian did not close.
+    static let reasonObsidianStillOpen: String = "Obsidian was still open"
+
+    /// `undo.wording.editUndoEarlierChangesGone`: the second paragraph after
+    /// an Undo refused for a change since, when the list was cleared.
+    static let earlierChangesGone: String = "Earlier changes can no longer be undone. To get an earlier version back, restore the course from a backup."
+
+    /// `undo.wording.renameCourseObsidianDidNotCloseTitle`.
+    static let obsidianDidNotCloseTitle: String = "Obsidian didn’t close"
+
+    // MARK: - Functions
+
+    /// "undo" or "redo", as the sentences say it.
+    static func verb(_ direction: UndoDirection) -> String {
+        if direction == .backward {
+            return "undo"
+        }
+        return "redo"
+    }
+
+    /// `editUndoRefusedChangedSince` or `editRedoRefusedChangedSince`, as
+    /// the alert's title and message, built apart so a page named
+    /// "Unit 1. Introduction" is never cut (the review of u7-25, MEDIUM 1).
+    static func refusedChangedSinceParts(_ direction: UndoDirection, action: String, page: String) -> EditUndoMessage {
+        return EditUndoMessage(
+            title: "Plantoir did not \(verb(direction)) \(action), because “\(page)” has been changed since then.",
+            message: "Nothing was changed."
+        )
+    }
+
+    /// The same as one sentence, as the contract holds it.
+    static func refusedChangedSince(_ direction: UndoDirection, action: String, page: String) -> String {
+        return refusedChangedSinceParts(direction, action: action, page: page).sentence
+    }
+
+    /// `editUndoStillWorking` or `editRedoStillWorking`, as title and
+    /// message.
+    static func stillWorkingParts(_ direction: UndoDirection, action: String, course: String) -> EditUndoMessage {
+        let item: String = UndoMenuTitles.word(direction)
+        return EditUndoMessage(
+            title: "Plantoir did not \(verb(direction)) \(action), because it is still working on \(course).",
+            message: "Wait until it has finished, then choose Edit > \(item) again."
+        )
+    }
+
+    /// The same as one sentence.
+    static func stillWorking(_ direction: UndoDirection, action: String, course: String) -> String {
+        return stillWorkingParts(direction, action: action, course: course).sentence
+    }
+
+    /// `editUndoListUnreadable` or `editRedoListUnreadable`, "your Mac", as
+    /// title and message.
+    static func listUnreadableParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+        return EditUndoMessage(
+            title: "Plantoir could not \(verb(direction)) \(action), because it could not read its record of your recent changes.",
+            message: "Nothing was changed. Check that your Mac has free disk space, then try again. If it happens again, quit and reopen Plantoir."
+        )
+    }
+
+    /// The same as one sentence.
+    static func listUnreadable(_ direction: UndoDirection, action: String) -> String {
+        return listUnreadableParts(direction, action: action).sentence
+    }
+
+    /// `undoRenameCourseObsidianDidNotClose` or its Redo; for the steps
+    /// that take a folder away, the same sentence with the action's own name
+    /// (no ruled words of their own: parked, #899 u7-25).
+    static func obsidianDidNotClose(_ direction: UndoDirection, action: String) -> String {
+        let item: String = UndoMenuTitles.word(direction)
+        return "Plantoir did not \(verb(direction)) \(action), because Obsidian is still open. Close Obsidian, then choose Edit > \(item) again."
+    }
+
+    /// The action an Obsidian question is about, as its item names it.
+    static func actionName(of question: UndoObsidianHold.Question) -> String {
+        switch question {
+        case .undoRenameCourse:
+            return "Rename Course"
+        case .redoRenameCourse:
+            return "Rename Course"
+        case .undoNewCourse:
+            return "New Course"
+        case .undoInstallExampleCourse:
+            return "Install Example Course"
+        case .undoImportForReference:
+            return "Import for Reference"
+        case .undoKeepACopyForReference:
+            return "Keep a Copy for Reference"
+        }
+    }
+
+    /// The action's name from the item's title ("Undo Publish Pages" gives
+    /// "Publish Pages"); nil for a plain "Undo" or "Redo".
+    static func actionName(fromTitle title: String) -> String? {
+        for word in ["Undo ", "Redo "] {
+            if title.hasPrefix(word) {
+                let name: String = String(title.dropFirst(word.count))
+                if name.isEmpty {
+                    return nil
+                }
+                return name
+            }
+        }
+        return nil
+    }
+
+    /// A page as the sentence names it: its file name, without ".md".
+    static func pageName(_ path: String) -> String {
+        let fileName: String = URL(fileURLWithPath: path).lastPathComponent
+        if fileName.lowercased().hasSuffix(".md") {
+            return String(fileName.dropLast(3))
+        }
+        return fileName
+    }
+
+    /// The sentence said for an outcome that did not move, or nil where
+    /// none is ruled: not available and nothing to undo (ruling 10), the
+    /// other refusals, a plain item, a busy course not known (parked).
+    static func whatToSay(_ outcome: UndoOutcome, _ direction: UndoDirection, judged: UndoMenuJudgedAnswer) -> EditUndoMessage? {
+        guard let action = actionName(fromTitle: judged.title) else {
+            return nil
+        }
+        switch outcome {
+        case .refused(let refusal, let clearedTheList):
+            guard case .changedSince(let firstPath, _) = refusal else {
+                return nil
+            }
+            let parts: EditUndoMessage = refusedChangedSinceParts(direction, action: action, page: pageName(firstPath))
+            if clearedTheList {
+                return EditUndoMessage(title: parts.title, message: parts.message + "\n\n" + earlierChangesGone)
+            }
+            return parts
+        case .anotherChangeIsUnderWay:
+            guard let course = judged.course else {
+                return nil
+            }
+            return stillWorkingParts(direction, action: action, course: course)
+        case .listUnavailable:
+            return listUnreadableParts(direction, action: action)
+        default:
+            return nil
+        }
+    }
+
+    /// The trail's reason for an outcome that did not move, or nil when
+    /// nothing is written (not available, nothing to undo).
+    static func reason(of outcome: UndoOutcome) -> String? {
+        switch outcome {
+        case .refused(let refusal, _):
+            switch refusal {
+            case .changedSince(let firstPath, let others):
+                if others > 0 {
+                    return "\(firstPath) changed since and \(others) more"
+                }
+                return "\(firstPath) changed since"
+            case .fileIsInUse(let path):
+                return "\(path) is in use by another program"
+            case .cannotTellNow(let path):
+                return "\(path) could not be read just now"
+            case .couldNotWrite(let path):
+                return "nothing could be written to \(path)"
+            case .contentMissing(let path):
+                return "what \(path) held before is no longer kept"
+            case .notReadable:
+                return "the step could not be read by this version"
+            }
+        case .anotherChangeIsUnderWay:
+            return "another change was under way"
+        case .listUnavailable:
+            return "the undo list could not be read"
+        default:
+            return nil
+        }
+    }
+
+    /// Whether the outcome cleared the list.
+    static func clearedTheList(_ outcome: UndoOutcome) -> Bool {
+        if case .refused(_, let cleared) = outcome {
+            return cleared
+        }
+        return false
+    }
+
+    /// The `undo or redo refused` line, after the place: "Undo Publish
+    /// Pages from the Edit menu was refused: A.md changed since. The list is
+    /// kept."
+    static func refusedLine(title: String, settingKey: String? = nil, reason: String, clearedTheList: Bool) -> String {
+        var start: String = title + " from the Edit menu was refused: " + reason
+        // A Settings change's item is plain "Undo": the line names the
+        // setting, as the line of a move does (the review of M3, LOW).
+        if let settingKey {
+            start = title + " of the setting " + settingKey + " from the Edit menu was refused: " + reason
+        }
+        if clearedTheList {
+            return start + "; the list was cleared."
+        }
+        return start + ". The list is kept."
     }
 }

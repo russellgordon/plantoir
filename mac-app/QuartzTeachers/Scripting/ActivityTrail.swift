@@ -39,6 +39,16 @@ nonisolated enum ActivityTrail {
         /// `appOpened` line. Without it a trail that stops cannot tell a
         /// crash from a quit.
         case appClosed = "app closed"
+        /// A run that opened and never closed, judged at the next launch
+        /// (#1084): its pid and when it opened, and how it ended — quit
+        /// unexpectedly (with macOS's crash report's file name), forced to
+        /// quit, the Mac started again since, or a run from Xcode. Written
+        /// once per run: the line itself marks the run judged.
+        case appEndedByItself = "app ended by itself"
+        /// The report offered at launch after a run ended by itself (#1084),
+        /// and the teacher's answer: Not Now, the save panel closed, or the
+        /// report saved (with its file name).
+        case reportOfferedAfterItEnded = "report offered after it ended by itself"
         case machine = "machine described"
         case helpers = "helpers described"
         case workingFolderOpened = "working folder opened"
@@ -1322,6 +1332,21 @@ nonisolated enum ActivityTrail {
         /// item's own title, without the course in brackets. Never page
         /// text.
         case undoMovedAStep = "undid or redid a change"
+        /// Steps made with no working folder open joined the list of the
+        /// folder just opened (#899 M6, carrying M5's set-aside cases,
+        /// Round 30): how many, and their action keys. Never page text.
+        case undoMovedChangesMadeWithNoFolderOpen = "undo moved changes made with no folder open"
+        /// Edit ▸ Undo or Edit ▸ Redo did not move the step it named
+        /// (#899 u7-25, #1083): the step's course and section, the item's
+        /// own title and the reason in words, and whether the list was
+        /// cleared. Never page text.
+        case undoOrRedoRefused = "undo or redo refused"
+        /// An error caught on the Undo, Redo, launch recovery or small-backup
+        /// paths that would otherwise be dropped (#1083, Round 30): what was
+        /// being done, the step's fixed words, the kind of error (its domain
+        /// and code, never its sentence) and what Plantoir does next. Once
+        /// per step per launch. Never page text.
+        case actionMetAnError = "action met an error"
         /// Recovery found a teacher's folder a step that died had set aside
         /// (#899, U2b): being put back in its place though it changed while
         /// aside, with what changed, or kept under a visible name beside its
@@ -2181,6 +2206,46 @@ nonisolated enum ActivityTrail {
         return formatter
     }
 
+    /// The words of `actionMetAnError` (#1083): "{action} met an error
+    /// {step}[ ({about})][: {errorKind}]. {next}". Every part is a fixed word
+    /// or an action's key, and the error is its kind alone
+    /// (`errorKind(_:)`), never `localizedDescription`, which can carry the
+    /// home folder.
+    static func actionMetAnErrorLine(action: String, step: String, about: String?, errorKind: String?, next: String) -> String {
+        var line: String = action + " met an error " + step
+        if let about, !about.isEmpty {
+            line += " (" + about + ")"
+        }
+        if let errorKind, !errorKind.isEmpty {
+            line += ": " + errorKind
+        }
+        return line + ". " + next
+    }
+
+    /// The kind of an error, for a trail line: the undo list's own errors by
+    /// their case name, with a number they carry but never a path; any other
+    /// by its domain and code (`NSCocoaErrorDomain 513`).
+    static func errorKind(_ error: Error) -> String {
+        if let journalError = error as? UndoJournalError {
+            switch journalError {
+            case .couldNotOpenTheLock(let number):
+                return "UndoJournalError couldNotOpenTheLock " + String(number)
+            case .couldNotSync(let number):
+                return "UndoJournalError couldNotSync " + String(number)
+            case .couldNotStoreContent(let number):
+                return "UndoJournalError couldNotStoreContent " + String(number)
+            case .couldNotStartASegment:
+                return "UndoJournalError couldNotStartASegment"
+            case .notTheNewestStep:
+                return "UndoJournalError notTheNewestStep"
+            default:
+                return "UndoJournalError " + String(describing: journalError)
+            }
+        }
+        let bridged: NSError = error as NSError
+        return bridged.domain + " " + String(bridged.code)
+    }
+
     /// The lines that open a session, so a trail spanning several launches
     /// says where each one began — and says which BUILD it was, which is the
     /// first thing to check when a report and the code disagree.
@@ -2190,8 +2255,36 @@ nonisolated enum ActivityTrail {
     /// they are (issue #222). Writing it here would mean writing the pinned
     /// versions as though they were measured, which is what it used to do.
     static func noteLaunch() {
-        ActivityTrail.note(.appOpened, "Plantoir opened — " + ProblemReportEnvironment.appDescription)
+        ActivityTrail.note(.appOpened, openedLine(
+            appDescription: ProblemReportEnvironment.appDescription,
+            fromXcode: EndedByItself.isRunFromXcode(),
+            byATest: RealHome.isUnderUITest
+        ))
         ActivityTrail.note(.machine, "running on " + ProblemReportEnvironment.systemDescription)
+    }
+
+    /// "Plantoir opened — {app} · pid N · {bundle}", and " · run from Xcode"
+    /// when Xcode started it (#1084): Xcode's Stop ends a run the way Force
+    /// Quit does, and such a run is never offered a report.
+    static func openedLine(appDescription: String, fromXcode: Bool, byATest: Bool = false) -> String {
+        var line: String = EndedByItself.openedPrefix + appDescription
+        if fromXcode {
+            line += EndedByItself.fromXcodeMark
+        } else if byATest {
+            line += EndedByItself.byATestMark
+        }
+        return line
+    }
+
+    /// The offer's line (#1084).
+    static func reportOfferedLine(_ run: EndedByItself.EndedRun) -> String {
+        return "offered a report about the run of pid \(run.processIdentifier) that ended by itself"
+    }
+
+    /// The answer's line (#1084): "Not Now", "the save panel closed", or
+    /// "saved {file name}".
+    static func reportAnsweredLine(_ answer: String) -> String {
+        return "the offered report: " + answer
     }
 
     /// The line that closes a session (#560): "Plantoir closed — quit by
