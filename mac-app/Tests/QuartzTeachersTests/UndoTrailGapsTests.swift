@@ -157,7 +157,7 @@ final class UndoTrailGapsTests: XCTestCase {
         let other: UndoJournal = UndoJournal(folderURL: listFolder)
         var removed: Bool = true
         try holder.withLock { _ in
-            removed = UndoLaunchRecovery.removeIfLongUnused(other)
+            removed = UndoListsLongUnused.removeIfLongUnused(other)
         }
         XCTAssertFalse(removed)
         XCTAssertTrue(FileManager.default.fileExists(atPath: listFolder.path))
@@ -199,10 +199,14 @@ final class UndoTrailGapsTests: XCTestCase {
             guard let data = FileManager.default.contents(atPath: item.path), let text = String(data: data, encoding: .utf8) else {
                 continue
             }
-            if !text.contains("\"ops\":[{") {
+            // Keys are sorted, so the op's kind is the first "kind" after
+            // the step's "ops".
+            guard let ops = text.range(of: "\"ops\":[{"),
+                  let kind = text.range(of: "\"kind\":\"", range: ops.upperBound..<text.endIndex) else {
                 continue
             }
-            let rewritten: String = text.replacingOccurrences(of: "\"ops\":[{\"kind\":\"", with: "\"ops\":[{\"kind\":\"aLaterVersions")
+            var rewritten: String = text
+            rewritten.insert(contentsOf: "aLaterVersions", at: kind.upperBound)
             if rewritten != text {
                 try Data(rewritten.utf8).write(to: item)
                 changed += 1

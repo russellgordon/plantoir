@@ -1327,6 +1327,12 @@ nonisolated enum ActivityTrail {
         /// own title and the reason in words, and whether the list was
         /// cleared. Never page text.
         case undoOrRedoRefused = "undo or redo refused"
+        /// An error caught on the Undo, Redo, launch recovery or small-backup
+        /// paths that would otherwise be dropped (#1083, Round 30): what was
+        /// being done, the step's fixed words, the kind of error (its domain
+        /// and code, never its sentence) and what Plantoir does next. Once
+        /// per step per launch. Never page text.
+        case actionMetAnError = "action met an error"
         /// Recovery found a teacher's folder a step that died had set aside
         /// (#899, U2b): being put back in its place though it changed while
         /// aside, with what changed, or kept under a visible name beside its
@@ -2184,6 +2190,46 @@ nonisolated enum ActivityTrail {
         formatter.timeZone = timeZone
         formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
         return formatter
+    }
+
+    /// The words of `actionMetAnError` (#1083): "{action} met an error
+    /// {step}[ ({about})][: {errorKind}]. {next}". Every part is a fixed word
+    /// or an action's key, and the error is its kind alone
+    /// (`errorKind(_:)`), never `localizedDescription`, which can carry the
+    /// home folder.
+    static func actionMetAnErrorLine(action: String, step: String, about: String?, errorKind: String?, next: String) -> String {
+        var line: String = action + " met an error " + step
+        if let about, !about.isEmpty {
+            line += " (" + about + ")"
+        }
+        if let errorKind, !errorKind.isEmpty {
+            line += ": " + errorKind
+        }
+        return line + ". " + next
+    }
+
+    /// The kind of an error, for a trail line: the undo list's own errors by
+    /// their case name, with a number they carry but never a path; any other
+    /// by its domain and code (`NSCocoaErrorDomain 513`).
+    static func errorKind(_ error: Error) -> String {
+        if let journalError = error as? UndoJournalError {
+            switch journalError {
+            case .couldNotOpenTheLock(let number):
+                return "UndoJournalError couldNotOpenTheLock " + String(number)
+            case .couldNotSync(let number):
+                return "UndoJournalError couldNotSync " + String(number)
+            case .couldNotStoreContent(let number):
+                return "UndoJournalError couldNotStoreContent " + String(number)
+            case .couldNotStartASegment:
+                return "UndoJournalError couldNotStartASegment"
+            case .notTheNewestStep:
+                return "UndoJournalError notTheNewestStep"
+            default:
+                return "UndoJournalError " + String(describing: journalError)
+            }
+        }
+        let bridged: NSError = error as NSError
+        return bridged.domain + " " + String(bridged.code)
     }
 
     /// The lines that open a session, so a trail spanning several launches

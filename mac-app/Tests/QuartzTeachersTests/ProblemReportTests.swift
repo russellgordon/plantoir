@@ -953,7 +953,7 @@ final class ProblemReportTests: XCTestCase {
         var index: Int = 0
         while index < ProblemReportStore.mostActivityLines {
             bytes.append(contentsOf: Array("2026-09-26 08:31:39 · line \(index)".utf8))
-            if index == 1000 {
+            if index == ProblemReportStore.mostActivityLines - 100 {
                 bytes.append(0xC3)
             }
             bytes.append(0x0A)
@@ -972,7 +972,7 @@ final class ProblemReportTests: XCTestCase {
         XCTAssertLessThanOrEqual(
             reread.components(separatedBy: "\n").count, ProblemReportStore.keptActivityLines + 1
         )
-        XCTAssertTrue(reread.contains("line 1000\u{FFFD}"), String(reread.prefix(200)))
+        XCTAssertTrue(reread.contains("line \(ProblemReportStore.mostActivityLines - 100)\u{FFFD}"), String(reread.prefix(200)))
         XCTAssertTrue(
             store.activityText(includingPrompts: true)
                 .hasPrefix(ProblemReportStore.unreadableCharactersNote(lineCount: 1))

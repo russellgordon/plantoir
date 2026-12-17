@@ -1,0 +1,124 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        if leftApartCount == 1 {\n",
+    "replace": "        if leftApartCount == -1 {\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testAMoveThatLeftFilesApartSaysHowManyOnItsLine",
+    "what": "one file left apart said nothing"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+    "find": "                UndoErrorsSaid.noteAStepLeft(record, in: writer.journal, step: \"finding the working folder\", about: record.step.action?.key)\n",
+    "replace": "",
+    "classes": [
+      "UndoTrailGapsTests"
+    ],
+    "mustFail": "testAStepWhoseFolderCannotBeFoundGivesOneLineOnly",
+    "what": "a step whose folder cannot be found writes nothing"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+    "find": "                UndoErrorsSaid.noteAStepLeft(record, in: writer.journal, step: \"reading a change that stopped\", about: nil)\n",
+    "replace": "",
+    "classes": [
+      "UndoTrailGapsTests"
+    ],
+    "mustFail": "testAStepThisVersionCannotReadGivesOneLineOnly",
+    "what": "a step this version cannot read writes nothing"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+    "find": "        let isNew: Bool = said.insert(key).inserted\n",
+    "replace": "        let isNew: Bool = said.insert(key).inserted || !key.isEmpty\n",
+    "classes": [
+      "UndoTrailGapsTests"
+    ],
+    "mustFail": "testAStepWhoseFolderCannotBeFoundGivesOneLineOnly",
+    "what": "the line written once per retry, not once per launch"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+    "find": "            UndoErrorsSaid.noteOnce(key: journal.folderURL.standardizedFileURL.path + \"#\" + step, line: line)\n",
+    "replace": "",
+    "classes": [
+      "UndoTrailGapsTests"
+    ],
+    "mustFail": "testAListThatCannotBeReadGivesOneLineOnly",
+    "what": "a list that cannot be locked or read writes nothing"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoLaunchRecovery.swift",
+    "find": "            UndoErrorsSaid.noteOnce(key: list.folderURL.standardizedFileURL.path + \"#removing an unused list\", line: line)\n",
+    "replace": "",
+    "classes": [
+      "UndoTrailGapsTests"
+    ],
+    "mustFail": "testAnUnusedListThatCannotBeLockedGivesOneLine",
+    "what": "removing an unused list that fails writes nothing"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Scripting/ActivityTrail.swift",
+    "find": "        return bridged.domain + \" \" + String(bridged.code)\n",
+    "replace": "        return bridged.localizedDescription\n",
+    "classes": [
+      "UndoTrailGapsTests",
+      "UndoDeleteBackupStepTests"
+    ],
+    "mustFail": "testTheLineCarriesTheDomainAndCodeNeverTheSentence",
+    "what": "the error written as the system's sentence"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "        if !deletion.deleted.isEmpty || !deletion.failed.isEmpty || !deletion.goneAlready.isEmpty {\n",
+    "replace": "        if !deletion.deleted.isEmpty {\n",
+    "classes": [
+      "UndoDeleteBackupStepTests"
+    ],
+    "mustFail": "testADeleteThatMovedNothingSaysWhichAndTheKindOfError",
+    "what": "a delete that deleted nothing writes nothing"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel.swift",
+    "find": "            ActivityTrail.note(.backupsDeleted, WorkspaceModel.trailLine(for: gone))\n",
+    "replace": "",
+    "classes": [
+      "UndoDeleteBackupStepTests"
+    ],
+    "mustFail": "testABackupAlreadyGoneIsSaidOnTheTrail",
+    "what": "a backup already gone writes nothing"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Scripting/ProblemReport.swift",
+    "find": "        if firstKept > 0 {\n",
+    "replace": "        if firstKept < 0 {\n",
+    "classes": [
+      "ProblemReportTests"
+    ],
+    "mustFail": "testTheTrailKeepsTheLastThirtyDays",
+    "what": "the trail trimmed by lines alone"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/Scripting/ProblemReport.swift",
+    "find": "    static let mostActivityLines: Int = 6000\n",
+    "replace": "    static let mostActivityLines: Int = 1200\n",
+    "classes": [
+      "ProblemReportTests"
+    ],
+    "mustFail": "testTheLineCapIsABackstopOfSixThousand",
+    "what": "the old cap of 1200 lines"
+  }
+]

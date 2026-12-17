@@ -115,10 +115,15 @@ nonisolated enum UndoRecovery {
                     continue
                 }
             }
+            // A step this version cannot read, or whose working folder
+            // cannot be found, is left as it is (ruling 10); the trail says
+            // so once per launch (#1083, Round 30).
             if !record.isReadable {
+                UndoErrorsSaid.noteAStepLeft(record, in: writer.journal, step: "reading a change that stopped", about: nil)
                 continue
             }
             guard let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) else {
+                UndoErrorsSaid.noteAStepLeft(record, in: writer.journal, step: "finding the working folder", about: record.step.action?.key)
                 continue
             }
             // A step that keeps a file true by a rule is held open until a
@@ -184,6 +189,23 @@ nonisolated enum UndoRecovery {
                 return results
             }
         } catch {
+            // The list could not be locked or read: nothing was settled, and
+            // the next opening tries again; the trail says so once per
+            // launch (#1083, Round 30).
+            var step: String = "reading the undo list"
+            if let journalError = error as? UndoJournalError {
+                switch journalError {
+                case .lockBusy, .couldNotOpenTheLock:
+                    step = "locking the undo list"
+                default:
+                    step = "reading the undo list"
+                }
+            }
+            let line: String = ActivityTrail.actionMetAnErrorLine(
+                action: UndoErrorsSaid.launchRecovery, step: step, about: nil,
+                errorKind: ActivityTrail.errorKind(error), next: "It tries again at the next opening."
+            )
+            UndoErrorsSaid.noteOnce(key: journal.folderURL.standardizedFileURL.path + "#" + step, line: line)
             return 0
         }
         var settledCount: Int = 0
@@ -1705,5 +1727,56 @@ nonisolated enum UndoRefusedSwaps {
         guardLock.lock()
         schedule[key] = nil
         guardLock.unlock()
+    }
+}
+
+/// The `action met an error` lines this process has written, so each is
+/// written once per step per launch, never once per retry (#1083, Round
+/// 30): recovery runs before every change, and a step it cannot settle is
+/// met again each time.
+nonisolated enum UndoErrorsSaid {
+
+    // MARK: - Stored properties
+
+    nonisolated(unsafe) private static var said: Set<String> = []
+
+    private static let saidLock: NSLock = NSLock()
+
+    /// What every recovery line calls the action.
+    static let launchRecovery: String = "launch recovery"
+
+    // MARK: - Functions
+
+    /// Writes the line once for `key` in this process: on the step's course
+    /// and section when it has one, else with no place.
+    static func noteOnce(key: String, line: String, course: String? = nil, section: Int? = nil) {
+        saidLock.lock()
+        let isNew: Bool = said.insert(key).inserted
+        saidLock.unlock()
+        if !isNew {
+            return
+        }
+        if let course {
+            ActivityTrail.note(ActivityTrail.Event.actionMetAnError, line, course: course, section: section ?? 0)
+            return
+        }
+        ActivityTrail.note(ActivityTrail.Event.actionMetAnError, line)
+    }
+
+    /// Recovery met a step it leaves as it was: once per step per launch,
+    /// keyed as `UndoRefusedSwaps` keys it.
+    static func noteAStepLeft(_ record: UndoStepRecord, in journal: UndoJournal, step: String, about: String?) {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: launchRecovery, step: step, about: about, errorKind: nil, next: "The change is left as it was."
+        )
+        let key: String = UndoRefusedSwaps.key(for: record, in: journal) + "#" + step
+        noteOnce(key: key, line: line, course: record.step.course, section: record.step.section)
+    }
+
+    /// Only for tests: forgets every line written.
+    static func forgetForATest() {
+        saidLock.lock()
+        said = []
+        saidLock.unlock()
     }
 }

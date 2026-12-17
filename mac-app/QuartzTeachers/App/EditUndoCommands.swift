@@ -577,14 +577,17 @@ final class EditUndoCommandsModel {
         var startsAtTheNextLogin: [String] = []
         var moved: Bool = false
         var movedSeq: Int? = nil
+        var leftApartCount: Int = 0
         switch outcome {
-        case .undone(let seq, _, let starts):
+        case .undone(let seq, let leftApart, let starts):
             moved = true
             movedSeq = seq
+            leftApartCount = leftApart.count
             startsAtTheNextLogin = starts
-        case .redone(let seq, _, let starts):
+        case .redone(let seq, let leftApart, let starts):
             moved = true
             movedSeq = seq
+            leftApartCount = leftApart.count
             startsAtTheNextLogin = starts
         default:
             // A refusal, another change under way or the list unavailable
@@ -605,7 +608,7 @@ final class EditUndoCommandsModel {
             EditUndoCommandsModel.noteTheRefusal(judged, reason: EditUndoWording.reasonNotTheNamedStep, clearedTheList: false)
         }
         if moved {
-            EditUndoCommandsModel.noteTheMove(judged)
+            EditUndoCommandsModel.noteTheMove(judged, leftApartCount: leftApartCount)
         }
         if moved {
             // Round 26 (#899 M4): every window on the folder the list
@@ -642,9 +645,15 @@ final class EditUndoCommandsModel {
 
     /// One line on the activity trail for an Undo or Redo of the menu that
     /// moved the step it named (CLAUDE.md rule 5; #899 M2): the step's
-    /// course and section, and the item's own title, never page text.
-    static func noteTheMove(_ judged: UndoMenuJudgedAnswer) {
-        let line: String = judged.title + " from the Edit menu"
+    /// course and section, and the item's own title, never page text; and
+    /// how many files it left where they were, when it left any (#1083).
+    static func noteTheMove(_ judged: UndoMenuJudgedAnswer, leftApartCount: Int = 0) {
+        var line: String = judged.title + " from the Edit menu"
+        if leftApartCount == 1 {
+            line += "; 1 file left as it was"
+        } else if leftApartCount > 1 {
+            line += "; \(leftApartCount) files left as they were"
+        }
         guard let course = judged.course else {
             ActivityTrail.note(ActivityTrail.Event.undoMovedAStep, line)
             return
