@@ -362,6 +362,20 @@ public sealed class DuplicateClassTests : IDisposable
         Assert.Contains(ClassChangeWording.OtherClassesMoved(result.BackupPath), result.Message);
     }
 
+    /// <summary>Round 37 number 5: after Duplicate Class moves other classes, "“Undo that” will not take this back." is not said. MUST FAIL with the sentence back.</summary>
+    [Fact]
+    public void AfterOtherClassesMoveTheReplyDoesNotSayUndoWillNotTakeItBack()
+    {
+        FourClasses();
+        var workspace = Open();
+
+        var result = workspace.ApplyDuplicateClass(
+            workspace.PlanDuplicateClass("ICS3U", 1, "Unit 2, Day 1"));
+
+        Assert.DoesNotContain("will not take this back", result.Message);
+        Assert.Contains("in Plantoir's Backups list.", result.Message);
+    }
+
     // ---- Refusals ----------------------------------------------------------
 
     [Fact]

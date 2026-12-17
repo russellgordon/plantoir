@@ -268,7 +268,7 @@ public sealed class EditUndoMenuObsidianTests : IDisposable
                 return new UndoObsidianHold.Request(seq, UndoObsidianHold.Question.UndoRenameCourse,
                     folder.Full("courses/ICS4U"), folder.Full("courses/ICS3U"), [folder.Full("courses/ICS4U")]);
             },
-            (request, direction) => { _said.Add("asked " + request.Question); return Task.FromResult(answer); },
+            (request, direction) => { _said.Add("asked " + request.Question); return Task.FromResult(answer ? UndoObsidianAnswer.GoAhead : UndoObsidianAnswer.Cancel); },
             new UndoObsidianHold.ObsidianCalls(
                 () => { _said.Add("quit"); return Task.CompletedTask; },
                 () => stillRunning,
@@ -360,7 +360,7 @@ public sealed class EditUndoMenuObsidianTests : IDisposable
         var obsidian = new EditUndoObsidian(
             (list, seq, direction) => new UndoObsidianHold.Request(seq, UndoObsidianHold.Question.UndoRenameCourse,
                 folder.Full("courses/ICS4U"), folder.Full("courses/ICS3U"), [folder.Full("courses/ICS4U")]),
-            (request, direction) => Task.FromResult(true),
+            (request, direction) => Task.FromResult(UndoObsidianAnswer.GoAhead),
             new UndoObsidianHold.ObsidianCalls(() => Task.CompletedTask, () => false, (from, to) => { }, vaults => Task.CompletedTask));
         var menu = new EditUndoMenu(() => folder.Folder, candidate =>
         {

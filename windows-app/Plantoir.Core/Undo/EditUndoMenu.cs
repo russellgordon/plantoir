@@ -21,6 +21,17 @@ internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved
 
     /// <summary>#949 E5's review (LOW 1): the teacher chose Cancel at the Obsidian question, so nothing moved.</summary>
     internal bool ChoseCancel { get; init; }
+
+    /// <summary>Round 37 number 6: the Obsidian question could not be shown, so nothing moved.</summary>
+    internal bool QuestionCouldNotBeShown { get; init; }
+}
+
+/// <summary>The answer to the Obsidian question before an Undo or Redo: go ahead, Cancel, or not shown at all (Round 37 number 6: another message open).</summary>
+public enum UndoObsidianAnswer
+{
+    GoAhead,
+    Cancel,
+    AnotherMessageIsOpen,
 }
 
 /// <summary>
@@ -31,7 +42,7 @@ internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved
 /// </summary>
 internal sealed record EditUndoObsidian(
     Func<UndoForThisProcess, long, UndoObsidianHold.Direction, UndoObsidianHold.Request?> Check,
-    Func<UndoObsidianHold.Request, UndoObsidianHold.Direction, Task<bool>> Ask,
+    Func<UndoObsidianHold.Request, UndoObsidianHold.Direction, Task<UndoObsidianAnswer>> Ask,
     UndoObsidianHold.ObsidianCalls Calls)
 {
     /// <summary>The real check: the vaults open now, then the named step's answer (<see cref="UndoObsidianHold.AnswerForTheNamedStep"/>).</summary>
@@ -221,11 +232,15 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             }
             else
             {
-                bool goAhead = await obsidian.Ask(request, direction);
-                if (!goAhead)
+                UndoObsidianAnswer answer = await obsidian.Ask(request, direction);
+                if (answer != UndoObsidianAnswer.GoAhead)
                 {
                     await Refresh();
-                    return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder) { ChoseCancel = true };
+                    return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder)
+                    {
+                        ChoseCancel = answer == UndoObsidianAnswer.Cancel,
+                        QuestionCouldNotBeShown = answer == UndoObsidianAnswer.AnotherMessageIsOpen,
+                    };
                 }
                 // A hold begun while the question was open (an assistant's
                 // turn starting) is looked for too, before Obsidian is quit

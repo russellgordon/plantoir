@@ -43,6 +43,9 @@ public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, s
     /// <summary>#949 E5's review (LOW 1): Cancel was chosen at the Obsidian question.</summary>
     public bool ChoseCancel { get; init; }
 
+    /// <summary>Round 37 number 6: the Obsidian question could not be shown (another message open), so nothing moved.</summary>
+    public bool QuestionCouldNotBeShown { get; init; }
+
     /// <summary>#949 E5's review (LOW 1): judged again, the item was greyed or its step gone, and no reason has words.</summary>
     public bool StepIsGoneNow { get; init; }
 }
@@ -55,7 +58,7 @@ public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, s
 /// </summary>
 public sealed record EditMenuObsidian(
     Func<IReadOnlyList<string>> OpenVaultPaths,
-    Func<string, string, string, Task<bool>> Ask,
+    Func<string, string, string, Task<UndoObsidianAnswer>> Ask,
     Func<Task> Quit,
     Func<bool> StillRunning,
     Action<string, string> Repoint,
@@ -157,7 +160,8 @@ public sealed class EditMenuUndo
             DeployOffer = choice.DeployOffer,
             Title = item.Title,
             ChoseCancel = choice.ChoseCancel,
-            StepIsGoneNow = !choice.MovedTheStep && !choice.ChoseCancel && choice.Said is null
+            QuestionCouldNotBeShown = choice.QuestionCouldNotBeShown,
+            StepIsGoneNow = !choice.MovedTheStep && !choice.ChoseCancel && !choice.QuestionCouldNotBeShown && choice.Said is null
                 && choice.Outcome.Kind is UndoOutcomeKind.NotAvailable or UndoOutcomeKind.NothingToUndo or UndoOutcomeKind.NothingToRedo,
         };
     }

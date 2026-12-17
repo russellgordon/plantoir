@@ -28,7 +28,8 @@ public class DuplicationWordingTests
         Assert.Equal(Key("theCopyStartsHidden"), ClassChangeWording.TheCopyStartsHidden);
         Assert.Equal(Key("otherClassesWouldMoveAndLinksFollow"), ClassChangeWording.OtherClassesWouldMove(2, 1));
         Assert.Equal(Key("otherClassesWouldMoveKeepingTheirNames"), ClassChangeWording.OtherClassesWouldMove(2, 0));
-        Assert.Equal(Key("otherClassesMoved"), ClassChangeWording.OtherClassesMoved(null));
+        // Round 37 number 5: the first sentence dropped (held as said differently, ContractTests).
+        Assert.Equal("The copy made before any of it is in Plantoir's Backups list.", ClassChangeWording.OtherClassesMoved(null));
         Assert.Equal(Key("notANumberedClassPage"), ClassChangeWording.NotANumberedClassPage("{page}"));
         Assert.Equal(Key("thePlaceForTheCopyIsStillTaken"), ClassChangeWording.ThePlaceForTheCopyIsStillTaken("{copy}", null));
         Assert.Equal(Key("thePlaceForTheCopyIsStillTakenNamingTheBackup"),

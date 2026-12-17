@@ -242,7 +242,7 @@ public sealed class EditUndoSaysWhyTests : IDisposable
             {
                 // A deploy of the step's section begins while the question is open.
                 deploy = CourseActivity.BeginPublish(folder.Folder, "TST1O", 1);
-                return Task.FromResult(true);
+                return Task.FromResult(UndoObsidianAnswer.GoAhead);
             },
             new UndoObsidianHold.ObsidianCalls(
                 () => { done.Add("quit"); return Task.CompletedTask; },

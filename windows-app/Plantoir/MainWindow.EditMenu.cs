@@ -452,9 +452,9 @@ public sealed partial class MainWindow
         FolderActions.ReopenVaults);
 
     /// <summary>The question, as the rename asks it: the go-ahead names closing Obsidian, Cancel moves nothing.</summary>
-    private async Task<bool> AskToCloseObsidian(string title, string question, string goAhead)
+    private async Task<UndoObsidianAnswer> AskToCloseObsidian(string title, string question, string goAhead)
     {
-        if (IsClosed || Content?.XamlRoot is not { } root) return false;
+        if (IsClosed || Content?.XamlRoot is not { } root) return UndoObsidianAnswer.Cancel;
         // Sweep 37, MUST FIX: a hidden main window comes forward first ("undo that").
         ComeForwardIfHidden();
         var dialog = new ContentDialog
@@ -469,12 +469,13 @@ public sealed partial class MainWindow
         AutomationProperties.SetAutomationId(dialog, "editUndoObsidianQuestion");
         try
         {
-            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            return await dialog.ShowAsync() == ContentDialogResult.Primary ? UndoObsidianAnswer.GoAhead : UndoObsidianAnswer.Cancel;
         }
         catch (Exception ex)
         {
+            // One ContentDialog at a time: another message is open (Round 37 number 6).
             App.LogDiagnostic($"Edit menu Obsidian question could not be shown: {ex.Message}");
-            return false;
+            return UndoObsidianAnswer.AnotherMessageIsOpen;
         }
     }
 
