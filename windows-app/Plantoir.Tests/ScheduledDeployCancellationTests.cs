@@ -37,6 +37,19 @@ public class ScheduledDeployCancellationTests : IDisposable
 
     private static string Courses(string folder) => Path.Combine(folder, "courses");
 
+    /// <summary>
+    /// A deploy whose definition names a program that is there: Remove Course
+    /// reads each one before its zip (#949 S2), and the fake's bare
+    /// <c>&lt;Task/&gt;</c> names none, so it could not be read.
+    /// </summary>
+    private string Readable(string name)
+    {
+        string program = Path.Combine(_root, "deploy-" + name + ".ps1");
+        File.WriteAllText(program, "# stub");
+        _scheduler.Definitions[name] = "<Task><Actions><Exec><Command>" + program + "</Command></Exec></Actions></Task>";
+        return name;
+    }
+
     // ---- cases[] with provedBy "run" -----------------------------------------
 
     /// <summary>
@@ -78,10 +91,10 @@ public class ScheduledDeployCancellationTests : IDisposable
     public void RemovingACourseTurnsOffEveryDeployThisFolderHasForItAskedOfTheScheduler()
     {
         string folder = Folder("this year", 1);
-        string one = _scheduler.AddNew(folder, "ICS3U", 1);
+        string one = Readable(_scheduler.AddNew(folder, "ICS3U", 1));
         // Section 2 was removed on an earlier build and LEFT its task behind;
         // the settings no longer list it, so only the scheduler knows.
-        string leftBehind = _scheduler.AddNew(folder, "ICS3U", 2);
+        string leftBehind = Readable(_scheduler.AddNew(folder, "ICS3U", 2));
 
         CourseArchiver.ArchiveAndRemoveCourse(CourseIn(folder), Courses(folder));
 
@@ -109,7 +122,7 @@ public class ScheduledDeployCancellationTests : IDisposable
     {
         string thisYear = Folder("this year", 1);
         string lastYear = Folder("last year", 1);
-        string mine = _scheduler.AddNew(thisYear, "ICS3U", 1);
+        string mine = Readable(_scheduler.AddNew(thisYear, "ICS3U", 1));
         string theirs = _scheduler.AddNew(lastYear, "ICS3U", 1);
 
         CourseArchiver.ArchiveAndRemoveCourse(CourseIn(thisYear), Courses(thisYear));
@@ -122,7 +135,7 @@ public class ScheduledDeployCancellationTests : IDisposable
     public void AnOldNamedDeployIsCancelledByTheNameItReallyHas()
     {
         string folder = Folder("before the update", 1);
-        string old = _scheduler.AddOld(folder, "ICS3U", 1);
+        string old = Readable(_scheduler.AddOld(folder, "ICS3U", 1));
 
         CourseArchiver.ArchiveAndRemoveCourse(CourseIn(folder), Courses(folder));
 
@@ -133,7 +146,7 @@ public class ScheduledDeployCancellationTests : IDisposable
     public void AFailedCancelRemovesNothingAndSaysTheContractsSentence()
     {
         string folder = Folder("stuck", 1);
-        _scheduler.AddNew(folder, "ICS3U", 1);
+        Readable(_scheduler.AddNew(folder, "ICS3U", 1));
         _scheduler.DeletingFails = true;
 
         var refused = Assert.Throws<ScheduledDeployRemoval.StillScheduledException>(() =>
