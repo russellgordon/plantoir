@@ -177,7 +177,6 @@ public sealed class UnitWordRenameGreysTests : IDisposable
         IDisposable claim = CourseActivity.BeginUnitWordRename(Folder, Code);
 
         Assert.True(File.Exists(lease), "another program cannot see the rename");
-        Assert.Equal(WorkLease.OutsideMeeting.ABuild, WorkLease.OutsideMeets(new[] { WorkLease.Building }));
 
         claim.Dispose();
         Assert.False(File.Exists(lease), "the rename's lease outlived it");

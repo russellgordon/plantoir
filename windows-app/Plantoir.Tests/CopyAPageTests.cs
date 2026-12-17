@@ -14,7 +14,8 @@ namespace Plantoir.Tests;
 /// </summary>
 [Collection(CopyAPageDiskCollection.Name)]
 public class CopyAPageTests : IDisposable
-{    /// <summary>
+{
+    /// <summary>
     /// #949 E7 rider 5 (the mac's order since 30de77381; Round 23 number 1):
     /// several skipped for different reasons, the refused pages are said
     /// first, the wait once straight after them, then the other skips. MUST
@@ -38,7 +39,6 @@ public class CopyAPageTests : IDisposable
         Assert.Equal(new[] { "Arrays", "Strings", "wait", "Loops", "Lists" }, said);
         Assert.DoesNotContain(null, CoursePageCopy.SkipsInTheOrderSaid(new[] { new CoursePageCopy.Skip("Loops", "thePageCouldNotBeRead") }));
     }
-
 
     private readonly string _root = Directory.CreateTempSubdirectory("plantoir-copy-page").FullName;
 
