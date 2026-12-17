@@ -732,6 +732,11 @@ internal sealed class UndoActionStep
     /// </summary>
     internal void Make()
     {
+        if (_hasNoWorkingFolderByDesign)
+        {
+            MakeWithNoWorkingFolder();
+            return;
+        }
         if (!ChangesAnything)
         {
             RederiveTheFrontPages();
@@ -791,6 +796,22 @@ internal sealed class UndoActionStep
             return;
         }
         Answer(outcome, keptBefore);
+    }
+
+    /// <summary>
+    /// A step made by <see cref="WithNoWorkingFolder"/> (#899 Win-31, the mac's
+    /// <c>makeAsOps</c> for a step with no folder): anything that names a path
+    /// is refused first, before anything is written or recorded, in every
+    /// mode; then its external ops go through the door that takes every kind
+    /// with no working folder (its begin has no <c>workingFolder</c>, and no
+    /// identity file is read).
+    /// </summary>
+    private void MakeWithNoWorkingFolder()
+    {
+        if (_order.Count > 0 || _trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0 || _frontPages.Count > 0)
+            throw new UndoStepWithNoWorkingFolderNamesAPathException();
+        if (_externals.Count == 0) return;
+        MakeAsOps([], []);
     }
 
     /// <summary>
