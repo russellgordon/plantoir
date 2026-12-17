@@ -39,6 +39,16 @@ nonisolated enum ActivityTrail {
         /// `appOpened` line. Without it a trail that stops cannot tell a
         /// crash from a quit.
         case appClosed = "app closed"
+        /// A run that opened and never closed, judged at the next launch
+        /// (#1084): its pid and when it opened, and how it ended — quit
+        /// unexpectedly (with macOS's crash report's file name), forced to
+        /// quit, the Mac started again since, or a run from Xcode. Written
+        /// once per run: the line itself marks the run judged.
+        case appEndedByItself = "app ended by itself"
+        /// The report offered at launch after a run ended by itself (#1084),
+        /// and the teacher's answer: Not Now, the save panel closed, or the
+        /// report saved (with its file name).
+        case reportOfferedAfterItEnded = "report offered after it ended by itself"
         case machine = "machine described"
         case helpers = "helpers described"
         case workingFolderOpened = "working folder opened"
@@ -2241,8 +2251,33 @@ nonisolated enum ActivityTrail {
     /// they are (issue #222). Writing it here would mean writing the pinned
     /// versions as though they were measured, which is what it used to do.
     static func noteLaunch() {
-        ActivityTrail.note(.appOpened, "Plantoir opened — " + ProblemReportEnvironment.appDescription)
+        ActivityTrail.note(.appOpened, openedLine(
+            appDescription: ProblemReportEnvironment.appDescription,
+            fromXcode: EndedByItself.isRunFromXcode()
+        ))
         ActivityTrail.note(.machine, "running on " + ProblemReportEnvironment.systemDescription)
+    }
+
+    /// "Plantoir opened — {app} · pid N · {bundle}", and " · run from Xcode"
+    /// when Xcode started it (#1084): Xcode's Stop ends a run the way Force
+    /// Quit does, and such a run is never offered a report.
+    static func openedLine(appDescription: String, fromXcode: Bool) -> String {
+        var line: String = EndedByItself.openedPrefix + appDescription
+        if fromXcode {
+            line += EndedByItself.fromXcodeMark
+        }
+        return line
+    }
+
+    /// The offer's line (#1084).
+    static func reportOfferedLine(_ run: EndedByItself.EndedRun) -> String {
+        return "offered a report about the run of pid \(run.processIdentifier) that ended by itself"
+    }
+
+    /// The answer's line (#1084): "Not Now", "the save panel closed", or
+    /// "saved {file name}".
+    static func reportAnsweredLine(_ answer: String) -> String {
+        return "the offered report: " + answer
     }
 
     /// The line that closes a session (#560): "Plantoir closed — quit by

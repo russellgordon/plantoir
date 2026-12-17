@@ -58,7 +58,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Opens the trail for this launch.
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Read before this launch writes its own lines, so the runs judged
+        // are only earlier ones (#1084).
+        let trailBeforeThisLaunch: [String] = EndedRunOffer.trailLinesBeforeThisLaunch()
         ActivityTrail.noteLaunch()
+        // A run that ended by a crash or a Force Quit is offered a report,
+        // once the first window is up (#1084).
+        EndedRunOffer.startAtLaunch(linesBefore: trailBeforeThisLaunch)
         // Before the Edit menu can offer anything, the Undo list's recovery
         // runs once over the whole list, off the main
         // actor: every step a process that is gone left in flight is

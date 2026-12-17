@@ -1,0 +1,134 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Scripting/EndedByItself.swift",
+    "find": "                    opened[index].closed = true\n",
+    "replace": "",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testAQuitAnUpdateALogOutARestartAndAShutDownAreNeverOffered",
+    "what": "a closing line does not close its run"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Scripting/EndedByItself.swift",
+    "find": "        if let started = facts.macStartedAt, started > run.openedAt {\n",
+    "replace": "        if let started = facts.macStartedAt, started > Date.distantFuture {\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testAPowerCutOrARestartWithNoClosingLineIsWrittenButNotOffered",
+    "what": "a restart or power cut is offered as a crash"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Scripting/EndedByItself.swift",
+    "find": "            if facts.isPlantoirRunning(run.processIdentifier) {\n",
+    "replace": "            if facts.isPlantoirRunning(-1) {\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testASecondCopyStillRunningIsNotAnEnding",
+    "what": "a second copy still running reads as an ending"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Scripting/EndedByItself.swift",
+    "find": "        if run.fromXcode {\n",
+    "replace": "        if run.fromXcode && run.processIdentifier < 0 {\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testARunFromXcodeIsNeverOffered",
+    "what": "a run from Xcode is offered"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Scripting/EndedByItself.swift",
+    "find": "        if let report = facts.crashReport(run.processIdentifier, run.openedAt) {\n",
+    "replace": "        if let report = facts.crashReport(-1, run.openedAt) {\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testACrashIsOfferedAsQuitUnexpectedly",
+    "what": "a crash reads as forced to quit"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Scripting/EndedByItself.swift",
+    "find": "                    opened[index].judged = true\n",
+    "replace": "",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testARunIsJudgedOnceAndOfferedOnce",
+    "what": "a judged run is offered again"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Scripting/EndedByItself.swift",
+    "find": "        return major > 1 || (major == 1 && minor >= 8)\n",
+    "replace": "        return major > 0 || minor >= 0\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testAVersionThatNeverWroteItsClosingIsNeverJudged",
+    "what": "runs of versions before 1.8.0 are judged"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Scripting/EndedByItself.swift",
+    "find": "        let plainPaths: String = text.replacingOccurrences(of: \"\\\\/\", with: \"/\")\n",
+    "replace": "        let plainPaths: String = text\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testTheCrashRecordLosesTheAccountNameAndHomeFolder",
+    "what": "the crash record keeps the account name"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Scripting/ProblemReportBuilder.swift",
+    "find": "            try copyCrashReports(namedIn: trail, from: crashReportsFolder, into: folderURL)\n",
+    "replace": "",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testTheReportCarriesTheCrashRecordTheTrailNames",
+    "what": "the report leaves the crash record out"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/App/EndedRunOffer.swift",
+    "find": "        if modalWindow != nil {\n",
+    "replace": "        if modalWindow != nil && windows.isEmpty {\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testTheOfferWaitsForAWindowAndNeverCoversAnotherDialog",
+    "what": "the offer covers another dialog"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/App/EndedRunOffer.swift",
+    "find": "                toOffer = run\n",
+    "replace": "                toOffer = toOffer ?? run\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testSeveralEndingsAtOnceOfferTheNewestOnly",
+    "what": "several endings offer the oldest"
+  },
+  {
+    "row": 12,
+    "file": "mac-app/QuartzTeachers/App/ProblemReportCommands.swift",
+    "find": "        return \"Click the address below to start an email to support. Then attach the report, “\"\n",
+    "replace": "        return \"Click the address below to start an email to support. Attach the report, “\"\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testTheWordsAreTheContractsLetterForLetter",
+    "what": "the second dialog's words differ from the ruling"
+  }
+]

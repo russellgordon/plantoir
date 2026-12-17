@@ -17,7 +17,7 @@
     },
     "mustRecord": [
       {
-        "carries": "the three-part app version a teacher sees in About and on the update lines (1.7.2, never 1.7 with the patch number shown as a build), then the build number in brackets, the process id and the bundle path",
+        "carries": "the three-part app version a teacher sees in About and on the update lines (1.7.2, never 1.7 with the patch number shown as a build), then the build number in brackets, the process id and the bundle path; on the mac ' · run from Xcode' after it when Xcode started the run (#1084: such a run is never offered a report)",
         "event": "app opened",
         "why": "#560: a problem report opens with this line, so its version has to be the one the teacher can name; Windows printed 1.7.2 as '1.7 (2)' while the update lines on the same trail said 'from 1.7.1 to 1.7.2'. The bundle path and process id are not decoration. Two copies of the app can run at once, and when they do they take turns rewriting the same working folder; two process ids in one trail is the fastest way to see it. The bundle path answers 'is this build the one I think it is' without asking."
       },
@@ -26,6 +26,18 @@
         "event": "app closed",
         "line": "Plantoir closed — quit by the teacher · pid 4711",
         "why": "#560: without it a report cannot tell a crash from a quit, because a trail that simply stops reads the same either way; the pid pairs the line with its own 'app opened' when two copies ran. The reason is read the moment the quit is asked for (on the mac the Apple event's quit reason is only there while the request is being handled), and 'to install a new version' comes from the point where the app decides to install, never from the updater's own install notice, which also fires when the teacher quits with an update ready. Not always the LAST line of a session on the mac: the quit script that lets the website builder rest runs on after the app has gone and writes its '…because Plantoir was quitting' lines then. Rejected: a fourth 'asked by another program' reason — the Dock's Quit and a scripted quit carry no quit reason, so nothing tells them apart from the teacher's own ⌘Q; only a log out, restart or shut down carries a reason of its own."
+      },
+      {
+        "carries": "the pid of a run that opened and never closed and when it opened, then how it ended: quit unexpectedly (with the file name of macOS's crash report for that pid, on Windows the event log's record), forced to quit (no crash report), the computer started again since (a restart, a shut down or a power cut; no report offered), or a run from Xcode (mac; no report offered). Written once per run, at the next launch; the line itself marks the run judged, so a run is offered a report once. A second copy still running writes nothing",
+        "event": "app ended by itself",
+        "line": "Plantoir (pid 4711, opened 2026-12-16 21:12:03) ended by itself: it quit unexpectedly; macOS's crash report Plantoir-2026-12-16-214000.ips",
+        "why": "#1084 (Round 31): after a crash or a Force Quit the next launch offers a report; after a restart or a power cut it does not. A report that asks why the dialog came, or did not, needs which way the run was judged. A version before 1.8.0 wrote no 'app closed' line, so its runs are never judged."
+      },
+      {
+        "carries": "the offer made at launch after a run ended by itself (the pid of that run), then the teacher's answer: Not Now, the save panel closed, nothing to report, could not be saved, or saved with the file name the teacher gave",
+        "event": "report offered after it ended by itself",
+        "line": "offered a report about the run of pid 4711 that ended by itself / the offered report: saved Plantoir Report.zip",
+        "why": "#1084 (Round 31): 'I was never asked' and 'I sent it' are answered by these two lines."
       },
       {
         "carries": "OS version, OS build, architecture, core count, memory",
@@ -3366,6 +3378,23 @@
       "example": "Plantoir problem report 2026-08-16 at 15.50.22.zip",
       "format": "<name> yyyy-MM-dd 'at' HH.mm.ss",
       "why": "Timed to the SECOND, not just dated. Somebody chasing a problem sends two or three reports in one afternoon - before a change and after it - and a date alone leaves a pile of files that must be opened to be told apart, or that silently overwrite one another. Dots rather than colons in the time because a colon is not legal in a file name on either platform. The folder INSIDE the archive carries the SAME stamp, or two reports unzipped side by side both land in a folder of the same name and collide on the machine of whoever is trying to help."
+    },
+    "wording": {
+      "rule": "#1084, Round 31 (Russell, 2026-12-16, words approved by dialog). The first dialog: from Help > Report a Problem… it is titled helpTitle with the buttons saveReportButton and cancelButton; offered at launch after a crash it is titled quitUnexpectedlyTitle, after a Force Quit (End task on Windows) forcedToQuitTitle, its text opens with happenedParagraph and its buttons are saveReportButton and notNowButton. Both then say usualParagraphs. After the save, the second dialog stays until doneButton: savedTitle, savedText with the file name the teacher saved, the support address as a link, and the buttons doneButton and showInFinderButton (on Windows showInFileExplorerButton), which leaves the dialog open. Offered once the first window is up, never over a sheet.",
+      "helpTitle": "Send a report about a problem",
+      "quitUnexpectedlyTitle": "Plantoir quit unexpectedly",
+      "forcedToQuitTitle": "Plantoir was forced to quit",
+      "happenedParagraph": "This happened on {date} at {time}. A report about it can help get the problem fixed.",
+      "happenedExample": "This happened on December 16 at 9:40 PM. A report about it can help get the problem fixed.",
+      "usualParagraphs": "This gathers what Plantoir did on the last few things you asked it to do, so somebody can see what went wrong.\n\nIt includes the messages Plantoir showed you while it worked, your course codes and section numbers, the names of your pages, and what kind of Mac this is. It leaves out what you have written on your pages, your sign-in details for Netlify or Cloudflare, and your name.\n\nSave the report first. Plantoir will then help you send it.",
+      "saveReportButton": "Save Report…",
+      "cancelButton": "Cancel",
+      "notNowButton": "Not Now",
+      "savedTitle": "Your report is saved",
+      "savedText": "Click the address below to start an email to support. Then attach the report, “{fileName}”, and send the email.",
+      "doneButton": "Done",
+      "showInFinderButton": "Show in Finder",
+      "showInFileExplorerButton": "Show in File Explorer"
     },
     "supportEmail": "support@plantoir.app",
     "supportEmailWhy": "Taken from here rather than from a screenshot of the mac dialog, and shown as something a teacher can CLICK rather than retype. One constant feeds the dialog and the note inside the report, so the two cannot drift."

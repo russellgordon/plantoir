@@ -46,7 +46,7 @@ struct PublishingAndDeployingCommand: View {
 }
 
 /// Asks the teacher what to include, saves the report where they choose, and
-/// shows it to them in Finder.
+/// then shows the address to send it to until they press Done (#1084).
 @MainActor
 enum ProblemReportPresenter {
 
@@ -54,41 +54,121 @@ enum ProblemReportPresenter {
 
     /// The whole flow, from the menu item to a file on their Desktop.
     static func offerToMakeOne(now: Date = Date()) {
+        _ = makeAReport(after: nil, now: now)
+    }
+
+    /// The two steps (#1084): what to include and where to save it, then a
+    /// second dialog that stays until Done, with the address to send it to.
+    /// `run` is the run that ended by itself when this is the offer made at
+    /// launch, nil from Help ▸ Report a Problem…. Returns the answer, for
+    /// the trail: "Not Now" (or "Cancel"), "the save panel closed",
+    /// "nothing to report", "could not be saved", or "saved {file name}".
+    @discardableResult
+    static func makeAReport(after run: EndedByItself.EndedRun?, now: Date = Date()) -> String {
         let store: ProblemReportStore = ProblemReportStore.standard
         // Asked first. Walking somebody through a choice and a save panel and
         // THEN telling them there was nothing to send is a small rudeness
         // that costs nothing to avoid.
         if !store.hasAnythingToReport {
             showNothingYet()
-            return
+            return "nothing to report"
         }
         let builder: ProblemReportBuilder = ProblemReportBuilder(store: store)
-        let workingParent: URL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try? FileManager.default.createDirectory(at: workingParent, withIntermediateDirectories: true)
 
         // Only ask about the assistant if there is anything to ask about.
         // A teacher who has never used it should not be shown a question
         // implying they might have.
-        guard let choice = askWhatToInclude(offeringAssistantPrompts: store.hasAssistantPrompts) else {
-            return
+        guard let choice = askWhatToInclude(offeringAssistantPrompts: store.hasAssistantPrompts, after: run) else {
+            return run == nil ? cancelButton : notNowButton
+        }
+        let workingParent: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: workingParent, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: workingParent)
         }
         guard let folderURL = builder.assembleFolder(
             includingAssistantPrompts: choice, in: workingParent, now: now
         ) else {
             showNothingYet()
-            return
+            return "nothing to report"
         }
         guard let destination = askWhereToSave(now: now) else {
-            try? FileManager.default.removeItem(at: workingParent)
-            return
+            return "the save panel closed"
         }
-        if zip(folderURL, to: destination) {
-            NSWorkspace.shared.activateFileViewerSelecting([destination])
-        } else {
+        if !zip(folderURL, to: destination) {
             showCouldNotSave()
+            return "could not be saved"
         }
-        try? FileManager.default.removeItem(at: workingParent)
+        showSaved(destination)
+        return "saved " + destination.lastPathComponent
+    }
+
+    /// Ruled words (#1084, Round 31; `problemReportDialog.wording`).
+    static let helpTitle: String = "Send a report about a problem"
+    static let quitUnexpectedlyTitle: String = "Plantoir quit unexpectedly"
+    static let forcedToQuitTitle: String = "Plantoir was forced to quit"
+    static let saveReportButton: String = "Save Report…"
+    static let cancelButton: String = "Cancel"
+    static let notNowButton: String = "Not Now"
+    static let usualParagraphs: String = """
+        This gathers what Plantoir did on the last few things you asked it \
+        to do, so somebody can see what went wrong.
+
+        It includes the messages Plantoir showed you while it worked, your \
+        course codes and section numbers, the names of your pages, and what \
+        kind of Mac this is. It leaves out what you have written on your \
+        pages, your sign-in details for Netlify or Cloudflare, and your name.
+
+        Save the report first. Plantoir will then help you send it.
+        """
+    static let savedTitle: String = "Your report is saved"
+    static let doneButton: String = "Done"
+    static let showInFinderButton: String = "Show in Finder"
+
+    /// "This happened on December 16 at 9:40 PM. A report about it can help
+    /// get the problem fixed."
+    static func happenedParagraph(endedAt: Date, timeZone: TimeZone = TimeZone.current, locale: Locale = Locale.current) -> String {
+        let day: DateFormatter = DateFormatter()
+        day.locale = locale
+        day.timeZone = timeZone
+        day.setLocalizedDateFormatFromTemplate("MMMMd")
+        let time: DateFormatter = DateFormatter()
+        time.locale = locale
+        time.timeZone = timeZone
+        time.dateStyle = .none
+        time.timeStyle = .short
+        return "This happened on " + day.string(from: endedAt) + " at " + time.string(from: endedAt)
+            + ". A report about it can help get the problem fixed."
+    }
+
+    /// The title for a run that ended by itself, or Help's own.
+    static func title(after run: EndedByItself.EndedRun?) -> String {
+        guard let run else {
+            return helpTitle
+        }
+        switch run.ending {
+        case .crashed:
+            return quitUnexpectedlyTitle
+        default:
+            return forcedToQuitTitle
+        }
+    }
+
+    /// The first dialog's text.
+    static func informativeText(after run: EndedByItself.EndedRun?) -> String {
+        guard let run else {
+            return usualParagraphs
+        }
+        return happenedParagraph(endedAt: run.endedAt) + "\n\n" + usualParagraphs
+    }
+
+    /// "Click the address below to start an email to support. Then attach
+    /// the report, “{file name}”, and send the email." The name is the one
+    /// the teacher saved.
+    static func savedText(fileName: String) -> String {
+        return "Click the address below to start an email to support. Then attach the report, “"
+            + fileName + "”, and send the email."
     }
 
     /// The one question worth asking. Returns nil if they back out.
@@ -98,22 +178,12 @@ enum ProblemReportPresenter {
     /// they are asked about — and it starts unticked. Everything else is
     /// described rather than offered, because a list of nine checkboxes is a
     /// list nobody reads.
-    static func askWhatToInclude(offeringAssistantPrompts: Bool) -> Bool? {
+    static func askWhatToInclude(offeringAssistantPrompts: Bool, after run: EndedByItself.EndedRun? = nil) -> Bool? {
         let alert: NSAlert = NSAlert()
-        alert.messageText = "Send a report about a problem"
-        alert.informativeText = """
-            This gathers what Plantoir did on the last few things you asked it \
-            to do, so somebody can see what went wrong.
-
-            It includes the messages Plantoir showed you while it worked, your \
-            course codes and section numbers, the names of your pages, and what \
-            kind of Mac this is. It leaves out what you have written on your \
-            pages, your sign-in details for Netlify or Cloudflare, and your name.
-
-            Save the report, then send it — with the file attached — to:
-            """
-        alert.addButton(withTitle: "Save Report…")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = title(after: run)
+        alert.informativeText = informativeText(after: run)
+        alert.addButton(withTitle: saveReportButton)
+        alert.addButton(withTitle: run == nil ? cancelButton : notNowButton)
 
         var includePrompts: NSButton?
         if offeringAssistantPrompts {
@@ -124,13 +194,30 @@ enum ProblemReportPresenter {
             )
             checkbox.state = .off
             includePrompts = checkbox
+            alert.accessoryView = ProblemReportPresenter.accessoryView(rows: [checkbox])
         }
-        alert.accessoryView = ProblemReportPresenter.accessoryView(withCheckbox: includePrompts)
 
         if alert.runModal() != .alertFirstButtonReturn {
             return nil
         }
         return includePrompts?.state == .on
+    }
+
+    /// The second dialog (#1084): it stays until Done. Show in Finder shows
+    /// the report and leaves the dialog, and its address, where they are.
+    static func showSaved(_ destination: URL) {
+        let alert: NSAlert = NSAlert()
+        alert.messageText = savedTitle
+        alert.informativeText = savedText(fileName: destination.lastPathComponent)
+        alert.addButton(withTitle: doneButton)
+        let showButton: NSButton = alert.addButton(withTitle: showInFinderButton)
+        let shower: FinderShower = FinderShower(destination: destination)
+        showButton.target = shower
+        showButton.action = #selector(FinderShower.show(_:))
+        alert.accessoryView = ProblemReportPresenter.accessoryView(rows: [supportLink()])
+        withExtendedLifetime(shower) {
+            _ = alert.runModal()
+        }
     }
 
     /// "the LOCAL AI assistant", not "the assistant".
@@ -141,21 +228,18 @@ enum ProblemReportPresenter {
     /// their words have been.
     static let includePromptsLabel: String = "Include what I typed to the local AI assistant" 
 
-    /// The address, as a link they can click, above the one question.
+    /// The second dialog's address, as a link they can click, or the first
+    /// dialog's one question.
     ///
     /// The address has to live in the accessory view rather than in the
     /// alert's own text, because `informativeText` is a plain string and
     /// nothing in it can be clicked. An address a teacher has to retype by
     /// hand from a dialog is an address that gets retyped wrong.
-    static func accessoryView(withCheckbox checkbox: NSButton?) -> NSView {
+    static func accessoryView(rows: [NSView]) -> NSView {
         // The alert takes its width from the widest thing in it, so the
         // accessory view is what decides it. This is the width the dialog
         // already read well at; it is not a number to tune for anything else.
         let width: CGFloat = 420
-        var rows: [NSView] = [supportLink()]
-        if let checkbox {
-            rows.append(checkbox)
-        }
         let stack: NSStackView = NSStackView(views: rows)
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -283,5 +367,27 @@ enum ProblemReportPresenter {
             """
         alert.addButton(withTitle: "OK")
         alert.runModal()
+    }
+}
+
+/// Show in Finder for the second dialog: shows the report without ending
+/// the dialog, which stays until Done (#1084).
+@MainActor
+final class FinderShower: NSObject {
+
+    // MARK: - Stored properties
+
+    let destination: URL
+
+    // MARK: - Initializer
+
+    init(destination: URL) {
+        self.destination = destination
+    }
+
+    // MARK: - Functions
+
+    @objc func show(_ sender: Any?) {
+        NSWorkspace.shared.activateFileViewerSelecting([destination])
     }
 }
