@@ -254,6 +254,7 @@ class WorkspaceModel {
     static func showTheResult(
         ofStepInFolderAt folderPath: String?,
         course: String?,
+        section: Int? = nil,
         chosenIn chosen: WorkspaceModel?,
         in models: [WorkspaceModel] = windowModels
     ) {
@@ -275,7 +276,12 @@ class WorkspaceModel {
                     code = candidate.code
                 }
             }
-            if let code {
+            if let code, let section {
+                // A deploy's result is its section, whose title shows
+                // " — Edited" again after Undo Deploy (#1071 D4a; Apple's
+                // "Show the results of an undo or redo").
+                model.selection = SidebarSelection.section(code, section)
+            } else if let code {
                 model.selection = SidebarSelection.course(code)
             } else if !selectionIsListed(model.selection, in: model.courses) {
                 // The course is gone: a selection that named it names

@@ -1469,6 +1469,9 @@ nonisolated extension UndoCheck {
             guard let target = op.target else {
                 return .neither
             }
+            if UndoDeployStep.isWebsiteTarget(target) {
+                return UndoCheck.websiteState(of: op, target: target, places: places)
+            }
             let found: UndoExternalReading = places.read(target)
             if UndoCheck.externalMatches(found, op.valueBefore) {
                 return .before
@@ -1511,6 +1514,43 @@ nonisolated extension UndoCheck {
             return reading.listingSha == listingSha
         }
         return UndoTreeListing.isAsMade(made: made, now: reading, folderURL: url, rule: rule)
+    }
+
+    /// A `website` op's state (#1071 D4a): the live version read from the
+    /// host, on the site the op names; `.cannotTell` when the host did not
+    /// answer (never judged changed since: the list is kept).
+    static func websiteState(of op: UndoOp, target: String, places: UndoExternalPlaces) -> UndoOpState {
+        let found: UndoExternalReading = places.readWebsite(target, expecting: op.valueAfter)
+        if found == .cannotTell {
+            return .cannotTell
+        }
+        if let before = op.valueBefore, before != .null, before != .string(UndoDeployStep.unknownBefore),
+           UndoCheck.externalMatches(found, before) {
+            return .before
+        }
+        if UndoCheck.externalMatches(found, op.valueAfter) {
+            return .after
+        }
+        return .neither
+    }
+
+    /// The verdict on a `website` op going this way (#1071 D4a), by D2's
+    /// rows (`undo.websiteCheckCases`), or nil when the host did not answer.
+    static func websiteVerdict(of op: UndoOp, target: String, direction: UndoDirection, places: UndoExternalPlaces) -> UndoDeployStep.Verdict? {
+        let found: UndoExternalReading = places.readWebsite(target, expecting: op.valueAfter)
+        var live: UndoJSON? = nil
+        switch found {
+        case .cannotTell:
+            return nil
+        case .notSet:
+            live = nil
+        case .value(let value):
+            live = value
+        }
+        if direction == .backward {
+            return UndoDeployStep.undoVerdict(op, live: live, stoodIn: nil)
+        }
+        return UndoDeployStep.redoVerdict(op, live: live, stoodIn: nil)
     }
 
     static func externalMatches(_ found: UndoExternalReading, _ expected: UndoJSON?) -> Bool {
@@ -1868,6 +1908,10 @@ nonisolated enum UndoExternalReading: Equatable, Sendable {
 /// place of its own; the app passes `UndoAppPreferences`.
 nonisolated protocol UndoExternalPlaces: Sendable {
     func read(_ target: String) -> UndoExternalReading
+    /// A `website:` target's live version (#1071 D4a), read on the site
+    /// the op's own `value` names; `.cannotTell` for places that hold no
+    /// web host (the menu's own judging never reads a host).
+    func readWebsite(_ target: String, expecting value: UndoJSON?) -> UndoExternalReading
     /// Sets the target (nil: removes it). False when it could not.
     func write(_ target: String, _ value: UndoJSON?) -> Bool
     /// Whether the target can be set to this value at all now, judged
@@ -1907,6 +1951,10 @@ nonisolated extension UndoExternalPlaces {
 
     func canSet(_ target: String, _ value: UndoJSON?) -> Bool {
         return true
+    }
+
+    func readWebsite(_ target: String, expecting value: UndoJSON?) -> UndoExternalReading {
+        return .cannotTell
     }
 
     func writeSaying(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite {
