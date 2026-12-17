@@ -1,0 +1,90 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "        if deleteIt {\n",
+    "replace": "        if deleteIt || true {\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testKeepWebsiteDeletesNothing",
+    "what": "Keep Website deletes the website"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            found.append(NewWebsite(destination: destination, site: newSite, recordPath: from, keptPath: to))\n",
+    "replace": "            found.append(NewWebsite(destination: destination, site: lastYearsSite ?? newSite, recordPath: from, keptPath: to))\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testDeleteWebsiteDeletesTheNewOneAndTheSectionGoesBackToLastYears",
+    "what": "last year's website deleted"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            if lastYearsSite == newSite {\n",
+    "replace": "            if lastYearsSite == newSite && false {\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testARecordNamingLastYearsWebsiteOffersNothing",
+    "what": "a record naming last year's website offered"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "        if rename(kept.path, record.path) != 0 {\n",
+    "replace": "        if 0 != 0 {\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testDeleteWebsiteDeletesTheNewOneAndTheSectionGoesBackToLastYears",
+    "what": "last year's record not put back after Delete Website"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            + \"Last year's website was not changed.\"\n",
+    "replace": "            + \"Last year's website is not changed.\"\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testTheWordsAreRuled",
+    "what": "a ruled word changed"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "        if !deleted {\n",
+    "replace": "        if deleted && !deleted {\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testADeletionTurnedDownLeavesTheRecord",
+    "what": "the record moved when the host did not delete"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            let newSite: String? = site(inRecordAt: root.appendingPathComponent(from), destination: destination)\n",
+    "replace": "            let newSite: String? = site(inRecordAt: root.appendingPathComponent(from), destination: destination) ?? \"none\"\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testARecordNamingNoSiteOffersNothing",
+    "what": "a record naming no site offered"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "        let line: String = \"Undo Roll Over to a New Year: the new website \" + answer.rawValue\n",
+    "replace": "        let line: String = \"Undo Roll Over to a New Year: the new website \" + Answer.kept.rawValue\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testTheTrailSaysKeptOrDeletedAndNoSite",
+    "what": "the trail line does not say deleted"
+  }
+]

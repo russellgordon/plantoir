@@ -1,0 +1,209 @@
+import Foundation
+
+/// #899 u7-28 (#1071): after Edit ▸ Undo takes back a Roll Over whose new
+/// website has been deployed since and is still online, the teacher is
+/// asked once what becomes of that website, and only Delete Website deletes
+/// it (Round 22 number 1, every word ruled).
+///
+/// **Which website.** The Roll Over's step moved each website record of the
+/// section aside (`moveApart`, `from` the record's place `to` its kept
+/// place). A deploy since wrote the new website's record in the emptied
+/// place, so the Undo left both records where they are (`leftApart`). The
+/// website asked about is the one the record in that place names, read from
+/// the step's own op, never found by a name or a guess. A record missing
+/// there, one that names no site, or one that names last year's website (the
+/// kept record's) offers nothing. A deploy to a folder only keeps no record,
+/// and with no deploy since nothing is left apart: neither is asked about.
+///
+/// **When.** Asked after the Undo has been made and the list let go, so the
+/// question never holds the list's lock. Keep Website changes nothing.
+/// Delete Website acts at once: the host deletes the website, then last
+/// year's record goes back in its place, so the section deploys to last
+/// year's website as before the Roll Over.
+///
+/// **A deletion that fails.** No words are ruled for it (parked): nothing is
+/// said, the record stays, and the trail line says "not deleted".
+nonisolated enum UndoNewWebsiteAfterRollOver {
+
+    // MARK: - Stored properties
+
+    /// The new website a Roll Over's record names now.
+    struct NewWebsite: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        /// `netlify` or `cloudflare_pages`, as a website op names it.
+        let destination: String
+
+        /// The Netlify site id, or the Cloudflare Pages project name.
+        let site: String
+
+        /// The record's place, from the working folder (the op's `from`).
+        let recordPath: String
+
+        /// Where last year's record is kept (the op's `to`).
+        let keptPath: String
+    }
+
+    /// How the question ended, for the trail and the tests.
+    enum Answer: String, Equatable, Sendable {
+        case notOffered = "not offered"
+        case kept = "offered, kept"
+        case deleted = "offered, deleted"
+        case notDeleted = "offered, not deleted"
+    }
+
+    /// The action key of a Roll Over's step.
+    static let rollOverActionKey: String = "rollOver"
+
+    static let title: String = "Delete the new website too?"
+
+    static let keepButton: String = "Keep Website"
+
+    static let deleteButton: String = "Delete Website"
+
+    // MARK: - Functions
+
+    /// The words of the question, Round 22 number 1, letter for letter: the
+    /// text, then the second paragraph.
+    static func message(course: String, section: Int) -> String {
+        let first: String = "Section \(section) of \(course) is back as it was before Roll Over. "
+            + "The new website you deployed is still online, and this section still uses it. "
+            + "Last year's website was not changed."
+        let second: String = "If you delete the new website, links students have saved to it will stop working, "
+            + "and Undo can't bring it back."
+        return first + "\n\n" + second
+    }
+
+    /// The new website the step's records name now, after an Undo that left
+    /// `leftApart` where they were; nil when there is nothing to ask about.
+    static func newWebsite(step: UndoStep, leftApart: [String], root: URL) -> NewWebsite? {
+        var found: [NewWebsite] = []
+        for op in step.ops {
+            if op.knownKind != .moveApart {
+                continue
+            }
+            guard let from = op.from, let to = op.to, leftApart.contains(from) else {
+                continue
+            }
+            guard let destination = destination(ofRecordAt: from) else {
+                continue
+            }
+            let newSite: String? = site(inRecordAt: root.appendingPathComponent(from), destination: destination)
+            guard let newSite else {
+                continue
+            }
+            let lastYearsSite: String? = site(inRecordAt: root.appendingPathComponent(to), destination: destination)
+            if lastYearsSite == newSite {
+                continue
+            }
+            found.append(NewWebsite(destination: destination, site: newSite, recordPath: from, keptPath: to))
+        }
+        // One website in the ruled words: a section deployed since to two
+        // new websites at once is set aside.
+        if found.count != 1 {
+            return nil
+        }
+        return found[0]
+    }
+
+    /// The host a record's folder belongs to.
+    static func destination(ofRecordAt path: String) -> String? {
+        if path.contains("/.netlify_sites/") || path.hasPrefix(".netlify_sites/") {
+            return "netlify"
+        }
+        if path.contains("/.cloudflare_sites/") || path.hasPrefix(".cloudflare_sites/") {
+            return "cloudflare_pages"
+        }
+        return nil
+    }
+
+    /// The site a record names, as a deploy goes on with it: Netlify's `id`
+    /// else `site_id`; Cloudflare's `name`. Nil when missing or unreadable.
+    static func site(inRecordAt url: URL, destination: String) -> String? {
+        guard let data = try? Data(contentsOf: url),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return nil
+        }
+        if destination == "netlify" {
+            if let id = object["id"] as? String, !id.isEmpty {
+                return id
+            }
+            if let id = object["site_id"] as? String, !id.isEmpty {
+                return id
+            }
+            return nil
+        }
+        if let name = object["name"] as? String, !name.isEmpty {
+            return name
+        }
+        return nil
+    }
+
+    /// The whole question, after the Undo: found, asked, acted on, and one
+    /// trail line. `ask` answers true for Delete Website.
+    static func afterTheUndo(
+        step: UndoStep,
+        leftApart: [String],
+        root: URL,
+        course: String,
+        section: Int,
+        ask: @MainActor (_ title: String, _ message: String) async -> Bool,
+        host: UndoWebsiteHost
+    ) async -> Answer {
+        guard let website = newWebsite(step: step, leftApart: leftApart, root: root) else {
+            return Answer.notOffered
+        }
+        let deleteIt: Bool = await ask(title, message(course: course, section: section))
+        var answer: Answer = Answer.kept
+        if deleteIt {
+            answer = await delete(website, root: root, host: host)
+        }
+        note(answer, course: course, section: section)
+        return answer
+    }
+
+    /// Deletes the website on its host, then puts last year's record back in
+    /// its place. The record stays as it is when the host did not delete it.
+    @concurrent
+    static func delete(_ website: NewWebsite, root: URL, host: UndoWebsiteHost) async -> Answer {
+        let deleted: Bool = await host.deleteSite(destination: website.destination, site: website.site)
+        if !deleted {
+            return Answer.notDeleted
+        }
+        let record: URL = root.appendingPathComponent(website.recordPath)
+        let kept: URL = root.appendingPathComponent(website.keptPath)
+        // One rename over the deleted website's record: the place never
+        // stands empty, so no deploy meanwhile starts another new website.
+        if rename(kept.path, record.path) != 0 {
+            let line: String = ActivityTrail.actionMetAnErrorLine(
+                action: "Undo", step: "putting last year's website record back", about: website.destination,
+                errorKind: nil, next: "The next deploy of this section starts from the record in its place."
+            )
+            ActivityTrail.note(.actionMetAnError, line)
+        }
+        return Answer.deleted
+    }
+
+    /// The trail line: what became of the new website, never a token, a
+    /// site id or a page's text.
+    static func note(_ answer: Answer, course: String, section: Int) {
+        let line: String = "Undo Roll Over to a New Year: the new website " + answer.rawValue
+        ActivityTrail.note(ActivityTrail.Event.undoMovedAStep, line, course: course, section: section)
+    }
+}
+
+/// A host that answers nothing and deletes nothing: the Edit menu model's
+/// default, so a test that does not name a host never reaches one.
+nonisolated struct UndoNoWebsiteHost: UndoWebsiteHost, Sendable {
+
+    // MARK: - Functions
+
+    func live(destination: String, site: String) -> UndoWebsiteLive {
+        return .notAnswered
+    }
+
+    func makeLive(destination: String, site: String, version: String) -> Bool {
+        return false
+    }
+}

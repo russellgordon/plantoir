@@ -378,6 +378,13 @@ final class UndoSweepFindingsTests: XCTestCase {
                 .replacingOccurrences(of: "your Mac", with: "your {computer}"),
             "editRedoListUnreadable": EditUndoWording.listUnreadable(.forward, action: "{action}")
                 .replacingOccurrences(of: "your Mac", with: "your {computer}"),
+            // After Undo of a Roll Over whose new website was deployed since
+            // (#899 u7-28, Round 22 number 1).
+            "undoRollOverNewWebsiteTitle": UndoNewWebsiteAfterRollOver.title,
+            "undoRollOverNewWebsiteMessage": UndoNewWebsiteAfterRollOver.message(course: "{course}", section: 0)
+                .replacingOccurrences(of: "Section 0 of", with: "Section {section} of"),
+            "undoRollOverNewWebsiteKeepButton": UndoNewWebsiteAfterRollOver.keepButton,
+            "undoRollOverNewWebsiteDeleteButton": UndoNewWebsiteAfterRollOver.deleteButton,
         ]
         XCTAssertEqual(ours, wording)
     }
