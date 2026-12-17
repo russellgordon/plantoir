@@ -30,6 +30,10 @@ struct SetSchoolYearSheet: View {
     /// the alert offering to put it back (#899).
     @State var putBackOffer: SettingPutBackOffer?
 
+    /// Set School Year while the Undo list is busy: greyed with a spinner,
+    /// the sheet open until the year is written (#899 u7-11b-3).
+    @State var setWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
+
     let today: CalendarDay
 
     // MARK: - Computed properties
@@ -75,6 +79,8 @@ struct SetSchoolYearSheet: View {
             .onChange(of: schoolYear) {
                 problem = nil
             }
+            // Handed over, the year cannot be changed until it is written.
+            .disabled(setWait.isWaiting)
 
             if let entryProblem {
                 StatusColour.blocking.sentence(entryProblem)
@@ -84,20 +90,28 @@ struct SetSchoolYearSheet: View {
 
             HStack {
                 Spacer()
+                // While the year waits for the Undo list, Cancel and Escape
+                // do nothing, as in Add Section: the change is handed over.
                 Button("Cancel", role: .cancel) {
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
+                .disabled(setWait.isWaiting)
                 Button("Set School Year") {
-                    setSchoolYear()
+                    setWait.start {
+                        await setSchoolYear()
+                    }
                 }
-                .defaultButton(isEnabled: entryProblem == nil)
+                // Off the accent while it waits (#364).
+                .defaultButton(isEnabled: entryProblem == nil && !setWait.isWaiting)
                 .accessibilityIdentifier("setSchoolYearButton")
+                .greyedWithASpinner(whileWaiting: setWait.isWaiting)
             }
         }
         .padding([.horizontal, .bottom], 20)
         .sheetTitle("Which school year was \(course.displayCode) taught in?")
         .frame(width: 420)
+        .interactiveDismissDisabled(setWait.isWaiting)
         .settingPutBackAlert(offer: $putBackOffer) { answer, shown in
             if let refused = SetSchoolYearSheet.answer(answer, to: shown, course: course) {
                 problem = refused
@@ -116,9 +130,9 @@ struct SetSchoolYearSheet: View {
 
     // MARK: - Functions
 
-    func setSchoolYear() {
+    func setSchoolYear() async {
         let before: Int? = course.schoolYear(on: today)
-        switch SetSchoolYearSheet.writeJudged(schoolYear, to: course, on: today) {
+        switch await SetSchoolYearSheet.writeJudgedOffTheMainActor(schoolYear, to: course, on: today) {
         case .saved:
             dismiss()
             onSet()
@@ -198,16 +212,45 @@ struct SetSchoolYearSheet: View {
             try course.configuration.writeAsOneStep(
                 to: course.configFileURL, madeBy: UndoStepMaker.sheet("setSchoolYear")
             )
-        } catch JournaledStepError.couldNotFinish(let seq, _) {
-            course.configuration.referenceSchoolYear = before
+        } catch {
+            return notWritten(error, putting: before, backInto: course)
+        }
+        return written(schoolYear, after: before, to: course)
+    }
+
+    /// `writeJudged` from the sheet's button (#899 u7-11b-3, Round 19
+    /// number 2): the same write, its step made off the main actor, so the
+    /// sheet stays open with its button greyed while the list is busy.
+    static func writeJudgedOffTheMainActor(
+        _ schoolYear: Int?, to course: Course, on today: CalendarDay
+    ) async -> SettingWriteResult {
+        let before: Int? = course.schoolYear(on: today)
+        course.configuration.referenceSchoolYear = schoolYear
+        do {
+            try await course.configuration.writeAsOneStepOffTheMainActor(
+                to: course.configFileURL, madeBy: UndoStepMaker.sheet("setSchoolYear")
+            )
+        } catch {
+            return notWritten(error, putting: before, backInto: course)
+        }
+        return written(schoolYear, after: before, to: course)
+    }
+
+    /// A year that could not be written: the year in memory put back, and
+    /// a stop offered to be put back or the sentence the sheet shows.
+    static func notWritten(_ error: Error, putting before: Int?, backInto course: Course) -> SettingWriteResult {
+        course.configuration.referenceSchoolYear = before
+        if case JournaledStepError.couldNotFinish(let seq, _)? = error as? JournaledStepError {
             ActivityTrail.note(.settingsCouldNotBeSaved, SettingStopTrail.offered(setting: "school year", course: course.code))
             return .couldNotFinish(seq: seq)
-        } catch {
-            // Never the raw Foundation string. A teacher reads a sentence
-            // about their course, not "NSCocoaErrorDomain Code=513".
-            course.configuration.referenceSchoolYear = before
-            return .refused(ReferenceWording.couldNotSetSchoolYear(course: course.displayCode))
         }
+        // Never the raw Foundation string. A teacher reads a sentence
+        // about their course, not "NSCocoaErrorDomain Code=513".
+        return .refused(ReferenceWording.couldNotSetSchoolYear(course: course.displayCode))
+    }
+
+    /// A year written: the trail line, and `.saved`.
+    static func written(_ schoolYear: Int?, after before: Int?, to course: Course) -> SettingWriteResult {
         ActivityTrail.note(
             .referenceCourseSchoolYearChanged,
             ReferenceWording.schoolYearTrailLine(
