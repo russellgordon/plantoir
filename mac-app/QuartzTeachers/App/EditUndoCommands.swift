@@ -3,8 +3,9 @@ import Observation
 import SwiftUI
 import WebKit
 
-/// Edit ▸ Undo (⌘Z) and Edit ▸ Redo (⇧⌘Z) for the one list (#899 u7-14,
-/// U7g, #989). Apple's "Undo and redo": "Place undo and redo commands in the
+/// Edit ▸ Undo (⌘Z) and Edit ▸ Redo (⇧⌘Z) for the front window's working
+/// folder's list (#899 u7-14, U7g, #989; M2: each folder has its own list,
+/// and the items read the front one's, `UndoMenuState`). Apple's "Undo and redo": "Place undo and redo commands in the
 /// Edit menu and support the standard keyboard shortcuts. Mac users expect to
 /// find undo and redo at the top of the Edit menu; they also expect to use
 /// Command–Z and Shift–Command–Z to perform undo and redo, respectively."
@@ -201,8 +202,9 @@ final class EditUndoCommandsModel {
     @ObservationIgnored let focus: @MainActor () -> EditUndoFocus
 
     /// The list's move, run off the main actor, of the step the item named
-    /// alone (#899 u7-14c, MEDIUM 4).
-    @ObservationIgnored let move: @Sendable (UndoDirection, UndoJudgedStep) async -> UndoOutcome
+    /// alone (#899 u7-14c, MEDIUM 4), in the list the item was judged from:
+    /// the front folder's (#899 M2).
+    @ObservationIgnored let move: @Sendable (UndoDirection, UndoJudgedStep, UndoJournal) async -> UndoOutcome
 
     /// The focused text field's own undo or redo.
     @ObservationIgnored let typing: @MainActor (UndoDirection) -> Void
@@ -217,7 +219,7 @@ final class EditUndoCommandsModel {
     /// Whether the step the item named needs Obsidian closed first
     /// (`UndoObsidianHold`), judged off the main actor (#899 u7-14c, HIGH 2),
     /// or is no longer the step to move (u7-19d).
-    @ObservationIgnored let obsidianCheck: @MainActor (UndoDirection, UndoJudgedStep) async -> UndoObsidianHold.Answer
+    @ObservationIgnored let obsidianCheck: @MainActor (UndoDirection, UndoJudgedStep, UndoJournal) async -> UndoObsidianHold.Answer
 
     /// Asks the hold's question; true only for the button that closes
     /// Obsidian and takes the step, false for Cancel.
@@ -249,11 +251,11 @@ final class EditUndoCommandsModel {
     init(
         menuState: UndoMenuState,
         focus: @escaping @MainActor () -> EditUndoFocus,
-        move: @escaping @Sendable (UndoDirection, UndoJudgedStep) async -> UndoOutcome,
+        move: @escaping @Sendable (UndoDirection, UndoJudgedStep, UndoJournal) async -> UndoOutcome,
         typing: @escaping @MainActor (UndoDirection) -> Void,
         showCourse: @escaping @MainActor (_ course: String?, _ folderPath: String?) -> Void,
         say: @escaping @MainActor (String) -> Void,
-        obsidianCheck: @escaping @MainActor (UndoDirection, UndoJudgedStep) async -> UndoObsidianHold.Answer = { (_: UndoDirection, _: UndoJudgedStep) async -> UndoObsidianHold.Answer in
+        obsidianCheck: @escaping @MainActor (UndoDirection, UndoJudgedStep, UndoJournal) async -> UndoObsidianHold.Answer = { (_: UndoDirection, _: UndoJudgedStep, _: UndoJournal) async -> UndoObsidianHold.Answer in
             return UndoObsidianHold.Answer.noQuestion
         },
         askToCloseObsidian: @escaping @MainActor (UndoObsidianHold.Request, UndoDirection) async -> Bool = { (_: UndoObsidianHold.Request, _: UndoDirection) async -> Bool in
@@ -278,15 +280,14 @@ final class EditUndoCommandsModel {
 
     /// The app's model.
     static func forTheApp() -> EditUndoCommandsModel {
-        // One list per working folder (#899 M1). Which list the menu reads
-        // is M2's (the front window's folder's list), merged with M1 in one
-        // window; until then the menu reads the no-folder list.
-        let journal: UndoJournal = UndoJournalLocation.noFolderJournal()
-        let state: UndoMenuState = UndoMenuState(journal: journal)
+        // One list per working folder (#899 M1); the menu reads the front
+        // window's folder's list, or the no-folder list with no folder
+        // window (M2).
+        let state: UndoMenuState = UndoMenuState()
         let model: EditUndoCommandsModel = EditUndoCommandsModel(
             menuState: state,
             focus: { EditUndoFocus.now() },
-            move: { (direction: UndoDirection, named: UndoJudgedStep) async -> UndoOutcome in
+            move: { (direction: UndoDirection, named: UndoJudgedStep, journal: UndoJournal) async -> UndoOutcome in
                 // Judged, leased and moved by the one path (u7-12, u7-10c):
                 // the list's `undoNewestAndRederive` or
                 // `redoNewestAndRederive`, off the main actor, of the step
@@ -302,7 +303,7 @@ final class EditUndoCommandsModel {
             say: { (sentence: String) in
                 EditUndoCommandsModel.sayOnce(sentence)
             },
-            obsidianCheck: { (direction: UndoDirection, named: UndoJudgedStep) async -> UndoObsidianHold.Answer in
+            obsidianCheck: { (direction: UndoDirection, named: UndoJudgedStep, journal: UndoJournal) async -> UndoObsidianHold.Answer in
                 // The open vaults as the rename reads them; the list judged
                 // off the main actor, about the step the item named.
                 let openVaultPaths: [String] = FolderActions.openVaultPathsNow
@@ -491,6 +492,10 @@ final class EditUndoCommandsModel {
         if chosen.route != .theList {
             return
         }
+        // The list the item was judged from: the front folder's (#899 M2).
+        guard let journal = menuState.judgedJournal else {
+            return
+        }
         var judged: UndoMenuJudgedAnswer = menuState.judged.redo
         if direction == .backward {
             judged = menuState.judged.undo
@@ -504,7 +509,7 @@ final class EditUndoCommandsModel {
         // first, in either direction; Cancel moves nothing (u7-14c, HIGH 2).
         // A step other than the named one newest now asks nothing and moves
         // nothing, as the move itself would refuse (u7-19d).
-        let hold: UndoObsidianHold.Answer = await obsidianCheck(direction, named)
+        let hold: UndoObsidianHold.Answer = await obsidianCheck(direction, named, journal)
         if hold == UndoObsidianHold.Answer.notTheNamedStep {
             await menuState.refresh()
             return
@@ -519,20 +524,20 @@ final class EditUndoCommandsModel {
             // Judged once more after yes, before Obsidian is quit: the
             // question may have stayed open while another change landed
             // (u7-19d). Obsidian is quit only for the named step, free.
-            let holdAfterYes: UndoObsidianHold.Answer = await obsidianCheck(direction, named)
+            let holdAfterYes: UndoObsidianHold.Answer = await obsidianCheck(direction, named, journal)
             switch holdAfterYes {
             case .notTheNamedStep:
                 await menuState.refresh()
                 return
             case .noQuestion:
-                outcome = await move(direction, named)
+                outcome = await move(direction, named, journal)
             case .closeObsidianFirst(let requestNow):
                 outcome = await closingObsidian(requestNow) { () async -> UndoOutcome in
-                    return await self.move(direction, named)
+                    return await self.move(direction, named, journal)
                 }
             }
         } else {
-            outcome = await move(direction, named)
+            outcome = await move(direction, named, journal)
         }
         var startsAtTheNextLogin: [String] = []
         var moved: Bool = false
@@ -558,6 +563,9 @@ final class EditUndoCommandsModel {
             // than the one the item named shows none.
             moved = false
         }
+        if moved {
+            EditUndoCommandsModel.noteTheMove(judged)
+        }
         if moved && judged.course != nil {
             // Ruling 11: "Plantoir shows that course afterwards.", as it is
             // now called (the review of u7-14, LOW 6).
@@ -570,6 +578,18 @@ final class EditUndoCommandsModel {
         // (`WorkspaceModel.afterUndoMove`) is called from here once M1 to M3
         // land; nothing calls it yet.
         await menuState.refresh()
+    }
+
+    /// One line on the activity trail for an Undo or Redo of the menu that
+    /// moved the step it named (CLAUDE.md rule 5; #899 M2): the step's
+    /// course and section, and the item's own title, never page text.
+    static func noteTheMove(_ judged: UndoMenuJudgedAnswer) {
+        let line: String = judged.title + " from the Edit menu"
+        guard let course = judged.course else {
+            ActivityTrail.note(ActivityTrail.Event.undoMovedAStep, line)
+            return
+        }
+        ActivityTrail.note(ActivityTrail.Event.undoMovedAStep, line, course: course, section: judged.section ?? 0)
     }
 
     /// The hold's answer for the step the item would move, off the main

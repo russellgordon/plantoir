@@ -1317,6 +1317,11 @@ nonisolated enum ActivityTrail {
         /// which sections no longer match and that nothing was offered
         /// (#899 U6a). Never page text.
         case undoOfferedToDeploy = "undo offered to deploy"
+        /// Edit ▸ Undo or Edit ▸ Redo moved the step it named (#899 M2, the
+        /// sweep of tree 31, item 4): the step's course and section and the
+        /// item's own title, without the course in brackets. Never page
+        /// text.
+        case undoMovedAStep = "undid or redid a change"
         /// Recovery found a teacher's folder a step that died had set aside
         /// (#899, U2b): being put back in its place though it changed while
         /// aside, with what changed, or kept under a visible name beside its

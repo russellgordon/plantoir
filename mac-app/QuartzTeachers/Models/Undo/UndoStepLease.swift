@@ -65,7 +65,8 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
     // MARK: - Functions
 
     /// Every preview, preview build, deploy, whole-course restore, copy of a
-    /// course being zipped, rename,
+    /// course being zipped, rename (Rename Course, Rename folder, Rename
+    /// Unit Word),
     /// working in-app assistant and Undo or Redo of this copy, now.
     /// `excluding` is the lease an Undo has just taken, left out once, so
     /// the look after taking does not find the Undo itself.
@@ -92,6 +93,11 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
         // A Rename Course holds a record for each code, old and new; a
         // Rename folder one for its course.
         for rename in CourseActivity.store.activeFolderRenames {
+            found.add(rename.folderPath, rename.courseCode, nil)
+        }
+        // A Rename Unit Word holds its course (#899 M2, the sweep of tree
+        // 31, item 5), as its claim bars the course's other changes.
+        for rename in CourseActivity.store.activeUnitWordRenames {
             found.add(rename.folderPath, rename.courseCode, nil)
         }
         if let assistant = AssistActivity.active,

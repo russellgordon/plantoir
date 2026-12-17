@@ -2,17 +2,43 @@ import AppKit
 import Foundation
 import Observation
 
+/// One window with a working folder open, as the menu looks for the front
+/// one (#899 M2).
+@MainActor
+struct UndoMenuFolderWindow {
+
+    // MARK: - Stored properties
+
+    let window: NSWindow
+
+    /// Its working folder and selected course; `workingFolderPath` nil when
+    /// no folder is open in it.
+    let front: UndoMenuFront
+}
+
 /// What Edit ▸ Undo and Edit ▸ Redo show, as last answered (#899 u7-13): the
 /// menu reads `answers` without waiting, and the last answer stays shown
 /// until a newer one is ready. Each answer is computed off the main actor
-/// (`UndoMenuReading.answers`), at the refresh points only, never by a
-/// timer: after the list changes in this copy (every step made, every Undo
-/// and Redo: `UndoMenuReading.listChanged`, posted when the list's lock is
-/// given back after a line was written), when Plantoir becomes the active
-/// app (a page edited in Obsidian or the Finder since), and when another
-/// window comes to the front, and when a window closes. Which course the front window shows is read
-/// when the menu reads `answers`, never at a refresh. The menu itself is
-/// wired by u7-14.
+/// (`UndoMenuReading.judgedAnswers`), at the refresh points only, never by
+/// a timer: after the list changes in this copy (every step made, every
+/// Undo and Redo: `UndoMenuReading.listChanged`, posted when the list's
+/// lock is given back after a line was written), when Plantoir becomes the
+/// active app (a page edited in Obsidian or the Finder since), when another
+/// window comes to the front, when a window closes, when a window's working
+/// folder changes, and when anything this copy is doing to courses begins
+/// or ends (a preview stopped, a deploy finished: #899 M2, the sweep of
+/// tree 31, item 2), seen through Observation, never by polling.
+///
+/// Which list is read (#899 M2, ruling Round 24): each working folder has
+/// its own, and the menu reads the list of the front window's folder only,
+/// the front window being the topmost window in `NSApp.orderedWindows` that
+/// has a folder open (so with the Settings window in front, the folder
+/// window behind it, the folder its changes join); with no folder window,
+/// the no-folder list. An answer is shown only while the folder it was
+/// judged for is still the front one: another folder brought forward shows
+/// plain greyed items until its own answer is ready, never the first
+/// folder's step. Which course the front window shows is read when the menu
+/// reads `answers`, never at a refresh.
 @MainActor
 @Observable
 final class UndoMenuState {
@@ -23,30 +49,47 @@ final class UndoMenuState {
     /// brackets.
     private(set) var judged: UndoMenuJudgedAnswers = UndoMenuJudgedAnswers.nothingYet
 
+    /// The front window's folder `judged` was judged for, nil for the
+    /// no-folder list.
+    private(set) var judgedFolderPath: String?
+
+    /// The list `judged` was judged from: the one an Undo or Redo chosen
+    /// now moves. Nil before the first answer, and for a front folder with
+    /// no list yet (no step was ever made in it).
+    @ObservationIgnored private(set) var judgedJournal: UndoJournal?
+
     /// How many answers have been shown, observed and read by `answers`: a
     /// menu that reads `answers` is drawn again after every refresh point,
     /// a window closing among them, even when the judged value is the same
     /// and only the front window changed (the review of u7-10c, LOW 4: the
-    /// front window is read from `isMainWindow` and `windowModels`, which
-    /// nothing observes).
+    /// front window is read from `NSApp.orderedWindows` and `windowModels`,
+    /// which nothing observes).
     private(set) var answersShown: Int = 0
 
     /// The newest refresh asked for: an older answer that finishes later is
     /// never shown over a newer one.
     @ObservationIgnored private var newestAsked: Int = 0
 
-    @ObservationIgnored let journal: UndoJournal
+    /// Which list each front folder reads: a folder's path, or nil for no
+    /// folder window. Called off the main actor (it may read the folder's
+    /// identifier from disk).
+    @ObservationIgnored let listOfFolder: @Sendable (_ folderPath: String?) -> UndoJournal?
 
     /// The front window's working folder and selected course, read on the
     /// main actor.
     @ObservationIgnored let frontWindow: @MainActor () -> UndoMenuFront
 
-    /// What this copy is doing to courses now, read on the main actor.
+    /// What this copy is doing to courses now, read on the main actor, and
+    /// watched: a change in what it reads is a refresh point.
     @ObservationIgnored let holdsInThisCopy: @MainActor () -> UndoHoldsInThisCopy
 
     @ObservationIgnored let resolveRoot: @Sendable (UndoWorkingFolder) -> URL?
 
     @ObservationIgnored private var listening: Task<Void, Never>?
+
+    /// Which watch of the holds is the newest: only its change asks for a
+    /// refresh, so watches set at earlier refreshes never add one each.
+    @ObservationIgnored private var newestHoldsWatch: Int = 0
 
     /// Called each time a new answer is shown (a test waits on it).
     @ObservationIgnored var answered: (@MainActor () -> Void)?
@@ -56,12 +99,15 @@ final class UndoMenuState {
     /// Undo's and Redo's titles and whether each can be chosen, as the menu
     /// reads them now: the course is put in brackets here, on the main actor,
     /// from the front window as it is at this moment (the review of u7-13,
-    /// MEDIUM 1), so choosing another course, opening another working folder
-    /// in the window or closing the last window needs no refresh point. It
-    /// reads no files.
+    /// MEDIUM 1), so choosing another course or closing the last window
+    /// needs no refresh point. Another folder in front than the one judged
+    /// shows plain greyed items (#899 M2). It reads no files.
     var answers: UndoMenuAnswers {
         _ = answersShown
         let front: UndoMenuFront = frontWindow()
+        if front.workingFolderPath != judgedFolderPath {
+            return UndoMenuAnswers.nothingYet
+        }
         return judged.shown(front: front)
     }
 
@@ -69,6 +115,7 @@ final class UndoMenuState {
     nonisolated static var refreshPoints: [Notification.Name] {
         return [
             UndoMenuReading.listChanged,
+            UndoMenuReading.frontFolderChanged,
             NSApplication.didBecomeActiveNotification,
             NSWindow.didBecomeMainNotification,
             NSWindow.willCloseNotification
@@ -78,33 +125,76 @@ final class UndoMenuState {
     // MARK: - Initializer
 
     init(
-        journal: UndoJournal,
-        frontWindow: @escaping @MainActor () -> UndoMenuFront = UndoMenuState.mainWindowsFolderAndCourse,
+        listOfFolder: @escaping @Sendable (_ folderPath: String?) -> UndoJournal? = UndoMenuState.listOfFolder,
+        frontWindow: @escaping @MainActor () -> UndoMenuFront = UndoMenuState.frontFolderAndCourse,
         holdsInThisCopy: @escaping @MainActor () -> UndoHoldsInThisCopy = { UndoHoldsInThisCopy.now() },
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root
     ) {
-        self.journal = journal
+        self.listOfFolder = listOfFolder
         self.frontWindow = frontWindow
         self.holdsInThisCopy = holdsInThisCopy
         self.resolveRoot = resolveRoot
     }
 
+    /// A menu over ONE list, whichever folder is in front: for a test of one
+    /// working folder.
+    convenience init(
+        journal: UndoJournal,
+        frontWindow: @escaping @MainActor () -> UndoMenuFront,
+        holdsInThisCopy: @escaping @MainActor () -> UndoHoldsInThisCopy = { UndoHoldsInThisCopy.now() },
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root
+    ) {
+        self.init(
+            listOfFolder: { (_: String?) -> UndoJournal? in
+                return journal
+            },
+            frontWindow: frontWindow,
+            holdsInThisCopy: holdsInThisCopy,
+            resolveRoot: resolveRoot
+        )
+    }
+
     // MARK: - Functions
 
-    /// Asks for a new answer and shows it once it is ready, unless a newer
-    /// refresh was asked for meanwhile.
+    /// Asks for a new answer, for the folder in front now, and shows it
+    /// once it is ready, unless a newer refresh was asked for meanwhile.
     func refresh() async {
         newestAsked += 1
         let asked: Int = newestAsked
-        let holds: UndoHoldsInThisCopy = holdsInThisCopy()
-        let fresh: UndoMenuJudgedAnswers = await UndoMenuReading.judgedAnswers(
-            journal: journal, inThisCopy: holds, resolveRoot: resolveRoot
+        let folderPath: String? = frontWindow().workingFolderPath
+        let holds: UndoHoldsInThisCopy = holdsWatched()
+        let fresh: UndoMenuFolderAnswer = await UndoMenuReading.judgedAnswers(
+            ofFolder: folderPath, listOfFolder: listOfFolder, inThisCopy: holds, resolveRoot: resolveRoot
         )
         if asked == newestAsked {
-            judged = fresh
+            judged = fresh.answers
+            judgedFolderPath = folderPath
+            judgedJournal = fresh.journal
             answersShown += 1
             answered?()
         }
+    }
+
+    /// What this copy holds now, read so that the next change in anything
+    /// it reads asks for one refresh (the sweep of tree 31, item 2: Stop
+    /// after Publish Pages during a preview brings Undo back at once).
+    private func holdsWatched() -> UndoHoldsInThisCopy {
+        newestHoldsWatch += 1
+        let watch: Int = newestHoldsWatch
+        var holds: UndoHoldsInThisCopy = UndoHoldsInThisCopy.nothing
+        withObservationTracking {
+            holds = holdsInThisCopy()
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else {
+                    return
+                }
+                if watch == self.newestHoldsWatch {
+                    await self.refresh()
+                }
+            }
+        }
+        return holds
     }
 
     /// Refreshes at every refresh point until `stopListening`.
@@ -152,10 +242,45 @@ final class UndoMenuState {
         }
     }
 
-    /// The main window's working folder and the course selected in it.
-    static func mainWindowsFolderAndCourse() -> UndoMenuFront {
-        for model in WorkspaceModel.windowModels where model.window?.isMainWindow == true {
-            return UndoMenuFront(workingFolderPath: model.undoMenuFolderPath, courseCode: model.selectedCourse?.code)
+
+    /// The list the menu reads with `folderPath` in front: that working
+    /// folder's own (nil when the folder has no identifier yet, so no step
+    /// was ever made in it), or the no-folder list with no folder window.
+    nonisolated static func listOfFolder(_ folderPath: String?) -> UndoJournal? {
+        guard let folderPath else {
+            return UndoJournalLocation.noFolderJournal()
+        }
+        let root: URL = URL(fileURLWithPath: folderPath, isDirectory: true)
+        return UndoJournalLocation.existingJournal(forWorkingFolderAt: root)
+    }
+
+    /// The front window's working folder and the course selected in it: the
+    /// topmost window with a folder open (#899 M2), so the Settings window
+    /// or any other window in front of it is passed over.
+    static func frontFolderAndCourse() -> UndoMenuFront {
+        // The app's model is made before the application object exists.
+        guard let application = NSApp else {
+            return UndoMenuFront.noWindow
+        }
+        var folderWindows: [UndoMenuFolderWindow] = []
+        for model in WorkspaceModel.windowModels {
+            if let window = model.window {
+                let front: UndoMenuFront = UndoMenuFront(workingFolderPath: model.undoMenuFolderPath, courseCode: model.selectedCourse?.code)
+                folderWindows.append(UndoMenuFolderWindow(window: window, front: front))
+            }
+        }
+        return frontmost(orderedWindows: application.orderedWindows, folderWindows: folderWindows)
+    }
+
+    /// The first of `orderedWindows`, front to back, that is one of
+    /// `folderWindows` with a folder open; with none, `noWindow`.
+    static func frontmost(orderedWindows: [NSWindow], folderWindows: [UndoMenuFolderWindow]) -> UndoMenuFront {
+        for window in orderedWindows {
+            for folderWindow in folderWindows where folderWindow.window === window {
+                if folderWindow.front.workingFolderPath != nil {
+                    return folderWindow.front
+                }
+            }
         }
         return UndoMenuFront.noWindow
     }

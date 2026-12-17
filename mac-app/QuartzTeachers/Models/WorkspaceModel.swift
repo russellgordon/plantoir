@@ -353,6 +353,8 @@ class WorkspaceModel {
     var workspaceURL: URL? {
         didSet {
             undoMenuFolderPath = UndoMenuFront.canonicalFolderPath(of: workspaceURL)
+            // The Edit menu reads the front folder's own list (#899 M2).
+            UndoMenuReading.postFrontFolderChanged()
         }
     }
 

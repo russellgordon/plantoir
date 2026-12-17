@@ -479,15 +479,15 @@ extension UndoMenuAnswerTests {
 
     // MARK: - Functions: tests
 
-    /// The last Plantoir window closed: no window is in front, so the step's
-    /// course is named at once, with no refresh (the contract's "no Plantoir
-    /// window in front: the course named"). MUST FAIL with the closed
-    /// window kept as the front window until the next refresh.
-    func testClosingTheLastWindowNamesTheStepsCourseAtOnce() async throws {
+    /// The last Plantoir window closed: no folder window is in front, so the
+    /// menu reads the no-folder list (#899 M2) and shows nothing of the
+    /// closed folder's step, at once, with no refresh. MUST FAIL with the
+    /// closed window kept as the front window until the next refresh.
+    func testClosingTheLastWindowShowsNothingOfItsFoldersStepAtOnce() async throws {
         let made = try await aStateAnsweredWithTheStepsCourseInFront(named: "last-window")
         made.front.folder = nil
         made.front.course = nil
-        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section (TST1O)"))
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo"))
     }
 
     /// Another window coming to the front is a refresh point: a page edited
