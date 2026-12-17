@@ -1,0 +1,101 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Views/Helpers/ButtonWaitsForTheList.swift",
+    "find": "        if isWaiting {\n            return nil\n        }\n",
+    "replace": "",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testASecondPressDoesNothingAndTheButtonComesBack",
+    "what": "shared: a second press while one waits runs again"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Views/Helpers/ButtonWaitsForTheList.swift",
+    "find": "            await action()\n            self.isWaiting = false\n",
+    "replace": "            self.isWaiting = false\n            await action()\n",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testAddSectionStaysOpenGreyedThenAddsOnceAndCloses",
+    "what": "shared: the button comes back before the change is made"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/SectionAdder.swift",
+    "find": "            try await plan.step.makeOffTheMainActor()\n",
+    "replace": "            try plan.step.make()\n",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testAddSectionStaysOpenGreyedThenAddsOnceAndCloses",
+    "what": "Add Section sheet: the step waits for the list on the main actor"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/CourseConfiguration.swift",
+    "find": "                try await step.makeOffTheMainActor()\n",
+    "replace": "                try step.make()\n",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testSaveCourseSettingsStaysGreyedThenSavesOnce",
+    "what": "Course Settings Save: the step waits for the list on the main actor"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Views/Wizard/AddSectionSheet.swift",
+    "find": "            try await SectionAdder.addSectionOffTheMainActor(number, to: course)\n",
+    "replace": "            try SectionAdder.addSection(number, to: course)\n",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testTheSheetsUseTheWaitInSight",
+    "what": "Add Section sheet back on the form that waits on the main actor"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "                    .greyedWithASpinner(whileWaiting: saveWait.isWaiting)\n",
+    "replace": "",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testTheSheetsUseTheWaitInSight",
+    "what": "Course Settings Save without its greyed look and spinner"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/SectionAdder.swift",
+    "find": "        // (#899 u7-11b-2). `finish` reads the file back once it is made.\n        course.configuration.values = previousValues\n",
+    "replace": "        // (#899 u7-11b-2). `finish` reads the file back once it is made.\n",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testAddSectionStaysOpenGreyedThenAddsOnceAndCloses",
+    "what": "Add Section sheet: while it waits the sheet says the new section already exists"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Views/Wizard/AddSectionSheet.swift",
+    "find": "whyAddWaits == nil && !addWait.isWaiting)",
+    "replace": "whyAddWaits == nil)",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testTheSheetsUseTheWaitInSight",
+    "what": "Add Section sheet: greyed but still wearing the accent while it waits"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "        if !saveWait.isWaiting && SaveEnablement.saveWearsTheAccent(",
+    "replace": "        if SaveEnablement.saveWearsTheAccent(",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testTheSheetsUseTheWaitInSight",
+    "what": "Course Settings Save: greyed but still wearing the accent while it waits"
+  }
+]

@@ -25,6 +25,10 @@ struct AddSectionSheet: View {
     /// warning slot and leave the sheet up so the entry can be corrected.
     @State var addProblem: String?
 
+    /// Add Section, greyed with a spinner beside it, from the press until
+    /// the section is made (#899 u7-11b-2, Round 19 number 2).
+    @State var addWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
+
     // MARK: - Computed properties
 
     var existingSections: [Int] {
@@ -138,15 +142,25 @@ struct AddSectionSheet: View {
                         .accessibilityIdentifier("addSectionWaits")
                 }
                 Spacer()
+                // While the add waits for the Undo list, Cancel and Escape
+                // do nothing, as they did when the window waited: the change
+                // is already handed over and cannot be called back, and the
+                // sheet closes once it is made.
                 Button("Cancel", role: .cancel) {
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
+                .disabled(addWait.isWaiting)
                 Button("Add Section") {
-                    performAdd()
+                    addWait.start {
+                        await performAdd()
+                    }
                 }
-                .defaultButton(isEnabled: canAdd && whyAddWaits == nil)
+                // Off the accent while it waits, as any greyed default
+                // button is (#364): a disabled accent button reads as enabled.
+                .defaultButton(isEnabled: canAdd && whyAddWaits == nil && !addWait.isWaiting)
                 .accessibilityIdentifier("addSectionConfirmButton")
+                .greyedWithASpinner(whileWaiting: addWait.isWaiting)
             }
         }
         .padding([.horizontal, .bottom], 20)
@@ -156,6 +170,7 @@ struct AddSectionSheet: View {
                 .foregroundStyle(.secondary)
         })
         .frame(width: 320)
+        .interactiveDismissDisabled(addWait.isWaiting)
         .onAppear {
             entry = "\(SectionAdder.suggestedNumber(existing: existingSections))"
         }
@@ -175,12 +190,12 @@ struct AddSectionSheet: View {
         addProblem = nil
     }
 
-    func performAdd() {
+    func performAdd() async {
         guard let number = Int(entry) else {
             return
         }
         do {
-            try SectionAdder.addSection(number, to: course)
+            try await SectionAdder.addSectionOffTheMainActor(number, to: course)
         } catch {
             // Stay open with the reason in the warning slot — the whole
             // point is a chance to correct and try again.
