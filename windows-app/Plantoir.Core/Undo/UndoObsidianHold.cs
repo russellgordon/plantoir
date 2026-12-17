@@ -207,7 +207,8 @@ internal static class UndoObsidianHold
     /// still running, run the act, repoint the registry only when the act
     /// worked and the folder moved, then reopen every vault
     /// (<see cref="VaultsToReopen"/>). The act's outcome reaches the caller as
-    /// it was, never silenced.
+    /// it was, never silenced; an act that throws reopens every vault where it
+    /// was, then rethrows.
     /// </summary>
     internal static async Task<Held<T>> ClosingObsidianAsync<T>(Request request, ObsidianCalls calls, Func<bool> stillTheNamedStep,
                                                                Func<Task<T>> act, Func<T, bool> worked)
@@ -217,7 +218,20 @@ internal static class UndoObsidianHold
         // Obsidian did not close (a question of its own on screen): nothing is
         // moved or written under it, as the rename refuses today.
         if (calls.StillRunning()) return new Held<T>(HeldKind.ObsidianDidNotClose, default);
-        T outcome = await act();
+        T outcome;
+        try
+        {
+            outcome = await act();
+        }
+        catch
+        {
+            // The act threw (a wrapper let an error out): Obsidian is not left
+            // closed with the teacher's vaults gone; every vault reopens where it
+            // was, then the error reaches the caller (Win-35 review LOW 1).
+            IReadOnlyList<string> everyVault = VaultsToReopen(request, false);
+            if (everyVault.Count > 0) await calls.Reopen(everyVault);
+            throw;
+        }
         bool actWorked = worked(outcome);
         if (actWorked && request.MovedTo is { } movedTo) calls.Repoint(request.From, movedTo);
         IReadOnlyList<string> reopen = VaultsToReopen(request, actWorked);

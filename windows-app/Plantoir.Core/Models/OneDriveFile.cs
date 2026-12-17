@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.Win32;
 
 namespace Plantoir.Core.Models;
 
@@ -40,17 +41,38 @@ public static class OneDriveFile
             string? value = environmentVariable(name);
             if (!string.IsNullOrWhiteSpace(value)) roots.Add(value);
         }
+        foreach (string folder in syncedFolders())
+        {
+            if (!string.IsNullOrWhiteSpace(folder)) roots.Add(folder);
+        }
         return roots;
     }
 
     /// <summary>
     /// The MountPoint value of each key under
     /// HKCU\Software\SyncEngines\Providers\OneDrive: one per account root and one
-    /// per synced library. A missing key or value is simply no folder.
+    /// per synced library. Measured on a PC with a personal account (2026-12-16):
+    /// each key holds string values MountPoint, LibraryType, UrlNamespace, CID and
+    /// others. A missing key or value is simply no folder.
     /// </summary>
     public static List<string> SyncedFoldersFromTheRegistry()
     {
         var folders = new List<string>();
+        if (!OperatingSystem.IsWindows()) return folders;
+        try
+        {
+            using RegistryKey? providers = Registry.CurrentUser.OpenSubKey(@"Software\SyncEngines\Providers\OneDrive");
+            if (providers is null) return folders;
+            foreach (string name in providers.GetSubKeyNames())
+            {
+                using RegistryKey? library = providers.OpenSubKey(name);
+                if (library?.GetValue("MountPoint") is string mountPoint) folders.Add(mountPoint);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // OneDrive's list could not be read: the three variables still name its folders.
+        }
         return folders;
     }
 
