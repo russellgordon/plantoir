@@ -36,3 +36,8 @@ Brief: `vm-tools/briefs/2026-12-17-win-S1-a-folder-held-by-its-zip.md`. Branch `
 ## Parked
 
 None for S1. From the E3d round: what "could not be changed" should call Course Settings' file (recommended “Course Settings”).
+
+## Runs (VM A)
+
+- E3d review round 1a6f8a1be: 7 classes, 79 of 79 passed.
+- S1 at 60f3364b6: 18 classes (UndoOpKindsTests does not exist), 527 passed, 1 skipped, 528 total. The first run found the writer scan wanting the new door (named) and the replay asking the menu about a listing it never reads (fixed in the test).
