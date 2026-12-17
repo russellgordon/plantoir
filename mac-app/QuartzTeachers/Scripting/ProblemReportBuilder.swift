@@ -62,7 +62,8 @@ nonisolated struct ProblemReportBuilder {
         includingAssistantPrompts: Bool,
         in parentURL: URL,
         now: Date = Date(),
-        timeZone: TimeZone = TimeZone.current
+        timeZone: TimeZone = TimeZone.current,
+        crashReportsFolder: URL = EndedByItself.crashReportsFolder
     ) -> URL? {
         let records: [URL] = store.runFileURLs()
         let trail: String = store.activityText(includingPrompts: includingAssistantPrompts)
@@ -97,6 +98,7 @@ nonisolated struct ProblemReportBuilder {
                     encoding: .utf8
                 )
             }
+            try copyCrashReports(namedIn: trail, from: crashReportsFolder, into: folderURL)
             let tasksURL: URL = folderURL.appendingPathComponent("tasks", isDirectory: true)
             try FileManager.default.createDirectory(at: tasksURL, withIntermediateDirectories: true)
             for record in records {
@@ -113,6 +115,34 @@ nonisolated struct ProblemReportBuilder {
     /// The note that opens the report, written to be read by the teacher who
     /// is about to send it rather than by whoever receives it.
     /// Which of the three things the note has to say.
+    /// The Mac's own record of each crash the trail names (#1084), still on
+    /// the Mac, cleaned as the rest of the report is: the account name and
+    /// home folder taken out. Put in "crash reports", as plain text.
+    func copyCrashReports(namedIn trail: String, from folder: URL, into reportURL: URL) throws {
+        let names: [String] = EndedByItself.crashReportNames(inTrail: trail)
+        var cleanedReports: [(String, String)] = []
+        for name in names {
+            if name.contains("/") {
+                continue
+            }
+            let url: URL = folder.appendingPathComponent(name)
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+                continue
+            }
+            cleanedReports.append((name, EndedByItself.cleanedCrashReport(text)))
+        }
+        if cleanedReports.isEmpty {
+            return
+        }
+        let crashesURL: URL = reportURL.appendingPathComponent(ProblemReportBuilder.crashReportsFolderName, isDirectory: true)
+        try FileManager.default.createDirectory(at: crashesURL, withIntermediateDirectories: true)
+        for (name, cleaned) in cleanedReports {
+            try cleaned.write(to: crashesURL.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
+        }
+    }
+
+    static let crashReportsFolderName: String = "crash reports"
+
     static func promptState(hasAny: Bool, including: Bool) -> AssistantPrompts {
         if !hasAny {
             return .none
