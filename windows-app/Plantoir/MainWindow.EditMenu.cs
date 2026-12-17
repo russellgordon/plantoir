@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
+using Plantoir.Services;
 using Plantoir.ViewModels;
 using Plantoir.Views;
 using Windows.System;
@@ -125,6 +126,13 @@ public sealed partial class MainWindow
     /// </summary>
     private async void ChooseEditItem(bool backward)
     {
+        // E3's review, MEDIUM 1: nothing moves under an open dialog. The keys
+        // reach here only through Invoke, which has already asked
+        // DialogGate.Holds (and recorded the key in a test run); this asks
+        // again without recording, so no other way in can move a step under
+        // a dialog. A text box inside the dialog keeps the key for its own
+        // typing: its built-in Ctrl+Z and Ctrl+Y come before any accelerator.
+        if (DialogGate.IsOpen(Content?.XamlRoot)) return;
         if (_editShown is not { } shown) return;
         EditUndoTextBox? box = FocusIsInTheMenus() ? _editBoxAtOpening : TheFocusedTextBox();
         EditMenuItemShown item = backward ? shown.Undo : shown.Redo;

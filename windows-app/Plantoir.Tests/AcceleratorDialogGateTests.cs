@@ -52,6 +52,23 @@ public class AcceleratorDialogGateTests
         Assert.True(gate > start && select > gate && run > select, $"gate {gate}, select {select}, run {run}");
     }
 
+    /// <summary>
+    /// #949 E3's review, MEDIUM 1: Edit ▸ Undo's Ctrl+Z and Redo's Ctrl+Y are
+    /// item keys, so they pass <c>Invoke</c>'s <c>DialogGate.Holds</c>, and
+    /// the choice itself asks the gate before anything else, so no step moves
+    /// under an open dialog (a refusal's own, or any other).
+    /// </summary>
+    [Fact]
+    public void EditUndoAndRedoDoNothingUnderADialog()
+    {
+        string edit = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.EditMenu.cs"));
+        Assert.Contains("Key(VirtualKey.Z, VirtualKeyModifiers.Control, \"Ctrl+Z\"), () => ChooseEditItem(backward: true))", edit);
+        Assert.Contains("Key(VirtualKey.Y, VirtualKeyModifiers.Control, \"Ctrl+Y\"), () => ChooseEditItem(backward: false))", edit);
+        var choose = Regex.Match(edit, @"private async void ChooseEditItem\(bool backward\)\s*\{(?<body>.*?)if \(_editShown is not", RegexOptions.Singleline);
+        Assert.True(choose.Success, "ChooseEditItem's first lines were not found.");
+        Assert.Contains("if (DialogGate.IsOpen(Content?.XamlRoot)) return;", choose.Groups["body"].Value);
+    }
+
     [Fact]
     public void NoKeyIsLeftOnTheWindowsRoot()
     {
