@@ -293,6 +293,7 @@ internal sealed partial class UndoDoor
         // #949 S1: a zip gone or changed greys the item in either direction,
         // judged by its identity alone where this way reads it (S3); never opened here.
         if (UndoHeldByZip.AnswerFor(step, root, backward) != UndoHeldByAnswer.Available) return UndoMenuJudged.GreyedPlain(backward);
+        if (!UndoReplaceContents.IsAvailable(step, root, backward)) return UndoMenuJudged.GreyedPlain(backward);
         UndoCheck.PlanResult plan = UndoCheck.Plan(step.Ops, backward, relative => UndoCurrent.Read(FullPath(root, relative)),
                                                    _journal.Blob, () => _journal.CanReach(step), new UndoWholeReads(root, _places),
                                                    keptOriginal: UndoRecovery.KeptOriginal(step, root, _ => { }),

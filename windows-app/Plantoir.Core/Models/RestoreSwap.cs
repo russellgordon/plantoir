@@ -80,6 +80,14 @@ public static class RestoreSwap
         /// </summary>
         public Action<string>? BeforeTheSwap { get; init; }
 
+        /// <summary>
+        /// #949 S4a (the mac's <c>context.checkPayload</c>): the unpacked
+        /// course, its settings read, before its pictures are put back. An
+        /// Undo's own restore lays what the archive left out and Plantoir's
+        /// add-ons over it here; a throw moves nothing.
+        /// </summary>
+        public Action<string>? CheckPayload { get; init; }
+
         /// <summary>A test's look at the unpack, after each entry of the backup is written (its count); null in the app.</summary>
         public Action<int>? UnpackedAnEntry { get; init; }
 
@@ -492,7 +500,7 @@ public static class RestoreSwap
     /// ARRIVAL: one move of the whole unpacked folder into place.
     /// </summary>
     public static Restored Restore(string zipPath, string courseCode, string coursesDirectory, Hooks hooks,
-        string? archivedFirst = null, bool fromArchived = false, DateTime? archiveBegan = null)
+        string? archivedFirst = null, bool fromArchived = false, DateTime? archiveBegan = null, string? journalStep = null)
     {
         string courses = Path.GetFullPath(coursesDirectory);
         // Held before anything is written, so a restore that loses writes nothing (sequence step 6, the mac's
@@ -510,6 +518,8 @@ public static class RestoreSwap
             Phase = RestoreRecord.Unpacking,
             Computer = ThisComputer.Id,
             Owner = Assist.WorkLease.LeaseBody(withStart: true),
+            // The Undo step this restore is (#949 S4a, replaceContents: <computer id>-<seq>); null for a teacher's own.
+            JournalStep = journalStep,
         };
         if (archivedFirst is not null)
         {
@@ -536,6 +546,7 @@ public static class RestoreSwap
                 // A backup of a different course is refused before anything of the course moves (#912 n1aw).
                 CourseRestorer.RefuseADifferentCourse(payload, courseCode);
                 ReadTheSettings(payload);
+                hooks.CheckPayload?.Invoke(payload);
                 // A small backup's Media back into the unpacked copy, before anything of the course moves (the
                 // mac's RestoreSwap 1114 to 1115). A whole zip carries no marker: the store is never asked. None
                 // found: nothing is filled, the marker stays and the guard refuses with nothing moved. Some

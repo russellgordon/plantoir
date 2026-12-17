@@ -308,6 +308,8 @@ internal static class UndoCheck
                 if (found.Matches(op.ValueAfter)) return UndoOpState.After;
                 return UndoOpState.Neither;
             }
+            case UndoOp.ReplaceContents:
+                return UndoReplaceContents.StateOf(op, root);   // by the course's listing (#949 S4a)
             default:
                 return UndoOpState.Neither;
         }
@@ -480,6 +482,9 @@ internal static class UndoCheck
         {
             if (op.Kind == UndoOp.Recompute) continue;   // re-derived after, never checked
             if (op.Kind == UndoOp.StoreHeld) continue;   // the store's hold: never in the way, never changed (#899 W9b)
+            // A course's contents replaced in place are judged and moved by
+            // UndoReplaceContents alone, through a restore's one staged swap (#949 S4a).
+            if (op.Kind == UndoOp.ReplaceContents) continue;
             // Every place it names still inside the working folder, links
             // resolved: a folder on its path replaced by a junction to outside
             // since the step was made is a change since, judged before

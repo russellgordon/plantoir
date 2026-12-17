@@ -589,6 +589,10 @@ internal sealed partial class UndoDoor
         // listing checked; a zip gone, changed or holding another folder (in
         // either direction) is not available, nothing written, the list kept.
         // The unzip folders go when this Undo or Redo ends, whatever the outcome.
+        // 1c. A course's contents replaced in place (#949 S4a): judged by the
+        // course's listing and its zips' identity, never opened here; anything
+        // else greys the step, nothing written and the list kept.
+        if (!UndoReplaceContents.IsAvailable(record.Step, root, backward)) return new UndoOutcome(UndoOutcomeKind.NotAvailable);
         using UndoHeldByZip.Unpacked unpacked = UndoHeldByZip.Unpack(record.Step, backward, root, _process);
         if (unpacked.Answer != UndoHeldByAnswer.Available) return new UndoOutcome(UndoOutcomeKind.NotAvailable);
         if (Stops("afterTheUnzip"))
@@ -663,6 +667,48 @@ internal sealed partial class UndoDoor
         }
         if (Stops(backward ? "afterUndoing" : "afterRedoing")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
 
+        // 3b. A course's contents first (#949 S4a, the mac's u7-5a), each by
+        // the restore's one staged swap, its record naming this step, so a stop
+        // part way is settled by RestoreSettle before recovery judges the step.
+        // Anything else the restore throws leaves that course as it was; what
+        // moved before it is put back the other way and the attempt closes
+        // failed, greyed; anything not put back leaves the step in flight.
+        var contentsMoved = new List<UndoOp>();
+        string stepId = "";
+        if (UndoReplaceContents.HoldsOne(record.Step))
+        {
+            try { stepId = $"{_journal.ComputerId()}-{seq}"; }
+            catch (Exception)
+            {
+                Finish(seq, "failed", starting, "refused");
+                return new UndoOutcome(UndoOutcomeKind.NotAvailable);
+            }
+        }
+        foreach (UndoOp op in record.Step.Ops)
+        {
+            if (op.Kind != UndoOp.ReplaceContents) continue;
+            try
+            {
+                UndoReplaceContents.Perform(op, backward, root, stepId);
+                contentsMoved.Add(op);
+            }
+            catch (Plantoir.Core.Models.RestoreSwap.Failure.StoppedPartWay)
+            {
+                Abandon(seq, backward ? UndoStepState.Undoing : UndoStepState.Redoing);
+                return new UndoOutcome(UndoOutcomeKind.Refused, seq, new UndoRefusal(UndoRefusalKind.CannotTellNow, op.Path));
+            }
+            catch (Exception)
+            {
+                if (!UndoReplaceContents.PutBack(contentsMoved, backward, root, stepId))
+                {
+                    Abandon(seq, backward ? UndoStepState.Undoing : UndoStepState.Redoing);
+                    return new UndoOutcome(UndoOutcomeKind.Refused, seq, new UndoRefusal(UndoRefusalKind.CannotTellNow, op.Path));
+                }
+                Finish(seq, "failed", starting, "refused");
+                return new UndoOutcome(UndoOutcomeKind.NotAvailable);
+            }
+        }
+
         // 4. Swap.
         string label = $"{seq}-" + (backward ? "undo" : "redo");
         // Each place left apart, the plan's then the swap's (#899 Win-28).
@@ -679,7 +725,13 @@ internal sealed partial class UndoDoor
                 return new UndoOutcome(UndoOutcomeKind.Refused, seq, partWay.Refusal);
             case UndoSwapResult.Refused refused:
                 // Caught at the swap rather than the check: the same hand edit,
-                // so the same answer (rulings 13 and 20).
+                // so the same answer (rulings 13 and 20). A course's contents
+                // already moved are put back first; not put back: left in flight.
+                if (!UndoReplaceContents.PutBack(contentsMoved, backward, root, stepId))
+                {
+                    Abandon(seq, backward ? UndoStepState.Undoing : UndoStepState.Redoing);
+                    return new UndoOutcome(UndoOutcomeKind.Refused, seq, refused.Refusal);
+                }
                 Finish(seq, "failed", starting, "refused");
                 return new UndoOutcome(UndoOutcomeKind.Refused, seq, refused.Refusal, AnswerARefusal(refused.Refusal, seq, backward));
         }

@@ -121,7 +121,7 @@ internal static class UndoRestoreSetAside
     /// <param name="course">The course code the record names.</param>
     /// <param name="courses">The working folder's <c>courses</c> folder.</param>
     /// <returns>The numbers of the steps it set aside.</returns>
-    internal static IReadOnlyList<long> SetAsideAfterASettledRestore(string course, string courses, Func<UndoListForARestore> theList)
+    internal static IReadOnlyList<long> SetAsideAfterASettledRestore(string course, string courses, Func<UndoListForARestore> theList, long? exceptStep = null)
     {
         string root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(courses)))!;
         FolderIdentityFile.Answer identity =
@@ -135,7 +135,7 @@ internal static class UndoRestoreSetAside
             list = theList();
             list.Journal.WithLock(writer =>
             {
-                setAside = SetAsideSteps(["courses/" + course], workingFolder, writer, list.Trail);
+                setAside = SetAsideSteps(["courses/" + course], workingFolder, writer, list.Trail, exceptStep);
             }, wait: list.FinishWait);
         }
         catch (Exception)
@@ -144,6 +144,24 @@ internal static class UndoRestoreSetAside
                                                  UndoTrail.ListNotReachedByARestoreWords));
         }
         return setAside;
+    }
+
+    /// <summary>The same, inside a lock already held (<paramref name="writer"/>; #949 S4a, recovery's settle before it judges a replaceContents).</summary>
+    internal static IReadOnlyList<long> SetAsideAfterASettledRestore(string course, string courses, UndoJournalWriter writer, long? exceptStep)
+    {
+        string root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(courses)))!;
+        FolderIdentityFile.Answer identity =
+            new FolderIdentityFile(Path.Combine(root, "courses", ".internal", "folder-id"), TimeProvider.System).Read();
+        if (identity.Outcome != FolderIdentityFile.Outcome.Identifier || identity.Identifier is not { } id) return [];
+        return SetAsideSteps(["courses/" + course], new UndoWorkingFolder(id, root), writer, null, exceptStep);
+    }
+
+    /// <summary>The step number in a restore record's journalStep (<c>&lt;computer id&gt;-&lt;seq&gt;</c>), or null.</summary>
+    internal static long? SeqOfJournalStep(string? journalStep)
+    {
+        if (journalStep is null) return null;
+        int dash = journalStep.LastIndexOf('-');
+        return dash >= 0 && long.TryParse(journalStep[(dash + 1)..], out long seq) ? seq : null;
     }
 
     /// <summary>The reason word on the closing line and on the event (<c>undoJournal.eventKeys.reason</c>).</summary>
@@ -258,7 +276,7 @@ internal static class UndoRestoreSetAside
     /// <param name="workingFolder">This working folder: its identifier, and the path it is at now (where its staged files are tidied).</param>
     /// <param name="trail">Where "undo set aside a change a restore replaced" goes (and "undo found a folder set aside", from the tidy).</param>
     internal static IReadOnlyList<long> SetAsideSteps(IReadOnlyList<string> replacedPlaces, UndoWorkingFolder workingFolder,
-                                                      UndoJournalWriter writer, Action<UndoTrailLine>? trail = null)
+                                                      UndoJournalWriter writer, Action<UndoTrailLine>? trail = null, long? exceptStep = null)
     {
         var touched = new List<long>();
         UndoJournal journal = writer.Journal;
@@ -272,6 +290,7 @@ internal static class UndoRestoreSetAside
             // A step this version cannot read names files it cannot know: a
             // barrier on the list, never judged by recovery either.
             if (!record.Readable) continue;
+            if (record.Seq == exceptStep) continue;
             if (!IsMade(record.Step, workingFolder)) continue;
             UndoPhase phase = record.State switch
             {

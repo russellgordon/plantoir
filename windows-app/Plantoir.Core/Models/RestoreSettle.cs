@@ -247,6 +247,9 @@ public static class RestoreSettle
 
         /// <summary>Undo's seam for a settled <c>done</c> record's finish (<see cref="RestoreSwap.Hooks.KeepingWhatWasReplaced"/>): null in the app.</summary>
         public Action<string>? KeepingWhatWasReplaced { get; init; }
+
+        /// <summary>#949 S4a (the mac's <c>context.heldList</c>): the list's writer when the settle runs inside its lock (recovery before it judges a replaceContents).</summary>
+        public Plantoir.Core.Undo.UndoJournalWriter? HeldList { get; init; }
     }
 
     public static List<Settled> Settle(string courses) => Settle(courses, DateTime.UtcNow, new Seams());
@@ -823,8 +826,14 @@ public static class RestoreSettle
         // The restore died after its commit and before its set-aside: the steps in flight in the course are set
         // aside now, inside the list's lock, before the finish (873-8a, the mac's review 2, L2). Only here: a
         // put-back, a remove or a keep sets nothing aside.
-        Plantoir.Core.Undo.UndoRestoreSetAside.SetAsideAfterASettledRestore(record.Course, courses,
-            seams.TheList ?? Plantoir.Core.Undo.UndoListForARestore.OfThisProcess(courses));
+        // The restore's own step (its record's journalStep, #949 S4a) is never set aside here: it is the
+        // restore, closed by the list's recovery.
+        long? ownStep = Plantoir.Core.Undo.UndoRestoreSetAside.SeqOfJournalStep(record.JournalStep);
+        if (seams.HeldList is { } heldList)
+            Plantoir.Core.Undo.UndoRestoreSetAside.SetAsideAfterASettledRestore(record.Course, courses, heldList, ownStep);
+        else
+            Plantoir.Core.Undo.UndoRestoreSetAside.SetAsideAfterASettledRestore(record.Course, courses,
+                seams.TheList ?? Plantoir.Core.Undo.UndoListForARestore.OfThisProcess(courses), ownStep);
         var hooks = RestoreSwap.Hooks.Real with { KeepingWhatWasReplaced = seams.KeepingWhatWasReplaced };
         var finished = RestoreSwap.FinishAfterTheCommit(staging, record, courses, hooks);
         string? keptAt = finished.KeptWhatWasReplacedAt ?? finished.KeptWhatTheArchiveMayNotHoldAt;
