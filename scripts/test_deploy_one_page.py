@@ -82,6 +82,7 @@ class TheOnePage(ADeployThroughMain):
             mock.patch.object(deploy, "netlify_api", fake),
             mock.patch.object(deploy, "create_delta_deploy", fake_manifest),
             mock.patch.object(deploy, "_upload_required_files", fake_upload),
+            mock.patch.object(deploy, "wait_until_netlify_can_publish", lambda deploy_id, token: True),
         ]
 
     def test_netlify_uploads_the_page_as_a_draft_and_names_its_version(self):
@@ -97,6 +98,16 @@ class TheOnePage(ADeployThroughMain):
                                         ("upload", "deploy-page", self.page)])
         self.assertEqual(self.events, [], "the one page is never recorded as published")
         self.assertEqual(self.built.read_text(encoding="utf-8"), "<html>site</html>")
+
+    def test_netlify_names_no_version_until_it_will_publish_the_draft(self):
+        self.save_netlify_site()
+        fake = FakeNetlify(live={"id": "deploy-class", "created_at": "2026-12-13T09:00:00.000Z"})
+        never_ready = mock.patch.object(deploy, "wait_until_netlify_can_publish", lambda deploy_id, token: False)
+        output, status = self.run_main("netlify", self.netlify_page_patches(fake) + [never_ready]
+                                       + self.nothing_else_runs() + [self.one_page_argv("netlify")])
+        self.assertEqual(status, 1, output)
+        self.assertNotIn("PLANTOIR_DEPLOY_REPLACED", output)
+        self.assertIn("Netlify did not finish taking in the page", output)
 
     def test_netlify_with_no_website_record_uploads_nothing(self):
         fake = FakeNetlify(live=None)
@@ -193,6 +204,50 @@ class TheOnePage(ADeployThroughMain):
                                        + [self.one_page_argv("cloudflare")])
         self.assertEqual(status, 1, output)
         self.assertEqual(self.uploads, [])
+
+
+class NetlifyTakesTheDraftIn(unittest.TestCase):
+    """A draft is named only once Netlify will publish it (#1071 real-hosts
+    test, 2026-12-17: "processing" was refused with 422, "processed" taken)."""
+
+    def states(self, *answers):
+        replies = list(answers)
+        asked = []
+
+        def fake(method, path, token, payload=None, headers=None, data=None):
+            asked.append((method, path))
+            reply = replies.pop(0) if replies else replies_end
+            if isinstance(reply, Exception):
+                raise reply
+            return {"state": reply}
+        replies_end = answers[-1]
+        return fake, asked
+
+    def wait(self, fake, seconds=5.0):
+        with mock.patch.object(deploy, "netlify_api", fake), mock.patch.object(deploy.time, "sleep", lambda _: None):
+            return deploy.wait_until_netlify_can_publish("deploy-page", "secret", seconds=seconds)
+
+    def test_processing_is_waited_out_until_processed(self):
+        fake, asked = self.states("processing", "processing", "processed")
+        self.assertTrue(self.wait(fake))
+        self.assertEqual(asked, [("GET", "/deploys/deploy-page")] * 3)
+
+    def test_ready_is_taken_at_once(self):
+        fake, asked = self.states("ready")
+        self.assertTrue(self.wait(fake))
+        self.assertEqual(len(asked), 1)
+
+    def test_an_unanswered_reading_is_asked_again(self):
+        fake, _ = self.states(RuntimeError("Netlify API error 503"), "processed")
+        self.assertTrue(self.wait(fake))
+
+    def test_error_is_not_named(self):
+        fake, _ = self.states("processing", "error")
+        self.assertFalse(self.wait(fake))
+
+    def test_never_ready_gives_up_at_the_limit(self):
+        fake, _ = self.states("processing")
+        self.assertFalse(self.wait(fake, seconds=0.0))
 
 
 class TheLauncherPassesItThrough(unittest.TestCase):
