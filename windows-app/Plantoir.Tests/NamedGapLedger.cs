@@ -732,7 +732,6 @@ internal static class NamedGapLedger
         Owed(AssistWordingSaidDifferently, 899, V200, Reason899M6, "restoreSectionPutsItBack"),
         Owed(ActivityTrailEvents, 899, V200, Reason899M2, "undid or redid a change"),
         Owed(ActivityTrailEvents, 899, V200, Reason899U7_25, "undo or redo refused"),
-        Owed(ActivityTrailEvents, 1084, V200, Reason1084Mac, "app ended by itself"),
         Owed(ActivityTrailEvents, 1084, V200, Reason1084Mac, "report offered after it ended by itself"),
 
         // ---- #868's held-by-name piece (2026-11-13): what the mac's #835

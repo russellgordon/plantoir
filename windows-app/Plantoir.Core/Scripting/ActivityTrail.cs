@@ -17,6 +17,8 @@ public static class ActivityTrail
         /// that wrote that line (<see cref="NoteClosed"/>).
         /// </summary>
         AppClosed,
+        /// <summary>#1084: a run that opened and never closed, judged once at the next launch (<see cref="EndedByItself"/>).</summary>
+        AppEndedByItself,
         Machine,
         Helpers,
         WorkingFolderOpened,
@@ -1016,6 +1018,7 @@ public static class ActivityTrail
     {
         Event.AppOpened => "app opened",
         Event.AppClosed => "app closed",
+        Event.AppEndedByItself => "app ended by itself",
         Event.Machine => "machine described",
         Event.Helpers => "helpers described",
         Event.WorkingFolderOpened => "working folder opened",

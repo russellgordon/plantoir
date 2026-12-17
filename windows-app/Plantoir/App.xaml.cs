@@ -53,10 +53,12 @@ public partial class App : Application
         UnhandledException += (sender, e) =>
         {
             LogDiagnostic($"App.UnhandledException: {e.Message}\n{e.Exception}");
+            Plantoir.Core.Scripting.EndedByItself.WriteCrashRecord(e.Exception);
         };
         AppDomain.CurrentDomain.UnhandledException += (sender, e) =>
         {
             LogDiagnostic($"AppDomain.UnhandledException: {e.ExceptionObject}");
+            Plantoir.Core.Scripting.EndedByItself.WriteCrashRecord(e.ExceptionObject as Exception);
         };
     }
 
@@ -109,6 +111,8 @@ public partial class App : Application
         if (Plantoir.Core.Scripting.StdioState.Describe(Plantoir.Core.Scripting.StdioState.FileTypeOf) is { } redirected)
             LogDiagnostic(redirected);
 
+        // #1084: judged before this run's own opened line; never under a test's --state-dir.
+        if (string.IsNullOrEmpty(stateDir)) Plantoir.Core.Scripting.EndedByItself.JudgeAtLaunch();
         Plantoir.Core.Scripting.ActivityTrail.NoteLaunch();
 
         // The tools copy's start and finish (#473), for whoever measures the
