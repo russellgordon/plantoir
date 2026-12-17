@@ -97,7 +97,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         // The teacher is told nothing; the trail says it was already gone (#1083, backups deleted.carries).
         Assert.True(BackupDeleter.WritesATrailLine(alone));
         Assert.StartsWith("1 backup of ", BackupDeleter.TrailLine(alone));
-        Assert.Contains(" was already gone: " + Path.GetFileName(gone.FilePath), BackupDeleter.TrailLine(alone));
+        Assert.Contains(" was already gone: " + Path.GetFileName(third.FilePath), BackupDeleter.TrailLine(alone));
         Assert.True(BackupDeleter.ReloadsTheWindow(alone), "the row of a backup already gone stays");
     }
 
