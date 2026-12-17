@@ -3603,6 +3603,24 @@ public sealed partial class SectionDetailView : UserControl
         return true;
     }
 
+    /// <summary>
+    /// Whether a section's Deploy would be greyed now, read without its page
+    /// (#949 E6, the mac's <c>sectionDeployIsGreyed</c>): withheld for a
+    /// course kept for reference, else the button's own inputs and rule
+    /// (<see cref="SectionButtons.Deploy"/>) as <c>RefreshChrome</c> reads them.
+    /// </summary>
+    internal static bool DeployIsGreyedFor(string folder, Course course, int section)
+    {
+        if (ReferenceCourse.IsKeptForReference(course)) return true;
+        bool underWay = SectionDeployRun.UnderWay(SectionRuns.Deploy(folder, course.Code, section), folder, course.Code, section);
+        bool building = CourseActivity.IsBuildingElsewhere(folder, course.Code);
+        string? notReady = ToolchainReadiness.Refusal(folder);
+        string? held = CourseActivity.LongChangeMenuReason(folder, course.Code);
+        bool copying = SidebarPane.IsZipping(folder, course.Code);
+        bool undoing = CourseActivity.SectionIsBeingUndone(folder, course.Code, section);
+        return !SectionButtons.Deploy(underWay, building, notReady, held is not null, copying || undoing, course.Code, held).Enabled;
+    }
+
     /// <summary>Section > Deploy…: the toolbar button's own handler, on its own predicate, asked again now.</summary>
     internal void PressDeploy()
     {

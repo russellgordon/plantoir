@@ -212,7 +212,7 @@ internal static class UndoObsidianHold
         NewestStep(journal, direction) is { } step && step.Seq == namedSeq;
 
     /// <summary>The step Undo (or Redo) would take next, or null; the list read without its lock.</summary>
-    private static UndoStep? NewestStep(UndoJournal journal, Direction direction)
+    internal static UndoStep? NewestStep(UndoJournal journal, Direction direction)
     {
         try
         {

@@ -12,6 +12,12 @@ internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved
 
     /// <summary>What the window says because nothing moved: the ruled title and message (#949 E3); null says nothing.</summary>
     internal EditUndoSaid? Said { get; init; }
+
+    /// <summary>#949 E6: the step and its pages as read just before the move (null when nothing moved or nothing was read).</summary>
+    internal UndoDeployOffer.Before? ReadBeforeTheMove { get; init; }
+
+    /// <summary>#949 E6: the sections the move left out of step with their websites, for the offer to deploy.</summary>
+    internal UndoDeployDecision? DeployOffer { get; init; }
 }
 
 /// <summary>
@@ -66,6 +72,9 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     /// <summary>The answers the items were last drawn from: an overtaken choice's trail line names the step's course, section and bare title from it.</summary>
     private UndoMenuJudgedAnswers _drawn = UndoMenuJudgedAnswers.BothGreyed;
+
+    /// <summary>#949 E6: what the last move read just before it moved.</summary>
+    private UndoDeployOffer.Before? _readBefore;
 
     // ---- Computed properties ---------------------------------------------------------
 
@@ -264,8 +273,11 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         if (moved)
         {
             trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndidOrRedidAChange, judged.Course, judged.Section, shown.Title));
+            UndoDeployOffer.Before? before;
+            lock (_guard) before = _readBefore;
+            UndoDeployDecision? offer = before is null ? null : await DecideTheOffer(before, outcome.Kind == UndoOutcomeKind.Undone);
             await Refresh();
-            return new EditUndoChoice(outcome, judged, folder);
+            return new EditUndoChoice(outcome, judged, folder) { ReadBeforeTheMove = before, DeployOffer = offer };
         }
         // Nothing moved (#949 E3): one trail line for every reason but not
         // available and nothing to undo, and the ruled words where a reason
@@ -285,10 +297,16 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     {
         try
         {
+            lock (_guard) _readBefore = null;
             return await Task.Run(() =>
             {
+                UndoForThisProcess list = listFor(folder);
+                // #949 E6 (the mac's readBefore): the step's pages just before
+                // it moves, on every path here, inside Obsidian's close too.
+                UndoDeployOffer.Before? before = ReadBefore(list, folder, seq, backward);
+                lock (_guard) _readBefore = before;
                 // The step's lease held while it moves, and let go however it ends (#949 E2).
-                return UndoLeaseTaking.Move(listFor(folder), backward, seq);
+                return UndoLeaseTaking.Move(list, backward, seq);
             });
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
@@ -298,6 +316,30 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     }
 
     /// <summary>The Obsidian answer for the named step, off the UI thread; a list that cannot be read asks nothing (the move refuses on its own).</summary>
+    private static UndoDeployOffer.Before? ReadBefore(UndoForThisProcess list, string? folder, long seq, bool backward)
+    {
+        try
+        {
+            return UndoDeployOffer.ReadBefore(list, folder, seq, backward);
+        }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static async Task<UndoDeployDecision?> DecideTheOffer(UndoDeployOffer.Before before, bool backward)
+    {
+        try
+        {
+            return await Task.Run(() => UndoDeployOffer.AfterTheMove(before, backward));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private async Task<UndoObsidianHold.Request?> CheckObsidian(string? folder, long seq, UndoObsidianHold.Direction direction)
     {
         try

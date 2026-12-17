@@ -343,6 +343,7 @@ internal static class UndoTrail
             ActivityTrail.Event.UndoRefusedForAChangeLeftPartWay => ActivityTrail.Event.UndoRefusedForAChangeLeftPartWay,
             ActivityTrail.Event.UndidOrRedidAChange => ActivityTrail.Event.UndidOrRedidAChange,
             ActivityTrail.Event.UndoOrRedoRefused => ActivityTrail.Event.UndoOrRedoRefused,
+            ActivityTrail.Event.UndoOfferedToDeploy => ActivityTrail.Event.UndoOfferedToDeploy,
             ActivityTrail.Event.UndoSetAsideByARestore => ActivityTrail.Event.UndoSetAsideByARestore,
             ActivityTrail.Event.ActionMetAnError => ActivityTrail.Event.ActionMetAnError,
             ActivityTrail.Event.UndoMovedChangesMadeWithNoFolderOpen => ActivityTrail.Event.UndoMovedChangesMadeWithNoFolderOpen,

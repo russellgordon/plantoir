@@ -24,6 +24,9 @@ public sealed class EditMenuItemShown
 /// <summary>What a choice of Edit ▸ Undo or Redo did, for the window: whether the step moved, and its folder, course and section.</summary>
 public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, string? WorkingFolder, string? Course, long? Section)
 {
+    /// <summary>#949 E6: the sections the move left out of step with their websites, for the offer to deploy (null: none asked).</summary>
+    public UndoDeployDecision? DeployOffer { get; init; }
+
     /// <summary>
     /// Nothing moved and the reason has ruled words (#949 E3: a change since,
     /// still working, the list unreadable; Round 28 number 4, Obsidian did not
@@ -114,6 +117,7 @@ public sealed class EditMenuUndo
         return new EditMenuChoice(choice.MovedTheStep, choice.ActedOnTheTextBox, choice.WorkingFolder, moved?.Course, moved?.Section)
         {
             Said = choice.Said,
+            DeployOffer = choice.DeployOffer,
         };
     }
 

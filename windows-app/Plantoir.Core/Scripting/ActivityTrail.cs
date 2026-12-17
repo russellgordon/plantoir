@@ -370,6 +370,13 @@ public static class ActivityTrail
         /// </summary>
         UndoOrRedoRefused,
         /// <summary>
+        /// After Edit ▸ Undo or Redo moved a step, a section's website no
+        /// longer matches (#949 E6, the mac's U6a): which section, whether the
+        /// offer was shown and what the teacher chose, or why nothing was
+        /// offered. Never page text.
+        /// </summary>
+        UndoOfferedToDeploy,
+        /// <summary>
         /// An error caught on the Undo, Redo or launch recovery paths that
         /// used to be dropped (#1083, Round 30): the action, the step's fixed
         /// words, the action's key, the kind of error by type and HResult, and
@@ -1103,6 +1110,7 @@ public static class ActivityTrail
         Event.UndoRefusedForAChangeLeftPartWay => "undo refused for a change left part way",
         Event.UndidOrRedidAChange => "undid or redid a change",
         Event.UndoOrRedoRefused => "undo or redo refused",
+        Event.UndoOfferedToDeploy => "undo offered to deploy",
         Event.ActionMetAnError => "action met an error",
         Event.UndoCouldNotRecordAStep => "undo could not record a step",
         Event.UndoMovedChangesMadeWithNoFolderOpen => "undo moved changes made with no folder open",

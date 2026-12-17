@@ -310,6 +310,67 @@ public sealed partial class MainWindow
         {
             await SayWhyNothingMoved(said);
         }
+        // #949 E6 (the mac's u7-15): after the result is shown, the offer to
+        // deploy, in this window only, while it still shows the step's folder.
+        if (choice.MovedTheStep && choice.DeployOffer is { } offer)
+        {
+            await UndoDeployOffer.OfferInTheChosenWindow(offer, choice.WorkingFolder, new OfferToDeployHere(this));
+        }
+    }
+
+    /// <summary>
+    /// This window as the offer to deploy sees it (#949 E6): its folder, the
+    /// section's Deploy greyed or not by the button's own rule, the one
+    /// ContentDialog (Deploy the default, Cancel on Esc), and Deploy as a
+    /// click on the section's row then its own Deploy button.
+    /// </summary>
+    private sealed class OfferToDeployHere(MainWindow window) : IWindowOfferingToDeploy
+    {
+        public string? Folder => window.IsClosed ? null : window.TheWindowsOwnFolder();
+
+        public bool DeployIsGreyed(string courseCode, int section)
+        {
+            if (Folder is not { } folder) return true;
+            Course? course = window.Workspace.Courses.FirstOrDefault(
+                candidate => string.Equals(candidate.Code, courseCode, StringComparison.OrdinalIgnoreCase));
+            if (course is null || !course.SectionNumbers.Contains(section)) return true;
+            return SectionDetailView.DeployIsGreyedFor(folder, course, section);
+        }
+
+        public async Task<bool> AskToDeploy(string title, string message, string deployButton, string cancelButton)
+        {
+            if (window.IsClosed || window.Content?.XamlRoot is not { } root) return false;
+            var dialog = new ContentDialog
+            {
+                Title = title,
+                Content = FormBuilders.DialogExplanation(message),
+                PrimaryButtonText = deployButton,
+                CloseButtonText = cancelButton,
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = root,
+            };
+            AutomationProperties.SetAutomationId(dialog, "undoDeployOffer");
+            try
+            {
+                return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            }
+            catch (Exception ex)
+            {
+                App.LogDiagnostic($"The offer to deploy after an Undo could not be shown: {ex.Message}");
+                return false;
+            }
+        }
+
+        public void SelectAndPressDeploy(string courseCode, int section)
+        {
+            if (window.IsClosed) return;
+            if (window.SelectedSectionDetail() is not { } shown
+                || !string.Equals(shown.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) || shown.SectionNumber != section)
+            {
+                window.Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
+            }
+            if (window.SelectedSectionDetail() is { } detail) detail.PressDeploy();
+        }
     }
 
     /// <summary>
