@@ -19,6 +19,7 @@ Parked (for Russell):
 Set aside: none.
 
 Riders done: e1d2 review LOW 5 (must-fail row 8: E1d's put-back shape, all three guards), LOW 6 (a refused choice waits for every change in hand, on WhenTheChangesInHandEnd, then puts back; test ARefusedChoicePutsItsBoxBackAfterAnotherControlsChange, row 9), LOW 7 (the Assistant switch's line names the choice read before the await); e2a review LOW 2 (after the Obsidian yes the step's holds are looked at before Obsidian is quit; a hold begun says editUndoStillWorking; test in EditUndoSaysWhyTests, row 10).
-Not done: 1084 L4 (needs a look), e2a LOW 1, E2b's leftovers (sidebar row menu greyed while undone, assistant's write tools refused while its section is undone); the look at one refusal dialog in the VM.
+E2b's leftover: the sidebar course row's own Rename, Add Section, Back Up Now and Keep a Copy greyed while an Undo of this copy moves any part of the course, read again on UndoHoldsChanged (UndoNothingStartsWhileUndoingTests.TheCourseRowsOwnMenuGreysWhileTheCourseIsUndone, row 11).
+Not done: 1084 L4 (needs a look), e2a LOW 1 (a watcher on the activity folder), the assistant's write tools refused while its section is undone (its words are parked in E2b's notes: no ruled sentence); the look at one refusal dialog in the VM.
 
 Tests first: b786ffb79 (the new class only; RED by build, the API not there). Classes: `vm-tools/guest/949-e3-classes.ps1`.
