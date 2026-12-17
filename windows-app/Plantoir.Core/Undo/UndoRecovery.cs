@@ -342,6 +342,7 @@ internal static class UndoTrail
             ActivityTrail.Event.UndoKeptWhatItReplaced => ActivityTrail.Event.UndoKeptWhatItReplaced,
             ActivityTrail.Event.UndoRefusedForAChangeLeftPartWay => ActivityTrail.Event.UndoRefusedForAChangeLeftPartWay,
             ActivityTrail.Event.UndoSetAsideByARestore => ActivityTrail.Event.UndoSetAsideByARestore,
+            ActivityTrail.Event.ActionMetAnError => ActivityTrail.Event.ActionMetAnError,
             _ => throw new ArgumentException("An event Undo does not write: " + line.Event, nameof(line)),
         };
         if (string.IsNullOrEmpty(line.Course)) ActivityTrail.Note(written, line.Words);
@@ -407,8 +408,18 @@ internal static class UndoRecovery
         foreach (UndoFoldedStep record in inFlight)
         {
             if (!MaySettle(record, journal)) continue;
-            if (!record.Readable) continue;
-            if (RootOf(record.Step, journal) is not { } root) continue;
+            if (!record.Readable)
+            {
+                SayAnError(trail, journal.Memory, KeyOf(record, journal) + "#" + ReadingAChangeThatStopped, null, null,
+                           ReadingAChangeThatStopped, null, null, ChangeLeftAsItWas);
+                continue;
+            }
+            if (RootOf(record.Step, journal) is not { } root)
+            {
+                SayAnError(trail, journal.Memory, KeyOf(record, journal) + "#" + FindingTheWorkingFolder, record.Step.Course, record.Step.Section,
+                           FindingTheWorkingFolder, record.Step.ActionKey, null, ChangeLeftAsItWas);
+                continue;
+            }
             bool keepsAFileTrue = KeepsAFileTrue(record.Step);
             // Never settled with its re-derivation skipped (the hard review of U2b, MEDIUM 5).
             if (keepsAFileTrue && !CanRederive(record.Step, maintainers)) continue;
@@ -1337,7 +1348,11 @@ internal static class UndoRecovery
                         events.Add(Interrupted(step.Seq, phaseWord, "couldNotPutBack", PathsOnly(leftPartWay)));
                         events.Add(new JsonObject { ["event"] = "cleared", ["reason"] = "interrupted" });
                         if (seams?.Stops("recoveryBeforeWriting") == true) return SettleAnswer.Halted;
-                        if (!Write(events, step, writer)) return SettleAnswer.Nothing;
+                        if (!Write(events, step, writer, out UndoJournalException? notWritten))
+                        {
+                            SayTheSettleFailed(record, journal, trail, notWritten);
+                            return SettleAnswer.Nothing;
+                        }
                         // Nothing that is an only copy is deleted: a kept original
                         // that differs from its page stays under its hidden name.
                         // Said after the tidy, so it names what is on the disk.
@@ -1377,9 +1392,17 @@ internal static class UndoRecovery
         if (outcome == UndoRecoveryOutcome.Completed && phase == UndoPhase.Begin && setAside.Count == 0)
         {
             try { writer.DropTheRedoBranch(below: step.Seq); }
-            catch (UndoJournalException) { return SettleAnswer.Nothing; }
+            catch (UndoJournalException error)
+            {
+                SayTheSettleFailed(record, journal, trail, error);
+                return SettleAnswer.Nothing;
+            }
         }
-        if (!Write(events, step, writer)) return SettleAnswer.Nothing;
+        if (!Write(events, step, writer, out UndoJournalException? failure))
+        {
+            SayTheSettleFailed(record, journal, trail, failure);
+            return SettleAnswer.Nothing;
+        }
         if (line is not null) trail?.Invoke(line);
         if (outcome is UndoRecoveryOutcome.Completed or UndoRecoveryOutcome.NothingTookEffect or UndoRecoveryOutcome.RolledBack)
         {
@@ -1437,9 +1460,19 @@ internal static class UndoRecovery
         return new JsonObject { ["seq"] = seq, ["event"] = "interrupted", ["phase"] = phase, ["reason"] = reason, ["paths"] = named };
     }
 
+    /// <summary>A settle the list would not take: said once per step per launch (#1083); the step stays in flight and is tried again.</summary>
+    private static void SayTheSettleFailed(UndoFoldedStep record, UndoJournal journal, Action<UndoTrailLine>? trail, Exception? error) =>
+        SayAnError(trail, journal.Memory, KeyOf(record, journal) + "#" + SettlingAChangeThatStopped, record.Step.Course, record.Step.Section,
+                   SettlingAChangeThatStopped, record.Step.ActionKey, error, TriesAgain);
+
     /// <summary>Appends recovery's lines (a clearing's seq the highest in the journal as it is written) and makes them durable.</summary>
-    internal static bool Write(IEnumerable<JsonObject> events, UndoStep step, UndoJournalWriter writer)
+    internal static bool Write(IEnumerable<JsonObject> events, UndoStep step, UndoJournalWriter writer) =>
+        Write(events, step, writer, out _);
+
+    /// <summary><see cref="Write(IEnumerable{JsonObject}, UndoStep, UndoJournalWriter)"/>, handing back the list's error when it would not take them.</summary>
+    internal static bool Write(IEnumerable<JsonObject> events, UndoStep step, UndoJournalWriter writer, out UndoJournalException? failure)
     {
+        failure = null;
         try
         {
             foreach (JsonObject line in events)
@@ -1450,8 +1483,9 @@ internal static class UndoRecovery
             writer.Sync();
             return true;
         }
-        catch (UndoJournalException)
+        catch (UndoJournalException error)
         {
+            failure = error;
             return false;
         }
     }

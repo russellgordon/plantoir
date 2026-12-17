@@ -761,7 +761,10 @@ internal sealed partial class UndoDoor
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {
             // Never fails the caller, and says why it did not run, so the
-            // window's startup log can (W4's review, LOW 2).
+            // window's startup log can (W4's review, LOW 2); and the trail,
+            // once a launch, which the problem report carries (#1083).
+            UndoRecovery.SayAnError(_trail, _journal.Memory, UndoProcessMemory.KeyOf(_journal.Folder) + "#" + UndoRecovery.LockingTheUndoList,
+                                    null, null, UndoRecovery.LockingTheUndoList, null, error, UndoRecovery.TriesAgain);
             return new UndoRecoveryRun([], StoppedByATest: false, NotRun: $"{error.GetType().Name}: {error.Message}");
         }
         if (!run.StoppedByATest) RederiveWhatRecoverySettled(run);

@@ -174,6 +174,8 @@ internal sealed class UndoLists
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or UndoJournalException or UndoListUnreadableException)
         {
+            UndoRecovery.SayAnError(list.Trail, list.Memory, UndoProcessMemory.KeyOf(list.Folder) + "#" + UndoRecovery.RemovingAnUnusedList,
+                                    null, null, UndoRecovery.RemovingAnUnusedList, null, error, UndoRecovery.ListLeftAsItWas);
             return false;
         }
     }

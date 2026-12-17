@@ -33,6 +33,7 @@ namespace Plantoir.Core.Models;
 /// </summary>
 public static class BackupDeleter
 {
+    /// <param name="Kind">The kind of error it met, its type and HResult (<c>IOException 0x80070020</c>), for the trail (#1083); never the system's sentence.</param>
     public sealed record Failure(BackupItem Item, string Problem, string? Kind = null);
 
     public sealed record Outcome(
@@ -290,7 +291,7 @@ public static class BackupDeleter
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                failed.Add(new Failure(item, error.Message));
+                failed.Add(new Failure(item, error.Message, Plantoir.Core.Scripting.ActivityTrail.ErrorKind(error)));
             }
         }
         // ONE sweep for the whole delete, after every zip is gone (#912 W14):
@@ -322,7 +323,7 @@ public static class BackupDeleter
         }
         catch (Exception error)
         {
-            failed.Add(new Failure(item, error.Message));
+            failed.Add(new Failure(item, error.Message, Plantoir.Core.Scripting.ActivityTrail.ErrorKind(error)));
         }
         if (deleted.Count > 0 && coursesDirectory is not null) SharedMediaSweeping.Start(coursesDirectory);
         return new Outcome(deleted, Array.Empty<BackupItem>(), failed) { DeletedForGood = true };
@@ -352,7 +353,8 @@ public static class BackupDeleter
     /// the delete-several both ask this, so a hold that appears between the
     /// click and the delete for every chosen backup writes nothing.
     /// </summary>
-    public static bool WritesATrailLine(Outcome outcome) => outcome.Deleted.Count > 0;
+    public static bool WritesATrailLine(Outcome outcome) =>
+        outcome.Deleted.Count > 0 || outcome.Failed.Count > 0 || outcome.AlreadyGone.Count > 0;
 
     /// <summary>
     /// Whether the window re-reads its Backups after a delete: when a backup
@@ -375,6 +377,41 @@ public static class BackupDeleter
     /// <see cref="HeldBackups.ByOtherSessions"/>.
     /// </summary>
     public static string TrailLine(Outcome outcome, IReadOnlySet<string>? madeByOtherSessions = null)
+    {
+        // A delete that deleted nothing (#1083): what could not go, each with
+        // the kind of error it met; and what was already gone, said apart.
+        if (outcome.Deleted.Count == 0)
+        {
+            var clauses = new List<string>();
+            if (outcome.Failed.Count > 0) clauses.Add(NotDeletedClause(outcome));
+            if (outcome.AlreadyGone.Count > 0) clauses.Add(AlreadyGoneClause(outcome.AlreadyGone));
+            return string.Join("; ", clauses);
+        }
+        return DeletedLine(outcome, madeByOtherSessions)
+               + (outcome.AlreadyGone.Count > 0 ? "; " + AlreadyGoneClause(outcome.AlreadyGone) : "");
+    }
+
+    private static string CodesOf(IEnumerable<BackupItem> items) =>
+        string.Join(", ", items.Select(b => b.CourseCode).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.Ordinal));
+
+    /// <summary><c>could not move 1 backup of ICS3U to the Recycle Bin: {name}: IOException 0x80070020</c> (or <c>could not delete …</c> with no Recycle Bin).</summary>
+    private static string NotDeletedClause(Outcome outcome)
+    {
+        int count = outcome.Failed.Count;
+        string what = $"{count} backup{(count == 1 ? "" : "s")} of {CodesOf(outcome.Failed.Select(f => f.Item))}";
+        string opening = outcome.DeletedForGood
+            ? "could not delete " + what
+            : "could not move " + what + " " + BackupDeleteWording.ForWindows("to the Trash");
+        return opening + ": " + string.Join(", ", outcome.Failed.Select(f =>
+            Path.GetFileName(f.Item.FilePath) + (string.IsNullOrEmpty(f.Kind) ? "" : ": " + f.Kind)));
+    }
+
+    /// <summary><c>1 backup of ICS3U was already gone: {name}</c>.</summary>
+    private static string AlreadyGoneClause(IReadOnlyList<BackupItem> gone) =>
+        $"{gone.Count} backup{(gone.Count == 1 ? "" : "s")} of {CodesOf(gone)} {(gone.Count == 1 ? "was" : "were")} already gone: "
+        + string.Join(", ", gone.Select(b => Path.GetFileName(b.FilePath)));
+
+    private static string DeletedLine(Outcome outcome, IReadOnlySet<string>? madeByOtherSessions)
     {
         var codes = outcome.Deleted.Concat(outcome.Kept).Concat(outcome.Failed.Select(f => f.Item))
             .Select(b => b.CourseCode).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.Ordinal);
