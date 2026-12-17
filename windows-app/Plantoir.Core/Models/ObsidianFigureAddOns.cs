@@ -515,6 +515,76 @@ public static class ObsidianFigureAddOns
         return tree;
     }
 
+    /// <summary>
+    /// Where the app's carried copy of the add-ons is: beside the program
+    /// (<see cref="CarriedFolderName"/>). A test names its own; nothing in the
+    /// product sets <see cref="CarriedPathForTesting"/>.
+    /// </summary>
+    internal static string CarriedPath => CarriedPathForTesting.Value ?? Path.Combine(AppContext.BaseDirectory, CarriedFolderName);
+
+    internal static readonly AsyncLocal<string?> CarriedPathForTesting = new();
+
+    private static ObsidianFigureAddOn? PinnedWithId(string id)
+    {
+        foreach (ObsidianFigureAddOn addOn in Pinned)
+        {
+            if (addOn.Id == id) return addOn;
+        }
+        return null;
+    }
+
+    /// <summary>The folder a pass makes for this pinned add-on from the carried copy; null when it is not pinned or not carried.</summary>
+    private static PlannedFolder? AsAPassMakesIt(string id, string carriedPath)
+    {
+        if (PinnedWithId(id) is not { } addOn) return null;
+        if (ReadCarriedCopy([addOn], carriedPath) is not { } carried) return null;
+        var made = new PlannedFolder(new List<string>(), new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase));
+        AddAddOn(made, "", addOn, carried[id]);
+        return made;
+    }
+
+    /// <summary>
+    /// Whether the add-on folder at <paramref name="folder"/> is exactly what a
+    /// pass makes from the carried copy: a pinned id, the same files byte for
+    /// byte, the marker, nothing else (#949 S2; the mac's
+    /// <c>isExactlyAsCarried</c>, <c>heldBy.addOns</c>).
+    /// </summary>
+    internal static bool IsExactlyAsCarried(string id, string folder, string carriedPath)
+    {
+        PlannedFolder? made = AsAPassMakesIt(id, carriedPath);
+        PlannedFolder? found = ReadFolder(folder);
+        if (made is null || found is null || found.Folders.Count > 0 || found.Files.Count != made.Files.Count) return false;
+        foreach (var (name, bytes) in made.Files)
+        {
+            if (!found.Files.TryGetValue(name, out byte[]? there) || !there.AsSpan().SequenceEqual(bytes)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Makes each add-on at <c>.obsidian\plugins\&lt;id&gt;</c> inside
+    /// <paramref name="courseFolder"/> as a pass makes it (the mac's
+    /// <c>putBackAddOns</c>). False when one is not carried or cannot be written.
+    /// </summary>
+    internal static bool PutBack(IReadOnlyList<string> ids, string courseFolder, string carriedPath)
+    {
+        foreach (string id in ids)
+        {
+            if (AsAPassMakesIt(id, carriedPath) is not { } made) return false;
+            string addOnFolder = Path.Combine(courseFolder, ObsidianAddOns.SettingsFolderName, "plugins", id);
+            try
+            {
+                Directory.CreateDirectory(addOnFolder);
+                foreach (var (name, bytes) in made.Files) File.WriteAllBytes(Path.Combine(addOnFolder, name), bytes);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /// <summary>Whether every file of these add-ons is carried, the size and SHA-256 its pin says.</summary>
     public static bool CarriedCopyMatches(IReadOnlyList<ObsidianFigureAddOn> addOns, string carriedPath)
     {

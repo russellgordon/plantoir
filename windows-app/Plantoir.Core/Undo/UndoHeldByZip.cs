@@ -182,11 +182,6 @@ internal static class UndoHeldByZip
         staged = null;
         UndoHeldByAnswer identityNow = AnswerFor(op, root);
         if (identityNow != UndoHeldByAnswer.Available) return identityNow;
-        // Plantoir's own add-ons put back from the app's carried copy, and a
-        // small zip's pictures from the shared store: no Windows step carries
-        // either before S2 and S4b make them (S1's review, L2: not a teacher's
-        // case; S2 replaces this line).
-        if (heldBy.AddOns is { Count: > 0 }) return UndoHeldByAnswer.CannotTellNow;
         string unzipFolder = UnzipFolder(op, seq, root);
         string ownerFile = UnzipOwnerFile(op, seq, root);
         try
@@ -200,7 +195,13 @@ internal static class UndoHeldByZip
         {
             return UndoHeldByAnswer.CannotTellNow;
         }
-        staged = heldBy.InZip.Length == 0 ? unzipFolder : UndoTreeReading.Under(unzipFolder, heldBy.InZip);
+        string made = heldBy.InZip.Length == 0 ? unzipFolder : UndoTreeReading.Under(unzipFolder, heldBy.InZip);
+        // Plantoir's own add-ons, never held, made again from the app's
+        // carried copy before the listing is checked (#949 S2, Round 14).
+        if (heldBy.AddOns is { Count: > 0 } addOns
+            && !Plantoir.Core.Models.ObsidianFigureAddOns.PutBack(addOns, made, Plantoir.Core.Models.ObsidianFigureAddOns.CarriedPath))
+            return UndoHeldByAnswer.CannotTellNow;
+        staged = made;
         return UndoHeldByAnswer.Available;
     }
 

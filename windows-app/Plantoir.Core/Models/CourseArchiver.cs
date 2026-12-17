@@ -331,9 +331,8 @@ public static class CourseArchiver
     }
 
     /// <summary>
-    /// Archive a whole course, then remove its folder — with the delete that
-    /// survives readonly files and links (<see cref="CourseRestorer.DeleteTree"/>),
-    /// because a build leaves both inside .merged_output.
+    /// Archive a whole course, then take its folder out as one step on the
+    /// shared Undo list (#949 S2; the step's door does the delete).
     /// </summary>
     public static string ArchiveAndRemoveCourse(Course course, string coursesDirectory) =>
         ArchiveAndRemoveCourse(course, coursesDirectory, undo: null);
@@ -349,15 +348,38 @@ public static class CourseArchiver
     /// and the archive stays. A reference course's locks are lifted by the
     /// door's take-out once the folder is out (U4c-4), never before.
     /// </summary>
-    internal static string ArchiveAndRemoveCourse(Course course, string coursesDirectory, UndoForThisProcess? undo)
+    internal static string ArchiveAndRemoveCourse(Course course, string coursesDirectory, UndoForThisProcess? undo, UndoDoor? door = null)
     {
         string workingFolder = WorkingFolderOf(coursesDirectory);
+        var deploys = DeploysReadFirst(workingFolder, course.Code, section: null);
+        string archivePath;
+        HeldBeside held;
+        using (CourseActivity.BeginCopy(workingFolder, course.Code))
+        {
+            archivePath = ArchiveCourseWithoutRemoving(course, coursesDirectory);
+            held = HoldWhatTheArchiveLeavesOut(course.DirectoryPath, archivePath, workingFolder);
+        }
+        var step = new UndoActionStep(new UndoStepMaker("menu", "removeCourse"), workingFolder, course.Code, null, holds: "course", undo, door);
+        MakeTheRemoval(step, course.Code, course.DirectoryPath, workingFolder, archivePath, held, deploys);
+        NoteTheDeploysTurnedOff(deploys, course.Code, "turned off: the course was removed");
+        DiscardBuilds(coursesDirectory, course.Code);
+        return archivePath;
+    }
+
+    /// <summary>
+    /// Each deploy set for later for the course (one section, or all), read
+    /// BEFORE the zip (<c>scheduledDeployCancellation.order</c>): one that
+    /// cannot be read refuses with <c>couldNotTurnItOff…</c>, nothing zipped.
+    /// </summary>
+    private static List<(string Target, UndoJson Value, int Section)> DeploysReadFirst(string workingFolder, string courseCode, int? section)
+    {
         var places = new UndoScheduledDeployPlaces();
         var deploys = new List<(string Target, UndoJson Value, int Section)>();
         var unreadable = new List<int>();
         foreach (var task in Plantoir.Core.Assist.TaskScheduling.InFolder(workingFolder))
         {
-            if (!Plantoir.Core.Assist.TaskScheduling.SameCode(task.CourseCode, course.Code)) continue;
+            if (!Plantoir.Core.Assist.TaskScheduling.SameCode(task.CourseCode, courseCode)) continue;
+            if (section is int only && task.Section != only) continue;
             string target = UndoScheduledDeployPlaces.Family + task.Name;
             UndoExternalReading reading = places.Read(target);
             if (reading.NotSet) continue;
@@ -372,21 +394,26 @@ public static class CourseArchiver
         {
             unreadable.Sort();
             throw new Plantoir.Core.Assist.ScheduledDeployRemoval.StillScheduledException(
-                Plantoir.Core.Assist.ScheduledDeployRemoval.CouldNotTurnItOff(course.Code, unreadable));
+                Plantoir.Core.Assist.ScheduledDeployRemoval.CouldNotTurnItOff(courseCode, unreadable));
         }
+        return deploys;
+    }
 
-        string archivePath;
-        string? leftOutZip;
-        using (CourseActivity.BeginCopy(workingFolder, course.Code))
-        {
-            archivePath = ArchiveCourseWithoutRemoving(course, coursesDirectory);
-            leftOutZip = HoldWhatTheArchiveLeavesOut(course.DirectoryPath, archivePath, workingFolder);
-        }
+    /// <summary>
+    /// The one step (#949 S2): the folder taken out held by the archive, the
+    /// left-out zip and the add-ons named, each deploy turned off; whatever
+    /// else the caller planned into <paramref name="step"/> first goes with
+    /// it. A deploy the scheduler will not let go refuses the whole step with
+    /// the same sentence; a step refused or not made deletes the held zip; a
+    /// step stopped part way keeps it for recovery and the prune.
+    /// </summary>
+    private static void MakeTheRemoval(UndoActionStep step, string courseCode, string folderPath, string workingFolder, string archivePath,
+                                       HeldBeside held, List<(string Target, UndoJson Value, int Section)> deploys)
+    {
         bool keepTheHeldZip = false;
         try
         {
-            var step = new UndoActionStep(new UndoStepMaker("menu", "removeCourse"), workingFolder, course.Code, null, holds: "course", undo);
-            step.TakeOutTree(course.DirectoryPath, HeldBy(workingFolder, archivePath, Path.GetFileName(Path.TrimEndingDirectorySeparator(course.DirectoryPath)), leftOutZip));
+            step.TakeOutTree(folderPath, HeldBy(workingFolder, archivePath, Path.GetFileName(Path.TrimEndingDirectorySeparator(folderPath)), held));
             foreach ((string target, UndoJson value, _) in deploys) step.SetExternal(target, value, null);
             try
             {
@@ -402,24 +429,32 @@ public static class CourseArchiver
                 }
                 sections.Sort();
                 throw new Plantoir.Core.Assist.ScheduledDeployRemoval.StillScheduledException(
-                    Plantoir.Core.Assist.ScheduledDeployRemoval.CouldNotTurnItOff(course.Code, sections));
+                    Plantoir.Core.Assist.ScheduledDeployRemoval.CouldNotTurnItOff(courseCode, sections));
             }
-            catch (Exception error) when (error is UndoStepLeftPartWayException or UndoStepCouldNotFinishException)
+            catch (Exception error) when (error is UndoStepLeftPartWayException or UndoStepCouldNotFinishException or UndoStepStoppedByATestException)
             {
                 // Stopped part way: recovery settles it and the prune that follows deletes the held zip.
                 keepTheHeldZip = true;
                 throw;
             }
         }
-        catch when (!keepTheHeldZip && leftOutZip is not null)
+        catch when (!keepTheHeldZip && held.Zip is not null)
         {
-            try { File.Delete(leftOutZip); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            try { File.Delete(held.Zip); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             throw;
         }
+    }
+
+    private static void NoteTheDeploysTurnedOff(List<(string Target, UndoJson Value, int Section)> deploys, string courseCode, string because)
+    {
+        // One line per section, however many tasks it had, as before #949 S2.
+        var sections = new List<int>();
         foreach ((_, _, int section) in deploys)
-            ActivityTrail.Note(ActivityTrail.Event.ScheduledDeployTurnedOff, "turned off: the course was removed", course.Code, section);
-        DiscardBuilds(coursesDirectory, course.Code);
-        return archivePath;
+        {
+            if (!sections.Contains(section)) sections.Add(section);
+        }
+        foreach (int section in sections)
+            ActivityTrail.Note(ActivityTrail.Event.ScheduledDeployTurnedOff, because, courseCode, section);
     }
 
     private static string WorkingFolderOf(string coursesDirectory) =>
@@ -436,41 +471,68 @@ public static class CourseArchiver
         return new JsonObject { ["size"] = identity.Size, ["fileNumber"] = identity.FileNumber, ["modified"] = identity.Modified };
     }
 
-    private static JsonObject HeldBy(string workingFolder, string archivePath, string inZip, string? leftOutZip)
+    private static JsonObject HeldBy(string workingFolder, string archivePath, string inZip, HeldBeside held)
     {
         var heldBy = new JsonObject
         {
             ["zip"] = RelativeTo(workingFolder, archivePath), ["identity"] = IdentityOf(archivePath), ["inZip"] = inZip,
         };
-        if (leftOutZip is not null)
-            heldBy["leftOut"] = new JsonObject { ["zip"] = RelativeTo(workingFolder, leftOutZip), ["identity"] = IdentityOf(leftOutZip) };
+        if (held.Zip is not null)
+            heldBy["leftOut"] = new JsonObject { ["zip"] = RelativeTo(workingFolder, held.Zip), ["identity"] = IdentityOf(held.Zip) };
+        if (held.AddOns.Count > 0)
+        {
+            var ids = new JsonArray();
+            foreach (string id in held.AddOns) ids.Add(id);
+            heldBy["addOns"] = ids;
+        }
         return heldBy;
     }
+
+    /// <summary>What a removal holds beside its archive: the left-out zip (null when nothing is left out) and the add-ons named, never held.</summary>
+    private sealed record HeldBeside(string? Zip, List<string> AddOns);
+
+    /// <summary>Called while the left-out zip is being written (a test looks at what is under way); nothing in the product sets it.</summary>
+    [ThreadStatic] internal static Action? WhileTheLeftOutZipIsWritten;
 
     /// <summary>
     /// What the archive leaves out inside <paramref name="folderPath"/>
     /// (<see cref="ExcludedFromArchives"/> past <c>.DS_Store</c>, and
     /// Plantoir's figure add-ons), zipped into the held place laid out as the
     /// archive is, the folder's own name at the top (Round 14, "Back
-    /// exactly"). Null when nothing is left out. A link is never followed
-    /// (#1055). A zip that cannot be written fails the removal as the
-    /// archive's own does, and is deleted.
+    /// exactly"). An add-on exactly as a pass makes it is named, never held
+    /// (<c>heldBy.addOns</c>); one changed is held. Nothing held when nothing
+    /// is left out. A link is never followed (#1055). A zip that cannot be
+    /// written fails the removal as the archive's own does, and is deleted.
     /// </summary>
-    private static string? HoldWhatTheArchiveLeavesOut(string folderPath, string archivePath, string workingFolder)
+    private static HeldBeside HoldWhatTheArchiveLeavesOut(string folderPath, string archivePath, string workingFolder)
     {
         string rootName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folderPath));
         var addOns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var named = new List<string>();
+        string carriedPath = ObsidianFigureAddOns.CarriedPath;
         foreach (string inside in PlantoirAddOnsIn(folderPath))
-            addOns.Add(Path.GetFullPath(Path.Combine(folderPath, inside.Replace('/', Path.DirectorySeparatorChar))));
+        {
+            string full = Path.GetFullPath(Path.Combine(folderPath, inside.Replace('/', Path.DirectorySeparatorChar)));
+            addOns.Add(full);
+            string id = Path.GetFileName(full);
+            if (ObsidianFigureAddOns.IsExactlyAsCarried(id, full, carriedPath)) named.Add(id);
+        }
         var leftOut = new List<(string Full, string Entry, bool IsFolder)>();
         FindLeftOut(folderPath, rootName, addOns, leftOut);
-        if (leftOut.Count == 0) return null;
+        var toHold = new List<(string Full, string Entry, bool IsFolder)>();
+        foreach (var item in leftOut)
+        {
+            if (!(item.IsFolder && named.Contains(Path.GetFileName(item.Full)) && addOns.Contains(Path.GetFullPath(item.Full)))) toHold.Add(item);
+        }
+        if (toHold.Count == 0) return new HeldBeside(null, named);
+        leftOut = toHold;
         string heldPlace = Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(heldPlace);
         string held = Path.Combine(heldPlace, Path.GetFileNameWithoutExtension(archivePath) + "-left-out.zip");
         try
         {
             using var zip = ZipFile.Open(held, ZipArchiveMode.Create);
+            WhileTheLeftOutZipIsWritten?.Invoke();
             foreach ((string full, string entry, bool isFolder) in leftOut)
             {
                 if (isFolder) AddEverything(zip, full, entry);
@@ -482,10 +544,11 @@ public static class CourseArchiver
             try { File.Delete(held); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             throw;
         }
-        return held;
+        return new HeldBeside(held, named);
     }
 
-    private static void FindLeftOut(string folder, string entryPrefix, IReadOnlySet<string> addOns, List<(string, string, bool)> leftOut)
+    private static void FindLeftOut(string folder, string entryPrefix, IReadOnlySet<string> addOns, List<(string, string, bool)> leftOut,
+                                    bool atTheTop = true)
     {
         foreach (string file in Directory.EnumerateFiles(folder))
         {
@@ -497,10 +560,12 @@ public static class CourseArchiver
         {
             string name = Path.GetFileName(sub);
             if ((new DirectoryInfo(sub).Attributes & FileAttributes.ReparsePoint) != 0) continue;
+            // A course's built site at its top is left out of the listing too (UndoListingRules.LeavesOut): not held.
+            if (atTheTop && name == ".merged_output") continue;
             if (ExcludedFromArchives.Contains(name) || addOns.Contains(Path.GetFullPath(sub)))
                 leftOut.Add((sub, entryPrefix + "/" + name, true));
             else
-                FindLeftOut(sub, entryPrefix + "/" + name, addOns, leftOut);
+                FindLeftOut(sub, entryPrefix + "/" + name, addOns, leftOut, atTheTop: false);
         }
     }
 
@@ -553,38 +618,70 @@ public static class CourseArchiver
     /// Archive one section, remove it, and take its number out of the
     /// course's settings (num_sections follows along).
     /// </summary>
-    public static string ArchiveAndRemoveSection(Course course, int sectionNumber, string coursesDirectory)
+    public static string ArchiveAndRemoveSection(Course course, int sectionNumber, string coursesDirectory) =>
+        ArchiveAndRemoveSection(course, sectionNumber, coursesDirectory, undo: null);
+
+    /// <summary>
+    /// Remove Section (#949 S2, the mac's u7-3): Remove Course's order for one
+    /// section. Its deploy is read BEFORE the zip, the section archived, then
+    /// ONE step (<c>removeSection</c>, <c>menu</c>, holds the course, the
+    /// section set): the section's folder taken out held by its archive, what
+    /// the archive leaves out held beside it, the settings' section list as
+    /// an edit of <c>course_config.json</c>, and its deploy turned off, all or
+    /// none. A step not made puts this copy's settings back.
+    /// </summary>
+    internal static string ArchiveAndRemoveSection(Course course, int sectionNumber, string coursesDirectory, UndoForThisProcess? undo, UndoDoor? door = null)
     {
         // A reference course stays as it is (#241): removing a section
         // changes the course. The sidebar does not offer it; this is what any
         // other caller meets, in a sentence rather than the file system's own.
         if (ReferenceCourse.IsKeptForReference(course))
             throw new InvalidOperationException(ReferenceCourse.StaysAsItIs(ReferenceCourse.ShownCode(course)));
-        // CANCEL FIRST (#239), and only this working folder's deploy of this
-        // section. This used to cancel AFTER archiving and ignore a failure.
-        var turnedOff = Plantoir.Core.Assist.ScheduledDeployRemoval.TurnOffFirst(
-            WorkingFolderOf(coursesDirectory), course.Code, sectionNumber, "the section was removed");
+        string workingFolder = WorkingFolderOf(coursesDirectory);
+        var deploys = DeploysReadFirst(workingFolder, course.Code, sectionNumber);
+        string sectionDir = course.SectionDirectory(sectionNumber);
+        string archivePath;
+        HeldBeside held;
+        using (CourseActivity.BeginCopy(workingFolder, course.Code))
+        {
+            archivePath = Archive(sectionDir, $"{course.Code}-section{sectionNumber}", coursesDirectory, course.Code);
+            held = HoldWhatTheArchiveLeavesOut(sectionDir, archivePath, workingFolder);
+        }
+        var step = new UndoActionStep(new UndoStepMaker("menu", "removeSection"), workingFolder, course.Code, sectionNumber, holds: "course", undo, door);
+        CourseConfiguration config = course.Configuration;
+        var previousValues = config.ValuesForPuttingBack();
+        var remaining = new List<int>();
+        foreach (int number in config.SectionNumbers)
+        {
+            if (number != sectionNumber) remaining.Add(number);
+        }
+        config.SetSectionNumbers(remaining);
+        CourseConfiguration.PlannedSave planned;
         try
         {
-            return RemoveSection(course, sectionNumber, coursesDirectory);
+            planned = config.PlanWrite(course.ConfigFilePath, step);
         }
-        catch (Exception error) when (turnedOff.Count > 0)
+        catch
         {
-            throw new InvalidOperationException(
-                Plantoir.Core.Assist.ScheduledDeployRemoval.RemovalFailedAfterTurningItOff(course.Code, turnedOff, error.Message), error);
+            config.PutValuesBack(previousValues);
+            if (held.Zip is not null)
+            {
+                try { File.Delete(held.Zip); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            }
+            throw;
         }
-    }
-
-    private static string RemoveSection(Course course, int sectionNumber, string coursesDirectory)
-    {
-        string sectionDir = course.SectionDirectory(sectionNumber);
-        string archivePath = Archive(sectionDir, $"{course.Code}-section{sectionNumber}",
-                                     coursesDirectory, course.Code);
-        if (Directory.Exists(sectionDir)) CourseRestorer.DeleteTree(sectionDir);
+        try
+        {
+            MakeTheRemoval(step, course.Code, sectionDir, workingFolder, archivePath, held, deploys);
+        }
+        catch
+        {
+            config.PutValuesBack(previousValues);
+            throw;
+        }
+        config.FinishWrite(course.ConfigFilePath, planned);
+        NoteTheDeploysTurnedOff(deploys, course.Code, "turned off: the section was removed");
         DiscardBuilds(coursesDirectory, course.Code, sectionNumber);
-        var remaining = course.Configuration.SectionNumbers.Where(n => n != sectionNumber).ToList();
-        course.Configuration.SetSectionNumbers(remaining);
-        course.Configuration.Write(course.ConfigFilePath);
         return archivePath;
     }
 
@@ -748,6 +845,10 @@ public static class CourseArchiver
 
     private static void AddFolder(ZipArchive archive, string folderPath, string entryPrefix, IReadOnlySet<string> leftOut)
     {
+        // Every folder's own entry, as the mac's `zip -r` writes it, so an
+        // empty folder comes back with a restore and an Undo (#949 S2a
+        // review, M1). Archives made before hold none and still restore.
+        archive.CreateEntry(entryPrefix + "/");
         foreach (string file in Directory.EnumerateFiles(folderPath))
         {
             if (IsLeftOutOfArchives(file, isFolder: false)) continue;   // .DS_Store

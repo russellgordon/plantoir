@@ -459,7 +459,6 @@ internal sealed class UndoActionStep
         _trees.Add((Path.GetFullPath(fullPath), tree.Listing, new Dictionary<string, byte[]>(StringComparer.Ordinal), staged));
     }
 
-    /// <summary>Each folder planned to be made, as planned (a test reads it: a taken-in folder holds no bytes).</summary>
     /// <summary>
     /// Plans a folder taken out of its place, held by the zip <paramref name="heldBy"/>
     /// names (#949 S2): read now by the place's listing rule; a link, or a folder
@@ -478,6 +477,7 @@ internal sealed class UndoActionStep
         _heldBy[full] = heldBy;
     }
 
+    /// <summary>Each folder planned to be made, as planned (a test reads it: a taken-in folder holds no bytes).</summary>
     internal IReadOnlyList<(string FullPath, UndoTreeListing Listing, IReadOnlyDictionary<string, byte[]> Contents, string? TakenInFrom)> PlannedTrees
     {
         get

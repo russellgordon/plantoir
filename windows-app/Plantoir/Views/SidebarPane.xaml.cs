@@ -1777,7 +1777,8 @@ public sealed partial class SidebarPane : UserControl
         }
 
         // Said BEFORE anything happens (#239): removing turns this folder's
-        // scheduled deploys for it off, first. Asked of the scheduler, so a
+        // scheduled deploys for it off, inside the removal's one step (#949
+        // S2), so Undo sets them again. Asked of the scheduler, so a
         // section removed earlier that left one behind is named too.
         var scheduled = ScheduledDeployRemoval.ScheduledSections(askedIn!, course.Code, sectionNumber);
         if (scheduled.Count > 0)
