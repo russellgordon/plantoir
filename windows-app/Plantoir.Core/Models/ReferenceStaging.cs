@@ -163,6 +163,12 @@ public static class ReferenceStaging
         return !Directory.Exists(staging) && !File.Exists(staging);
     }
 
+    /// <summary>What a staged folder was going to be (#899 Win-34, the mac's <c>LeftoverKind</c>).</summary>
+    public enum LeftoverKind { NewCourse, ExampleCourse, ImportForReference }
+
+    /// <summary>A folder the sweep removed: the name it was going to have, and what it was going to be.</summary>
+    public sealed record SweptLeftover(string FolderName, LeftoverKind Kind);
+
     /// <summary>
     /// Removes the staging folders nobody live owns — what a crash, a quit or
     /// a power cut left — and returns the folder names they were going to
@@ -170,9 +176,18 @@ public static class ReferenceStaging
     /// dot-folder is never ours to take. Unlocks first, because the lock is
     /// applied before the rename and a locked tree refuses to be removed.
     /// </summary>
-    public static List<string> SweepLeftovers(string coursesDirectory)
+    public static List<string> SweepLeftovers(string coursesDirectory) =>
+        SweepLeftoversNamingEach(coursesDirectory).Select(leftover => leftover.FolderName).ToList();
+
+    /// <summary>
+    /// The sweep, saying what each folder it removed was going to be (#899
+    /// Win-34): the kind is read from what the folder holds BEFORE it is
+    /// removed (<see cref="KindOfLeftover"/>). Removes exactly what
+    /// <see cref="SweepLeftovers"/> removes; that is this with the kinds left out.
+    /// </summary>
+    public static List<SweptLeftover> SweepLeftoversNamingEach(string coursesDirectory)
     {
-        var swept = new List<string>();
+        var swept = new List<SweptLeftover>();
         List<DirectoryInfo> children;
         try { children = new DirectoryInfo(coursesDirectory).EnumerateDirectories("*", ReferenceLock.Unfiltered).ToList(); }
         catch { return swept; }
@@ -183,14 +198,71 @@ public static class ReferenceStaging
             lock (Gate) mine = Claimed.Contains(ClaimKey(coursesDirectory, folderName));
             if (mine) continue;
             if (SomeoneIsWorkingOn(coursesDirectory, folderName, ignoringMyself: false)) continue;
-            if (Remove(child.FullName)) swept.Add(folderName);
+            LeftoverKind kind = KindOfLeftover(child.FullName, folderName);
+            if (Remove(child.FullName)) swept.Add(new SweptLeftover(folderName, kind));
         }
         return swept;
     }
 
-    /// <summary>The one line the sweep writes (<c>unfinished import for reference tidied away</c>).</summary>
+    /// <summary>
+    /// What a staged folder was going to be, from what can be read in it (the
+    /// mac's <c>kindOfLeftover</c>). The lease is not asked: it names a
+    /// process, never the action. An <c>example_</c> claim is the example
+    /// course (no course code holds an underscore); a staged
+    /// <c>course_config.json</c> not kept for reference (read strictly, as
+    /// <see cref="ReferenceCourse.IsKeptForReference"/> reads it) in a folder
+    /// named exactly its course code upper-cased is a new course; anything
+    /// else is an import. A copy or import kept for reference that stopped
+    /// part way still holds the live course's settings unmarked (the mark is
+    /// written last), but its folder is the name
+    /// <see cref="ReferenceCourse.ProposedFolderName"/> gives (a year or
+    /// -REF) or the name of the reference course it replaces, never the bare
+    /// code (#899 U4d-78fix). Settings that cannot be read make an import.
+    /// </summary>
+    public static LeftoverKind KindOfLeftover(string staging, string folderName)
+    {
+        if (folderName.StartsWith(Plantoir.Core.Scripting.NewCourseCreator.ExampleClaimPrefix, StringComparison.Ordinal))
+            return LeftoverKind.ExampleCourse;
+        CourseConfiguration settings;
+        try { settings = CourseConfiguration.Load(Path.Combine(staging, "course_config.json")); }
+        catch { return LeftoverKind.ImportForReference; }
+        if (settings.KeptForReference) return LeftoverKind.ImportForReference;
+        if (folderName != settings.CourseCode.ToUpperInvariant()) return LeftoverKind.ImportForReference;
+        return LeftoverKind.NewCourse;
+    }
+
+    /// <summary>The one line the sweep writes for imports (<c>unfinished import for reference tidied away</c>).</summary>
     public static string SweptTrailLine(IReadOnlyList<string> folderNames) =>
         $"tidied away {(folderNames.Count == 1 ? "an unfinished import" : "unfinished imports")} left behind by an earlier run — {string.Join(", ", folderNames)}";
+
+    /// <summary>
+    /// The trail lines for what one sweep removed (#899 Win-34, the mac's
+    /// <c>trailLines(for:)</c>, Russell's words, Q-L1, 2026-12-12): one line
+    /// for each new course and for each example leftover, and today's one line
+    /// for all the imports together.
+    /// </summary>
+    public static List<string> TrailLines(IReadOnlyList<SweptLeftover> swept)
+    {
+        var lines = new List<string>();
+        var importNames = new List<string>();
+        foreach (var leftover in swept)
+        {
+            switch (leftover.Kind)
+            {
+                case LeftoverKind.NewCourse:
+                    lines.Add($"tidied away a new course that was not finished — {leftover.FolderName}");
+                    break;
+                case LeftoverKind.ExampleCourse:
+                    lines.Add("tidied away the example course, which was not finished");
+                    break;
+                default:
+                    importNames.Add(leftover.FolderName);
+                    break;
+            }
+        }
+        if (importNames.Count > 0) lines.Add(SweptTrailLine(importNames));
+        return lines;
+    }
 
     // ---- The lease ------------------------------------------------------------
 
