@@ -1,3 +1,4 @@
+using System.Text;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
@@ -80,5 +81,80 @@ public sealed class UndoRecoveryTrailTests : IDisposable
         Assert.EndsWith(". " + UndoRecovery.TriesAgain, line.Words);
         Assert.DoesNotContain(_root, line.Words, StringComparison.OrdinalIgnoreCase);
         Assert.Null(line.Course);
+    }
+
+    // ---- Two catch sites of Run, driven (the 1083 review's L2) ------------------------
+
+    private const string APage = "courses/TST1O/section1/a.md";
+    private const string AnotherPage = "courses/TST1O/section1/b.md";
+
+    /// <summary>A two-page step made by a process that is then gone, stopped with its first page swapped in.</summary>
+    private static long StopAStepHalfWay(UndoScribe scribe)
+    {
+        scribe.WritePage("A", APage, Encoding.UTF8.GetBytes("# a\n"));
+        scribe.WritePage("A", AnotherPage, Encoding.UTF8.GetBytes("# b\n"));
+        var seams = new UndoSeams { StopsHere = (at, where) => at == "beforeSwap" && where == 1 };
+        UndoOutcome stopped = scribe.Door(seams, UndoScribe.AProcessThatIsGone)
+            .Perform(scribe.Draft("A", [(APage, Encoding.UTF8.GetBytes("# a, changed\n")), (AnotherPage, Encoding.UTF8.GetBytes("# b, changed\n"))]));
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, stopped.Kind);
+        return scribe.Fold().Steps.Keys.Max();
+    }
+
+    private static List<UndoTrailLine> ErrorLines(UndoScribe scribe)
+    {
+        var said = new List<UndoTrailLine>();
+        lock (scribe.TrailLines)
+        {
+            foreach (UndoTrailLine line in scribe.TrailLines)
+                if (line.Event == ActivityTrail.Event.ActionMetAnError) said.Add(line);
+        }
+        return said;
+    }
+
+    /// <summary>
+    /// A stopped step this version cannot read: recovery writes one line,
+    /// reading a change that stopped, and leaves it as it was. MUST FAIL with
+    /// the line at Run's unreadable step left out.
+    /// </summary>
+    [Fact]
+    public void AStoppedStepThisVersionCannotReadWritesOneLine()
+    {
+        using var scribe = new UndoScribe();
+        long seq = StopAStepHalfWay(scribe);
+        var lines = new List<string>();
+        foreach (string line in File.ReadAllLines(scribe.SegmentPath))
+        {
+            var read = System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject();
+            if ((string?)read["event"] == "begin" && (long?)read["seq"] == seq)
+                read["step"]!["action"]!["arguments"] = new System.Text.Json.Nodes.JsonObject { ["later"] = 1 };
+            lines.Add(read.ToJsonString());
+        }
+        File.WriteAllLines(scribe.SegmentPath, lines);
+
+        scribe.Prune();
+
+        UndoTrailLine said = Assert.Single(ErrorLines(scribe));
+        Assert.Contains(UndoRecovery.ReadingAChangeThatStopped, said.Words);
+        Assert.EndsWith(UndoRecovery.ChangeLeftAsItWas, said.Words);
+    }
+
+    /// <summary>
+    /// A stopped step whose working folder cannot be found: one line, finding
+    /// the working folder, naming the step's course. MUST FAIL with the line
+    /// at Run's missing folder left out.
+    /// </summary>
+    [Fact]
+    public void AStoppedStepWhoseFolderIsGoneWritesOneLine()
+    {
+        using var scribe = new UndoScribe();
+        StopAStepHalfWay(scribe);
+        string folder = scribe.FullPath("A", "");
+        Directory.Move(folder.TrimEnd(Path.DirectorySeparatorChar), folder.TrimEnd(Path.DirectorySeparatorChar) + "-gone");
+
+        scribe.Prune();
+
+        UndoTrailLine said = Assert.Single(ErrorLines(scribe));
+        Assert.Contains(UndoRecovery.FindingTheWorkingFolder, said.Words);
+        Assert.Equal(UndoScribe.ThisCourse, said.Course);
     }
 }

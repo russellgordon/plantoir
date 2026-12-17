@@ -105,6 +105,27 @@ public sealed class TrailTrimTests : IDisposable
         Assert.Contains("a line of the long run", kept);
     }
 
+    /// <summary>
+    /// The 1084 review's L1: 2001 lines within the days, then a run of 4500
+    /// lines (past the cap of 6000 together, the run alone not past it):
+    /// the cap keeps the newest opened line and everything after it. MUST
+    /// FAIL with the cap cutting at the kept count past the opened line.
+    /// </summary>
+    [Fact]
+    public void TheCapKeepsTheNewestOpenedLineWhenThatRunAloneIsWithinIt()
+    {
+        var lines = new List<string>();
+        for (int number = 0; number < 2001; number++) lines.Add(Line(Newest, "an earlier line " + number));
+        string opened = Line(Newest, "Plantoir opened — Plantoir 2.0.0 · pid 4711 · C:\\Plantoir.exe");
+        lines.Add(opened);
+        for (int number = 0; number < 4499; number++) lines.Add(Line(Newest, "a line of the run " + number));
+
+        string kept = ActivityTrail.Trimmed(string.Join("\n", lines));
+
+        Assert.StartsWith(opened, kept);
+        Assert.Equal(4500, kept.Split('\n').Length);
+    }
+
     /// <summary>Writing a line trims the file when its oldest line is due. MUST FAIL if Append never trims.</summary>
     [Fact]
     public void WritingALineTrimsAFileThatIsDue()

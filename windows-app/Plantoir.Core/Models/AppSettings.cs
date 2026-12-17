@@ -505,7 +505,8 @@ public sealed class AppSettings
     /// </summary>
     private Task<bool> MakeOffTheCallersThread(PlannedChange change, string? folder)
     {
-        return Task.FromResult(ChangeAsAStep(change, folder));
+        return Task.Factory.StartNew(() => ChangeAsAStep(change, folder), CancellationToken.None,
+                                     TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     /// <summary>True while this thread makes a Settings step (<see cref="FollowTheStore"/> then gives no notice).</summary>

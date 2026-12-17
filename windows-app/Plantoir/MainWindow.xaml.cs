@@ -2041,7 +2041,7 @@ public sealed partial class MainWindow : Window
 
         var contentPanel = new StackPanel { Spacing = 12 };
         string text = ReportOffer.UsualParagraphs;
-        if (offer is not null) text = ReportOffer.HappenedParagraph(offer.EndedAt, System.Globalization.CultureInfo.CurrentCulture) + "\n\n" + text;
+        if (offer is not null) text = ReportOffer.HappenedParagraph(offer.EndedAt) + "\n\n" + text;
         contentPanel.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
 
         CheckBox? promptCheckbox = null;

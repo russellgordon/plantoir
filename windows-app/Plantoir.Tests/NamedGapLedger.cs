@@ -611,9 +611,6 @@ internal static class NamedGapLedger
     // the Windows copy of u7-12
     private const string Reason899U7_12 = "the mac's u7-12 for #899 (2026-12-16): an Undo or Redo of a step takes, for as long as it runs, the work lease its step's holds names (section: that section's, written as a build lease naming the section; course: course-wide; a step with no course: none) and lets it go however it ends; while another program's lease of any kind holding that section (or naming no sections), or this copy's preview, preview build, deploy, working in-app assistant, whole-course restore, a copy of the course into a backup (u7-12b), rename, or another Undo of it, holds it, the step's availability is heldElsewhere (greyed, its title still naming the step), and a lease taken between the menu and the choice is refused as anotherChangeIsUnderWay; Windows takes no lease for an Undo until its copy; since the mac's M4 (Round 26) a preview that is only up holds nothing, in this copy or another program, and a preview being built still does";
 
-    // the Windows copy of u7-13
-    private const string Reason949E1Judge = "#949 E1a's review, MEDIUM 2 (2026-12-17): these four menu answers are replayed only through the test's own table, never judged by UndoDoor.JudgeForTheMenu over a real list (a folder gone, a step this version cannot read, a dropped redo, a Settings step); held by name until EditUndoMenuTests drives each (documentation 12)";
-
     private const string Reason949E2 = "#949 E2 (Windows): an Undo holds its step's section while it runs and Edit > Undo is greyed, its title naming the step, while something else holds it; E1 judges the menu without leases, so this one menu case waits for E2 (documentation 12)";
 
     // the Windows copy of u7-18
@@ -1064,9 +1061,6 @@ internal static class NamedGapLedger
         // #949 E2: a step whose section something else holds; E1 replays every other row (UndoMenuAnswerCasesTests).
         Owed(UndoMenuAnswerCases, 949, V200, Reason949E2,
              "a step whose section something else holds: greyed, its title naming the step (u7-12)"),
-        // #949 E1a's review, MEDIUM 2: judged by the test's table only; held until driven through real lists (E1e drove the unreachable folder, E1f the unreadable head and the dropped redo: EditUndoMenuTests).
-        Owed(UndoMenuAnswerCases, 949, V200, Reason949E1Judge,
-             "a Settings change: plain Undo, enabled (Q-T)"),
         // #1071 D2 (2026-12-17): the scheduleRan line's fold row (a Schedule Deploy step leaves the list when its deploy runs); Windows' copy of #1071 D6 folds it.
         Owed(UndoFoldMoves, 1071, V200, Reason1071D2,
              "done, holding an external op that sets scheduledDeploy:<job> --scheduleRan (with that job)--> ranOut (off the list, nothing shown)"),

@@ -166,20 +166,34 @@ public sealed class EditUndoMenuTests : IDisposable
     {
         var folder = new EditUndoFolder(_root, "A");
         folder.Make("addSection", "TST1O", "One");
-        // The newest step's op becomes a kind no version of this app defines,
-        // as a later version's step reads here.
+        // First, readable: the step is on the list and is the one Undo takes,
+        // offered with its name (so the greyed answer below is not an empty list's).
+        EditUndoMenu readable = Menu(() => folder.Folder, folder);
+        await readable.Refresh();
+        UndoMenuItem offered = readable.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo;
+        Assert.True(offered.IsEnabled, "the readable step is offered");
+        Assert.NotNull(offered.Seq);
+        Assert.NotEqual("Undo", offered.Title);
+        // Then the same step as a later version writes it: its action carries
+        // an argument this version cannot read, its ops still readable, so
+        // only the step's own readability greys it (the op's is another guard).
+        int rewritten = 0;
         foreach (string segment in Directory.EnumerateFiles(folder.State, "journal-*.jsonl", SearchOption.AllDirectories))
         {
             var lines = new List<string>();
             foreach (string line in File.ReadAllLines(segment))
             {
                 var read = System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject();
-                if ((string?)read["event"] == "begin")
-                    foreach (var op in read["step"]!["ops"]!.AsArray()) op!["kind"] = "notAKind";
+                if ((string?)read["event"] == "begin" && (long?)read["seq"] == offered.Seq)
+                {
+                    read["step"]!["action"]!["arguments"] = new System.Text.Json.Nodes.JsonObject { ["later"] = 1 };
+                    rewritten++;
+                }
                 lines.Add(read.ToJsonString());
             }
             File.WriteAllLines(segment, lines);
         }
+        Assert.Equal(1, rewritten);
         var reread = new EditUndoFolder(_root, "A");
         EditUndoMenu menu = Menu(() => reread.Folder, reread);
 

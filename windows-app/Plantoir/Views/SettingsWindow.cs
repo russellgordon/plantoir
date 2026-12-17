@@ -182,7 +182,7 @@ public sealed class SettingsWindow : Window
         // window has not moved), so without this no line would be written
         // until Settings closed — perhaps hours later, or never before a crash.
         // Leaving the window is leaving the field.
-        Activated += (_, e) =>
+        Activated += (activated, e) =>
         {
             if (e.WindowActivationState == WindowActivationState.Deactivated) _ = _deploying.NoteTheChange();
         };
@@ -192,7 +192,7 @@ public sealed class SettingsWindow : Window
         // ID typed is committed, then the close goes ahead once every change
         // begun is made or refused, so a refused one can still put its
         // control back. The second close finds nothing in hand.
-        AppWindow.Closing += async (_, args) =>
+        AppWindow.Closing += async (closing, args) =>
         {
             _ = _deploying.NoteTheChange();
             if (!App.Settings.AChangeIsInHand) return;
