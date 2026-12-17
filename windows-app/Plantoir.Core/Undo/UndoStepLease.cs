@@ -97,6 +97,11 @@ internal static class UndoLeaseCheck
         {
             if (!string.Equals(other.Course, lease.CourseCode, StringComparison.OrdinalIgnoreCase)) continue;
             if (other.Kind == WorkLease.Previewing) continue;
+            // Plantoir's own assistant window holds its server's assist lease
+            // for as long as it is open (WindowServers): idle, it holds nothing
+            // (Round 22 number 3); its work counts through AssistActivity,
+            // section-precise, above. Its build and copy leases still hold.
+            if (other.Kind == WorkLease.Assisting && WindowServers.Find(other.Pid) is not null) continue;
             return true;
         }
         return false;

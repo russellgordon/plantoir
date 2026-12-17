@@ -23,6 +23,7 @@ public sealed class UndoLeaseTakingTests : IDisposable
     {
         CourseActivity.Reset();
         AssistActivity.Reset();
+        WindowServers.Reset();
     }
 
     public void Dispose()
@@ -163,6 +164,46 @@ public sealed class UndoLeaseTakingTests : IDisposable
         Assert.True(raised >= 1);
     }
 
+    [Fact]
+    public async Task PlantoirsOwnAssistantWindowHoldsNothingWhileIdle()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        folder.Make("addSection", "TST1O", "One");
+        Process server = AnotherProgramsLease(folder.Folder, WorkLease.Assisting);
+        using IDisposable registered = WindowServers.Register(server.Id, "TST1O", 1);
+        EditUndoMenu menu = Menu(folder);
+
+        await menu.Refresh();
+        Assert.True(Shown(menu, folder).IsEnabled);
+
+        AssistActivity.ReportWork(folder.Folder, "TST1O", 1, working: true);
+        try
+        {
+            await menu.Refresh();
+            Assert.False(Shown(menu, folder).IsEnabled);
+        }
+        finally
+        {
+            AssistActivity.ReportWork(folder.Folder, "TST1O", 1, working: false);
+        }
+
+        await menu.Refresh();
+        Assert.True(Shown(menu, folder).IsEnabled);
+    }
+
+    [Fact]
+    public async Task AnOutsideAssistantsLeaseStillGreysTheStep()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        folder.Make("addSection", "TST1O", "One");
+        AnotherProgramsLease(folder.Folder, WorkLease.Assisting);
+        EditUndoMenu menu = Menu(folder);
+
+        await menu.Refresh();
+
+        Assert.False(Shown(menu, folder).IsEnabled);
+    }
+
     // ---- Helpers ------------------------------------------------------------------------
 
     private static EditUndoMenu Menu(EditUndoFolder folder) => new(() => folder.Folder, _ => folder.List);
@@ -177,7 +218,7 @@ public sealed class UndoLeaseTakingTests : IDisposable
         Assert.False(File.Exists(Path.Combine(activity, $"TST1O.{WorkLease.Building}.{Environment.ProcessId}.lease")));
     }
 
-    private void AnotherProgramsLease(string folder, string kind)
+    private Process AnotherProgramsLease(string folder, string kind)
     {
         var child = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
             { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
@@ -185,5 +226,6 @@ public sealed class UndoLeaseTakingTests : IDisposable
         string activity = Path.Combine(folder, "courses", ".internal", "activity");
         Directory.CreateDirectory(activity);
         File.WriteAllText(Path.Combine(activity, $"TST1O.{kind}.{child.Id}.lease"), $"{child.Id}\n{child.ProcessName}\n2026-12-17T00:00:00Z\n");
+        return child;
     }
 }
