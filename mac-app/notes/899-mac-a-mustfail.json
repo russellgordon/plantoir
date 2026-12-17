@@ -143,5 +143,28 @@
     ],
     "mustFail": "AssistContractTests (the generated wording against assist-wording.json)",
     "breaks": "the dropped sentence after other classes move comes back"
+  },
+  {
+    "row": 14,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployStep.swift",
+    "find": "            if before == .string(unknownBefore) {\n                return .beforeUnknown\n            }\n",
+    "replace": "            if before == .string(unknownBefore) {\n                return .changedSince\n            }\n",
+    "classes": [
+      "UndoWebsiteOpFormatTests",
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "UndoWebsiteOpFormatTests.testTheContractReplaysThroughSwiftsReaders; UndoDeployWebHostTests.testAnUnknownBeforeSaysItCouldNotTellWhatTheWebsiteShowed",
+    "breaks": "an unknown before is answered as a change since again"
+  },
+  {
+    "row": 15,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            alert = UndoDeployStep.Alert.beforeUnknown\n",
+    "replace": "            alert = UndoDeployStep.Alert.hostDidNotAnswer\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testAnUnknownBeforeSaysItCouldNotTellWhatTheWebsiteShowed",
+    "breaks": "the refusal shows the host-did-not-answer message"
   }
 ]

@@ -596,7 +596,7 @@ enum LinksChecklistPublisher {
             if UndoItem.read(at: stepURL(atStepPath: path, of: step)) == .unreadable {
                 return AssistToolRefusal.unreadablePage(offer.course).message
             }
-        case .fileIsInUse, .couldNotWrite, .contentMissing, .notReadable:
+        case .fileIsInUse, .couldNotWrite, .contentMissing, .notReadable, .websiteBeforeUnknown:
             break
         }
         return nothingWasChanged(error.localizedDescription)

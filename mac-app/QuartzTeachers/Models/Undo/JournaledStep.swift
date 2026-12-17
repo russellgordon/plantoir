@@ -1588,6 +1588,8 @@ nonisolated final class JournaledStep {
             path = firstPath
         case .fileIsInUse(let named), .cannotTellNow(let named), .couldNotWrite(let named, _), .contentMissing(let named):
             path = named
+        case .websiteBeforeUnknown:
+            path = ""
         case .notReadable:
             path = ""
         }

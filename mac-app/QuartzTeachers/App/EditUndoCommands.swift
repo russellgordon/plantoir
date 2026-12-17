@@ -1235,7 +1235,7 @@ nonisolated enum EditUndoWording {
             path = place
         case .contentMissing(let place):
             path = place
-        case .changedSince, .notReadable:
+        case .changedSince, .notReadable, .websiteBeforeUnknown:
             return nil
         }
         if path.isEmpty {
@@ -1350,6 +1350,9 @@ nonisolated enum EditUndoWording {
         case .changedSince(let firstPath, _):
             path = firstPath
             alert = UndoDeployStep.Alert.changedSince
+        case .websiteBeforeUnknown(let target):
+            path = target
+            alert = UndoDeployStep.Alert.beforeUnknown
         case .cannotTellNow(let place):
             path = place
         case .couldNotWrite(let place, _):
@@ -1390,6 +1393,8 @@ nonisolated enum EditUndoWording {
                 return "what \(path) held before is no longer kept"
             case .notReadable:
                 return "the step could not be read by this version"
+            case .websiteBeforeUnknown(let target):
+                return "\(target) could not be put back, because what it showed before the deploy was never read"
             }
         case .anotherChangeIsUnderWay:
             return "another change was under way"

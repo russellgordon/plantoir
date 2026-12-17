@@ -256,6 +256,9 @@ nonisolated enum UndoCheck {
         var recomputes: [UndoOp] = []
         var wholeTargets: [UndoSwapTarget] = []
         var cannotTellPath: String? = nil
+        // A web host's leg whose version before could not be read (Round 34
+        // number 3).
+        var beforeUnknownTarget: String? = nil
         var leftApart: [String] = []
         let groupStaysApart: Bool = leavesApart && UndoCheck.aWebsiteRecordIsChangedSince(
             ordered, direction: direction, root: root, places: places
@@ -336,6 +339,13 @@ nonisolated enum UndoCheck {
                 case .changedSince:
                     if !inTheWay.contains(target) {
                         inTheWay.append(target)
+                    }
+                    continue
+                case .beforeUnknown:
+                    // Round 34 number 3: refused with its own words after
+                    // any change since is reported.
+                    if beforeUnknownTarget == nil {
+                        beforeUnknownTarget = target
                     }
                     continue
                 case .canUndo, .canRedo:
@@ -550,6 +560,9 @@ nonisolated enum UndoCheck {
 
         if let first = inTheWay.first {
             return .refused(.changedSince(firstPath: first, others: inTheWay.count - 1))
+        }
+        if let beforeUnknownTarget {
+            return .refused(.websiteBeforeUnknown(target: beforeUnknownTarget))
         }
         if let cannotTellPath {
             return .refused(.cannotTellNow(path: cannotTellPath))
@@ -2895,7 +2908,7 @@ nonisolated extension UndoJournal {
     private func answerARefusal(_ refusal: UndoRefusal, of seq: Int, direction: UndoDirection) -> Bool {
         let reason: UndoClearing
         switch refusal {
-        case .changedSince:
+        case .changedSince, .websiteBeforeUnknown:
             reason = .changedSince
         case .contentMissing:
             if direction == .backward && !UndoSwitch.undoRefusedForMissingContentClearsTheList {

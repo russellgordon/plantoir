@@ -265,6 +265,8 @@ nonisolated enum UndoContractReplay {
                 return "contentMissing"
             case .notReadable:
                 return "notReadable"
+            case .websiteBeforeUnknown:
+                return "websiteBeforeUnknown"
             }
         case .listUnavailable:
             return "listUnavailable"

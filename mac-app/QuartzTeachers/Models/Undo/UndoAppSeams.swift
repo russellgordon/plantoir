@@ -434,6 +434,8 @@ nonisolated enum UndoTrail {
             why = "what it needs for \(path) is no longer in the list"
         case .notReadable:
             why = "it holds something this version cannot read"
+        case .websiteBeforeUnknown(let target):
+            why = "what \(target) showed before the deploy was never read"
         }
         return UndoTrail.prefix(course: course, section: section)
             + "\(which) was refused: a change that stopped part way could not be put back yet, because \(why). "

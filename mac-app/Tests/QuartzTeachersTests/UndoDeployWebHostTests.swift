@@ -455,12 +455,35 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertEqual(try head()?.step.seq, deployed.step.seq)
     }
 
-    /// (7) The version before the deploy was not known: the first alert,
-    /// no roll-back.
-    func testAnUnknownBeforeIsRefusedAsChangedSince() async throws {
+    /// (7) The version before the deploy was not known, the website still
+    /// showing this deploy: Round 34 number 3's message, under the host
+    /// alert's title (Round 37 number 15), no Next line, no roll-back, the
+    /// list cleared. MUST FAIL with the unknown before judged changedSince.
+    func testAnUnknownBeforeSaysItCouldNotTellWhatTheWebsiteShowed() async throws {
         try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"unknown\""))
         try await deploy(to: [netlify])
         host.show("netlify", "3f1c", netlifyVersion("6751b2"))
+        let filesBefore: [String: Data] = courseFiles()
+        try await choose(.backward)
+        XCTAssertEqual(host.rollBacks(), [])
+        XCTAssertEqual(said, [
+            "Section 1\u{2019}s website could not be put back.",
+            "Plantoir could not tell what the website showed before this deploy, so it changed nothing."
+        ])
+        XCTAssertEqual(said, [
+            words("undoNotAnsweredTitle", host: "Netlify"),
+            words("undoBeforeUnknownMessage", host: "Netlify")
+        ])
+        XCTAssertEqual(courseFiles(), filesBefore, "nothing in the course changed")
+        XCTAssertNil(try head(), "a refusal clears the list")
+    }
+
+    /// (7b) The version before unknown and a later deploy live: the first
+    /// alert, as any change since.
+    func testAnUnknownBeforeWithALaterDeployLiveIsChangedSince() async throws {
+        try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"unknown\""))
+        try await deploy(to: [netlify])
+        host.show("netlify", "3f1c", netlifyVersion("67later"))
         try await choose(.backward)
         XCTAssertEqual(host.rollBacks(), [])
         XCTAssertEqual(said.first, "Section 1\u{2019}s website was changed after this deploy.")

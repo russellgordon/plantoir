@@ -219,6 +219,12 @@ nonisolated enum UndoRefusal: Equatable, Sendable {
     /// Content the step needs is missing from the list.
     case contentMissing(path: String)
 
+    /// A web host's leg whose deploy could not read the version live
+    /// before it, with the website still showing the deploy: nothing to put
+    /// back, so nothing changed (Round 34 number 3; verdict `beforeUnknown`).
+    /// Never succeeds, so an Undo clears the list as for `changedSince`.
+    case websiteBeforeUnknown(target: String)
+
     /// The step holds an op this version cannot read.
     case notReadable
 }
