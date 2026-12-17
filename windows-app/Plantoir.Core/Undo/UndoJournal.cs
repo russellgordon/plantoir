@@ -59,6 +59,13 @@ internal sealed class UndoJournal
     /// <summary>The live wait for the lock (<c>rule.oneLock</c>: 2 seconds).</summary>
     internal static readonly TimeSpan LiveWait = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// The list's lock given back by this process, however the hold ended
+    /// (#949 E1b): Edit ▸ Undo and Redo are judged again on it, never on a
+    /// timer. Raised after the lock is free, on the thread that held it.
+    /// </summary>
+    internal static event Action<UndoJournal>? LockGivenBack;
+
 
     /// <summary>A new segment starts once the newest is at or past this (<c>undoJournal.files</c>: 4 MiB).</summary>
     internal const long SegmentBytesInTheApp = 4L * 1024 * 1024;

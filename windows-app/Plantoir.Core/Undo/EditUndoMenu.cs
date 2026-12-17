@@ -3,10 +3,17 @@ using Plantoir.Core.Scripting;
 namespace Plantoir.Core.Undo;
 
 /// <summary>What a choice of Edit ▸ Undo or Redo did: the outcome and the step it moved (null: nothing moved).</summary>
-internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved, string? WorkingFolder)
+internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved, string? WorkingFolder, bool ActedOnTheTextBox = false)
 {
     internal bool MovedTheStep => Moved is not null;
 }
+
+/// <summary>
+/// The text box that had focus when the menu opened or the key was pressed
+/// (#949 E1b): Edit ▸ Undo and Redo act on it, with its own undo, plain
+/// "Undo" and "Redo" enabled by its <c>CanUndo</c> and <c>CanRedo</c>.
+/// </summary>
+public sealed record EditUndoTextBox(bool CanUndo, bool CanRedo, Action Undo, Action Redo);
 
 /// <summary>
 /// #949 E1: Edit ▸ Undo and Edit ▸ Redo for one window, its model in Core so
@@ -86,6 +93,18 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     {
         UndoMenuJudgedAnswers answers = Last;
         return (answers.Undo.Shown(front), answers.Redo.Shown(front));
+    }
+
+    /// <summary>Both items with a text box in focus: its own undo, plain words; without one, the step's (<see cref="Shown(UndoMenuFront)"/>).</summary>
+    internal (UndoMenuItem Undo, UndoMenuItem Redo) Shown(UndoMenuFront front, EditUndoTextBox? focused)
+    {
+        throw new NotImplementedException("E1b tests first");
+    }
+
+    /// <summary>The item chosen with a text box in focus: the box's own undo runs and the list is not touched; without one, <see cref="Choose(bool, UndoMenuItem, Action{UndoTrailLine}?)"/>.</summary>
+    internal Task<EditUndoChoice> Choose(bool backward, UndoMenuItem shown, EditUndoTextBox? focused, Action<UndoTrailLine>? trail)
+    {
+        throw new NotImplementedException("E1b tests first");
     }
 
     /// <summary>
