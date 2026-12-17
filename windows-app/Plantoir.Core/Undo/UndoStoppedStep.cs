@@ -125,7 +125,7 @@ internal sealed partial class UndoDoor
                 if (!record.IsInFlight)
                     return record.State == UndoStepState.Done ? UndoStoppedStepVerdict.Finished : UndoStoppedStepVerdict.NotMade;
                 if (!record.Readable || RootOf(record.Step) is not { } root) return UndoStoppedStepVerdict.CouldNotFinish;
-                UndoRecoveryResult? result = UndoRecovery.SettleAtOnce(record, root, writer, _journal, _mode, _trail, _seams, _places);
+                UndoRecoveryResult? result = UndoRecovery.SettleAtOnce(record, root, writer, _journal, _trail, _seams, _places);
                 if (result is null) return UndoStoppedStepVerdict.CouldNotFinish;
                 return result.Outcome switch
                 {
@@ -160,7 +160,6 @@ internal sealed partial class UndoDoor
     /// </summary>
     internal UndoPutBackVerdict PutBackAtOnce(long seq)
     {
-        if (!Live) return UndoPutBackVerdict.CouldNotPutBack;
         try
         {
             return _journal.WithLock(writer => PutBack(seq, writer), wait: _finishWait);
