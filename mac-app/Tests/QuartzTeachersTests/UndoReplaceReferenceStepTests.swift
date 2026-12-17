@@ -653,7 +653,10 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
 
     /// Replace with the list held by another change says Round 23's
     /// sentence, then "Wait a moment…", and the old course stays as it was.
-    /// MUST FAIL with "ICS3U-2025 could not be replaced. It is as it was.".
+    /// The reference course's folder is "ICS3U-2025" and its recorded code
+    /// "ICS3U": the sentence names the code, as the sidebar shows it.
+    /// MUST FAIL with the old "could not be replaced. It is as it was.", or
+    /// with the folder's name.
     func testAReplaceWithTheListHeldSaysItsSentence() async throws {
         try FileManager.default.createDirectory(at: listFolder, withIntermediateDirectories: true)
         let lockURL: URL = UndoJournal(folderURL: listFolder).lockFileURL
@@ -667,9 +670,12 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         } catch {
             XCTAssertEqual(
                 error.localizedDescription,
-                RefusedForAnotherChange.said(RefusedForAnotherChange.replaceReferenceCourse(course: "ICS3U-2025", listIsBusy: true))
+                RefusedForAnotherChange.said(RefusedForAnotherChange.replaceReferenceCourse(course: "ICS3U", listIsBusy: true))
             )
         }
         XCTAssertEqual(whatThePlaceHolds(), "old")
+        XCTAssertEqual(ReferenceReplacer.courseOnTheShelf(
+            folderName: "ICS3U-2025", coursesDirectoryURL: coursesDirectoryURL
+        )?.displayCode, "ICS3U", "the fixture's code differs from its folder")
     }
 }

@@ -707,12 +707,11 @@ enum ReferenceReplacer {
             // the replace's own sentence, its line saying the list was held,
             // never naming another change.
             // Round 23 number 3 (#899 u7-24): the ruled sentence, told by type,
-            // naming the reference course being replaced ("ICS3U-2025").
+            // naming the course as the sidebar shows it, as the flow's other
+            // refusals do.
             if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
                 throw ReferenceReplacer.givingUp(
-                    .anotherChangeIsUnderWay(
-                        course: asked.folderName, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
-                    ),
+                    .anotherChangeIsUnderWay(course: course, listIsBusy: RefusedForAnotherChange.listIsBusy(error)),
                     asked: asked, group: group, stagingURL: stagingURL, world: world, detail: "the Undo list was held"
                 )
             }

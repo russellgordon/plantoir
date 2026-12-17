@@ -938,10 +938,6 @@ struct CourseSettingsView: View {
         }
     }
 
-    /// The line beside the greyed Save while a rename holds the course: the
-    /// course's own line while the course itself is being renamed, the
-    /// folder's otherwise, by the rule the menus use (#899 pm-5;
-    /// Russell, 2026-12-12, round 6 Q4: "the same words everywhere").
     /// Why the Unit word's "Rename…" is greyed, or nil when it is not
     /// (#899 u7-24, Round 23 number 4): while the course, or a folder in
     /// it, is being renamed, the rename's line; while it is being restored,
@@ -961,6 +957,10 @@ struct CourseSettingsView: View {
         return CourseSettingsView.whyTheUnitWordRenameWaits(course: course)
     }
 
+    /// The line beside the greyed Save while a rename holds the course: the
+    /// course's own line while the course itself is being renamed, the
+    /// folder's otherwise, by the rule the menus use (#899 pm-5;
+    /// Russell, 2026-12-12, round 6 Q4: "the same words everywhere").
     static func whySaveWaitsForTheRename(folderPath: String, courseCode: String) -> String {
         let renamingTheCourse: Bool = CourseActivity.courseRenameTarget(folderPath: folderPath, courseCode: courseCode) != nil
         return SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse)
