@@ -48,7 +48,7 @@ public sealed class UndoMenuAnswerCasesTests
             Assert.True((bool)row["enabled"]! == shown.IsEnabled, name);
             replayed++;
         }
-        Assert.Equal(cases.Count - 4, replayed);
+        Assert.Equal(cases.Count - 2, replayed);
     }
 
     /// <summary>The judged answer each situation is, by the rules of <c>menuAnswerCasesHow</c> (the judging itself: <see cref="EditUndoMenuTests"/>).</summary>

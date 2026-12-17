@@ -1064,11 +1064,9 @@ internal static class NamedGapLedger
         // #949 E2: a step whose section something else holds; E1 replays every other row (UndoMenuAnswerCasesTests).
         Owed(UndoMenuAnswerCases, 949, V200, Reason949E2,
              "a step whose section something else holds: greyed, its title naming the step (u7-12)"),
-        // #949 E1a's review, MEDIUM 2: judged by the test's table only; held until driven through real lists (E1e drove the unreachable folder: EditUndoMenuTests).
+        // #949 E1a's review, MEDIUM 2: judged by the test's table only; held until driven through real lists (E1e drove the unreachable folder, E1f the unreadable head and the dropped redo: EditUndoMenuTests).
         Owed(UndoMenuAnswerCases, 949, V200, Reason949E1Judge,
-             "a step this version cannot read at the head: greyed, plain",
-             "a Settings change: plain Undo, enabled (Q-T)",
-             "a redo refused and dropped: Redo greyed and plain (ruling 20)"),
+             "a Settings change: plain Undo, enabled (Q-T)"),
         // #1071 D2 (2026-12-17): the scheduleRan line's fold row (a Schedule Deploy step leaves the list when its deploy runs); Windows' copy of #1071 D6 folds it.
         Owed(UndoFoldMoves, 1071, V200, Reason1071D2,
              "done, holding an external op that sets scheduledDeploy:<job> --scheduleRan (with that job)--> ranOut (off the list, nothing shown)"),
