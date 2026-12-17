@@ -39,6 +39,12 @@ public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, s
 
     /// <summary>#949 E5: the item was greyed, so nothing was tried.</summary>
     public bool WasGreyed { get; init; }
+
+    /// <summary>#949 E5's review (LOW 1): Cancel was chosen at the Obsidian question.</summary>
+    public bool ChoseCancel { get; init; }
+
+    /// <summary>#949 E5's review (LOW 1): judged again, the item was greyed or its step gone, and no reason has words.</summary>
+    public bool StepIsGoneNow { get; init; }
 }
 
 /// <summary>
@@ -150,6 +156,9 @@ public sealed class EditMenuUndo
             Said = choice.Said,
             DeployOffer = choice.DeployOffer,
             Title = item.Title,
+            ChoseCancel = choice.ChoseCancel,
+            StepIsGoneNow = !choice.MovedTheStep && !choice.ChoseCancel && choice.Said is null
+                && choice.Outcome.Kind is UndoOutcomeKind.NotAvailable or UndoOutcomeKind.NothingToUndo or UndoOutcomeKind.NothingToRedo,
         };
     }
 

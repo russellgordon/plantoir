@@ -18,6 +18,9 @@ internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved
 
     /// <summary>#949 E6: the sections the move left out of step with their websites, for the offer to deploy.</summary>
     internal UndoDeployDecision? DeployOffer { get; init; }
+
+    /// <summary>#949 E5's review (LOW 1): the teacher chose Cancel at the Obsidian question, so nothing moved.</summary>
+    internal bool ChoseCancel { get; init; }
 }
 
 /// <summary>
@@ -222,7 +225,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                 if (!goAhead)
                 {
                     await Refresh();
-                    return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder);
+                    return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder) { ChoseCancel = true };
                 }
                 // A hold begun while the question was open (an assistant's
                 // turn starting) is looked for too, before Obsidian is quit

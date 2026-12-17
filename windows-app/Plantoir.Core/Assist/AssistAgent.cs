@@ -712,12 +712,12 @@ public sealed class AssistAgent
 
     /// <summary>
     /// #949 E5: Edit ▸ Undo (true) or Redo (false) on this window's working
-    /// folder, answered with what the window says. Set only by Plantoir's own
-    /// assistant window; read only on its local surface.
+    /// folder, answered with what the window says and whether a step moved.
+    /// Set only by Plantoir's own assistant window; read only on its local surface.
     /// </summary>
-    public Func<bool, Task<string>>? EditUndoFromThisWindow { get; set; }
+    public Func<bool, Task<AssistEditUndoAnswer>>? EditUndoFromThisWindow { get; set; }
 
-    /// <summary>#949 E5: this window's previous turn ran undo_last_change ("put it back" is then a Redo; no timer).</summary>
+    /// <summary>#949 E5: this window's previous turn's undo_last_change moved a step ("put it back" is then a Redo; no timer). E5's review, MEDIUM 2: never after one that moved nothing, as on the mac.</summary>
     private bool _previousTurnWasAnUndo;
 
     /// <summary>Whether the Section menu is changing this section right now (#489's claim, <c>SectionMenuActivity</c>).</summary>
@@ -930,8 +930,8 @@ public sealed class AssistAgent
         {
             ActivityTrail.Note(ActivityTrail.Event.AssistantMatchedAFixedPhrase,
                 "matched in code, not sent to the model \u2014 Edit \u25B8 Redo", _courseCode, _section);
-            string redone = await editUndo(false);
-            return new List<Line> { new("tools", redone) };
+            AssistEditUndoAnswer redone = await editUndo(false);
+            return new List<Line> { new("tools", redone.Reply) };
         }
 
         if (await PreviewAskedForPlainly(text) is { } handled) return handled;
@@ -2366,9 +2366,10 @@ public sealed class AssistAgent
             ShownCourseCode = ShownCourseCode,
         };
         var (answer, handed) = await runner.Run(call, cancellation);
-        // #949 E5: a turn that ran Edit > Undo here makes "put it back" a Redo next turn.
-        if (EditUndoFromThisWindow is not null
-            && string.Equals(call["function"]?["name"]?.GetValue<string>(), "undo_last_change", StringComparison.OrdinalIgnoreCase))
+        // #949 E5: a turn whose Edit > Undo here moved a step makes "put it
+        // back" a Redo next turn; greyed, refused or cancelled, it does not
+        // (E5's review, MEDIUM 2; the mac's theLastUndoMovedAStep).
+        if (runner.TheLastUndoMovedAStep)
             _previousTurnWasAnUndo = true;
         if (answer.ConversationBackupPath is { } savedCopy) OnConversationBackup?.Invoke(savedCopy);
         // The MODEL is given the long half; the teacher's line is added by

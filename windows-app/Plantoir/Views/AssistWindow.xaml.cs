@@ -98,34 +98,15 @@ public sealed partial class AssistWindow : Window
     }
 
     /// <summary>
-    /// The main window a build or deploy should run in. The one this window
-    /// was opened from, while it is still open; otherwise another window on
-    /// the same working folder; otherwise a NEW one, opened here so that a
-    /// teacher who closed the main window and kept revising still sees the
-    /// build they approved (mac row 300's case). The fresh window is used by
-    /// IDENTITY — the object just returned — never looked up by the folder
-    /// it will end up showing, which is the trap row 300 records. Must be
-    /// called on the UI thread, which every caller here is.
-    /// </summary>
-    /// <summary>
-    /// A window already showing THIS section's folder, or null.
-    ///
-    /// <para><c>_main</c> only counts while it still shows <c>_folder</c>.
-    /// Nothing closes an assistant window when the main window is pointed at
-    /// another working folder, so it can outlive the folder it was opened
-    /// beside — and a hand-back into a window showing something else presses
-    /// buttons about a course that folder has never had (#162).</para>
-    /// </summary>
-    /// <summary>
     /// #949 E5: Edit ▸ Undo or Redo on this window's folder, through the
     /// window on it. This turn's own hold is let go while it runs: the
     /// window's assistant is idle for its own Undo (Round 22 number 3), so a
     /// step on its own section is not greyed by the turn that asked for it.
     /// </summary>
-    private async Task<string> EditUndoFromThisWindow(bool backward)
+    private async Task<AssistEditUndoAnswer> EditUndoFromThisWindow(bool backward)
     {
         if (MainWindowForBuilds() is not { } main)
-            return backward ? AssistWording.NothingToUndoInThisWorkingFolder : AssistWording.NothingToRedoInThisWorkingFolder;
+            return new AssistEditUndoAnswer(backward ? AssistWording.NothingToUndoInThisWorkingFolder : AssistWording.NothingToRedoInThisWorkingFolder, false);
         AssistActivity.ReportWork(_folder, _course.Code, _section, working: false);
         try
         {
@@ -137,6 +118,15 @@ public sealed partial class AssistWindow : Window
         }
     }
 
+    /// <summary>
+    /// A window already showing THIS section's folder, or null.
+    ///
+    /// <para><c>_main</c> only counts while it still shows <c>_folder</c>.
+    /// Nothing closes an assistant window when the main window is pointed at
+    /// another working folder, so it can outlive the folder it was opened
+    /// beside — and a hand-back into a window showing something else presses
+    /// buttons about a course that folder has never had (#162).</para>
+    /// </summary>
     private MainWindow? MainWindowShowingThisSection()
     {
         if (_main is { IsClosed: false } main && App.WindowFor(_folder) == main) return main;
@@ -166,6 +156,15 @@ public sealed partial class AssistWindow : Window
     /// <summary>
     /// Where a build or a deploy this conversation asked for is carried out —
     /// a window on this section's own folder, opened if there is none.
+    ///
+    /// <para>The main window a build or deploy should run in. The one this window
+    /// was opened from, while it is still open; otherwise another window on
+    /// the same working folder; otherwise a NEW one, opened here so that a
+    /// teacher who closed the main window and kept revising still sees the
+    /// build they approved (mac row 300's case). The fresh window is used by
+    /// IDENTITY — the object just returned — never looked up by the folder
+    /// it will end up showing, which is the trap row 300 records. Must be
+    /// called on the UI thread, which every caller here is.</para>
     /// </summary>
     private MainWindow? MainWindowForBuilds()
     {

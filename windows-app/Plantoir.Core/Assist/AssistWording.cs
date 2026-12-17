@@ -561,6 +561,17 @@ public static partial class AssistWording
     public const string NothingToRedoInThisWorkingFolder =
         "There is nothing to redo in this working folder right now.";
 
+    /// <summary>Round 37 number 3: Cancel chosen at the Obsidian question after "undo that"; <paramref name="title"/> is the item's title ("Undo Rename Course").</summary>
+    public static string EditUndoCancelled(string title) =>
+        $"Plantoir did not undo {TheStepIn(title, "Undo ")}, because you chose Cancel.";
+
+    /// <summary>Round 37 number 3: the same after "redo that" ("Redo Rename Course").</summary>
+    public static string EditRedoCancelled(string title) =>
+        $"Plantoir did not redo {TheStepIn(title, "Redo ")}, because you chose Cancel.";
+
+    private static string TheStepIn(string title, string verb) =>
+        title.StartsWith(verb, StringComparison.Ordinal) ? title[verb.Length..] : title;
+
     public const string ACreatedPageCanBeTakenBack =
         "“Undo that” takes the page away again, as long as you have not written anything in it yet. Once you have, it is yours and I will leave it alone.";
 

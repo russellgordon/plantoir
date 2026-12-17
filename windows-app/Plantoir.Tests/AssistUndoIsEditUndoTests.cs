@@ -99,6 +99,10 @@ public sealed class AssistUndoIsEditUndoTests : IDisposable
             AssistWording.NothingToUndoInThisWorkingFolder);
         Assert.Equal("There is nothing to redo in this working folder right now.",
             AssistWording.NothingToRedoInThisWorkingFolder);
+        Assert.Equal("Plantoir did not undo Rename Course, because you chose Cancel.",
+            AssistWording.EditUndoCancelled("Undo Rename Course"));
+        Assert.Equal("Plantoir did not redo Rename Course, because you chose Cancel.",
+            AssistWording.EditRedoCancelled("Redo Rename Course"));
     }
 
     /// <summary>
@@ -155,7 +159,7 @@ public sealed class AssistUndoIsEditUndoTests : IDisposable
     public void TheWindowShowsTheResultAndOffersToDeploy()
     {
         string edit = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.EditMenu.cs")).Replace("\r\n", "\n", StringComparison.Ordinal);
-        int start = edit.IndexOf("internal async Task<string> UndoFromTheAssistantWindow(", StringComparison.Ordinal);
+        int start = edit.IndexOf("internal async Task<AssistEditUndoAnswer> UndoFromTheAssistantWindow(", StringComparison.Ordinal);
         Assert.True(start >= 0, "the main window's door for the assistant window is there");
         int end = edit.IndexOf("\n    }\n", start, StringComparison.Ordinal);
         string door = edit.Substring(start, end - start);
@@ -166,5 +170,58 @@ public sealed class AssistUndoIsEditUndoTests : IDisposable
         string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "AssistWindow.xaml.cs"));
         Assert.Contains("UndoFromTheAssistantWindow(backward, _folder, _course.Code)", window);
         Assert.Contains("EditUndoFromThisWindow = EditUndoFromThisWindow", window);
+    }
+
+    /// <summary>
+    /// E5's review, MEDIUM 1 (the mac's sheetOrAlertIsOpen, and the menu's own
+    /// way in): while a dialog is open in the window, "undo that" is greyed
+    /// and says the nothing line, before the folder's list is judged. MUST
+    /// FAIL with the gate gone.
+    /// </summary>
+    [Fact]
+    public void UndoThatIsGreyedWhileADialogIsOpen()
+    {
+        string edit = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.EditMenu.cs")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        int start = edit.IndexOf("internal async Task<AssistEditUndoAnswer> UndoFromTheAssistantWindow(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        string door = edit.Substring(start, edit.IndexOf("\n    }\n", start, StringComparison.Ordinal) - start);
+        int gate = door.IndexOf("if (DialogGate.IsOpen(Content?.XamlRoot))", StringComparison.Ordinal);
+        int judged = door.IndexOf("_editUndo.ChooseFromTheAssistantWindow(", StringComparison.Ordinal);
+        Assert.True(gate > 0 && judged > gate, "the dialog is asked about before anything is judged");
+        Assert.Contains("{ WasGreyed = true }, backward)", door.Substring(gate, judged - gate));
+    }
+
+    /// <summary>
+    /// E5's review, LOW 1 (Round 37 number 3): Cancel at the Obsidian question
+    /// moves nothing and the window says it did not undo the step. MUST FAIL
+    /// with the reply blank after Cancel.
+    /// </summary>
+    [Fact]
+    public async Task CancelAtTheObsidianQuestionSaysItDidNotUndo()
+    {
+        var mine = new EditUndoFolder(_root, "A");
+        string page = mine.Make("addSection", "TST1O", "One");
+        var obsidian = new EditUndoObsidian(
+            (list, seq, direction) => new UndoObsidianHold.Request(seq, UndoObsidianHold.Question.UndoRenameCourse,
+                mine.Full("courses/ICS4U"), mine.Full("courses/ICS3U"), [mine.Full("courses/ICS4U")]),
+            (request, direction) => Task.FromResult(false),
+            new UndoObsidianHold.ObsidianCalls(() => Task.CompletedTask, () => false, (from, to) => { }, vaults => Task.CompletedTask));
+        var menu = new EditMenuUndo(new EditUndoMenu(() => mine.Folder, candidate => mine.List, obsidian), null);
+
+        EditMenuChoice choice = await menu.ChooseFromTheAssistantWindow(true, mine.Folder, "TST1O");
+
+        Assert.False(choice.MovedTheStep);
+        Assert.True(File.Exists(page));
+        Assert.Equal(AssistWording.EditUndoCancelled(choice.Title!), AssistEditUndoReply.For(choice, true));
+        Assert.False(AssistEditUndoReply.Answer(choice, true).MovedTheStep);
+    }
+
+    /// <summary>E5's review, LOW 1: judged again, the step gone or the item greyed, with no words of its own: the nothing line. MUST FAIL with the reply blank.</summary>
+    [Fact]
+    public void AStepGoneWhenJudgedAgainSaysTheNothingLine()
+    {
+        var gone = new EditMenuChoice(false, false, "C:\\A", null, null) { StepIsGoneNow = true, Title = "Undo Add Section" };
+        Assert.Equal(AssistWording.NothingToUndoInThisWorkingFolder, AssistEditUndoReply.For(gone, true));
+        Assert.Equal(AssistWording.NothingToRedoInThisWorkingFolder, AssistEditUndoReply.For(gone with { Title = "Redo Add Section" }, false));
     }
 }

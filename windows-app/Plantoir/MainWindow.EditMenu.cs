@@ -337,8 +337,13 @@ public sealed partial class MainWindow
     /// the folder window behind the assistant's), then E6's offer to deploy
     /// in this window; the reply is the window's line.
     /// </summary>
-    internal async Task<string> UndoFromTheAssistantWindow(bool backward, string folder, string courseCode)
+    internal async Task<AssistEditUndoAnswer> UndoFromTheAssistantWindow(bool backward, string folder, string courseCode)
     {
+        // Greyed while a dialog is open in this window, as the menu's own way
+        // in is (E3's review, MEDIUM 1) and the mac's sheetOrAlertIsOpen:
+        // nothing moves, and the window says the nothing line (E5's review, MEDIUM 1).
+        if (DialogGate.IsOpen(Content?.XamlRoot))
+            return AssistEditUndoReply.Answer(new EditMenuChoice(false, false, folder, null, null) { WasGreyed = true }, backward);
         EditMenuChoice choice = await _editUndo.ChooseFromTheAssistantWindow(backward, folder, courseCode);
         if (choice.MovedTheStep)
         {
@@ -350,7 +355,7 @@ public sealed partial class MainWindow
             if (!IsClosed && choice.DeployOffer is { } offer)
                 await UndoDeployOffer.OfferInTheChosenWindow(offer, choice.WorkingFolder, new OfferToDeployHere(this));
         }
-        return AssistEditUndoReply.For(choice, backward) ?? "";
+        return AssistEditUndoReply.Answer(choice, backward);
     }
 
     /// <summary>

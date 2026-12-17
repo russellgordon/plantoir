@@ -80,7 +80,10 @@ public sealed class AssistToolRunner
     public Func<Task<string?>>? RebuildPreviewInApp { get; init; }
 
     /// <summary>#949 E5: Edit ▸ Undo or Redo on the assistant window's folder; read only on <see cref="AssistSurface.LocalWindow"/>.</summary>
-    public Func<bool, Task<string>>? EditUndoFromThisWindow { get; init; }
+    public Func<bool, Task<AssistEditUndoAnswer>>? EditUndoFromThisWindow { get; init; }
+
+    /// <summary>#949 E5's review (MEDIUM 2): this runner's undo_last_change moved a step on the window's folder.</summary>
+    public bool TheLastUndoMovedAStep { get; private set; }
 
     public Action? StartDeployInApp { get; init; }
     public Func<Task<string?>>? StartDeployInAppAsync { get; init; }
@@ -243,17 +246,21 @@ public sealed class AssistToolRunner
         // after reading one of these, a small model restates it, and the
         // teacher saw the same sentence twice. There is nothing next: the
         // main window has the work.
-        // The Section menu's claim (#489): the in-app assistant's change to a
-        // section the menu is changing right now is refused before anything
-        // is backed up or written, so two undo lists never interleave on one
-        // section. The menu itself, and every read, go ahead.
         // #949 E5: on Plantoir's own window, undo_last_change is Edit > Undo
         // on the window's folder, with the menu's own greying and holds; the
         // outside assistants keep their conversation's undo (Round 27 number 5).
         if (Surface == AssistSurface.LocalWindow && EditUndoFromThisWindow is { } editUndo
             && name.Equals("undo_last_change", StringComparison.OrdinalIgnoreCase))
-            return Handed(await editUndo(true));
+        {
+            AssistEditUndoAnswer undone = await editUndo(true);
+            TheLastUndoMovedAStep = undone.MovedTheStep;
+            return Handed(undone.Reply);
+        }
 
+        // The Section menu's claim (#489): the in-app assistant's change to a
+        // section the menu is changing right now is refused before anything
+        // is backed up or written, so two undo lists never interleave on one
+        // section. The menu itself, and every read, go ahead.
         if (Surface == AssistSurface.LocalWindow && IsWriteTool(name) && SectionIsChangingFromTheMenu?.Invoke() == true)
             return Handed(AssistWording.SectionIsChangingFromTheMenu(_courseCode, _section.ToString(), CourseNoun));
 
