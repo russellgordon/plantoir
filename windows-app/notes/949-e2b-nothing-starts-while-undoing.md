@@ -34,3 +34,12 @@ While an Undo or Redo of this copy moves a section, nothing in this copy starts 
 ## Must-fail rows
 
 `windows-app/notes/949-e2b-mustfail.json`, 6 rows (brief row 5, a sibling greyed too, course items, the menu not redrawn, the section window's buttons, the HIGH), each `old` found exactly once (checked by script). Not run by the writer.
+
+## Runs (VM A)
+
+- Tests first 33e8a641f (stubs): not run red by the writer; the clerk's `--red`.
+- Head b0fcfd8fc: 72 classes (own, UndoLeaseTakingTests with the HIGH's two, every class that reads a changed file, ContractTests, NamedGapLedgerTests, DateTextTests, CourseSettingsHeldFileTests): 880 passed, 1 skipped, 0 failed. `CopyGreysPreviewAndDeployTests` and `CourseRestoreGreysTests` scan the buttons' calls and now read `copying || undoing`. The list is the default of `vm-tools/guest/949-e2b-classes.ps1`.
+
+## Gates
+
+PC suite at the merge window. No Mac gate: `contracts/` unchanged.
