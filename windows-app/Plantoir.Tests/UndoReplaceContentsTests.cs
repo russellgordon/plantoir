@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -282,5 +283,202 @@ public sealed class UndoReplaceContentsTests : IDisposable
         Assert.False(File.Exists(leftOut));
         Assert.True(File.Exists(after));
         Assert.True(File.Exists(UndoDoor.FullPath(_root, BeforeZip)));
+    }
+
+    // ---- The move through the door (the brief's done-items 2 and 3) ----------------
+
+    private const string GoneOwner = "2147483000\nPlantoir\n2026-12-01T10:00:00.0000000Z\n2026-12-01T09:59:00.000Z\n";
+    private const string LeftOutPage = "section1/node_modules/kept.js";
+
+    private static readonly Dictionary<string, string> ContentsBefore = new(StringComparer.Ordinal)
+    {
+        ["course_config.json"] = "{}", ["section1/Day 1.md"] = "# Day 1\n\nBefore.\n",
+    };
+
+    private static readonly Dictionary<string, string> ContentsAfter = new(StringComparer.Ordinal)
+    {
+        ["course_config.json"] = "{}", ["section1/Day 1.md"] = "# Day 1\n\nFrom the backup.\n", ["section1/Day 2.md"] = "# Day 2\n",
+    };
+
+    private readonly UndoTestClock _clock = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
+
+    private string Folder => Path.Combine(_root, "wf");
+    private string Courses => Path.Combine(Folder, "courses");
+    private string Course => Path.Combine(Courses, Code);
+
+    private UndoJournal Journal(bool everyProcessIsGone = false) =>
+        new(Path.Combine(_root, "undo"), _clock, process => !everyProcessIsGone && process is not null && process.Pid == Environment.ProcessId,
+            step => UndoJournalChecks.FolderIsReachable(step, _clock), memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
+
+    private static void WriteAll(string folder, Dictionary<string, string> files)
+    {
+        foreach ((string path, string text) in files)
+        {
+            string full = UndoTreeReading.Under(folder, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllText(full, text);
+        }
+    }
+
+    private Dictionary<string, string> ContentsOfTheCourse()
+    {
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string file in Directory.EnumerateFiles(Course, "*", SearchOption.AllDirectories))
+            found[Path.GetRelativePath(Course, file).Replace('\\', '/')] = File.ReadAllText(file);
+        return found;
+    }
+
+    /// <summary>Zips <paramref name="files"/> with the course's folder at the top, as a backup is; returns the zip's full path.</summary>
+    private string ZipOf(Dictionary<string, string> files, string relative, string name)
+    {
+        string source = Path.Combine(_root, "src-" + name, Code);
+        WriteAll(source, files);
+        string zip = UndoDoor.FullPath(Folder, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(zip)!);
+        ZipFile.CreateFromDirectory(source, zip, CompressionLevel.Fastest, includeBaseDirectory: true);
+        return zip;
+    }
+
+    /// <summary>
+    /// A step holding one replaceContents, made by hand (no door records it
+    /// yet, S4b): the course holds the backup's contents, as the restore left
+    /// it; before's zip holds the contents before (less what it left out,
+    /// which the leftOut zip holds), after's the backup's.
+    /// </summary>
+    private UndoOp MakeTheStep(UndoJournal journal, bool withLeftOut = false, bool archiveListsDifferently = false)
+    {
+        Directory.CreateDirectory(Path.Combine(Courses, ".internal"));
+        var before = new Dictionary<string, string>(ContentsBefore);
+        var archived = new Dictionary<string, string>(ContentsBefore);
+        if (archiveListsDifferently) archived.Remove("section1/Day 1.md");
+        string beforeZip = ZipOf(archived, BeforeZip, "before");
+        string afterZip = ZipOf(ContentsAfter, AfterZip, "after");
+        string? leftOutZip = null;
+        if (withLeftOut)
+        {
+            before[LeftOutPage] = "left out\n";
+            leftOutZip = ZipOf(new Dictionary<string, string> { [LeftOutPage] = "left out\n" }, LeftOutZip, "leftout");
+        }
+        string beforeFolder = Path.Combine(_root, "listing-before", Code);
+        WriteAll(beforeFolder, before);
+        UndoTreeListing listingBefore = UndoReplaceContents.Listing(beforeFolder)!;
+        // The course as the restore left it: the backup's contents, its times as the zip holds them.
+        ZipFile.ExtractToDirectory(afterZip, Courses);
+        UndoTreeListing listingAfter = UndoReplaceContents.Listing(Course)!;
+        JsonObject op = AnOp();
+        op["before"] = SideOf(beforeZip, BeforeZip, listingBefore.Sha);
+        op["after"] = SideOf(afterZip, AfterZip, listingAfter.Sha);
+        op["blobs"] = new JsonArray(listingBefore.Sha, listingAfter.Sha);
+        if (leftOutZip is not null)
+            op["leftOut"] = new JsonObject { ["zip"] = LeftOutZip, ["identity"] = ((JsonObject)SideOf(leftOutZip, LeftOutZip, ShaA)["identity"]!).DeepClone() };
+        UndoOutcome made = new UndoDoor(journal).Perform(new UndoOpsDraft
+        {
+            ActionKey = "restoreFromBackup", MadeBy = "menu", WorkingFolder = Folder, Course = Code, Ops = [op],
+            Blobs = [listingBefore.Bytes, listingAfter.Bytes],
+        });
+        Assert.Equal(UndoOutcomeKind.Applied, made.Kind);
+        return Read(op);
+    }
+
+    /// <summary>(9, done-item 2) Undo puts the contents before back in the same folder, what the archive left out included; Redo puts the backup's in again; both zips stay.</summary>
+    [Fact]
+    public void UndoAndRedoReplaceTheContentsInPlace()
+    {
+        UndoJournal journal = Journal();
+        MakeTheStep(journal, withLeftOut: true);
+        long folderNumber = UndoFileIdentity.ReadingAt(Course).Identity!.FileNumber;
+        Assert.True(new UndoDoor(journal).JudgeForTheMenu(true).IsEnabled);
+        Assert.Equal(UndoOutcomeKind.Undone, new UndoDoor(journal).Undo().Kind);
+        var expectedBefore = new Dictionary<string, string>(ContentsBefore) { [LeftOutPage] = "left out\n" };
+        Assert.Equal(expectedBefore, ContentsOfTheCourse());
+        Assert.Equal(folderNumber, UndoFileIdentity.ReadingAt(Course).Identity!.FileNumber);
+        Assert.Equal(UndoOutcomeKind.Redone, new UndoDoor(journal).Redo().Kind);
+        Assert.Equal(ContentsAfter, ContentsOfTheCourse());
+        Assert.Equal(folderNumber, UndoFileIdentity.ReadingAt(Course).Identity!.FileNumber);
+        Assert.True(File.Exists(UndoDoor.FullPath(Folder, BeforeZip)));
+        Assert.True(File.Exists(UndoDoor.FullPath(Folder, AfterZip)));
+    }
+
+    /// <summary>(10) A page edited since greys Undo, nothing written, the list kept; the backup gone greys Redo in the menu and at the door.</summary>
+    [Fact]
+    public void AChangeSinceOrAZipGoneGreysItsDirection()
+    {
+        UndoJournal journal = Journal();
+        MakeTheStep(journal);
+        string page = Path.Combine(Course, "section1", "Day 1.md");
+        File.WriteAllText(page, "edited since\n");
+        Assert.False(new UndoDoor(journal).JudgeForTheMenu(true).IsEnabled);
+        Assert.Equal(UndoOutcomeKind.NotAvailable, new UndoDoor(journal).Undo().Kind);
+        Assert.Equal("edited since\n", File.ReadAllText(page));
+        File.WriteAllText(page, ContentsAfter["section1/Day 1.md"]);
+        File.SetLastWriteTimeUtc(page, File.GetLastWriteTimeUtc(Path.Combine(Course, "section1", "Day 2.md")));
+        Assert.Equal(UndoOutcomeKind.Undone, new UndoDoor(journal).Undo().Kind);
+        File.Delete(UndoDoor.FullPath(Folder, AfterZip));
+        Assert.False(new UndoDoor(journal).JudgeForTheMenu(false).IsEnabled);
+        Assert.Equal(UndoOutcomeKind.NotAvailable, new UndoDoor(journal).Redo().Kind);
+        Assert.Equal(ContentsBefore, ContentsOfTheCourse());
+    }
+
+    /// <summary>(11) The staged contents are checked before the first move: a safety archive that does not hold the course as listed moves nothing and leaves no staging.</summary>
+    [Fact]
+    public void ContentsThatListDifferentlyMoveNothing()
+    {
+        UndoJournal journal = Journal();
+        MakeTheStep(journal, archiveListsDifferently: true);
+        Assert.Equal(UndoOutcomeKind.NotAvailable, new UndoDoor(journal).Undo().Kind);
+        Assert.Equal(ContentsAfter, ContentsOfTheCourse());
+        string restoring = Path.Combine(Courses, ".internal", RestoreSwap.RestoringName);
+        Assert.True(!Directory.Exists(restoring) || Directory.GetDirectories(restoring).Length == 0);
+    }
+
+    /// <summary>
+    /// (12, done-item 3) An Undo killed part way through its restore (its
+    /// record at swapping after k moves, or at done, its process gone):
+    /// recovery settles the course by RestoreSettle first, so the folder is
+    /// whole after or whole before, and then the listing judges the step.
+    /// </summary>
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(-1, true)]
+    public void AKilledUndoIsSettledFirstThenJudged(int movesMade, bool done)
+    {
+        UndoJournal journal = Journal();
+        UndoOp op = MakeTheStep(journal);
+        var stopping = new UndoSeams { StopsHere = (point, _) => point == "afterUndoing" };
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, new UndoDoor(journal, seams: stopping).Undo().Kind);
+        long seq = journal.Read().Folded.Steps.Keys.Max();
+        // The restore the Undo ran, left as a kill leaves it.
+        string staging = Path.Combine(Courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
+        string unpacked = Path.Combine(staging, RestoreSwap.UnpackName);
+        ZipFile.ExtractToDirectory(UndoDoor.FullPath(Folder, BeforeZip), unpacked);
+        string aside = Path.Combine(staging, RestoreSwap.AsideName);
+        Directory.CreateDirectory(aside);
+        List<RestoreSwap.Move> moves = RestoreSwap.PlanCourseSwap(Course, Path.Combine(unpacked, Code), aside, Courses, RestoreSwap.KeptInPlace);
+        int made = done ? moves.Count : movesMade;
+        for (int index = 0; index < made; index++)
+            CourseRestorer.MoveEntry(Path.Combine(Courses, moves[index].From), Path.Combine(Courses, moves[index].To));
+        RestoreRecord.Write(new RestoreRecord
+        {
+            Course = Code, Backup = Path.GetFileName(BeforeZip), From = "backups", Phase = done ? RestoreRecord.Done : RestoreRecord.Swapping,
+            Moves = moves, Computer = ThisComputer.Id, Owner = GoneOwner, WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow),
+            JournalStep = $"{journal.ComputerId()}-{seq}", KeepsWhatWasReplaced = true,
+        }, staging);
+
+        UndoJournal afterTheKill = Journal(everyProcessIsGone: true);
+        afterTheKill.WithLock(writer => { UndoRecovery.Run(writer, afterTheKill, true, false, null, null, null); });
+
+        Assert.True(!Directory.Exists(staging));
+        if (done)
+        {
+            Assert.Equal(ContentsBefore, ContentsOfTheCourse());
+            Assert.Equal(UndoOutcomeKind.Redone, new UndoDoor(Journal()).Redo().Kind);
+        }
+        else
+        {
+            Assert.Equal(ContentsAfter, ContentsOfTheCourse());
+            Assert.Equal(UndoOutcomeKind.Undone, new UndoDoor(Journal()).Undo().Kind);
+        }
+        Assert.True(op.Readable);
     }
 }
