@@ -350,6 +350,7 @@ public sealed class UndoRestoreFromArchivedStepTests : IDisposable
         ArchivedItem item = ArchiveTheCourse();
         UndoForThisProcess list = List();
         Exception refused;
+        Directory.CreateDirectory(ListFolder);
         using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
             refused = Assert.ThrowsAny<Exception>(() => Restore(item, list));
 

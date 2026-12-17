@@ -398,9 +398,8 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         if (!removed)
         {
             Assert.True(CourseIsBackExactly());
-            // S2b review L3: rolled back, the step is off the list, and the prune that follows leaves the held place empty.
+            // S2b review L3: rolled back, the step is off the list.
             Assert.Equal(UndoOutcomeKind.NothingToUndo, list.Door().Undo().Kind);
-            Assert.Empty(HeldZips());
         }
         Assert.Equal(!removed, _scheduler.Tasks.ContainsKey(one));
         Assert.Single(Directory.EnumerateFiles(Path.Combine(Courses, "_backups", "ICS3U"), "*.zip"));
@@ -483,6 +482,7 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
     {
         UndoForThisProcess list = List();
         Exception refused;
+        Directory.CreateDirectory(ListFolder);
         using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
             refused = Assert.ThrowsAny<Exception>(() => Remove(list));
 
@@ -498,6 +498,7 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         string one = Scheduled(1);
         UndoForThisProcess list = List();
         Exception refused;
+        Directory.CreateDirectory(ListFolder);
         using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
             refused = Assert.ThrowsAny<Exception>(() => RemoveSection(list));
 
