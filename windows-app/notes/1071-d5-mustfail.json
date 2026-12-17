@@ -1,0 +1,112 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployGreying.swift",
+    "find": "                connected: connected ?? true,\n",
+    "replace": "                connected: true,\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testOfflineGreysUndoDeployWithTheInternetLine",
+    "what": "offline not greyed"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployGreying.swift",
+    "find": "                tokenInSettings = facts.hasToken(destination) ?? true\n",
+    "replace": "                tokenInSettings = facts.hasToken(\"netlify\") ?? true\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testCloudflareTokenGoneNamesCloudflare",
+    "what": "the wrong host's token asked, so the wrong host in line 2"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployStep.swift",
+    "find": "            if age > netlifyKeepsDays * 86_400 {\n",
+    "replace": "            if age > (netlifyKeepsDays + 1) * 86_400 {\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testNetlifysThirtyDays",
+    "what": "the 30-day sum off by one day"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployGreying.swift",
+    "find": "        for op in step.ops where op.knownKind == .external {\n            guard let target = op.target,\n",
+    "replace": "        for op in step.ops {\n            guard let target = op.target ?? (op.destination == nil ? nil : \"website:ICS3U/section1/netlify\"),\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testAFolderLegNeedsNoneAndTheFirstLegGivesTheLine",
+    "what": "a folder-only deploy greyed"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "route: .greyed, reason: answer.reason)",
+    "replace": "route: .theList, reason: answer.reason)",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testTheStepBelowAGreyedDeployCannotBeReached",
+    "what": "the greyed deploy chosen anyway, so the step below is reachable"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoMenuAnswer.swift",
+    "find": "        case .nothing, .notReadable, .anotherChangeIsUnderWay:\n            return UndoMenuJudgedAnswer.greyedPlain(direction)\n",
+    "replace": "        case .nothing, .notReadable, .anotherChangeIsUnderWay:\n            var plain: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer.greyedPlain(direction)\n            plain.reason = \"Connect to the internet to undo this deploy.\"\n            return plain\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testOtherGreyedCasesHaveNoLine",
+    "what": "a reason line on a ruling-10 grey"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployGreying.swift",
+    "find": "        let redo: Bool = direction == .forward\n",
+    "replace": "        let redo: Bool = false\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testRedoIsGreyedWithItsOwnLine",
+    "what": "Redo given Undo's line"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/UndoMenuState.swift",
+    "find": "            UndoMenuReading.networkChanged,\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testBackOnlineIsEnabledAtTheNextRefresh",
+    "what": "a change of network not a refresh point"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "route: .greyed, reason: answer.reason)",
+    "replace": "route: .greyed, reason: nil)",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testTheMenuItemCarriesTheLine",
+    "what": "the menu item without its line"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+    "find": "            if answer == .couldNotRepair {\n",
+    "replace": "            if answer == .couldNotRepair && false {\n",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testASettleThatCannotRenameStopsTheMoveAndKeepsTheOnlyCopy",
+    "what": "D4b review FL1: a settle that could not rename goes on and removes the only copy"
+  }
+]

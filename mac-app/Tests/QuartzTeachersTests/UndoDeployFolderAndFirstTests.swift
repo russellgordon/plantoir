@@ -230,6 +230,31 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         XCTAssertEqual(files(under: siteFolder), deployed, "Redo puts the deploy's files back whole")
     }
 
+    /// Review of D4b's fix, FL1: an Undo cut off after the first rename,
+    /// then the next Undo cannot rename the held place's copy in. The move
+    /// stops there, refused as could not write (no words of its own: the
+    /// refusal's trail line), with one trail line; the
+    /// copy (the only copy of the replaced file) is never removed.
+    func testASettleThatCannotRenameStopsTheMoveAndKeepsTheOnlyCopy() async throws {
+        try putTheDestinationOnASecondDisk()
+        siteBefore = files(under: siteFolder)
+        try await deploy()
+        stopOnce(at: .afterTheFirstRename)
+        try await choose(.backward)
+        let copies: [String] = copiesLeft()
+        XCTAssertFalse(copies.isEmpty, "the cut-off exchange left the held place's copy")
+        UndoFolderDeploy.stopsAt = { (point: UndoFolderDeploy.ExchangeStop, file: URL) -> Bool in
+            return point == .atTheSettleRename
+        }
+        said = []
+        try await choose(.backward)
+        UndoFolderDeploy.stopsAt = nil
+        XCTAssertNil(try redoCandidate(), "the Undo is refused: nothing moved to the Redo side")
+        XCTAssertEqual(copiesLeft(), copies, "the held place's copy is still there, never removed")
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(trail.contains("could not finish a folder deploy's move that was cut off"), trail)
+    }
+
     /// Review of D4b, LOW 1: a folder the deploy added that the teacher
     /// opened in Finder (a lone `.DS_Store`) still goes with Undo.
     func testAnAddedFolderOpenedInFinderStillGoes() async throws {
