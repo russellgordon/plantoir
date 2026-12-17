@@ -30,7 +30,9 @@ The Unit word's Rename… (`CourseSettingsView`, `RefreshUnitWordButton`) is gre
 
 New `CourseRestoreGreysTests`; one test added to `CourseRenameUnderWayTests`; `CopyGreysPreviewAndDeployTests`' source scan follows the new calls. `CourseRestorerTests` named in the brief does not exist.
 
-Classes for the proof (VM A, each class that reads a changed file's source included): see the hand-back; the list is in the run command.
+Runs, VM A, commit line checked after each sync: 586c7cfad (tests first) 15 failed of 748, all new tests, red as meant; e75c24470 748 passed of 748 across the 46 classes below; app project (`build-app.ps1`) Build succeeded, 0 errors.
+
+Classes: CourseRestoreGreysTests, FolderRenameGreysTests, CourseRenameUnderWayTests, FolderRenameClaimTests, CopyGreysPreviewAndDeployTests, FolderRenameButtonsTests, FolderRenameRefusalTests, FolderRenameShownTests, FolderRenameWalkTests, OpenMenuFollowsTheCourseTests, WholeCourseRestoreInTheBackgroundTests, UndoWriterScanTests, DialogTitleScanTests, NamedGapLedgerTests, UndoWordingHeldHereTests, SpecialFolderRenamerTests, FolderRenameCloseTests, FolderRenameHaltTests, CourseSettingsHeldFileTests, RestoreWholeCourseContractTests, ScheduledDeployCancellationTests, SectionRestoreTests, SmallBackupSentenceTests, RenameFolderHeldForTestsTests, ClassesDatedLaterAtDeployTests, CourseBeingCopiedTests, ObsidianOpenRouteTests, ObsidianRouteSourceTests, PreviewBrowserPrivacySourceTests, PreviewNavigationSourceTests, PreviewReportFileTests, PreviewStartRecordTests, PreviewWaitWakesOnTheRunTests, PublishingDestinationsContractTests, ReferenceInterfaceTests, ReferenceRefusalTests, ScheduledRunAnnouncementTests, SectionDeployRunSourceTests, SectionDetailTeardownTests, SectionProblemsSourceTests, StopQuestionsContractTests, TodaysClassContractTests, UndoSheetRecordStepTests, MarksFloorContractTests, PlaceholderFieldNamesSourceTests, CourseSettingsSaveTests.
 
 Must-fail rows: `windows-app/notes/899-win-37-mustfail.json`, 14 rows, ASCII, each `old` once at the head (checked by script). Not run by me.
 
