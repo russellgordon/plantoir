@@ -27,8 +27,6 @@ struct AssistWindowView: View {
     /// Keeps the newest line in view as the conversation grows.
     @Namespace private var bottom
 
-    /// Whether the Restore question is on screen.
-
     /// What has been asked for before, walked with the arrow keys.
     ///
     /// Per section, and kept across launches, because that is what makes it
@@ -154,6 +152,12 @@ struct AssistWindowView: View {
         // beside, gets dragged back every single time.
         .background(WindowAccessor { window in
             hostWindow = window
+            // A window on its session's working folder for Edit ▸ Undo
+            // (#899 M6, the review's MEDIUM).
+            UndoMenuAssistantWindows.register(
+                window, workingFolderURL: session.workingFolder,
+                courseCode: session.courseCode
+            )
             AssistWindowPlacement.remember(
                 window,
                 courseCode: session.courseCode,
@@ -193,6 +197,9 @@ struct AssistWindowView: View {
                 courseCode: session.courseCode,
                 sectionNumber: session.sectionNumber
             )
+            if let hostWindow {
+                UndoMenuAssistantWindows.forget(hostWindow)
+            }
             session.finish()
         }
     }
@@ -239,7 +246,7 @@ struct AssistWindowView: View {
             }
             // And while a Rename folder of the course is under way in any
             // window (#909): the restore refuses then too.
-            .disabled((session.agent?.isBusy ?? false) || AssistSectionRestore.waitsForARename(
+            .disabled(session.isRestoring || (session.agent?.isBusy ?? false) || AssistSectionRestore.waitsForARename(
                 courseCode: session.courseCode, coursesDirectoryURL: session.coursesDirectoryURL
             ) || AssistSectionRestore.waitsForAWholeCourseRestore(
                 courseCode: session.courseCode, coursesDirectoryURL: session.coursesDirectoryURL

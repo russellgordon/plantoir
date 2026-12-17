@@ -16,6 +16,60 @@ struct UndoMenuFolderWindow {
     let front: UndoMenuFront
 }
 
+/// One open window of the built-in assistant, a window on its session's
+/// working folder for Edit ▸ Undo and Redo (#899 M6, the review's MEDIUM;
+/// Round 24: "Edit > Undo acts on the front window's working folder").
+@MainActor
+final class UndoMenuAssistantWindow {
+
+    // MARK: - Stored properties
+
+    weak var window: NSWindow?
+
+    let front: UndoMenuFront
+
+    // MARK: - Initializer
+
+    init(window: NSWindow, front: UndoMenuFront) {
+        self.window = window
+        self.front = front
+    }
+}
+
+/// The open assistant windows, registered by each window as it appears and
+/// taken out as it goes (#899 M6, the review's MEDIUM).
+@MainActor
+enum UndoMenuAssistantWindows {
+
+    // MARK: - Stored properties
+
+    private(set) static var open: [UndoMenuAssistantWindow] = []
+
+    // MARK: - Functions
+
+    /// `window` shows the assistant of `courseCode` in the working folder at
+    /// `workingFolderURL`; a window already registered is registered again
+    /// with what it shows now.
+    static func register(_ window: NSWindow, workingFolderURL: URL, courseCode: String) {
+        forget(window)
+        let front: UndoMenuFront = UndoMenuFront(
+            workingFolderPath: UndoMenuFront.canonicalFolderPath(of: workingFolderURL), courseCode: courseCode
+        )
+        open.append(UndoMenuAssistantWindow(window: window, front: front))
+    }
+
+    /// `window` is closing, and windows already gone are dropped too.
+    static func forget(_ window: NSWindow) {
+        var kept: [UndoMenuAssistantWindow] = []
+        for entry in open {
+            if let shown = entry.window, shown !== window {
+                kept.append(entry)
+            }
+        }
+        open = kept
+    }
+}
+
 /// The app's windows front to back, and those with a working folder model,
 /// as the front folder is found from them (#899 M2, M3).
 @MainActor
@@ -299,14 +353,55 @@ final class UndoMenuState {
         guard let application = NSApp else {
             return UndoMenuWindows.none
         }
-        var folderWindows: [UndoMenuFolderWindow] = []
-        for model in WorkspaceModel.windowModels {
+        let folderWindows: [UndoMenuFolderWindow] = folderWindows(
+            models: WorkspaceModel.windowModels, assistantWindows: UndoMenuAssistantWindows.open, withCourses: true
+        )
+        return UndoMenuWindows(ordered: application.orderedWindows, folderWindows: folderWindows)
+    }
+
+    /// Every window on a working folder, as the one rule reads them: each
+    /// main window's model, and each open assistant window as a window on
+    /// its session's folder and course (#899 M6, the review's MEDIUM), so
+    /// with the assistant in front Edit ▸ Undo acts on its folder.
+    static func folderWindows(
+        models: [WorkspaceModel], assistantWindows: [UndoMenuAssistantWindow], withCourses: Bool
+    ) -> [UndoMenuFolderWindow] {
+        var found: [UndoMenuFolderWindow] = []
+        for model in models {
             if let window = model.window {
-                let front: UndoMenuFront = UndoMenuFront(workingFolderPath: model.undoMenuFolderPath, courseCode: model.selectedCourse?.code)
-                folderWindows.append(UndoMenuFolderWindow(window: window, front: front))
+                var courseCode: String? = nil
+                if withCourses {
+                    courseCode = model.selectedCourse?.code
+                }
+                let front: UndoMenuFront = UndoMenuFront(workingFolderPath: model.undoMenuFolderPath, courseCode: courseCode)
+                found.append(UndoMenuFolderWindow(window: window, front: front))
             }
         }
-        return UndoMenuWindows(ordered: application.orderedWindows, folderWindows: folderWindows)
+        for assistant in assistantWindows {
+            if let window = assistant.window {
+                found.append(UndoMenuFolderWindow(window: window, front: assistant.front))
+            }
+        }
+        return found
+    }
+
+    /// The model an Undo or Redo chosen in `found` belongs to (#899 M4):
+    /// the main window itself, or, for an assistant window in front, the
+    /// topmost main window on the same working folder (#899 M6).
+    static func windowModel(
+        of found: UndoMenuFolderWindow, models: [WorkspaceModel], orderedWindows: [NSWindow]
+    ) -> WorkspaceModel? {
+        for model in models where model.window === found.window {
+            return model
+        }
+        for window in orderedWindows {
+            for model in models where model.window === window {
+                if model.undoMenuFolderPath != nil && model.undoMenuFolderPath == found.front.workingFolderPath {
+                    return model
+                }
+            }
+        }
+        return nil
     }
 
     /// The first of `orderedWindows`, front to back, that is one of
@@ -337,19 +432,12 @@ final class UndoMenuState {
         guard let application = NSApp else {
             return nil
         }
-        var folderWindows: [UndoMenuFolderWindow] = []
-        for model in WorkspaceModel.windowModels {
-            if let window = model.window {
-                let front: UndoMenuFront = UndoMenuFront(workingFolderPath: model.undoMenuFolderPath, courseCode: nil)
-                folderWindows.append(UndoMenuFolderWindow(window: window, front: front))
-            }
-        }
+        let folderWindows: [UndoMenuFolderWindow] = folderWindows(
+            models: WorkspaceModel.windowModels, assistantWindows: UndoMenuAssistantWindows.open, withCourses: false
+        )
         guard let found = frontmostFolderWindow(orderedWindows: application.orderedWindows, folderWindows: folderWindows) else {
             return nil
         }
-        for model in WorkspaceModel.windowModels where model.window === found.window {
-            return model
-        }
-        return nil
+        return windowModel(of: found, models: WorkspaceModel.windowModels, orderedWindows: application.orderedWindows)
     }
 }
