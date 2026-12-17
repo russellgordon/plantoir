@@ -103,5 +103,20 @@
     "classes": [
       "scripts/test_page_list_order.py"
     ]
+  },
+  {
+    "row": 8,
+    "file": "scripts/build_site.py",
+    "find": "            changed_file = source[0] if source is not None else file_path\n",
+    "replace": "            changed_file = file_path\n",
+    "python": [
+      "scripts/test_steady_dates.py"
+    ],
+    "mustFail": "test_a_page_read_twice_keeps_the_day_the_teacher_changed_it",
+    "what": "a page read twice takes the time of the build",
+    "runsIn": "image",
+    "classes": [
+      "scripts/test_steady_dates.py"
+    ]
   }
 ]

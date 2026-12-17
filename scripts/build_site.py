@@ -5311,7 +5311,7 @@ def _date_pages_from_their_classes(content_root: Path, section_number: int = 1,
 
     # DIRECT links only. A page reached only THROUGH another shared page — a
     # hub like "How Marks Work" that Unit 1, Day 1 links, and that links half
-    # the course — keeps its own date, and an undated one stays undated. When
+    # the course — keeps its own date; an undated one is dated elsewhere (#1085). When
     # the walk followed links through pages, Day 1 claimed 98 of the 105 pages
     # EXC2O's first build rewrote, and 2,150 of 5,177 reached pages across the
     # 39 payloads took an EARLIER class than the first one linking them
@@ -6062,13 +6062,17 @@ def process_frontmatter(file_path: Path, section_number: int):
             post["publish"] = not _as_bool(post["draft"])
 
     # A page with no date of its own (#1085 F2): note the day the teacher
-    # last changed it, read HERE, while the build's copy still carries the
-    # teacher's file's modified time and before it is rewritten. Quartz would
+    # last changed it, from the teacher's own file. The copy's time serves only
+    # when no source is recorded: a shared page in a folder that is also
+    # per-section comes through here twice, and the second time the copy
+    # carries the time of the build. Quartz would
     # otherwise date it by the copy's birth, the time of the build, so every
     # build changed it. `_date_the_pages_still_undated` uses it last.
     if post.get("created") in (None, ""):
         try:
-            _when_undated_pages_last_changed[file_path.resolve()] = file_path.stat().st_mtime
+            source = _vault_sources.get(file_path)
+            changed_file = source[0] if source is not None else file_path
+            _when_undated_pages_last_changed[file_path.resolve()] = changed_file.stat().st_mtime
         except OSError:
             pass
 

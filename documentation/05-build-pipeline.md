@@ -557,11 +557,13 @@ class's date found through a page in between.
 
 3. **Any page still undated** — `_date_the_pages_still_undated`, last. A section
    with no dated class, or a class page with no date: the build's copy takes the
-   day the teacher last changed the page. `process_frontmatter` notes the copy's
-   modified time (`copy2` carried the teacher's) BEFORE it rewrites the copy;
+   day the teacher last changed the page. `process_frontmatter` notes the
+   modified time of the teacher's own file (`_vault_sources`);
    the birth time cannot be set back, so the date is written as `created`. Only
-   the build's copy is written, never the teacher's page. So no page's date on
-   the website depends on when it was built.
+   the build's copy is written, never the teacher's page. So no date on a
+   teacher's page depends on when the website was built. (Pages the build makes
+   itself, My Progress and the coverage maps, still do in a section with no
+   dated class.)
 
 **The order of the lists of pages** (#1086, Round 32: "Only Curriculum"). The list
 on a curriculum folder's page, and on a folder's inside one, is in order of

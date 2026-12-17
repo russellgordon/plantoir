@@ -107,6 +107,25 @@ class SteadyDateTests(unittest.TestCase):
             dates.append(created_of(page))
         self.assertEqual(dates[0], dates[1])
 
+    def test_a_page_read_twice_keeps_the_day_the_teacher_changed_it(self):
+        # A shared page in a folder that is also per-section: the second
+        # reading meets a copy the build has already rewritten.
+        teacher_page = self.folder / "teacher" / "Undated.md"
+        write_page(teacher_page, "title: Undated\n")
+        os.utime(teacher_page, (self.changed_at, self.changed_at))
+        page = self.content / "Notes" / "Undated.md"
+        page.parent.mkdir(parents=True)
+        shutil.copy2(teacher_page, page)
+        build_site.forget_vault_sources()
+        self.addCleanup(build_site.forget_vault_sources)
+        build_site.remember_vault_source(page, teacher_page, False)
+        with contextlib.redirect_stdout(io.StringIO()):
+            build_site.process_frontmatter(page, 1)
+            build_site.process_frontmatter(page, 1)
+            build_site._date_the_pages_still_undated(self.content)
+        self.assertEqual(created_of(page), build_site._format_created_timestamp_from_dt(
+            datetime.fromtimestamp(self.changed_at, tz=timezone.utc)))
+
     def test_only_pages_inside_the_build_copy_are_written(self):
         teacher_page = self.folder / "teacher" / "Undated.md"
         write_page(teacher_page, "title: Undated\n")
