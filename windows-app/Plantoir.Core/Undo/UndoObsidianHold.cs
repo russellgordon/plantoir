@@ -232,10 +232,10 @@ internal static class UndoObsidianHold
     /// it was, never silenced; an act that throws reopens every vault where it
     /// was, then rethrows.
     /// </summary>
-    internal static async Task<Held<T>> ClosingObsidianAsync<T>(Request request, ObsidianCalls calls, Func<bool> stillTheNamedStep,
+    internal static async Task<Held<T>> ClosingObsidianAsync<T>(Request request, ObsidianCalls calls, Func<Task<bool>> stillTheNamedStep,
                                                                Func<Task<T>> act, Func<T, bool> worked)
     {
-        if (!stillTheNamedStep()) return new Held<T>(HeldKind.NotTheNamedStep, default);
+        if (!await stillTheNamedStep()) return new Held<T>(HeldKind.NotTheNamedStep, default);
         await calls.Quit();
         // Obsidian did not close (a question of its own on screen): nothing is
         // moved or written under it, as the rename refuses today.

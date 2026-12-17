@@ -1,0 +1,30 @@
+[
+ {
+  "name": "1 after the yes the named step is judged on the window's thread",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "() => Task.Run(() => StillTheNamedStep(folder, seq, direction)),",
+  "new": "() => Task.FromResult(StillTheNamedStep(folder, seq, direction)),",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuObsidianTests.AfterTheYesTheNamedStepIsJudgedOffTheWindowsThread"
+ },
+ {
+  "name": "2 a step this version cannot read is judged as readable",
+  "file": "windows-app/Plantoir.Core/Undo/UndoMenuAnswer.cs",
+  "old": "        if (!step.Readable) return UndoMenuJudged.GreyedPlain(backward);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuTests.AStepThisVersionCannotReadAtTheHeadGreysUndoPlain"
+ },
+ {
+  "name": "3 a refused redo drops nothing",
+  "file": "windows-app/Plantoir.Core/Undo/UndoDoor.cs",
+  "old": "                    writer.Append(new JsonObject { [\"seq\"] = number, [\"event\"] = \"dropped\", [\"reason\"] = \"redoRefused\" });\n",
+  "new": "                    { }\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuTests.ARedoRefusedAndDroppedGreysRedoPlain"
+ },
+ {
+  "name": "4 an outside assistant's rebuild drops its held lines",
+  "file": "windows-app/Plantoir.Core/Assist/AssistWorkspace.cs",
+  "old": "        if (landing.Made && build.HeldStepTrailLines is { } held)\n",
+  "new": "        if (landing.Made && Surface != AssistSurface.Outside && build.HeldStepTrailLines is { } held)\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.PreviewHeldActivityLinesTests.AnOutsideAssistantsRebuildMakesNoStepAndStillWritesTheHeldLinesInOrder"
+ }
+]

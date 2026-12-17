@@ -185,7 +185,9 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                 }
                 UndoObsidianHold.Held<UndoOutcome> held = await UndoObsidianHold.ClosingObsidianAsync(
                     request, obsidian.Calls,
-                    () => StillTheNamedStep(folder, seq, direction),
+                    // Judged off this thread: it takes the journal's lock and
+                    // reads its files (E1e's review, MEDIUM 1).
+                    () => Task.Run(() => StillTheNamedStep(folder, seq, direction)),
                     () => Move(backward, folder, seq),
                     result => result.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone);
                 if (held.Kind != UndoObsidianHold.HeldKind.ActRan || held.ActOutcome is null)
