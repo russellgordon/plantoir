@@ -33,7 +33,7 @@ public sealed class UndoDeployOfferWiringTests : IDisposable
     [Fact]
     public async Task OneAlertOnTheChosenWindowInTheContractsWords()
     {
-        var chosen = new OfferingWindow(Folder) { Answer = false };
+        var chosen = new OfferingWindow(Folder) { Answer = DeployOfferAnswer.Cancel };
         var other = new OfferingWindow(Folder);
         var lines = new List<UndoTrailLine>();
         await UndoDeployOffer.OfferInTheChosenWindow(One(), Folder, chosen, lines.Add);
@@ -60,7 +60,7 @@ public sealed class UndoDeployOfferWiringTests : IDisposable
     [Fact]
     public async Task CancelChangesNothingAndWritesTheAnswer()
     {
-        var chosen = new OfferingWindow(Folder) { Answer = false };
+        var chosen = new OfferingWindow(Folder) { Answer = DeployOfferAnswer.Cancel };
         var lines = new List<UndoTrailLine>();
         await UndoDeployOffer.OfferInTheChosenWindow(One(), Folder, chosen, lines.Add);
         Assert.Empty(chosen.Pressed);
