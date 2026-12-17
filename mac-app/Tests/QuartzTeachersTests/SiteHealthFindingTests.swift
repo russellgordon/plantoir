@@ -520,8 +520,11 @@ final class ScheduledDeployFolderProblemTests: XCTestCase {
         let finding: String = "PLANTOIR_HEALTH: {\"name\": \"linksIntoHiddenPages\", \"sentence\": \"11 links lead to hidden pages.\", "
             + "\"detail\": \"Publish the page each one leads to: pairs.\", \"fixable\": false, \"course\": \"ICS4U\", \"section\": 1}"
         let marker: String = "PLANTOIR_LINKS_CHECKLIST: {\"course\": \"ICS4U\", \"section\": 1, \"buildId\": \"b1\", \"pages\": 1, \"ticked\": 1}"
-        let course: URL = FileManager.default.temporaryDirectory.appendingPathComponent("links-said-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: course) }
+        // Inside a working folder's `courses`, as every teacher's course is:
+        // the answer is a step, and a step is recorded in its working folder.
+        let workingFolder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("links-said-\(UUID().uuidString)")
+        let course: URL = workingFolder.appendingPathComponent("courses").appendingPathComponent("ICS4U")
+        defer { try? FileManager.default.removeItem(at: workingFolder) }
         let offerURL: URL = LinksChecklistOffer.fileURL(courseDirectory: course, section: 1)
         try FileManager.default.createDirectory(at: offerURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try ("{\"version\": 1, \"course\": \"ICS4U\", \"section\": 1, \"buildId\": \"b1\", \"pages\": "
