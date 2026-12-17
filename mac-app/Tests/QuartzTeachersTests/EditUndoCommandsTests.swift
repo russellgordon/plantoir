@@ -109,13 +109,13 @@ final class EditUndoCommandsTests: XCTestCase {
 
     /// A model over an Add Section step of TST1O, answered once with TST1O
     /// in front, its seams recorded in `seen`.
-    func aModel(named name: String, seen: EditUndoSeen) async throws -> EditUndoCommandsModel {
+    func aModel(named name: String, seen: EditUndoSeen, course: String = "TST1O") async throws -> EditUndoCommandsModel {
         let places: UndoMemoryPlaces = UndoMemoryPlaces()
-        let made = try maker.makeStep(action: "addSection", course: "TST1O", holds: "section", named: name, places: places)
+        let made = try maker.makeStep(action: "addSection", course: course, holds: "section", named: name, places: places)
         let root: URL = made.root
         let state: UndoMenuState = UndoMenuState(
             journal: made.journal,
-            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: root), courseCode: "TST1O") },
+            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: root), courseCode: course) },
             holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
             resolveRoot: { _ in root }
         )
@@ -140,6 +140,9 @@ final class EditUndoCommandsTests: XCTestCase {
             },
             say: { (sentence: String) in
                 seen.said.append(sentence)
+            },
+            sayTitled: { (title: String, message: String) in
+                seen.saidTitled.append(title + " | " + message)
             }
         )
         return model
@@ -366,7 +369,7 @@ final class EditUndoCommandsTests: XCTestCase {
 
     /// Runs one Undo of `aModel` answering `outcome`, and answers what was
     /// said and the trail's text.
-    func sayingAndTrail(for outcome: UndoOutcome) async throws -> (said: [String], trail: String) {
+    func sayingAndTrail(for outcome: UndoOutcome, course: String = "TST1O") async throws -> (said: [String], trail: String) {
         let trailFolder: URL = scratch.appendingPathComponent("trail-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: trailFolder, withIntermediateDirectories: true)
         let previousStore: ProblemReportStore = ActivityTrail.store
@@ -376,10 +379,11 @@ final class EditUndoCommandsTests: XCTestCase {
         }
         let seen: EditUndoSeen = EditUndoSeen()
         seen.outcome = outcome
-        let model: EditUndoCommandsModel = try await aModel(named: "said-" + UUID().uuidString, seen: seen)
+        let model: EditUndoCommandsModel = try await aModel(named: "said-" + UUID().uuidString, seen: seen, course: course)
         await model.choose(.backward)
         XCTAssertEqual(seen.coursesShown, [], String(describing: outcome))
-        return (seen.said, ActivityTrail.store.activityText(includingPrompts: false))
+        XCTAssertEqual(seen.said, [], String(describing: outcome))
+        return (seen.saidTitled, ActivityTrail.store.activityText(includingPrompts: false))
     }
 
     /// The trail's lines of one event.
@@ -399,7 +403,7 @@ final class EditUndoCommandsTests: XCTestCase {
             UndoRefusal.changedSince(firstPath: "courses/TST1O/Section 1/Classes/Lesson 3.md", others: 0), clearedTheList: true
         ))
         XCTAssertEqual(result.said, [
-            "Plantoir did not undo Add Section, because “Lesson 3” has been changed since then. Nothing was changed."
+            "Plantoir did not undo Add Section, because “Lesson 3” has been changed since then. | Nothing was changed."
             + "\n\nEarlier changes can no longer be undone. To get an earlier version back, restore the course from a backup."
         ])
         let refused: [String] = lines(result.trail, containing: "was refused")
@@ -422,7 +426,7 @@ final class EditUndoCommandsTests: XCTestCase {
             UndoRefusal.changedSince(firstPath: "courses/ICS3U/Lesson 3.md", others: 2), clearedTheList: false
         )
         XCTAssertEqual(
-            EditUndoWording.whatToSay(outcome, .forward, judged: judged),
+            EditUndoWording.whatToSay(outcome, .forward, judged: judged)?.sentence,
             "Plantoir did not redo Publish Pages, because “Lesson 3” has been changed since then. Nothing was changed."
         )
         XCTAssertEqual(
@@ -436,7 +440,7 @@ final class EditUndoCommandsTests: XCTestCase {
     func testAnotherChangeUnderWaySaysRoundTwentyOneNumberTwo() async throws {
         let result = try await sayingAndTrail(for: UndoOutcome.anotherChangeIsUnderWay)
         XCTAssertEqual(result.said, [
-            "Plantoir did not undo Add Section, because it is still working on TST1O. Wait until it has finished, then choose Edit > Undo again."
+            "Plantoir did not undo Add Section, because it is still working on TST1O. | Wait until it has finished, then choose Edit > Undo again."
         ])
         let refused: [String] = lines(result.trail, containing: "was refused")
         XCTAssertEqual(refused.count, 1, result.trail)
@@ -448,10 +452,32 @@ final class EditUndoCommandsTests: XCTestCase {
     func testTheListUnreadableSaysRoundTwentyOneNumberThree() async throws {
         let result = try await sayingAndTrail(for: UndoOutcome.listUnavailable)
         XCTAssertEqual(result.said, [
-            "Plantoir could not undo Add Section, because it could not read its record of your recent changes. Nothing was changed. "
+            "Plantoir could not undo Add Section, because it could not read its record of your recent changes. | Nothing was changed. "
             + "Check that your Mac has free disk space, then try again. If it happens again, quit and reopen Plantoir."
         ])
         XCTAssertEqual(lines(result.trail, containing: "was refused: the undo list could not be read").count, 1, result.trail)
+    }
+
+    /// A page or a course named with a full stop inside ("Unit 1.
+    /// Introduction", "Gr. 11 Physics"): the title is the whole first
+    /// sentence, the name never cut (the review of u7-25, MEDIUM 1). MUST
+    /// FAIL with the title cut at the first ". ".
+    func testAPageNameWithAFullStopInsideIsNeverCut() async throws {
+        let page = try await sayingAndTrail(for: UndoOutcome.refused(
+            UndoRefusal.changedSince(firstPath: "courses/TST1O/Unit 1. Introduction.md", others: 0), clearedTheList: false
+        ))
+        XCTAssertEqual(page.said, [
+            "Plantoir did not undo Add Section, because “Unit 1. Introduction” has been changed since then. | Nothing was changed."
+        ])
+    }
+
+    /// A course named with a full stop inside: the same. MUST FAIL with the
+    /// title cut at the first ". ".
+    func testACourseNameWithAFullStopInsideIsNeverCut() async throws {
+        let course = try await sayingAndTrail(for: UndoOutcome.anotherChangeIsUnderWay, course: "Gr. 11 Physics")
+        XCTAssertEqual(course.said, [
+            "Plantoir did not undo Add Section, because it is still working on Gr. 11 Physics. | Wait until it has finished, then choose Edit > Undo again."
+        ])
     }
 
     /// (4) A refusal with no ruled words still leaves its one line; not

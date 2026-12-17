@@ -2,8 +2,8 @@
   {
     "row": 1,
     "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-    "find": "            if let sentence = EditUndoWording.whatToSay(outcome, direction, judged: judged) {\n                say(sentence)\n",
-    "replace": "            if let sentence = EditUndoWording.whatToSay(outcome, direction, judged: judged) {\n                _ = sentence\n",
+    "find": "            if let words = EditUndoWording.whatToSay(outcome, direction, judged: judged) {\n                sayTitled(words.title, words.message)\n",
+    "replace": "            if let words = EditUndoWording.whatToSay(outcome, direction, judged: judged) {\n                _ = words\n",
     "classes": [
       "EditUndoCommandsTests"
     ],
@@ -13,8 +13,8 @@
   {
     "row": 2,
     "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-    "find": "                return sentence + \"\\n\\n\" + earlierChangesGone\n",
-    "replace": "                return sentence\n",
+    "find": "                return EditUndoMessage(title: parts.title, message: parts.message + \"\\n\\n\" + earlierChangesGone)\n",
+    "replace": "                return parts\n",
     "classes": [
       "EditUndoCommandsTests"
     ],
@@ -24,8 +24,8 @@
   {
     "row": 3,
     "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-    "find": "            if clearedTheList {\n                return sentence + ",
-    "replace": "            if true {\n                return sentence + ",
+    "find": "            if clearedTheList {\n                return EditUndoMessage(",
+    "replace": "            if true {\n                return EditUndoMessage(",
     "classes": [
       "EditUndoCommandsTests"
     ],
@@ -35,7 +35,7 @@
   {
     "row": 4,
     "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-    "find": "            return stillWorking(direction, action: action, course: course)\n",
+    "find": "            return stillWorkingParts(direction, action: action, course: course)\n",
     "replace": "            return nil\n",
     "classes": [
       "EditUndoCommandsTests"
@@ -46,7 +46,7 @@
   {
     "row": 5,
     "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-    "find": "            return listUnreadable(direction, action: action)\n",
+    "find": "            return listUnreadableParts(direction, action: action)\n",
     "replace": "            return nil\n",
     "classes": [
       "EditUndoCommandsTests"
@@ -130,5 +130,27 @@
     ],
     "mustFail": "testTheTrailRecordsEveryEventTheContractRequires",
     "what": "the trail event not the contract's (item 4)"
+  },
+  {
+    "row": 13,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "                sayTitled(words.title, words.message)\n",
+    "replace": "                let cut: [String] = words.sentence.components(separatedBy: \". \")\n                sayTitled(cut[0] + \".\", cut.dropFirst().joined(separator: \". \"))\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testAPageNameWithAFullStopInsideIsNeverCut",
+    "what": "the title cut at the first \". \" inside a page name (review MEDIUM 1)"
+  },
+  {
+    "row": 14,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "                sayTitled(words.title, words.message)\n",
+    "replace": "                let cut: [String] = words.sentence.components(separatedBy: \". \")\n                sayTitled(cut[0] + \".\", cut.dropFirst().joined(separator: \". \"))\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testACourseNameWithAFullStopInsideIsNeverCut",
+    "what": "the title cut at the first \". \" inside a course name (review MEDIUM 1)"
   }
 ]

@@ -6,4 +6,4 @@ Parked (for Russell):
 - Undo New Course / Install Example Course / Import for Reference / Keep a Copy for Reference with Obsidian still open after "Close Obsidian and Undo": built with Round 28's pattern and the action's own name ("Plantoir did not undo New Course, because Obsidian is still open. ..."), title "Obsidian didn’t close". No ruled words.
 - Refusals with no ruled words say nothing, one trail line each: a page in use, a page not readable now, nothing could be written (full disk or read-only folder), content no longer kept, a step this version cannot read; a busy course not known; a plain "Undo" (Settings) refused; the named step no longer newest (the menu redraws).
 - Redo refused for a change since: Round 21 number 1 with "redo", without the second paragraph (the list is kept, ruling 20).
-Set aside: a page or course name holding ". " splits the alert's title early (sayOnce splits at the first ". "). Support log: the `undo or redo refused` line names the path.
+Set aside: none. (The name with ". " is fixed by the review of u7-25, MEDIUM 1: the alert is built from its title and message; must-fail rows 13 and 14.)

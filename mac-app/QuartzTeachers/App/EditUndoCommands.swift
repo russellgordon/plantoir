@@ -594,8 +594,8 @@ final class EditUndoCommandsModel {
             if let reason = EditUndoWording.reason(of: outcome) {
                 EditUndoCommandsModel.noteTheRefusal(judged, reason: reason, clearedTheList: EditUndoWording.clearedTheList(outcome))
             }
-            if let sentence = EditUndoWording.whatToSay(outcome, direction, judged: judged) {
-                say(sentence)
+            if let words = EditUndoWording.whatToSay(outcome, direction, judged: judged) {
+                sayTitled(words.title, words.message)
             }
         }
         if moved && movedSeq != judged.seq {
@@ -723,7 +723,6 @@ final class EditUndoCommandsModel {
     /// sentence the title, the rest the message (Apple's "Alerts": "avoid
     /// overly long titles that wrap to more than two lines").
     static func sayOnce(_ sentence: String) {
-        let alert: NSAlert = NSAlert()
         var title: String = sentence
         var message: String = ""
         if let end = sentence.range(of: ". ") {
@@ -743,6 +742,24 @@ final class EditUndoCommandsModel {
         } else {
             alert.runModal()
         }
+    }
+}
+
+/// An alert's title and message, kept apart from the start (the review of
+/// u7-25, MEDIUM 1).
+nonisolated struct EditUndoMessage: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
+    let title: String
+
+    let message: String
+
+    // MARK: - Computed properties
+
+    /// Both as one sentence, the contract's form.
+    var sentence: String {
+        return title + " " + message
     }
 }
 
@@ -778,20 +795,48 @@ nonisolated enum EditUndoWording {
         return "redo"
     }
 
-    /// `editUndoRefusedChangedSince` or `editRedoRefusedChangedSince`.
+    /// `editUndoRefusedChangedSince` or `editRedoRefusedChangedSince`, as
+    /// the alert's title and message, built apart so a page named
+    /// "Unit 1. Introduction" is never cut (the review of u7-25, MEDIUM 1).
+    static func refusedChangedSinceParts(_ direction: UndoDirection, action: String, page: String) -> EditUndoMessage {
+        return EditUndoMessage(
+            title: "Plantoir did not \(verb(direction)) \(action), because “\(page)” has been changed since then.",
+            message: "Nothing was changed."
+        )
+    }
+
+    /// The same as one sentence, as the contract holds it.
     static func refusedChangedSince(_ direction: UndoDirection, action: String, page: String) -> String {
-        return "Plantoir did not \(verb(direction)) \(action), because “\(page)” has been changed since then. Nothing was changed."
+        return refusedChangedSinceParts(direction, action: action, page: page).sentence
     }
 
-    /// `editUndoStillWorking` or `editRedoStillWorking`.
-    static func stillWorking(_ direction: UndoDirection, action: String, course: String) -> String {
+    /// `editUndoStillWorking` or `editRedoStillWorking`, as title and
+    /// message.
+    static func stillWorkingParts(_ direction: UndoDirection, action: String, course: String) -> EditUndoMessage {
         let item: String = UndoMenuTitles.word(direction)
-        return "Plantoir did not \(verb(direction)) \(action), because it is still working on \(course). Wait until it has finished, then choose Edit > \(item) again."
+        return EditUndoMessage(
+            title: "Plantoir did not \(verb(direction)) \(action), because it is still working on \(course).",
+            message: "Wait until it has finished, then choose Edit > \(item) again."
+        )
     }
 
-    /// `editUndoListUnreadable` or `editRedoListUnreadable`, "your Mac".
+    /// The same as one sentence.
+    static func stillWorking(_ direction: UndoDirection, action: String, course: String) -> String {
+        return stillWorkingParts(direction, action: action, course: course).sentence
+    }
+
+    /// `editUndoListUnreadable` or `editRedoListUnreadable`, "your Mac", as
+    /// title and message.
+    static func listUnreadableParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+        return EditUndoMessage(
+            title: "Plantoir could not \(verb(direction)) \(action), because it could not read its record of your recent changes.",
+            message: "Nothing was changed. Check that your Mac has free disk space, then try again. If it happens again, quit and reopen Plantoir."
+        )
+    }
+
+    /// The same as one sentence.
     static func listUnreadable(_ direction: UndoDirection, action: String) -> String {
-        return "Plantoir could not \(verb(direction)) \(action), because it could not read its record of your recent changes. Nothing was changed. Check that your Mac has free disk space, then try again. If it happens again, quit and reopen Plantoir."
+        return listUnreadableParts(direction, action: action).sentence
     }
 
     /// `undoRenameCourseObsidianDidNotClose` or its Redo; for the steps
@@ -847,7 +892,7 @@ nonisolated enum EditUndoWording {
     /// The sentence said for an outcome that did not move, or nil where
     /// none is ruled: not available and nothing to undo (ruling 10), the
     /// other refusals, a plain item, a busy course not known (parked).
-    static func whatToSay(_ outcome: UndoOutcome, _ direction: UndoDirection, judged: UndoMenuJudgedAnswer) -> String? {
+    static func whatToSay(_ outcome: UndoOutcome, _ direction: UndoDirection, judged: UndoMenuJudgedAnswer) -> EditUndoMessage? {
         guard let action = actionName(fromTitle: judged.title) else {
             return nil
         }
@@ -856,18 +901,18 @@ nonisolated enum EditUndoWording {
             guard case .changedSince(let firstPath, _) = refusal else {
                 return nil
             }
-            let sentence: String = refusedChangedSince(direction, action: action, page: pageName(firstPath))
+            let parts: EditUndoMessage = refusedChangedSinceParts(direction, action: action, page: pageName(firstPath))
             if clearedTheList {
-                return sentence + "\n\n" + earlierChangesGone
+                return EditUndoMessage(title: parts.title, message: parts.message + "\n\n" + earlierChangesGone)
             }
-            return sentence
+            return parts
         case .anotherChangeIsUnderWay:
             guard let course = judged.course else {
                 return nil
             }
-            return stillWorking(direction, action: action, course: course)
+            return stillWorkingParts(direction, action: action, course: course)
         case .listUnavailable:
-            return listUnreadable(direction, action: action)
+            return listUnreadableParts(direction, action: action)
         default:
             return nil
         }
