@@ -24,6 +24,29 @@ public partial class App : Application
     /// <summary>The windows open now, as a copy (a handler may open or close one).</summary>
     public static IReadOnlyList<MainWindow> OpenWindows => _windows.ToList();
 
+    /// <summary>Counts activations, so the window most recently in front is the one with the highest <see cref="MainWindow.InFrontAt"/>.</summary>
+    private static long _activations;
+
+    /// <summary>The next activation's number (UI thread only).</summary>
+    internal static long NextActivation() => ++_activations;
+
+    /// <summary>
+    /// The working folder a Settings change joins (#899 Win-32, Round 24): the
+    /// folder of the main window most recently in front among those with a
+    /// folder open; with Settings in front, the window behind it. Null with no
+    /// folder window open.
+    /// </summary>
+    private static string? FrontmostWorkingFolder()
+    {
+        var windows = new List<(string? Folder, long InFrontAt)>();
+        foreach (MainWindow window in _windows)
+        {
+            string? folder = !window.IsClosed && window.Workspace.State == WorkspaceState.Ready ? window.Workspace.WorkspacePath : null;
+            windows.Add((folder, window.InFrontAt));
+        }
+        return AppSettings.FolderInFront(windows);
+    }
+
     public App()
     {
         InitializeComponent();
@@ -140,13 +163,20 @@ public partial class App : Application
         try
         {
             Settings = AppSettings.Load();
+            // One copy for the whole app (#899 Win-32): an Undo's set of a
+            // setting is given to AppSettings.Current, so it must be the copy
+            // every window shows and saves.
+            AppSettings.Current = Settings;
             LogDiagnostic($"Settings loaded. WorkspacePath={Settings.WorkspacePath}, RememberedWindows={Settings.RememberedWindows.Count}");
         }
         catch (Exception ex)
         {
             LogDiagnostic($"Error loading settings: {ex}");
             Settings = new AppSettings();
+            AppSettings.Current = Settings;
         }
+
+        Settings.FrontmostWorkingFolder = FrontmostWorkingFolder;
 
         // `app updated` (#337): the first launch of a new version, whoever
         // installed it. "By its own updater" when the installer left its

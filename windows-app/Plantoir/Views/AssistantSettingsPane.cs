@@ -156,8 +156,13 @@ public sealed class AssistantSettingsPane
         // Events
         toggle.Toggled += (_, _) =>
         {
-            _settings.AssistantAsksBeforeChanging = toggle.IsOn;
-            _settings.Save();
+            if (!_settings.ChangeAssistantAsksBeforeChanging(toggle.IsOn))
+            {
+                // Unchanged, or the Undo step refused (#899 Win-32): show what
+                // is stored (the Toggled this raises finds it unchanged).
+                if (toggle.IsOn != _settings.AssistantAsksBeforeChanging) toggle.IsOn = _settings.AssistantAsksBeforeChanging;
+                return;
+            }
             ActivityTrail.Note(
                 ActivityTrail.Event.AssistantConfirmationChanged,
                 toggle.IsOn
@@ -211,9 +216,17 @@ public sealed class AssistantSettingsPane
 
     private void SetChoice(string choice)
     {
-        if (_settings.AssistantModelChoice == choice) return;
-        _settings.AssistantModelChoice = choice;
-        _settings.Save();
+        if (!_settings.ChangeAssistantModelChoice(choice))
+        {
+            // Unchanged, or the Undo step refused (#899 Win-32): show what is
+            // stored (the Checked this raises finds it unchanged).
+            string stored = _settings.AssistantModelChoice;
+            _rbAuto.IsChecked = stored == AssistModelChoice.Automatic;
+            _rbSmaller.IsChecked = stored == AssistModelChoice.Smaller;
+            _rbLarger.IsChecked = stored == AssistModelChoice.Larger;
+            UpdateUI();
+            return;
+        }
 
         string desc = choice == AssistModelChoice.Automatic
             ? $"to have Plantoir choose — {_budget.Tier.DisplayName()} on this PC"

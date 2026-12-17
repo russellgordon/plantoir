@@ -1318,6 +1318,7 @@ internal sealed class UndoAppSettingsPlaces : IUndoExternalPlaces
                 var replacing = new Newtonsoft.Json.JsonSerializerSettings { ObjectCreationHandling = Newtonsoft.Json.ObjectCreationHandling.Replace };
                 var one = new Newtonsoft.Json.Linq.JObject { [name] = member.DeepClone() };
                 Newtonsoft.Json.JsonConvert.PopulateObject(one.ToString(Newtonsoft.Json.Formatting.None), running, replacing);
+                running.FollowTheStore(name);
             }
             return true;
         }

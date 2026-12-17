@@ -93,14 +93,13 @@ public sealed class AppSettings
     /// <summary>Raised after <see cref="ChangePreviewOpensAt"/> stores a new choice. Static, as the setting is app-wide; a subscriber unsubscribes when it goes.</summary>
     public static event Action? PreviewOpensAtChanged;
 
-    /// <summary>File ▸ Settings ▸ Preview's change: saved at once and announced, so every window's titles follow; nothing when unchanged. Returns whether it changed.</summary>
+    /// <summary>File ▸ Settings ▸ Preview's change: one Undo step (Win-32), announced, so every window's titles follow; nothing when unchanged. Returns whether it changed.</summary>
     public bool ChangePreviewOpensAt(PreviewStartPage.Setting choice)
     {
         string stored = PreviewStartPage.Stored(choice);
         if (PreviewOpensAt == stored) return false;
-        PreviewOpensAt = stored;
-        Save();
-        PreviewOpensAtChanged?.Invoke();
+        if (!ChangeAsAStep(nameof(PreviewOpensAt), new Undo.UndoJson.Text(PreviewOpensAt), new Undo.UndoJson.Text(stored))) return false;
+        PreviewOpensAt = stored;   // already so: the step's set gave this copy the value and its notice (FollowTheStore)
         return true;
     }
 
@@ -131,7 +130,7 @@ public sealed class AppSettings
 
     /// <summary>
     /// File ▸ Settings ▸ Obsidian's toggle (<c>answer.toggle</c>): on stores
-    /// yes, off stores no. Saved at once; nothing when unchanged. Turning it
+    /// yes, off stores no. One Undo step (Win-32); nothing when unchanged. Turning it
     /// off adds nothing new and removes nothing already added. Returns whether
     /// anything changed, so the pane writes one trail line per change.
     /// </summary>
@@ -139,7 +138,9 @@ public sealed class AppSettings
     {
         var answer = on ? Plantoir.Core.Models.ObsidianFigureAddOnsAnswer.Yes : Plantoir.Core.Models.ObsidianFigureAddOnsAnswer.No;
         if (ObsidianFigureAddOnsAnswer == answer) return false;
-        ObsidianFigureAddOnsAnswer = answer;
+        string stored = ObsidianFigureAddOnsAnswers.Stored(answer);
+        if (!ChangeAsAStep(nameof(ObsidianFigureAddOns), new Undo.UndoJson.Text(ObsidianFigureAddOns), new Undo.UndoJson.Text(stored))) return false;
+        ObsidianFigureAddOns = stored;
         return true;
     }
 
@@ -166,17 +167,17 @@ public sealed class AppSettings
         question == StopQuestion.Deploy ? AsksBeforeStoppingADeploy : AsksBeforeStoppingAShare;
 
     /// <summary>
-    /// Turns one stop question on or off and saves at once. Returns whether
+    /// Turns one stop question on or off as one Undo step (Win-32). Returns whether
     /// anything changed, so the caller writes one trail line per change and
     /// none for a setting left as it was (<c>stopQuestions.trail.rule</c>).
     /// </summary>
     public bool ChangeAsksBeforeStopping(StopQuestion question, bool asked)
     {
         if (AsksBeforeStopping(question) == asked) return false;
+        string member = question == StopQuestion.Deploy ? nameof(AsksBeforeStoppingADeploy) : nameof(AsksBeforeStoppingAShare);
+        if (!ChangeAsAStep(member, new Undo.UndoJson.Bool(!asked), new Undo.UndoJson.Bool(asked))) return false;
         if (question == StopQuestion.Deploy) AsksBeforeStoppingADeploy = asked;
-        else AsksBeforeStoppingAShare = asked;
-        Save();
-        StopQuestionSettingChanged?.Invoke(question);
+        else AsksBeforeStoppingAShare = asked;   // already so, with its notice: FollowTheStore
         return true;
     }
 
@@ -276,8 +277,8 @@ public sealed class AppSettings
     public bool ChangeAssistantModelChoice(string choice)
     {
         if (AssistantModelChoice == choice) return false;
+        if (!ChangeAsAStep(nameof(AssistantModelChoice), new Undo.UndoJson.Text(AssistantModelChoice), new Undo.UndoJson.Text(choice))) return false;
         AssistantModelChoice = choice;
-        Save();
         return true;
     }
 
@@ -285,8 +286,8 @@ public sealed class AppSettings
     public bool ChangeAssistantAsksBeforeChanging(bool asks)
     {
         if (AssistantAsksBeforeChanging == asks) return false;
+        if (!ChangeAsAStep(nameof(AssistantAsksBeforeChanging), new Undo.UndoJson.Bool(AssistantAsksBeforeChanging), new Undo.UndoJson.Bool(asks))) return false;
         AssistantAsksBeforeChanging = asks;
-        Save();
         return true;
     }
 
@@ -328,6 +329,51 @@ public sealed class AppSettings
     /// <summary>A test's door over <see cref="StepList"/>, one per step; the list's own by default.</summary>
     [JsonIgnore]
     internal Func<Undo.UndoDoor>? StepDoor { get; set; }
+
+    /// <summary>
+    /// The one writer of the Settings choices' members (#899 Win-32, the mac's
+    /// U4d-7b): ONE step, action <c>changeSetting</c> made by the sheet, of one
+    /// <c>external</c> op <c>preference:&lt;member&gt;</c> from the value this
+    /// copy holds (it follows its store) to the new one. The step joins the
+    /// working folder of the frontmost main window, or has none with no folder
+    /// window open (Win-31's step). The step's own set writes the member into
+    /// the file and into the copy the app runs on; the caller then shows it.
+    /// A step refused (the list held, a disk that will not take it) changes
+    /// nothing: false, and the caller leaves its control on the stored value.
+    /// The door writes the list's own trail line for a list that failed.
+    /// </summary>
+    private bool ChangeAsAStep(string member, Undo.UndoJson before, Undo.UndoJson after)
+    {
+        var maker = new Undo.UndoStepMaker("sheet", ChangeSettingActionKey);
+        string? folder = FrontmostWorkingFolder();
+        Undo.UndoDoor? door = StepDoor?.Invoke();
+        Undo.UndoActionStep step = folder is null
+            ? Undo.UndoActionStep.WithNoWorkingFolder(maker, StepList, door)
+            : Undo.UndoActionStep.WithNoCourse(maker, folder, StepList, door);
+        step.SetExternal("preference:" + member, before, after);
+        try
+        {
+            step.Make();
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The store changed one of these members under this copy (an Undo or a
+    /// Redo set it): give the change notice an open display follows, as a
+    /// choice made here gives it. Makes no step.
+    /// </summary>
+    internal void FollowTheStore(string member)
+    {
+        if (member == nameof(PreviewOpensAt)) PreviewOpensAtChanged?.Invoke();
+        else if (member == nameof(AsksBeforeStoppingADeploy)) StopQuestionSettingChanged?.Invoke(StopQuestion.Deploy);
+        else if (member == nameof(AsksBeforeStoppingAShare)) StopQuestionSettingChanged?.Invoke(StopQuestion.Share);
+        else if (member == nameof(CloudflareAccountId)) CloudflareAccountIdChanged?.Invoke();
+    }
 
     /// <summary>
     /// The folder of the window most recently in front among those with a
