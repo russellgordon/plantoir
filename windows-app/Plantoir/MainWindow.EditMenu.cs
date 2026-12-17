@@ -1,0 +1,182 @@
+using System;
+using System.Linq;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Plantoir.Core.Models;
+using Plantoir.Core.Undo;
+using Windows.System;
+
+namespace Plantoir;
+
+/// <summary>
+/// #949 E1b: Edit ▸ Undo (Ctrl+Z) and Edit ▸ Redo (Ctrl+Y), between File and
+/// Course, on visible items. Each item's title and greyed state come only from
+/// the front window's working folder's list (<see cref="EditMenuUndo"/>),
+/// judged off the UI thread at the refresh points: this window activated or
+/// deactivated (another window in front, a window closed), and a list's lock
+/// given back in this process (<see cref="EditMenuUndo.ListGivenBack"/>), by
+/// events and never a timer. The last answer is drawn when a menu opens
+/// (<see cref="MenuIsOpening"/>, WinUI's MenuBarItem having no Opening event),
+/// " (CODE)" decided then from this window.
+///
+/// <para>A text box in focus keeps its own undo: with a <c>TextBox</c> or
+/// <c>RichEditBox</c> focused when the menu opened or the key was pressed, the
+/// items say plain Undo and Redo, are enabled by its CanUndo and CanRedo, and
+/// act on it, never on the step (Microsoft, Keyboard accelerators: a focused
+/// TextBox's built-in accelerators come first).</para>
+/// </summary>
+public sealed partial class MainWindow
+{
+    // ---- Stored properties ---------------------------------------------------------
+
+    private EditMenuUndo _editUndo = null!;
+
+    private MenuFlyoutItem _editUndoItem = null!;
+
+    private MenuFlyoutItem _editRedoItem = null!;
+
+    /// <summary>The two items as last drawn: a choice hands back the one drawn, so the step moved is the one its title named.</summary>
+    private (EditMenuItemShown Undo, EditMenuItemShown Redo)? _editShown;
+
+    /// <summary>The text box that had focus as a menu began to open (null: none); focus is in the menu by the time an item is clicked.</summary>
+    private EditUndoTextBox? _editBoxAtOpening;
+
+    // ---- Functions -------------------------------------------------------------------
+
+    private void BuildEditMenu()
+    {
+        var edit = EditMenu.Items;
+        _editUndoItem = Add(edit, "Undo", "editUndo", null, Key(VirtualKey.Z, VirtualKeyModifiers.Control, "Ctrl+Z"), () => ChooseEditItem(backward: true));
+        _editRedoItem = Add(edit, "Redo", "editRedo", null, Key(VirtualKey.Y, VirtualKeyModifiers.Control, "Ctrl+Y"), () => ChooseEditItem(backward: false));
+        _editUndoItem.IsEnabled = false;
+        _editRedoItem.IsEnabled = false;
+
+        _editUndo = new EditMenuUndo(App.FrontmostWorkingFolder);
+        EditMenuUndo.ListGivenBack += EditListGivenBack;
+        Activated += (_, _) => JudgeTheEditMenuAgain();
+        Closed += (_, _) => EditMenuUndo.ListGivenBack -= EditListGivenBack;
+        JudgeTheEditMenuAgain();
+    }
+
+    /// <summary>A lock given back, on whatever thread gave it: judged again, drawn on this window's thread.</summary>
+    private void EditListGivenBack()
+    {
+        if (IsClosed) return;
+        DispatcherQueue.TryEnqueue(JudgeTheEditMenuAgain);
+    }
+
+    /// <summary>A refresh point: the front folder's list judged off this thread, then drawn here.</summary>
+    private async void JudgeTheEditMenuAgain()
+    {
+        if (IsClosed || _editUndo is null) return;
+        try
+        {
+            await _editUndo.Refresh();
+        }
+        catch (Exception ex)
+        {
+            App.LogDiagnostic($"Edit menu could not be judged: {ex.Message}");
+        }
+        ApplyTheEditMenu(TheFocusedTextBox());
+    }
+
+    /// <summary>The last answer drawn on both items, with the text box in focus (or none).</summary>
+    private void ApplyTheEditMenu(EditUndoTextBox? focused)
+    {
+        if (IsClosed || _editUndoItem is null) return;
+        (EditMenuItemShown undo, EditMenuItemShown redo) = _editUndo.Shown(Workspace.WorkspacePath, SelectedCourseCode(), focused);
+        _editShown = (undo, redo);
+        _editUndoItem.Text = undo.Title;
+        _editUndoItem.IsEnabled = undo.IsEnabled;
+        _editRedoItem.Text = redo.Title;
+        _editRedoItem.IsEnabled = redo.IsEnabled;
+    }
+
+    /// <summary>As a menu begins to open: remember the focused text box (focus is still where the teacher left it), and draw.</summary>
+    private void EditMenuIsOpening()
+    {
+        if (IsClosed || _editUndoItem is null) return;
+        if (!FocusIsInTheMenus()) _editBoxAtOpening = TheFocusedTextBox();
+        ApplyTheEditMenu(_editBoxAtOpening);
+    }
+
+    /// <summary>
+    /// An item chosen, from the menu or by its key: the focused text box's own
+    /// undo, or the step the item named moved off this thread; then the step's
+    /// course shown and the menu drawn again. A refused move says nothing here
+    /// (E3 gives it words) and changes nothing.
+    /// </summary>
+    private async void ChooseEditItem(bool backward)
+    {
+        if (_editShown is not { } shown) return;
+        EditUndoTextBox? box = FocusIsInTheMenus() ? _editBoxAtOpening : TheFocusedTextBox();
+        EditMenuItemShown item = backward ? shown.Undo : shown.Redo;
+        if (box is not null)
+        {
+            (EditMenuItemShown boxUndo, EditMenuItemShown boxRedo) = _editUndo.Shown(Workspace.WorkspacePath, SelectedCourseCode(), box);
+            item = backward ? boxUndo : boxRedo;
+        }
+        EditMenuChoice choice;
+        try
+        {
+            choice = await _editUndo.Choose(backward, item, box);
+        }
+        catch (Exception ex)
+        {
+            App.LogDiagnostic($"Edit menu {(backward ? "Undo" : "Redo")} failed: {ex}");
+            return;
+        }
+        if (IsClosed) return;
+        if (choice.MovedTheStep) ShowTheResult(choice);
+        ApplyTheEditMenu(TheFocusedTextBox());
+    }
+
+    /// <summary>
+    /// After a move: this window's courses read again, keeping any course with
+    /// unsaved Course Settings edits as it was, and the step's course (its
+    /// section, when the course still has it) selected. Other windows on the
+    /// folder are E4's.
+    /// </summary>
+    internal void ShowTheResult(EditMenuChoice choice)
+    {
+        if (choice.WorkingFolder is null || Workspace.WorkspacePath is not { } shownFolder) return;
+        if (!WorkingFolder.Comparer.Equals(choice.WorkingFolder, shownFolder)) return;
+        Workspace.ReloadKeepingUnsavedEdits(Workspace.Courses);
+        if (choice.Course is not { } code) return;
+        Course? course = Workspace.Courses.FirstOrDefault(c => c.Code == code);
+        if (course is null) return;
+        if (choice.Section is { } section && course.SectionNumbers.Contains((int)section))
+            Workspace.Selection = new SidebarSelection.SectionItem(code, (int)section);
+        else
+            Workspace.Selection = new SidebarSelection.CourseItem(code);
+    }
+
+    /// <summary>The course this window shows (the selected course, or the selected section's), or null.</summary>
+    private string? SelectedCourseCode() => Workspace.Selection switch
+    {
+        SidebarSelection.CourseItem(var c) => c,
+        SidebarSelection.SectionItem(var c, _) => c,
+        _ => null,
+    };
+
+    /// <summary>The focused element's own undo when it is a text box, or null.</summary>
+    private EditUndoTextBox? TheFocusedTextBox()
+    {
+        if (Content?.XamlRoot is not { } root) return null;
+        return FocusManager.GetFocusedElement(root) switch
+        {
+            TextBox box => new EditUndoTextBox(box.CanUndo, box.CanRedo, box.Undo, box.Redo),
+            RichEditBox rich => new EditUndoTextBox(rich.TextDocument.CanUndo(), rich.TextDocument.CanRedo(),
+                                                    () => rich.TextDocument.Undo(), () => rich.TextDocument.Redo()),
+            _ => null,
+        };
+    }
+
+    /// <summary>Whether focus is in the menu bar or an open menu (an item clicked, a title reached by the keyboard).</summary>
+    private bool FocusIsInTheMenus()
+    {
+        if (Content?.XamlRoot is not { } root) return false;
+        return FocusManager.GetFocusedElement(root) is MenuFlyoutItemBase or MenuBarItem or MenuFlyoutPresenter or MenuBar;
+    }
+}

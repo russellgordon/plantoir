@@ -1,0 +1,44 @@
+[
+ {
+  "name": "1 the Edit MenuBarItem left out of the bar",
+  "file": "windows-app/Plantoir/MainWindow.xaml",
+  "old": "            <MenuBarItem x:Name=\"EditMenu\" Title=\"Edit\" />\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditMenuWindowTests.TheEditMenuSitsBetweenFileAndCourseWithItsKeys"
+ },
+ {
+  "name": "7 a focused text box: the item moves the step instead",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "        if (focused is null) return Choose(backward, shown, trail);\n",
+  "new": "        return Choose(backward, shown, trail);\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditMenuWindowTests.AFocusedTextBoxUndoesItsOwnTextAndTheListIsUntouched"
+ },
+ {
+  "name": "8 the re-read after the move drops an unsaved Course Settings edit",
+  "file": "windows-app/Plantoir.Core/Models/CourseRereading.cs",
+  "old": "            kept.Add(unsaved ?? course);\n",
+  "new": "            kept.Add(course);\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditMenuWindowTests.TheReReadKeepsAnUnsavedCourseSettingsEdit"
+ },
+ {
+  "name": "8b the window re-reads without keeping unsaved edits",
+  "file": "windows-app/Plantoir/MainWindow.EditMenu.cs",
+  "old": "        Workspace.ReloadKeepingUnsavedEdits(Workspace.Courses);\n",
+  "new": "        Workspace.Reload();\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditMenuWindowTests.TheWindowShowsTheResultKeepingUnsavedEdits"
+ },
+ {
+  "name": "4 the lock given back is never heard",
+  "file": "windows-app/Plantoir.Core/Undo/UndoJournal.cs",
+  "old": "            LockGivenBack?.Invoke(this);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditMenuWindowTests.ALockGivenBackIsHeardOnceItIsFree"
+ },
+ {
+  "name": "4b the window does not listen for the lock given back",
+  "file": "windows-app/Plantoir/MainWindow.EditMenu.cs",
+  "old": "        EditMenuUndo.ListGivenBack += EditListGivenBack;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditMenuWindowTests.TheWindowIsRedrawnByEventsNeverATimer"
+ }
+]

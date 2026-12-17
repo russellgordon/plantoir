@@ -1,0 +1,24 @@
+namespace Plantoir.Core.Models;
+
+/// <summary>
+/// #949 E1b (the mac's <c>keepingUnsavedEdits(of:in:)</c>, u7-10c item 1):
+/// a re-read of the courses after Edit ▸ Undo or Redo keeps the window's copy
+/// of a course whose Course Settings hold edits not yet saved.
+/// </summary>
+public static class CourseRereading
+{
+    // ---- Functions -------------------------------------------------------------------
+
+    /// <summary>The courses read again, each one with unsaved Course Settings edits in <paramref name="before"/> kept as it was.</summary>
+    public static List<Course> KeepingUnsavedEdits(List<Course> reread, IReadOnlyList<Course> before)
+    {
+        var kept = new List<Course>();
+        foreach (Course course in reread)
+        {
+            Course? unsaved = before.FirstOrDefault(earlier =>
+                string.Equals(earlier.Code, course.Code, StringComparison.Ordinal) && earlier.Configuration.HasUnsavedChanges);
+            kept.Add(unsaved ?? course);
+        }
+        return kept;
+    }
+}

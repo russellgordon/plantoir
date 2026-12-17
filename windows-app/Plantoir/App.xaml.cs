@@ -39,7 +39,7 @@ public partial class App : Application
     /// folder open; with Settings in front, the window behind it. Null with no
     /// folder window open.
     /// </summary>
-    private static string? FrontmostWorkingFolder()
+    internal static string? FrontmostWorkingFolder()
     {
         var windows = new List<(string? Folder, long InFrontAt)>();
         foreach (MainWindow window in _windows)

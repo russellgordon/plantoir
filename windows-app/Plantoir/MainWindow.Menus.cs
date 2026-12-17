@@ -90,6 +90,9 @@ public sealed partial class MainWindow
             () => { if (App.Updater is { } updater) _ = updater.CheckAsync(teacherAsked: true); });
         _checkForUpdatesItem.Visibility = App.Updater?.IsActive == true ? Visibility.Visible : Visibility.Collapsed;
 
+        // ---- Edit (#949 E1b): Undo and Redo, in MainWindow.EditMenu.cs
+        BuildEditMenu();
+
         // ---- Course: with a section selected these act on its course.
         var course = CourseMenu.Items;
         Add(course, "Add Section…", "courseAddSection", Item.AddSection);
@@ -153,7 +156,7 @@ public sealed partial class MainWindow
         Add(help, "About Plantoir", "helpAbout", null, null, () => About_Click(this, new RoutedEventArgs()));
 
         // Enablement ahead of the flyout: measured to fire before it draws.
-        foreach (var title in new[] { FileMenu, CourseMenu, SectionMenu, ClassesMenu, ViewMenu, HelpMenu })
+        foreach (var title in new[] { FileMenu, EditMenu, CourseMenu, SectionMenu, ClassesMenu, ViewMenu, HelpMenu })
         {
             title.PointerEntered += (_, _) => MenuIsOpening();
             title.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => MenuIsOpening()), true);
@@ -164,7 +167,7 @@ public sealed partial class MainWindow
         // Tapped — which is still before anything in it can be pressed. The
         // first item of each menu stands for all of them, so a menu opening
         // re-reads the situation once, not once per item.
-        foreach (var title in new[] { FileMenu, CourseMenu, SectionMenu, ClassesMenu, ViewMenu })
+        foreach (var title in new[] { FileMenu, EditMenu, CourseMenu, SectionMenu, ClassesMenu, ViewMenu })
             if (title.Items.FirstOrDefault() is FrameworkElement first)
             {
                 first.Loaded += (_, _) => MenuIsOpening();
@@ -270,9 +273,8 @@ public sealed partial class MainWindow
                 return;
             default:
                 // No key on the rest. Undo Last Change in particular: Ctrl+Z
-                // belongs to text editing, and a key that took back a page
-                // change from inside a text field would be a surprise nobody
-                // could undo (the mac's reason for no Cmd+Z).
+                // belongs to Edit ▸ Undo (#949 E1b), which leaves a focused
+                // text box its own undo.
                 Add(into, LayoutTitle(item, ClassNoun.Class), id, item);
                 return;
         }
@@ -577,6 +579,7 @@ public sealed partial class MainWindow
     {
         SelectedSectionDetail()?.ReadTheOfferAgain();
         ApplyMenuEnablement();
+        EditMenuIsOpening();
     }
 
     /// <summary>Grey or ungrey every ruled item, and move the keys and titles that follow the selection.</summary>

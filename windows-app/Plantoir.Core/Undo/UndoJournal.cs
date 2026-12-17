@@ -59,6 +59,13 @@ internal sealed class UndoJournal
     /// <summary>The live wait for the lock (<c>rule.oneLock</c>: 2 seconds).</summary>
     internal static readonly TimeSpan LiveWait = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// The list's lock given back by this process, however the hold ended
+    /// (#949 E1b): Edit ▸ Undo and Redo are judged again on it, never on a
+    /// timer. Raised after the lock is free, on the thread that held it.
+    /// </summary>
+    internal static event Action<UndoJournal>? LockGivenBack;
+
 
     /// <summary>A new segment starts once the newest is at or past this (<c>undoJournal.files</c>: 4 MiB).</summary>
     internal const long SegmentBytesInTheApp = 4L * 1024 * 1024;
@@ -148,18 +155,28 @@ internal sealed class UndoJournal
         {
             throw new UndoJournalException(UndoJournalFailure.CouldNotOpenTheLock, "The list's folder could not be made.", error);
         }
-        using UndoLock held = UndoLock.Take(LockPath, wait ?? LiveWait, Memory);
-        CutTornLastLine();
-        UndoReading reading = Read();
-        if (!reading.IsFresh)
-            throw new UndoJournalException(UndoJournalFailure.ListNotReadable, "The list could not be read inside the lock.");
-        // A copy: the reading's fold is also the last state read, which a
-        // not-fresh read on another thread hands out (W2a's review, LOW 1).
-        using var writer = new UndoJournalWriter(this, reading.Folded.Copy());
-        WritePendingClosings(writer);
-        T result = body(writer);
-        writer.FinishTheHold();
-        return result;
+        UndoLock held = UndoLock.Take(LockPath, wait ?? LiveWait, Memory);
+        try
+        {
+            CutTornLastLine();
+            UndoReading reading = Read();
+            if (!reading.IsFresh)
+                throw new UndoJournalException(UndoJournalFailure.ListNotReadable, "The list could not be read inside the lock.");
+            // A copy: the reading's fold is also the last state read, which a
+            // not-fresh read on another thread hands out (W2a's review, LOW 1).
+            using var writer = new UndoJournalWriter(this, reading.Folded.Copy());
+            WritePendingClosings(writer);
+            T result = body(writer);
+            writer.FinishTheHold();
+            return result;
+        }
+        finally
+        {
+            held.Dispose();
+            // Every hold that was granted, ended however it ended: the Edit
+            // menu is judged again (#949 E1b), after the lock is free.
+            LockGivenBack?.Invoke(this);
+        }
     }
 
     /// <summary>The same, for a body with nothing to return.</summary>

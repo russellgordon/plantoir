@@ -20,7 +20,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Menu bar: File, Course, Section, View and Help (#488, the mac's
+        <!-- Menu bar: File, Edit (#949 E1b), Course, Section, Classes, View and Help (#488, the mac's
              #457). Their items are built in MainWindow.Menus.cs from one table,
              so each carries its contract item (subjectMenus), its key and its
              AutomationId in one place. It also carries the window's READINESS
@@ -32,6 +32,7 @@
         <MenuBar Grid.Row="0" x:Name="AppMenuBar"
                  AutomationProperties.AutomationId="appMenuBar">
             <MenuBarItem x:Name="FileMenu" Title="File" />
+            <MenuBarItem x:Name="EditMenu" Title="Edit" />
             <MenuBarItem x:Name="CourseMenu" Title="Course" />
             <MenuBarItem x:Name="SectionMenu" Title="Section" />
             <MenuBarItem x:Name="ClassesMenu" Title="Classes" />

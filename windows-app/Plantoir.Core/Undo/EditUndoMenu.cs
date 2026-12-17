@@ -3,10 +3,17 @@ using Plantoir.Core.Scripting;
 namespace Plantoir.Core.Undo;
 
 /// <summary>What a choice of Edit ▸ Undo or Redo did: the outcome and the step it moved (null: nothing moved).</summary>
-internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved, string? WorkingFolder)
+internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved, string? WorkingFolder, bool ActedOnTheTextBox = false)
 {
     internal bool MovedTheStep => Moved is not null;
 }
+
+/// <summary>
+/// The text box that had focus when the menu opened or the key was pressed
+/// (#949 E1b): Edit ▸ Undo and Redo act on it, with its own undo, plain
+/// "Undo" and "Redo" enabled by its <c>CanUndo</c> and <c>CanRedo</c>.
+/// </summary>
+public sealed record EditUndoTextBox(bool CanUndo, bool CanRedo, Action Undo, Action Redo);
 
 /// <summary>
 /// #949 E1: Edit ▸ Undo and Edit ▸ Redo for one window, its model in Core so
@@ -66,8 +73,10 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         UndoMenuJudgedAnswers answers;
         try
         {
-            UndoForThisProcess list = listFor(folder);
-            answers = await UndoMenuReading.JudgeOffTheUiThread(list.Door);
+            // The list opened off this thread too: opening it reads the
+            // folder's identity file, which a cloud folder may have to fetch
+            // (E1a's review, MEDIUM 1).
+            answers = await UndoMenuReading.JudgeOffTheUiThread(() => listFor(folder).Door());
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {
@@ -88,6 +97,27 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         return (answers.Undo.Shown(front), answers.Redo.Shown(front));
     }
 
+    /// <summary>Both items with a text box in focus: its own undo, plain words; without one, the step's (<see cref="Shown(UndoMenuFront)"/>).</summary>
+    internal (UndoMenuItem Undo, UndoMenuItem Redo) Shown(UndoMenuFront front, EditUndoTextBox? focused)
+    {
+        if (focused is null) return Shown(front);
+        return (new UndoMenuItem(UndoMenuTitles.Word(true), focused.CanUndo, null),
+                new UndoMenuItem(UndoMenuTitles.Word(false), focused.CanRedo, null));
+    }
+
+    /// <summary>The item chosen with a text box in focus: the box's own undo runs and the list is not touched; without one, <see cref="Choose(bool, UndoMenuItem, Action{UndoTrailLine}?)"/>.</summary>
+    internal Task<EditUndoChoice> Choose(bool backward, UndoMenuItem shown, EditUndoTextBox? focused, Action<UndoTrailLine>? trail)
+    {
+        if (focused is null) return Choose(backward, shown, trail);
+        bool can = backward ? focused.CanUndo : focused.CanRedo;
+        if (can)
+        {
+            if (backward) focused.Undo();
+            else focused.Redo();
+        }
+        return Task.FromResult(new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, JudgedFolder, ActedOnTheTextBox: can));
+    }
+
     /// <summary>
     /// The item chosen: the step it named moved, off the UI thread, in the
     /// list the answer was judged from; another step newest now is refused
@@ -100,13 +130,18 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         string? folder = JudgedFolder;
         if (shown.Seq is not { } seq || !shown.IsEnabled || judged.Seq != seq)
         {
+            // Overtaken or greyed: nothing moves, and the menu is judged again (E1a's review, LOW 2).
+            await Refresh();
             return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder);
         }
         UndoOutcome outcome;
         try
         {
-            UndoForThisProcess list = listFor(folder);
-            outcome = await Task.Run(() => backward ? list.Door().Undo(seq) : list.Door().Redo(seq));
+            outcome = await Task.Run(() =>
+            {
+                UndoForThisProcess list = listFor(folder);
+                return backward ? list.Door().Undo(seq) : list.Door().Redo(seq);
+            });
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {

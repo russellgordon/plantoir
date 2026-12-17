@@ -380,6 +380,21 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
 
     // ---- Loading ---------------------------------------------------------
 
+    /// <summary>
+    /// <see cref="Reload"/>, keeping each course of <paramref name="before"/>
+    /// with unsaved Course Settings edits as it was (#949 E1b, after Edit ▸
+    /// Undo or Redo).
+    /// </summary>
+    public void ReloadKeepingUnsavedEdits(IReadOnlyList<Course> before)
+    {
+        _keepingUnsavedEditsOf = before;
+        try { Reload(); }
+        finally { _keepingUnsavedEditsOf = null; }
+    }
+
+    /// <summary>Set only for the length of <see cref="ReloadKeepingUnsavedEdits"/>.</summary>
+    private IReadOnlyList<Course>? _keepingUnsavedEditsOf;
+
     public void Reload()
     {
         App.LogDiagnostic("WorkspaceViewModel.Reload starting");
@@ -431,6 +446,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
                 }
                 App.LogDiagnostic("WorkspaceViewModel.Reload: DiscoverCourses starting");
                 Courses = Workspace.DiscoverCourses(_state.FolderPath);
+                if (_keepingUnsavedEditsOf is { } before) Courses = CourseRereading.KeepingUnsavedEdits(Courses, before);
                 App.LogDiagnostic($"WorkspaceViewModel.Reload: DiscoverCourses found {Courses.Count} courses");
                 ArchivedItems = Workspace.FindArchivedItems(_state.FolderPath);
                 BackupItems = Workspace.FindBackups(_state.FolderPath);

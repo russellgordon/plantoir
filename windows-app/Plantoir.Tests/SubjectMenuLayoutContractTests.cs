@@ -162,14 +162,14 @@ public class SubjectMenuLayoutContractTests
         Assert.Contains("the Section or Meetings menu", AssistWording.SectionIsChangingFromTheMenu("CODING", "1", ClassNoun.Meeting));
     }
 
-    /// <summary>Windows' menu bar order is the contract's, Classes after Section.</summary>
+    /// <summary>Windows' menu bar order is the contract's, Edit after File (#949 E1b), Classes after Section.</summary>
     [Fact]
     public void TheMenuBarOrderIsTheContracts()
     {
-        Assert.Equal(new[] { "File", "Course", "Section", "Classes", "View", "Help" },
+        Assert.Equal(new[] { "File", "Edit", "Course", "Section", "Classes", "View", "Help" },
                      Layout["menuBar"]!["windows"]!.AsArray().Select(n => n!.ToString()));
         string xaml = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml"));
-        var order = new[] { "FileMenu", "CourseMenu", "SectionMenu", "ClassesMenu", "ViewMenu", "HelpMenu" }
+        var order = new[] { "FileMenu", "EditMenu", "CourseMenu", "SectionMenu", "ClassesMenu", "ViewMenu", "HelpMenu" }
             .Select(name => xaml.IndexOf($"x:Name=\"{name}\"", StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain(-1, order);
         Assert.Equal(order.OrderBy(i => i), order);
