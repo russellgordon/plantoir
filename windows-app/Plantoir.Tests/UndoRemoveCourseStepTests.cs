@@ -398,6 +398,12 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         if (!removed) Assert.True(CourseIsBackExactly());
         Assert.Equal(!removed, _scheduler.Tasks.ContainsKey(one));
         Assert.Single(Directory.EnumerateFiles(Path.Combine(Courses, "_backups", "ICS3U"), "*.zip"));
+        if (removed)
+        {
+            // Settled as removed: its held zip is still there, so Undo brings the course back exactly.
+            Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+            Assert.True(CourseIsBackExactly());
+        }
     }
 
     /// <summary>15. A held zip that cannot be written fails the removal as the archive's own failure does: nothing removed, no step, nothing held.</summary>
@@ -448,5 +454,20 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(Place, "section1", "Media")));
         Assert.True(Directory.Exists(Path.Combine(Place, ".git", "refs", "tags")));
         Assert.True(CourseIsBackExactly());
+    }
+
+    /// <summary>18. A removal refused before the step reaches the list (a link inside the course, #1055): nothing removed, nothing held.</summary>
+    [Fact]
+    public void ARemovalRefusedBeforeTheListLeavesNothingHeld()
+    {
+        string outside = Path.Combine(_root, "elsewhere");
+        Directory.CreateDirectory(outside);
+        ReferenceFixtures.Junction(Path.Combine(Place, "section1", "linked"), outside);
+
+        Assert.ThrowsAny<Exception>(() => Remove(List()));
+
+        Assert.True(CourseIsBackExactly(), "nothing removed");
+        Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
+        Assert.Empty(HeldZips());
     }
 }
