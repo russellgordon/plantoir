@@ -1,0 +1,32 @@
+# #949 S4a (Windows): replaceContents, a course's contents replaced in place
+
+Brief: `vm-tools/briefs/2026-12-17-win-S4a-a-courses-contents-replaced-in-place.md`. Branch `issue/949-s4a-replace-contents-op` from S3 bb24e503b, `origin/dev` a501f60e3 merged (one conflict in `NamedGapLedger.cs`: both rows kept, E3d's `AssistScenarios` row and S3's `Reason949Round37` row). Started 17:06, hard stop 18:56.
+
+## As built
+
+- `UndoFormat.cs`: the kind `replaceContents`, known to this version. `before` and `after` read as `UndoContentsSide {zip, identity, inZip, listingSha}`, exactly these four keys; `leftOut {zip, identity}` (in the held place) and `addOns` (one plain name each) read on this kind alone, and on any other kind they make the op unreadable; no other top-level key; `path` exactly `courses/<CODE>` (a section's folder is S5b's and stays unreadable); `blobs` exactly the two listing hashes. `IsWhole` includes it. Writing it back byte for byte: no Windows code writes the op yet (S4b's door does); no round-trip test here.
+- `UndoReplaceContents.cs` (new): `Decide` (the How text of `undo.replaceContentsCases`: only the zip the direction opens is checked, leftOut's on Undo, an unsettled restore greys both), `Listing`/`ListingSha` (the course-folder rule less `RestoreSwap.KeptInPlace` at the top and `RestoreSwap.LeftOutNamesMadeAgain` at any depth), `IsAvailable` from the disk (identity alone, `RestoreSettle.UnsettledRecord`), `AddZipsNamed` and `ReleaseZipsInTheHeldPlace`.
+- Prunes: `UndoHeldByZip.ZipsNamedOnTheList` names before's, after's and leftOut's zips; `UndoJournal.ReleaseUnneededHolds` releases a replaceContents' zips in the held place when its step leaves (`UndoHeldByZip.NamesHeldZips`, so `Holds`, which the unpack reads, is unchanged); never one a step still on the list names.
+- `UndoHeldByZip.IdentityAnswer` made internal (one identity check, not two).
+- Ledger: `UndoReplaceContentsCases` holds only the two section rows (S5b).
+
+## Not done (owed, the rest of the brief's invariant)
+
+- The move: `UndoCheck` judges the op `NotReadable` (its `StateOf` default), so the door greys a step holding it and moves nothing. Owed: Undo and Redo through `RestoreSwap` from the side's zip with the other as the restore's archive, `journalStep` = `<computer id>-<seq>` on the record, leftOut unzipped over the staging and add-ons made, the listing checked, all before the first move; contents first in a mixed step, put back when a later op is refused; `wholeOps` (no other op inside its folder); the greying through `IsAvailable` in the door's 1c.
+- Recovery: `RestoreSettle.Settle(courses, code)` before the step is judged; the op's state by the course's listing.
+- "Done" items 2 and 3 of the brief (a test-made step undone and redone through the door; a killed Undo settled first). The Mac's tests 4 to 14 that need the move are not copied.
+- The step's leftOut release when the leftOut zip is not in the held place: unreachable by the reader (it refuses that).
+
+## Tests
+
+`UndoReplaceContentsTests` (new, 8 tests, one a theory of 10): tests-first cf210fd07, red by build (`UndoReplaceContents`, `UndoOp.ContentsBefore` absent). Classes run in VM A at the head: see the hand-back.
+
+## Must-fail
+
+`windows-app/notes/949-s4a-mustfail.json`, 13 rows, every `old` found once at the head (script). Not run.
+
+## Set aside (very unlikely; nothing built)
+
+- Zips and the course on different volumes: not reachable (Backups is inside the working folder).
+- Undo's own restore leaves the reference-course lock and the after-commit tidies uncalled: an Undo of a restore of a course kept for reference leaves it unlocked. Trail: "undo moved a step" naming `restoreFromBackup`.
+- A kept-in-place item at the course's top that cannot be read just now makes the listing unreadable, so the step greys (`ListingNow.CannotTell`). Trail: none (greyed silently, as any listing that cannot be read).
