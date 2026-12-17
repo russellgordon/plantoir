@@ -250,22 +250,34 @@ nonisolated enum UndoFolderDeploy {
         }
     }
 
+    /// What settling one file's leftover came to.
+    enum SettleAnswer: Equatable {
+        /// Nothing was left to settle.
+        case nothing
+        /// The leftover was settled.
+        case repaired
+        /// The held place's copy could not be renamed in: it may be the
+        /// only copy of the teacher's replaced file, so nothing may go on
+        /// (review of D4b's fix, FL1).
+        case couldNotRepair
+    }
+
     /// Settles what a cut-off exchange left for `path` (in the list's lock,
-    /// before a move). True when something was repaired.
+    /// before a move).
     @discardableResult
-    static func settleTheLeftover(of op: UndoOp, path: String, destination: URL, kept: URL) -> Bool {
+    static func settleTheLeftover(of op: UndoOp, path: String, destination: URL, kept: URL) -> SettleAnswer {
         let manager: FileManager = FileManager.default
         let destinationCopy: URL = copyPlace(beside: destination)
         let keptCopy: URL = copyPlace(beside: kept)
         switch leftover(of: op, path: path, destination: destination, kept: kept) {
         case .none, .notAnExchange:
-            return false
+            return .nothing
         case .removeTheCopies:
             try? manager.removeItem(at: destinationCopy)
             try? manager.removeItem(at: keptCopy)
         case .renameTheCopyIntoTheHeldPlace:
-            if !renameInPlace(keptCopy, onto: kept) {
-                return false
+            if stopsAt?(.atTheSettleRename, destination) == true || !renameInPlace(keptCopy, onto: kept) {
+                return .couldNotRepair
             }
             try? manager.removeItem(at: destinationCopy)
         case .removeTheHeldDuplicate:
@@ -273,7 +285,7 @@ nonisolated enum UndoFolderDeploy {
             try? manager.removeItem(at: destinationCopy)
             try? manager.removeItem(at: keptCopy)
         }
-        return true
+        return .repaired
     }
 
     /// Moves every file of the op this way, then (going back) removes the
@@ -290,9 +302,19 @@ nonisolated enum UndoFolderDeploy {
         let leavingAfter: Bool = direction == .backward
         var repaired: Int = 0
         for path in filePaths(of: op) {
-            if settleTheLeftover(of: op, path: path, destination: destinationURL.appendingPathComponent(path),
-                                 kept: kept.appendingPathComponent(path)) {
+            let answer: SettleAnswer = settleTheLeftover(
+                of: op, path: path, destination: destinationURL.appendingPathComponent(path),
+                kept: kept.appendingPathComponent(path)
+            )
+            if answer == .repaired {
                 repaired += 1
+            }
+            if answer == .couldNotRepair {
+                if repaired > 0 {
+                    noteTheLeftoversRepaired(repaired)
+                }
+                noteALeftoverNotRepaired()
+                return path
             }
         }
         if repaired > 0 {
@@ -411,6 +433,19 @@ nonisolated enum UndoFolderDeploy {
             step: "finishing a folder deploy's move that was cut off (\(files) file\(files == 1 ? "" : "s"))",
             about: UndoDeployOffer.deployActionKey, errorKind: nil,
             next: "The folder was set right; nothing was lost."
+        )
+        ActivityTrail.note(.actionMetAnError, line)
+    }
+
+    /// One trail line when a cut-off exchange's leftover could not be
+    /// settled, so the move stopped (review of D4b's fix, FL1; Round 30).
+    /// Names the leg, never the path.
+    static func noteALeftoverNotRepaired() {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange,
+            step: "could not finish a folder deploy's move that was cut off",
+            about: UndoDeployOffer.deployActionKey, errorKind: nil,
+            next: "Nothing was moved; the files kept aside are still there."
         )
         ActivityTrail.note(.actionMetAnError, line)
     }
