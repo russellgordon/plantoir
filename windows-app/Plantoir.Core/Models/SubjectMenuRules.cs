@@ -182,7 +182,29 @@ public static class SubjectMenuRules
     /// </summary>
     public static Situation WhileUndoing(Situation situation, bool aPartOfTheCourseIsUndone, bool theSectionIsUndone)
     {
-        return situation;
+        if (!aPartOfTheCourseIsUndone && !theSectionIsUndone) return situation;
+        bool onASection = situation.Row == Row.Section;
+        // On a section row, the items keyed by these facts that are the
+        // section's own (Remove Section, Get Ready) wait only for its own
+        // move, so a sibling stays free; on any other row, for any part.
+        bool itsOwnWorkIsUndone = onASection ? theSectionIsUndone : aPartOfTheCourseIsUndone;
+        var folded = situation with
+        {
+            StructuralHold = situation.StructuralHold || aPartOfTheCourseIsUndone,
+            Busy = situation.Busy || aPartOfTheCourseIsUndone,
+            Copying = situation.Copying || itsOwnWorkIsUndone,
+            FolderRenameUnderWay = situation.FolderRenameUnderWay || itsOwnWorkIsUndone,
+            SettingsMaySave = situation.SettingsMaySave && !aPartOfTheCourseIsUndone,
+        };
+        if (!onASection || !theSectionIsUndone) return folded;
+        return folded with
+        {
+            PreviewButtonEnabled = false,
+            DeployButtonEnabled = false,
+            Deploying = true,
+            VerbIsRunning = true,
+            ReviseBlocked = new HashSet<ReviseTarget> { ReviseTarget.Claude, ReviseTarget.Codex, ReviseTarget.LocalAssistant },
+        };
     }
 
     /// <summary>The items that can be used in <paramref name="situation"/>.</summary>

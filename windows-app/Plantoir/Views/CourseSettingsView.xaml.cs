@@ -112,6 +112,9 @@ public sealed partial class CourseSettingsView : UserControl
         // window, disables or frees Save; listened to for the same lifetime.
         if (listen) CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
         else CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
+        // #949 E2b: and an Undo or Redo of this copy moving the course.
+        if (listen) CourseActivity.UndoHoldsChanged += OnFolderRenameChanged;
+        else CourseActivity.UndoHoldsChanged -= OnFolderRenameChanged;
     }
 
     private void OnFolderRenameChanged() => DispatcherQueue?.TryEnqueue(() =>
@@ -820,7 +823,11 @@ public sealed partial class CourseSettingsView : UserControl
         // with its own reason (CourseActivity.LongChangeMenuReason).
         string? held = _window.Workspace.WorkspacePath is { } folder ? CourseActivity.LongChangeMenuReason(folder, _course.Code) : null;
         var state = SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? "", held is not null, held);
-        SaveButton.IsEnabled = state.SaveEnabled;
+        // #949 E2b (the mac's u7-12b Course.isBeingUndone): and not while an
+        // Undo or Redo of this copy moves any part of the course; greyed
+        // only, no sentence beside Save.
+        bool undoing = _window.Workspace.WorkspacePath is { } undoneIn && CourseActivity.CourseIsBeingUndone(undoneIn, _course.Code);
+        SaveButton.IsEnabled = state.SaveEnabled && !undoing;
         RevertButton.IsEnabled = state.RevertEnabled;
 
         if (state.Sentence is { } sentence)
@@ -1555,6 +1562,10 @@ public sealed partial class CourseSettingsView : UserControl
                 SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
                 return;
             }
+            // #949 E2b: Ctrl+S past the greyed Save while an Undo moves the
+            // course writes nothing and says nothing; the edits stay unsaved.
+            if (_window.Workspace.WorkspacePath is { } undoneIn
+                && CourseActivity.CourseIsBeingUndone(undoneIn, _course.Code)) return;
             // Where the course deployed BEFORE this Save, off disk (#347): a
             // scheduled deploy goes where the course deploys when it RUNS, so a
             // Save that moves or breaks one is said now, while somebody is awake.

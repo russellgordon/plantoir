@@ -1,0 +1,44 @@
+[
+ {
+  "name": "5 Preview not greyed while its section is undone",
+  "file": "windows-app/Plantoir.Core/Models/SubjectMenuRules.cs",
+  "old": "            PreviewButtonEnabled = false,\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNothingStartsWhileUndoingTests.PreviewAndDeployAreGreyedForTheSectionBeingUndone"
+ },
+ {
+  "name": "a sibling is greyed too",
+  "file": "windows-app/Plantoir.Core/Models/CourseActivity.Undo.cs",
+  "old": "        if (section is > 0) asked = section;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNothingStartsWhileUndoingTests.ASiblingSectionStaysFree"
+ },
+ {
+  "name": "a whole-course move leaves Rename and Restore offered",
+  "file": "windows-app/Plantoir.Core/Models/SubjectMenuRules.cs",
+  "old": "            StructuralHold = situation.StructuralHold || aPartOfTheCourseIsUndone,\n",
+  "new": "            StructuralHold = situation.StructuralHold,\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNothingStartsWhileUndoingTests.AMoveOfTheWholeCourseGreysItsCourseItemsAndEverySection"
+ },
+ {
+  "name": "the menus not redrawn when an Undo begins or ends",
+  "file": "windows-app/Plantoir/MainWindow.xaml.cs",
+  "old": "        CourseActivity.UndoHoldsChanged += ActivityChanged;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNothingStartsWhileUndoingTests.TheWindowFoldsTheUndoIntoEveryMenuAndRedrawsOnItsEvent"
+ },
+ {
+  "name": "the section window's buttons not greyed while its section is undone",
+  "file": "windows-app/Plantoir/Views/SectionDetailView.xaml.cs",
+  "old": "        bool undoing = ThisSectionIsBeingUndone;\n",
+  "new": "        bool undoing = false;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNothingStartsWhileUndoingTests.TheSectionWindowGreysItsButtonsAndRefusesTheClickSilently"
+ },
+ {
+  "name": "E2a review HIGH 1: Plantoir's own idle assistant window greys Undo",
+  "file": "windows-app/Plantoir.Core/Undo/UndoStepLease.cs",
+  "old": "            if (other.Kind == WorkLease.Assisting && WindowServers.Find(other.Pid) is not null) continue;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoLeaseTakingTests.PlantoirsOwnAssistantWindowHoldsNothingWhileIdle"
+ }
+]

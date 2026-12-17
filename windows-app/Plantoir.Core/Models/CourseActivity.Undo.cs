@@ -152,6 +152,15 @@ public static partial class CourseActivity
     /// </summary>
     public static bool SectionIsBeingUndone(string folderPath, string courseCode, int? section)
     {
+        long? asked = null;
+        if (section is > 0) asked = section;
+        lock (_gate)
+        {
+            foreach (UndoMoveRecord move in _undoMoves)
+            {
+                if (move.Lease.Meets(folderPath, courseCode, asked)) return true;
+            }
+        }
         return false;
     }
 

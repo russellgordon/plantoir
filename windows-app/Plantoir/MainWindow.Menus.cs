@@ -510,8 +510,16 @@ public sealed partial class MainWindow
         var detail = row == Row.Section && isTheSelection ? SelectedSectionDetail() : null;
         var settings = row == Row.Course && isTheSelection ? DetailHost.Content as CourseSettingsView : null;
         bool assisting = folder is not null && course is not null && CourseActivity.IsAssisting(folder, course.Code);
+        // #949 E2b (the mac's u7-12b): an Undo or Redo of this copy moving
+        // the course, or this section of it, greys what would start there,
+        // with no sentence; UndoHoldsChanged redraws when it begins and ends.
+        string? undoneCode = code ?? archived?.CourseCode;
+        bool aPartOfTheCourseIsUndone = folder is not null && undoneCode is not null
+                                        && CourseActivity.CourseIsBeingUndone(folder, undoneCode);
+        bool theSectionIsUndone = folder is not null && course is not null && sectionNumber is int undoneIn
+                                  && CourseActivity.SectionIsBeingUndone(folder, course.Code, undoneIn);
 
-        return new SubjectMenuRules.Situation
+        var situation = new SubjectMenuRules.Situation
         {
             HasFolder = hasFolder,
             FolderGettingReady = hasFolder && ToolchainReadiness.Refusal(folder) is not null,
@@ -564,6 +572,7 @@ public sealed partial class MainWindow
             CanGoBack = detail?.CanGoBack == true,
             CanGoForward = detail?.CanGoForward == true,
         };
+        return SubjectMenuRules.WhileUndoing(situation, aPartOfTheCourseIsUndone, theSectionIsUndone);
     }
 
     /// <summary>
