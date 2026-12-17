@@ -83,7 +83,22 @@ internal static class UndoLeaseCheck
     /// </summary>
     internal static bool IsHeld(UndoStepLease lease, UndoHoldsInThisCopy inThisCopy)
     {
-        // Tests first: nothing holds a step yet.
+        foreach (UndoStepLease work in inThisCopy.Held)
+        {
+            if (lease.Meets(work.FolderPath, work.CourseCode, work.Section)) return true;
+        }
+        IReadOnlyList<WorkLease.Other> others;
+        try { others = WorkLease.LiveLeasesOfOthers(lease.FolderPath); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+        foreach (WorkLease.Other other in others)
+        {
+            if (!string.Equals(other.Course, lease.CourseCode, StringComparison.OrdinalIgnoreCase)) continue;
+            if (other.Kind == WorkLease.Previewing) continue;
+            return true;
+        }
         return false;
     }
 }
@@ -109,8 +124,32 @@ internal static class UndoLeaseTaking
     /// <summary>The step <paramref name="namedSeq"/> moved in <paramref name="list"/>, on the calling thread (never the UI's).</summary>
     internal static UndoOutcome Move(UndoForThisProcess list, bool backward, long namedSeq)
     {
-        // Tests first: no lease taken.
-        return backward ? list.Door().Undo(namedSeq) : list.Door().Redo(namedSeq);
+        // 0. Recovery first, holding what it moves (the mac's u7-10c, LOW 1):
+        // the step judged is then the step the move finds.
+        UndoRecoveryLeases.RecoverHolding(list);
+        UndoDoor door = list.Door();
+        // 1. What the menu would answer now, holds included.
+        UndoMenuJudged judged = UndoMenuReading.WithHolds(door.JudgeForTheMenu(backward), UndoHoldsInThisCopy.Now());
+        AfterTheJudging?.Invoke();
+        // Another step newest now: nothing moves (u7-14c item 4).
+        if (judged.Seq is { } seq && seq != namedSeq) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+        // Taken between the menu and the choice: the backstop.
+        if (judged.IsHeldElsewhere) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+        UndoStepLease? lease = judged.Seq == namedSeq ? judged.Lease : null;
+        if (lease is null) return backward ? door.Undo(namedSeq) : door.Redo(namedSeq);
+        // 2. Take, then look again; 3. move; the lease let go however it ends.
+        CourseActivity.BeginUndoMove(lease);
+        try
+        {
+            AfterTheTake?.Invoke();
+            if (UndoLeaseCheck.IsHeld(lease, UndoHoldsInThisCopy.Now(excluding: lease)))
+                return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+            return backward ? door.Undo(namedSeq) : door.Redo(namedSeq);
+        }
+        finally
+        {
+            CourseActivity.EndUndoMove(lease);
+        }
     }
 }
 
@@ -127,8 +166,16 @@ internal static class UndoRecoveryLeases
     /// <summary>The list's recovery, each step it may move held; every lease let go however it ends.</summary>
     internal static UndoRecoveryRun RecoverHolding(UndoForThisProcess list)
     {
-        // Tests first: nothing held.
-        return list.Door().Recover();
+        List<UndoStepLease> leases = StepsRecoveryMayMove(list.Journal);
+        foreach (UndoStepLease lease in leases) CourseActivity.BeginUndoMove(lease);
+        try
+        {
+            return list.Door().Recover();
+        }
+        finally
+        {
+            foreach (UndoStepLease lease in leases) CourseActivity.EndUndoMove(lease);
+        }
     }
 
     /// <summary>The lease of each step recovery may move now: read without the list's lock; a list that cannot be read holds nothing.</summary>
