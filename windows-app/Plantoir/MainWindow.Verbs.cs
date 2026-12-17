@@ -69,7 +69,15 @@ public sealed partial class MainWindow
         _ = Task.Run(old.DisposeWhenIdleAsync);
     }
 
-    private void VerbsChanged() => DispatcherQueue.TryEnqueue(() => { if (!IsClosed) ApplyMenuEnablement(); });
+    // #949 E1c: a step the menu's server made (plantoir-mcp, another process)
+    // gives back no lock in this one, so Edit ▸ Undo is judged again when the
+    // call ends (seen in the look: greyed after Hide Pages…).
+    private void VerbsChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (IsClosed) return;
+        ApplyMenuEnablement();
+        if (_verbs is { IsRunning: false }) JudgeTheEditMenuAgain();
+    });
 
     /// <summary>
     /// The seams a menu call meets, wired to THIS window: a page edit stops a
