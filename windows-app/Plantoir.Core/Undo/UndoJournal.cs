@@ -109,6 +109,18 @@ internal sealed class UndoJournal
     internal TimeProvider Clock { get; }
     internal Func<UndoProcess?, bool> IsAlive { get; }
     internal Func<UndoStep, bool> CanReach { get; }
+
+    /// <summary>
+    /// #949 E8: the step's working folder as reached now (<see cref="UndoReach"/>:
+    /// its own path, else the one Open Recent folder carrying its id); null: not
+    /// reached or no folder. A test's own <see cref="CanReach"/> that says yes
+    /// where <see cref="UndoReach"/> finds nothing is given the step's own path.
+    /// </summary>
+    internal string? ReachedRoot(UndoStep step)
+    {
+        if (step.WorkingFolder is not { } folder || !CanReach(step)) return null;
+        return UndoReach.Root(folder, Clock) ?? folder.PathAtTheTime;
+    }
     internal UndoProcessMemory Memory { get; }
     internal long SegmentBytes { get; }
 
@@ -374,7 +386,7 @@ internal sealed class UndoJournal
     {
         if (!writer.Folded.Steps.TryGetValue(seq, out UndoFoldedStep? closed)) return;
         UndoStep step = closed.Step;
-        if (step.WorkingFolder?.PathAtTheTime is not { } root || !CanReach(step)) return;
+        if (ReachedRoot(step) is not { } root) return;
         // A teacher's folder set aside is put back or kept visibly, never deleted
         // (W6), and one put back changed, or kept under a visible name, writes
         // "undo found a folder set aside" just before its rename, as
@@ -411,7 +423,7 @@ internal sealed class UndoJournal
                 if (op.Kind != UndoOp.StoreHeld) continue;
                 if (!string.Equals(op.Store, Plantoir.Core.SharedMedia.SharedMediaNames.StoreRelativePath, StringComparison.Ordinal)) continue;
                 if (op.ListName is not { } listName || UndoOp.HoldStepIdIn(listName) is not { } stepId) continue;
-                if (step.WorkingFolder?.PathAtTheTime is not { } root || !CanReach(step)) continue;
+                if (ReachedRoot(step) is not { } root) continue;
                 new Plantoir.Core.SharedMedia.SharedMediaStore(Path.Combine(root, "courses")).ReleaseForUndo(stepId);
             }
         }
@@ -838,21 +850,16 @@ internal static class UndoJournalChecks
         && WorkLease.OwnerIsAlive((int)process.Pid, process.Name, process.Started, "undo");
 
     /// <summary>
-    /// Whether a step's working folder can be reached at the path it had:
-    /// the folder is there and its <c>folder-id</c> is the step's. A step with
-    /// no working folder (a preference, U4) is always reachable. U7 adds the
-    /// recent working folders as the second place to look (<c>laterPieces.U7</c>);
-    /// a folder whose identifier cannot be read right now is not reachable now,
-    /// which greys Undo (ruling 10) and changes nothing on the list.
+    /// Whether a step's working folder can be reached (#949 E8, <see cref="UndoReach"/>):
+    /// at the path it had when the folder there carries its <c>folder-id</c>,
+    /// otherwise at the one Open Recent folder carrying it. A step with no
+    /// working folder (a preference, U4) is always reachable; a folder whose
+    /// identifier cannot be read right now is not reachable now, which greys
+    /// Undo (ruling 10) and changes nothing on the list.
     /// </summary>
     internal static bool FolderIsReachable(UndoStep step, TimeProvider clock)
     {
         if (step.WorkingFolder is not { } folder) return true;
-        if (string.IsNullOrEmpty(folder.PathAtTheTime) || !Directory.Exists(folder.PathAtTheTime)) return false;
-        if (folder.Id is null) return true;
-        var file = new FolderIdentityFile(Path.Combine(folder.PathAtTheTime, "courses", ".internal", "folder-id"), clock);
-        FolderIdentityFile.Answer answer = file.Read();
-        return answer.Outcome == FolderIdentityFile.Outcome.Identifier
-            && string.Equals(answer.Identifier, folder.Id.ToLowerInvariant(), StringComparison.Ordinal);
+        return UndoReach.Root(folder, clock) is not null;
     }
 }

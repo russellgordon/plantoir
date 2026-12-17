@@ -39,13 +39,40 @@ public static class UndoReach
     /// <summary>The step's folder as reached now, through the app's Open Recent list; null: not reached.</summary>
     internal static string? Root(UndoWorkingFolder folder, TimeProvider clock) => Root(folder, Recents(), clock);
 
-    /// <summary>Tests first (#949 E8): a stub that looks only at the step's own path.</summary>
+    /// <summary>The step's own path, then <paramref name="recents"/>, newest first; null: not reached.</summary>
     internal static string? Root(UndoWorkingFolder folder, IReadOnlyList<string> recents, TimeProvider clock)
     {
         string? own = folder.PathAtTheTime;
-        if (string.IsNullOrEmpty(own) || !Directory.Exists(own)) return null;
-        if (folder.Id is null) return own;
-        return Carries(own, folder.Id.ToLowerInvariant(), clock) ? own : null;
+        if (folder.Id is null)
+        {
+            // No id to look for: the step's own path, as before (a step written without one).
+            return !string.IsNullOrEmpty(own) && Directory.Exists(own) ? own : null;
+        }
+        string wanted = folder.Id.ToLowerInvariant();
+        if (!string.IsNullOrEmpty(own) && Carries(own, wanted, clock))
+        {
+            SaidNotReached.TryRemove(wanted, out _);
+            return own;
+        }
+        var matching = new List<string>();
+        foreach (string entry in recents)
+        {
+            if (string.IsNullOrWhiteSpace(entry) || IsInARecycleBin(entry) || !DriveIsConnected(entry)) continue;
+            if (!Carries(entry, wanted, clock)) continue;
+            if (!matching.Any(path => IsSameFolder(path, entry))) matching.Add(entry);
+        }
+        if (matching.Count == 1)
+        {
+            SaidNotReached.TryRemove(wanted, out _);
+            return matching[0];
+        }
+        // Round 30: one support-log line, said again only when the count changes.
+        if (!SaidNotReached.TryGetValue(wanted, out int said) || said != matching.Count)
+        {
+            SaidNotReached[wanted] = matching.Count;
+            Diagnostic?.Invoke($"undo could not reach the working folder of a step: not at its own path; {matching.Count} recent folders carry its id");
+        }
+        return null;
     }
 
     /// <summary>Whether the folder at <paramref name="path"/> carries <paramref name="wanted"/> in its folder-id (unreadable: no).</summary>

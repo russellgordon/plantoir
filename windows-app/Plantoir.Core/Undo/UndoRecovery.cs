@@ -528,7 +528,7 @@ internal static class UndoRecovery
     internal static string? RootOf(UndoStep step, UndoJournal journal)
     {
         if (!step.Ops.Any(op => op.PathsNamed.Any())) return "";
-        return step.WorkingFolder?.PathAtTheTime is { Length: > 0 } path && journal.CanReach(step) ? path : null;
+        return journal.ReachedRoot(step);   // #949 E8: its own path, or the one Open Recent folder with its id
     }
 
     /// <summary>The listing each tree op of a step recorded, with the rule it was read by (#899 W-U4c-5), by its folder's full path: what a folder set aside must still be for recovery to put it back as the step's.</summary>
