@@ -271,8 +271,10 @@ final class CourseDetailStructureTests: XCTestCase {
         XCTAssertFalse(commands.mayRevert, "Revert is not offered out of sight")
         XCTAssertEqual(commands.revertHelp, PlanningWording.revertOnPlanning, "and its help tag says why (#990 review)")
         commands.perform(.saveCourseSettings)
-        // Read at once, before anything waits: "Saved ✓" fades on a clock
-        // of its own (708 fix review 2, L4).
+        XCTAssertTrue(session.saveWait.isWaiting, "the Save is in hand, greyed on both tabs")
+        // Read as soon as the Save ends: "Saved ✓" fades on a clock of its
+        // own (708 fix review 2, L4).
+        XCTAssertTrue(runUntil(timeout: 10) { !session.saveWait.isWaiting }, "the Save ended")
         XCTAssertTrue(session.didJustSave, "the Planning tab says Saved")
         XCTAssertNil(session.saveProblem, "the Save on Planning reported no problem")
         XCTAssertEqual(sentToSettings, 0, "a Save that worked stays on Planning")
@@ -332,6 +334,7 @@ final class CourseDetailStructureTests: XCTestCase {
             }
         )
         commands.perform(.saveCourseSettings)
+        XCTAssertTrue(runUntil(timeout: 10) { !session.saveWait.isWaiting }, "the Save ended")
         XCTAssertNotNil(session.saveProblem, "the write failed and the form has its sentence")
         XCTAssertFalse(session.didJustSave)
         XCTAssertEqual(sentToSettings, 1, "and the teacher is taken to Settings to read it")

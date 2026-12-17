@@ -37,4 +37,9 @@ final class CourseSettingsSession {
     var unitWordNotice: String? = nil
     var didJustSave: Bool = false
     var heldBackWasNoted: Bool = false
+
+    /// Save, greyed from the press until the settings are saved (#899
+    /// u7-11b-2). Kept here, not by the form: the Planning tab's Save builds
+    /// a form of its own, and the two share one Save in hand.
+    var saveWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
 }

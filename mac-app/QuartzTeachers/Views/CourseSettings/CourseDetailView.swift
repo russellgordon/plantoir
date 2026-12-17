@@ -246,7 +246,7 @@ enum CourseDetailTabs {
     ) -> CourseSettingsCommands {
         let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
         return CourseSettingsCommands(
-            maySave: course.configuration.hasUnsavedChanges
+            maySave: course.configuration.hasUnsavedChanges && !session.saveWait.isWaiting
                 && !(course.isRenamingAFolder || course.isBeingRestored || course.isRenamingItsUnitWord || course.isBeingUndone),
             mayRevert: false,
             perform: { (item: SubjectMenuRules.Item) in
@@ -254,10 +254,13 @@ enum CourseDetailTabs {
                     || (course.isRenamingAFolder || course.isBeingRestored || course.isRenamingItsUnitWord || course.isBeingUndone) {
                     return
                 }
-                form.save()
-                if afterASave(session) == .showsSettings {
-                    showSettings()
-                }
+                // Read when the Save has ended, not at the press: the
+                // Save waits for the Undo list off the main actor.
+                form.save(afterwards: {
+                    if afterASave(session) == .showsSettings {
+                        showSettings()
+                    }
+                })
             },
             revertHelp: PlanningWording.revertOnPlanning
         )

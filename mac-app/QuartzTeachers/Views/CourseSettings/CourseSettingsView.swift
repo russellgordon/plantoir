@@ -34,10 +34,6 @@ struct CourseSettingsView: View {
     @State var renames: CourseSettingsRenames = CourseSettingsRenames()
     @State var isRenamingUnitWord: Bool = false
 
-    /// Save, greyed with a spinner beside it, from the press until the
-    /// settings are saved (#899 u7-11b-2, Round 19 number 2).
-    @State var saveWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
-
     /// Counts the times this window has become key, so the page is drawn
     /// again — and the course folder walked again for the marks questions —
     /// when the teacher comes back from Finder or Obsidian (issue #152). The
@@ -876,12 +872,21 @@ struct CourseSettingsView: View {
         )
     }
 
+    /// Save, greyed with a spinner beside it, from the press until the
+    /// settings are saved (#899 u7-11b-2, Round 19 number 2): the page's
+    /// own, shared with the Planning tab's Save.
+    var saveWait: ButtonWaitsForTheList {
+        return session.saveWait
+    }
+
     /// Save's press: the save runs while Save is greyed with a spinner
     /// beside it, its step made off the main actor (#899 u7-11b-2); a press
     /// while one waits does nothing.
-    func save() {
+    /// `afterwards` runs once the Save has ended, saved or not.
+    func save(afterwards: @escaping @MainActor () -> Void = {}) {
         saveWait.start {
             await saveNow()
+            afterwards()
         }
     }
 
