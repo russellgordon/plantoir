@@ -112,7 +112,7 @@ final class UndoScheduledDeployRunStepTests: XCTestCase {
 
     /// (2) A replaced job: the newest step that set the job leaves, the
     /// older one was already replaced and stays as it was.
-    func testTheReplacingStepIsTheOneThatLeaves() throws {
+    func testEveryDoneSchedulingStepOfTheJobLeaves() throws {
         try writeAStep(seq: 1, actionKey: ScheduledDeploy.setActionKey, madeBy: "sheet", settingJob: UndoScheduledDeployRunStepTests.job)
         try writeAStep(seq: 2, actionKey: ScheduledDeploy.setActionKey, madeBy: "sheet", settingJob: UndoScheduledDeployRunStepTests.job)
         run(log: UndoScheduledDeployRunStepTests.netlifyLine + "\n")
@@ -120,8 +120,10 @@ final class UndoScheduledDeployRunStepTests: XCTestCase {
         for record in try onTheList() {
             seqs.append(record.step.seq)
         }
-        XCTAssertEqual(seqs.count, 2, "\(seqs)")
-        XCTAssertTrue(seqs.contains(1))
+        // D6 review MEDIUM 1 (Round 9 Q4): the replaced step has nothing
+        // left to cancel either, so both leave; only the deploy step stays.
+        XCTAssertEqual(seqs.count, 1, "\(seqs)")
+        XCTAssertFalse(seqs.contains(1), "the replaced step left")
         XCTAssertFalse(seqs.contains(2), "the replacing step left")
     }
 
