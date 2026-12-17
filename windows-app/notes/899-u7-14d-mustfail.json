@@ -79,8 +79,8 @@
   {
     "row": 8,
     "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-    "find": "textFieldHasFocus: typingHasFocus, typingUndoTitle",
-    "replace": "textFieldHasFocus: typingHasFocus || webViewHasFocus, typingUndoTitle",
+    "find": "        let webViewHasTypingHistory: Bool = webViewHasFocus && (undoTitle != nil || redoTitle != nil)\n",
+    "replace": "        let webViewHasTypingHistory: Bool = webViewHasFocus\n",
     "classes": [
       "EditUndoCommandsTests"
     ],
@@ -90,13 +90,13 @@
   {
     "row": 9,
     "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-    "find": "        if let webTypingTitle {\n",
-    "replace": "        if let webTypingTitle, false {\n",
+    "find": "        let webViewHasTypingHistory: Bool = webViewHasFocus && (undoTitle != nil || redoTitle != nil)\n",
+    "replace": "        let webViewHasTypingHistory: Bool = webViewHasFocus && undoTitle != nil\n",
     "classes": [
       "EditUndoCommandsTests"
     ],
-    "mustFail": "testAWebViewThatCanOnlyRedoLeavesUndoToTheList",
-    "what": "review MEDIUM 1: a web view that can only redo does not keep Redo"
+    "mustFail": "testAWebViewThatCanOnlyRedoKeepsBothItems",
+    "what": "sweep int31 item 1: a web view that can only redo lets Command-Z reach a course step"
   },
   {
     "row": 10,
