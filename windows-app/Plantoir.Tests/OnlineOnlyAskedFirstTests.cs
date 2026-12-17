@@ -94,7 +94,7 @@ public sealed class OnlineOnlyAskedFirstTests : IDisposable
         Assert.Equal(2, outcome.DeletedOnlineOnly.Count);
         foreach (string name in new[] { First, Second, Third }) Assert.False(File.Exists(BackupPath(name)), name + " is still there after Delete");
         Assert.Equal(1, bin.Calls);
-        UndoStep step = Assert.Single(journal.Read().Folded.Steps).Step;
+        UndoStep step = Assert.Single(journal.Read().Folded.Steps).Value.Step;
         Assert.Equal("deleteBackup", step.ActionKey);
         Assert.Equal("1", step.ActionArguments!["backupCount"]);
         string line = BackupDeleter.TrailLine(outcome);
