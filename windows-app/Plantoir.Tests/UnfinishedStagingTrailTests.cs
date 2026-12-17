@@ -14,7 +14,9 @@ namespace Plantoir.Tests;
 /// finished". An import's leftover keeps today's words, in one line for all
 /// of them. The sweep removes exactly what it removed before. Driven through
 /// <see cref="ReferenceCourseUpkeep.BringUpToDate"/>, what reading a working
-/// folder runs.
+/// folder runs. The in-app claims are never cleared here: the classes in
+/// the reference-disk collection run alongside and rely on theirs, and every
+/// folder here is under a temp folder of its own, so no claim is ever ours.
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public class UnfinishedStagingTrailTests : IDisposable
@@ -38,14 +40,12 @@ public class UnfinishedStagingTrailTests : IDisposable
         _workingFolder = Path.Combine(_root, "workspace");
         _courses = Directory.CreateDirectory(Workspace.CoursesDirectory(_workingFolder)).FullName;
         _trailPath = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "trail")).FullName, "activity.txt");
-        ReferenceStaging.ForgetEveryClaimForTesting();
         ActivityTrail.SetCustomLogPathForTesting(_trailPath);
     }
 
     public void Dispose()
     {
         ActivityTrail.SetCustomLogPathForTesting(null);
-        ReferenceStaging.ForgetEveryClaimForTesting();
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
