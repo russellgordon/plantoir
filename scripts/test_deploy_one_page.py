@@ -128,8 +128,8 @@ class TheOnePage(ADeployThroughMain):
     def test_cloudflare_uploads_the_page_through_wrangler_and_names_its_version(self):
         self.save_cloudflare_project()
 
-        def fake_upload(public_dir, project_name, token, account_id):
-            self.uploads.append(("wrangler", Path(public_dir), project_name))
+        def fake_upload(public_dir, project_name, token, account_id, commit_message=""):
+            self.uploads.append(("wrangler", Path(public_dir), project_name, commit_message))
             return "cf-page"
 
         patches = [
@@ -143,9 +143,48 @@ class TheOnePage(ADeployThroughMain):
         line = the_one_line(self, output)
         self.assertEqual(line, {"destination": "cloudflare_pages", "project": "ics4u-s1",
                                 "before": "cf-class", "after": "cf-page"})
-        self.assertEqual(self.uploads, [("wrangler", self.page, "ics4u-s1")])
+        # #1071 D4e: the page carries the message a recovery knows it by.
+        self.assertEqual(self.uploads, [("wrangler", self.page, "ics4u-s1", "Plantoir one page")])
         self.assertEqual(self.events, [])
         self.assertEqual(self.built.read_text(encoding="utf-8"), "<html>site</html>")
+
+    def test_a_failed_wrangler_run_says_the_page_was_not_uploaded(self):
+        # #1071 D4c review, L1: the launcher's own line, not a traceback.
+        self.save_cloudflare_project()
+
+        def failing_upload(*arguments, **keywords):
+            raise RuntimeError("wrangler failed")
+
+        patches = [
+            mock.patch.object(deploy, "cloudflare_live_deployment", lambda *arguments: "cf-class"),
+            mock.patch.object(deploy, "deploy_to_cloudflare", failing_upload),
+            mock.patch.object(deploy, "cloudflare_api", lambda *arguments, **keywords: {}),
+        ]
+        output, status = self.run_main("cloudflare", patches + [self.one_page_argv("cloudflare")])
+        self.assertEqual(status, 1, output)
+        self.assertIn("❌ The page could not be uploaded to Cloudflare.", output)
+        self.assertNotIn("Traceback", output)
+
+    def test_a_netlify_reply_with_no_id_uploads_nothing_and_says_so(self):
+        # #1071 D4c review, L2: the id is checked before any file is sent.
+        self.save_netlify_site()
+        fake = FakeNetlify(live={"id": "deploy-class", "created_at": None})
+
+        def no_id_manifest(site_id, token, root, draft=False, async_req=False, own_host=""):
+            return {"required": ["a"], "_sha_to_pairs": {}}
+
+        def fake_upload(*arguments, **keywords):
+            self.uploads.append("upload")
+
+        patches = [
+            mock.patch.object(deploy, "netlify_api", fake),
+            mock.patch.object(deploy, "create_delta_deploy", no_id_manifest),
+            mock.patch.object(deploy, "_upload_required_files", fake_upload),
+        ]
+        output, status = self.run_main("netlify", patches + [self.one_page_argv("netlify")])
+        self.assertEqual(status, 1, output)
+        self.assertIn("❌ Netlify did not say which version it made.", output)
+        self.assertEqual(self.uploads, [])
 
     def test_cloudflare_with_no_website_record_uploads_nothing(self):
         patches = [mock.patch.object(deploy, "deploy_to_cloudflare",
