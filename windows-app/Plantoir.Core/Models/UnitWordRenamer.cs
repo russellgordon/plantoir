@@ -154,6 +154,9 @@ public static class UnitWordRenamer
     internal static UnitWordRenameOutcome Rename(UnitWordRenamePlan plan, Course course, string coursesDirectory,
                                                  UndoForThisProcess? undo, UndoDoor? door)
     {
+        // The rename holds its course for every Undo of it while it runs (#949 E2, the mac's M2).
+        string? workingFolder = HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath);
+        using IDisposable? renaming = workingFolder is null ? null : CourseActivity.BeginUnitWordRename(workingFolder, course.Code);
         List<byte[]> read = ReadEveryPageAsBytes(plan);
         if (plan.Problems.Count > 0) throw new UnitWordRenameProblem(plan.Problems[0], 0, 0, false);
         string backup = CourseArchiver.BackUpCourse(course, coursesDirectory, new BackupOccasion.BeforeAnAction());

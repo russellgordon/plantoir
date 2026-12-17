@@ -1,0 +1,44 @@
+[
+ {
+  "name": "1 the lease not let go on a refused move",
+  "file": "windows-app/Plantoir.Core/Undo/UndoStepLease.cs",
+  "old": "        finally\n        {\n            CourseActivity.EndUndoMove(lease);\n        }\n",
+  "new": "        finally\n        {\n        }\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoLeaseTakingTests.ARefusedMoveLetsItsLeaseGo"
+ },
+ {
+  "name": "2 no lease taken: the move runs with another program's lease on the section",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "                return UndoLeaseTaking.Move(listFor(folder), backward, seq);\n",
+  "new": "                return backward ? listFor(folder).Door().Undo(seq) : listFor(folder).Door().Redo(seq);\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoLeaseTakingTests.ALeaseTakenBetweenTheMenuAndTheChoiceIsRefusedAndLetGo"
+ },
+ {
+  "name": "3 a course step judged available while one section of the course is held",
+  "file": "windows-app/Plantoir.Core/Undo/UndoStepLease.cs",
+  "old": "        if (section is null || Section is null) return true;\n",
+  "new": "        if (section is null || Section is null) return section == Section;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoHoldCasesTests.EveryHoldCaseIsTheWindowsAnswer"
+ },
+ {
+  "name": "4 an idle preview counted as a hold",
+  "file": "windows-app/Plantoir.Core/Undo/UndoStepLease.cs",
+  "old": "            if (other.Kind == WorkLease.Previewing) continue;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoHoldCasesTests.EveryHoldCaseIsTheWindowsAnswer"
+ },
+ {
+  "name": "6 recovery moving a step without its lease",
+  "file": "windows-app/Plantoir.Core/Undo/UndoStepLease.cs",
+  "old": "        foreach (UndoStepLease lease in leases) CourseActivity.BeginUndoMove(lease);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRecoveryHoldsTests.RecoveryAtLaunchHoldsTheLeaseOfTheStepItMoves"
+ },
+ {
+  "name": "7 the menu not redrawn when a build ends",
+  "file": "windows-app/Plantoir.Core/Models/CourseActivity.cs",
+  "old": "            if (ended) UndoHoldsChanged?.Invoke();\n        });\n    }\n\n    private sealed class Token",
+  "new": "        });\n    }\n\n    private sealed class Token",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoLeaseTakingTests.TheMenuIsJudgedAgainWhenAPreviewBuildEnds"
+ }
+]

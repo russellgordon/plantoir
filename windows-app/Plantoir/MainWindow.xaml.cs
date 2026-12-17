@@ -282,6 +282,8 @@ public sealed partial class MainWindow : Window
         CourseActivity.PublishChanged += ActivityChanged;
         CourseActivity.PreviewChanged += ActivityChanged;
         CourseActivity.AssistChanged += ActivityChanged;
+        // #949 E2b: and an Undo or Redo of this copy beginning or ending.
+        CourseActivity.UndoHoldsChanged += ActivityChanged;
         // #899 W8b-19b2b: and the backup or archived pane's Restore… is drawn
         // again, greyed or not, as Restore…'s question does (ShowBackupPane).
         void RestorePaneChanged()
@@ -342,6 +344,7 @@ public sealed partial class MainWindow : Window
             CourseActivity.PublishChanged -= ActivityChanged;
             CourseActivity.PreviewChanged -= ActivityChanged;
             CourseActivity.AssistChanged -= ActivityChanged;
+            CourseActivity.UndoHoldsChanged -= ActivityChanged;
             CourseActivity.FolderRenameChanged -= RestorePaneChanged;
             CourseActivity.FolderRenameChanged -= RowWorkChanged;
             SidebarPane.CopyMarkChanged -= ActivityChanged;

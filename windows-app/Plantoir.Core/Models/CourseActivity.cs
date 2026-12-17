@@ -12,7 +12,7 @@ namespace Plantoir.Core.Models;
 /// it is spelled is one folder: every comparison goes through
 /// <see cref="WorkingFolder.IsTheSame"/>, never <c>==</c> (#769, mac #189).
 /// </summary>
-public static class CourseActivity
+public static partial class CourseActivity
 {
     private sealed record PublishRecord(string FolderPath, string CourseCode, int SectionNumber);
 
@@ -98,7 +98,15 @@ public static class CourseActivity
     {
         var record = new PublishRecord(folderPath, courseCode, sectionNumber);
         lock (_gate) _previewBuilds.Add(record);
-        return new Token(() => { lock (_gate) _previewBuilds.Remove(record); });
+        // #949 E2: a preview being built holds its section for an Undo, so
+        // the Edit menu is judged again when the build begins and ends.
+        UndoHoldsChanged?.Invoke();
+        return new Token(() =>
+        {
+            bool ended;
+            lock (_gate) ended = _previewBuilds.Remove(record);
+            if (ended) UndoHoldsChanged?.Invoke();
+        });
     }
 
     private sealed class Token(Action end) : IDisposable
@@ -786,6 +794,7 @@ public static class CourseActivity
             swapsEnded = TakeSwapWaitersIfNoneSwapsLocked();
         }
         CompleteSwapWaiters(swapsEnded);
+        ResetTheUndoHolds();
         PreviewLeases.Reset();
     }
 }

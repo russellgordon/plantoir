@@ -107,6 +107,9 @@ public static class CourseArchiver
     /// </remarks>
     public static string BackUpCourse(Course course, string coursesDirectory, BackupOccasion occasion)
     {
+        // A course being copied into a backup holds every Undo of it (#949 E2, the mac's u7-12b).
+        string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(coursesDirectory)) ?? coursesDirectory;
+        using IDisposable copying = CourseActivity.BeginCopy(workingFolder, course.Code);
         string backupPath;
         if (occasion.KeepsPicturesOnce)
         {

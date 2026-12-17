@@ -172,6 +172,41 @@ public static class SubjectMenuRules
         public bool CanGoForward { get; init; }
     }
 
+    /// <summary>
+    /// #949 E2b (the mac's u7-12b): <paramref name="situation"/> with an Undo
+    /// or Redo of this copy folded in. While any part of the course is
+    /// undone its course items wait (Rename, Add Section, Keep a Copy, Back
+    /// Up Now, Remove Course, Restore…, Course Settings' Save); while the
+    /// section itself is undone, its Preview, Deploy and other items wait
+    /// too, and a sibling section's do not. Greyed only: no reason is added.
+    /// </summary>
+    public static Situation WhileUndoing(Situation situation, bool aPartOfTheCourseIsUndone, bool theSectionIsUndone)
+    {
+        if (!aPartOfTheCourseIsUndone && !theSectionIsUndone) return situation;
+        bool onASection = situation.Row == Row.Section;
+        // On a section row, the items keyed by these facts that are the
+        // section's own (Remove Section, Get Ready) wait only for its own
+        // move, so a sibling stays free; on any other row, for any part.
+        bool itsOwnWorkIsUndone = onASection ? theSectionIsUndone : aPartOfTheCourseIsUndone;
+        var folded = situation with
+        {
+            StructuralHold = situation.StructuralHold || aPartOfTheCourseIsUndone,
+            Busy = situation.Busy || aPartOfTheCourseIsUndone,
+            Copying = situation.Copying || itsOwnWorkIsUndone,
+            FolderRenameUnderWay = situation.FolderRenameUnderWay || itsOwnWorkIsUndone,
+            SettingsMaySave = situation.SettingsMaySave && !aPartOfTheCourseIsUndone,
+        };
+        if (!onASection || !theSectionIsUndone) return folded;
+        return folded with
+        {
+            PreviewButtonEnabled = false,
+            DeployButtonEnabled = false,
+            Deploying = true,
+            VerbIsRunning = true,
+            ReviseBlocked = new HashSet<ReviseTarget> { ReviseTarget.Claude, ReviseTarget.Codex, ReviseTarget.LocalAssistant },
+        };
+    }
+
     /// <summary>The items that can be used in <paramref name="situation"/>.</summary>
     public static IReadOnlySet<Item> Enabled(Situation situation)
     {

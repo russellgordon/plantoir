@@ -381,6 +381,10 @@ public sealed partial class SectionDetailView : UserControl
         // ungreys Preview and Deploy. Static, so let go on Unloaded.
         CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
         CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
+        // #949 E2b: an Undo or Redo of this copy beginning or ending greys or
+        // ungreys Preview and Deploy. Static, so let go on Unloaded.
+        CourseActivity.UndoHoldsChanged -= OnUndoHoldsChanged;
+        CourseActivity.UndoHoldsChanged += OnUndoHoldsChanged;
         // 873-9d3: this app's copy of the course (9d1's mark) beginning or
         // ending greys or ungreys Preview and Deploy. Static, so let go on Unloaded.
         SidebarPane.CopyMarkChanged -= OnCopyMarkChanged;
@@ -424,6 +428,7 @@ public sealed partial class SectionDetailView : UserControl
         SectionProblems.Changed -= OnProblemsChanged;
         DeployedFolderShows.Shared.Changed -= OnDeployedFolderShowsChanged;
         CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
+        CourseActivity.UndoHoldsChanged -= OnUndoHoldsChanged;
         SidebarPane.CopyMarkChanged -= OnCopyMarkChanged;
         // A preview being built still stops when its section is left
         // (#706 kept it so: its port, its web view and the quit record are the
@@ -598,6 +603,26 @@ public sealed partial class SectionDetailView : UserControl
     private bool CourseIsBeingCopied =>
         _window.Workspace.WorkspacePath is { } copyingIn && SidebarPane.IsZipping(copyingIn, _course.Code);
 
+    /// <summary>
+    /// Whether an Undo or Redo of this copy is moving this section, or the
+    /// whole course (#949 E2b, the mac's u7-12b <c>isBeingUndone</c>): Preview
+    /// and Deploy are greyed with no reason added, and a press that got past
+    /// them starts nothing.
+    /// </summary>
+    private bool ThisSectionIsBeingUndone =>
+        _window.Workspace.WorkspacePath is { } undoneIn && CourseActivity.SectionIsBeingUndone(undoneIn, _course.Code, _sectionNumber);
+
+    /// <summary>Raised on any thread (#949 E2b): re-applied on this view's own, and the menu after the buttons it reads.</summary>
+    private void OnUndoHoldsChanged()
+    {
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (_isTornDown) return;
+            RefreshChrome();
+            _window.ApplyMenuEnablement();
+        });
+    }
+
     /// <summary>Alt went down or up in this view's window (#514): only the button's title can change.</summary>
     internal void RefreshPreviewTitle()
     {
@@ -642,7 +667,10 @@ public sealed partial class SectionDetailView : UserControl
         // 873-9d3: a copy of the course being saved greys both, with no reason
         // added (Russell's ruling 7); a running preview stays live as Stop Preview.
         bool copying = CourseIsBeingCopied;
-        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying, _course.Code, held);
+        // #949 E2b: an Undo moving this section greys both the same way, with
+        // no reason added (no sentence names an Undo under way).
+        bool undoing = ThisSectionIsBeingUndone;
+        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held);
         DeployButton.IsEnabled = deploy.Enabled;
         ToolTipService.SetToolTip(DeployButton, deploy.Tip);
 
@@ -654,7 +682,7 @@ public sealed partial class SectionDetailView : UserControl
         AutomationProperties.SetName(PreviewButton, PreviewLabel.Text);
         PreviewIcon.Glyph = running ? Glyphs.Stop : Glyphs.Play;
         // Stopping a preview already under way is always allowed.
-        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying, _course.Code, held);
+        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held);
         ToolTipService.SetToolTip(PreviewButton, preview.Tip);
         PreviewButton.IsEnabled = preview.Enabled;
         // The reason, where a screen reader reads it too (a tooltip is not).
@@ -1692,6 +1720,13 @@ public sealed partial class SectionDetailView : UserControl
                 decided.TrySetResult(AssistWording.CourseIsBeingCopied(_course.Code));
                 return;
             }
+            // #949 E2b: never while an Undo moves this section; the ruled
+            // "did not build" handed back, no dialog, nothing stopped or started.
+            if (ThisSectionIsBeingUndone)
+            {
+                decided.TrySetResult(AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString()));
+                return;
+            }
             // Never while a Rename folder of the course is under way, in any
             // window (#899 W8b-19a2): before anything is stopped or started.
             if (_window.Workspace.WorkspacePath is { } renamingIn
@@ -1807,6 +1842,9 @@ public sealed partial class SectionDetailView : UserControl
                 _ = ShowPreviewRefusal(renaming);
                 return renaming;
             }
+            // #949 E2b: never while an Undo moves this section, before the
+            // serving preview is stopped; the ruled "did not build", no dialog.
+            if (ThisSectionIsBeingUndone) return AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString());
             await StopPreviewIfRunningAsync();
             // The stop can take a while; a view replaced meanwhile must not
             // start a preview nobody can see (PreviewAgainAfterRepairAsync's reason).
@@ -2007,6 +2045,8 @@ public sealed partial class SectionDetailView : UserControl
             // saves a copy of the course returns, saying nothing (the mac's
             // previewButtonPressed 2462 to 2464).
             if (CourseIsBeingCopied) return;
+            // #949 E2b: and while an Undo moves this section, the same way.
+            if (ThisSectionIsBeingUndone) return;
             // #928 (the mac's #812): a second press while this window's own
             // start waits for a stop or builds does nothing. It used to reach
             // PreviewLeases.Take and be refused by the window's own lease with
@@ -3013,6 +3053,9 @@ public sealed partial class SectionDetailView : UserControl
             // the first's stop-preview-then-deploy sequence), running, the
             // question below up (M4), or the publish record (#728).
             if (DeployIsUnderWay) return outcomeMessage;
+            // #949 E2b: an Undo moving this section, before anything is
+            // stopped, built or asked; the button is greyed, so no dialog.
+            if (ThisSectionIsBeingUndone) return outcomeMessage;
             // 873-9d3: this app saving a copy of the course, before anything is
             // stopped, built or asked (the mac's deployAndWait 2977 to 2980, its
             // "Cannot Deploy Yet" alert 1125).
