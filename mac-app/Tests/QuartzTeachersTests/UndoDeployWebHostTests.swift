@@ -574,4 +574,169 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertFalse(host.everyCall().isEmpty)
         XCTAssertFalse(host.anyCallOnTheMainThread())
     }
+
+    // MARK: - The fixes of D4a's review
+
+    /// MEDIUM 1: an Undo Deploy cut off after the website was rolled back
+    /// (a crash or Force Quit) is finished by the recovery that runs at the
+    /// next launch, through the web host, off the main thread: the step
+    /// leaves the in-flight state, on the Redo side, the website on its
+    /// earlier version.
+    func testAnUndoCutOffAfterTheWebsiteIsFinishedByTheNextLaunch() async throws {
+        try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"6750a1\""))
+        try await deploy(to: [netlify])
+        let deployed: UndoStepRecord = try XCTUnwrap(try head())
+        host.show("netlify", "3f1c", netlifyVersion("6751b2"))
+        UndoKillPoints.hook = { (reached: UndoKillPoint) -> Bool in
+            return reached == UndoKillPoint.beforeSwap(1)
+        }
+        try await choose(.backward)
+        UndoKillPoints.hook = nil
+        XCTAssertEqual(host.shown("netlify", "3f1c"), netlifyVersion("6750a1"), "the website leg was set first")
+        let fakeHost: FakeWebsiteHost = host
+        UndoWebsiteRecovery.useHost { () -> UndoWebsiteHost in
+            return fakeHost
+        }
+        defer {
+            UndoWebsiteRecovery.useHost(nil)
+        }
+        let list: UndoJournal = try journal()
+        let afterTheCrash: UndoJournal = UndoJournal(folderURL: list.folderURL, processIsAlive: { (_: UndoProcess) -> Bool in
+            return false
+        })
+        let workingFolder: URL = root
+        await UndoWebsiteRecovery.settle(afterTheCrash, resolveRoot: { (_: UndoWorkingFolder) -> URL? in
+            return workingFolder
+        })
+        let fold: UndoFold = try list.read()
+        XCTAssertEqual(fold.records[deployed.step.seq]?.phase.isInFlight, false, "the step is settled")
+        XCTAssertEqual(try redoCandidate()?.step.seq, deployed.step.seq, "Undo Deploy finished")
+        XCTAssertEqual(host.shown("netlify", "3f1c"), netlifyVersion("6750a1"))
+    }
+
+    /// MEDIUM 1: with no host to read (none set, as in a test or before the
+    /// app sets it), the step is left in flight for the next launch or
+    /// change, never settled wrongly.
+    func testNoHostLeavesTheCutOffUndoForTheNextTry() async throws {
+        try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"6750a1\""))
+        try await deploy(to: [netlify])
+        let deployed: UndoStepRecord = try XCTUnwrap(try head())
+        host.show("netlify", "3f1c", netlifyVersion("6751b2"))
+        UndoKillPoints.hook = { (reached: UndoKillPoint) -> Bool in
+            return reached == UndoKillPoint.beforeSwap(1)
+        }
+        try await choose(.backward)
+        UndoKillPoints.hook = nil
+        let notAnswering: FakeWebsiteHost = FakeWebsiteHost()
+        notAnswering.show("netlify", "3f1c", UndoWebsiteLive.notAnswered)
+        UndoWebsiteRecovery.useHost { () -> UndoWebsiteHost in
+            return notAnswering
+        }
+        defer {
+            UndoWebsiteRecovery.useHost(nil)
+        }
+        let list: UndoJournal = try journal()
+        let afterTheCrash: UndoJournal = UndoJournal(folderURL: list.folderURL, processIsAlive: { (_: UndoProcess) -> Bool in
+            return false
+        })
+        let workingFolder: URL = root
+        await UndoWebsiteRecovery.settle(afterTheCrash, resolveRoot: { (_: UndoWorkingFolder) -> URL? in
+            return workingFolder
+        })
+        XCTAssertEqual(try list.read().records[deployed.step.seq]?.phase.isInFlight, true, "kept for the next try")
+        XCTAssertTrue(UndoWebsiteRecovery.holdsACutOffWebsiteStep(afterTheCrash), "tried again later")
+    }
+
+    /// MEDIUM 2: the host's reading is made before the list's lock is
+    /// taken, so another change to the folder made while the host is slow
+    /// is not held up by it (Round 27 number 8).
+    func testTheListIsNotLockedWhileTheHostIsRead() async throws {
+        try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"6750a1\""))
+        try await deploy(to: [netlify])
+        host.show("netlify", "3f1c", netlifyVersion("6751b2"))
+        let reading: XCTestExpectation = expectation(description: "the host is being read")
+        let held: HeldWebsiteHost = HeldWebsiteHost(base: host, reading: reading)
+        let list: UndoJournal = try journal()
+        let workingFolder: URL = root
+        let undo: Task<UndoOutcome, Never> = Task.detached {
+            return await UndoLeaseTaking.move(
+                UndoDirection.backward, in: list, resolveRoot: { (_: UndoWorkingFolder) -> URL? in workingFolder },
+                places: UndoMovePlaces(website: held)
+            )
+        }
+        await fulfillment(of: [reading], timeout: 20)
+        var lockedMeanwhile: Bool = false
+        do {
+            try list.withLock(waitingAtMost: UndoSwitch.lockWaitSeconds) { (_: UndoJournalWriter) in
+                lockedMeanwhile = true
+            }
+        } catch {
+            lockedMeanwhile = false
+        }
+        held.release()
+        _ = await undo.value
+        XCTAssertTrue(lockedMeanwhile, "another change goes ahead while the host is read")
+        XCTAssertEqual(host.shown("netlify", "3f1c"), netlifyVersion("6750a1"), "the Undo still went ahead")
+    }
+
+    /// MEDIUM 2 and LOW 2: every request has a short cap on its whole time,
+    /// and nothing is answered from a cache.
+    func testARequestIsCappedAndNeverCached() throws {
+        let host: UndoWebsiteHostOverHTTPS = UndoWebsiteHostOverHTTPS(cloudflareAccountID: "acct")
+        let request: URLRequest = try XCTUnwrap(host.request("GET", "https://example.invalid/sites/3f1c", token: "t"))
+        XCTAssertEqual(request.cachePolicy, URLRequest.CachePolicy.reloadIgnoringLocalAndRemoteCacheData)
+        XCTAssertLessThanOrEqual(request.timeoutInterval, 10)
+        let configuration: URLSessionConfiguration = UndoWebsiteHostOverHTTPS.session.configuration
+        XCTAssertLessThanOrEqual(configuration.timeoutIntervalForResource, 10)
+        XCTAssertNil(configuration.urlCache)
+    }
+}
+
+/// A host whose readings wait until the test releases them (MEDIUM 2).
+nonisolated final class HeldWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
+
+    // MARK: - Stored properties
+
+    let base: FakeWebsiteHost
+
+    let reading: XCTestExpectation
+
+    private let condition: NSCondition = NSCondition()
+
+    private var released: Bool = false
+
+    private var told: Bool = false
+
+    // MARK: - Initializer
+
+    init(base: FakeWebsiteHost, reading: XCTestExpectation) {
+        self.base = base
+        self.reading = reading
+    }
+
+    // MARK: - Functions
+
+    func release() {
+        condition.lock()
+        released = true
+        condition.broadcast()
+        condition.unlock()
+    }
+
+    func live(destination: String, site: String) -> UndoWebsiteLive {
+        condition.lock()
+        if !told {
+            told = true
+            reading.fulfill()
+        }
+        while !released {
+            condition.wait()
+        }
+        condition.unlock()
+        return base.live(destination: destination, site: site)
+    }
+
+    func makeLive(destination: String, site: String, version: String) -> Bool {
+        return base.makeLive(destination: destination, site: site, version: version)
+    }
 }

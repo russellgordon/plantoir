@@ -355,3 +355,41 @@ nonisolated final class UndoWebsiteAnswerBox: @unchecked Sendable {
         return (status, data)
     }
 }
+
+/// #1071 D4a review, MEDIUM 1: an Undo or Redo Deploy cut off by a crash or
+/// Force Quit is finished or set back by recovery through the web host.
+/// Tests-first stub.
+nonisolated enum UndoWebsiteRecovery {
+
+    // MARK: - Functions
+
+    static func useHost(_ makeHost: (@Sendable () -> UndoWebsiteHost)?) {
+    }
+
+    @discardableResult
+    @concurrent
+    static func settle(
+        _ journal: UndoJournal,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+    ) async -> Int {
+        return 0
+    }
+
+    static func holdsACutOffWebsiteStep(_ journal: UndoJournal) -> Bool {
+        return false
+    }
+}
+
+nonisolated extension UndoWebsiteHostOverHTTPS {
+
+    // MARK: - Stored properties
+
+    /// Tests-first stub.
+    static let session: URLSession = URLSession.shared
+
+    // MARK: - Functions
+
+    func request(_ method: String, _ address: String, token: String) -> URLRequest? {
+        return nil
+    }
+}
