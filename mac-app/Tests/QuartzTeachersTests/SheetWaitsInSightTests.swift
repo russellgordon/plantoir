@@ -266,6 +266,47 @@ final class SheetWaitsInSightTests: XCTestCase {
         XCTAssertFalse(ButtonWaitsForTheList.anyPressIsWaiting)
     }
 
+    /// 7. Set School Year (a sheet): greyed while the list is busy, then
+    /// the year is written once and the sheet closes (#899 u7-11b-3). MUST
+    /// FAIL with the year written on the main actor.
+    func testSetSchoolYearStaysOpenGreyedThenSetsOnceAndCloses() async throws {
+        let course: Course = try course()
+        let day: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-12-17"))
+        var result: SettingWriteResult? = nil
+
+        let seen: SheetSeen = try await pressWhileTheListIsBusy {
+            result = await SetSchoolYearSheet.writeJudgedOffTheMainActor(2025, to: course, on: day)
+        }
+
+        XCTAssertEqual(seen.lines, ["probe: sheet open, button greyed", "made, closed"])
+        guard case .saved? = result else {
+            return XCTFail("not saved: \(String(describing: result))")
+        }
+        let onDisk: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
+        XCTAssertEqual(onDisk.referenceSchoolYear, 2025)
+        XCTAssertEqual(try stepsOnTheList(), 1, "the change is made once")
+    }
+
+    /// 8. Course Settings' Add Folder (the add popover): greyed while the
+    /// list is busy, then the folders are made once and the popover closes
+    /// (#899 u7-11b-3). MUST FAIL with the folders made on the main actor.
+    func testAddFolderStaysOpenGreyedThenMakesOnceAndCloses() async throws {
+        let course: Course = try course()
+        let view: CourseSettingsView = CourseSettingsView(course: course)
+        var notice: String? = nil
+
+        let seen: SheetSeen = try await pressWhileTheListIsBusy {
+            notice = await view.noticeAfterAddingAFolder("Labs", scope: .perSection)
+        }
+
+        XCTAssertEqual(seen.lines, ["probe: sheet open, button greyed", "made, closed"])
+        XCTAssertEqual(notice, SpecialNames.addCreatesTheFolderMessage(name: "Labs"))
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: course.sectionDirectoryURL(forSection: 1).appendingPathComponent("Labs").path
+        ))
+        XCTAssertEqual(try stepsOnTheList(), 1, "the change is made once")
+    }
+
     /// 3. A press while one waits does nothing, and the button comes back
     /// once the action has ended, even when it threw. MUST FAIL with the
     /// second-press guard gone.
@@ -300,6 +341,11 @@ final class SheetWaitsInSightTests: XCTestCase {
              "whyAddWaits == nil && !addWait.isWaiting)"),
             ("Views/CourseSettings/CourseSettingsView.swift", "writeAsOneStepOffTheMainActor(", "writeAsOneStep(",
              "if !saveWait.isWaiting && SaveEnablement.saveWearsTheAccent("),
+            ("Views/CourseSettings/StringListEditorView.swift", "Button(\"Add\") {\n                    addNewItemAndClose()",
+             "Button(\"Add\") {\n                    addNewItem()\n",
+             "canAdd && !addWait.isWaiting)"),
+            ("Views/Wizard/SetSchoolYearSheet.swift", "SetSchoolYearSheet.writeJudgedOffTheMainActor(",
+             "SetSchoolYearSheet.writeJudged(", "entryProblem == nil && !setWait.isWaiting)"),
         ]
         var waiting: [String] = []
         for sheet in sheets {
