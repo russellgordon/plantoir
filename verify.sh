@@ -265,7 +265,7 @@ take_verify_lock
 _ran_by_name_list="/tmp/verify_ran_by_name.list"
 : >"$_ran_by_name_list"
 ran_by_name() { printf '%s\n' "$1" >>"$_ran_by_name_list"; printf '%s' "$1"; }
-tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_published_pages_record.py test_social_card_fonts.py test_unreadable_page_settings.py"
+tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_published_pages_record.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
 # A run line that hands python3 a scripts/test_*.py without ran_by_name would
 # be missing from the list, so the discovery would run that file a second
 # time (#1052). Comment, echo, printf, pass and fail lines are left out. The
@@ -669,6 +669,13 @@ if (cd scripts && python3 "$(ran_by_name test_overflow_list_ids.py)") >/tmp/veri
 else
   fail "the side lists' labels may be random or shared: every page would change on every build (scripts/test_overflow_list_ids.py, #1085)"
   cat /tmp/verify_overflow_list_ids_test.log
+fi
+
+if (cd scripts && python3 "$(ran_by_name test_page_list_order.py)") >/tmp/verify_page_list_order_test.log 2>&1; then
+  pass "a curriculum folder's list goes by name with numbers as numbers, every other list newest first, two pages with the same date by name, in every build, the image and the Windows runtime (scripts/test_page_list_order.py, #1085, #1086)"
+else
+  fail "a list's order may depend on the build, or the Curriculum list is out of order (scripts/test_page_list_order.py, #1085, #1086)"
+  cat /tmp/verify_page_list_order_test.log
 fi
 
 if (cd scripts && python3 "$(ran_by_name test_code_lines_style.py)") >/tmp/verify_code_lines_style_test.log 2>&1; then
@@ -1543,6 +1550,17 @@ else
   cat /tmp/verify_overflow_ids_image.log
 fi
 
+# ---- The image's own scaffold carries the lists of pages' order ----
+# #1085 F2, #1086: baked by the Dockerfile, as the side lists' labels are.
+echo ""
+echo "🔎 Checking the image's lists of pages go by name in a curriculum folder and by date then name elsewhere…"
+if docker run --rm "$DEV_TEST_IMAGE" sh -c "grep -q 'CQ4T-PAGE-LIST-ORDER: v1' /opt/quartz/quartz/components/PageList.tsx && grep -q 'byNameNumbersAsNumbers' /opt/quartz/quartz/components/PageList.tsx && grep -q 'export const curriculumListFolders' /opt/quartz/quartz/components/curriculumListFolders.ts" >/tmp/verify_page_list_order_image.log 2>&1; then
+  pass "the image's PageList.tsx orders a curriculum folder's list by name and breaks a same-date tie by name (Dockerfile, #1085, #1086)"
+else
+  fail "the image's PageList.tsx keeps Quartz's order: the Curriculum list goes by date and same-date pages shuffle (Dockerfile, #1085, #1086)"
+  cat /tmp/verify_page_list_order_image.log
+fi
+
 # ---- build_site.py: which folders count for marks ----
 echo ""
 echo "🔎 Checking build_site.py's graded-folder rule against the shared contract…"
@@ -1602,6 +1620,19 @@ if docker run --rm \
 else
   fail "Grove Colours: one scheme under two ids, listed once, its colours unchanged (scripts/test_grove_colours.py in the image, #891)"
   cat /tmp/verify_grove_colours_image_test.log
+fi
+
+# ---- build_site.py: no page's date depends on when the site was built ----
+# #1085 F2: in the image, where python-frontmatter is.
+echo ""
+echo "🔎 Checking that a page with no date of its own never takes the day of the build…"
+if docker run --rm \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_steady_dates.py" /opt/scripts/test_steady_dates.py),readonly" \
+  "$DEV_TEST_IMAGE" python3 "/opt/scripts/$(ran_by_name test_steady_dates.py)" >/tmp/verify_steady_dates_test.log 2>&1; then
+  pass "build_site.py: a page reached through another takes the first day of class, a page still undated the day it was last changed, never the day of the build (scripts/test_steady_dates.py, #1085)"
+else
+  fail "build_site.py: a page with no date of its own may take the day of the build, so it changes on every publish (scripts/test_steady_dates.py, #1085)"
+  cat /tmp/verify_steady_dates_test.log
 fi
 
 # ---- build_site.py: pages take their class's date, in the teacher's files ----
