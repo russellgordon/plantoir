@@ -17,7 +17,7 @@
   {
     "row": 2,
     "file": "scripts/build_site.py",
-    "find": "            _when_undated_pages_last_changed[file_path.resolve()] = file_path.stat().st_mtime\n",
+    "find": "            _when_undated_pages_last_changed[file_path.resolve()] = changed_file.stat().st_mtime\n",
     "replace": "            pass\n",
     "python": [
       "scripts/test_steady_dates.py"

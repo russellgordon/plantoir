@@ -12,8 +12,9 @@ publish sent it again, with every list and tag page that sorts by date. Now:
   own, takes the first day of class, as its neighbours do; one with its own
   date keeps it; one a class links to directly keeps the class's (#275, #276).
 - A page still without a date at the end takes the day the teacher last
-  changed it, read before the build's copy is rewritten. Only the build's copy
-  is written, never the teacher's page.
+  changed it, read from the teacher's own file (from the build's copy only when
+  no source is recorded). Only the build's copy is written, never the
+  teacher's page.
 - The list on a curriculum folder's page, and on a folder inside one, is in
   order of name, numbers as numbers (A1, A1.1, ..., A1.9, A1.10, A2), whatever
   the dates (Round 32: "Only Curriculum"). Every other list stays newest

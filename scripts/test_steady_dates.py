@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """
-Steady dates (#1085 F2): no page's date on the website depends on when the
-website was built.
+Steady dates (#1085 F2): the date of a teacher's page on the website never
+depends on when the website was built (the build's own pages, My Progress and
+the coverage maps, are the exception: documentation 05).
 
 - A page reached from a class only through another page, with no date of its
   own, takes the first day of class, as its neighbours do; one with its own
   date keeps it; one a class links to directly keeps the class's (#275, #276).
 - A page still without a date at the end takes the day the teacher last
-  changed it, read before the build's copy is rewritten. Only the build's copy
-  is written, never the teacher's page.
+  changed it, read from the teacher's own file (from the build's copy only when
+  no source is recorded). Only the build's copy is written, never the
+  teacher's page.
 
 Run in the image by verify.sh:
 

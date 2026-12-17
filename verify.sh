@@ -1622,7 +1622,7 @@ else
   cat /tmp/verify_grove_colours_image_test.log
 fi
 
-# ---- build_site.py: no page's date depends on when the site was built ----
+# ---- build_site.py: no teacher's page is dated by when the site was built ----
 # #1085 F2: in the image, where python-frontmatter is.
 echo ""
 echo "🔎 Checking that a page with no date of its own never takes the day of the build…"
