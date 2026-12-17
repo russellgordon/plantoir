@@ -94,25 +94,30 @@ struct CopyPageResultView: View {
 
     // MARK: - Functions
 
-    /// One line per skipped page, in order. A page refused because another
-    /// change is still being made reads as its first paragraph only, and
-    /// "Wait a moment for it to finish, then try again." follows once,
-    /// after the last line (#899 u7-24, Round 23 number 1).
+    /// One line per skipped page. A page refused because another change is
+    /// still being made reads as its first paragraph only; those come first,
+    /// then "Wait a moment for it to finish, then try again." once, then the
+    /// other skips in order (#899 u7-24, Round 23 number 1).
     static func skipLines(for skipped: [CopySkip], couldNotBeRemoved: [String]) -> [String] {
-        var lines: [String] = []
-        var anyRefusedForAnotherChange: Bool = false
+        // The refused pages first, the wait straight after them, then every
+        // other skip in its order, so "it" follows the sentences it is about.
+        var refusedLines: [String] = []
+        var otherLines: [String] = []
         for skip in skipped {
             if skip.reason == .anotherChangeIsStillBeingMade {
-                anyRefusedForAnotherChange = true
-                lines.append(RefusedForAnotherChange.copyPage(
+                refusedLines.append(RefusedForAnotherChange.copyPage(
                     page: skip.name, course: skip.courseCode, listIsBusy: skip.listIsBusy
                 ))
             } else {
-                lines.append(CopyPageSheet.sentence(for: skip, couldNotBeRemoved: couldNotBeRemoved))
+                otherLines.append(CopyPageSheet.sentence(for: skip, couldNotBeRemoved: couldNotBeRemoved))
             }
         }
-        if anyRefusedForAnotherChange {
+        var lines: [String] = refusedLines
+        if !refusedLines.isEmpty {
             lines.append(RefusedForAnotherChange.waitAMoment)
+        }
+        for line in otherLines {
+            lines.append(line)
         }
         return lines
     }
