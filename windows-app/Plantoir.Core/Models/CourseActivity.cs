@@ -412,6 +412,17 @@ public static class CourseActivity
             : SpecialNames.RenameFolderUnderWayMenuReason;
     }
 
+    /// <summary>Win-37 stub.</summary>
+    public static bool LongChangeIsUnderWay(string folderPath, string courseCode) =>
+        CourseIsRenamingAFolder(folderPath, courseCode);
+
+    /// <summary>Win-37 stub.</summary>
+    public static string? LongChangeMenuReason(string folderPath, string courseCode) =>
+        RenameMenuReason(folderPath, courseCode);
+
+    /// <summary>Win-37 stub.</summary>
+    public static string? UnitWordRenameWaits(string folderPath, string courseCode) => null;
+
     private static readonly List<FolderRenameClaim> _folderRenames = new();
 
     /// <summary>
