@@ -1,0 +1,109 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// #899 Mac A: Round 33 number 1 of 2026-12-12-RULINGS-pm (2026-12-17), the
+/// Mac's half. An Edit > Undo or Redo that cannot go ahead never ends in
+/// silence where a teacher's page, folder or the course's settings can be
+/// named, and a full disk says so. The contract's rows are compared in
+/// `UndoSweepFindingsTests.testTheUndoLinesSentencesAreTheContracts`.
+final class TheWordsApprovedOn1217Tests: XCTestCase {
+
+    // MARK: - Functions
+
+    private func judged(_ title: String) -> UndoMenuJudgedAnswer {
+        return UndoMenuJudgedAnswer(
+            isEnabled: true, title: title, course: "ICS3U", hasWorkingFolder: true,
+            workingFolderID: "id", workingFolderPath: "/scratch", seq: 4, courseAfterTheMove: "ICS3U"
+        )
+    }
+
+    private func said(_ refusal: UndoRefusal, _ direction: UndoDirection, title: String = "Undo Publish Pages") -> String? {
+        let outcome: UndoOutcome = UndoOutcome.refused(refusal, clearedTheList: false)
+        return EditUndoWording.whatToSay(outcome, direction, judged: judged(title))?.sentence
+    }
+
+    /// A page held by another program could not be changed. MUST FAIL with
+    /// nothing said.
+    func testAPageInUseSaysItCouldNotBeChanged() {
+        XCTAssertEqual(
+            said(.fileIsInUse(path: "courses/ICS3U/Section 1/Classes/Unit 1, Day 1.md"), .backward),
+            "Plantoir could not undo Publish Pages, because “Unit 1, Day 1” could not be changed. Wait a moment, then choose Edit > Undo again."
+        )
+    }
+
+    /// A page that cannot be written says the same; Redo says "redo".
+    func testAPageThatCannotBeWrittenSaysItCouldNotBeChangedOnRedoToo() {
+        XCTAssertEqual(
+            said(.couldNotWrite(path: "courses/ICS3U/Section 1/Classes/Unit 1, Day 1.md"), .forward, title: "Redo Publish Pages"),
+            "Plantoir could not redo Publish Pages, because “Unit 1, Day 1” could not be changed. Wait a moment, then choose Edit > Redo again."
+        )
+    }
+
+    /// A full disk says so, and the trail line says why. MUST FAIL with
+    /// "could not be changed" said.
+    func testAFullDiskSaysYourMacsDiskIsFull() {
+        let refusal: UndoRefusal = .couldNotWrite(path: "courses/ICS3U/Section 1/Classes/Unit 1, Day 1.md", diskIsFull: true)
+        XCTAssertEqual(
+            said(refusal, .backward),
+            "Plantoir could not undo Publish Pages, because your Mac's disk is full. Make some room, then choose Edit > Undo again."
+        )
+        XCTAssertEqual(
+            EditUndoWording.reason(of: UndoOutcome.refused(refusal, clearedTheList: false)),
+            "nothing could be written to courses/ICS3U/Section 1/Classes/Unit 1, Day 1.md, because the disk is full"
+        )
+    }
+
+    /// The course's settings are "this course's settings", never their
+    /// file name. MUST FAIL with "course_config" said.
+    func testTheCourseSettingsAreNamedAsThisCoursesSettings() {
+        XCTAssertEqual(
+            said(.fileIsInUse(path: "courses/ICS3U/course_config.json"), .backward, title: "Undo Save Course Settings"),
+            "Plantoir could not undo Save Course Settings, because this course's settings could not be changed. Wait a moment, then choose Edit > Undo again."
+        )
+    }
+
+    /// A file Plantoir keeps for itself is never named: nothing is said.
+    func testAFileThatIsNotAPageIsNeverNamed() {
+        XCTAssertNil(said(.fileIsInUse(path: "courses/ICS3U/.obsidian/workspace.json"), .backward))
+        XCTAssertNil(said(.couldNotWrite(path: "courses/ICS3U/.publish_state"), .backward))
+        XCTAssertNil(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward))
+        XCTAssertNil(said(.notReadable, .backward))
+    }
+
+    /// A folder of the teacher's is named by its own name.
+    func testAFolderIsNamedByItsOwnName() {
+        XCTAssertEqual(
+            said(.couldNotWrite(path: "/Users/teacher/Sites/Section 2"), .backward, title: "Undo Deploy"),
+            "Plantoir could not undo Deploy, because “Section 2” could not be changed. Wait a moment, then choose Edit > Undo again."
+        )
+    }
+
+    /// A page that cannot be read now, or whose kept content is gone, is
+    /// named the same way.
+    func testAPageThatCannotBeReadNowOrWhoseContentIsGoneSaysItCouldNotBeChanged() {
+        let sentence: String = "Plantoir could not undo Publish Pages, because “Lesson 3” could not be changed. Wait a moment, then choose Edit > Undo again."
+        XCTAssertEqual(said(.cannotTellNow(path: "courses/ICS3U/Lesson 3.md"), .backward), sentence)
+        XCTAssertEqual(said(.contentMissing(path: "courses/ICS3U/Lesson 3.md"), .backward), sentence)
+    }
+
+    /// A Settings change's plain "Undo" still says nothing.
+    func testASettingsChangeSaysNothing() {
+        XCTAssertNil(said(.fileIsInUse(path: "courses/ICS3U/Lesson 3.md"), .backward, title: "Undo"))
+    }
+
+    /// The four steps that wait for Obsidian say their own names (Round 33
+    /// number 2).
+    func testTheFourStepsThatWaitForObsidianSayTheirOwnNames() {
+        let questions: [UndoObsidianHold.Question] = [.undoNewCourse, .undoInstallExampleCourse, .undoImportForReference, .undoKeepACopyForReference]
+        var sentences: [String] = []
+        for question in questions {
+            sentences.append(EditUndoWording.obsidianDidNotClose(.backward, action: EditUndoWording.actionName(of: question)))
+        }
+        XCTAssertEqual(sentences, [
+            "Plantoir did not undo New Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
+            "Plantoir did not undo Install Example Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
+            "Plantoir did not undo Import for Reference, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
+            "Plantoir did not undo Keep a Copy for Reference, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
+        ])
+    }
+}

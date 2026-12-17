@@ -369,6 +369,12 @@ final class UndoSweepFindingsTests: XCTestCase {
             "renameCourseObsidianDidNotCloseTitle": EditUndoWording.obsidianDidNotCloseTitle,
             "undoRenameCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.backward, action: "Rename Course"),
             "redoRenameCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.forward, action: "Rename Course"),
+            // The four steps that wait for Obsidian, by their own names
+            // (Round 33 number 2, #899 Mac A).
+            "undoNewCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.backward, action: "New Course"),
+            "undoInstallExampleCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.backward, action: "Install Example Course"),
+            "undoImportForReferenceObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.backward, action: "Import for Reference"),
+            "undoKeepACopyForReferenceObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.backward, action: "Keep a Copy for Reference"),
             "editUndoRefusedChangedSince": EditUndoWording.refusedChangedSince(.backward, action: "{action}", page: "{page}"),
             "editRedoRefusedChangedSince": EditUndoWording.refusedChangedSince(.forward, action: "{action}", page: "{page}"),
             "editUndoEarlierChangesGone": EditUndoWording.earlierChangesGone,
@@ -377,6 +383,15 @@ final class UndoSweepFindingsTests: XCTestCase {
             "editUndoListUnreadable": EditUndoWording.listUnreadable(.backward, action: "{action}")
                 .replacingOccurrences(of: "your Mac", with: "your {computer}"),
             "editRedoListUnreadable": EditUndoWording.listUnreadable(.forward, action: "{action}")
+                .replacingOccurrences(of: "your Mac", with: "your {computer}"),
+            // An Undo or Redo that cannot go ahead (Round 33 number 1, #899 Mac A).
+            "editUndoCouldNotBeChanged": EditUndoWording.couldNotBeChanged(.backward, action: "{action}", page: "{page}"),
+            "editRedoCouldNotBeChanged": EditUndoWording.couldNotBeChanged(.forward, action: "{action}", page: "{page}"),
+            "editUndoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.backward, action: "{action}"),
+            "editRedoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.forward, action: "{action}"),
+            "editUndoDiskFull": EditUndoWording.diskFull(.backward, action: "{action}")
+                .replacingOccurrences(of: "your Mac", with: "your {computer}"),
+            "editRedoDiskFull": EditUndoWording.diskFull(.forward, action: "{action}")
                 .replacingOccurrences(of: "your Mac", with: "your {computer}"),
             // After Undo of a Roll Over whose new website was deployed since
             // (#899 u7-28, Round 22 number 1).

@@ -734,10 +734,8 @@ internal static class NamedGapLedger
              "finishTheClaudeSessionToDeleteItsBackup", "finishTheClaudeSessionToDeleteItsBackups"),
         Owed(TrailLineSaidDifferently, 884, V200, Reason884Naming, "outside session held a course"),
         Owed(AssistWordingSaidDifferently, 899, V200, Reason899M6, "restoreSectionPutsItBack"),
-        Owed(UndoWordingAheadOfTheContract, 949, V200, Reason949E3d,
-             "editUndoCouldNotBeChanged", "editRedoCouldNotBeChanged", "editUndoDiskFull", "editRedoDiskFull",
-             "undoNewCourseObsidianDidNotClose", "undoInstallExampleCourseObsidianDidNotClose",
-             "undoImportForReferenceObsidianDidNotClose", "undoKeepACopyForReferenceObsidianDidNotClose"),
+        // UndoWordingAheadOfTheContract's eight keys left with the mac's half
+        // (#899 Mac A): TheWordsDroppedOn1217Tests compares them now.
         Owed(AssistWordingSaidDifferently, 949, V200, Reason949E3d, "laterClassesKeptNote", "laterClassesKeptNoteForAMeeting"),
         Owed(AssistWordingNotSaidHere, 949, V200, Reason949E3d,
              "makingRoomCannotBeUndone", "makingRoomCannotBeUndoneForAMeeting",

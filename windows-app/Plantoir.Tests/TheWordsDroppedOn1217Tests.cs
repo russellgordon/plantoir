@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Tests;
 
@@ -46,17 +47,31 @@ public sealed class TheWordsDroppedOn1217Tests
         }
     }
 
-    [Fact]
-    public void WhatIsSaidHereAheadOfTheContractIsNotInItYet()
+    [Theory]
+    [InlineData("editUndoCouldNotBeChanged", EditUndoWording.UndoCouldNotBeChanged)]
+    [InlineData("editRedoCouldNotBeChanged", EditUndoWording.RedoCouldNotBeChanged)]
+    [InlineData("editUndoDiskFull", EditUndoWording.UndoDiskFull)]
+    [InlineData("editRedoDiskFull", EditUndoWording.RedoDiskFull)]
+    public void WhatWasSaidHereAheadOfTheContractIsTheContracts(string key, string here)
     {
-        // Red the day the mac's half adds the key: turn the row into a contract check then.
-        foreach (NamedGapLedger.Entry entry in NamedGapLedger.All)
-        {
-            if (entry.Area != NamedGapLedger.UndoWordingAheadOfTheContract) continue;
-            Assert.False(UndoWording.ContainsKey(entry.Key),
-                $"undo.wording now carries {entry.Key}: compare it with the contract and delete its ledger row.");
-        }
-        Assert.Contains(NamedGapLedger.All, entry => entry.Area == NamedGapLedger.UndoWordingAheadOfTheContract && entry.Key == "editUndoDiskFull");
+        // The mac's half (#899 Mac A) added the keys: compared letter for letter.
+        Assert.Equal(UndoWording[key]!.GetValue<string>(), here);
+    }
+
+    [Theory]
+    [InlineData("undoNewCourseObsidianDidNotClose", "UndoNewCourse")]
+    [InlineData("undoInstallExampleCourseObsidianDidNotClose", "UndoInstallExampleCourse")]
+    [InlineData("undoImportForReferenceObsidianDidNotClose", "UndoImportForReference")]
+    [InlineData("undoKeepACopyForReferenceObsidianDidNotClose", "UndoKeepACopyForReference")]
+    public void TheFourObsidianSentencesAreTheContracts(string key, string question)
+    {
+        Assert.Equal(UndoWording[key]!.GetValue<string>(), UndoObsidianHold.DidNotCloseText(Enum.Parse<UndoObsidianHold.Question>(question)));
+    }
+
+    [Fact]
+    public void NothingIsHeldAheadOfTheUndoWordingAnyMore()
+    {
+        Assert.DoesNotContain(NamedGapLedger.All, entry => entry.Area == NamedGapLedger.UndoWordingAheadOfTheContract);
     }
 
     [Fact]

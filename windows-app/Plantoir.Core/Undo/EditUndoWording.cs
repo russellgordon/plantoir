@@ -47,9 +47,8 @@ internal static class EditUndoWording
     /// <summary><c>undo.wording.editRedoListUnreadable</c>.</summary>
     internal const string RedoListUnreadable = "Plantoir could not redo {action}, because it could not read its record of your recent changes. Nothing was changed. Check that your {computer} has free disk space, then try again. If it happens again, quit and reopen Plantoir.";
 
-    // Round 33 number 1 of 2026-12-12-RULINGS-pm (2026-12-17), said here ahead
-    // of the contract: the mac's half adds these keys (NamedGapLedger's
-    // UndoWordingAheadOfTheContract), "your PC" as the contract's other sentences.
+    // Round 33 number 1 of 2026-12-12-RULINGS-pm (2026-12-17): undo.wording's
+    // keys since the mac's half (#899 Mac A), "your PC" as the contract's other sentences.
 
     /// <summary>A page in use, or one that cannot be written now (the mac's half: <c>editUndoCouldNotBeChanged</c>).</summary>
     internal const string UndoCouldNotBeChanged = "Plantoir could not undo {action}, because “{page}” could not be changed. Wait a moment, then choose Edit > Undo again.";
