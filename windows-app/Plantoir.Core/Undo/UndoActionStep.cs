@@ -771,6 +771,9 @@ internal sealed class UndoActionStep
     /// when nothing was written and <see cref="UndoStepLeftPartWayException"/>
     /// when a file could not be put back.
     /// </summary>
+    /// <summary>The folder of an outside change's list of its own (none for any other step); for a test.</summary>
+    internal string? ListOfItsOwnFolder => _listOfItsOwn?.Folder;
+
     internal void Make()
     {
         try
