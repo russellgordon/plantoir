@@ -119,7 +119,9 @@ public sealed partial class UndoRestoreSetAsideSectionTests
         });
 
         Assert.NotNull(refused);
-        Assert.Equal(RestoreWholeCourseWording.LeftAsItWas(Code, CourseRestorer.ListBusyReason), refused!.Message);
+        // #899 Win-36 (Round 15 rulings 2 and 3): restoreCourse in two paragraphs, and ruling 3's trail line in place of "a file could not be moved".
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreCourse(Code, listIsBusy: true)), refused!.Message);
+        Assert.Contains(RefusedForAnotherChange.RestoreCourseTrailLine(Code, listIsBusy: true), File.ReadAllText(_trailPath), StringComparison.Ordinal);
         Assert.Equal(0, moves);
         Assert.Equal(courseBefore, SectionSwapFixture.Snapshot(CourseDir));
         Assert.True(!Directory.Exists(RestoringFolder) || Directory.GetFileSystemEntries(RestoringFolder).Length == 0,

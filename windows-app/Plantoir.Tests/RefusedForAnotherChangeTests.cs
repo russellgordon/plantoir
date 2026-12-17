@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
@@ -193,5 +194,52 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
         Assert.Equal(CourseConfiguration.SaveFailureLine(new UndoStepNotMadeException()),
                      CourseConfiguration.SaveFailureLine(new UndoStepNotMadeException(), "ICS3U"));
         Assert.Equal("Could not save: the disk is full", CourseConfiguration.SaveFailureLine(new IOException("the disk is full"), "ICS3U"));
+    }
+
+    /// <summary>Rename Folder of a special folder with the list held: Round 27 item 2's sentence, the folder by its old name; nothing renamed.</summary>
+    [Fact]
+    public void RenameFolderSaysItsTwoParagraphs()
+    {
+        MakeCourse();
+        string concepts = Path.Combine(CourseFolder, "Concepts", "Loops.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(concepts)!);
+        File.WriteAllText(concepts, "Loops.\n");
+        File.WriteAllText(Path.Combine(_root, Workspace.MarkerLauncher), "");
+        UndoForThisProcess list = List();
+        var configuration = CourseConfiguration.Load(ConfigFile);
+        var settings = SpecialFolderRenamer.RenamingTheSettings(configuration, ConfigFile, "Concepts", "Ideas", FolderScope.Shared, CourseFolder);
+        SpecialFolderRenamer.RenameException refused;
+        using (HoldTheList(list))
+        {
+            refused = Assert.Throws<SpecialFolderRenamer.RenameException>(() => SpecialFolderRenamer.Rename(
+                "Concepts", "Ideas", FolderScope.Shared, CourseFolder, new[] { 1 }, settings, false, list, list.Door()));
+        }
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RenameFolder("Concepts", "ICS3U", listIsBusy: true)), refused.Message);
+        Assert.True(File.Exists(concepts), "the folder was renamed");
+    }
+
+    /// <summary>Rename Course with the list held: its sentence by the course's code before the rename; the folder where it was.</summary>
+    [Fact]
+    public void RenameCourseSaysItsTwoParagraphs()
+    {
+        Course course = MakeCourse();
+        File.WriteAllText(Path.Combine(_root, Workspace.MarkerLauncher), "");
+        using var scheduler = new FakeScheduler(_root);
+        TaskScheduling.ForgetTheList();
+        UndoForThisProcess list = List();
+        InvalidOperationException refused;
+        try
+        {
+            using (HoldTheList(list))
+            {
+                refused = Assert.Throws<InvalidOperationException>(() => CourseRenamer.Rename(course, "ICS3X", CoursesFolder, new[] { "ICS3U" }, list));
+            }
+        }
+        finally
+        {
+            TaskScheduling.ForgetTheList();
+        }
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RenameCourse("ICS3U", listIsBusy: true)), refused.Message);
+        Assert.True(Directory.Exists(CourseFolder), "the course's folder moved");
     }
 }
