@@ -189,10 +189,15 @@ nonisolated enum UndoDeployRecord {
     /// A web leg's `website` op, recorded as already made: the one place a
     /// deploy's step records it, the app's runner and a deploy set for
     /// later alike (#1071 D6).
-    static func recordTheWebsite(into step: JournaledStep, courseCode: String, section: Int, replaced: Replaced) {
+    /// True when the leg's op was recorded; false when its line did not
+    /// carry what one needs.
+    @discardableResult
+    static func recordTheWebsite(into step: JournaledStep, courseCode: String, section: Int, replaced: Replaced) -> Bool {
         if let op = websiteOp(courseCode: courseCode, section: section, replaced: replaced) {
             step.recordAlreadyMade(op)
+            return true
         }
+        return false
     }
 
     /// Each fragment the run made (names not in `before`), as a made

@@ -1,0 +1,24 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployGreying.swift",
+    "find": "        if RealHome.isInsideTestBundle {\n            return knowsNothing\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testUnderTheTestHostTheAppsFactsKnowNothing",
+    "what": "MEDIUM 1: the app's deploy facts read this Mac's Keychain, network and clock under tests"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployGreying.swift",
+    "find": "        case .requiresConnection:\n            return nil\n",
+    "replace": "        case .requiresConnection:\n            return false\n",
+    "classes": [
+      "UndoDeployGreyedTests"
+    ],
+    "mustFail": "testOnlyNoConnectionReadsAsOffline",
+    "what": "MEDIUM 2: an on-demand VPN's path read as no internet"
+  }
+]
