@@ -432,4 +432,21 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.True(aCopyWasUnderWay, "the held zip was written with no copy under way");
         Assert.Empty(CourseActivity.UndoHoldsNow(null));
     }
+
+    /// <summary>17. Empty folders, in the course and inside .git, come back with Undo: the archive holds every folder's own entry, as the mac's zip -r does (review M1).</summary>
+    [Fact]
+    public void UndoBringsBackEmptyFolders()
+    {
+        Directory.CreateDirectory(Path.Combine(Place, "section1", "Media"));
+        Directory.CreateDirectory(Path.Combine(Place, ".git", "refs", "tags"));
+        UndoForThisProcess list = List();
+        string archive = Remove(list);
+
+        using (ZipArchive zip = ZipFile.OpenRead(archive))
+            Assert.NotNull(zip.GetEntry("ICS3U/section1/Media/"));
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.True(Directory.Exists(Path.Combine(Place, "section1", "Media")));
+        Assert.True(Directory.Exists(Path.Combine(Place, ".git", "refs", "tags")));
+        Assert.True(CourseIsBackExactly());
+    }
 }
