@@ -297,10 +297,6 @@ nonisolated enum SectionPublishState {
         return try? decoder.decode(Stamp.self, from: data)
     }
 
-    /// Records what just went out. Called only when EVERY configured
-    /// destination succeeded: a course publishing to two hosts, one of
-    /// which failed, has not published, and its marker should stay up.
-    @discardableResult
     /// The bytes `recordPublish` writes for a stamp, for a caller that
     /// writes it through the door itself (#1071 D3a: a deploy the app
     /// starts plans the stamp into the deploy's step). Nil when it cannot
@@ -323,6 +319,10 @@ nonisolated enum SectionPublishState {
         return try? encoder.encode(stamp)
     }
 
+    /// Records what just went out. Called only when EVERY configured
+    /// destination succeeded: a course publishing to two hosts, one of
+    /// which failed, has not published, and its marker should stay up.
+    @discardableResult
     static func recordPublish(
         courseDirectory: URL,
         sectionNumber: Int,
