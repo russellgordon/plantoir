@@ -73,7 +73,7 @@ final class UndoMainActorNeverWaitsTests: XCTestCase {
         step.write("---\ntitle: Unit 1, Day 1\npublish: true\n---\nOne.\n", to: made.page)
 
         let holder: UndoLock = try UndoLock.take(
-            at: UndoJournalLocation.standardJournal().lockFileURL, waitingAtMost: 1
+            at: UndoJournalLocation.theOneListOfATest().lockFileURL, waitingAtMost: 1
         )
         let waiting: XCTestExpectation = expectation(description: "the step is waiting for the lock")
         waiting.assertForOverFulfill = false
@@ -119,7 +119,7 @@ final class UndoMainActorNeverWaitsTests: XCTestCase {
 
         XCTAssertEqual(outcome.happened, ["probe", "made"], "the probe ran before the grant, then the step was made")
         XCTAssertTrue(outcome.page.contains("publish: true"), "the step's change went in")
-        let records: Int = try UndoJournalLocation.standardJournal().read().records.count
+        let records: Int = try UndoJournalLocation.theOneListOfATest().read().records.count
         XCTAssertEqual(records, 1, "one step on the list")
     }
 
@@ -141,7 +141,7 @@ extension UndoMainActorNeverWaitsTests {
         _ action: @escaping @MainActor () async throws -> Void
     ) async throws -> [String] {
         let holder: UndoLock = try UndoLock.take(
-            at: UndoJournalLocation.standardJournal().lockFileURL, waitingAtMost: 1
+            at: UndoJournalLocation.theOneListOfATest().lockFileURL, waitingAtMost: 1
         )
         let waiting: XCTestExpectation = test.expectation(description: "the step is waiting for the lock")
         waiting.assertForOverFulfill = false

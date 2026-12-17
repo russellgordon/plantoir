@@ -327,6 +327,13 @@ nonisolated enum JournaledWrite {
         ops: [UndoOp],
         in journal: UndoJournal
     ) throws -> Int {
+        var pathsNamed: [String] = []
+        for change in draft.changes {
+            pathsNamed.append(change.relativePath)
+        }
+        if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: ops, paths: pathsNamed) {
+            throw UndoJournalError.namesTwoWorkingFolders
+        }
         let folderID: String = try FolderIdentityFile.identifier(forWorkingFolder: draft.workingFolderURL)
         let wait: Double = UndoSwitch.lockWaitSeconds
         return try journal.withLock(waitingAtMost: wait) { writer in
@@ -629,6 +636,9 @@ nonisolated enum JournaledWrite {
         in journal: UndoJournal,
         places: UndoExternalPlaces = UndoAppPreferences()
     ) throws -> Int {
+        if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: draft.ops, paths: []) {
+            throw UndoJournalError.namesTwoWorkingFolders
+        }
         var folder: UndoWorkingFolder? = nil
         if let url = draft.workingFolderURL {
             let folderID: String = try FolderIdentityFile.identifier(forWorkingFolder: url)
@@ -1359,8 +1369,54 @@ nonisolated enum UndoTrailHook {
                 return "the list had moved on"
             case .identifierBeingMade:
                 return "the working folder's identifier was being made"
+            case .namesTwoWorkingFolders:
+                return "the change named a place outside its working folder"
             }
         }
         return "the list could not be written"
+    }
+}
+
+/// A step belongs to ONE working folder (#899 M1, DESIGN section 5): every
+/// path it names is inside that folder, relative to the folder that holds
+/// `courses/`, so the step is on that folder's list alone. A path that
+/// starts at the top of the disk or climbs out with `..` would name a
+/// second folder; the draft is refused before anything is written.
+/// `external` targets and the Trash's `resultingPath` are outside every
+/// working folder by design and are not read here.
+nonisolated enum UndoOneWorkingFolder {
+
+    // MARK: - Functions
+
+    static func namesOnlyPathsInside(ops: [UndoOp], paths: [String]) -> Bool {
+        var named: [String] = paths
+        for op in ops {
+            if let path = op.path {
+                named.append(path)
+            }
+            if let from = op.from {
+                named.append(from)
+            }
+            if let to = op.to {
+                named.append(to)
+            }
+        }
+        for path in named {
+            if !isInsideTheFolder(path) {
+                return false
+            }
+        }
+        return true
+    }
+
+    static func isInsideTheFolder(_ path: String) -> Bool {
+        if path.hasPrefix("/") || path.hasPrefix("~") {
+            return false
+        }
+        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: false)
+        for part in parts where part == ".." {
+            return false
+        }
+        return true
     }
 }

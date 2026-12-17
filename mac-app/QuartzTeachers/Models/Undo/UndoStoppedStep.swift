@@ -122,6 +122,16 @@ nonisolated enum UndoStoppedStep {
         }
     }
 
+    /// Put It Back for step `seq` of the working folder at `root`: on that
+    /// folder's own list (#899 M1). A folder with no identifier has no list,
+    /// so no step to put back.
+    static func putBackAtOnce(seq: Int, inWorkingFolderAt root: URL) -> UndoPutBackVerdict {
+        guard let journal = UndoJournalLocation.existingJournal(forWorkingFolderAt: root) else {
+            return .couldNotPutBack
+        }
+        return putBackAtOnce(seq: seq, in: journal)
+    }
+
     /// Put It Back: writes what step `seq` changed back to what it held
     /// before, through the door as recovery would, and closes the step as
     /// put back. Only a step still in flight is put back: one closed

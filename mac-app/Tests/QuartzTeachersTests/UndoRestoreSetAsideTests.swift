@@ -34,7 +34,7 @@ final class UndoRestoreSetAsideTests: XCTestCase {
     func testAStepStoppedBeforeARestoreIsNeverJudgedAgainstTheRestoredCourse() async throws {
         let stopped: StartOfYearRestoreOfferTests.Stopped = try await offerTests.stopPartWay(sections: [1])
         defer { try? FileManager.default.removeItem(at: stopped.root) }
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
+        let journal: UndoJournal = UndoJournalLocation.theOneListOfATest()
         let baseline: Int = UndoRestoreSetAsideTests.highestSeq(in: try journal.read())
 
         try await stopped.goAhead()

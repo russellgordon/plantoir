@@ -46,6 +46,9 @@ nonisolated final class UndoRestoreSectionStep {
     /// `<computer id>-<seq>`, the name the restore's record carries.
     private(set) var stepID: String?
 
+    /// The list the step was begun on: its working folder's own (#899 M1).
+    private var journal: UndoJournal?
+
     /// The zip of what the safety archive leaves out inside the section.
     private(set) var leftOutZip: URL?
 
@@ -114,8 +117,9 @@ nonisolated final class UndoRestoreSectionStep {
                 ops: ops,
                 blobs: blobs
             )
-            let journal: UndoJournal = UndoJournalLocation.standardJournal()
             askedTheList = true
+            let journal: UndoJournal = try UndoJournalLocation.standardJournal(forWorkingFolderAt: root)
+            self.journal = journal
             let begun: Int = try JournaledWrite.beginOps(draft, in: journal)
             seq = begun
             stepID = "\(try journal.computerID())-\(begun)"
@@ -203,11 +207,10 @@ nonisolated final class UndoRestoreSectionStep {
     /// not live, no list will ever release the leftOut zip, so it is
     /// deleted at once.
     func finish(restored: Bool, stoppedPartWay: Bool) {
-        guard let seq else {
+        guard let seq, let journal else {
             letGoOfLeftOut()
             return
         }
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
         if restored {
             JournaledWrite.finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal)
             return

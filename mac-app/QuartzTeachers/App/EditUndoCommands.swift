@@ -278,7 +278,10 @@ final class EditUndoCommandsModel {
 
     /// The app's model.
     static func forTheApp() -> EditUndoCommandsModel {
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
+        // One list per working folder (#899 M1). Which list the menu reads
+        // is M2's (the front window's folder's list), merged with M1 in one
+        // window; until then the menu reads the no-folder list.
+        let journal: UndoJournal = UndoJournalLocation.noFolderJournal()
         let state: UndoMenuState = UndoMenuState(journal: journal)
         let model: EditUndoCommandsModel = EditUndoCommandsModel(
             menuState: state,

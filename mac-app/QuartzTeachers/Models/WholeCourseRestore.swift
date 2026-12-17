@@ -426,7 +426,7 @@ enum WholeCourseRestore {
         context.holdingTheListAcrossTheSwap = { (swap: () -> Bool) throws in
             try UndoRestoreSetAside.swapHoldingTheList(
                 inside: ["courses/" + courseCode], workingFolderRoot: workingFolderURL,
-                course: courseCode, journal: UndoJournalLocation.standardJournal(),
+                course: courseCode,
                 keeping: { () -> Int? in
                     return undoStep?.seq
                 },

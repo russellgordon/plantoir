@@ -371,7 +371,7 @@ final class JournaledStepTests: XCTestCase {
     func testALinksMoveThatChangesItsTextIsAShapeThisVersionCannotRead() throws {
         let made = try course(inAWorkingFolder: true)
         let root: URL = workingFolder(of: made)
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
+        let journal: UndoJournal = UndoJournalLocation.theOneListOfATest()
         let classes: URL = made.day1.deletingLastPathComponent()
         try "---\ntitle: Unit 1, Day 3\n---\nThree.\n".write(to: classes.appendingPathComponent("Unit 1, Day 3.md"), atomically: true, encoding: .utf8)
         _ = try linkedPage(named: "Unit 1, Day 5.md", in: made, leadingTo: "Unit 1, Day 4.md")
@@ -394,7 +394,7 @@ final class JournaledStepTests: XCTestCase {
     func testAStepLeftPartWayHoldingARelinkIsABarrierNotRecovered() async throws {
         let made = try course(inAWorkingFolder: true)
         let root: URL = workingFolder(of: made)
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
+        let journal: UndoJournal = UndoJournalLocation.theOneListOfATest()
         let classes: URL = made.day1.deletingLastPathComponent()
         try "---\ntitle: Unit 1, Day 3\n---\nThree.\n".write(to: classes.appendingPathComponent("Unit 1, Day 3.md"), atomically: true, encoding: .utf8)
         _ = try linkedPage(named: "Unit 1, Day 4.md", in: made, leadingTo: "Unit 1, Day 3.md")
@@ -422,7 +422,7 @@ final class JournaledStepTests: XCTestCase {
     func testALineCarryingALinksMoveIsAShapeThisVersionCannotRead() throws {
         let made = try course(inAWorkingFolder: true)
         let root: URL = workingFolder(of: made)
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
+        let journal: UndoJournal = UndoJournalLocation.theOneListOfATest()
         let section: URL = made.course.appendingPathComponent("section1", isDirectory: true)
         let renamed: URL = section.appendingPathComponent("renamed")
         try FileManager.default.createSymbolicLink(atPath: renamed.path, withDestinationPath: "../library")
