@@ -4110,6 +4110,28 @@ class WorkspaceModel {
             }
         }
 
+        // A backup already gone from the disk (deleted in the Finder) leaves
+        // the list and nothing is said (#899 u7-19c, Round 27 item 6).
+        var goneAlready: Bool = false
+        var stillThere: [(item: BackupItem, reason: String)] = []
+        for failure in failed {
+            if FileManager.default.fileExists(atPath: failure.item.fileURL.path) {
+                stillThere.append(failure)
+            } else {
+                goneAlready = true
+            }
+        }
+        failed = stillThere
+        if goneAlready && deleted.isEmpty && failed.isEmpty && kept.isEmpty && keptForASession.isEmpty {
+            reloadCourses()
+            if let coursesDirectoryURL {
+                WorkspaceModel.followBackupDeletion(
+                    inCoursesDirectory: coursesDirectoryURL, besides: self, in: otherWindows
+                )
+            }
+            return BackupDeletion(deleted: [], keptForTheAssistant: [], failed: [])
+        }
+
         let deletion: BackupDeletion = BackupDeletion(
             deleted: deleted, keptForTheAssistant: kept, failed: failed,
             keptForAClaudeSession: keptForASession, sessionAssistants: sessionAssistants
@@ -4459,14 +4481,23 @@ class WorkspaceModel {
                 archiveDeleteForGoodRequest = item
                 return
             }
+            if reloadIfTheArchiveIsGone(item) {
+                return
+            }
             showArchiveProblem(failure.error.localizedDescription)
             return
         }
         for refused in each.refused {
+            if reloadIfTheArchiveIsGone(item) {
+                return
+            }
             showArchiveProblem(WorkspaceModel.whyNotMoved(refusal: refused.refusal, thing: "archive", count: 1, action: action))
             return
         }
         if let reason = WorkspaceModel.whyNotMoved(outcome: each.outcome, thing: "archive", count: 1, action: action) {
+            if reloadIfTheArchiveIsGone(item) {
+                return
+            }
             showArchiveProblem(reason)
             return
         }
@@ -4499,6 +4530,20 @@ class WorkspaceModel {
             selection = nil
         }
         reloadCourses()
+    }
+
+    /// An archive already gone from the disk (deleted in the Finder)
+    /// leaves the list and nothing is said (#899 u7-19c, Round 27 item 6).
+    /// Returns whether it was gone.
+    private func reloadIfTheArchiveIsGone(_ item: ArchivedItem) -> Bool {
+        if FileManager.default.fileExists(atPath: item.fileURL.path) {
+            return false
+        }
+        if selection == SidebarSelection.archived(item.id) {
+            selection = nil
+        }
+        reloadCourses()
+        return true
     }
 
     /// Today's alert for an archive that could not be deleted.
