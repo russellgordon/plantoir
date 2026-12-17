@@ -346,11 +346,11 @@ public static partial class AssistWording
     public static string ClaudeIsRevisingTheCourseAddSection(string course) =>
         $"A Claude or Codex session is working on {course} right now. Finish that session, then add the section.";
 
-    /// <summary>The delete-several confirmation: one backup kept because an outside session made it.</summary>
+    /// <summary>One backup kept among several because an outside session made it (the contract's words; not shown on Windows since Delete Backup asks nothing).</summary>
     public static string BackupKeptForAClaudeSession(string course) =>
         $"One of these is kept: a Claude or Codex session still open on {course} made it.";
 
-    /// <summary>The delete-several confirmation: several kept because an outside session made them.</summary>
+    /// <summary>Several kept because an outside session made them (the contract's words; not shown on Windows since Delete Backup asks nothing).</summary>
     public static string BackupsKeptForAClaudeSession(string course, int count) =>
         $"{count} of these are kept: a Claude or Codex session still open on {course} made them.";
 

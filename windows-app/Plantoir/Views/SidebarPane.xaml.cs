@@ -588,8 +588,9 @@ public sealed partial class SidebarPane : UserControl
     /// #491 item 7 (the mac's #457): sorted by Course or Made from the
     /// header (<see cref="AllBackupsOrder"/>; newest first until a header is
     /// pressed), a context menu — Restore… for one, Show in File Explorer,
-    /// Delete… last — and the Delete key, which is Delete…. Restore… and
-    /// Delete… close this dialog FIRST and ask once it has gone: WinUI shows
+    /// Delete Backup (or Delete 3 Backups) last — and the Delete key, which is
+    /// the same command. Restore… and Delete close this dialog FIRST and act
+    /// once it has gone: WinUI shows
     /// one ContentDialog per window, and their questions are dialogs too.
     /// </remarks>
     public async Task ShowAllBackups()
@@ -714,7 +715,7 @@ public sealed partial class SidebarPane : UserControl
 
         List<BackupItem> Chosen() => list.SelectedItems.OfType<ListViewItem>().Select(r => (BackupItem)r.Tag).ToList();
 
-        // What to ask once this dialog has gone: Restore… or Delete… from the
+        // What to do once this dialog has gone: Restore… or Delete Backup from the
         // menu or the Delete key, or the Delete button itself.
         Func<Task>? pending = null;
         void AskAfterClosing(Func<Task> ask)
@@ -740,7 +741,8 @@ public sealed partial class SidebarPane : UserControl
             foreach (var inFolder in Chosen().GroupBy(b => Path.GetDirectoryName(b.FilePath), StringComparer.OrdinalIgnoreCase))
                 FolderActions.ShowInFileExplorer(inFolder.First().FilePath);
         };
-        var deleteItem = new MenuFlyoutItem { Text = "Delete", Icon = new FontIcon { Glyph = Glyphs.Remove } };
+        // Its words are set as the menu opens, for what it will delete (deleteBackup.titles).
+        var deleteItem = new MenuFlyoutItem { Text = BackupDeleteWording.DeleteBackupsCommand(1), Icon = new FontIcon { Glyph = Glyphs.Remove } };
         deleteItem.Click += (_, _) => DeleteChosen();
         menu.Items.Add(restoreItem);
         menu.Items.Add(showItem);
@@ -755,6 +757,7 @@ public sealed partial class SidebarPane : UserControl
                 list.SelectedItems.Clear();
                 target.IsSelected = true;
             }
+            deleteItem.Text = BackupDeleteWording.DeleteBackupsCommand(Math.Max(1, Chosen().Count));
         };
         // One backup, not while a question is asked or a copy of its course
         // is made (RestoreWaits, 873-9b), and not while a Rename folder of
@@ -831,8 +834,11 @@ public sealed partial class SidebarPane : UserControl
     {
         var madeBySessions = HeldBackups.ByOtherSessions(askedIn);
         if (BackupDeleter.WritesATrailLine(outcome))
-        {
             ActivityTrail.Note(ActivityTrail.Event.BackupsDeleted, BackupDeleter.TrailLine(outcome, madeBySessions));
+        // A backup already gone from disk failed rather than went: the list is
+        // re-read then too, so its row goes (sweep int-29 MEDIUM).
+        if (BackupDeleter.ReloadsTheWindow(outcome))
+        {
             // The delete ran off this thread: a window that shows another
             // folder by now keeps its own selection and list.
             if (!TheFolderMovedUnderThisConfirmation(askedIn))
@@ -842,14 +848,7 @@ public sealed partial class SidebarPane : UserControl
                 Workspace.Reload();
                 _window.ApplyState();
             }
-            // Every other window on this folder re-reads its Backups list ONLY.
-            foreach (var other in App.OpenWindows.Where(w => !ReferenceEquals(w, _window)
-                         && w.Workspace.WorkspacePath is { } path
-                         && string.Equals(Path.GetFullPath(path), Path.GetFullPath(askedIn), StringComparison.OrdinalIgnoreCase)))
-            {
-                other.Workspace.ReloadBackupsOnly();
-                other.SidebarPane.Refresh();
-            }
+            RefreshTheOtherWindowsOn(askedIn);
         }
         if (outcome.Failed.Count > 0)
             await ShowError(BackupProblemTitle.DeletingBackups(outcome.Failed.Count),
@@ -868,29 +867,38 @@ public sealed partial class SidebarPane : UserControl
         var keptLines = keptByWindow.Select(k =>
                 $"The backup of {k.CourseCode} made {k.WhenDescription} is kept: an open assistant conversation can still " +
                 $"restore from it. {KeptBackupAdvice(k)}")
-            .Concat(SessionKeptLines(keptBySession, nothingGoes: true))
+            .Concat(SessionKeptLines(keptBySession))
             .ToList();
         if (keptLines.Count > 0)
             await ShowError("These backups are kept", string.Join("\n", keptLines));
     }
 
     /// <summary>
-    /// What a Claude or Codex session kept, one line per course (#468):
-    /// <c>backupKeptForAClaudeSession</c> / <c>backupsKeptForAClaudeSession</c>
-    /// while the teacher is choosing, <c>finishTheClaudeSessionToDeleteItsBackup(s)</c>
-    /// once nothing more will go.
+    /// Every OTHER window on this working folder re-reads its Backups list
+    /// only, after a delete of a backup or an archive; matched as the same
+    /// working folder (<see cref="WorkingFolder.IsTheSame"/>), not by path text.
     /// </summary>
-    private static IEnumerable<string> SessionKeptLines(IReadOnlyList<BackupItem> kept, bool nothingGoes) =>
+    private void RefreshTheOtherWindowsOn(string folder)
+    {
+        foreach (var other in App.OpenWindows.Where(w => !ReferenceEquals(w, _window)
+                     && WorkingFolder.IsTheSame(folder, w.Workspace.WorkspacePath)))
+        {
+            other.Workspace.ReloadBackupsOnly();
+            other.SidebarPane.Refresh();
+        }
+    }
+
+    /// <summary>
+    /// What a Claude or Codex session kept, one line per course (#468), once
+    /// nothing more will go: <c>finishTheClaudeSessionToDeleteItsBackup(s)</c>.
+    /// </summary>
+    private static IEnumerable<string> SessionKeptLines(IReadOnlyList<BackupItem> kept) =>
         kept.GroupBy(k => k.CourseCode, StringComparer.OrdinalIgnoreCase)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .Select(group => (Course: group.First().CourseCode, Count: group.Count()))
-            .Select(entry => nothingGoes
-                ? entry.Count == 1
-                    ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(entry.Course)
-                    : AssistWording.FinishTheClaudeSessionToDeleteItsBackups(entry.Course)
-                : entry.Count == 1
-                    ? AssistWording.BackupKeptForAClaudeSession(entry.Course)
-                    : AssistWording.BackupsKeptForAClaudeSession(entry.Course, entry.Count));
+            .Select(entry => entry.Count == 1
+                ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(entry.Course)
+                : AssistWording.FinishTheClaudeSessionToDeleteItsBackups(entry.Course));
 
     /// <summary>The words a second assistant window is refused with, turned to this case.</summary>
     private static string KeptBackupAdvice(BackupItem item) =>
@@ -1804,16 +1812,18 @@ public sealed partial class SidebarPane : UserControl
     /// <summary>Zip the whole course, leave it untouched, show it in Backups.</summary>
     private async Task BackUpCourse(Course course)
     {
-        if (Workspace.WorkspacePath is null) return;
+        // Which folder this backup belongs to: File > Open Recent stays live while it zips.
+        string? askedIn = Workspace.WorkspacePath;
+        if (askedIn is null) return;
         string when;
         try
         {
             // Off the UI thread (ruling 10): zipping takes seconds, and a backup
             // landing in the same second waits up to a second for the next (#187).
-            string courses = Workspace.CoursesDirectory();
+            string courses = Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn);
             // Marked while it zips, so Back Up Now and Remove Course grey in
             // the menu bar meanwhile (subjectMenus.situationKeys.copying, #488).
-            string zipKey = ZipKey(Workspace.WorkspacePath!, course.Code);
+            string zipKey = ZipKey(askedIn, course.Code);
             string zipPath;
             try
             {
@@ -1847,6 +1857,9 @@ public sealed partial class SidebarPane : UserControl
             await ShowError(alert.Title, alert.Message);
             return;
         }
+        // The zip ran off this thread: a window that shows another folder by
+        // now keeps its own list, and is not told of a backup it does not show.
+        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         Workspace.IsShowingBackups = true;   // the new backup should be visible
         Workspace.Reload();
         _window.ApplyState();
@@ -2065,27 +2078,27 @@ public sealed partial class SidebarPane : UserControl
     private async Task RestoreOneSection(int section, BackupItem item, OneSectionRestore.BackupFacts facts)
     {
         string coursesDirectory = Workspace.CoursesDirectory();
-        string? folder = Workspace.WorkspacePath;
+        string? askedIn = Workspace.WorkspacePath;
         string? BusyRefusal()
         {
-            if (folder is null) return null;
-            if (CourseActivity.FolderRenameRefusal(folder, item.CourseCode) is { } renaming) return renaming;
-            if (CourseActivity.IsPreviewingOrPublishing(folder, item.CourseCode))
+            if (askedIn is null) return null;
+            if (CourseActivity.FolderRenameRefusal(askedIn, item.CourseCode) is { } renaming) return renaming;
+            if (CourseActivity.IsPreviewingOrPublishing(askedIn, item.CourseCode))
                 return $"{item.CourseCode} is previewing or deploying right now. Stop that first, then restore.";
-            if (CourseActivity.AssistHoldRefusal(folder, item.CourseCode, CourseActivity.StructuralWork.Restore) is { } held) return held;
-            if (SectionMenuActivity.IsChanging(folder, item.CourseCode, section) || AssistActivity.IsWorking(folder, item.CourseCode, section))
+            if (CourseActivity.AssistHoldRefusal(askedIn, item.CourseCode, CourseActivity.StructuralWork.Restore) is { } held) return held;
+            if (SectionMenuActivity.IsChanging(askedIn, item.CourseCode, section) || AssistActivity.IsWorking(askedIn, item.CourseCode, section))
                 return OneSectionRestoreWording.Busy(section, item.CourseCode);
             return null;
         }
-        // The course as loaded; RefusalAtTheClick asks the folder and the saved settings themselves.
+        // The course as loaded; RefusalAtTheClick asks the askedIn and the saved settings themselves.
         Course? course = Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode);
         // The whole course is zipped first (the archive), so the course is
         // marked from here to the end of the swap exactly as Back Up Now
         // marks it: Back Up Now, Remove Course and every Restore… grey, and
         // the assistant is refused (CourseIsBeingCopied). The mac refuses at
         // the top of restoreOneSection on isBeingCopied for the same reason.
-        if (folder is null || RestoreWaits(item.CourseCode)) return;
-        string zipKey = ZipKey(folder, item.CourseCode);
+        if (askedIn is null || RestoreWaits(item.CourseCode)) return;
+        string zipKey = ZipKey(askedIn, item.CourseCode);
         MenuSectionRestore.Result result;
         // The mark is taken inside the try, so the finally takes it away whatever the redraw does (873-9b).
         try
@@ -2103,7 +2116,10 @@ public sealed partial class SidebarPane : UserControl
             _window.ApplyMenuEnablement();
             RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
         }
-        if (result.ArchivePath is not null || result.Finished)
+        // The restore ran off this thread: a window that shows another folder
+        // by now keeps its own list and selection; the sentence below still
+        // says what happened to the course it was asked for.
+        if ((result.ArchivePath is not null || result.Finished) && !TheFolderMovedUnderThisConfirmation(askedIn))
         {
             Workspace.Reload();
             if (result.Finished) Workspace.Selection = new SidebarSelection.SectionItem(item.CourseCode, section);
@@ -2127,9 +2143,9 @@ public sealed partial class SidebarPane : UserControl
     {
         // A press that got through while a copy of the course is being made returns, saying nothing (873-9d1, the
         // mac's restoreBackup 2859: if isBeingCopied(item.courseCode) { return }); every Restore… is greyed then.
-        string? folder = Workspace.WorkspacePath;
-        if (folder is null || RestoreWaits(item.CourseCode)) return;
-        string zipKey = ZipKey(folder, item.CourseCode);
+        string? askedIn = Workspace.WorkspacePath;
+        if (askedIn is null || RestoreWaits(item.CourseCode)) return;
+        string zipKey = ZipKey(askedIn, item.CourseCode);
         string? kept;
         PicturesMissingReport? picturesMissing;
         try
@@ -2159,9 +2175,14 @@ public sealed partial class SidebarPane : UserControl
                 _window.ApplyMenuEnablement();
                 RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
             }
-            Workspace.Reload();
-            Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
-            _window.ApplyState();
+            // The restore ran off this thread: a window that shows another
+            // folder by now keeps its own list and selection.
+            if (!TheFolderMovedUnderThisConfirmation(askedIn))
+            {
+                Workspace.Reload();
+                Workspace.Selection = new SidebarSelection.CourseItem(item.CourseCode);
+                _window.ApplyState();
+            }
             kept = RestoreWholeCourseWording.WhatWasKept(restored, item.CourseCode);
             picturesMissing = PicturesMissingReport.After(restored, item.CourseCode);
         }
@@ -2184,7 +2205,7 @@ public sealed partial class SidebarPane : UserControl
             return;
         }
         // What it kept is said once, where it is (873-9a, the mac's restoreBackup 2967 to 2973: the backup alert
-        // titled restoredTitle, one OK). It names a folder Plantoir never deletes, so it waits for a dialog still
+        // titled restoredTitle, one OK). It names a askedIn Plantoir never deletes, so it waits for a dialog still
         // holding the slot (Get Ready's offer) rather than being dropped. A restore that kept nothing says nothing.
         // A restore that could not find some pictures shows ONE dialog instead, its rows the pictures and its
         // kept-files paragraph the same words (#912 night 3w, the mac's #785 pm-3): never a sentence naming one.
@@ -2292,8 +2313,11 @@ public sealed partial class SidebarPane : UserControl
                 outcome = await Task.Run(() => ArchiveDeleter.DeleteForGood(item));
             }
             if (ArchiveDeleter.WritesATrailLine(outcome))
-            {
                 ActivityTrail.Note(ActivityTrail.Event.ArchiveDeleted, ArchiveDeleter.TrailLine(item, outcome));
+            // An archive already gone from disk could not go: the list is
+            // re-read then too, so its row goes (sweep int-29 MEDIUM).
+            if (ArchiveDeleter.ReloadsTheWindow(outcome))
+            {
                 // The delete ran off this thread: a window that shows another
                 // folder by now keeps its own selection and list.
                 if (!TheFolderMovedUnderThisConfirmation(askedIn))
@@ -2303,9 +2327,16 @@ public sealed partial class SidebarPane : UserControl
                     Workspace.Reload();
                     _window.ApplyState();
                 }
+                RefreshTheOtherWindowsOn(askedIn);
             }
             if (outcome.Problem is { } problem)
                 await ShowError(BackupProblemTitle.DeletingArchive, problem);
+        }
+        catch (Exception error)
+        {
+            // Anything that escapes the door is this alert, never a closed
+            // app: this is an async void (sweep int-29 LOW 2).
+            await ShowError(BackupProblemTitle.DeletingArchive, error.Message);
         }
         finally { _aDeleteIsUnderWay = false; }
     }

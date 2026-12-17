@@ -120,6 +120,29 @@ public class BackgroundFinishFolderTests
             "Delete Archive's catch-all does not say \"Could not delete the archive\"");
     }
 
+    [Fact]
+    public void ABackupThatFailedReloadsTheWindowAndOneThatWasKeptDoesNot()
+    {
+        var item = new BackupItem("ICS3U", new DateTime(2026, 9, 1, 12, 0, 0), @"C:\b\ICS3U_backup_2026-09-01_120000.zip");
+        var none = Array.Empty<BackupItem>();
+        var failed = new BackupDeleter.Outcome(none, none, new[] { new BackupDeleter.Failure(item, "gone") });
+        var kept = new BackupDeleter.Outcome(none, new[] { item }, Array.Empty<BackupDeleter.Failure>());
+        var deleted = new BackupDeleter.Outcome(new[] { item }, none, Array.Empty<BackupDeleter.Failure>());
+        Assert.True(BackupDeleter.ReloadsTheWindow(failed), "a backup already gone from disk keeps its row");
+        Assert.True(BackupDeleter.ReloadsTheWindow(deleted));
+        Assert.False(BackupDeleter.ReloadsTheWindow(kept));
+        Assert.False(BackupDeleter.WritesATrailLine(failed));
+    }
+
+    [Fact]
+    public void AnArchiveThatCouldNotGoReloadsTheWindow()
+    {
+        Assert.True(ArchiveDeleter.ReloadsTheWindow(new ArchiveDeleter.Outcome(false, "gone")),
+            "an archive already gone from disk keeps its row");
+        Assert.True(ArchiveDeleter.ReloadsTheWindow(new ArchiveDeleter.Outcome(true, null)));
+        Assert.False(ArchiveDeleter.WritesATrailLine(new ArchiveDeleter.Outcome(false, "gone")));
+    }
+
     /// <summary>The system's no-such-file sentence ends with a full stop in both deletes' alerts.</summary>
     [Fact]
     public void TheNoSuchFileSentenceEndsWithAFullStop()

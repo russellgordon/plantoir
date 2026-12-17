@@ -95,6 +95,13 @@ public static class ArchiveDeleter
     public static bool WritesATrailLine(Outcome outcome) => outcome.Deleted;
 
     /// <summary>
+    /// Whether the window re-reads its list after Delete Archive: when the
+    /// archive went, and also when it could not go, so an archive already
+    /// gone from disk loses its row (sweep int-29 MEDIUM).
+    /// </summary>
+    public static bool ReloadsTheWindow(Outcome outcome) => outcome.Deleted || outcome.Problem is not null;
+
+    /// <summary>
     /// The <c>archive deleted</c> line (<c>activityTrail.mustRecord</c>, with
     /// round 13): "moved the archive of ICS3U Section 2 to the Recycle Bin:
     /// &lt;file name&gt;", or "deleted the archive of …" after the question.

@@ -215,9 +215,18 @@ public static class BackupDeleter
     /// one backup went ("One line per delete, and none when nothing was
     /// deleted" — <c>activityTrail.mustRecord</c>). The single Delete Backup and
     /// the delete-several both ask this, so a hold that appears between the
-    /// confirmation and the delete for every chosen backup writes nothing.
+    /// click and the delete for every chosen backup writes nothing.
     /// </summary>
     public static bool WritesATrailLine(Outcome outcome) => outcome.Deleted.Count > 0;
+
+    /// <summary>
+    /// Whether the window re-reads its Backups after a delete: when a backup
+    /// went, and also when one failed, so a backup already gone from disk
+    /// (deleted in File Explorer, or in another window) loses its row
+    /// (sweep int-29 MEDIUM). Only a delete that kept everything leaves the
+    /// list as it is.
+    /// </summary>
+    public static bool ReloadsTheWindow(Outcome outcome) => outcome.Deleted.Count > 0 || outcome.Failed.Count > 0;
 
     /// <summary>
     /// The trail line for <c>backups deleted</c>: course codes, how many (no

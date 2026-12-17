@@ -1592,7 +1592,7 @@ public sealed partial class MainWindow : Window
     /// Whether the backup or archived pane on show would now draw its
     /// Restore… otherwise than it did. Only then does a Rename folder's change
     /// notice draw it again, so a rename of another course leaves the pane,
-    /// and the keyboard focus on its Delete…, alone (#899 W8b-19b review 1,
+    /// and the keyboard focus on its Delete Backup, alone (#899 W8b-19b review 1,
     /// LOW 3). False when no such pane is shown.
     /// </summary>
     private bool RestorePaneIsStale()

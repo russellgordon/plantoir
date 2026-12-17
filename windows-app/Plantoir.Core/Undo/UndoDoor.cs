@@ -194,9 +194,9 @@ internal interface IUndoMaintainers
 /// reversed, or a closing that could not be written or kept, leaves the step
 /// IN FLIGHT and noted as abandoned by this process, so recovery settles it
 /// by content: never <c>failed</c> for a half-applied step (W2b's review,
-/// LOW 1). The app calls only <see cref="Recover"/> yet, at launch, through
-/// <see cref="UndoForThisProcess"/> (W4); its actions come through the door
-/// from W7, and the switch stays off until W11a.</para>
+/// LOW 1). The app calls <see cref="Recover"/> at launch, through
+/// <see cref="UndoForThisProcess"/> (W4); Delete Backup and Delete Archive
+/// come through the door (W9d, W9e).</para>
 /// </summary>
 internal sealed partial class UndoDoor
 {

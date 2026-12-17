@@ -6,9 +6,9 @@ namespace Plantoir.Core.SharedMedia;
 /// <list type="bullet">
 /// <item>Undo's seam (#899): <see cref="KeepForUndo"/> writes <c>lists\undo-&lt;step&gt;.json</c>,
 /// which every sweep on any computer honours for 61 days from its own moment;
-/// <see cref="ReleaseForUndo"/> removes it. Nothing calls them yet: the caller is #899's
-/// Windows W9 (the Undo of Delete Backup, the mac's U5), at the place marked in
-/// <c>BackupDeleter.Delete</c> before the zip leaves (#912 W14).</item>
+/// <see cref="ReleaseForUndo"/> removes it. The door calls them for the Undo of
+/// Delete Backup (#899 W9d, the mac's U5), before the zip leaves (<c>UndoDoor</c>),
+/// and the journal releases it when the step goes.</item>
 /// <item><see cref="ForgetWhenFoundUnneeded"/>, called by a small backup being written
 /// (step 3), so a picture listed again waits the full time again after that backup is
 /// deleted (785b-8 review 1, L1). It sits here rather than beside W7a's record code in
