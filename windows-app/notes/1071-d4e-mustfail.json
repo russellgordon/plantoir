@@ -1,0 +1,46 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+  "find": "        if made == nil {\n            made = theOnePageLiveAfterAnUnansweredUpload(target, destination: destination)\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testACloudflareUploadWhoseAnswerIsLostIsReadBackAndRecorded",
+  "what": "a Cloudflare upload with no answer is not read back"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteRecovery.swift",
+  "find": "let destination = UndoDeployStep.destination(ofTarget: target), destination != \"netlify\",",
+  "replace": "let destination = UndoDeployStep.destination(ofTarget: target), destination == \"netlify\",",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testACutOffCloudflareUndoIsKnownByTheOnePagesMessage",
+  "what": "recovery never asks Cloudflare for the one page's message"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+  "find": "        if message.trimmingCharacters(in: .whitespacesAndNewlines) != UndoOnePage.cloudflareMessage {\n            return nil\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testTheOnePagesMessageIsReadFromCloudflaresAnswer",
+  "what": "any live deployment taken for the one page"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+  "find": "            if let pathStarts = words.range(of: \" at /\") {",
+  "replace": "            if let pathStarts = words.range(of: \" at //\") {",
+  "classes": [
+   "UndoFirstDeployStandInTests"
+  ],
+  "mustFail": "testTheLaunchersRefusalIsTakenWithoutAPath",
+  "what": "a path in the refusal reaches the support log"
+ }
+]
