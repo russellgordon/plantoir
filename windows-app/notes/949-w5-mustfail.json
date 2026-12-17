@@ -1,0 +1,86 @@
+[
+ {
+  "name": "1 W0 review: the ops entry's list failure lets the step through instead of refusing",
+  "file": "windows-app/Plantoir.Core/Undo/UndoDoor.cs",
+  "old": "            // written.\n            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);\n",
+  "new": "            // written.\n            return new UndoOutcome(UndoOutcomeKind.Applied);\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoOneModeTests.AStepGivenAsItsOpsIsRefusedBeforeAnythingChangesWhenTheListCannotBeWritten"
+ },
+ {
+  "name": "2 W1 review L1: one list for every folder (an unreadable line in A bars B)",
+  "file": "windows-app/Plantoir.Core/Undo/UndoLists.cs",
+  "old": "        return Made(UndoJournalLocation.FolderFor(Root, identity));\n",
+  "new": "        return NoFolder();\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.AnUnreadableLineInOneFoldersListLeavesAnothersUndo"
+ },
+ {
+  "name": "3 W1 review L1: one list for every folder (a refused Undo in A clears B)",
+  "file": "windows-app/Plantoir.Core/Undo/UndoLists.cs",
+  "old": "        return Made(UndoJournalLocation.FolderFor(Root, identity));\n",
+  "new": "        return NoFolder();\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.ARefusedUndoThatClearsOneFoldersListLeavesAnothers"
+ },
+ {
+  "name": "4 W1 review L1: one list for every folder (51 steps in B prune A)",
+  "file": "windows-app/Plantoir.Core/Undo/UndoLists.cs",
+  "old": "        return Made(UndoJournalLocation.FolderFor(Root, identity));\n",
+  "new": "        return NoFolder();\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.FiftyOneStepsInOneFolderPruneNoneOfAnothers"
+ },
+ {
+  "name": "5 W1 review L2: an outside change's list that cannot be removed writes nothing",
+  "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+  "old": "                    _trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.ActionMetAnError, _course, _section, words));\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.AnOutsideChangesListThatCannotBeRemovedIsOnTheTrail"
+ },
+ {
+  "name": "6 W5: the steps left behind on the no-folder list",
+  "file": "windows-app/Plantoir.Core/Undo/UndoNoFolderHandOver.cs",
+  "old": "                moved = Append(applied, noFolder, computerId, folderList(), workingFolder);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNoFolderStackTests.AFolderOpenedTakesTheStepAsItsNewestAndItsUndoPutsItBack"
+ },
+ {
+  "name": "7 W5: copied, not moved (no clearing)",
+  "file": "windows-app/Plantoir.Core/Undo/UndoNoFolderHandOver.cs",
+  "old": "            noFolderWriter.Append(new JsonObject { [\"seq\"] = noFolderWriter.Folded.Highest, [\"event\"] = \"cleared\", [\"reason\"] = \"handedOver\" });\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNoFolderStackTests.TheNoFolderListIsEmptyAfterTheHandOver"
+ },
+ {
+  "name": "8 W5: no movedFrom check after a hand-over killed before the clearing",
+  "file": "windows-app/Plantoir.Core/Undo/UndoNoFolderHandOver.cs",
+  "old": "                if (alreadyMoved.Contains(mark)) continue;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNoFolderStackTests.AHandOverKilledBeforeTheClearingMovesTheStepOnce"
+ },
+ {
+  "name": "9 W5: two windows opening, no clearing: the steps join both folders",
+  "file": "windows-app/Plantoir.Core/Undo/UndoNoFolderHandOver.cs",
+  "old": "            noFolderWriter.Append(new JsonObject { [\"seq\"] = noFolderWriter.Folded.Highest, [\"event\"] = \"cleared\", [\"reason\"] = \"handedOver\" });\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNoFolderStackTests.TwoWindowsOpeningGiveTheStepsToOneFolderOnly"
+ },
+ {
+  "name": "10 W5: an empty no-folder list taken as holding a step: the opening writes to it",
+  "file": "windows-app/Plantoir.Core/Undo/UndoNoFolderHandOver.cs",
+  "old": "        foreach (UndoFoldedStep _ in folded.OnTheList) return true;\n        return false;\n",
+  "new": "        return true;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNoFolderStackTests.WithNothingOnTheNoFolderListAFolderOpeningTouchesNothing"
+ },
+ {
+  "name": "11 W5: the hand-over's trail line left out",
+  "file": "windows-app/Plantoir.Core/Undo/UndoNoFolderHandOver.cs",
+  "old": "                trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoMovedChangesMadeWithNoFolderOpen, null, null, HandedOverWords(actionKeys)));\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNoFolderStackTests.AHandOverThatMovedStepsWritesOneTrailLine"
+ },
+ {
+  "name": "12 W5: the window's opening of a folder never starts the hand-over",
+  "file": "windows-app/Plantoir/ViewModels/WorkspaceViewModel.cs",
+  "old": "        if (State == WorkspaceState.Ready) Plantoir.Core.Undo.UndoFolderOpening.Start(path);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoNoFolderStackTests.AWindowOpeningAFolderStartsTheHandOver"
+ }
+]
