@@ -98,13 +98,22 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     /// <summary>Both items with a text box in focus: its own undo, plain words; without one, the step's (<see cref="Shown(UndoMenuFront)"/>).</summary>
     internal (UndoMenuItem Undo, UndoMenuItem Redo) Shown(UndoMenuFront front, EditUndoTextBox? focused)
     {
-        throw new NotImplementedException("E1b tests first");
+        if (focused is null) return Shown(front);
+        return (new UndoMenuItem(UndoMenuTitles.Word(true), focused.CanUndo, null),
+                new UndoMenuItem(UndoMenuTitles.Word(false), focused.CanRedo, null));
     }
 
     /// <summary>The item chosen with a text box in focus: the box's own undo runs and the list is not touched; without one, <see cref="Choose(bool, UndoMenuItem, Action{UndoTrailLine}?)"/>.</summary>
     internal Task<EditUndoChoice> Choose(bool backward, UndoMenuItem shown, EditUndoTextBox? focused, Action<UndoTrailLine>? trail)
     {
-        throw new NotImplementedException("E1b tests first");
+        if (focused is null) return Choose(backward, shown, trail);
+        bool can = backward ? focused.CanUndo : focused.CanRedo;
+        if (can)
+        {
+            if (backward) focused.Undo();
+            else focused.Redo();
+        }
+        return Task.FromResult(new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, JudgedFolder, ActedOnTheTextBox: can));
     }
 
     /// <summary>

@@ -12,6 +12,13 @@ public static class CourseRereading
     /// <summary>The courses read again, each one with unsaved Course Settings edits in <paramref name="before"/> kept as it was.</summary>
     public static List<Course> KeepingUnsavedEdits(List<Course> reread, IReadOnlyList<Course> before)
     {
-        throw new NotImplementedException("E1b tests first");
+        var kept = new List<Course>();
+        foreach (Course course in reread)
+        {
+            Course? unsaved = before.FirstOrDefault(earlier =>
+                string.Equals(earlier.Code, course.Code, StringComparison.Ordinal) && earlier.Configuration.HasUnsavedChanges);
+            kept.Add(unsaved ?? course);
+        }
+        return kept;
     }
 }

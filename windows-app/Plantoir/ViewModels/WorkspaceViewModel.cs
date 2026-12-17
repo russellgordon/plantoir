@@ -380,7 +380,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
 
     // ---- Loading ---------------------------------------------------------
 
-    public void Reload()
+    /// <param name="keepingUnsavedEditsOf">The courses as the window had them: one with unsaved Course Settings edits is kept as it was (#949 E1b, after Edit ▸ Undo or Redo).</param>
+    public void Reload(IReadOnlyList<Course>? keepingUnsavedEditsOf = null)
     {
         App.LogDiagnostic("WorkspaceViewModel.Reload starting");
         bool tryAFailedCopyAgain = _tryAFailedCopyAgain;
@@ -431,6 +432,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged
                 }
                 App.LogDiagnostic("WorkspaceViewModel.Reload: DiscoverCourses starting");
                 Courses = Workspace.DiscoverCourses(_state.FolderPath);
+                if (keepingUnsavedEditsOf is not null) Courses = CourseRereading.KeepingUnsavedEdits(Courses, keepingUnsavedEditsOf);
                 App.LogDiagnostic($"WorkspaceViewModel.Reload: DiscoverCourses found {Courses.Count} courses");
                 ArchivedItems = Workspace.FindArchivedItems(_state.FolderPath);
                 BackupItems = Workspace.FindBackups(_state.FolderPath);
