@@ -211,8 +211,10 @@ nonisolated enum UndoRefusal: Equatable, Sendable {
     /// permission). Nothing was swapped and nothing of the step is left
     /// beside any page (`undo.rule.stagedThenSwapped`; the Fable sweep of
     /// U1, F1). Never `fileIsInUse`, which would tell the teacher a file is
-    /// open somewhere when it is not.
-    case couldNotWrite(path: String)
+    /// open somewhere when it is not. `diskIsFull` when the write was turned
+    /// down for want of room, so Edit > Undo can say so (Round 33 number 1,
+    /// #899 Mac A).
+    case couldNotWrite(path: String, diskIsFull: Bool = false)
 
     /// Content the step needs is missing from the list.
     case contentMissing(path: String)

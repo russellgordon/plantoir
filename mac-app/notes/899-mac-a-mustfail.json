@@ -1,0 +1,46 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "                return couldNotGoAhead(refusal, direction, action: action)",
+  "replace": "                return nil",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAPageInUseSaysItCouldNotBeChanged",
+  "breaks": "a refusal other than a change since ends in silence"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            if diskIsFull {\n                return diskFullParts(direction, action: action)\n            }\n",
+  "replace": "",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAFullDiskSaysYourMacsDiskIsFull",
+  "breaks": "a full disk says could not be changed"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        if isTheCourseSettings(path) {\n            return settingsCouldNotBeChangedParts(direction, action: action)\n        }\n",
+  "replace": "",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testTheCourseSettingsAreNamedAsThisCoursesSettings",
+  "breaks": "the settings file is not named as this course's settings"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            if part.hasPrefix(\".\") {\n                return false\n            }\n",
+  "replace": "",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAFileThatIsNotAPageIsNeverNamed",
+  "breaks": "a hidden file is named"
+ }
+]

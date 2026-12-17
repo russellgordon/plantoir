@@ -1139,6 +1139,109 @@ nonisolated enum EditUndoWording {
         return listUnreadableParts(direction, action: action).sentence
     }
 
+    /// `editUndoCouldNotBeChanged` or `editRedoCouldNotBeChanged`, as title
+    /// and message (Round 33 number 1): a teacher's page or folder that could
+    /// not be changed.
+    static func couldNotBeChangedParts(_ direction: UndoDirection, action: String, page: String) -> EditUndoMessage {
+        let item: String = UndoMenuTitles.word(direction)
+        return EditUndoMessage(
+            title: "Plantoir could not \(verb(direction)) \(action), because “\(page)” could not be changed.",
+            message: "Wait a moment, then choose Edit > \(item) again."
+        )
+    }
+
+    /// The same as one sentence.
+    static func couldNotBeChanged(_ direction: UndoDirection, action: String, page: String) -> String {
+        return couldNotBeChangedParts(direction, action: action, page: page).sentence
+    }
+
+    /// `editUndoSettingsCouldNotBeChanged` or its Redo: the course's
+    /// settings file, never named by its file name.
+    static func settingsCouldNotBeChangedParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+        let item: String = UndoMenuTitles.word(direction)
+        return EditUndoMessage(
+            title: "Plantoir could not \(verb(direction)) \(action), because this course's settings could not be changed.",
+            message: "Wait a moment, then choose Edit > \(item) again."
+        )
+    }
+
+    /// The same as one sentence.
+    static func settingsCouldNotBeChanged(_ direction: UndoDirection, action: String) -> String {
+        return settingsCouldNotBeChangedParts(direction, action: action).sentence
+    }
+
+    /// `editUndoDiskFull` or `editRedoDiskFull`, "your Mac", as title and
+    /// message.
+    static func diskFullParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+        let item: String = UndoMenuTitles.word(direction)
+        return EditUndoMessage(
+            title: "Plantoir could not \(verb(direction)) \(action), because your Mac's disk is full.",
+            message: "Make some room, then choose Edit > \(item) again."
+        )
+    }
+
+    /// The same as one sentence.
+    static func diskFull(_ direction: UndoDirection, action: String) -> String {
+        return diskFullParts(direction, action: action).sentence
+    }
+
+    /// Whether a path is the course's settings file.
+    static func isTheCourseSettings(_ path: String) -> Bool {
+        return URL(fileURLWithPath: path).lastPathComponent == "course_config.json"
+    }
+
+    /// Whether a teacher knows a path by its name: a page (".md") or a
+    /// folder (no extension), with no part hidden by a leading dot. Any
+    /// other file Plantoir keeps for itself is never named.
+    static func isATeachersPageOrFolder(_ path: String) -> Bool {
+        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: true)
+        guard let last = parts.last else {
+            return false
+        }
+        for part in parts {
+            if part.hasPrefix(".") {
+                return false
+            }
+        }
+        if last.lowercased().hasSuffix(".md") {
+            return true
+        }
+        return !last.contains(".")
+    }
+
+    /// Round 33 number 1: what a refusal other than a change since says. A
+    /// full disk says so; the course's settings are "this course's
+    /// settings"; a teacher's page or folder is named; anything else, and a
+    /// step this version cannot read, says nothing (the trail line names it).
+    static func couldNotGoAhead(_ refusal: UndoRefusal, _ direction: UndoDirection, action: String) -> EditUndoMessage? {
+        var path: String = ""
+        switch refusal {
+        case .couldNotWrite(let place, let diskIsFull):
+            if diskIsFull {
+                return diskFullParts(direction, action: action)
+            }
+            path = place
+        case .fileIsInUse(let place):
+            path = place
+        case .cannotTellNow(let place):
+            path = place
+        case .contentMissing(let place):
+            path = place
+        case .changedSince, .notReadable:
+            return nil
+        }
+        if path.isEmpty {
+            return nil
+        }
+        if isTheCourseSettings(path) {
+            return settingsCouldNotBeChangedParts(direction, action: action)
+        }
+        if !isATeachersPageOrFolder(path) {
+            return nil
+        }
+        return couldNotBeChangedParts(direction, action: action, page: pageName(path))
+    }
+
     /// `undoRenameCourseObsidianDidNotClose` or its Redo; for the steps
     /// that take a folder away, the same sentence with the action's own name
     /// (no ruled words of their own: parked, #899 u7-25).
@@ -1207,7 +1310,7 @@ nonisolated enum EditUndoWording {
         switch outcome {
         case .refused(let refusal, let clearedTheList):
             guard case .changedSince(let firstPath, _) = refusal else {
-                return nil
+                return couldNotGoAhead(refusal, direction, action: action)
             }
             let parts: EditUndoMessage = refusedChangedSinceParts(direction, action: action, page: pageName(firstPath))
             if clearedTheList {
@@ -1241,7 +1344,7 @@ nonisolated enum EditUndoWording {
             alert = UndoDeployStep.Alert.changedSince
         case .cannotTellNow(let place):
             path = place
-        case .couldNotWrite(let place):
+        case .couldNotWrite(let place, _):
             path = place
         default:
             return .notAWebsite
@@ -1270,7 +1373,10 @@ nonisolated enum EditUndoWording {
                 return "\(path) is in use by another program"
             case .cannotTellNow(let path):
                 return "\(path) could not be read just now"
-            case .couldNotWrite(let path):
+            case .couldNotWrite(let path, let diskIsFull):
+                if diskIsFull {
+                    return "nothing could be written to \(path), because the disk is full"
+                }
                 return "nothing could be written to \(path)"
             case .contentMissing(let path):
                 return "what \(path) held before is no longer kept"

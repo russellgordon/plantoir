@@ -2696,7 +2696,7 @@ nonisolated enum UndoContractReplay {
                     namedPath = path
                     others = 0
                 }
-                if case .refused(.couldNotWrite(let path), _) = outcome {
+                if case .refused(.couldNotWrite(let path, _), _) = outcome {
                     namedPath = path
                     others = 0
                 }

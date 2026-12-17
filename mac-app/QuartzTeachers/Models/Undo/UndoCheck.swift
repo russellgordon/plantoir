@@ -1062,6 +1062,9 @@ nonisolated enum UndoSwap {
         // again, when empty, by a swap that is refused (the review of U3b,
         // LOW 4: a refused step left an empty kept folder behind).
         var foldersMade: [String] = []
+        // Whether the last staging write was turned down for want of room
+        // (Round 33 number 1, #899 Mac A): Edit > Undo then says so.
+        var stagingFoundTheDiskFull: Bool = false
         // U4b2-10: each folder a moved folder's last look left out (one the
         // step's carried edits made, holding nothing of the content), where
         // it is once moved, deepest first: removed, when empty, once every
@@ -1109,6 +1112,7 @@ nonisolated enum UndoSwap {
             if found == 0 {
                 mode = information.st_mode & 0o7777
             }
+            stagingFoundTheDiskFull = false
             do {
                 if !makeTheFolder(for: target.place) {
                     throw UndoJournalError.couldNotStoreContent(errno)
@@ -1129,6 +1133,9 @@ nonisolated enum UndoSwap {
                 // Staging writes a NEW file, which no other program can be
                 // holding, so this is never `fileIsInUse`: the disk is full
                 // or the folder will not take a new file.
+                if case UndoJournalError.couldNotStoreContent(let failure) = error {
+                    stagingFoundTheDiskFull = failure == ENOSPC || failure == EDQUOT
+                }
                 _ = UndoSwap.removeStaged(stagedURL)
                 return nil
             }
@@ -1357,7 +1364,7 @@ nonisolated enum UndoSwap {
                 staged.append(nil)
                 tidy()
                 removeTheFoldersMade()
-                return .refused(.couldNotWrite(path: target.relativePath))
+                return .refused(.couldNotWrite(path: target.relativePath, diskIsFull: stagingFoundTheDiskFull))
             }
             staged.append(stagedURL)
         }
@@ -1386,7 +1393,7 @@ nonisolated enum UndoSwap {
             case .file:
                 if target.stagesAtItsTurn, let replacement = target.replacement {
                     guard let stagedURL = stageAFile(target, at: index, replacement: replacement) else {
-                        return refusedAfterSwapping(.couldNotWrite(path: target.relativePath))
+                        return refusedAfterSwapping(.couldNotWrite(path: target.relativePath, diskIsFull: stagingFoundTheDiskFull))
                     }
                     staged[index] = stagedURL
                 }
