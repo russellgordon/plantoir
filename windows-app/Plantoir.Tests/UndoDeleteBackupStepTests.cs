@@ -397,7 +397,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
                 Assert.DoesNotContain(asking, before);
         }
         Assert.DoesNotContain("ConfirmDeleteBackup", sidebar);
-        string question = Member(sidebar, "private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn)");
+        string question = Member(sidebar, "private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn, bool keptOnlineByOneDrive = false)");
         Assert.Contains("Title = BackupDeleteWording.NoRecycleBinTitle(fileName),", question);
         Assert.Contains("PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,", question);
         Assert.Contains("CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,", question);
@@ -419,7 +419,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
         {
             string body = Member(sidebar, signature);
             string question = body[body.IndexOf("if (outcome.AskAboutDeletingForGood is { } noRecycleBin)", StringComparison.Ordinal)..];
-            Assert.Contains("if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn)) return;", question);
+            Assert.Contains("if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.AsksAboutOneDrive)) return;", question);
             Assert.Contains("BackupDeleter.DeleteForGood(noRecycleBin,", question);
         }
     }
