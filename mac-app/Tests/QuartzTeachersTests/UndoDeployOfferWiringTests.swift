@@ -294,6 +294,8 @@ final class UndoDeployOfferWiringTests: XCTestCase {
     /// can bring another forward during the move.
     final class FrontWindow {
         var model: WorkspaceModel? = nil
+        var shownIn: [WorkspaceModel?] = []
+        var offeredIn: [WorkspaceModel?] = []
     }
 
     /// The course is shown in, and the offer goes to, the window Undo was
