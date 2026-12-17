@@ -1,0 +1,100 @@
+[
+  {
+    "name": "1 the restore check dropped",
+    "file": "windows-app/Plantoir.Core/Models/CourseActivity.cs",
+    "old": "CourseIsRenamingAFolder(folderPath, courseCode) || CourseIsBeingRestored(folderPath, courseCode);",
+    "new": "CourseIsRenamingAFolder(folderPath, courseCode);",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.EveryItemARenameGreysIsGreyedWhileTheCourseIsRestored"
+  },
+  {
+    "name": "2 the rename's reason shown for a restore",
+    "file": "windows-app/Plantoir.Core/Models/CourseActivity.cs",
+    "old": "if (RenameMenuReason(folderPath, courseCode) is { } renaming) return renaming;\n        if (CourseIsBeingRestored(folderPath, courseCode)) return SpecialNames.RestoreCourseUnderWayMenuReason;",
+    "new": "if (RenameMenuReason(folderPath, courseCode) is { } renaming) return renaming;\n        if (CourseIsBeingRestored(folderPath, courseCode)) return SpecialNames.RenameCourseUnderWayMenuReason;",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.TheReasonBeneathEachIsTheRestoresWhileTheCourseIsRestored"
+  },
+  {
+    "name": "3 the greying left after a failed restore",
+    "file": "windows-app/Plantoir.Core/Models/CourseActivity.cs",
+    "old": "lock (_gate) ended = _restores.Remove(record);",
+    "new": "ended = true;",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.ARestoreThatFailsGivesEverythingBack"
+  },
+  {
+    "name": "4 one item not greyed (Restore of a backup or archive)",
+    "file": "windows-app/Plantoir.Core/Models/CourseActivity.cs",
+    "old": "SubjectMenuRules.Row.Backup or SubjectMenuRules.Row.Archived => LongChangeIsUnderWay(folderPath, courseCode),",
+    "new": "SubjectMenuRules.Row.Backup or SubjectMenuRules.Row.Archived => CourseIsRenamingAFolder(folderPath, courseCode),",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.EveryItemARenameGreysIsGreyedWhileTheCourseIsRestored"
+  },
+  {
+    "name": "5 no notice when a restore begins",
+    "file": "windows-app/Plantoir.Core/Models/CourseActivity.cs",
+    "old": "        FolderRenameChanged?.Invoke();\n        return new Token(() =>",
+    "new": "        return new Token(() =>",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.BeginningAndEndingARestoreEachRaiseTheNotice"
+  },
+  {
+    "name": "6 the section buttons say the folder's words for a course rename",
+    "file": "windows-app/Plantoir.Core/Models/SectionButtons.cs",
+    "old": "return heldReason ?? SpecialNames.RenameFolderUnderWayMenuReason;",
+    "new": "return SpecialNames.RenameFolderUnderWayMenuReason;",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.ACourseRenamesOtherReasonsSayTheCoursesWords"
+  },
+  {
+    "name": "7 Save's line says the folder's words for a course rename",
+    "file": "windows-app/Plantoir.Core/Models/SettingsSaveState.cs",
+    "old": "WaitsForTheRename ? HeldReason ?? SpecialNames.RenameFolderUnderWayMenuReason",
+    "new": "WaitsForTheRename ? SpecialNames.RenameFolderUnderWayMenuReason",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.ACourseRenamesOtherReasonsSayTheCoursesWords"
+  },
+  {
+    "name": "8 the whole-course restore's refusal says the folder's words for a course rename",
+    "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+    "old": "WholeCourseRefusal.FolderRenameUnderWay => CourseActivity.FolderRenameRefusal(workingFolder, courseCode)\n                                                   ?? CourseActivity.FolderRenameIsUnderWay(courseCode),",
+    "new": "WholeCourseRefusal.FolderRenameUnderWay => CourseActivity.FolderRenameIsUnderWay(courseCode),",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.ACourseRenamesOtherReasonsSayTheCoursesWords"
+  },
+  {
+    "name": "9 Rename folder's click refusal says the folder's words for a course rename",
+    "file": "windows-app/Plantoir.Core/Models/SpecialFolderRenamer.cs",
+    "old": "?? throw new RenameException(CourseActivity.FolderRenameRefusal(workingFolder, courseCode)\n                                         ?? CourseActivity.FolderRenameIsUnderWay(courseCode));",
+    "new": "?? throw new RenameException(CourseActivity.FolderRenameIsUnderWay(courseCode));",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.ACourseRenamesOtherReasonsSayTheCoursesWords"
+  },
+  {
+    "name": "10 a Rename Course refused by a restore says it is being renamed",
+    "file": "windows-app/Plantoir.Core/Models/CourseRenamer.cs",
+    "old": "?? RestoreHolds(workingFolder, course.Code, newCode)\n",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRenameUnderWayTests.ARenameRefusedDuringARestoreSaysTheRestoresReason"
+  },
+  {
+    "name": "11 the Unit word's Rename... not greyed by a restore",
+    "file": "windows-app/Plantoir.Core/Models/CourseActivity.cs",
+    "old": "if (CourseIsBeingRenamed(folderPath, courseCode)) return SpecialNames.RenameCourseUnderWayMenuReason;\n        if (CourseIsBeingRestored(folderPath, courseCode)) return SpecialNames.RestoreCourseUnderWayMenuReason;",
+    "new": "if (CourseIsBeingRenamed(folderPath, courseCode)) return SpecialNames.RenameCourseUnderWayMenuReason;",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.TheUnitWordsRenameWaitsForARenameOrARestoreOfTheCourse"
+  },
+  {
+    "name": "12 an open Copy a Page not greyed by a restore of its source",
+    "file": "windows-app/Plantoir.Core/Models/CoursePageCopy.cs",
+    "old": "if (CourseActivity.CourseIsBeingRestored(workspacePath, source.Code)) return SpecialNames.RestoreCourseUnderWayMenuReason;",
+    "new": "",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.AnOpenCopyAPageSaysTheRestoreOfItsSource"
+  },
+  {
+    "name": "13 the assistant's Restore Section not greyed by a restore",
+    "file": "windows-app/Plantoir.Core/Assist/AssistSectionRestore.cs",
+    "old": "CourseActivity.LongChangeIsUnderWay(WorkingFolderOf(coursesDirectory), courseCode);",
+    "new": "CourseActivity.CourseIsRenamingAFolder(WorkingFolderOf(coursesDirectory), courseCode);",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.TheAssistantsRestoreSectionWaitsWhileTheCourseIsRestored"
+  },
+  {
+    "name": "14 the Unit word's button never greyed",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs",
+    "old": "_renameUnitWordButton.IsEnabled = waits is null;",
+    "new": "_renameUnitWordButton.IsEnabled = true;",
+    "test": "FullyQualifiedName~Plantoir.Tests.CourseRestoreGreysTests.TheUnitWordsRenameButtonIsGreyedWithItsReasonBeneath"
+  }
+]
