@@ -143,6 +143,20 @@ public sealed class EditUndoMenuTests : IDisposable
         Assert.Equal(new UndoMenuItem("Undo Add Section", false, null), menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo);
     }
 
+    /// <summary>#949 E1e: menuAnswerCases' "a working folder that cannot be reached", judged over a real list (E1a's review, MEDIUM 2).</summary>
+    [Fact]
+    public async Task AWorkingFolderThatCannotBeReachedGreysUndoPlain()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        folder.Make("addSection", "TST1O", "One");
+        Directory.Delete(folder.Folder, recursive: true);
+        EditUndoMenu menu = Menu(() => folder.Folder, folder);
+
+        await menu.Refresh();
+
+        Assert.Equal(new UndoMenuItem("Undo", false, null), menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo);
+    }
+
     [Fact]
     public async Task NothingUndoneLeavesRedoGreyedAndPlain()
     {
@@ -153,5 +167,121 @@ public sealed class EditUndoMenuTests : IDisposable
         await menu.Refresh();
 
         Assert.Equal(new UndoMenuItem("Redo", false, null), menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Redo);
+    }
+}
+
+/// <summary>
+/// #949 E1e (Win-35's question): Edit ▸ Undo or Redo of a step that moves or
+/// takes away a course's folder open in Obsidian asks first, through
+/// <see cref="UndoObsidianHold"/>, as the mac's Edit menu does: Cancel moves
+/// nothing; yes quits Obsidian, and Obsidian still running moves nothing and
+/// says so (Round 28 number 4); closed, the named step moves and the vaults reopen.
+/// </summary>
+public sealed class EditUndoMenuObsidianTests : IDisposable
+{
+    private readonly string _root = RunOwnedTempFolders.Create("plantoir-edit-undo-obsidian-");
+
+    private readonly List<string> _said = [];
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, recursive: true); } catch { }
+    }
+
+    private EditUndoMenu Menu(EditUndoFolder folder, bool asksAnything, bool answer, bool stillRunning)
+    {
+        var obsidian = new EditUndoObsidian(
+            (list, seq, direction) =>
+            {
+                _said.Add("checked " + seq);
+                if (!asksAnything) return null;
+                return new UndoObsidianHold.Request(seq, UndoObsidianHold.Question.UndoRenameCourse,
+                    folder.Full("courses/ICS4U"), folder.Full("courses/ICS3U"), [folder.Full("courses/ICS4U")]);
+            },
+            (request, direction) => { _said.Add("asked " + request.Question); return Task.FromResult(answer); },
+            new UndoObsidianHold.ObsidianCalls(
+                () => { _said.Add("quit"); return Task.CompletedTask; },
+                () => stillRunning,
+                (from, to) => _said.Add("repointed"),
+                vaults => { _said.Add("reopened " + vaults.Count); return Task.CompletedTask; }));
+        return new EditUndoMenu(() => folder.Folder, candidate => folder.List, obsidian);
+    }
+
+    [Fact]
+    public async Task CancelMovesNothingAndQuitsNothing()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        string page = folder.Make("addSection", "TST1O", "One");
+        EditUndoMenu menu = Menu(folder, asksAnything: true, answer: false, stillRunning: false);
+        await menu.Refresh();
+
+        EditUndoChoice choice = await menu.Choose(true, menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo, null);
+
+        Assert.False(choice.MovedTheStep);
+        Assert.True(File.Exists(page));
+        Assert.DoesNotContain("quit", _said);
+        Assert.Contains("asked " + UndoObsidianHold.Question.UndoRenameCourse, _said);
+        Assert.Null(choice.ObsidianDidNotClose);
+    }
+
+    [Fact]
+    public async Task ObsidianStillRunningAfterTheYesMovesNothingAndSaysWhich()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        string page = folder.Make("addSection", "TST1O", "One");
+        EditUndoMenu menu = Menu(folder, asksAnything: true, answer: true, stillRunning: true);
+        await menu.Refresh();
+
+        EditUndoChoice choice = await menu.Choose(true, menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo, null);
+
+        Assert.False(choice.MovedTheStep);
+        Assert.True(File.Exists(page));
+        Assert.Contains("quit", _said);
+        Assert.Equal(UndoObsidianHold.Question.UndoRenameCourse, choice.ObsidianDidNotClose);
+        Assert.Equal("Plantoir did not undo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
+                     UndoObsidianHold.DidNotCloseText(choice.ObsidianDidNotClose!.Value));
+    }
+
+    [Fact]
+    public async Task ObsidianClosedMovesTheNamedStepAndReopensTheVaults()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        string page = folder.Make("addSection", "TST1O", "One");
+        EditUndoMenu menu = Menu(folder, asksAnything: true, answer: true, stillRunning: false);
+        await menu.Refresh();
+
+        EditUndoChoice choice = await menu.Choose(true, menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo, null);
+
+        Assert.True(choice.MovedTheStep);
+        Assert.False(File.Exists(page));
+        Assert.Contains("quit", _said);
+        Assert.Contains("repointed", _said);
+        Assert.Contains("reopened 1", _said);
+    }
+
+    [Fact]
+    public async Task NoQuestionMovesTheStepAndAsksNothing()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        string page = folder.Make("addSection", "TST1O", "One");
+        EditUndoMenu menu = Menu(folder, asksAnything: false, answer: false, stillRunning: false);
+        await menu.Refresh();
+
+        EditUndoChoice choice = await menu.Choose(true, menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo, null);
+
+        Assert.True(choice.MovedTheStep);
+        Assert.False(File.Exists(page));
+        Assert.DoesNotContain("quit", _said);
+        Assert.Equal(1, CountAsked());
+    }
+
+    private int CountAsked()
+    {
+        int asked = 0;
+        foreach (string line in _said)
+        {
+            if (line.StartsWith("checked ", StringComparison.Ordinal)) asked++;
+        }
+        return asked;
     }
 }
