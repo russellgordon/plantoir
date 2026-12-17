@@ -154,20 +154,6 @@ final class SectionVerbs {
         return outcome
     }
 
-    /// How Undo Last Change's "ran from a menu" line ends — the three
-    /// endings of #531, in one place so `undoFiles.presses` in the contract
-    /// (#555) can name them per press. A press that only found files already
-    /// back takes the entry off, so it ends "took the last change back".
-    static func undoEnding(undoListMoved: Bool, wroteWithNoNewUndoEntry: Bool) -> String {
-        if undoListMoved {
-            return "took the last change back"
-        }
-        if wroteWithNoNewUndoEntry {
-            return "took part of the last change back"
-        }
-        return "changed nothing"
-    }
-
     /// A plan the teacher cancelled, or a sheet closed before anything ran.
     func noteCancelled(_ item: SubjectMenuRules.Item, courseCode: String, sectionNumber: Int, counts: String = "") {
         SectionVerbs.noteRan(item, ending: "cancelled at the plan", counts: counts,
@@ -268,10 +254,6 @@ final class SectionVerbs {
 
     static func rebuildPreview(course: String, section: Int) -> AssistToolCall {
         return call("rebuild_preview", ["course": course, "section": section])
-    }
-
-    static func undoLastChange() -> AssistToolCall {
-        return call("undo_last_change", [:])
     }
 
     static func addNextClass(course: String, section: Int) -> AssistToolCall {

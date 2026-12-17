@@ -6835,7 +6835,6 @@
         "steps" : [
           {
             "expectAlreadyBack" : 0,
-            "expectEnding" : "took part of the last change back",
             "expectEntriesLeft" : 1,
             "expectLeftAlone" : 1,
             "expectPutBack" : 1,
@@ -6846,7 +6845,6 @@
               "two.md" : "the page as the change left it"
             },
             "expectAlreadyBack" : 1,
-            "expectEnding" : "took the last change back",
             "expectEntriesLeft" : 0,
             "expectLeftAlone" : 0,
             "expectPutBack" : 1,
@@ -6854,7 +6852,6 @@
           },
           {
             "expectAlreadyBack" : 0,
-            "expectEnding" : "changed nothing",
             "expectEntriesLeft" : 0,
             "expectLeftAlone" : 0,
             "expectPutBack" : 0,
@@ -6882,7 +6879,6 @@
         "steps" : [
           {
             "expectAlreadyBack" : 0,
-            "expectEnding" : "took part of the last change back",
             "expectEntriesLeft" : 1,
             "expectLeftAlone" : 1,
             "expectPutBack" : 1,
@@ -6890,7 +6886,6 @@
           },
           {
             "expectAlreadyBack" : 1,
-            "expectEnding" : "changed nothing",
             "expectEntriesLeft" : 1,
             "expectLeftAlone" : 1,
             "expectPutBack" : 0,
@@ -6918,7 +6913,6 @@
         "steps" : [
           {
             "expectAlreadyBack" : 1,
-            "expectEnding" : "took the last change back",
             "expectEntriesLeft" : 0,
             "expectLeftAlone" : 0,
             "expectPutBack" : 1,

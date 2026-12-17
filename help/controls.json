@@ -337,13 +337,6 @@
    },
    "windows": null
   },
-  "undoLastChangeTitle": {
-   "label": "Undo last change",
-   "mac": {
-    "say": "assist-wording#wording.menuUndoLastChangeTitle"
-   },
-   "windows": null
-  },
   "linksNotNow": {
    "label": "Not Now",
    "mac": {

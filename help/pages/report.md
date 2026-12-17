@@ -42,7 +42,7 @@ If you have typed to the local AI assistant, the alert also has a tick box, {{co
 
 ## After Plantoir quits unexpectedly
 
-If Plantoir quit unexpectedly, or you used Force Quit, it offers a report itself the next time it opens. An alert titled {{control:problemReportQuitUnexpectedlyTitle}} or {{control:problemReportForcedToQuitTitle}} says when it happened. Press {{control:problemReportSaveReportButton}} and follow steps 3 to 5 above, or press {{control:problemReportNotNowButton}}.
+If Plantoir quit unexpectedly, or you used Force Quit, it offers a report itself the next time it opens. An alert titled {{control:problemReportQuitUnexpectedlyTitle}} or {{control:problemReportForcedToQuitTitle}} says when it happened. Follow steps 3 to 5 above, or press {{control:problemReportNotNowButton}}.
 
 ## If it does not work
 
