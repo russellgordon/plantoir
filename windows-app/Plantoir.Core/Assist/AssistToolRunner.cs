@@ -211,6 +211,12 @@ public sealed class AssistToolRunner
         "rebuild_preview", "deploy_section",
     };
 
+    /// <summary>The tools that add a class: the next one, days on a unit, a new unit, a copy (#949 E7).</summary>
+    internal static readonly HashSet<string> AddClassTools = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "add_next_class", "plan_add_next_class",
+    };
+
     private bool ThisSectionIsBeingDeployed() => SectionIsBeingDeployed?.Invoke() == true;
 
     /// <summary>
@@ -259,6 +265,17 @@ public sealed class AssistToolRunner
         if (SiteWork.Contains(name) && WorkingFolder is { } folder
             && Plantoir.Core.Models.CourseActivity.FolderRenameRefusal(folder, _courseCode) is { } renaming)
             return Handed(renaming);
+
+        // #949 E7 (the mac's addClassWaitsForARename, u7-19c and u7-19d;
+        // Round 21 number 4): every class added, on the menu and in the
+        // window, waits while the course's Unit word is being renamed in any
+        // window of this copy, since the new page would keep the old word.
+        // An outside assistant's server is held back by the rename's build
+        // lease instead (OutsideChangeGate).
+        if (AddClassTools.Contains(name) && WorkingFolder is { } addingIn
+            && Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(addingIn, _courseCode))
+            return Handed(Plantoir.Core.Undo.RefusedForAnotherChange.Said(
+                Plantoir.Core.Undo.RefusedForAnotherChange.AddClass(CourseNoun, _courseCode, listIsBusy: false)));
 
         // #690: Open in Obsidian is answered by the APP, by pressing the
         // section window's own button (#681's route), never by the server,
