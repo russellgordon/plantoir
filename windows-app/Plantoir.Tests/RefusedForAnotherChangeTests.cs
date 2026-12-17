@@ -276,4 +276,26 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
         Assert.Equal("the list of changes could not be written",
                      NewCourseCreator.ProblemAfterLanding(new IOException("the list of changes could not be written"), "ICS3U", CoursesFolder));
     }
+
+    /// <summary>Re-date Classes and Make Room for Classes with the list held: Round 27 item 2's sentences, as the mac's recordings run them.</summary>
+    [Theory]
+    [InlineData("reDateClasses")]
+    [InlineData("makeRoomForClasses")]
+    public void ReDateAndMakeRoomSayTheirTwoParagraphs(string stepName)
+    {
+        string folder = Path.Combine(_root, "wf");
+        WindowsActionsOnTheMacFixture.Lay(folder, WindowsActionsOnTheMacFixture.Recorded(stepName));
+        UndoForThisProcess list = new(Path.Combine(_root, "state", "undo"), UndoMode.Live, null);
+        var workspace = new AssistWorkspace(folder, new FakeLauncher()) { Surface = AssistSurface.LocalWindow, UndoList = list };
+        string answered;
+        using (HoldTheList(list))
+        {
+            answered = WindowsActionsOnTheMacFixture.Run(stepName, workspace);
+        }
+        string expected = stepName == "reDateClasses"
+            ? RefusedForAnotherChange.RedateClasses("classes", 1, "ICS3U", listIsBusy: true)
+            : RefusedForAnotherChange.MakeRoomForClasses("classes", 1, "ICS3U", listIsBusy: true);
+        Assert.Contains(RefusedForAnotherChange.Said(expected), answered, StringComparison.Ordinal);
+        Assert.DoesNotContain(Clause, answered, StringComparison.Ordinal);
+    }
 }
