@@ -433,20 +433,22 @@ nonisolated enum JournaledWrite {
         }
     }
 
-    /// #1071 D6 (Round 9 Q4): the newest done step below `seq` that set
-    /// the deploy for later `job` leaves the list, with nothing shown. None
-    /// on the list (cleared, pruned, or set before the list): nothing.
+    /// #1071 D6 (Round 9 Q4): every done step below `seq` that set the
+    /// deploy for later `job` leaves the list, with nothing shown: the
+    /// first setting and each change of its time alike, since the job has
+    /// run and none has anything left to cancel. One `scheduleRan` line
+    /// each (the contract's line names one seq). None on the list
+    /// (cleared, pruned, or set before the list): nothing.
     static func takeOffTheScheduleThatRan(_ job: String, above seq: Int, _ writer: UndoJournalWriter) throws {
-        var newest: UndoStepRecord?
+        var leaving: [UndoStepRecord] = []
         for record in writer.fold.stepsOnTheList where record.phase == .done && record.step.seq < seq {
             if record.step.setsTheScheduledDeploy(job) {
-                newest = record
+                leaving.append(record)
             }
         }
-        guard let newest else {
-            return
+        for record in leaving {
+            try writer.append(UndoEventLine(seq: record.step.seq, event: .scheduleRan, job: job))
         }
-        try writer.append(UndoEventLine(seq: newest.step.seq, event: .scheduleRan, job: job))
     }
 
     /// Drops every undone step below a step that has just taken effect.
