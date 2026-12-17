@@ -366,7 +366,9 @@ public sealed class CourseConfiguration
     /// as <see cref="SaveFailureLine(Exception)"/> says it.
     /// </summary>
     public static string SaveFailureLine(Exception error, string courseCode) =>
-        SaveFailureLine(error);
+        error is UndoStepAnotherChangeException another
+            ? RefusedForAnotherChange.Said(RefusedForAnotherChange.SaveCourseSettings(courseCode, another.ListIsBusy))
+            : SaveFailureLine(error);
 
     /// <summary>The Course Settings sheet's Save, as Plantoir's window calls it: <see cref="SaveCourseSettings(Course, UndoForThisProcess?, UndoDoor?)"/> on this process's list.</summary>
     public static SaveReport SaveCourseSettings(Course course) => SaveCourseSettings(course, null, null);

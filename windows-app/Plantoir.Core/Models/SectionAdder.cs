@@ -94,6 +94,11 @@ public static class SectionAdder
             // same slot in the door's own sentence (which names where a
             // page's earlier content is kept), never an error the sheet does
             // not catch (Win-16 review, LOW 1).
+            // Another change still being made says Add Section's own two
+            // paragraphs, never the door's clause (#899 Win-36).
+            if (error is UndoStepAnotherChangeException another)
+                throw new SectionAddException(RefusedForAnotherChange.Said(
+                    RefusedForAnotherChange.AddSection(number, course.Code, another.ListIsBusy)));
             if (error is UndoStepRefusedException or UndoStepNotMadeException
                 or UndoStepLeftPartWayException or UndoStepCouldNotFinishException)
                 throw new SectionAddException(error.Message);

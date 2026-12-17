@@ -912,7 +912,8 @@ internal sealed class UndoActionStep
                 // (review 1, LOW).
                 throw new UndoStepStoppedByATestException();
             case UndoOutcomeKind.AnotherChangeIsUnderWay:
-                throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.FileIsInUse), "another change to this folder is under way");
+                // Told apart by type (#899 Win-36): each action says its own sentence.
+                throw new UndoStepAnotherChangeException(outcome.ListIsBusy);
             default:
                 throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), "the list of changes could not be written");
         }

@@ -208,6 +208,9 @@ public static class UnitWordRenamer
             PutTheRecordBack(facts.DirectoryPath, earlierRecord);
             // A refused step is said in the door's own sentence, in the
             // sheet's place for a problem, and nothing was written.
+            if (error is UndoStepAnotherChangeException another)
+                throw new UnitWordRenameProblem(RefusedForAnotherChange.Said(
+                    RefusedForAnotherChange.UnitWord(course.Code, another.ListIsBusy)), 0, 0, false);
             if (error is UndoStepRefusedException or UndoStepNotMadeException)
                 throw new UnitWordRenameProblem(error.Message, 0, 0, false);
             throw;

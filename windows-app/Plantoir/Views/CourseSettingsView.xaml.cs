@@ -1629,7 +1629,7 @@ public sealed partial class CourseSettingsView : UserControl
             // (#899 W8c-1b, the mac's LOW A2); the trail keeps it all.
             ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved,
                 "could not save the settings for " + _course.Code + " — " + error.Message);
-            SaveStatus.Text = CourseConfiguration.SaveFailureLine(error);
+            SaveStatus.Text = CourseConfiguration.SaveFailureLine(error, _course.Code);
             SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
         }
     }

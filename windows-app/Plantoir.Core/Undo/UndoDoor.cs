@@ -129,6 +129,13 @@ internal sealed record UndoOutcome(UndoOutcomeKind Kind, long? Seq = null, UndoR
     /// </summary>
     internal IReadOnlyList<string> LeftApart { get; init; } = [];
 
+    /// <summary>
+    /// <see cref="UndoOutcomeKind.AnotherChangeIsUnderWay"/> because the list's
+    /// lock was held (#899 Win-36): it covers every course, so the refusal names
+    /// none. False for a step of the same course left part way.
+    /// </summary>
+    internal bool ListIsBusy { get; init; }
+
     /// <summary><see cref="UndoOutcomeKind.InTheRecycleBinWithoutAStep"/>: where the file is now.</summary>
     internal string? ResultingPath { get; init; }
 
@@ -303,6 +310,12 @@ internal sealed partial class UndoDoor
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
         }
+        catch (UndoJournalException busy) when (busy.Failure == UndoJournalFailure.LockBusy && Live)
+        {
+            // The list's lock is held by another change (#899 Win-36, the mac's
+            // u7-22): another change, not a step that could not be recorded.
+            return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay) { ListIsBusy = true };
+        }
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
             string why = WordFor(error);
@@ -431,6 +444,10 @@ internal sealed partial class UndoDoor
         catch (AnotherChangeIsUnderWayException)
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+        }
+        catch (UndoJournalException busy) when (busy.Failure == UndoJournalFailure.LockBusy && Live)
+        {
+            return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay) { ListIsBusy = true };
         }
         catch (UndoBlobFileChangedException changed)
         {
