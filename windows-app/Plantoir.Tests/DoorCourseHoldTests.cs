@@ -326,7 +326,12 @@ public sealed class DoorCourseHoldTests : IDisposable
 
         var a = BackupItem.From(sessions, "ICS3U")!;
         var b = BackupItem.From(windows, "MPM2D")!;
-        var outcome = new BackupDeleter.Outcome(Array.Empty<BackupItem>(), new[] { a, b }, Array.Empty<BackupDeleter.Failure>());
+        // One backup went, as in every delete that writes a line
+        // (BackupDeleter.WritesATrailLine; since #1083 a delete that deleted
+        // nothing says only what failed or was already gone).
+        var gone = BackupItem.From(Path.Combine(backups, "ICS3U", "ICS3U_backup_2026-10-06_120000_manual.zip"), "ICS3U")!;
+        var outcome = new BackupDeleter.Outcome(new[] { gone }, new[] { a, b }, Array.Empty<BackupDeleter.Failure>());
+        Assert.True(BackupDeleter.WritesATrailLine(outcome));
         string line = BackupDeleter.TrailLine(outcome, bySessions);
         Assert.Contains("; kept because an open assistant conversation can restore from it: " + Path.GetFileName(windows), line);
         Assert.Contains("; kept " + Path.GetFileName(sessions) + ", which a Claude or Codex session still open made", line);

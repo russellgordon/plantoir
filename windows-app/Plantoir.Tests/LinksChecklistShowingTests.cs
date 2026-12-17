@@ -16,7 +16,9 @@ public class LinksChecklistShowingTests : IDisposable
 
     public LinksChecklistShowingTests()
     {
-        _course = Path.Combine(_folder, "ICS3U");
+        // Inside the working folder's `courses`, as every teacher's course is:
+        // the answer is a step, recorded in its working folder.
+        _course = Path.Combine(_folder, "courses", "ICS3U");
         Directory.CreateDirectory(Path.Combine(_course, "section1", "All Classes"));
         File.WriteAllText(Path.Combine(_course, "course_config.json"),
             """{ "course_code": "ICS3U", "course_name": "A", "num_sections": 1, "per_section_folders": ["All Classes"], "section_numbers": [1] }""");

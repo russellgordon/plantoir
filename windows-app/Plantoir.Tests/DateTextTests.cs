@@ -167,6 +167,9 @@ public class DateTextTests
             string workspace = Path.Combine(Path.GetTempPath(), "plantoir-144-" + Guid.NewGuid().ToString("N"));
             try
             {
+                // The course is there, as every teacher's is: the timetable is a
+                // step, recorded in its working folder.
+                Directory.CreateDirectory(Path.Combine(workspace, "courses", "ICS3U"));
                 var dates = new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10), new DateOnly(2026, 9, 12) };
                 Assert.True(TimetableMemory.Write(workspace, "ICS3U", 1, dates, "typed in by hand", Day));
 

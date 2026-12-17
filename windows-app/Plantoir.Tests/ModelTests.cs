@@ -1292,7 +1292,10 @@ public class CourseRenamerTests
     [Fact]
     public void RenameUpdatesConfigAndMovesDirectory()
     {
-        string tempDir = Path.Combine(Path.GetTempPath(), "PlantoirRenameTest-" + Guid.NewGuid());
+        string workingFolder = Path.Combine(Path.GetTempPath(), "PlantoirRenameTest-" + Guid.NewGuid());
+        // The working folder's `courses`, as every teacher's course is in one:
+        // the rename is a step, recorded in its working folder.
+        string tempDir = Path.Combine(workingFolder, "courses");
         Directory.CreateDirectory(tempDir);
         try
         {
@@ -1315,7 +1318,7 @@ public class CourseRenamerTests
         }
         finally
         {
-            try { Directory.Delete(tempDir, recursive: true); } catch { }
+            try { Directory.Delete(workingFolder, recursive: true); } catch { }
         }
     }
 }

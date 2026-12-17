@@ -45,7 +45,9 @@ public class HowITeachSettingsRowTests : IDisposable
         foreach (var c in cases)
         {
             string name = c!["name"]!.ToString();
-            string course = Path.Combine(_root, Guid.NewGuid().ToString("N"));
+            // Inside a working folder's `courses`, as every teacher's course is:
+            // the made page is a step, recorded in its working folder.
+            string course = Path.Combine(_root, Guid.NewGuid().ToString("N"), "courses", "TEST");
             Directory.CreateDirectory(course);
             if (c["existing"] is JsonObject existing)
                 File.WriteAllText(Path.Combine(course, existing["file"]!.ToString()), existing["text"]!.ToString());
@@ -88,7 +90,7 @@ public class HowITeachSettingsRowTests : IDisposable
     [Fact]
     public void ACreatedPageNeverWritesOverOneMadeAMomentEarlier()
     {
-        string course = Path.Combine(_root, "race");
+        string course = Path.Combine(_root, "race", "courses", "TEST");
         Directory.CreateDirectory(course);
         string theirs = Path.Combine(course, HowITeachPage.FileName);
         var (outcome, page, _) = HowITeachSettingsRow.Press(course, "TEST",

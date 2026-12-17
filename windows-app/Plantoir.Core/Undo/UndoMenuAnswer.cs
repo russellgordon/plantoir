@@ -195,7 +195,7 @@ internal static class UndoMenuTitles
         {
             string settings = Path.Combine(root, "courses", course, "course_config.json");
             if (!File.Exists(settings)) return ClassNoun.Class;
-            JsonNode? node = JsonNode.Parse(File.ReadAllText(settings));
+            JsonNode? node = JsonNode.Parse(new StreamReader(new MemoryStream(CourseConfiguration.ReadBytes(settings).Data ?? Array.Empty<byte>())).ReadToEnd());
             return ClassPageSchemes.NounReading(node?["class_noun"]?.GetValue<string>());
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException or FormatException)
