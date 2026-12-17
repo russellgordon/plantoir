@@ -5,7 +5,9 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
 using Plantoir.Services;
@@ -27,7 +29,8 @@ namespace Plantoir;
 /// " (CODE)" decided then from this window.
 ///
 /// <para>A text box in focus keeps its own undo: with a <c>TextBox</c> or
-/// <c>RichEditBox</c> focused when the menu opened or the key was pressed, the
+/// <c>RichEditBox</c> the menus took the keyboard from, or focused when the key
+/// was pressed (E3c, <see cref="EditMenuTakenBox{TBox}"/>), the
 /// items say plain Undo and Redo, are enabled by its CanUndo and CanRedo, and
 /// act on it, never on the step (Microsoft, Keyboard accelerators: a focused
 /// TextBox's built-in accelerators come first).</para>
@@ -45,17 +48,18 @@ public sealed partial class MainWindow
     /// <summary>The two items as last drawn: a choice hands back the one drawn, so the step moved is the one its title named.</summary>
     private (EditMenuItemShown Undo, EditMenuItemShown Redo)? _editShown;
 
-    /// <summary>The text box that had focus as a menu began to open (null: none); focus is in the menu by the time an item is clicked.</summary>
-    private EditUndoTextBox? _editBoxAtOpening;
+    /// <summary>
+    /// E3c: the text box the menus took the keyboard from, learnt from the
+    /// focus move (<see cref="KeyboardMoving"/>), for Undo, Redo, Cut, Copy and
+    /// Paste alike; forgotten when the keyboard leaves the menus.
+    /// </summary>
+    private readonly EditMenuTakenBox<Control> _boxTheMenusTook = new();
 
     private MenuFlyoutItem _editCutItem = null!;
 
     private MenuFlyoutItem _editCopyItem = null!;
 
     private MenuFlyoutItem _editPasteItem = null!;
-
-    /// <summary>The text box that had the keyboard as a menu began to open (null: none): Cut, Copy and Paste act on it, with its selection as it was.</summary>
-    private Control? _clipboardBoxAtOpening;
 
     // ---- Functions -------------------------------------------------------------------
 
@@ -93,7 +97,14 @@ public sealed partial class MainWindow
             if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)
                 or nameof(WorkspaceViewModel.State)) JudgeTheEditMenuAgain();
         };
-        Closed += (_, _) => EditMenuUndo.ListGivenBack -= EditListGivenBack;
+        // E3c: every focus move in this window, whatever route opens the
+        // menus (Alt, F10, the pointer): the move carries the box it left.
+        FocusManager.GettingFocus += KeyboardMoving;
+        Closed += (_, _) =>
+        {
+            EditMenuUndo.ListGivenBack -= EditListGivenBack;
+            FocusManager.GettingFocus -= KeyboardMoving;
+        };
         JudgeTheEditMenuAgain();
     }
 
@@ -119,7 +130,7 @@ public sealed partial class MainWindow
         {
             App.LogDiagnostic($"Edit menu could not be judged: {ex.Message}");
         }
-        ApplyTheEditMenu(TheFocusedTextBox());
+        ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
     }
 
     /// <summary>The last answer drawn on both items, with the text box in focus (or none).</summary>
@@ -134,33 +145,70 @@ public sealed partial class MainWindow
         _editRedoItem.IsEnabled = redo.IsEnabled;
     }
 
-    /// <summary>As a menu begins to open: remember the focused text box (focus is still where the teacher left it), and draw.</summary>
+    /// <summary>
+    /// As a menu begins to open, by any route: drawn for the box an item would
+    /// act on now. No route chooses the box here: the focus move does
+    /// (<see cref="KeyboardMoving"/>), so a hover over the titles before the
+    /// menus took the keyboard leaves nothing behind (E3b's review, MEDIUM 1).
+    /// </summary>
     private void EditMenuIsOpening()
     {
         if (IsClosed || _editUndoItem is null) return;
-        if (!FocusIsInTheMenus())
+        Control? box = TheBoxToActOn();
+        ApplyTheEditMenu(UndoOf(box));
+        ApplyTheClipboardItems(box);
+    }
+
+    /// <summary>
+    /// E3c: the keyboard moving in any window on this thread; only this
+    /// window's moves count. Into the menus from outside them, the element it
+    /// left (<c>OldFocusedElement</c>) is the box the items act on, if it is one.
+    /// </summary>
+    private void KeyboardMoving(object? sender, GettingFocusEventArgs args)
+    {
+        if (IsClosed) return;
+        if (!InThisWindow(args.NewFocusedElement) && !InThisWindow(args.OldFocusedElement)) return;
+        // To nothing (an item being chosen, the window losing the keyboard): where it was stands.
+        if (args.NewFocusedElement is null) return;
+        bool intoTheMenus = IsInTheMenus(args.NewFocusedElement);
+        if (args.OldFocusedElement is null)
         {
-            _editBoxAtOpening = TheFocusedTextBox();
-            _clipboardBoxAtOpening = TheFocusedClipboardBox();
+            _boxTheMenusTook.KeyboardComesBack(intoTheMenus);
+            return;
         }
-        ApplyTheEditMenu(_editBoxAtOpening);
-        ApplyTheClipboardItems();
+        _boxTheMenusTook.KeyboardMoves(IsInTheMenus(args.OldFocusedElement), intoTheMenus, AsTextBox(args.OldFocusedElement));
+    }
+
+    /// <summary>Whether an element belongs to this window (its menus' flyouts share its root).</summary>
+    private bool InThisWindow(DependencyObject? element) =>
+        element is UIElement shown && Content?.XamlRoot is { } root && shown.XamlRoot == root;
+
+    /// <summary>
+    /// The text box an item acts on now: the one the menus took, with the
+    /// keyboard in them, else the one with the keyboard; and only while it is
+    /// still loaded and in this window.
+    /// </summary>
+    private Control? TheBoxToActOn()
+    {
+        if (Content?.XamlRoot is not { } root) return null;
+        Control? focused = AsTextBox(FocusManager.GetFocusedElement(root) as DependencyObject);
+        return _boxTheMenusTook.ToActOn(FocusIsInTheMenus(), focused,
+                                        box => box.IsLoaded && box.XamlRoot == Content?.XamlRoot);
     }
 
     /// <summary>The key an item's own text box answers to, shown beside it as the other items' keys are.</summary>
     private static void ShowTheKey(MenuFlyoutItem item, string key) => item.KeyboardAcceleratorTextOverride = key;
 
-    /// <summary>The text box with the keyboard, if it is one Cut, Copy and Paste can act on.</summary>
-    private Control? TheFocusedClipboardBox()
+    /// <summary>
+    /// The element as a text box the items act on (a TextBox, including the
+    /// one inside an AutoSuggestBox or NumberBox, or a RichEditBox), or null.
+    /// </summary>
+    private static Control? AsTextBox(DependencyObject? element) => element switch
     {
-        if (Content?.XamlRoot is not { } root) return null;
-        return FocusManager.GetFocusedElement(root) switch
-        {
-            TextBox box => box,
-            RichEditBox rich => rich,
-            _ => null,
-        };
-    }
+        TextBox box => box,
+        RichEditBox rich => rich,
+        _ => null,
+    };
 
     /// <summary>What Cut, Copy and Paste need to know about a box; null for none.</summary>
     private static EditClipboardBox? FactsAbout(Control? box)
@@ -177,11 +225,11 @@ public sealed partial class MainWindow
         return null;
     }
 
-    /// <summary>Cut, Copy and Paste greyed or not for the box remembered as the menu opened.</summary>
-    private void ApplyTheClipboardItems()
+    /// <summary>Cut, Copy and Paste greyed or not for the box an item would act on.</summary>
+    private void ApplyTheClipboardItems(Control? box)
     {
         if (IsClosed || _editCutItem is null) return;
-        (bool cut, bool copy, bool paste) = EditClipboardItems.Enabled(FactsAbout(_clipboardBoxAtOpening));
+        (bool cut, bool copy, bool paste) = EditClipboardItems.Enabled(FactsAbout(box));
         _editCutItem.IsEnabled = cut;
         _editCopyItem.IsEnabled = copy;
         _editPasteItem.IsEnabled = paste;
@@ -190,13 +238,13 @@ public sealed partial class MainWindow
     private enum EditClipboardAction { Cut, Copy, Paste }
 
     /// <summary>
-    /// An item chosen: the box remembered as the menu opened does it with its
-    /// own selection, asked again first (the clipboard may have changed), and
-    /// the keyboard goes back to it.
+    /// An item chosen: the box the menus took the keyboard from does it with
+    /// its own selection, asked again first (the clipboard may have changed),
+    /// and the keyboard goes back to it.
     /// </summary>
     private void UseTheClipboard(EditClipboardAction action)
     {
-        Control? box = _clipboardBoxAtOpening;
+        Control? box = TheBoxToActOn();
         (bool cut, bool copy, bool paste) = EditClipboardItems.Enabled(FactsAbout(box));
         bool can = action switch
         {
@@ -236,7 +284,7 @@ public sealed partial class MainWindow
         // typing: its built-in Ctrl+Z and Ctrl+Y come before any accelerator.
         if (DialogGate.IsOpen(Content?.XamlRoot)) return;
         if (_editShown is not { } shown) return;
-        EditUndoTextBox? box = FocusIsInTheMenus() ? _editBoxAtOpening : TheFocusedTextBox();
+        EditUndoTextBox? box = UndoOf(TheBoxToActOn());
         EditMenuItemShown item = backward ? shown.Undo : shown.Redo;
         if (box is not null)
         {
@@ -255,7 +303,7 @@ public sealed partial class MainWindow
         }
         if (IsClosed) return;
         if (choice.MovedTheStep) ShowTheResult(choice);
-        ApplyTheEditMenu(TheFocusedTextBox());
+        ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
         if (choice.Said is { } said)
         {
             await SayWhyNothingMoved(said);
@@ -353,11 +401,10 @@ public sealed partial class MainWindow
         _ => null,
     };
 
-    /// <summary>The focused element's own undo when it is a text box, or null.</summary>
-    private EditUndoTextBox? TheFocusedTextBox()
+    /// <summary>A text box's own undo, or null for none.</summary>
+    private static EditUndoTextBox? UndoOf(Control? textBox)
     {
-        if (Content?.XamlRoot is not { } root) return null;
-        return FocusManager.GetFocusedElement(root) switch
+        return textBox switch
         {
             TextBox box => new EditUndoTextBox(box.CanUndo, box.CanRedo, box.Undo, box.Redo),
             RichEditBox rich => new EditUndoTextBox(rich.TextDocument.CanUndo(), rich.TextDocument.CanRedo(),
@@ -370,6 +417,23 @@ public sealed partial class MainWindow
     private bool FocusIsInTheMenus()
     {
         if (Content?.XamlRoot is not { } root) return false;
-        return FocusManager.GetFocusedElement(root) is MenuFlyoutItemBase or MenuBarItem or MenuFlyoutPresenter or MenuBar;
+        return IsInTheMenus(FocusManager.GetFocusedElement(root) as DependencyObject);
+    }
+
+    /// <summary>
+    /// Whether an element is the menu bar, a title on it, an open menu or one
+    /// of its items, or inside one of them; or the popup an open menu sits in.
+    /// Seen in the VM: the keyboard passes from the title through the menu's
+    /// popup to the menu, so the popup must count or the box is forgotten
+    /// on the way in.
+    /// </summary>
+    private static bool IsInTheMenus(DependencyObject? element)
+    {
+        for (DependencyObject? at = element; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is MenuFlyoutItemBase or MenuBarItem or MenuFlyoutPresenter or MenuBar) return true;
+            if (at is Popup { Child: MenuFlyoutPresenter }) return true;
+        }
+        return false;
     }
 }

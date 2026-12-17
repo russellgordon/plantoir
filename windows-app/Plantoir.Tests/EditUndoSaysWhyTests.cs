@@ -217,6 +217,11 @@ public sealed class EditUndoSaysWhyTests : IDisposable
         UndoMenuItem shown = menu.Shown(new UndoMenuFront(folder.Folder, "OTHER")).Undo;
         Assert.EndsWith(" (TST1O)", shown.Title);
         folder.Make("copyAPage", "TST1O", "Two");
+        // E3c: judged again after the new step, so the item is overtaken
+        // before it is chosen and the line comes from what it was drawn from
+        // (without this the choice reached the move, whose own line names the
+        // course, and the overtaken line was never written).
+        await menu.Refresh();
         var lines = new List<UndoTrailLine>();
 
         await menu.Choose(true, shown, lines.Add);
