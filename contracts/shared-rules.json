@@ -25061,7 +25061,7 @@
       ]
     },
     "briefingInInstructions": {
-      "rule": "The MCP server's initialize.instructions names, for each LIVE course in the folder whose page EXISTS, that it has one and that read_how_i_teach reads it. Nothing is added for a course without one, so a folder with no page and no reference course still sends no instructions at all.",
+      "rule": "The MCP server's initialize.instructions names, for each LIVE course in the folder whose page EXISTS, that it has one and that read_how_i_teach reads it. Nothing is added for a course without one, so a folder with no page and no reference course sends only the back-up sentence: every session's instructions open, once, with AssistWording.backUpBeforeTheFirstChange, naming back_up_course (#899 M9, Round 27 number 5: an outside assistant's changes are not on Edit > Undo).",
       "why": "Covers what the greeting cannot: the greeting names ONE course (outsideAgents.courseIsNamedInTheGreetingOnly), and a teacher who says 'now let's do MPM2D' mid-session is otherwise never told MPM2D has a page. Third channel, not first: whether clients read instructions has never been measured.",
       "appliesOn": [
         "mac"
