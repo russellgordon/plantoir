@@ -24,12 +24,55 @@ public static class OneDriveFile
     public static bool IsOnlineOnly(FileAttributes attributes) =>
         (attributes & (RecallOnDataAccess | RecallOnOpen | FileAttributes.Offline)) != 0;
 
-    /// <summary>True when the file at <paramref name="path"/> is kept online only; false when it cannot be read.</summary>
+    /// <summary>
+    /// The folders OneDrive keeps: the OneDrive, OneDriveConsumer and
+    /// OneDriveCommercial variables OneDrive sets; an unset or empty one names none.
+    /// </summary>
+    public static List<string> Roots(Func<string, string?> environmentVariable)
+    {
+        var roots = new List<string>();
+        foreach (string name in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" })
+        {
+            string? value = environmentVariable(name);
+            if (!string.IsNullOrWhiteSpace(value)) roots.Add(value);
+        }
+        return roots;
+    }
+
+    /// <summary>
+    /// True when the file is kept online only AND sits under one of OneDrive's
+    /// folders. Dropbox, iCloud and Box mark their placeholders the same way, so
+    /// the attributes alone do not make a file OneDrive's (Win-38 review MEDIUM 1).
+    /// Folders are compared as working folders are: whole folders, case ignored.
+    /// </summary>
+    public static bool IsOneDrivesOnlineOnly(string path, FileAttributes attributes, IEnumerable<string> roots)
+    {
+        if (!IsOnlineOnly(attributes)) return false;
+        foreach (string root in roots)
+        {
+            if (IsInside(path, root)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>True when <paramref name="path"/> is <paramref name="folder"/> itself or sits anywhere under it.</summary>
+    private static bool IsInside(string path, string folder)
+    {
+        string? place = path;
+        while (!string.IsNullOrEmpty(place))
+        {
+            if (WorkingFolder.IsTheSame(place, folder)) return true;
+            place = Path.GetDirectoryName(place);
+        }
+        return false;
+    }
+
+    /// <summary>True when the file at <paramref name="path"/> is one OneDrive keeps online only; false when it cannot be read.</summary>
     public static bool IsKeptOnlineOnly(string path)
     {
         try
         {
-            return File.Exists(path) && IsOnlineOnly(File.GetAttributes(path));
+            return File.Exists(path) && IsOneDrivesOnlineOnly(path, File.GetAttributes(path), Roots(Environment.GetEnvironmentVariable));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

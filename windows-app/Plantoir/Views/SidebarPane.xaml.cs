@@ -2090,7 +2090,7 @@ public sealed partial class SidebarPane : UserControl
                 return OneSectionRestoreWording.Busy(section, item.CourseCode);
             return null;
         }
-        // The course as loaded; RefusalAtTheClick asks the askedIn and the saved settings themselves.
+        // The course as loaded; RefusalAtTheClick asks the folder and the saved settings themselves.
         Course? course = Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode);
         // The whole course is zipped first (the archive), so the course is
         // marked from here to the end of the swap exactly as Back Up Now
@@ -2205,7 +2205,7 @@ public sealed partial class SidebarPane : UserControl
             return;
         }
         // What it kept is said once, where it is (873-9a, the mac's restoreBackup 2967 to 2973: the backup alert
-        // titled restoredTitle, one OK). It names a askedIn Plantoir never deletes, so it waits for a dialog still
+        // titled restoredTitle, one OK). It names a folder Plantoir never deletes, so it waits for a dialog still
         // holding the slot (Get Ready's offer) rather than being dropped. A restore that kept nothing says nothing.
         // A restore that could not find some pictures shows ONE dialog instead, its rows the pictures and its
         // kept-files paragraph the same words (#912 night 3w, the mac's #785 pm-3): never a sentence naming one.

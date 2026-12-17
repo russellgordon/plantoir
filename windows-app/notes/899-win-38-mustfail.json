@@ -183,8 +183,8 @@
  {
   "row": 19,
   "file": "windows-app/Plantoir.Core/Models/BackupDeleteWording.cs",
-  "find": "\"This backup is stored in OneDrive. Deleting it moves it to OneDrive's recycle bin, and Undo can't bring it back.\",",
-  "replace": "\"This backup is stored in OneDrive. Deleting it moves it to OneDrive's recycle bin.\",",
+  "find": "\"This backup is stored in OneDrive. Deleting it moves it to OneDrive\u2019s recycle bin, and Undo can\u2019t bring it back.\",",
+  "replace": "\"This backup is stored in OneDrive. Deleting it moves it to OneDrive\u2019s recycle bin.\",",
   "classes": [
    "OneDriveOnlineOnlyBackupTests",
    "UndoDeleteBackupStepTests"

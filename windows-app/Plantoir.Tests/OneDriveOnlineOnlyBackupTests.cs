@@ -143,7 +143,7 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
     [Fact]
     public void TheQuestionSaysTheRuledWords()
     {
-        Assert.Equal("This backup is stored in OneDrive. Deleting it moves it to OneDrive's recycle bin, and Undo can't bring it back.",
+        Assert.Equal("This backup is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring it back.",
             BackupDeleteWording.OneDriveMessage);
         Assert.Equal("Delete", BackupDeleteWording.OneDriveDelete);
         Assert.Equal("Cancel", BackupDeleteWording.OneDriveCancel);

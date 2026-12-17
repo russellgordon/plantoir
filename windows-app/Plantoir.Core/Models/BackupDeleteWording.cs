@@ -29,7 +29,7 @@ public static class BackupDeleteWording
         ["noTrashQuestion.delete"] = "Delete",
         ["noTrashQuestion.cancel"] = "Cancel",
         ["oneDriveOnlineOnlyQuestion.message"] =
-            "This backup is stored in OneDrive. Deleting it moves it to OneDrive's recycle bin, and Undo can't bring it back.",
+            "This backup is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring it back.",
         ["oneDriveOnlineOnlyQuestion.delete"] = "Delete",
         ["oneDriveOnlineOnlyQuestion.cancel"] = "Cancel",
         ["notMoved.couldNotRecord.one"] = ForAMomentOne,
