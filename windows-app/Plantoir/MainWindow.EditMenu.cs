@@ -176,7 +176,7 @@ public sealed partial class MainWindow
         var dialog = new ContentDialog
         {
             Title = title,
-            Content = new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap },
+            Content = FormBuilders.DialogExplanation(question),
             PrimaryButtonText = goAhead,
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
@@ -201,7 +201,7 @@ public sealed partial class MainWindow
         var dialog = new ContentDialog
         {
             Title = title,
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+            Content = FormBuilders.DialogExplanation(text),
             CloseButtonText = "OK",
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = root,

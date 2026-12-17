@@ -221,7 +221,9 @@ public sealed class ObsidianNeverClosedUnaskedTests
         var quits = Count(AppFolder, "QuitObsidianAndWait(");
         // FolderActions: the definition and CloseObsidianAndRegister's quit.
         // ObsidianWorld: QuitAndWaitAsync. SidebarPane: the rename's answer.
-        Assert.Equal(new Dictionary<string, int> { ["FolderActions.cs"] = 2, ["ObsidianWorld.cs"] = 1, ["SidebarPane.xaml.cs"] = 1 }, quits);
+        // MainWindow.EditMenu: Edit > Undo or Redo's answer, called only by
+        // UndoObsidianHold.ClosingObsidianAsync after the yes (#949 E1e).
+        Assert.Equal(new Dictionary<string, int> { ["FolderActions.cs"] = 2, ["MainWindow.EditMenu.cs"] = 1, ["ObsidianWorld.cs"] = 1, ["SidebarPane.xaml.cs"] = 1 }, quits);
         Assert.Equal(new Dictionary<string, int> { ["ObsidianProcesses.cs"] = 1 }, Count(AppFolder, "CloseMainWindow("));
         Assert.Equal(new Dictionary<string, int> { ["FolderActions.cs"] = 1, ["ObsidianWorld.cs"] = 1 }, Count(AppFolder, "CloseObsidianAndRegister("));
 
