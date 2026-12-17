@@ -177,11 +177,11 @@ nonisolated enum StartOfYearWording {
 
     /// Every builder here that names a backup's file names it as
     /// `BackupItem.nameAsShown` gives it (785b-5a-2).
-    static func undoAvailable(backup fileName: String) -> String {
+    /// Under the result (Round 33 number 3, 2026-12-17): Edit > Undo takes
+    /// Get Ready back, then the backup. The sheet has no Undo button.
+    static func takeThisBack(backup fileName: String) -> String {
         let backup: String = BackupItem.nameAsShown(fileName)
-        return "You can undo this from this section's menu until the section is next deployed, until "
-             + "any of its pages is next published or put into draft, or until you quit Plantoir. "
-             + "After that, the backup “\(backup)” is the way back."
+        return "To take this back, choose Edit > Undo. After that, the backup “\(backup)” is the way back."
     }
 
     static let changedSinceShown: String =
@@ -257,8 +257,6 @@ nonisolated enum StartOfYearWording {
              + "The backup “\(backup)” holds them as they were."
     }
 
-    static let undoButtonAfterward: String = "Undo…"
-
     static let undoHasEnded: String =
         "This can no longer be undone here: the section has been deployed, or its pages have "
       + "changed, since."
@@ -272,7 +270,4 @@ nonisolated enum StartOfYearWording {
     /// before the change and none was changed since (#555): nothing to put
     /// back and nothing left alone, so "0 pages" would read as a fault.
     static let undoAllAlreadyBack: String = "Everything is already as it was before this change."
-
-    static let undoEndsWhenYouQuit: String =
-        "This undo is kept only while Plantoir is open. Quitting ends it."
 }

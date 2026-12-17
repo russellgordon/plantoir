@@ -250,7 +250,7 @@ public static class StartOfYearWording
     public const string GoButton = "Put These into Draft";
     public const string NothingToDoTemplate = "There is nothing to do: every one of the {nouns} after “{first}” is already in draft, and so is every page only later {nouns} use.";
     public const string Done = "Put into draft: {pages}. Nothing has changed for students yet — that happens when you deploy.";
-    public const string UndoAvailable = "You can undo this from this section's menu until the section is next deployed, until any of its pages is next published or put into draft, or until you quit Plantoir. After that, the backup “{backup}” is the way back.";
+    public const string TakeThisBack = "To take this back, choose Edit > Undo. After that, the backup “{backup}” is the way back.";
     public const string ChangedSinceShown = "The section changed after this list was made, so nothing was changed. This is the list as it stands now.";
     public const string DeployUnderWay = "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.";
     public const string BackupFailed = "Plantoir could not save a copy of {course} first, so nothing was changed.";
@@ -262,20 +262,16 @@ public static class StartOfYearWording
     public const string UndoButton = "Put Them Back";
     public const string Undone = "Put back as they were: {pages}.";
     public const string UndoLeftSome = "Left as they are, because they changed after the section was got ready: {pages}. The backup “{backup}” holds them as they were.";
-    public const string UndoButtonAfterward = "Undo…";
     public const string UndoHasEnded = "This can no longer be undone here: the section has been deployed, or its pages have changed, since.";
     public const string BackupHoldsIt = "The backup “{backup}” holds the course as it was before.";
-    public const string UndoEndsWhenYouQuit = "This undo is kept only while Plantoir is open. Quitting ends it.";
 
     /// <summary>
     /// After Go, under the message (Round 33 number 3 of 2026-12-12-RULINGS-pm,
-    /// 2026-12-17): Edit ▸ Undo takes it back, then the backup. Replaces
-    /// <see cref="UndoAvailable"/> and <see cref="UndoEndsWhenYouQuit"/> on the
-    /// sheet; both stay for the contract until the mac's half (NamedGapLedger's
-    /// StartOfYearWordingNotSaidHere). Not a contract key yet, so not in ByKey.
+    /// 2026-12-17): Edit ▸ Undo takes it back, then the backup
+    /// (<c>startOfYear.wording.takeThisBack</c>, the mac's half of #899 Mac A).
     /// </summary>
     public static string FinishedText(string message, string backupName) =>
-        message + "\n\n" + "To take this back, choose Edit > Undo. After that, the backup “" + backupName + "” is the way back.";
+        message + "\n\n" + TakeThisBack.Replace("{backup}", backupName, StringComparison.Ordinal);
     /// <summary>The undo sheet and its result when every page is already as it was (#564, mac #555), never "0 pages".</summary>
     public const string UndoAllAlreadyBack = "Everything is already as it was before this change.";
     /// <summary>Go stopped part way (#899 W8c-2a, the mac's restore offer): what the sheet says, then <see cref="RestoreOffer"/>.</summary>
@@ -298,12 +294,12 @@ public static class StartOfYearWording
         ["pageName"] = PageNameTemplate, ["pageNameInFolder"] = PageNameInFolderTemplate, ["draftLine"] = DraftLine,
         ["publishingFromNowOn"] = PublishingFromNowOn, ["alreadyTaught"] = AlreadyTaughtTemplate,
         ["scheduledDeploy"] = ScheduledDeployTemplate, ["firstClassIsHidden"] = FirstClassIsHiddenTemplate,
-        ["goButton"] = GoButton, ["nothingToDo"] = NothingToDoTemplate, ["done"] = Done, ["undoAvailable"] = UndoAvailable,
+        ["goButton"] = GoButton, ["nothingToDo"] = NothingToDoTemplate, ["done"] = Done, ["takeThisBack"] = TakeThisBack,
         ["changedSinceShown"] = ChangedSinceShown, ["deployUnderWay"] = DeployUnderWay, ["backupFailed"] = BackupFailed,
         ["writeFailed"] = WriteFailed, ["noFirstClass"] = NoFirstClass, ["undoTitle"] = UndoTitle, ["undoIntro"] = UndoIntro,
         ["undoSkipped"] = UndoSkipped, ["undoButton"] = UndoButton, ["undone"] = Undone, ["undoLeftSome"] = UndoLeftSome,
-        ["undoButtonAfterward"] = UndoButtonAfterward, ["undoHasEnded"] = UndoHasEnded, ["backupHoldsIt"] = BackupHoldsIt,
-        ["undoEndsWhenYouQuit"] = UndoEndsWhenYouQuit, ["undoAllAlreadyBack"] = UndoAllAlreadyBack,
+        ["undoHasEnded"] = UndoHasEnded, ["backupHoldsIt"] = BackupHoldsIt,
+        ["undoAllAlreadyBack"] = UndoAllAlreadyBack,
         ["stoppedPartWay"] = StoppedPartWay, ["restoreOffer"] = RestoreOffer,
         ["leaveAsItIsButton"] = LeaveAsItIsButton, ["restoreCourseButton"] = RestoreCourseButton,
         ["wheel"] = Wheel,

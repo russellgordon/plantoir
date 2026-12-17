@@ -288,7 +288,7 @@ final class StartOfYearTests: XCTestCase {
             "wheel": StartOfYearWording.wheel,
             "nothingToDo": StartOfYearWording.nothingToDo(first: "{first}", nouns: "{nouns}"),
             "done": StartOfYearWording.done(pages: "{pages}"),
-            "undoAvailable": StartOfYearWording.undoAvailable(backup: "{backup}"),
+            "takeThisBack": StartOfYearWording.takeThisBack(backup: "{backup}"),
             "changedSinceShown": StartOfYearWording.changedSinceShown,
             "deployUnderWay": StartOfYearWording.deployUnderWay(course: "{course}"),
             "backupFailed": StartOfYearWording.backupFailed(course: "{course}"),
@@ -305,10 +305,8 @@ final class StartOfYearTests: XCTestCase {
             "undoButton": StartOfYearWording.undoButton,
             "undone": StartOfYearWording.undone(pages: "{pages}"),
             "undoLeftSome": StartOfYearWording.undoLeftSome(pages: "{pages}", backup: "{backup}"),
-            "undoButtonAfterward": StartOfYearWording.undoButtonAfterward,
             "undoHasEnded": StartOfYearWording.undoHasEnded,
             "backupHoldsIt": StartOfYearWording.backupHoldsIt(backup: "{backup}"),
-            "undoEndsWhenYouQuit": StartOfYearWording.undoEndsWhenYouQuit,
         ]
         XCTAssertEqual(ours.keys.sorted(), wording.keys.sorted(), "The app and the contract name different sentences")
         for (key, sentence) in ours {

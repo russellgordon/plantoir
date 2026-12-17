@@ -64,5 +64,17 @@
   ],
   "mustFail": "testAFullDiskDuringTheStagingWriteIsReportedAsAFullDisk",
   "breaks": "a full disk during the staging write is reported as could not be changed"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/StartOfYear/StartOfYearWording.swift",
+  "find": "        return \"To take this back, choose Edit > Undo. After that, the backup “\\(backup)” is the way back.\"",
+  "replace": "        return \"You can undo this from this section's menu. After that, the backup “\\(backup)” is the way back.\"",
+  "classes": [
+   "TheWordsApprovedOn1217Tests",
+   "StartOfYearTests"
+  ],
+  "mustFail": "testGetReadysFinishedSheetPointsAtEditUndo",
+  "breaks": "Get Ready's finished sheet does not point at Edit > Undo"
  }
 ]

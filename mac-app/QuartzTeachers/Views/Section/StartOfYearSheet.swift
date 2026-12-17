@@ -313,13 +313,6 @@ final class StartOfYearSheetModel {
         )
         stage = .undone(undone, backupFileName: entry.backupFileName)
     }
-
-    /// Straight from the result to the undo sheet, in the same window.
-    func offerUndo() {
-        mode = .undo
-        notice = nil
-        load()
-    }
 }
 
 /// The sheet: what getting a section ready would do, every page with its
@@ -472,8 +465,8 @@ struct StartOfYearSheet: View {
         }
         // `.contain` BEFORE the identifier, or not at all (#366, the rule of
         // #353): SwiftUI applies an identifier on a stack to every element
-        // inside it, and the inner identifiers (startOfYearGo, startOfYearUndo,
-        // startOfYearOfferUndo) never reach the tree — Cancel and Go both read
+        // inside it, and the inner identifiers (startOfYearGo, startOfYearUndo)
+        // never reach the tree — Cancel and Go both read
         // back as "startOfYearSheet". After the identifier it does nothing;
         // `ContainerIdentifierTripwireTests` checks the order.
         .accessibilityElement(children: .contain)
@@ -518,9 +511,7 @@ struct StartOfYearSheet: View {
                 Text(note)
                     .foregroundStyle(.secondary)
             }
-            Text(StartOfYearWording.undoAvailable(backup: done.backupFileName))
-                .foregroundStyle(.secondary)
-            Text(StartOfYearWording.undoEndsWhenYouQuit)
+            Text(StartOfYearWording.takeThisBack(backup: done.backupFileName))
                 .foregroundStyle(.secondary)
         case .undoReady(_, let putBack, let skipped):
             if putBack.isEmpty && skipped.isEmpty {
@@ -534,8 +525,6 @@ struct StartOfYearSheet: View {
                 StatusColour.warning.sentence(StartOfYearWording.undoSkipped(pages: StartOfYearWording.pages(skipped.count)))
                 fileList(skipped)
             }
-            Text(StartOfYearWording.undoEndsWhenYouQuit)
-                .foregroundStyle(.secondary)
         case .stoppedPartWay(let stopped):
             ForEach(StartOfYearSheetModel.stoppedPartWaySentences(stopped), id: \.self) { (sentence: String) in
                 Text(sentence)
@@ -662,8 +651,7 @@ struct StartOfYearSheet: View {
     /// the order a teacher must read it before Go (#589's fixes reviews, F1
     /// and R1): publishing from now on; the links left pointing at hidden
     /// pages (said only here, never after Go); the pages with no room for a
-    /// key; already in draft; what stays; and last the undo's limit, which
-    /// the result and the undo sheet both say again. `reportBottom` hears
+    /// key; already in draft; and what stays. `reportBottom` hears
     /// where the first three end, in the notes' own space, so a test can
     /// check they are inside the cap.
     @ViewBuilder
@@ -733,14 +721,6 @@ struct StartOfYearSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Text(StartOfYearWording.undoEndsWhenYouQuit)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { (proxy: GeometryProxy) in
-                    return proxy.frame(in: .named("startOfYearPlanNotes")).maxY
-                } action: { (bottom: CGFloat) in
-                    reportBottom?("undoEndsWhenYouQuit", bottom)
-                }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .coordinateSpace(.named("startOfYearPlanNotes"))
@@ -805,10 +785,6 @@ struct StartOfYearSheet: View {
                 .keyboardShortcut(.cancelAction)
                 .disabled(true)
             case .done:
-                Button(StartOfYearWording.undoButtonAfterward) {
-                    model.offerUndo()
-                }
-                .accessibilityIdentifier("startOfYearOfferUndo")
                 Button("Done") {
                     dismiss()
                 }

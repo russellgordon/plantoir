@@ -4,8 +4,9 @@ import Observation
 /// The undo the app holds for "Get Ready for the Start of the Year" (#96),
 /// one per section, shared by every window on the working folder.
 ///
-/// **Process-wide and in memory, so quitting ends it** — said in the sheet
-/// (`StartOfYearWording.undoEndsWhenYouQuit`) and in doc 10. The backup made
+/// **Process-wide and in memory, so quitting ends it** (doc 10). Since
+/// Round 33 number 3 the finished sheet has no Undo button: Edit > Undo
+/// takes Get Ready back. The backup made
 /// before the change is the durable way back; this is the quick one.
 ///
 /// **It ends early, on purpose** (the plan review's M1). A Mac app stays open

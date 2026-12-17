@@ -138,6 +138,17 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         XCTAssertNil(said(.fileIsInUse(path: "courses/ICS3U/Lesson 3.md"), .backward, title: "Undo"))
     }
 
+    /// Get Ready's finished sheet points at Edit > Undo, then the backup
+    /// (Round 33 number 3). MUST FAIL with the old sentence, which named
+    /// the section's menu and quitting.
+    func testGetReadysFinishedSheetPointsAtEditUndo() {
+        XCTAssertEqual(
+            StartOfYearWording.takeThisBack(backup: "TST1O 2026-12-17 09.00.zip"),
+            "To take this back, choose Edit > Undo. After that, the backup “\(BackupItem.nameAsShown("TST1O 2026-12-17 09.00.zip"))” is the way back."
+        )
+        XCTAssertTrue(StartOfYearWording.takeThisBack(backup: "x.zip").hasPrefix("To take this back, choose Edit > Undo. After that, the backup “"))
+    }
+
     /// The four steps that wait for Obsidian say their own names (Round 33
     /// number 2).
     func testTheFourStepsThatWaitForObsidianSayTheirOwnNames() {

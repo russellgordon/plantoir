@@ -1,4 +1,4 @@
-# #899 Mac A: the words approved on 2026-12-17 (part 1 of 4 done)
+# #899 Mac A: the words approved on 2026-12-17 (parts 1 and 2 of 4 done)
 
 Started 17:31; hard stop 19:11. Base `origin/dev` a501f60e3. Branch `issue/899-mac-a-approved-words`.
 
@@ -12,19 +12,31 @@ Started 17:31; hard stop 19:11. Base `origin/dev` a501f60e3. Branch `issue/899-m
 
 ## Windows side (director runs in a VM)
 
+Classes now: `TheWordsDroppedOn1217Tests`, `EditUndoTheWordsOfRound33Tests`, `EditUndoSaysWhyTests`, `ContractTests`, `StartOfYearTests`, `SmallBackupSentenceTests`.
+
+Part 1's note:
+
 `NamedGapLedger.cs` (the `UndoWordingAheadOfTheContract` row goes), `TheWordsDroppedOn1217Tests` (contract comparisons in its place), a comment in `EditUndoWording.cs`. Windows says nothing for `course_config.json`; the two settings keys are the Mac's until S-line names the program (Round 37 number 7). Classes: `TheWordsDroppedOn1217Tests`, `EditUndoTheWordsOfRound33Tests`, `EditUndoSaysWhyTests`, `ContractTests`.
 
-## Question for Russell
+## Correction (second writer, started 18:00, hard stop 19:40)
 
-Round 33 approved "because this Mac's disk is full"; the contract's sentences, and Windows, say "your {computer}" ("your PC's disk"). One shared sentence: the Mac now says "your Mac's disk is full". Recommended: keep "your" on both.
+Round 33 number 1 approved "this Mac's disk" for the Mac and "your PC's disk" for Windows. `editUndoDiskFull` and `editRedoDiskFull` now carry `{disk}`, and `undo.wording.diskFullDisk` holds both (`mac`, `windows`). Mac: `EditUndoWording.diskFullDisk`; Windows: `EditUndoWording.DiskFullDisk`, filled in `Fill`. New tests: `testTheContractCarriesBothDisksWords`, `testAFullDiskDuringTheStagingWriteIsReportedAsAFullDisk` (through `UndoJournal.undoNewest` and `UndoCheck`'s staging write, ENOSPC kill point), Windows `TheDiskIsWindowsOwnWordsInTheContract`.
+
+## Done: Round 33 number 3 (Get Ready)
+
+- `startOfYear.wording`: `takeThisBack` ("To take this back, choose Edit > Undo. After that, the backup “{backup}” is the way back.") replaces `undoAvailable`; `undoButtonAfterward` and `undoEndsWhenYouQuit` dropped (the rule's `undo.app` prose follows).
+- Mac: the finished sheet's "Undo…" button and `offerUndo` go; the sheet says `takeThisBack`; "This undo is kept only while Plantoir is open" is no longer said on the plan, the result or the undo sheet.
+- Windows: `StartOfYearWording.TakeThisBack` in `ByKey` (FinishedText uses it), the two constants and `UndoButtonAfterward` go, ledger row `StartOfYearWordingNotSaidHere` goes (`TheWordsDroppedOn1217Tests` now counts 4 rows), `SmallBackupSentenceTests` names `TakeThisBack`.
+- Mac classes run: `TheWordsApprovedOn1217Tests`, `UndoSweepFindingsTests`, `StartOfYearTests`, `SharedMediaContractTests`, `StartOfYearPlanTableTests`: all pass (111 tests across the two runs). `scripts/test_contracts.py` OK.
+- Left in the Mac: the sheet's undo mode (`StartOfYearSheetMode.undo`, `undoReady`, `StartOfYearUndoRegistry`) is now reached by no control in the app (the section menu's item went in u7-21); only tests open it. Not removed here.
 
 ## Not done
 
-Brief items 2 (Get Ready's Undo button and sentence), 3 (the assistant's replies, Make Room's and the later classes notes, Undo Deploy's two) and 4 (Round 37 numbers 2, 3, 5, 6). A test through `UndoCheck` that a full-disk staging write gives `diskIsFull` (the kill point gives ENOSPC) is not written.
+Brief items 3 (the assistant's replies, Make Room's and the later classes notes, Undo Deploy's two) and 4 (Round 37 numbers 2, 3, 5, 6).
 
 ## Help pages
 
-None changed by part 1 (Help does not quote the refusal sentences).
+None changed by part 1 (Help does not quote the refusal sentences). Part 2: the website's day-to-day.html, Start of the Year, mirrors the old `undoAvailable` (`website/build.py` PUBLISH_MEANS_MARKING_A_PAGE names its phrase); its new words: "To take this back, choose Edit > Undo. After that, the backup “…” is the way back." Help's Get Ready page, if it names the sheet's Undo button, says the same.
 
 ## Set aside
 

@@ -25,7 +25,7 @@ public sealed class TheWordsDroppedOn1217Tests
         string said = StartOfYearWording.FinishedText("Put into draft: “Unit 1, Day 2”.", "TST1O 2026-12-17 09.00.zip");
 
         Assert.Equal("Put into draft: “Unit 1, Day 2”.\n\nTo take this back, choose Edit > Undo. After that, the backup “TST1O 2026-12-17 09.00.zip” is the way back.", said);
-        Assert.DoesNotContain(StartOfYearWording.UndoEndsWhenYouQuit, said);
+        Assert.DoesNotContain("Quitting ends it.", said);
     }
 
     [Fact]
@@ -98,6 +98,6 @@ public sealed class TheWordsDroppedOn1217Tests
             else continue;
             rows++;
         }
-        Assert.Equal(6, rows);
+        Assert.Equal(4, rows);
     }
 }

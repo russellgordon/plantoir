@@ -705,8 +705,8 @@ final class SharedMediaContractTests: XCTestCase {
     @MainActor
     static func everySentenceNaming(_ fileName: String) -> [(builder: String, sentence: String)] {
         var sentences: [(builder: String, sentence: String)] = []
-        sentences.append((builder: "StartOfYearWording.undoAvailable",
-                          sentence: StartOfYearWording.undoAvailable(backup: fileName)))
+        sentences.append((builder: "StartOfYearWording.takeThisBack",
+                          sentence: StartOfYearWording.takeThisBack(backup: fileName)))
         sentences.append((builder: "StartOfYearWording.writeFailed",
                           sentence: StartOfYearWording.writeFailed(backup: fileName)))
         sentences.append((builder: "StartOfYearWording.restoreOffer",

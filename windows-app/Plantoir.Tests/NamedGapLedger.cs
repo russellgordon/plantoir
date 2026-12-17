@@ -740,7 +740,6 @@ internal static class NamedGapLedger
         Owed(AssistWordingNotSaidHere, 949, V200, Reason949E3d,
              "makingRoomCannotBeUndone", "makingRoomCannotBeUndoneForAMeeting",
              "makingRoomCannotBeUndoneFromTheMenu", "makingRoomCannotBeUndoneFromTheMenuForAMeeting"),
-        Owed(StartOfYearWordingNotSaidHere, 949, V200, Reason949E3d, "undoAvailable", "undoEndsWhenYouQuit"),
         Owed(AssistScenarios, 949, V200, Reason949E3d,
              "the make-room card says Undo will not take it back when other classes move (proposed from Windows, #530)"),
 
