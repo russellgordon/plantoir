@@ -382,24 +382,8 @@ public sealed class ObsidianOpenRoute
         switch (answered)
         {
             case ObsidianFigureAddOnsTrail.Answered.AddThem:
-                await _world.StoreAnswerAsync(ObsidianFigureAddOnsAnswer.Yes);
-                // The offer was shown with "Close Obsidian and Add Them": that answer closes Obsidian.
-                if (request.CourseIsOpen)
-                {
-                    await ReopenWithAddOnsAsync(press, request);
-                    return;
-                }
-                // Asked again NOW: the course may have been opened in Obsidian
-                // while the question was up. The button pressed said "Add Them",
-                // not that Obsidian would close, so the reopen question asks
-                // first (#1003, the mac's #995; sequence step 6).
-                if (CourseIsOpenInObsidian(request.Course.DirectoryPath))
-                {
-                    await AskReopenAsync(press, request);
-                    return;
-                }
-                await AddAsync(request.Course, request.Needed, ObsidianFigureAddOnsTrail.Trigger.OpenInObsidian);
-                break;
+                await AddThemAsync(press, request);
+                return;
             case ObsidianFigureAddOnsTrail.Answered.NotNow:
                 ObsidianFigureAddOnsThisRun.Suppressed = true;
                 break;
@@ -410,7 +394,42 @@ public sealed class ObsidianOpenRoute
         await OpenThenReportAsync(press, request.Course, request.Folder, request.Page);
     }
 
-    private async Task AskReopenAsync(Pressing press, ObsidianAddOnsRequest request)
+    /// <summary>
+    /// The press of Add Them (or Close Obsidian and Add Them): ONE Undo step
+    /// (#949 E9). The answer is held from the press, shown at once, carried
+    /// in the add-ons pass's own step; with no pass step, the end of the press
+    /// makes it a step of its own. The hold is let go on every end.
+    /// </summary>
+    private async Task AddThemAsync(Pressing press, ObsidianAddOnsRequest request)
+    {
+        AppSettings.FigureAddOnsHold hold = _world.HoldAnswer(ObsidianFigureAddOnsAnswer.Yes);
+        try
+        {
+            // The offer was shown with "Close Obsidian and Add Them": that answer closes Obsidian.
+            if (request.CourseIsOpen)
+            {
+                await ReopenWithAddOnsAsync(press, request, hold);
+                return;
+            }
+            // Asked again NOW: the course may have been opened in Obsidian
+            // while the question was up. The button pressed said "Add Them",
+            // not that Obsidian would close, so the reopen question asks
+            // first (#1003, the mac's #995; sequence step 6).
+            if (CourseIsOpenInObsidian(request.Course.DirectoryPath))
+            {
+                await AskReopenAsync(press, request, hold);
+                return;
+            }
+            await AddAsync(request.Course, request.Needed, ObsidianFigureAddOnsTrail.Trigger.OpenInObsidian, hold);
+        }
+        finally
+        {
+            await hold.ReleaseAsync();
+        }
+        await OpenThenReportAsync(press, request.Course, request.Folder, request.Page);
+    }
+
+    private async Task AskReopenAsync(Pressing press, ObsidianAddOnsRequest request, AppSettings.FigureAddOnsHold? hold = null)
     {
         Asking(press, request.Course.DirectoryPath);
         bool reopen;
@@ -418,7 +437,7 @@ public sealed class ObsidianOpenRoute
         finally { ObsidianFigureAddOnsThisRun.Asking.Remove(request.Course.DirectoryPath); }
         if (reopen)
         {
-            await ReopenWithAddOnsAsync(press, request);
+            await ReopenWithAddOnsAsync(press, request, hold);
             return;
         }
         ObsidianFigureAddOnsThisRun.ReopenDeclined.Add(request.Course.DirectoryPath);
@@ -431,7 +450,7 @@ public sealed class ObsidianOpenRoute
     /// Obsidian is no longer RUNNING, and opens every vault that was open
     /// again, this course last. If Obsidian does not close, nothing is written.
     /// </summary>
-    private async Task ReopenWithAddOnsAsync(Pressing press, ObsidianAddOnsRequest request)
+    private async Task ReopenWithAddOnsAsync(Pressing press, ObsidianAddOnsRequest request, AppSettings.FigureAddOnsHold? hold = null)
     {
         var wereOpen = ObsidianFigureAddOnsOffer.VaultsOpen(_world.IsRunning(), _world.RegistryText());
         await _world.QuitAndWaitAsync();
@@ -441,7 +460,7 @@ public sealed class ObsidianOpenRoute
             await OpenThenReportAsync(press, request.Course, request.Folder, request.Page);
             return;
         }
-        await AddAsync(request.Course, request.Needed, ObsidianFigureAddOnsTrail.Trigger.AfterReopening);
+        await AddAsync(request.Course, request.Needed, ObsidianFigureAddOnsTrail.Trigger.AfterReopening, hold);
         ActivityTrail.Note(ActivityTrail.Event.ObsidianReopenedForAddOns, ObsidianFigureAddOnsTrail.Reopened(request.Course.Code));
         var others = wereOpen.Where(path => !ObsidianFigureAddOnsOffer.SamePath(path, request.Course.DirectoryPath)).ToList();
         await _world.ReopenAsync(others);
@@ -455,10 +474,10 @@ public sealed class ObsidianOpenRoute
         ObsidianFigureAddOnsOffer.OpenState(coursePath, _world.IsRunning(), _world.RegistryText());
 
     /// <summary>One pass, through the queue, and its trail line.</summary>
-    private async Task AddAsync(Course course, IReadOnlyList<ObsidianFigureAddOn> needed, ObsidianFigureAddOnsTrail.Trigger trigger)
+    private async Task AddAsync(Course course, IReadOnlyList<ObsidianFigureAddOn> needed, ObsidianFigureAddOnsTrail.Trigger trigger, AppSettings.FigureAddOnsHold? hold = null)
     {
         if (ReferenceCourse.IsKeptForReference(course) || needed.Count == 0) return;
-        var results = await ObsidianFigureAddOnsQueue.InstallAsync(needed, course.DirectoryPath, _world.CarriedFolder, _world.DefaultsFolder);
+        var results = await ObsidianFigureAddOnsQueue.InstallAsync(needed, course.DirectoryPath, _world.CarriedFolder, _world.DefaultsFolder, hold);
         ObsidianFigureAddOnsThisRun.NotePass(course.Code, trigger, results);
     }
 }
