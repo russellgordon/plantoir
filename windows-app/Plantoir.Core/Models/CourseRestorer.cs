@@ -96,22 +96,60 @@ public static class CourseRestorer
                     $"{item.CourseCode} is already in Courses & Clubs. Remove it first if you want the archived copy back.");
             // The same lease and refusals as a restore from Backups (873-6a), asked
             // before the unpack and again just before the step.
-            using var lease = Assist.WorkLease.Take(workingFolder, item.CourseCode, Assist.WorkLease.Building);
-            RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim);
-            RestoreSwap.CourseHold? hold = RestoreSwap.HoldTheCourse(item.CourseCode, Path.GetFullPath(coursesDirectory));
-            if (hold is null)
-                throw RestoreWholeCourseWording.Problem(new RestoreSwap.Failure.AnotherRestoreUnderWay(), item.CourseCode, settingsAreBack: false, archived: false);
+            // #949 S3 review M1 (the mac's noteArchivedCourseLeftAsItWas, u7-4 fix 2): a whole-course
+            // restore that does not go ahead leaves its "left as it was" line, as the old route did.
+            string archiveName = Path.GetFileName(item.FilePath);
             try
             {
-                RestoreAsOneStep(item, coursesDirectory, workingFolder, item.CourseCode, courseDir, course: null, undo, door,
-                    beforeTheStep: staging => RefuseIfAnyApplies(workingFolder, item.CourseCode, staging, lease.Claim));
+                using var lease = Assist.WorkLease.Take(workingFolder, item.CourseCode, Assist.WorkLease.Building);
+                RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim,
+                    WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive, archiveName);
+                RestoreSwap.CourseHold? hold = RestoreSwap.HoldTheCourse(item.CourseCode, Path.GetFullPath(coursesDirectory));
+                if (hold is null)
+                {
+                    WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.AnotherRestore, item.CourseCode, archiveName);
+                    RestoreException another = RestoreWholeCourseWording.Problem(new RestoreSwap.Failure.AnotherRestoreUnderWay(), item.CourseCode, settingsAreBack: false, archived: false);
+                    another.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Refusal;
+                    throw another;
+                }
+                try
+                {
+                    RestoreAsOneStep(item, coursesDirectory, workingFolder, item.CourseCode, courseDir, course: null, undo, door,
+                        beforeTheStep: staging => RefuseIfAnyApplies(workingFolder, item.CourseCode, staging, lease.Claim,
+                            WholeCourseRestoreTrail.AskedWhen.BeforeTheSwap, archiveName));
+                }
+                finally
+                {
+                    RestoreSwap.LetGo(hold);
+                }
             }
-            finally
+            catch (Exception error)
             {
-                RestoreSwap.LetGo(hold);
+                NoteArchivedCourseLeftAsItWas(error, item.CourseCode, archiveName);
+                throw;
             }
             LockAgainIfKeptForReference(courseDir);
+            // #949 S3 review L1: the unit-word rename record outlives a removal; a restore clears it, as the old route's FinishAfterTheCommit did.
+            UnitWordRenamer.ClearRenameRecord(courseDir);
         }
+    }
+
+    /// <summary>
+    /// The line for a whole-course Restore from Archive that did not go ahead
+    /// (the mac's <c>noteArchivedCourseLeftAsItWas</c>): a refusal was noted
+    /// where it was asked; an archive or its settings that could not be read is
+    /// the backup that could not be read, with the unpacker's own words; any
+    /// other problem "it could not finish".
+    /// </summary>
+    private static void NoteArchivedCourseLeftAsItWas(Exception error, string courseCode, string archiveName)
+    {
+        object? kind = error.Data[WholeCourseRestoreTrail.Kind];
+        if (kind is WholeCourseRestoreTrail.Refusal) return;
+        WholeCourseRestoreTrail.DidNotGoAhead why = kind is WholeCourseRestoreTrail.Unreadable || error is BackupSettingsUnreadable
+            ? WholeCourseRestoreTrail.DidNotGoAhead.Unreadable
+            : WholeCourseRestoreTrail.DidNotGoAhead.OtherProblem;
+        string? unpackerSaid = error.Data[RestoreSwap.UnpackerSaid] as string;
+        WholeCourseRestoreTrail.NoteDidNotGoAhead(why, courseCode, archiveName, detail: unpackerSaid);
     }
 
     /// <summary>The unpack into staging, its checks, and the one step (#949 S3).</summary>
@@ -156,9 +194,12 @@ public static class CourseRestorer
                     ? RefusedForAnotherChange.RestoreSectionTrailLine(section, item.CourseCode, another.ListIsBusy)
                     : RefusedForAnotherChange.RestoreCourseTrailLine(item.CourseCode, another.ListIsBusy);
                 ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas, trail, item.CourseCode, sectionNumber);
-                throw new RestoreException(RefusedForAnotherChange.Said(item.SectionNumber is int number
+                var refused = new RestoreException(RefusedForAnotherChange.Said(item.SectionNumber is int number
                     ? RefusedForAnotherChange.RestoreSection(number, item.CourseCode, another.ListIsBusy)
                     : RefusedForAnotherChange.RestoreCourse(item.CourseCode, another.ListIsBusy)));
+                // Its line is written above: the course route's catch never notes it again.
+                refused.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Refusal;
+                throw refused;
             }
         }
         finally

@@ -61,5 +61,26 @@
   "old": "            catch (UndoStepAnotherChangeException another)\n            {\n                // Nothing moved: said as another change still being made",
   "new": "            catch (UndoStepAnotherChangeException another) when (another is null)\n            {\n                // Nothing moved: said as another change still being made",
   "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.ARestoreRefusedForAnotherChangeSaysItsSentence"
+ },
+ {
+  "name": "10 a whole-course restore from Archived that does not go ahead leaves no line (S3 review M1)",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                NoteArchivedCourseLeftAsItWas(error, item.CourseCode, archiveName);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.UnreadableSettingsLeaveTheLineAndEverythingAsItWas"
+ },
+ {
+  "name": "11 another restore holding the course leaves no line (S3 review M1)",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                    WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.AnotherRestore, item.CourseCode, archiveName);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.AnotherRestoreOfTheCourseRefusesThisOne"
+ },
+ {
+  "name": "12 the unit-word rename record not cleared (S3 review L1)",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "            UnitWordRenamer.ClearRenameRecord(courseDir);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.TheRenameRecordIsCleared"
  }
 ]

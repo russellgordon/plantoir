@@ -360,4 +360,82 @@ public sealed class UndoRestoreFromArchivedStepTests : IDisposable
         Assert.Empty(HeldZips());
         Assert.True(StagingIsGone());
     }
+
+    // ---- #949 S3 review (M1, L1): the line a restore that does not go ahead leaves, and the rename record ----
+
+    private string TrailText() => File.Exists(Path.Combine(_root, "activity.txt")) ? File.ReadAllText(Path.Combine(_root, "activity.txt")) : "";
+
+    /// <summary>The archive's course settings replaced by text that is not JSON.</summary>
+    private static void SpoilTheSettingsIn(string archive)
+    {
+        using var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Update);
+        System.IO.Compression.ZipArchiveEntry? settings = null;
+        foreach (System.IO.Compression.ZipArchiveEntry entry in zip.Entries)
+        {
+            if (entry.FullName.Replace('\\', '/').EndsWith("/course_config.json", StringComparison.Ordinal)
+                && entry.FullName.Replace('\\', '/').Split('/').Length == 2) settings = entry;
+        }
+        Assert.NotNull(settings);
+        string name = settings!.FullName;
+        settings.Delete();
+        using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+        writer.Write("{ not settings");
+    }
+
+    /// <summary>12. Settings that cannot be read: the archive's sentence, its "left as it was" line, nothing moved. RED before: no line.</summary>
+    [Fact]
+    public void UnreadableSettingsLeaveTheLineAndEverythingAsItWas()
+    {
+        ArchivedItem item = ArchiveTheCourse();
+        SpoilTheSettingsIn(item.FilePath);
+
+        Assert.Throws<CourseRestorer.BackupSettingsUnreadable>(() => Restore(item, List()));
+
+        string trail = TrailText();
+        Assert.Contains(Path.GetFileName(item.FilePath), trail);
+        Assert.Contains(WholeCourseRestoreTrail.Phrase(WholeCourseRestoreTrail.DidNotGoAhead.Unreadable), trail);
+        Assert.False(Directory.Exists(Place));
+        Assert.True(ListedInArchived(item.FilePath));
+        Assert.Empty(HeldZips());
+        Assert.True(StagingIsGone());
+    }
+
+    /// <summary>13. Another restore of the course holding it: refused, its line written once, nothing moved. RED before: no line.</summary>
+    [Fact]
+    public void AnotherRestoreOfTheCourseRefusesThisOne()
+    {
+        ArchivedItem item = ArchiveTheCourse();
+        RestoreSwap.CourseHold? other = RestoreSwap.HoldTheCourse("ICS3U", Path.GetFullPath(Courses));
+        Assert.NotNull(other);
+        try
+        {
+            Assert.Throws<CourseRestorer.RestoreException>(() => Restore(item, List()));
+        }
+        finally
+        {
+            RestoreSwap.LetGo(other!);
+        }
+
+        string trail = TrailText();
+        string phrase = WholeCourseRestoreTrail.Phrase(WholeCourseRestoreTrail.DidNotGoAhead.AnotherRestore);
+        Assert.Contains(phrase, trail);
+        Assert.Equal(trail.IndexOf(phrase, StringComparison.Ordinal), trail.LastIndexOf(phrase, StringComparison.Ordinal));
+        Assert.False(Directory.Exists(Place));
+        Assert.True(ListedInArchived(item.FilePath));
+    }
+
+    /// <summary>14. A unit-word rename record left from before the removal is cleared by the restore (the mac's test 11). RED before: it stayed.</summary>
+    [Fact]
+    public void TheRenameRecordIsCleared()
+    {
+        ArchivedItem item = ArchiveTheCourse();
+        string record = Path.Combine(Courses, ".internal", "renames", "ICS3U.unit-word.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(record)!);
+        File.WriteAllText(record, "{\"from\":\"Unit\",\"to\":\"Module\"}");
+
+        Restore(item, List());
+
+        Assert.True(Directory.Exists(Place));
+        Assert.False(File.Exists(record));
+    }
 }
