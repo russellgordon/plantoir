@@ -94,6 +94,8 @@ public static class BackupDeleter
                                    Func<string, bool>? keptOnlineOnlyElsewhere = null, bool onlineOnlyAnswered = false, Action<BackupItem>? deleteOne = null)
     {
         keptOnlineOnly ??= OneDriveFile.IsKeptOnlineOnly;
+        keptOnlineOnlyElsewhere ??= OneDriveFile.IsKeptOnlineOnlyByAnotherService;
+        deleteOne ??= CourseRestorer.DeleteBackup;
         var askedList = asked.ToList();
         var kept = new List<BackupItem>();
         var going = new List<BackupItem>();
@@ -121,16 +123,25 @@ public static class BackupDeleter
                     failed.Add(new Failure(item, NoSuchFileSentence));
                     continue;
                 }
-                // Kept online only by OneDrive (Round 22 number 4): one asked
-                // for is asked about in OneDrive's words; among several it is
-                // named and left, as one on a drive with no Recycle Bin is.
+                // Kept online only by OneDrive (Round 22 number 4, Round 28
+                // numbers 2 and 2b): one asked for is asked about in OneDrive's
+                // words; several are asked about once, before anything goes,
+                // and after Delete these go for good while the rest are a step.
                 if (keptOnlineOnly(item.FilePath))
                 {
                     if (askedList.Count == 1)
-                        return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = item, AsksAboutOneDrive = true };
+                        return new Outcome(deleted, kept, failed)
+                        {
+                            AskAboutDeletingForGood = item, AsksAboutOneDrive = true, OnlineOnlyMessage = BackupDeleteWording.OneDriveMessage,
+                        };
                     oneDriveKeeps.Add(item);
                     continue;
                 }
+                // Kept online only by another service (Round 28 number 3): one
+                // asked for is asked about in its words. Several have no ruled
+                // words yet and go through the door as before.
+                if (askedList.Count == 1 && keptOnlineOnlyElsewhere(item.FilePath))
+                    return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = item, OnlineOnlyMessage = BackupDeleteWording.AnotherServiceMessage };
                 relative = relative.Replace(Path.DirectorySeparatorChar, '/');
                 paths.Add(relative);
                 itemOfPath[relative] = item;
@@ -147,6 +158,13 @@ public static class BackupDeleter
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException or SharedMediaProblem) { }
                 }
             }
+            // Asked once before anything is deleted; Cancel leaves every one.
+            if (oneDriveKeeps.Count > 0 && !onlineOnlyAnswered)
+                return new Outcome(Array.Empty<BackupItem>(), Array.Empty<BackupItem>(), Array.Empty<Failure>())
+                {
+                    AsksBeforeDeletingSeveral = true,
+                    OnlineOnlyMessage = BackupDeleteWording.OneDriveSeveralMessage(oneDriveKeeps.Count, askedList.Count),
+                };
             if (paths.Count > 0)
             {
                 var courses = going.Select(b => b.CourseCode).Distinct(StringComparer.Ordinal).ToList();
@@ -206,8 +224,22 @@ public static class BackupDeleter
                 }
             }
         }
+        // The teacher chose Delete in the question: these go to OneDrive's
+        // recycle bin, with no Undo step.
+        var deletedOnlineOnly = new List<BackupItem>();
         foreach (BackupItem item in oneDriveKeeps)
-            failed.Add(new Failure(item, BackupDeleteWording.NotMovedRecycleBinCannotTakeIt("backup", oneDriveKeeps.Count)));
+        {
+            try
+            {
+                deleteOne(item);
+                deleted.Add(item);
+                deletedOnlineOnly.Add(item);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                failed.Add(new Failure(item, error.Message));
+            }
+        }
         // ONE sweep for the whole delete, after every zip is gone (#912 W14):
         // the only way a picture a deleted small backup listed leaves the disk.
         // A picture the step holds is kept by its hold.
@@ -215,7 +247,7 @@ public static class BackupDeleter
         {
             SharedMediaSweeping.Start(coursesDirectory);
         }
-        return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = askAbout, AlreadyGone = alreadyGone };
+        return new Outcome(deleted, kept, failed) { AskAboutDeletingForGood = askAbout, AlreadyGone = alreadyGone, DeletedOnlineOnly = deletedOnlineOnly };
     }
 
     /// <summary>
@@ -301,6 +333,8 @@ public static class BackupDeleter
             : "moved " + what + " " + BackupDeleteWording.ForWindows("to the Trash");
         if (outcome.Deleted.Count > 0)
             line += ": " + string.Join(", ", outcome.Deleted.Select(b => Path.GetFileName(b.FilePath)));
+        if (outcome.DeletedOnlineOnly.Count > 0)
+            line += "; deleted for good, stored online only: " + string.Join(", ", outcome.DeletedOnlineOnly.Select(b => Path.GetFileName(b.FilePath)));
         var bySession = outcome.Kept.Where(b => madeByOtherSessions?.Contains(Path.GetFullPath(b.FilePath)) == true).ToList();
         var byWindow = outcome.Kept.Except(bySession).ToList();
         if (byWindow.Count > 0)

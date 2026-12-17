@@ -32,6 +32,16 @@ public static class BackupDeleteWording
             "This backup is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring it back.",
         ["oneDriveOnlineOnlyQuestion.delete"] = "Delete",
         ["oneDriveOnlineOnlyQuestion.cancel"] = "Cancel",
+        ["oneDriveOnlineOnlySeveralQuestion.some"] =
+            "{count} of these {total} backups are stored in OneDrive. Deleting them moves them to OneDrive’s recycle bin, and Undo can’t bring those {count} back.",
+        ["oneDriveOnlineOnlySeveralQuestion.one"] =
+            "1 of these {total} backups is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring that one back.",
+        ["oneDriveOnlineOnlySeveralQuestion.all"] =
+            "These {total} backups are stored in OneDrive. Deleting them moves them to OneDrive’s recycle bin, and Undo can’t bring them back.",
+        ["anotherServiceOnlineOnlyQuestion.message"] =
+            "This backup is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring it back.",
+        ["anotherServiceOnlineOnlyQuestion.delete"] = "Delete",
+        ["anotherServiceOnlineOnlyQuestion.cancel"] = "Cancel",
         ["notMoved.couldNotRecord.one"] = ForAMomentOne,
         ["notMoved.couldNotRecord.several"] = ForAMomentSeveral,
         ["notMoved.anotherChangeIsUnderWay.one"] = ForAMomentOne,
@@ -48,6 +58,10 @@ public static class BackupDeleteWording
     private static readonly Dictionary<string, string> s_contractArchiveWords = new(StringComparer.Ordinal)
     {
         ["title"] = "Delete Archive",
+        ["oneDriveOnlineOnlyQuestion"] =
+            "This archive is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring it back.",
+        ["anotherServiceOnlineOnlyQuestion"] =
+            "This archive is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring it back.",
     };
 
     private const string ForAMomentOne =
@@ -108,17 +122,28 @@ public static class BackupDeleteWording
     /// <summary>Its Cancel button.</summary>
     public static string OneDriveCancel => Word("oneDriveOnlineOnlyQuestion.cancel");
 
-    /// <summary>Stub.</summary>
-    public static string OneDriveSeveralMessage(int onlineOnly, int chosen) => "";
+    /// <summary>
+    /// The one question asked before several backups go when OneDrive keeps
+    /// <paramref name="onlineOnly"/> of the <paramref name="chosen"/> online only
+    /// (Round 28 numbers 2 and 2b): one of several, all of several, or some.
+    /// </summary>
+    public static string OneDriveSeveralMessage(int onlineOnly, int chosen)
+    {
+        string total = chosen.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string count = onlineOnly.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (onlineOnly == chosen) return Word("oneDriveOnlineOnlySeveralQuestion.all").Replace("{total}", total);
+        if (onlineOnly == 1) return Word("oneDriveOnlineOnlySeveralQuestion.one").Replace("{total}", total);
+        return Word("oneDriveOnlineOnlySeveralQuestion.some").Replace("{count}", count).Replace("{total}", total);
+    }
 
-    /// <summary>Stub.</summary>
-    public static string AnotherServiceMessage => "";
+    /// <summary>The question asked before deleting a backup another service (Dropbox, iCloud) keeps online only (Round 28 number 3).</summary>
+    public static string AnotherServiceMessage => Word("anotherServiceOnlineOnlyQuestion.message");
 
-    /// <summary>Stub.</summary>
-    public static string ArchiveOneDriveMessage => "";
+    /// <summary>The question asked before deleting an archive OneDrive keeps online only (Round 28 number 1).</summary>
+    public static string ArchiveOneDriveMessage => ForArchiveKey("oneDriveOnlineOnlyQuestion")!;
 
-    /// <summary>Stub.</summary>
-    public static string ArchiveAnotherServiceMessage => "";
+    /// <summary>The question asked before deleting an archive another service keeps online only (Round 28 number 3, "archive" for an archive).</summary>
+    public static string ArchiveAnotherServiceMessage => ForArchiveKey("anotherServiceOnlineOnlyQuestion")!;
 
     /// <summary>The no-Recycle-Bin question's title, naming the backup's file.</summary>
     public static string NoRecycleBinTitle(string fileName) => Word("noTrashQuestion.title").Replace("{fileName}", fileName);

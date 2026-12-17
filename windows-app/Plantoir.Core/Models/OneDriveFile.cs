@@ -92,11 +92,25 @@ public static class OneDriveFile
         return false;
     }
 
-    /// <summary>Stub.</summary>
-    public static bool IsAnotherServicesOnlineOnly(string path, FileAttributes attributes, IEnumerable<string> roots) => false;
+    /// <summary>
+    /// True when the file is kept online only and sits under none of OneDrive's
+    /// folders: Dropbox, iCloud, Box or another service keeps it (Round 28 number 3).
+    /// </summary>
+    public static bool IsAnotherServicesOnlineOnly(string path, FileAttributes attributes, IEnumerable<string> roots) =>
+        IsOnlineOnly(attributes) && !IsOneDrivesOnlineOnly(path, attributes, roots);
 
-    /// <summary>Stub.</summary>
-    public static bool IsKeptOnlineOnlyByAnotherService(string path) => false;
+    /// <summary>True when the file at <paramref name="path"/> is kept online only by a service other than OneDrive; false when it cannot be read.</summary>
+    public static bool IsKeptOnlineOnlyByAnotherService(string path)
+    {
+        try
+        {
+            return File.Exists(path) && IsAnotherServicesOnlineOnly(path, File.GetAttributes(path), Roots(Environment.GetEnvironmentVariable, SyncedFoldersFromTheRegistry));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>True when <paramref name="path"/> is <paramref name="folder"/> itself or sits anywhere under it.</summary>
     private static bool IsInside(string path, string folder)

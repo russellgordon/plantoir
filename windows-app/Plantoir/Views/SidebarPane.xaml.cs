@@ -812,11 +812,20 @@ public sealed partial class SidebarPane : UserControl
             var held = HeldBackups.For(askedIn, Workspace.BackupItems);
             string courses = Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn);
             var outcome = await Task.Run(() => BackupDeleter.Delete(chosen, held, courses, askedIn));
+            // Some of several kept online only by OneDrive: asked once, before
+            // anything is deleted (Round 28 numbers 2 and 2b); Delete removes
+            // every one chosen, Cancel none.
+            if (outcome.AsksBeforeDeletingSeveral)
+            {
+                if (!await TheTeacherChoseDeleteForGood("", askedIn, outcome.OnlineOnlyMessage)) return;
+                held = HeldBackups.For(askedIn, Workspace.BackupItems);
+                outcome = await Task.Run(() => BackupDeleter.Delete(chosen, held, courses, askedIn, onlineOnlyAnswered: true));
+            }
             // One backup chosen on a drive with no Recycle Bin: the same
             // question the row's Delete Backup asks (Win-10 review MEDIUM 1).
             if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
             {
-                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.AsksAboutOneDrive)) return;   // All Backups, one chosen
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;   // All Backups, one chosen
                 outcome = await Task.Run(() => BackupDeleter.DeleteForGood(noRecycleBin, courses));
             }
             await FinishBackupDeletion(outcome, askedIn, chosen.Count);
@@ -2240,7 +2249,7 @@ public sealed partial class SidebarPane : UserControl
             var outcome = await Task.Run(() => BackupDeleter.Delete(new[] { item }, held, courses, askedIn));
             if (outcome.AskAboutDeletingForGood is { } noRecycleBin)
             {
-                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.AsksAboutOneDrive)) return;
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(noRecycleBin.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;
                 outcome = await Task.Run(() => BackupDeleter.DeleteForGood(noRecycleBin, courses));
             }
             await FinishBackupDeletion(outcome, askedIn, 1);
@@ -2255,17 +2264,17 @@ public sealed partial class SidebarPane : UserControl
     /// the teacher chose Delete and the folder is still the one asked in.
     /// Every such caller asks through here, as the mac's model asks from
     /// every caller (Win-10 review MEDIUM 1): the row's Delete Backup, All
-    /// Backups with one chosen, and Delete Archive. A backup OneDrive keeps
-    /// online only is asked about in OneDrive's words instead, with no title
-    /// (Round 22 number 4): Undo could not bring it back from OneDrive's
-    /// online recycle bin.
+    /// Backups with one chosen or several, and Delete Archive. A file kept
+    /// online only is asked about in the sentence the deleter carries instead
+    /// (<paramref name="onlineOnlyMessage"/>), with no title (Round 22 number 4,
+    /// Round 28): Undo could not bring it back.
     /// </summary>
-    private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn, bool keptOnlineByOneDrive = false)
+    private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn, string? onlineOnlyMessage = null)
     {
-        var dialog = keptOnlineByOneDrive
+        var dialog = onlineOnlyMessage is not null
             ? new ContentDialog
             {
-                Content = new TextBlock { Text = BackupDeleteWording.OneDriveMessage, TextWrapping = TextWrapping.Wrap },
+                Content = new TextBlock { Text = onlineOnlyMessage, TextWrapping = TextWrapping.Wrap },
                 PrimaryButtonText = BackupDeleteWording.OneDriveDelete,
                 CloseButtonText = BackupDeleteWording.OneDriveCancel,
             }
@@ -2319,7 +2328,7 @@ public sealed partial class SidebarPane : UserControl
             var outcome = await Task.Run(() => ArchiveDeleter.Delete(item, askedIn));
             if (outcome.AskAboutDeletingForGood)
             {
-                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn)) return;
+                if (!await TheTeacherChoseDeleteForGood(Path.GetFileName(item.FilePath), askedIn, outcome.OnlineOnlyMessage)) return;
                 outcome = await Task.Run(() => ArchiveDeleter.DeleteForGood(item));
             }
             if (ArchiveDeleter.WritesATrailLine(outcome))

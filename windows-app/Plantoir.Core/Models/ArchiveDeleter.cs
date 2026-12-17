@@ -41,7 +41,7 @@ public static class ArchiveDeleter
         /// </summary>
         public bool WasAlreadyGone { get; init; }
 
-        /// <summary>Stub.</summary>
+        /// <summary>The question asked first when the archive is kept online only (Round 28 numbers 1 and 3), or null.</summary>
         public string? OnlineOnlyMessage { get; init; }
     }
 
@@ -59,6 +59,12 @@ public static class ArchiveDeleter
         string relative = Path.GetRelativePath(workingFolder, Path.GetFullPath(item.FilePath));
         if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
             return new Outcome(false, NoSuchFileSentence);
+        // Kept online only (Round 28 numbers 1 and 3): asked first, nothing
+        // sent through the door; Delete then removes it for good.
+        if ((keptOnlineOnly ?? OneDriveFile.IsKeptOnlineOnly)(item.FilePath))
+            return new Outcome(false, null) { AskAboutDeletingForGood = true, OnlineOnlyMessage = BackupDeleteWording.ArchiveOneDriveMessage };
+        if ((keptOnlineOnlyElsewhere ?? OneDriveFile.IsKeptOnlineOnlyByAnotherService)(item.FilePath))
+            return new Outcome(false, null) { AskAboutDeletingForGood = true, OnlineOnlyMessage = BackupDeleteWording.ArchiveAnotherServiceMessage };
         relative = relative.Replace(Path.DirectorySeparatorChar, '/');
         var draft = new UndoOpsDraft
         {
