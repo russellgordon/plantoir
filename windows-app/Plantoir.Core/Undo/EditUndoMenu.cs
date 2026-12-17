@@ -6,6 +6,30 @@ namespace Plantoir.Core.Undo;
 internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved, string? WorkingFolder, bool ActedOnTheTextBox = false)
 {
     internal bool MovedTheStep => Moved is not null;
+
+    /// <summary>The question asked when Obsidian was still running after the yes: nothing moved (Round 28 number 4); null otherwise.</summary>
+    internal UndoObsidianHold.Question? ObsidianDidNotClose { get; init; }
+}
+
+/// <summary>
+/// #949 E1e (Win-35's question): what the Edit menu needs to ask about
+/// Obsidian before it moves a step, as the mac's Edit menu does. The check is
+/// about the named step only, off the UI thread (null asks nothing); the
+/// question is the window's; the calls are the rename's own.
+/// </summary>
+internal sealed record EditUndoObsidian(
+    Func<UndoForThisProcess, long, UndoObsidianHold.Direction, UndoObsidianHold.Request?> Check,
+    Func<UndoObsidianHold.Request, UndoObsidianHold.Direction, Task<bool>> Ask,
+    UndoObsidianHold.ObsidianCalls Calls)
+{
+    /// <summary>The real check: the vaults open now, then the named step's answer (<see cref="UndoObsidianHold.AnswerForTheNamedStep"/>).</summary>
+    internal static Func<UndoForThisProcess, long, UndoObsidianHold.Direction, UndoObsidianHold.Request?> CheckWith(Func<IReadOnlyList<string>> openVaultPaths) =>
+        (list, seq, direction) =>
+        {
+            IReadOnlyList<string> vaults = openVaultPaths();
+            if (vaults.Count == 0) return null;
+            return UndoObsidianHold.AnswerForTheNamedStep(list.Journal, seq, direction, vaults);
+        };
 }
 
 /// <summary>
@@ -25,7 +49,7 @@ public sealed record EditUndoTextBox(bool CanUndo, bool CanRedo, Action Undo, Ac
 /// thread at the refresh points; the last answer is shown until the next is
 /// ready, so the menu never waits. A choice moves exactly the step it named.
 /// </summary>
-internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string?, UndoForThisProcess> listFor)
+internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string?, UndoForThisProcess> listFor, EditUndoObsidian? obsidian = null)
 {
     // ---- Stored properties ---------------------------------------------------------
 
@@ -57,8 +81,8 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     // ---- Functions -------------------------------------------------------------------
 
     /// <summary>The app's lists, by the front window's folder.</summary>
-    internal static EditUndoMenu ForTheApp(Func<string?> frontWorkingFolder) =>
-        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder));
+    internal static EditUndoMenu ForTheApp(Func<string?> frontWorkingFolder, EditUndoObsidian? obsidian = null) =>
+        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian);
 
     /// <summary>
     /// A refresh point (a change to the list made here, a window activated or
@@ -135,17 +159,44 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder);
         }
         UndoOutcome outcome;
-        try
+        if (obsidian is null)
         {
-            outcome = await Task.Run(() =>
-            {
-                UndoForThisProcess list = listFor(folder);
-                return backward ? list.Door().Undo(seq) : list.Door().Redo(seq);
-            });
+            outcome = await Move(backward, folder, seq);
         }
-        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        else
         {
-            outcome = new UndoOutcome(UndoOutcomeKind.ListUnavailable);
+            // Obsidian holding the named step's course folder is asked about
+            // first, in either direction (#949 E1e, Win-35's question; the
+            // mac's u7-14c). Cancel, a step no longer the named one, or
+            // Obsidian still running after the yes: nothing moves.
+            UndoObsidianHold.Direction direction = backward ? UndoObsidianHold.Direction.Undo : UndoObsidianHold.Direction.Redo;
+            UndoObsidianHold.Request? request = await CheckObsidian(folder, seq, direction);
+            if (request is null)
+            {
+                outcome = await Move(backward, folder, seq);
+            }
+            else
+            {
+                bool goAhead = await obsidian.Ask(request, direction);
+                if (!goAhead)
+                {
+                    await Refresh();
+                    return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder);
+                }
+                UndoObsidianHold.Held<UndoOutcome> held = await UndoObsidianHold.ClosingObsidianAsync(
+                    request, obsidian.Calls,
+                    () => StillTheNamedStep(folder, seq, direction),
+                    () => Move(backward, folder, seq),
+                    result => result.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone);
+                if (held.Kind != UndoObsidianHold.HeldKind.ActRan || held.ActOutcome is null)
+                {
+                    await Refresh();
+                    UndoObsidianHold.Question? stillOpen = null;
+                    if (held.Kind == UndoObsidianHold.HeldKind.ObsidianDidNotClose) stillOpen = request.Question;
+                    return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder) { ObsidianDidNotClose = stillOpen };
+                }
+                outcome = held.ActOutcome;
+            }
         }
         bool moved = outcome.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone;
         if (moved)
@@ -154,5 +205,48 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         }
         await Refresh();
         return new EditUndoChoice(outcome, moved ? judged : null, folder);
+    }
+
+    /// <summary>The step named, moved off the UI thread in the list it was judged from; a list that cannot be read answers ListUnavailable.</summary>
+    private async Task<UndoOutcome> Move(bool backward, string? folder, long seq)
+    {
+        try
+        {
+            return await Task.Run(() =>
+            {
+                UndoForThisProcess list = listFor(folder);
+                return backward ? list.Door().Undo(seq) : list.Door().Redo(seq);
+            });
+        }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        {
+            return new UndoOutcome(UndoOutcomeKind.ListUnavailable);
+        }
+    }
+
+    /// <summary>The Obsidian answer for the named step, off the UI thread; a list that cannot be read asks nothing (the move refuses on its own).</summary>
+    private async Task<UndoObsidianHold.Request?> CheckObsidian(string? folder, long seq, UndoObsidianHold.Direction direction)
+    {
+        try
+        {
+            return await Task.Run(() => obsidian!.Check(listFor(folder), seq, direction));
+        }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Whether Undo (or Redo) would still take the named step: judged again after the yes, before Obsidian is quit.</summary>
+    private bool StillTheNamedStep(string? folder, long seq, UndoObsidianHold.Direction direction)
+    {
+        try
+        {
+            return UndoObsidianHold.IsStillTheNamedStep(listFor(folder).Journal, seq, direction);
+        }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }

@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
 using Plantoir.ViewModels;
+using Plantoir.Views;
 using Windows.System;
 
 namespace Plantoir;
@@ -56,7 +60,7 @@ public sealed partial class MainWindow
         // E1b review, HIGH 1: this window's own folder, never the app's
         // frontmost (at this window's activation that may still be the window
         // just left). HIGH 2: judged again when the folder changes or becomes Ready.
-        _editUndo = new EditMenuUndo(TheWindowsOwnFolder);
+        _editUndo = new EditMenuUndo(TheWindowsOwnFolder, TheEditMenusObsidian());
         EditMenuUndo.ListGivenBack += EditListGivenBack;
         Activated += (_, _) => JudgeTheEditMenuAgain();
         Workspace.PropertyChanged += (_, args) =>
@@ -142,6 +146,69 @@ public sealed partial class MainWindow
         if (IsClosed) return;
         if (choice.MovedTheStep) ShowTheResult(choice);
         ApplyTheEditMenu(TheFocusedTextBox());
+        if (choice.ObsidianDidNotCloseTitle is { } title && choice.ObsidianDidNotCloseText is { } text)
+        {
+            await SayObsidianDidNotClose(title, text);
+        }
+    }
+
+    /// <summary>
+    /// #949 E1e (Win-35's question): asking about Obsidian before Edit ▸ Undo
+    /// or Redo moves or takes away a course's folder open in it, with the
+    /// rename's own calls: quit and wait, still running, register the new
+    /// place, and #581's reopen.
+    /// </summary>
+    private EditMenuObsidian TheEditMenusObsidian() => new(
+        () => ObsidianFigureAddOnsOffer.VaultsOpen(FolderActions.ObsidianIsRunning, FolderActions.ReadObsidianRegistry()),
+        AskToCloseObsidian,
+        () => FolderActions.QuitObsidianAndWait(),
+        () => FolderActions.ObsidianIsRunning,
+        (from, to) =>
+        {
+            if (FolderActions.ObsidianIsInstalled) FolderActions.RegisterVault(to);
+        },
+        FolderActions.ReopenVaults);
+
+    /// <summary>The question, as the rename asks it: the go-ahead names closing Obsidian, Cancel moves nothing.</summary>
+    private async Task<bool> AskToCloseObsidian(string title, string question, string goAhead)
+    {
+        if (IsClosed || Content?.XamlRoot is not { } root) return false;
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            Content = new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = goAhead,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = root,
+        };
+        AutomationProperties.SetAutomationId(dialog, "editUndoObsidianQuestion");
+        try
+        {
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        catch (Exception ex)
+        {
+            App.LogDiagnostic($"Edit menu Obsidian question could not be shown: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>Obsidian still running after the yes: nothing moved, and the ruled title and sentence say so (Round 28 number 4).</summary>
+    private async Task SayObsidianDidNotClose(string title, string text)
+    {
+        if (IsClosed || Content?.XamlRoot is not { } root) return;
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+            CloseButtonText = "OK",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = root,
+        };
+        AutomationProperties.SetAutomationId(dialog, "editUndoObsidianDidNotClose");
+        try { await dialog.ShowAsync(); }
+        catch (Exception ex) { App.LogDiagnostic($"Edit menu Obsidian refusal could not be shown: {ex.Message}"); }
     }
 
     /// <summary>
