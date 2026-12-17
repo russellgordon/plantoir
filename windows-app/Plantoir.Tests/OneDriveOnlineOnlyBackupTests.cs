@@ -136,8 +136,23 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
             ["OneDriveCommercial"] = @"C:\Users\Teacher\OneDrive - School",
             ["Dropbox"] = @"C:\Users\Teacher\Dropbox",
         };
-        List<string> roots = OneDriveFile.Roots(name => environment.TryGetValue(name, out string? value) ? value : null);
+        List<string> roots = OneDriveFile.Roots(name => environment.TryGetValue(name, out string? value) ? value : null, () => new List<string>());
         Assert.Equal(new[] { @"C:\Users\Teacher\OneDrive - School", @"C:\Users\Teacher\OneDrive - School" }, roots);
+    }
+
+    /// <summary>
+    /// A synced SharePoint or Teams library sits beside the OneDrive folder, under
+    /// none of the three variables; OneDrive's own list of synced folders names it,
+    /// so it counts as OneDrive's (Win-38b review MEDIUM 1). A blank entry names none.
+    /// </summary>
+    [Fact]
+    public void AFolderNamedOnlyByOneDrivesListOfSyncedFoldersCounts()
+    {
+        string library = Path.Combine(_root, "School", "Science - Documents");
+        string backup = Path.Combine(library, "Courses", First);
+        List<string> roots = OneDriveFile.Roots(name => null, () => new List<string> { library, "", "   " });
+        Assert.Equal(new[] { library }, roots);
+        Assert.True(OneDriveFile.IsOneDrivesOnlineOnly(backup, FileAttributes.Offline, roots), "a synced library's file kept online only is not OneDrive's");
     }
 
     [Fact]

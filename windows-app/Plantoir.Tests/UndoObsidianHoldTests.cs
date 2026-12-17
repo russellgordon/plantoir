@@ -275,6 +275,16 @@ public sealed class UndoObsidianHoldTests : IDisposable
         Assert.False(held.ActOutcome, "the act's own outcome does not reach the caller");
     }
 
+    /// <summary>An act that throws reopens every vault where it was, then the error reaches the caller (Win-35 review LOW 1).</summary>
+    [Fact]
+    public async Task AnActThatThrowsReopensEveryVaultThenRethrows()
+    {
+        UndoObsidianHold.Request request = Request(NewPlace, OldPlace, NewPlace, OtherCourse);
+        await Assert.ThrowsAsync<IOException>(() => UndoObsidianHold.ClosingObsidianAsync<bool>(request, Fakes, () => true,
+            () => { _calls.Add("act"); throw new IOException("the door's wrapper failed"); }, worked => worked));
+        Assert.Equal(new[] { "quit", "act", "reopen " + NewPlace + " | " + OtherCourse }, _calls);
+    }
+
     [Fact]
     public async Task AFolderTakenOutLeavesItsVaultsOutOfTheReopen()
     {

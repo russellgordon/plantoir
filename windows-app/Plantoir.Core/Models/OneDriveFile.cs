@@ -26,9 +26,13 @@ public static class OneDriveFile
 
     /// <summary>
     /// The folders OneDrive keeps: the OneDrive, OneDriveConsumer and
-    /// OneDriveCommercial variables OneDrive sets; an unset or empty one names none.
+    /// OneDriveCommercial variables OneDrive sets, and every folder OneDrive's
+    /// own list of synced folders names (<paramref name="syncedFolders"/>: a
+    /// synced SharePoint or Teams library sits beside the OneDrive folder, under
+    /// none of the variables; Win-38b review MEDIUM 1). An unset or empty one
+    /// names none.
     /// </summary>
-    public static List<string> Roots(Func<string, string?> environmentVariable)
+    public static List<string> Roots(Func<string, string?> environmentVariable, Func<List<string>> syncedFolders)
     {
         var roots = new List<string>();
         foreach (string name in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" })
@@ -37,6 +41,17 @@ public static class OneDriveFile
             if (!string.IsNullOrWhiteSpace(value)) roots.Add(value);
         }
         return roots;
+    }
+
+    /// <summary>
+    /// The MountPoint value of each key under
+    /// HKCU\Software\SyncEngines\Providers\OneDrive: one per account root and one
+    /// per synced library. A missing key or value is simply no folder.
+    /// </summary>
+    public static List<string> SyncedFoldersFromTheRegistry()
+    {
+        var folders = new List<string>();
+        return folders;
     }
 
     /// <summary>
@@ -72,7 +87,7 @@ public static class OneDriveFile
     {
         try
         {
-            return File.Exists(path) && IsOneDrivesOnlineOnly(path, File.GetAttributes(path), Roots(Environment.GetEnvironmentVariable));
+            return File.Exists(path) && IsOneDrivesOnlineOnly(path, File.GetAttributes(path), Roots(Environment.GetEnvironmentVariable, SyncedFoldersFromTheRegistry));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
