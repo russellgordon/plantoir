@@ -103,6 +103,11 @@ class ScriptRunner {
     /// sentences shown.
     var whenPreflightReports: (@MainActor (String) -> [String]?)?
 
+    /// Set by a deploy's caller (#1071 D3b): the line is handed over as a
+    /// preview's is, but its step is made only when the legs finish, so
+    /// the activity lines held for it wait until `answerTheHeldPreflight`.
+    var answersThePreflightLater: Bool = false
+
     /// The report file this run's caller named for the build (#899 U4d-P2),
     /// in the working folder's builds folder. Removed when the run ends if
     /// the line never came to read it.
@@ -1094,6 +1099,10 @@ class ScriptRunner {
             let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.hasPrefix(PreviewSettingsStep.markerPrefix + " ") {
                 hasHandedPreflightReport = true
+                if answersThePreflightLater {
+                    _ = whenPreflightReports?(trimmed)
+                    return
+                }
                 if let sentences = whenPreflightReports?(trimmed) {
                     writeTheHeldStepTrailLines()
                     sentencesAfterTheStep.append(contentsOf: sentences)
@@ -1102,6 +1111,21 @@ class ScriptRunner {
                 }
                 return
             }
+        }
+    }
+
+    /// A deploy's answer about its held report (#1071 D3b): the console
+    /// sentences when its step landed the report, nil when it did not.
+    /// The held activity lines are written, whole, and the sentences shown
+    /// only on a landing; otherwise both are dropped.
+    func answerTheHeldPreflight(_ sentences: [String]?) {
+        guard let sentences else {
+            heldStepTrailLines = []
+            return
+        }
+        writeTheHeldStepTrailLines()
+        if !sentences.isEmpty {
+            transcript.appendFinishedLines(sentences)
         }
     }
 
