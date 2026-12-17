@@ -232,7 +232,8 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
 
     /// Review of D4b's fix, FL1: an Undo cut off after the first rename,
     /// then the next Undo cannot rename the held place's copy in. The move
-    /// stops there, refused as could not write, with one trail line; the
+    /// stops there, refused as could not write (no words of its own: the
+    /// refusal's trail line), with one trail line; the
     /// copy (the only copy of the replaced file) is never removed.
     func testASettleThatCannotRenameStopsTheMoveAndKeepsTheOnlyCopy() async throws {
         try putTheDestinationOnASecondDisk()
@@ -248,7 +249,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         said = []
         try await choose(.backward)
         UndoFolderDeploy.stopsAt = nil
-        XCTAssertFalse(said.isEmpty, "the Undo is refused with the could-not-write alert")
+        XCTAssertNil(try redoCandidate(), "the Undo is refused: nothing moved to the Redo side")
         XCTAssertEqual(copiesLeft(), copies, "the held place's copy is still there, never removed")
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
         XCTAssertTrue(trail.contains("could not finish a folder deploy's move that was cut off"), trail)

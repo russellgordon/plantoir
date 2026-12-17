@@ -26,6 +26,11 @@ nonisolated struct UndoMenuAnswer: Equatable, Sendable {
 
     let title: String
 
+    /// The line under a greyed item saying why, set only when Plantoir
+    /// knows beforehand that a deploy's web-host leg cannot be put back
+    /// (#1071 D5); nil for every other answer.
+    var reason: String? = nil
+
     // MARK: - Functions
 
     /// Greyed, and plain: "Undo" or "Redo", naming nothing.
@@ -99,6 +104,9 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
     /// The step's action key, when the title names the step (#1071 D4a:
     /// a deploy's result is its section shown).
     var actionKey: String? = nil
+
+    /// The line under the greyed item (#1071 D5), or nil.
+    var reason: String? = nil
 
     // MARK: - Computed properties
 
@@ -237,9 +245,9 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
     /// " (ICS3U)" after the title when `named` and the title names a course.
     func withTheCourse(namedWhen named: Bool) -> UndoMenuAnswer {
         guard named, let course else {
-            return UndoMenuAnswer(isEnabled: isEnabled, title: title)
+            return UndoMenuAnswer(isEnabled: isEnabled, title: title, reason: reason)
         }
-        return UndoMenuAnswer(isEnabled: isEnabled, title: title + " (" + course + ")")
+        return UndoMenuAnswer(isEnabled: isEnabled, title: title + " (" + course + ")", reason: reason)
     }
 }
 
@@ -487,6 +495,10 @@ nonisolated enum UndoMenuReading {
     /// list (#899 M2).
     static let frontFolderChanged: Notification.Name = Notification.Name("PlantoirUndoFrontFolderChanged")
 
+    /// Posted when this Mac's connection to the internet changes: a refresh
+    /// point, since a deploy's Undo is greyed while there is none (#1071 D5).
+    static let networkChanged: Notification.Name = Notification.Name("PlantoirUndoNetworkChanged")
+
     /// A test sees, at each computation, whether it ran on the main thread.
     nonisolated(unsafe) static var computedHook: (@Sendable (_ onTheMainThread: Bool) -> Void)?
 
@@ -510,9 +522,12 @@ nonisolated enum UndoMenuReading {
         inThisCopy: UndoHoldsInThisCopy,
         front: UndoMenuFront,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPreferences(),
+        deployFacts: UndoDeployFacts = UndoDeployFacts.live
     ) async -> UndoMenuAnswers {
-        return judgeBoth(journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places).shown(front: front)
+        return judgeBoth(
+            journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places, deployFacts: deployFacts
+        ).shown(front: front)
     }
 
     /// Both answers judged, the course not yet put in brackets: the menu
@@ -522,9 +537,12 @@ nonisolated enum UndoMenuReading {
         journal: UndoJournal,
         inThisCopy: UndoHoldsInThisCopy,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPreferences(),
+        deployFacts: UndoDeployFacts = UndoDeployFacts.live
     ) async -> UndoMenuJudgedAnswers {
-        return judgeBoth(journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places)
+        return judgeBoth(
+            journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places, deployFacts: deployFacts
+        )
     }
 
     /// Both answers for the folder at `folderPath` (nil: no folder window),
@@ -536,12 +554,15 @@ nonisolated enum UndoMenuReading {
         listOfFolder: @escaping @Sendable (_ folderPath: String?) -> UndoJournal?,
         inThisCopy: UndoHoldsInThisCopy,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPreferences(),
+        deployFacts: UndoDeployFacts = UndoDeployFacts.live
     ) async -> UndoMenuFolderAnswer {
         guard let journal = listOfFolder(folderPath) else {
             return UndoMenuFolderAnswer(answers: UndoMenuJudgedAnswers.nothingYet, journal: nil)
         }
-        let answers: UndoMenuJudgedAnswers = judgeBoth(journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places)
+        let answers: UndoMenuJudgedAnswers = judgeBoth(
+            journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places, deployFacts: deployFacts
+        )
         return UndoMenuFolderAnswer(answers: answers, journal: journal)
     }
 
@@ -549,11 +570,16 @@ nonisolated enum UndoMenuReading {
         journal: UndoJournal,
         inThisCopy: UndoHoldsInThisCopy,
         resolveRoot: (UndoWorkingFolder) -> URL?,
-        places: UndoExternalPlaces
+        places: UndoExternalPlaces,
+        deployFacts: UndoDeployFacts
     ) -> UndoMenuJudgedAnswers {
         computedHook?(Thread.isMainThread)
-        let undo: UndoMenuJudgedAnswer = answer(.backward, journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places)
-        let redo: UndoMenuJudgedAnswer = answer(.forward, journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places)
+        let undo: UndoMenuJudgedAnswer = answer(
+            .backward, journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places, deployFacts: deployFacts
+        )
+        let redo: UndoMenuJudgedAnswer = answer(
+            .forward, journal: journal, inThisCopy: inThisCopy, resolveRoot: resolveRoot, places: places, deployFacts: deployFacts
+        )
         return UndoMenuJudgedAnswers(undo: undo, redo: redo)
     }
 
@@ -563,7 +589,8 @@ nonisolated enum UndoMenuReading {
         journal: UndoJournal,
         inThisCopy: UndoHoldsInThisCopy,
         resolveRoot: (UndoWorkingFolder) -> URL?,
-        places: UndoExternalPlaces
+        places: UndoExternalPlaces,
+        deployFacts: UndoDeployFacts = UndoDeployFacts.live
     ) -> UndoMenuJudgedAnswer {
         let availability: UndoAvailability = journal.availability(direction, inThisCopy: inThisCopy, resolveRoot: resolveRoot)
         switch availability {
@@ -579,6 +606,15 @@ nonisolated enum UndoMenuReading {
             case .changedSince:
                 return UndoMenuJudgedAnswer.titled(direction, of: record.step, isEnabled: false, resolveRoot: resolveRoot)
             case .goesAhead:
+                // Known beforehand (#1071 D5): a deploy's web-host leg that
+                // cannot be put back greys it, titled, with its line.
+                if let reason = UndoDeployGreying.reason(of: record.step, direction: direction, facts: deployFacts) {
+                    var greyed: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer.titled(
+                        direction, of: record.step, isEnabled: false, resolveRoot: resolveRoot
+                    )
+                    greyed.reason = reason
+                    return greyed
+                }
                 return UndoMenuJudgedAnswer.titled(direction, of: record.step, isEnabled: true, resolveRoot: resolveRoot)
             }
         }
