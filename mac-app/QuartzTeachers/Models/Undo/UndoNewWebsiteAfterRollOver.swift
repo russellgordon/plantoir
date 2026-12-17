@@ -22,7 +22,8 @@ import Foundation
 /// year's website as before the Roll Over.
 ///
 /// **A deletion that fails.** No words are ruled for it (parked): nothing is
-/// said, the record stays, and the trail line says "not deleted".
+/// said, the record stays, and the trail line says "not deleted" and why
+/// (the kind of error, never a token or an address).
 nonisolated enum UndoNewWebsiteAfterRollOver {
 
     // MARK: - Stored properties
@@ -158,20 +159,23 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         }
         let deleteIt: Bool = await ask(title, message(course: course, section: section))
         var answer: Answer = Answer.kept
+        var why: String? = nil
         if deleteIt {
-            answer = await delete(website, root: root, host: host)
+            let deletion: (answer: Answer, why: String?) = await delete(website, root: root, host: host)
+            answer = deletion.answer
+            why = deletion.why
         }
-        note(answer, course: course, section: section)
+        note(answer, why: why, course: course, section: section)
         return answer
     }
 
     /// Deletes the website on its host, then puts last year's record back in
     /// its place. The record stays as it is when the host did not delete it.
     @concurrent
-    static func delete(_ website: NewWebsite, root: URL, host: UndoWebsiteHost) async -> Answer {
-        let deleted: Bool = await host.deleteSite(destination: website.destination, site: website.site)
-        if !deleted {
-            return Answer.notDeleted
+    static func delete(_ website: NewWebsite, root: URL, host: UndoWebsiteHost) async -> (answer: Answer, why: String?) {
+        let whyNot: String? = await host.whyTheSiteWasNotDeleted(destination: website.destination, site: website.site)
+        if let whyNot {
+            return (answer: Answer.notDeleted, why: whyNot)
         }
         let record: URL = root.appendingPathComponent(website.recordPath)
         let kept: URL = root.appendingPathComponent(website.keptPath)
@@ -184,14 +188,23 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
             )
             ActivityTrail.note(.actionMetAnError, line)
         }
-        return Answer.deleted
+        return (answer: Answer.deleted, why: nil)
     }
 
     /// The trail line: what became of the new website, never a token, a
     /// site id or a page's text.
-    static func note(_ answer: Answer, course: String, section: Int) {
-        let line: String = "Undo Roll Over to a New Year: the new website " + answer.rawValue
-        ActivityTrail.note(ActivityTrail.Event.undoMovedAStep, line, course: course, section: section)
+    static func note(_ answer: Answer, why: String?, course: String, section: Int) {
+        ActivityTrail.note(ActivityTrail.Event.undoMovedAStep, trailLine(answer, why: why), course: course, section: section)
+    }
+
+    /// The trail line, with why in brackets after "not deleted" (#899
+    /// u7-11b-3): "offered, not deleted (no token)".
+    static func trailLine(_ answer: Answer, why: String?) -> String {
+        var line: String = "Undo Roll Over to a New Year: the new website " + answer.rawValue
+        if let why {
+            line += " (" + why + ")"
+        }
+        return line
     }
 }
 
