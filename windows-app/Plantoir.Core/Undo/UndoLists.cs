@@ -80,8 +80,9 @@ internal sealed class UndoLists
         {
             return UndoNoFolderHandOver.HandOver(noFolder.Journal, () => ForWorkingFolder(workingFolder).Journal, workingFolder, Trail);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or UndoJournalException or UndoListUnreadableException)
+        catch (Exception error)
         {
+            // Any error, expected or not (w5 review LOW): the task runs unobserved, so one line is written either way (Round 30).
             string words = Plantoir.Core.Scripting.ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, UndoRecovery.HandingOverChangesMadeWithNoFolderOpen,
                                                                                     null, Plantoir.Core.Scripting.ActivityTrail.ErrorKind(error), UndoRecovery.TriesAgain);
             Trail?.Invoke(new UndoTrailLine(Plantoir.Core.Scripting.ActivityTrail.Event.ActionMetAnError, null, null, words));

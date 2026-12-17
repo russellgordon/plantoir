@@ -103,11 +103,12 @@ public static class EndedByItself
     public static bool IsOffered(Ending ending) => ending != Ending.ComputerStartedAgain;
 
     /// <summary>The words of <c>app ended by itself</c>.</summary>
-    public static string EndedLine(EndedRun run, Ending ending, string? crashRecord)
+    public static string EndedLine(EndedRun run, Ending ending, string? crashRecord, bool fromEventLog = false)
     {
         string line = "Plantoir (pid " + run.ProcessId + ", opened " + DateText.Stamp(run.Opened) + EndedMarker;
         return ending switch
         {
+            Ending.QuitUnexpectedly when fromEventLog => line + ": it quit unexpectedly; the event log's record " + crashRecord,
             Ending.QuitUnexpectedly => line + ": it quit unexpectedly; Plantoir's crash record " + crashRecord,
             Ending.ComputerStartedAgain => line + ": the PC started again since (a restart, a shut down or a power cut); no report offered",
             _ => line + ": it was forced to quit (no crash record)",
@@ -141,13 +142,20 @@ public static class EndedByItself
         return text.ToString();
     }
 
+    /// <summary>What the launch's judging found: the newest run offered a report, how it ended, and when.</summary>
+    public sealed record Offer(EndedRun Run, Ending Ending, DateTime EndedAt);
+
     /// <summary>
     /// At launch, before this run's "Plantoir opened": every run that ended
     /// by itself is written as <c>app ended by itself</c>, and the newest one
     /// offered a report is returned. A run whose process is still Plantoir
-    /// (a second copy) is skipped and writes nothing.
+    /// (a second copy) is skipped and writes nothing. A crash record is
+    /// Plantoir's own (an exception it saw) or Windows' (the Application
+    /// log's "Application Error" entry for that pid, which a crash Plantoir
+    /// never sees, such as a WinUI fail-fast, still leaves); both are kept in
+    /// <c>crash-&lt;pid&gt;.txt</c> beside the trail for the report.
     /// </summary>
-    public static (EndedRun Run, Ending Ending)? JudgeAtLaunch()
+    public static Offer? JudgeAtLaunch()
     {
         string path = ActivityTrail.CurrentLogPath;
         if (!System.IO.File.Exists(path)) return null;
@@ -158,18 +166,157 @@ public static class EndedByItself
             text = reader.ReadToEnd();
         }
         DateTime started = WindowsStarted();
-        (EndedRun Run, Ending Ending)? offered = null;
+        Offer? offered = null;
         foreach (EndedRun run in UnclosedRuns(text.Split('\n')))
         {
             if (StillRunning(run.ProcessId)) continue;
-            string record = System.IO.Path.Combine(ActivityTrail.CurrentLogDirectory, CrashRecordName(run.ProcessId));
-            string? recordName = System.IO.File.Exists(record) && System.IO.File.GetLastWriteTime(record) >= run.Opened
-                ? CrashRecordName(run.ProcessId) : null;
+            string recordPath = System.IO.Path.Combine(ActivityTrail.CurrentLogDirectory, CrashRecordName(run.ProcessId));
+            string? own = null;
+            DateTime endedAt = run.LastLine;
+            if (System.IO.File.Exists(recordPath) && System.IO.File.GetLastWriteTime(recordPath) >= run.Opened)
+            {
+                own = ReadRecord(recordPath);
+                endedAt = System.IO.File.GetLastWriteTime(recordPath);
+            }
+            (string Text, DateTime At)? windows = WindowsRecord(run.ProcessId, run.Opened);
+            if (own is null && windows is { } found) endedAt = found.At;
+            string? content = CrashRecordContent(own, windows?.Text);
+            string? recordName = null;
+            if (content is not null && (windows is null || TryWriteRecord(recordPath, content)))
+            {
+                recordName = CrashRecordName(run.ProcessId);
+            }
             Ending ending = Judge(run.LastLine, started, recordName);
-            ActivityTrail.Note(ActivityTrail.Event.AppEndedByItself, EndedLine(run, ending, recordName));
-            if (IsOffered(ending)) offered = (run, ending);
+            ActivityTrail.Note(ActivityTrail.Event.AppEndedByItself, EndedLine(run, ending, recordName, fromEventLog: own is null));
+            if (IsOffered(ending)) offered = new Offer(run, ending, endedAt);
         }
         return offered;
+    }
+
+    private static string? ReadRecord(string path)
+    {
+        try { return System.IO.File.ReadAllText(path); }
+        catch (System.IO.IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    private static bool TryWriteRecord(string path, string content)
+    {
+        try
+        {
+            System.IO.File.WriteAllText(path, content);
+            return true;
+        }
+        catch (System.IO.IOException error)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.AppEndedByItself, "could not keep the crash record " + System.IO.Path.GetFileName(path) + ": " + error.GetType().Name);
+            return false;
+        }
+        catch (UnauthorizedAccessException error)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.AppEndedByItself, "could not keep the crash record " + System.IO.Path.GetFileName(path) + ": " + error.GetType().Name);
+            return false;
+        }
+    }
+
+    /// <summary>Plantoir's own record, then Windows', or null when there is neither.</summary>
+    public static string? CrashRecordContent(string? own, string? windows)
+    {
+        if (string.IsNullOrEmpty(own) && string.IsNullOrEmpty(windows)) return null;
+        if (string.IsNullOrEmpty(windows)) return own;
+        if (string.IsNullOrEmpty(own)) return windows;
+        return own + "\n" + windows;
+    }
+
+    /// <summary>
+    /// The values of an "Application Error" event 1000, in order: the app's
+    /// name, version and stamp, the module's name, version and stamp, the
+    /// exception code, the offset, the process id (decimal, or hex with 0x on
+    /// older Windows), its creation time, the app's path, the module's path.
+    /// </summary>
+    public static bool IsWindowsRecordOf(IReadOnlyList<string> values, int processId)
+    {
+        if (values.Count < 9) return false;
+        if (!string.Equals(values[0], "Plantoir.exe", StringComparison.OrdinalIgnoreCase)) return false;
+        string spelled = values[8].Trim();
+        int pid;
+        bool read = spelled.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            ? int.TryParse(spelled.AsSpan(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out pid)
+            : int.TryParse(spelled, NumberStyles.None, CultureInfo.InvariantCulture, out pid);
+        return read && pid == processId;
+    }
+
+    /// <summary>Windows' record as plain text: what crashed and where, never the computer's name. The report cleans the paths.</summary>
+    public static string WindowsRecordText(IReadOnlyList<string> values)
+    {
+        string At(int index) => index < values.Count ? values[index] : "";
+        return "Windows' record of the crash (Application Error, event 1000)\n"
+            + "application: " + At(0) + " " + At(1) + "\n"
+            + "module: " + At(3) + " " + At(4) + "\n"
+            + "exception code: " + At(6) + "\n"
+            + "offset: " + At(7) + "\n"
+            + "application path: " + At(10) + "\n"
+            + "module path: " + At(11) + "\n";
+    }
+
+    /// <summary>The file names of the crash records the trail's "app ended by itself" lines name, oldest first.</summary>
+    public static IReadOnlyList<string> CrashRecordNames(string trail)
+    {
+        var names = new List<string>();
+        foreach (string line in trail.Split('\n'))
+        {
+            if (!line.Contains(EndedMarker, StringComparison.Ordinal)) continue;
+            var match = System.Text.RegularExpressions.Regex.Match(line, @"\bcrash-\d+\.txt\b");
+            if (match.Success && !names.Contains(match.Value)) names.Add(match.Value);
+        }
+        return names;
+    }
+
+    /// <summary>
+    /// Windows' record of a crash of <paramref name="processId"/> since the run
+    /// opened, read with wevtutil (no setting changed, nothing waited for); null
+    /// when there is none or the log cannot be read.
+    /// </summary>
+    private static (string Text, DateTime At)? WindowsRecord(int processId, DateTime opened)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        int seconds = (int)Math.Min(int.MaxValue / 1000, Math.Max(60, (DateTime.Now - opened).TotalSeconds + 60));
+        string query = "*[System[Provider[@Name='Application Error'] and (EventID=1000) and TimeCreated[timediff(@SystemTime) <= " + (seconds * 1000L) + "]]]";
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(Environment.SystemDirectory, "wevtutil.exe"))
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8,
+            };
+            foreach (string argument in new[] { "qe", "Application", "/q:" + query, "/f:xml", "/rd:true", "/c:50" }) start.ArgumentList.Add(argument);
+            using var process = System.Diagnostics.Process.Start(start);
+            if (process is null) return null;
+            string xml = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            var root = System.Xml.Linq.XElement.Parse("<events>" + xml + "</events>");
+            foreach (var entry in root.Elements())
+            {
+                var values = new List<string>();
+                DateTime at = DateTime.Now;
+                foreach (var element in entry.Descendants())
+                {
+                    if (element.Name.LocalName == "Data") values.Add(element.Value);
+                    if (element.Name.LocalName == "TimeCreated" && DateTime.TryParse((string?)element.Attribute("SystemTime"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime utc))
+                        at = utc.ToLocalTime();
+                }
+                if (at >= opened && IsWindowsRecordOf(values, processId)) return (WindowsRecordText(values), at);
+            }
+            return null;
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or System.IO.IOException or System.Xml.XmlException or InvalidOperationException)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.AppEndedByItself, "could not read the event log for the run of pid " + processId + ": " + error.GetType().Name);
+            return null;
+        }
     }
 
     private static bool StillRunning(int processId)

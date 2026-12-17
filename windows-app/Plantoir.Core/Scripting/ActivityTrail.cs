@@ -19,6 +19,8 @@ public static class ActivityTrail
         AppClosed,
         /// <summary>#1084: a run that opened and never closed, judged once at the next launch (<see cref="EndedByItself"/>).</summary>
         AppEndedByItself,
+        /// <summary>#1084: the report offered at launch after a run ended by itself, then the teacher's answer (<see cref="ReportOffer"/>).</summary>
+        ReportOfferedAfterItEndedByItself,
         Machine,
         Helpers,
         WorkingFolderOpened,
@@ -1019,6 +1021,7 @@ public static class ActivityTrail
         Event.AppOpened => "app opened",
         Event.AppClosed => "app closed",
         Event.AppEndedByItself => "app ended by itself",
+        Event.ReportOfferedAfterItEndedByItself => "report offered after it ended by itself",
         Event.Machine => "machine described",
         Event.Helpers => "helpers described",
         Event.WorkingFolderOpened => "working folder opened",
