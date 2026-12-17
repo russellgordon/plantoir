@@ -271,7 +271,7 @@ final class UndoDeployOfferWiringTests: XCTestCase {
                 return UndoOutcome.undone(seq: 1)
             },
             typing: { (_: UndoDirection) in },
-            showCourse: { (_: String?, _: String?) in
+            showCourse: { (_: String?, _: String?, _: WorkspaceModel?) in
                 recorded.events.append("show")
             },
             say: { (_: String) in },
@@ -279,7 +279,7 @@ final class UndoDeployOfferWiringTests: XCTestCase {
                 recorded.events.append("read \(named)")
                 return read
             },
-            offerToDeploy: { (outcome: UndoOutcome, before: UndoDeployOffer.Before?, _: String?) in
+            offerToDeploy: { (outcome: UndoOutcome, before: UndoDeployOffer.Before?, _: String?, _: WorkspaceModel?) in
                 recorded.events.append("offer")
                 recorded.handedOn.append(outcome)
                 XCTAssertEqual(before, read)
@@ -288,5 +288,67 @@ final class UndoDeployOfferWiringTests: XCTestCase {
         await model.choose(.backward)
         XCTAssertEqual(recorded.events, ["read \(UndoJudgedStep.numbered(1))", "move", "show", "offer"])
         XCTAssertEqual(recorded.handedOn, [UndoOutcome.undone(seq: 1)])
+    }
+
+    /// Holds the window the menu would read as the front one, so a test
+    /// can bring another forward during the move.
+    final class FrontWindow {
+        var model: WorkspaceModel? = nil
+    }
+
+    /// The course is shown in, and the offer goes to, the window Undo was
+    /// chosen in, read at the choice: a window brought forward during the
+    /// move is not it (the review of u7-15, LOW 1). MUST FAIL with the
+    /// window read after the move.
+    func testTheWindowIsTheOneUndoWasChosenIn() async throws {
+        let scratch: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("deploy-offer-wiring-chosen-\(UUID().uuidString)", isDirectory: true)
+        roots.append(scratch)
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        let maker: UndoMenuAnswerTests = UndoMenuAnswerTests()
+        maker.scratch = scratch
+        let places: UndoMemoryPlaces = UndoMemoryPlaces()
+        let made = try maker.makeStep(action: "addSection", course: "TST1O", holds: "section", named: "chosen", places: places)
+        let root: URL = made.root
+        let state: UndoMenuState = UndoMenuState(
+            journal: made.journal,
+            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: root), courseCode: "TST1O") },
+            holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
+            resolveRoot: { _ in root }
+        )
+        await state.refresh()
+        let chosenWindow: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        let broughtForward: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        let front: FrontWindow = FrontWindow()
+        front.model = chosenWindow
+        let model: EditUndoCommandsModel = EditUndoCommandsModel(
+            menuState: state,
+            focus: { EditUndoFocus.nothing },
+            move: { (_: UndoDirection, _: UndoJudgedStep, _: UndoJournal) async -> UndoOutcome in
+                await MainActor.run {
+                    front.model = broughtForward
+                }
+                return UndoOutcome.undone(seq: 1)
+            },
+            typing: { (_: UndoDirection) in },
+            showCourse: { (_: String?, _: String?, chosenIn: WorkspaceModel?) in
+                front.shownIn.append(chosenIn)
+            },
+            say: { (_: String) in },
+            readBeforeTheMove: { (_: UndoJudgedStep, _: UndoJournal, _: String?) async -> UndoDeployOffer.Before? in
+                return nil
+            },
+            offerToDeploy: { (_: UndoOutcome, _: UndoDeployOffer.Before?, _: String?, chosenIn: WorkspaceModel?) in
+                front.offeredIn.append(chosenIn)
+            },
+            windowChosenIn: { () -> WorkspaceModel? in
+                return front.model
+            }
+        )
+        await model.choose(.backward)
+        XCTAssertEqual(front.shownIn.count, 1)
+        XCTAssertEqual(front.offeredIn.count, 1)
+        XCTAssertTrue(front.shownIn.first! === chosenWindow, "the course was shown in the window brought forward")
+        XCTAssertTrue(front.offeredIn.first! === chosenWindow, "the offer went to the window brought forward")
     }
 }
