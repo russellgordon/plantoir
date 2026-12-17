@@ -638,6 +638,10 @@ nonisolated enum JournaledWrite {
         // settled AND re-derived first: the recovery inside the begin below
         // leaves such a step for this one (the second hard review, MEDIUM 1).
         await UndoRecovery.recoverAndRederive(journal, resolveRoot: { folder in UndoReach.root(for: folder) }, places: places)
+        // A deploy's Undo cut off after its website was set: tried again at
+        // each change, through the host, in the background (D4a's review,
+        // MEDIUM 1).
+        UndoWebsiteRecovery.startSettling(journal, resolveRoot: { folder in UndoReach.root(for: folder) })
         let outcome: JournaledWriteOutcome = perform(ops: draft, in: journal, places: places)
         if case .applied = outcome, let root = draft.workingFolderURL {
             await UndoMaintainers.rederive(draft.ops, root: root)

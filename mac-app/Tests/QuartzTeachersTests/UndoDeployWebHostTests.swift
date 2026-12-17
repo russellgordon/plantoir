@@ -578,11 +578,12 @@ final class UndoDeployWebHostTests: XCTestCase {
     // MARK: - The fixes of D4a's review
 
     /// MEDIUM 1: an Undo Deploy cut off after the website was rolled back
-    /// (a crash or Force Quit) is finished by the recovery that runs at the
-    /// next launch, through the web host, off the main thread: the step
-    /// leaves the in-flight state, on the Redo side, the website on its
-    /// earlier version.
-    func testAnUndoCutOffAfterTheWebsiteIsFinishedByTheNextLaunch() async throws {
+    /// (a crash or Force Quit) is settled by the recovery that runs at the
+    /// next launch, through the web host, off the main thread, by the rule
+    /// of any step cut off before its swap ended: set back whole, the step
+    /// on the Undo side again and the website on the deploy's version, so
+    /// the course, the list and the website agree and Undo is offered.
+    func testAnUndoCutOffAfterTheWebsiteIsSettledByTheNextLaunch() async throws {
         try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"6750a1\""))
         try await deploy(to: [netlify])
         let deployed: UndoStepRecord = try XCTUnwrap(try head())
@@ -610,8 +611,8 @@ final class UndoDeployWebHostTests: XCTestCase {
         })
         let fold: UndoFold = try list.read()
         XCTAssertEqual(fold.records[deployed.step.seq]?.phase.isInFlight, false, "the step is settled")
-        XCTAssertEqual(try redoCandidate()?.step.seq, deployed.step.seq, "Undo Deploy finished")
-        XCTAssertEqual(host.shown("netlify", "3f1c"), netlifyVersion("6750a1"))
+        XCTAssertEqual(try head()?.step.seq, deployed.step.seq, "set back whole: Undo Deploy is offered again")
+        XCTAssertEqual(host.shown("netlify", "3f1c"), netlifyVersion("6751b2"), "the website set back with the course")
     }
 
     /// MEDIUM 1: with no host to read (none set, as in a test or before the
