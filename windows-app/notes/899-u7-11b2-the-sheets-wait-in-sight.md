@@ -42,7 +42,7 @@ The list's lock held as another process holds it; once the step waits, a main-ac
 
 ## Must-fail lines
 
-`windows-app/notes/899-u7-11b2-mustfail.json`, 7 rows, each `find` once (checked by script): 1 and 2 the shared wait (second press; the button back before the change), 3 Add Section's step on the main actor, 4 Save's step on the main actor, 5 the sheet back on the sync form, 6 Save without the spinner, 7 the course's copy showing the new section while the step waits (the look's finding). None run by the writer. None can wait for ever: a step on the main actor gives up after the lock's 2 s.
+`windows-app/notes/899-u7-11b2-mustfail.json`, 9 rows, each `find` once (checked by script): 1 and 2 the shared wait (second press; the button back before the change), 3 Add Section's step on the main actor, 4 Save's step on the main actor, 5 the sheet back on the sync form, 6 Save without the spinner, 7 the course's copy showing the new section while the step waits, 8 and 9 a greyed button still wearing the accent (the look's findings). None run by the writer. None can wait for ever: a step on the main actor gives up after the lock's 2 s.
 
 ## The look (2026-12-17, under `SCREEN.lock`)
 
@@ -50,6 +50,7 @@ My own Debug build (`dd-wt-899-u7-11b2`), its own `--state-dir` and working fold
 
 - Seen: the sheet open; Cancel greyed; Add Section greyed with a small spinner to its left; Add Section did not move. After the lock was let go the sheet closed by itself and `section4` was on disk.
 - **Found and fixed:** while it waited, the sheet read "EXC2O already has sections 1, 2, 3 and 4." and, in red, "Section 4 of EXC2O already exists.": `planTheSection` set the course's copy to the new sections before the make (always so; invisible while the window waited). The copy now keeps the sections it has until the step is made (`finish` reads the file back, as before); test 1's probe now reads the sections too, and must-fail row 7 guards it.
+- **Second look, found and fixed:** with a number that can be added, the greyed Add Section still wore the accent blue (`defaultButton(isEnabled:)` did not know of the wait), which #364 settled reads as enabled. Add Section's `isEnabled`, and Course Settings' accent choice for Save, now count the wait; the source row checks both; rows 8 and 9. Third look below.
 
 ## For Windows (documentation 12)
 

@@ -156,7 +156,9 @@ struct AddSectionSheet: View {
                         await performAdd()
                     }
                 }
-                .defaultButton(isEnabled: canAdd && whyAddWaits == nil)
+                // Off the accent while it waits, as any greyed default
+                // button is (#364): a disabled accent button reads as enabled.
+                .defaultButton(isEnabled: canAdd && whyAddWaits == nil && !addWait.isWaiting)
                 .accessibilityIdentifier("addSectionConfirmButton")
                 .greyedWithASpinner(whileWaiting: addWait.isWaiting)
             }

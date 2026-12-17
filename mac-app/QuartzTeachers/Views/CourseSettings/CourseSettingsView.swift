@@ -625,7 +625,9 @@ struct CourseSettingsView: View {
     /// they cannot disagree.
     @ViewBuilder
     var saveButton: some View {
-        if SaveEnablement.saveWearsTheAccent(
+        // Off the accent while a Save waits for the Undo list (#899
+        // u7-11b-2): greyed, it must look greyed (#364).
+        if !saveWait.isWaiting && SaveEnablement.saveWearsTheAccent(
             hasUnsavedChanges: course.configuration.hasUnsavedChanges, holdingProblem: holdingProblem
         ) {
             Button("Save") {

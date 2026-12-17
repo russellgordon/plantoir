@@ -205,15 +205,20 @@ final class SheetWaitsInSightTests: XCTestCase {
         let testsFolder: URL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let appFolder: URL = testsFolder.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("QuartzTeachers", isDirectory: true)
-        let sheets: [(file: String, mustUse: String, mustNotUse: String)] = [
-            ("Views/Wizard/AddSectionSheet.swift", "SectionAdder.addSectionOffTheMainActor(", "SectionAdder.addSection("),
-            ("Views/CourseSettings/CourseSettingsView.swift", "writeAsOneStepOffTheMainActor(", "writeAsOneStep("),
+        // Each also takes its button off the accent while it waits (#364:
+        // a greyed accent button reads as enabled; the look, 2026-12-17).
+        let sheets: [(file: String, mustUse: String, mustNotUse: String, offTheAccent: String)] = [
+            ("Views/Wizard/AddSectionSheet.swift", "SectionAdder.addSectionOffTheMainActor(", "SectionAdder.addSection(",
+             "whyAddWaits == nil && !addWait.isWaiting)"),
+            ("Views/CourseSettings/CourseSettingsView.swift", "writeAsOneStepOffTheMainActor(", "writeAsOneStep(",
+             "if !saveWait.isWaiting && SaveEnablement.saveWearsTheAccent("),
         ]
         var waiting: [String] = []
         for sheet in sheets {
             let text: String = try String(contentsOf: appFolder.appendingPathComponent(sheet.file), encoding: .utf8)
             let usesTheWait: Bool = text.contains("greyedWithASpinner(whileWaiting:") && text.contains(".start {")
-            if !text.contains(sheet.mustUse) || text.contains(sheet.mustNotUse) || !usesTheWait {
+            if !text.contains(sheet.mustUse) || text.contains(sheet.mustNotUse) || !usesTheWait
+                || !text.contains(sheet.offTheAccent) {
                 waiting.append(sheet.file)
             }
         }

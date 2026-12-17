@@ -75,5 +75,27 @@
     ],
     "mustFail": "testAddSectionStaysOpenGreyedThenAddsOnceAndCloses",
     "what": "Add Section sheet: while it waits the sheet says the new section already exists"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Views/Wizard/AddSectionSheet.swift",
+    "find": "whyAddWaits == nil && !addWait.isWaiting)",
+    "replace": "whyAddWaits == nil)",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testTheSheetsUseTheWaitInSight",
+    "what": "Add Section sheet: greyed but still wearing the accent while it waits"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+    "find": "        if !saveWait.isWaiting && SaveEnablement.saveWearsTheAccent(",
+    "replace": "        if SaveEnablement.saveWearsTheAccent(",
+    "classes": [
+      "SheetWaitsInSightTests"
+    ],
+    "mustFail": "testTheSheetsUseTheWaitInSight",
+    "what": "Course Settings Save: greyed but still wearing the accent while it waits"
   }
 ]

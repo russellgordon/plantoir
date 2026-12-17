@@ -78,7 +78,7 @@ final class SaveEnablesTests: XCTestCase {
         )
         let start: Range<String.Index> = try XCTUnwrap(source.range(of: "var saveButton: some View {"))
         let rest: Substring = source[start.upperBound...]
-        let branchStart: Range<Substring.Index> = try XCTUnwrap(rest.range(of: "if SaveEnablement.saveWearsTheAccent("))
+        let branchStart: Range<Substring.Index> = try XCTUnwrap(rest.range(of: "SaveEnablement.saveWearsTheAccent("))
         let elseStart: Range<Substring.Index> = try XCTUnwrap(rest.range(of: "} else {"))
         let accentBranch: Substring = rest[branchStart.lowerBound..<elseStart.lowerBound]
         XCTAssertEqual(SaveEnablesTests.occurrences(of: ".borderedProminent", in: String(accentBranch)), 1)
