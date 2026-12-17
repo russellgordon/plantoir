@@ -1,0 +1,65 @@
+[
+ {
+  "name": "1 the archive deleted at restore again",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "        step.MoveAFile(item.FilePath, heldZip);\n",
+  "new": "        File.Delete(item.FilePath);\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.UndoTakesTheCourseOutAndPutsTheArchiveBack"
+ },
+ {
+  "name": "2 the held archive listed in Archived",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "        string heldZip = Path.Combine(heldPlace, Path.GetFileName(item.FilePath));",
+  "new": "        string heldZip = Path.Combine(Path.GetDirectoryName(item.FilePath)!, \"held-\" + Path.GetFileName(item.FilePath));",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.RestoreIsOneStepHeldByItsArchive"
+ },
+ {
+  "name": "3 Undo leaves the folder (the zip read at the move's from going back)",
+  "file": "windows-app/Plantoir.Core/Undo/UndoHeldByZip.cs",
+  "old": "        if (backward) return heldBy.Zip;",
+  "new": "        if (!backward) return heldBy.Zip;",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.UndoTakesTheCourseOutAndPutsTheArchiveBack"
+ },
+ {
+  "name": "4 the held archive pruned too early (an older step releases a zip a step on the list holds)",
+  "file": "windows-app/Plantoir.Core/Undo/UndoHeldByZip.cs",
+  "old": "                if (namedOnTheList is not null && namedOnTheList.Contains(zip)) continue;",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.TheHeldArchiveGoesOnlyWhenTheStepLeavesTheList"
+ },
+ {
+  "name": "5 an edited course not greyed",
+  "file": "windows-app/Plantoir.Core/Undo/UndoMadeFolderCheck.cs",
+  "old": "                return UndoAsMade.IsAsMade(made, madeBytes, now, folderFull, rule) ? Answer.NothingMadeSince : Answer.ContentMadeSince;",
+  "new": "                return Answer.NothingMadeSince;",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.APageEditedSinceGreysUndo"
+ },
+ {
+  "name": "6 Redo reads the zip where it is not (the held place)",
+  "file": "windows-app/Plantoir.Core/Undo/UndoHeldByZip.cs",
+  "old": "            if (other.Kind == UndoOp.Move && other.From is { } from && string.Equals(other.To, heldBy.Zip, StringComparison.Ordinal)) return from;",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.RedoRestoresItAgain"
+ },
+ {
+  "name": "7 heldBy dropped from the createTree",
+  "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+  "old": "        if (heldBy is not null) _heldBy[Path.GetFullPath(fullPath)] = heldBy;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.RestoreIsOneStepHeldByItsArchive"
+ },
+ {
+  "name": "8 the staging record not written before the unpack",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "            RestoreRecord.Write(record, staging); // unpacking, before the unpack\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.TheStagingRecordIsWrittenBeforeTheUnpack"
+ },
+ {
+  "name": "9 a restore refused for another change says the door's words",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "            catch (UndoStepAnotherChangeException another)\n            {\n                // Nothing moved: said as another change still being made",
+  "new": "            catch (UndoStepAnotherChangeException another) when (another is null)\n            {\n                // Nothing moved: said as another change still being made",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromArchivedStepTests.ARestoreRefusedForAnotherChangeSaysItsSentence"
+ }
+]
