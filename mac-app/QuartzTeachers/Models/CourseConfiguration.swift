@@ -1713,8 +1713,21 @@ class CourseConfiguration {
     /// each step is made off the main actor (`makeOffTheMainActor()`), so
     /// while another change holds the list the window keeps answering and
     /// Save stays greyed with a spinner beside it until the change is made.
+    ///
+    /// The form is not greyed meanwhile (every Command-S would take the
+    /// cursor out of the text box), so a teacher can type while it waits
+    /// (#899 u7-11b-3, the review's LOW 1). What was typed since the Save
+    /// was handed over is KEPT: once the file is read back, this copy is
+    /// the file merged per key with the edit (`merged(mine:base:onDisk:)`,
+    /// the handed-over values the base), and `lastSavedData` stays the
+    /// file, so the edit shows as unsaved and Save can be pressed again.
+    /// `whileTheFileIsShown` runs while this copy is still exactly the file
+    /// as saved, so the Save's report names what was saved, never the edit.
     @discardableResult
-    func writeAsOneStepOffTheMainActor(to url: URL, madeBy maker: UndoStepMaker) async throws -> WriteResult {
+    func writeAsOneStepOffTheMainActor(
+        to url: URL, madeBy maker: UndoStepMaker,
+        whileTheFileIsShown reportTheSave: @MainActor () -> Void = {}
+    ) async throws -> WriteResult {
         var attempts: Int = 0
         while true {
             let courseFolder: URL = url.deletingLastPathComponent()
@@ -1723,13 +1736,22 @@ class CourseConfiguration {
                 section: nil, maker: maker, holds: "course"
             )
             let planned: PlannedWrite = try planWrite(to: url, into: step)
+            let handedOver: [String: Any] = values
             do {
                 try await step.makeOffTheMainActor()
             } catch JournaledStepError.refused(.changedSince, _) where attempts < 3 {
                 attempts += 1
                 continue
             }
+            let typedSince: [String: Any] = values
             finishWrite(planned)
+            reportTheSave()
+            if !NSDictionary(dictionary: typedSince).isEqual(to: handedOver) {
+                var unused: WriteResult = WriteResult()
+                values = CourseConfiguration.merged(
+                    mine: typedSince, base: handedOver, onDisk: values, result: &unused
+                )
+            }
             return planned.result
         }
     }

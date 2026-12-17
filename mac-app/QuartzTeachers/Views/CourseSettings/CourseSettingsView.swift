@@ -253,6 +253,9 @@ struct CourseSettingsView: View {
                         noticeAfterChange: { name, change in
                             return noticeAfterFolderChange(name, change: change, scope: .shared)
                         },
+                        noticeAfterAdding: { name in
+                            return await noticeAfterAddingAFolder(name, scope: .shared)
+                        },
                         renameRun: renames.sharedFolders
                     )
                     // Which of those hold curriculum expectations, each with a
@@ -316,6 +319,9 @@ struct CourseSettingsView: View {
                         renameCanNoLongerBeHalted: renameSwapHasBegun,
                         noticeAfterChange: { name, change in
                             return noticeAfterFolderChange(name, change: change, scope: .perSection)
+                        },
+                        noticeAfterAdding: { name in
+                            return await noticeAfterAddingAFolder(name, scope: .perSection)
                         },
                         renameRun: renames.perSectionFolders
                     )
@@ -906,8 +912,26 @@ struct CourseSettingsView: View {
             }
             // ONE step on the list, whatever it changes: one `editJSON` per
             // setting it changes (#899 U4a). Revert writes nothing.
+            // What the Save reports is read while the copy is the file as
+            // saved (#899 u7-11b-3): an edit typed while it waited is kept
+            // in the form, unsaved, and never called saved.
+            var hiddenAfter: [String] = []
+            var printingAfter: SettingsSaveNotice.PrintingSnapshot? = nil
+            var scheduledDeploysAtSave: [SettingsSaveNotice.ScheduledDeployAtSave] = []
             let result: CourseConfiguration.WriteResult = try await course.configuration.writeAsOneStepOffTheMainActor(
-                to: course.configFileURL, madeBy: UndoStepMaker.sheet("saveCourseSettings")
+                to: course.configFileURL, madeBy: UndoStepMaker.sheet("saveCourseSettings"),
+                whileTheFileIsShown: {
+                    hiddenAfter = course.configuration.hiddenItems
+                    printingAfter = SettingsSaveNotice.PrintingSnapshot(course.configuration)
+                    scheduledDeploysAtSave = SettingsSaveNotice.scheduledDeploysAtSave(
+                        before: onDisk,
+                        saved: course,
+                        scheduled: SettingsSaveNotice.scheduledDeploysStillToCome(
+                            courseCode: course.code, workingFolder: URL(fileURLWithPath: workingFolderPath)
+                        ),
+                        cloudflareAccountID: AppSettings.shared.cloudflareAccountID
+                    )
+                }
             )
             let notice: SettingsSaveNotice? = SettingsSaveNotice.afterSave(
                 folderPath: workingFolderPath,
@@ -915,14 +939,7 @@ struct CourseSettingsView: View {
                 previewLeases: PreviewLeases.active,
                 publishes: CourseActivity.activePublishes,
                 replacedChangesFromElsewhere: result.replacedChangesFromElsewhere,
-                scheduledDeploys: SettingsSaveNotice.scheduledDeploysAtSave(
-                    before: onDisk,
-                    saved: course,
-                    scheduled: SettingsSaveNotice.scheduledDeploysStillToCome(
-                        courseCode: course.code, workingFolder: URL(fileURLWithPath: workingFolderPath)
-                    ),
-                    cloudflareAccountID: AppSettings.shared.cloudflareAccountID
-                )
+                scheduledDeploys: scheduledDeploysAtSave
             )
             saveNotice = notice
             var printingBefore: SettingsSaveNotice.PrintingSnapshot? = nil
@@ -932,11 +949,11 @@ struct CourseSettingsView: View {
             ActivityTrail.note(.settingsSaved, SettingsSaveNotice.trailLine(
                 courseCode: course.code,
                 hiddenBefore: hiddenBefore,
-                hiddenAfter: course.configuration.hiddenItems,
+                hiddenAfter: hiddenAfter,
                 result: result,
                 notice: notice,
                 printingBefore: printingBefore,
-                printingAfter: SettingsSaveNotice.PrintingSnapshot(course.configuration)
+                printingAfter: printingAfter
             ))
             didJustSave = true
             Task {
@@ -1594,19 +1611,32 @@ struct CourseSettingsView: View {
         switch change {
         case .added:
             let outcome: FolderScaffold.Outcome = createFoldersOnDisk(named: name, scope: scope)
-            if outcome.foldersCreated > 0 {
-                ActivityTrail.note(
-                    .folderCreated,
-                    CourseSettingsView.folderCreatedTrailLine(
-                        name: name, courseCode: course.code, scope: scope, outcome: outcome
-                    )
-                )
-                return SpecialNames.addCreatesTheFolderMessage(name: name)
-            }
-            return nil
+            return noticeAfterFoldersMade(name, scope: scope, outcome: outcome)
         case .removed:
             return SpecialNames.removeLeavesTheFolderOnDiskMessage(name: name)
         }
+    }
+
+    /// `noticeAfterFolderChange(_, change: .added, ...)` from Add's press
+    /// (#899 u7-11b-3): the folders made in a step that waits for the Undo
+    /// list off the main actor, the add popover open meanwhile.
+    func noticeAfterAddingAFolder(_ name: String, scope: FolderScope) async -> String? {
+        let outcome: FolderScaffold.Outcome = await createFoldersOnDiskOffTheMainActor(named: name, scope: scope)
+        return noticeAfterFoldersMade(name, scope: scope, outcome: outcome)
+    }
+
+    /// The trail line and the notice once a folder's folders are made.
+    func noticeAfterFoldersMade(_ name: String, scope: FolderScope, outcome: FolderScaffold.Outcome) -> String? {
+        if outcome.foldersCreated > 0 {
+            ActivityTrail.note(
+                .folderCreated,
+                CourseSettingsView.folderCreatedTrailLine(
+                    name: name, courseCode: course.code, scope: scope, outcome: outcome
+                )
+            )
+            return SpecialNames.addCreatesTheFolderMessage(name: name)
+        }
+        return nil
     }
 
     /// The trail's line for a folder added in Course Settings: which folder,
@@ -1650,6 +1680,38 @@ struct CourseSettingsView: View {
     func createFoldersOnDisk(
         named name: String, scope: FolderScope, created: String = SectionAdder.timestamp()
     ) -> FolderScaffold.Outcome {
+        guard let planned = planFoldersOnDisk(named: name, scope: scope, created: created) else {
+            return FolderScaffold.Outcome()
+        }
+        do {
+            try planned.step.make()
+        } catch {
+            return FolderScaffold.Outcome()
+        }
+        return planned.outcome
+    }
+
+    /// `createFoldersOnDisk` from Add's press (#899 u7-11b-3): the same
+    /// plan, its step made off the main actor (`makeOffTheMainActor()`).
+    func createFoldersOnDiskOffTheMainActor(
+        named name: String, scope: FolderScope, created: String = SectionAdder.timestamp()
+    ) async -> FolderScaffold.Outcome {
+        guard let planned = planFoldersOnDisk(named: name, scope: scope, created: created) else {
+            return FolderScaffold.Outcome()
+        }
+        do {
+            try await planned.step.makeOffTheMainActor()
+        } catch {
+            return FolderScaffold.Outcome()
+        }
+        return planned.outcome
+    }
+
+    /// The folders a new name needs, planned into one step with their
+    /// pages; nil when every folder is already there.
+    func planFoldersOnDisk(
+        named name: String, scope: FolderScope, created: String
+    ) -> (step: JournaledStep, outcome: FolderScaffold.Outcome)? {
         let sectionNumbers: [Int] = course.configuration.sectionNumbers
         let locations: [URL] = SpecialFolderRenamer.folderLocations(
             named: name, scope: scope,
@@ -1666,7 +1728,7 @@ struct CourseSettingsView: View {
             newFolders.append(location)
         }
         if newFolders.isEmpty {
-            return FolderScaffold.Outcome()
+            return nil
         }
         let pages: [FolderScaffold.Page] = FolderScaffold.pages(
             forFolderNamed: name,
@@ -1687,12 +1749,7 @@ struct CourseSettingsView: View {
         let outcome: FolderScaffold.Outcome = FolderScaffold.planPages(
             pages, intoNewFolders: newFolders, courseDirectory: course.directoryURL, into: step
         )
-        do {
-            try step.make()
-        } catch {
-            return FolderScaffold.Outcome()
-        }
-        return outcome
+        return (step: step, outcome: outcome)
     }
 
     // MARK: - What a removal or an untick may do

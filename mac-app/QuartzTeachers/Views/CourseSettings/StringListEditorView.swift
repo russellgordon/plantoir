@@ -148,6 +148,16 @@ struct StringListEditorView: View {
     /// says nothing.
     var noticeAfterChange: ((_ name: String, _ change: ListChange) -> String?)? = nil
 
+    /// What adding a name makes on disk, awaited while the add popover stays
+    /// open, its Add greyed with a spinner (#899 u7-11b-3, Round 19 number
+    /// 2): Course Settings' Add Folder, whose folders are a step that waits
+    /// for the Undo list. Answers the notice, as `noticeAfterChange` does.
+    /// Nil: adding is told by `noticeAfterChange` at once.
+    var noticeAfterAdding: ((_ name: String) async -> String?)? = nil
+
+    /// Add while what it makes waits for the Undo list.
+    @State var addWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
+
     @State var newItemName: String = ""
     @State var pendingRemoval: PendingRemoval? = nil
     @State var activeExplanation: ActiveExplanation? = nil
@@ -438,30 +448,34 @@ struct StringListEditorView: View {
                 .borderedTextField()
                 .focused($addFieldIsFocused)
                 .onSubmit {
-                    if canAdd {
-                        addNewItem()
-                        isAddingItem = false
+                    if canAdd && !addWait.isWaiting {
+                        addNewItemAndClose()
                     }
                 }
+                .disabled(addWait.isWaiting)
                 // The popover shows only the prompt, so the field is named
                 // by its words (#1012).
                 .accessibilityLabel(Text(addFieldName))
                 .accessibilityIdentifier("addField-\(title)")
             HStack {
                 Spacer()
+                // While what Add makes waits for the Undo list, Cancel does
+                // nothing: the change is handed over (as in Add Section).
                 Button("Cancel", role: .cancel) {
                     isAddingItem = false
                 }
                 .keyboardShortcut(.cancelAction)
+                .disabled(addWait.isWaiting)
                 // Disabled rather than closing on a name that would not be
                 // added: a popover that closed on "media" would read as if
                 // the folder had been added.
                 Button("Add") {
-                    addNewItem()
-                    isAddingItem = false
+                    addNewItemAndClose()
                 }
-                .defaultButton(isEnabled: canAdd)
+                // Off the accent while it waits (#364).
+                .defaultButton(isEnabled: canAdd && !addWait.isWaiting)
                 .accessibilityIdentifier("addConfirm-\(title)")
+                .greyedWithASpinner(whileWaiting: addWait.isWaiting)
             }
         }
         .padding(14)
@@ -604,6 +618,28 @@ struct StringListEditorView: View {
             return nil
         }
         return normalized
+    }
+
+    /// Add's press: with `noticeAfterAdding`, the name is added and the
+    /// popover stays open, Add greyed with a spinner, until what it makes
+    /// is made; then it closes and the notice shows. Otherwise as before.
+    func addNewItemAndClose() {
+        guard let noticeAfterAdding else {
+            addNewItem()
+            isAddingItem = false
+            return
+        }
+        guard let normalized = StringListEditorView.normalizedItemName(newItemName, appendingMarkdownExtension: hidesMarkdownExtension),
+              !items.contains(normalized) else {
+            return
+        }
+        items.append(normalized)
+        onAdd?(normalized)
+        addWait.start {
+            notice = await noticeAfterAdding(normalized)
+            newItemName = ""
+            isAddingItem = false
+        }
     }
 
     /// Adds what is typed in the add popover, then clears the field.
