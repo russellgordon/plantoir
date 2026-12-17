@@ -36,7 +36,7 @@ internal sealed record UndoMemberChange(IReadOnlyList<string> KeyPath, UndoJson?
 /// <see cref="IOException"/>, so a caller that said "Nothing was changed: …"
 /// for a failed first write says the same sentence now.
 /// </summary>
-internal sealed class UndoStepRefusedException(UndoRefusal refusal, string message) : IOException(message)
+internal class UndoStepRefusedException(UndoRefusal refusal, string message) : IOException(message)
 {
     internal UndoRefusal Refusal { get; } = refusal;
 }
