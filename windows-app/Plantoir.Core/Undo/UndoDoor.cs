@@ -558,6 +558,7 @@ internal sealed partial class UndoDoor
         long seq = record.Seq;
         // The Edit menu moves only the step it named (the mac's u7-14c item 4):
         // a newer step judged since is another change, and nothing moves.
+        if (namedSeq is { } named && named != seq) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
         if (RootOf(record.Step) is not { } root) return new UndoOutcome(UndoOutcomeKind.NotAvailable);
         // Never undone or redone with its re-derivation skipped.
         foreach (UndoOp op in record.Step.Ops)

@@ -1,0 +1,72 @@
+[
+ {
+  "name": "1 titles ignore menuTitleCases: every step plain",
+  "file": "windows-app/Plantoir.Core/Undo/UndoMenuAnswer.cs",
+  "old": "        Name = UndoMenuTitles.Name(step.ActionKey, noun),\n",
+  "new": "        Name = null,\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuTests.TheCourseIsNamedOnlyForAnotherCourseOfTheSameFolder"
+ },
+ {
+  "name": "2 a title row lost: Add Section plain",
+  "file": "windows-app/Plantoir.Core/Undo/UndoMenuAnswer.cs",
+  "old": "        [\"addSection\"] = \"Add Section\",\n",
+  "new": "        [\"addSection\"] = null,\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoMenuAnswerCasesTests.EveryMenuTitleCaseIsTheWindowsTitle"
+ },
+ {
+  "name": "3 the class word ignored: Add Class in a club",
+  "file": "windows-app/Plantoir.Core/Undo/UndoMenuAnswer.cs",
+  "old": "            return plural.Replace(\"Class\", \"Meeting\", StringComparison.Ordinal);\n",
+  "new": "            return name;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoMenuAnswerCasesTests.EveryMenuTitleCaseIsTheWindowsTitle"
+ },
+ {
+  "name": "4 the front folder read as the first open window",
+  "file": "windows-app/Plantoir.Core/Models/AppSettings.cs",
+  "old": "            if (folder is null || inFrontAt > newest)\n",
+  "new": "            if (folder is null)\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuTests.TheSecondFolderInFrontIsTheOneRead"
+ },
+ {
+  "name": "5 the move ignores the named step (calls Undo())",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "backward ? list.Door().Undo(seq) : list.Door().Redo(seq)",
+  "new": "backward ? list.Door().Undo() : list.Door().Redo()",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoCommandsTests.AStepMadeAfterTheJudgingIsNotMoved"
+ },
+ {
+  "name": "6 the door moves a step other than the named one",
+  "file": "windows-app/Plantoir.Core/Undo/UndoDoor.cs",
+  "old": "        if (namedSeq is { } named && named != seq) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoCommandsTests.TheDoorRefusesAStepOtherThanTheNamedOne"
+ },
+ {
+  "name": "7 (CODE) added for a step of the front window's own course",
+  "file": "windows-app/Plantoir.Core/Undo/UndoMenuAnswer.cs",
+  "old": "if (Course is not null && !front.Shows(WorkingFolder, Course)) title +=",
+  "new": "if (Course is not null) title +=",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuTests.TheCourseIsNamedOnlyForAnotherCourseOfTheSameFolder"
+ },
+ {
+  "name": "8 the trail line undid or redid a change not written",
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoMenu.cs",
+  "old": "            trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndidOrRedidAChange, judged.Course, judged.Section, shown.Title));\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoCommandsTests.UndoMovesTheNamedStepAndWritesOneLine"
+ },
+ {
+  "name": "9 a page changed since leaves Undo enabled",
+  "file": "windows-app/Plantoir.Core/Undo/UndoMenuAnswer.cs",
+  "old": "return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun);",
+  "new": "return UndoMenuJudged.Titled(backward, step, isEnabled: true, noun);",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuTests.APageChangedSinceGreysTheItemStillNamingTheStep"
+ },
+ {
+  "name": "10 the answer judged on the calling thread",
+  "file": "windows-app/Plantoir.Core/Undo/UndoMenuAnswer.cs",
+  "old": "        Task.Run(() => Judge(door()));\n",
+  "new": "        Task.FromResult(Judge(door()));\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.EditUndoMenuTests.TheAnswerIsJudgedOffTheCallingThread"
+ }
+]

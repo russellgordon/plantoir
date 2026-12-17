@@ -96,7 +96,28 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     /// </summary>
     internal async Task<EditUndoChoice> Choose(bool backward, UndoMenuItem shown, Action<UndoTrailLine>? trail)
     {
-        await Task.CompletedTask;
-        throw new NotImplementedException("#949 E1: tests first");
+        UndoMenuJudged judged = backward ? Last.Undo : Last.Redo;
+        string? folder = JudgedFolder;
+        if (shown.Seq is not { } seq || !shown.IsEnabled || judged.Seq != seq)
+        {
+            return new EditUndoChoice(new UndoOutcome(UndoOutcomeKind.NotAvailable), null, folder);
+        }
+        UndoOutcome outcome;
+        try
+        {
+            UndoForThisProcess list = listFor(folder);
+            outcome = await Task.Run(() => backward ? list.Door().Undo(seq) : list.Door().Redo(seq));
+        }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        {
+            outcome = new UndoOutcome(UndoOutcomeKind.ListUnavailable);
+        }
+        bool moved = outcome.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone;
+        if (moved)
+        {
+            trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndidOrRedidAChange, judged.Course, judged.Section, shown.Title));
+        }
+        await Refresh();
+        return new EditUndoChoice(outcome, moved ? judged : null, folder);
     }
 }

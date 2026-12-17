@@ -54,7 +54,11 @@ internal sealed record UndoMenuJudged
     /// </summary>
     internal UndoMenuItem Shown(UndoMenuFront front)
     {
-        throw new NotImplementedException("#949 E1: tests first");
+        string word = UndoMenuTitles.Word(Backward);
+        if (Name is null) return new UndoMenuItem(word, IsEnabled, IsEnabled ? Seq : null);
+        string title = word + " " + Name;
+        if (Course is not null && !front.Shows(WorkingFolder, Course)) title += " (" + Course + ")";
+        return new UndoMenuItem(title, IsEnabled, IsEnabled ? Seq : null);
     }
 }
 
@@ -166,7 +170,14 @@ internal static class UndoMenuTitles
     /// </summary>
     internal static string? Name(string? actionKey, ClassNoun noun)
     {
-        throw new NotImplementedException("#949 E1: tests first");
+        if (actionKey is null) return null;
+        if (!Names.TryGetValue(actionKey, out string? name) || name is null) return null;
+        if (noun == ClassNoun.Meeting)
+        {
+            string plural = name.Replace("Classes", "Meetings", StringComparison.Ordinal);
+            return plural.Replace("Class", "Meeting", StringComparison.Ordinal);
+        }
+        return name;
     }
 
     /// <summary>The title the front window's own course shows for a step: "Undo " and its name, or plain.</summary>
@@ -245,12 +256,32 @@ internal sealed partial class UndoDoor
     /// </summary>
     internal UndoMenuJudged JudgeForTheMenu(bool backward)
     {
-        throw new NotImplementedException("#949 E1: tests first");
+        UndoReading reading = _journal.Read();
+        UndoOffered offered = _journal.Offer(reading);
+        UndoAnswer answer = backward ? offered.Undo : offered.Redo;
+        if (answer.Kind != UndoAnswerKind.Step || answer.Step is not { } record) return UndoMenuJudged.GreyedPlain(backward);
+        UndoStep step = record.Step;
+        if (!step.Readable) return UndoMenuJudged.GreyedPlain(backward);
+        if (RootOf(step) is not { } root) return UndoMenuJudged.GreyedPlain(backward);
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Kind == UndoOp.Recompute && !CanRederive(op)) return UndoMenuJudged.GreyedPlain(backward);
+        }
+        UndoCheck.PlanResult plan = UndoCheck.Plan(step.Ops, backward, relative => UndoCurrent.Read(FullPath(root, relative)),
+                                                   _journal.Blob, () => _journal.CanReach(step), new UndoWholeReads(root, _places),
+                                                   keptOriginal: UndoRecovery.KeptOriginal(step, root, _ => { }),
+                                                   keptOriginalUsed: _ => { }, ownSeq: step.Seq, leavesApart: true);
+        if (plan is UndoCheck.PlanResult.NotReadable or UndoCheck.PlanResult.FolderCannotBeReached)
+            return UndoMenuJudged.GreyedPlain(backward);
+        ClassNoun noun = UndoMenuTitles.NounOf(root, step.Course);
+        if (plan is UndoCheck.PlanResult.Ready) return UndoMenuJudged.Titled(backward, step, isEnabled: true, noun);
+        if (RefusalOf(plan).Kind == UndoRefusalKind.ChangedSince) return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun);
+        return UndoMenuJudged.Titled(backward, step, isEnabled: true, noun);
     }
 
     /// <summary>Undoes the step the Edit menu named; another step newest now: <see cref="UndoOutcomeKind.AnotherChangeIsUnderWay"/>, nothing moved.</summary>
-    internal UndoOutcome Undo(long namedSeq) => throw new NotImplementedException("#949 E1: tests first");
+    internal UndoOutcome Undo(long namedSeq) => Move(backward: true, namedSeq);
 
     /// <summary>Redoes the step the Edit menu named, by the same rule.</summary>
-    internal UndoOutcome Redo(long namedSeq) => throw new NotImplementedException("#949 E1: tests first");
+    internal UndoOutcome Redo(long namedSeq) => Move(backward: false, namedSeq);
 }
