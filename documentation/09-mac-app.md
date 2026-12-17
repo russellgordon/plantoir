@@ -20942,11 +20942,11 @@ built-in assistant's window, an outside assistant calling Plantoir's
 tools) is one step on it, strictly linear (ruling 9), kept across quits
 for the last 50 steps and 30 days, counted across the app (rulings 3 and
 5). The plan is the director's `plans/899-plan-final.md`; it is built in
-seven pieces, U1 to U7, each merged on its own behind one constant,
-`UndoSwitch.undoJournalIsLive`, which stays **off** until U7. While it is
-off the list is written in SHADOW: steps are recorded and never offered.
-Section ▸ Undo Last Change, Undo Getting Ready and the built-in assistant's
-own "undo that" work exactly as before, and no Edit ▸ Undo item exists.
+seven pieces, U1 to U7. There is one mode, and it is live: every step is
+recorded and offered, and an action whose step cannot be recorded is refused
+before anything changes (#899 M0, Round 25 number 2; the record-only
+"shadow" mode and its switch, `undoJournalIsLive`, are gone, and what
+follows about them is history).
 
 This section is U1, the journal core: the format, the lock, the
 write-ahead rule, recovery, the content check and the staged swap. The
@@ -21584,33 +21584,9 @@ number in the journal when it is written, whatever cleared it (the contract
 review found the first version wrote the refused step's number for a
 refusal and the highest for a deploy).
 
-**Steps recorded in shadow are never offered** (the director's ruling 1 on
-the third round). A shadow list has gaps by design: most writers are
-journaled only from U3 to U6, and a shadow begin that misses its 50 ms wait
-is dropped (579 and 986 of 1,600 with 8 processes at once). So the flip of
-the switch in U7 writes one `cleared` line, reason `wentLive`, before
-anything is offered (`UndoJournal.clearTheListAsTheSwitchGoesLive`), and the
-list starts empty. **Rejected:** offering them as they stand (the core
-review of the second round: the first Undo after the update could take back
-a publish from three weeks ago and leave the teacher's newest change, which
-nobody recorded, standing, and the content check passes whenever that page
-was not touched since); pruning them one by one (more lines, the same
-result).
-
-**A process still in shadow after the flip is not settled yet**
-(`undo.knownLimits.shadowProcessAfterTheFlip`, found by the Fable sweep of
-U1). An outside-assistant session that outlives an update runs the older
-build, switch off, and goes on writing shadow steps into the same list,
-which a live reader cannot tell from live ones. Measured standalone: after
-`goLive` and one live step, a shadow-mode step became the head the live app
-offered, and Undo took it back past a newer change the shadow process never
-recorded; and a live two-page step killed after its first swap, when the
-first process to take the lock was in shadow, was closed `interrupted`
-with one page published and the other not, both staged files left and no
-trail line. No v1 line changes for it; U7 picks one of two ways out before
-Windows ships anything (`undo.laterPieces.U7`): the shadow list in a folder
-of its own (`undo-shadow/`, the cheaper), or a key on every shadow begin
-that live readers never offer.
+**No switch goes live and no list is cleared for it** (#899 M0): no
+released version wrote steps, so the list starts empty, and a `cleared` line
+of reason `wentLive` is still read, though no version writes one.
 
 **An Undo refused for missing content clears the list too**, once it has
 said so (held question M9 on the second reviews; built as recommended behind

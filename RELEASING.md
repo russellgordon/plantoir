@@ -426,6 +426,10 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    that SHIPPED in this cut to its next release's number; a platform that
    shipped nothing keeps its number until its own cut ("After a cut", in
    that section, walks the cases through).
+1b. **No writer waits for a later piece of Undo (#899, M0).** On the Mac:
+   `TEST_RUNNER_PLANTOIR_RELEASE_CHECK=1 xcodebuild ... test -only-testing:QuartzTeachersTests/UndoWriterScanTests/testNoWriterWaitsBeforeARelease`
+   must pass, not skip: a teacher's change that is not yet a step would let a
+   later Undo pass over it. The suite skips it while v2.0.0 is being built.
 1a. **Cloudflare Pages vs Workers — every minor release (x.y.0), skip for
    patches.** Plantoir publishes to Cloudflare **Pages** (the default
    destination for new courses since #668). Cloudflare steers new projects
