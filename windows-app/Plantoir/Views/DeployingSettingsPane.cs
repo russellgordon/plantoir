@@ -156,14 +156,21 @@ public sealed class DeployingSettingsPane
             // Each change is one Undo step (#899 Win-32); a step refused
             // changes nothing, and the box goes back to what is stored (setting
             // it to the stored value changes nothing again).
-            void Choose(bool asked)
+            void ShowWhatIsStored()
             {
-                StopQuestionWording.SetAsked(question, asked, settings, StopQuestionChangedFrom.Settings);
                 bool stored = settings.AsksBeforeStopping(question);
                 if (box.IsChecked != stored) box.IsChecked = stored;
             }
-            box.Checked += (_, _) => Choose(true);
-            box.Unchecked += (_, _) => Choose(false);
+            box.Checked += (_, _) =>
+            {
+                StopQuestionWording.SetAsked(question, true, settings, StopQuestionChangedFrom.Settings);
+                ShowWhatIsStored();
+            };
+            box.Unchecked += (_, _) =>
+            {
+                StopQuestionWording.SetAsked(question, false, settings, StopQuestionChangedFrom.Settings);
+                ShowWhatIsStored();
+            };
             // A question's Don't ask again, ticked while this pane is open,
             // shows here at once (#1009's review). Setting the box to what is
             // stored already changes nothing, so it writes no second trail

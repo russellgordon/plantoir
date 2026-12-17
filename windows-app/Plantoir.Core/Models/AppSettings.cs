@@ -99,7 +99,8 @@ public sealed class AppSettings
         string stored = PreviewStartPage.Stored(choice);
         if (PreviewOpensAt == stored) return false;
         if (!ChangeAsAStep(nameof(PreviewOpensAt), new Undo.UndoJson.Text(PreviewOpensAt), new Undo.UndoJson.Text(stored))) return false;
-        PreviewOpensAt = stored;   // already so: the step's set gave this copy the value and its notice (FollowTheStore)
+        PreviewOpensAt = stored;
+        PreviewOpensAtChanged?.Invoke();
         return true;
     }
 
@@ -177,7 +178,8 @@ public sealed class AppSettings
         string member = question == StopQuestion.Deploy ? nameof(AsksBeforeStoppingADeploy) : nameof(AsksBeforeStoppingAShare);
         if (!ChangeAsAStep(member, new Undo.UndoJson.Bool(!asked), new Undo.UndoJson.Bool(asked))) return false;
         if (question == StopQuestion.Deploy) AsksBeforeStoppingADeploy = asked;
-        else AsksBeforeStoppingAShare = asked;   // already so, with its notice: FollowTheStore
+        else AsksBeforeStoppingAShare = asked;
+        StopQuestionSettingChanged?.Invoke(question);
         return true;
     }
 
@@ -351,6 +353,9 @@ public sealed class AppSettings
             ? Undo.UndoActionStep.WithNoWorkingFolder(maker, StepList, door)
             : Undo.UndoActionStep.WithNoCourse(maker, folder, StepList, door);
         step.SetExternal("preference:" + member, before, after);
+        // The step's own set is this change, not one under this copy: its
+        // notice is given once, by the caller, to this copy's listeners.
+        t_makingAStep = true;
         try
         {
             step.Make();
@@ -360,7 +365,15 @@ public sealed class AppSettings
         {
             return false;
         }
+        finally
+        {
+            t_makingAStep = false;
+        }
     }
+
+    /// <summary>True while this thread makes a Settings step (<see cref="FollowTheStore"/> then gives no notice).</summary>
+    [ThreadStatic]
+    private static bool t_makingAStep;
 
     /// <summary>
     /// The store changed one of these members under this copy (an Undo or a
@@ -369,6 +382,7 @@ public sealed class AppSettings
     /// </summary>
     internal void FollowTheStore(string member)
     {
+        if (t_makingAStep) return;
         if (member == nameof(PreviewOpensAt)) PreviewOpensAtChanged?.Invoke();
         else if (member == nameof(AsksBeforeStoppingADeploy)) StopQuestionSettingChanged?.Invoke(StopQuestion.Deploy);
         else if (member == nameof(AsksBeforeStoppingAShare)) StopQuestionSettingChanged?.Invoke(StopQuestion.Share);
