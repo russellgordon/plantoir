@@ -30,14 +30,21 @@ internal sealed record UndoMenuJudged
 
     internal long? Section { get; init; }
 
+    /// <summary>The lease an Undo of the step takes (#949 E2); null: none (no course, no step).</summary>
+    internal UndoStepLease? Lease { get; init; }
+
+    /// <summary>Greyed because something else holds the step's lease (the mac's <c>heldElsewhere</c>): the title still names the step.</summary>
+    internal bool IsHeldElsewhere { get; init; }
+
     // ---- Functions -------------------------------------------------------------------
 
     /// <summary>Greyed and plain (ruling 10: "Do not name the step or say why").</summary>
     internal static UndoMenuJudged GreyedPlain(bool backward) => new() { Backward = backward, IsEnabled = false };
 
     /// <summary>The step named, enabled or greyed, the class word the course's own.</summary>
-    internal static UndoMenuJudged Titled(bool backward, UndoStep step, bool isEnabled, ClassNoun noun) => new()
+    internal static UndoMenuJudged Titled(bool backward, UndoStep step, bool isEnabled, ClassNoun noun, string? root = null) => new()
     {
+        Lease = UndoStepLease.Of(step, root),
         Backward = backward,
         IsEnabled = isEnabled,
         Name = UndoMenuTitles.Name(step.ActionKey, noun),
@@ -227,13 +234,29 @@ internal static class UndoMenuReading
     internal static Task<UndoMenuJudgedAnswers> JudgeOffTheUiThread(Func<UndoDoor> door) =>
         Task.Run(() => Judge(door()));
 
+    /// <summary>
+    /// #949 E2 (the mac's <c>heldElsewhere</c>): an enabled answer whose
+    /// step's lease something else holds is greyed, its title still naming
+    /// the step; any other answer as judged.
+    /// </summary>
+    internal static UndoMenuJudged WithHolds(UndoMenuJudged judged, UndoHoldsInThisCopy holds)
+    {
+        if (!judged.IsEnabled || judged.Lease is not { } lease) return judged;
+        if (!UndoLeaseCheck.IsHeld(lease, holds)) return judged;
+        return judged with { IsEnabled = false, IsHeldElsewhere = true };
+    }
+
     /// <summary>Both answers, on the calling thread.</summary>
     internal static UndoMenuJudgedAnswers Judge(UndoDoor door)
     {
         ThreadSeam?.Invoke(Environment.CurrentManagedThreadId);
         try
         {
-            return new UndoMenuJudgedAnswers(door.JudgeForTheMenu(backward: true), door.JudgeForTheMenu(backward: false));
+            // What this copy holds is read once, after the list (#949 E2).
+            UndoMenuJudged undo = door.JudgeForTheMenu(backward: true);
+            UndoMenuJudged redo = door.JudgeForTheMenu(backward: false);
+            UndoHoldsInThisCopy holds = UndoHoldsInThisCopy.Now();
+            return new UndoMenuJudgedAnswers(WithHolds(undo, holds), WithHolds(redo, holds));
         }
         catch (Exception error) when (error is UndoJournalException or UndoListUnreadableException or IOException or UnauthorizedAccessException)
         {
@@ -274,9 +297,9 @@ internal sealed partial class UndoDoor
         if (plan is UndoCheck.PlanResult.NotReadable or UndoCheck.PlanResult.FolderCannotBeReached)
             return UndoMenuJudged.GreyedPlain(backward);
         ClassNoun noun = UndoMenuTitles.NounOf(root, step.Course);
-        if (plan is UndoCheck.PlanResult.Ready) return UndoMenuJudged.Titled(backward, step, isEnabled: true, noun);
-        if (RefusalOf(plan).Kind == UndoRefusalKind.ChangedSince) return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun);
-        return UndoMenuJudged.Titled(backward, step, isEnabled: true, noun);
+        if (plan is UndoCheck.PlanResult.Ready) return UndoMenuJudged.Titled(backward, step, isEnabled: true, noun, root);
+        if (RefusalOf(plan).Kind == UndoRefusalKind.ChangedSince) return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun, root);
+        return UndoMenuJudged.Titled(backward, step, isEnabled: true, noun, root);
     }
 
     /// <summary>Undoes the step the Edit menu named; another step newest now: <see cref="UndoOutcomeKind.AnotherChangeIsUnderWay"/>, nothing moved.</summary>

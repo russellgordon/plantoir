@@ -8,8 +8,8 @@ namespace Plantoir.Tests;
 /// #949 E1 (the mac's u7-13): <c>shared-rules.json</c> →
 /// <c>undo.menuAnswerCases</c> (what Edit ▸ Undo and Edit ▸ Redo show for the
 /// front window) and <c>undo.menuTitleCases</c> (each step's title, by action
-/// key), replayed through the Windows answer. A step whose section something
-/// else holds is E2's and stays held by name (<see cref="NamedGapLedger"/>).
+/// key), replayed through the Windows answer; a step whose section something
+/// else holds through the hold rule (#949 E2, <see cref="UndoHoldCasesTests"/>).
 /// </summary>
 public sealed class UndoMenuAnswerCasesTests
 {
@@ -48,7 +48,7 @@ public sealed class UndoMenuAnswerCasesTests
             Assert.True((bool)row["enabled"]! == shown.IsEnabled, name);
             replayed++;
         }
-        Assert.Equal(cases.Count - 1, replayed);
+        Assert.Equal(cases.Count, replayed);
     }
 
     /// <summary>The judged answer each situation is, by the rules of <c>menuAnswerCasesHow</c> (the judging itself: <see cref="EditUndoMenuTests"/>).</summary>
@@ -62,7 +62,10 @@ public sealed class UndoMenuAnswerCasesTests
         return situation switch
         {
             "nothing" or "unreachable" or "notReadable" or "redoDropped" => UndoMenuJudged.GreyedPlain(backward),
-            "pageChangedSince" or "redoChangedSince" or "heldElsewhere" => UndoMenuJudged.Titled(backward, step, isEnabled: false, ClassNoun.Class),
+            "pageChangedSince" or "redoChangedSince" => UndoMenuJudged.Titled(backward, step, isEnabled: false, ClassNoun.Class),
+            // Judged ready, then held: this copy deploys the step's section (#949 E2).
+            "heldElsewhere" => UndoMenuReading.WithHolds(UndoMenuJudged.Titled(backward, step, isEnabled: true, ClassNoun.Class, Folder),
+                                                         new UndoHoldsInThisCopy([UndoStepLease.ForWork(Folder, "TST1O", 1)])),
             "ready" or "setting" or "redoReady" => UndoMenuJudged.Titled(backward, step, isEnabled: true, ClassNoun.Class),
             _ => throw new ArgumentException("a situation this replay does not know: " + situation),
         };

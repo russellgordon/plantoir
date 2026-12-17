@@ -216,8 +216,8 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         {
             return await Task.Run(() =>
             {
-                UndoForThisProcess list = listFor(folder);
-                return backward ? list.Door().Undo(seq) : list.Door().Redo(seq);
+                // The step's lease held while it moves, and let go however it ends (#949 E2).
+                return UndoLeaseTaking.Move(listFor(folder), backward, seq);
             });
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)

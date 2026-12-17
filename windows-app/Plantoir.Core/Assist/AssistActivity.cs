@@ -116,6 +116,12 @@ public static class AssistActivity
                 && Plantoir.Core.Models.WorkingFolder.IsTheSame(session.FolderPath, folderPath));
     }
 
+    /// <summary>Every section an assistant window is working on now (#949 E2: each holds its section for an Undo).</summary>
+    internal static List<Session> WorkingSessions()
+    {
+        lock (Gate) return Working.ToList();
+    }
+
     /// <summary>Forget everything, for tests — process-wide state that
     /// outlives a test answers the next test's questions.</summary>
     public static void Reset()

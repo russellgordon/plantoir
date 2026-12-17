@@ -61,7 +61,8 @@ public sealed class EditMenuUndo
 
     /// <summary>
     /// A list's lock given back in this process (a step, an Undo, a Redo, a
-    /// recovery, made or refused): the menu is judged again, on this event and
+    /// recovery, made or refused), or a hold on a step begun or let go
+    /// (#949 E2): the menu is judged again, on this event and
     /// never on a timer. Raised on the thread that gave the lock back.
     /// </summary>
     public static event Action? ListGivenBack;
@@ -71,6 +72,13 @@ public sealed class EditMenuUndo
     static EditMenuUndo()
     {
         UndoJournal.LockGivenBack += journal => ListGivenBack?.Invoke();
+        // #949 E2: a hold on a step begun or let go (a build, a deploy, an
+        // assistant's turn, a restore, a rename, a copy, an Undo): judged
+        // again on the event, never on a timer.
+        Models.CourseActivity.UndoHoldsChanged += () => ListGivenBack?.Invoke();
+        Models.CourseActivity.PublishChanged += () => ListGivenBack?.Invoke();
+        Models.CourseActivity.FolderRenameChanged += () => ListGivenBack?.Invoke();
+        Assist.AssistActivity.Changed += () => ListGivenBack?.Invoke();
     }
 
     internal EditMenuUndo(EditUndoMenu menu, Action<UndoTrailLine>? trail)

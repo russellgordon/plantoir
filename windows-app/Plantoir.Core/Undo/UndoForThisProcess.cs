@@ -67,7 +67,8 @@ internal sealed class UndoForThisProcess
     {
         try
         {
-            UndoRecoveryRun run = Door().Recover();
+            // Each step recovery may move held while it runs (#949 E2, the mac's u7-10c item 3).
+            UndoRecoveryRun run = UndoRecoveryLeases.RecoverHolding(this);
             if (run.NotRun is { } why) diagnostic?.Invoke($"undo recovery at launch did not run: {why}");
             if (run.Settled.Count > 0) diagnostic?.Invoke($"undo recovery at launch settled {run.Settled.Count} step(s) in {Folder}");
             return run;

@@ -487,9 +487,6 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>undo.reachCases</c>, by case <c>name</c>: the mac's u7-18, where a step's working folder is looked for (its own path first, then the ONE File ▸ Open Recent folder carrying its id). Windows looks only at the step's own path until its copy, so every row is held.</summary>
     internal const string UndoReachCases = "shared-rules.json → undo.reachCases";
 
-    /// <summary><c>shared-rules.json</c> → <c>undo.holdCases</c>, by case <c>name</c>: the mac's u7-12, an Undo or Redo takes the work lease its step's <c>holds</c> names while it runs, and is not available while anything else holds it. Windows takes no lease for an Undo until its copy, so every row is held.</summary>
-    internal const string UndoHoldCases = "shared-rules.json → undo.holdCases";
-
     /// <summary><c>shared-rules.json</c> → <c>undo.menuAnswerCases</c>, by case <c>name</c>: the mac's u7-13, what Edit ▸ Undo and Edit ▸ Redo show for the front window (greyed plain, greyed titled, or enabled and titled, the course in brackets for another course or window), computed off the UI thread. Windows has no Edit ▸ Undo until its copy, so every row is held.</summary>
     internal const string UndoMenuAnswerCases = "shared-rules.json → undo.menuAnswerCases";
 
@@ -608,10 +605,6 @@ internal static class NamedGapLedger
     // the Windows copy of U4c
     // The Windows copy of the mac's #899 u7-22: a change refused because another is still being made.
     private const string Reason899U7_22 = "the mac's u7-22 for #899 (2026-12-15; Win-36 copies it): an action refused because the Undo list is held by another change to the course (the list's lock held, or a step left part way to settle first) says its own first paragraph from undo.wording.refusedForAnotherChange, names filled in, ending with endingForTheCourse when a step of the same course is left part way and with endingWhenTheListIsBusy when the list's lock is held (it covers every course, so no course is named; whenTheListIsBusy), then waitAMoment as a second short paragraph (Round 15 rulings 2 and 3, Round 18), and a restore refused for that reason writes restoreCourseTrailLine or restoreSectionTrailLine, or their WhenTheListIsBusy forms, to the activity trail; Win-36 (2026-12-16) says every sentence whose action makes an Undo step on Windows today (addSection, unitWord, both restores and their trail lines, renameCourse, copyPage, newCourse, timetable, renameFolder, saveCourseSettings, redateClasses, makeRoomForClasses); removeCourse, removeSection, deployLaterSet and deployLaterCancelled are said once their actions make a step on Windows, so the member stays held";
-    // the Windows copy of u7-12
-    private const string Reason899U7_12 = "the mac's u7-12 for #899 (2026-12-16): an Undo or Redo of a step takes, for as long as it runs, the work lease its step's holds names (section: that section's, written as a build lease naming the section; course: course-wide; a step with no course: none) and lets it go however it ends; while another program's lease of any kind holding that section (or naming no sections), or this copy's preview, preview build, deploy, working in-app assistant, whole-course restore, a copy of the course into a backup (u7-12b), rename, or another Undo of it, holds it, the step's availability is heldElsewhere (greyed, its title still naming the step), and a lease taken between the menu and the choice is refused as anotherChangeIsUnderWay; Windows takes no lease for an Undo until its copy; since the mac's M4 (Round 26) a preview that is only up holds nothing, in this copy or another program, and a preview being built still does";
-
-    private const string Reason949E2 = "#949 E2 (Windows): an Undo holds its step's section while it runs and Edit > Undo is greyed, its title naming the step, while something else holds it; E1 judges the menu without leases, so this one menu case waits for E2 (documentation 12)";
 
     // the Windows copy of u7-18
     private const string Reason899U7_18 = "the mac's u7-18 for #899 (2026-12-16): a step's working folder is found first at the path the step was made at, taken only when the folder there carries the step's id (courses/.internal/folder-id), and otherwise at the ONE folder in the recent list (each entry where it leads now: its bookmark first, its path second, never into a Recycle Bin or onto a drive not connected) that carries the id; none, or two or more (a duplicated folder), is not reached and Undo is greyed plain (ruling 10); Windows looks only at the step's own path until its copy reads its recent list by this rule";
@@ -1034,33 +1027,6 @@ internal static class NamedGapLedger
              "an outside path inside the section's folder",
              "an outside path in another course",
              "the same outside path twice"),
-        // #899 u7-12 (2026-12-16): an Undo takes its step's lease; the Windows copy of u7-12 takes it.
-        Owed(UndoHoldCases, 899, V200, Reason899U7_12,
-             "a section step while another program previews its section is available",
-             "a section step while another program builds its section is not available",
-             "a section step while this copy previews its section is available",
-             "a course step while this copy previews a section of the course is available",
-             "a section step while this copy builds a preview of its section is not available",
-             "a section step while this copy deploys its section is not available",
-             "a section step while the assistant is working on its section is not available",
-             "a section step while another section is held is available",
-             "a section step while a lease naming no sections holds the course is not available",
-             "a course step while any section of the course is held is not available",
-             "a course step of a section while one other section is held is not available",
-             "a step while its course is being renamed is not available",
-             "a step while its course is being restored is not available",
-             "a section step while this copy backs up its course is not available",
-             "a step while its course's Unit word is being renamed is not available",
-             "a step with no course is available whatever is held",
-             "nothing held is available",
-             "an undo holds its section while it runs and lets it go when done",
-             "an undo refused at the move lets its lease go",
-             "a redo holds its section by the same rule",
-             "a lease taken between the menu and the choice is refused as another change, and let go",
-             "a lease taken between the judging and the take is refused as another change, and let go"),
-        // #949 E2: a step whose section something else holds; E1 replays every other row (UndoMenuAnswerCasesTests).
-        Owed(UndoMenuAnswerCases, 949, V200, Reason949E2,
-             "a step whose section something else holds: greyed, its title naming the step (u7-12)"),
         // #1071 D2 (2026-12-17): the scheduleRan line's fold row (a Schedule Deploy step leaves the list when its deploy runs); Windows' copy of #1071 D6 folds it.
         Owed(UndoFoldMoves, 1071, V200, Reason1071D2,
              "done, holding an external op that sets scheduledDeploy:<job> --scheduleRan (with that job)--> ranOut (off the list, nothing shown)"),
