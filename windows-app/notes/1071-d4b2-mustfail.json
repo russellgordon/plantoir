@@ -1,0 +1,57 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+    "find": "        for (path, _) in op.written ?? [:] {\n            paths.insert(path)\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testUndoPutsTheFolderBackAsItWas",
+    "what": "an added file left at the destination"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+    "find": "        for (path, _) in op.keptFiles ?? [:] {\n            paths.insert(path)\n        }\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testUndoPutsTheFolderBackAsItWas",
+    "what": "a replaced or removed file not put back"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+    "find": "            return .changedSince(path: path)\n",
+    "replace": "            anyToMove = true\n",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testAnAddedFileChangedSinceIsRefusedWithTheFirstAlert",
+    "what": "a file changed since is moved anyway"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+    "find": "            removeEmptyAddedFolders(of: op, in: destinationURL)\n",
+    "replace": "            _ = destinationURL\n",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testUndoPutsTheFolderBackAsItWas",
+    "what": "the folders the deploy added are left"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+    "find": "        if !destinationIsThere(op) {\n            return .cannotTell\n",
+    "replace": "        if !destinationIsThere(op) {\n            return .changedSince(path: destination)\n",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testADestinationNotThereKeepsTheList",
+    "what": "a destination not connected is judged changed since and the list cleared"
+  }
+]
