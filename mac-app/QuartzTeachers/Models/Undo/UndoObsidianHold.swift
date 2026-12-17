@@ -89,6 +89,10 @@ nonisolated enum UndoObsidianHold {
         case noQuestion
         /// Obsidian has the course open: ask first.
         case closeObsidianFirst(Request)
+        /// The step the item named is no longer the one Undo (or Redo) would
+        /// take, or something holds it now (#899 u7-19d): nothing is asked
+        /// and nothing moves; the menu is read again.
+        case notTheNamedStep
     }
 
     // MARK: - Functions
@@ -163,10 +167,16 @@ nonisolated enum UndoObsidianHold {
 
     /// The answer for the step Undo (or Redo) would take next; no question
     /// when it would take none, or its working folder cannot be reached.
+    ///
+    /// `named` is the number of the step the item named (#899 u7-19d): the
+    /// question is about that step alone, so when another step is newest
+    /// now, or that step is held or being made, the answer is
+    /// `notTheNamedStep` and nothing is asked. Nil judges whatever is newest.
     static func answer(
         in journal: UndoJournal,
         direction: Direction,
         openVaultPaths: [String],
+        named: Int? = nil,
         resolveRoot: (UndoWorkingFolder) -> URL? = UndoReach.root
     ) -> Answer {
         guard let offer = try? journal.offer() else {
@@ -174,7 +184,13 @@ nonisolated enum UndoObsidianHold {
         }
         let side: UndoAvailability = direction == .undo ? offer.undo : offer.redo
         guard case .step(let record) = side else {
+            if named != nil {
+                return .notTheNamedStep
+            }
             return .noQuestion
+        }
+        if let named, record.step.seq != named {
+            return .notTheNamedStep
         }
         guard let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) else {
             return .noQuestion
