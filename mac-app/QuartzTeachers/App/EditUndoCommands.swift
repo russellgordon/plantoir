@@ -239,6 +239,15 @@ final class EditUndoCommandsModel {
     /// didn’t close").
     @ObservationIgnored let sayTitled: @MainActor (_ title: String, _ message: String) -> Void
 
+    /// Reads the step the item named, and its pages' texts, just before
+    /// the move (#899 u7-15); nil when there is no such step.
+    @ObservationIgnored let readBeforeTheMove: @MainActor (UndoJudgedStep, UndoJournal, String?) async -> UndoDeployOffer.Before?
+
+    /// After a move: the offer to deploy, from what was read before it,
+    /// and the folder the list belongs to (#899 u7-15,
+    /// `WorkspaceModel.offerToDeployAfterTheMove`).
+    @ObservationIgnored let offerToDeploy: @MainActor (UndoOutcome, UndoDeployOffer.Before?, String?) -> Void
+
     @ObservationIgnored private var listening: Task<Void, Never>?
 
     /// Each window's first responder, watched from the first time it
@@ -274,7 +283,11 @@ final class EditUndoCommandsModel {
         closingObsidian: @escaping @MainActor (UndoObsidianHold.Request, @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome? = { (_: UndoObsidianHold.Request, act: @escaping @MainActor () async -> UndoOutcome) async -> UndoOutcome? in
             return await act()
         },
-        sayTitled: @escaping @MainActor (_ title: String, _ message: String) -> Void = { (_: String, _: String) in }
+        sayTitled: @escaping @MainActor (_ title: String, _ message: String) -> Void = { (_: String, _: String) in },
+        readBeforeTheMove: @escaping @MainActor (UndoJudgedStep, UndoJournal, String?) async -> UndoDeployOffer.Before? = { (_: UndoJudgedStep, _: UndoJournal, _: String?) async -> UndoDeployOffer.Before? in
+            return nil
+        },
+        offerToDeploy: @escaping @MainActor (UndoOutcome, UndoDeployOffer.Before?, String?) -> Void = { (_: UndoOutcome, _: UndoDeployOffer.Before?, _: String?) in }
     ) {
         self.menuState = menuState
         self.focus = focus
@@ -286,6 +299,8 @@ final class EditUndoCommandsModel {
         self.askToCloseObsidian = askToCloseObsidian
         self.closingObsidian = closingObsidian
         self.sayTitled = sayTitled
+        self.readBeforeTheMove = readBeforeTheMove
+        self.offerToDeploy = offerToDeploy
     }
 
     // MARK: - Functions
@@ -353,6 +368,16 @@ final class EditUndoCommandsModel {
             },
             sayTitled: { (title: String, message: String) in
                 EditUndoCommandsModel.sayOnce(title: title, message: message)
+            },
+            readBeforeTheMove: { (named: UndoJudgedStep, journal: UndoJournal, folderPath: String?) async -> UndoDeployOffer.Before? in
+                return await EditUndoCommandsModel.readBefore(named, in: journal, folderPath: folderPath)
+            },
+            offerToDeploy: { (outcome: UndoOutcome, before: UndoDeployOffer.Before?, folderPath: String?) in
+                // The window Undo was chosen in, the one the course was just
+                // shown in (#899 M4); the alert and its Deploy are its own.
+                WorkspaceModel.offerToDeployAfterTheMove(
+                    outcome, before: before, folderPath: folderPath, chosenIn: UndoMenuState.frontmostWindowModel()
+                )
             }
         )
         state.startListening()
@@ -536,6 +561,10 @@ final class EditUndoCommandsModel {
             return
         }
         let outcome: UndoOutcome
+        // The step's pages as they stand, read just before the move: the
+        // offer to deploy compares them with what the move leaves (#899
+        // u7-15).
+        var before: UndoDeployOffer.Before? = nil
         if case .closeObsidianFirst(let request) = hold {
             let closeAndMove: Bool = await askToCloseObsidian(request, direction)
             if !closeAndMove {
@@ -552,9 +581,11 @@ final class EditUndoCommandsModel {
                 await menuState.refresh()
                 return
             case .noQuestion:
+                before = await readBeforeTheMove(named, journal, judgedFolderPath)
                 outcome = await move(direction, named, journal)
             case .closeObsidianFirst(let requestNow):
                 let closedOutcome: UndoOutcome? = await closingObsidian(requestNow) { () async -> UndoOutcome in
+                    before = await self.readBeforeTheMove(named, journal, judgedFolderPath)
                     return await self.move(direction, named, journal)
                 }
                 guard let closedOutcome else {
@@ -572,6 +603,7 @@ final class EditUndoCommandsModel {
                 outcome = closedOutcome
             }
         } else {
+            before = await readBeforeTheMove(named, journal, judgedFolderPath)
             outcome = await move(direction, named, journal)
         }
         var startsAtTheNextLogin: [String] = []
@@ -624,9 +656,11 @@ final class EditUndoCommandsModel {
         if !startsAtTheNextLogin.isEmpty {
             say(AssistWording.undoScheduleStartsAtTheNextLogin)
         }
-        // For u7-15: the offer to deploy after a move
-        // (`WorkspaceModel.afterUndoMove`) is called from here once M1 to M3
-        // land; nothing calls it yet.
+        if moved {
+            // The offer to deploy (#899 u7-15): `afterUndoMove` once, after
+            // the course is shown, in the window Undo was chosen in.
+            offerToDeploy(outcome, before, judgedFolderPath ?? judged.workingFolderPath)
+        }
         await menuState.refresh()
     }
 
@@ -667,6 +701,24 @@ final class EditUndoCommandsModel {
             return
         }
         ActivityTrail.note(ActivityTrail.Event.undoMovedAStep, line, course: course, section: judged.section ?? 0)
+    }
+
+    /// The step the item named and its pages' texts as they stand, off the
+    /// main actor (#899 u7-15); nil for no numbered step, or a list or
+    /// folder that cannot be read (then nothing is offered).
+    @concurrent
+    nonisolated static func readBefore(_ named: UndoJudgedStep, in journal: UndoJournal, folderPath: String?) async -> UndoDeployOffer.Before? {
+        guard case .numbered(let seq) = named, let folderPath else {
+            return nil
+        }
+        guard let fold = try? journal.read(), let record = fold.records[seq] else {
+            return nil
+        }
+        let workingFolder: URL = URL(fileURLWithPath: folderPath, isDirectory: true)
+        return UndoDeployOffer.Before(
+            step: record.step,
+            pageTexts: UndoDeployOffer.pageTexts(of: record.step, workingFolder: workingFolder)
+        )
     }
 
     /// The hold's answer for the step the item would move, off the main

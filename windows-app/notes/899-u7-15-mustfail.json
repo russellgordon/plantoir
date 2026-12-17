@@ -1,0 +1,112 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            offerToDeploy(outcome, before, judgedFolderPath ?? judged.workingFolderPath)\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testEditUndoHandsTheOutcomeOnOnceAfterTheMove",
+    "what": "afterUndoMove not reached from Edit > Undo"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+    "find": "                press(offer.courseCode, offer.section)\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testAnUndoLeavingSectionOneOutOfStepOffersOnceAndDeployStartsItThere",
+    "what": "Deploy in the alert starts nothing"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+    "find": "        case .severalSections(let sections):\n",
+    "replace": "        case .severalSections(let sections):\n            deployOfferAfterAnUndo = UndoDeployOffer.Offer(id: UUID(), courseCode: courseCode, section: sections[0], title: UndoDeployOffer.title(section: sections[0]), message: UndoDeployOffer.message(section: sections[0]))\n",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testTwoSectionsOutOfStepShowNoAlertAndOneTrailLine",
+    "what": "two sections out of step show an alert"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+    "find": "            if direction == .undo {\n                deployOfferAfterAnUndo",
+    "replace": "            if true {\n                deployOfferAfterAnUndo",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testARedoShowsNoAlertAndOneTrailLine",
+    "what": "a Redo shows the alert"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+    "find": "        chosen.afterUndoMove(outcome, step: before.step, pageTextsBeforeTheMove: before.pageTexts)\n",
+    "replace": "        models[0].afterUndoMove(outcome, step: before.step, pageTextsBeforeTheMove: before.pageTexts)\n",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testTheOfferAndItsDeployAreTheWindowUndoWasChosenIn",
+    "what": "the offer and its deploy in a window that is not the one Undo was chosen in"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+    "find": "            selection = SidebarSelection.section(offer.courseCode, offer.section)\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testAnUndoLeavingSectionOneOutOfStepOffersOnceAndDeployStartsItThere",
+    "what": "the section not selected before its deploy"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+    "find": "            selection = SidebarSelection.section(offer.courseCode, offer.section)\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testDeployAsksTheSectionsOwnDeployOfTheSelectedRow",
+    "what": "the section not selected before its deploy"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+    "find": "            if direction == .undo && sectionDeployIsGreyed(courseCode: courseCode, section: section) {\n",
+    "replace": "            if direction == .undo && false {\n",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testTheSectionsDeployGreyedShowsNoAlertAndOneTrailLine",
+    "what": "the alert shown over a greyed Deploy"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/WorkspaceModel+UndoDeployOffer.swift",
+    "find": "                sectionVerbRequest = SectionVerbRequest(\n",
+    "replace": "                _ = SectionVerbRequest(\n",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testDeployAsksTheSectionsOwnDeployOfTheSelectedRow",
+    "what": "nothing asked of the section's own Deploy"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        } else {\n            before = await readBeforeTheMove(",
+    "replace": "        } else {\n            before = nil; _ = await readBeforeTheMove(",
+    "classes": [
+      "UndoDeployOfferWiringTests"
+    ],
+    "mustFail": "testEditUndoHandsTheOutcomeOnOnceAfterTheMove",
+    "what": "the pages read before the move not handed on"
+  }
+]
