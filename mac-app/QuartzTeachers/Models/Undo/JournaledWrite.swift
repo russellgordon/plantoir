@@ -96,6 +96,12 @@ nonisolated struct UndoOpsDraft: Sendable {
     /// since what they name is already as their `after` says. Empty: none.
     var opsAlreadyMade: [UndoOp] = []
 
+    /// #1071 D6: the label of the deploy set for later whose run this step
+    /// records. In the lock that writes this step's `applied`, the newest
+    /// step on the list that set that job leaves it by a `scheduleRan`
+    /// line (D2). Nil: none.
+    var scheduledDeployThatRan: String?
+
     /// Every op the step's begin holds: those already made, then `ops`.
     var allOps: [UndoOp] {
         var result: [UndoOp] = opsAlreadyMade
@@ -400,7 +406,8 @@ nonisolated enum JournaledWrite {
         with event: UndoEventKind,
         phase: UndoPhase?,
         reason: String?,
-        in journal: UndoJournal
+        in journal: UndoJournal,
+        takingOffTheScheduleOf job: String? = nil
     ) {
         // Longer than a begin waits: a step left unfinished holds Undo back
         // until its process has gone and recovery settles it.
@@ -412,6 +419,9 @@ nonisolated enum JournaledWrite {
                     JournaledWrite.dropTheRedoBranch(below: seq, writer)
                 }
                 try writer.append(closing)
+                if event == .applied, let job {
+                    try JournaledWrite.takeOffTheScheduleThatRan(job, above: seq, writer)
+                }
                 // Recovery before the prune, in this hold (the Windows
                 // recovery review's 14).
                 UndoRecovery.run(writer, trySwapsNow: false, resolveRoot: UndoReach.root)
@@ -421,6 +431,22 @@ nonisolated enum JournaledWrite {
             UndoFoldCache.keepPendingClosing(closing, for: journal.folderURL)
             UndoTrailHook.couldNotFinish(seq: seq, event: event, problem: error)
         }
+    }
+
+    /// #1071 D6 (Round 9 Q4): the newest done step below `seq` that set
+    /// the deploy for later `job` leaves the list, with nothing shown. None
+    /// on the list (cleared, pruned, or set before the list): nothing.
+    static func takeOffTheScheduleThatRan(_ job: String, above seq: Int, _ writer: UndoJournalWriter) throws {
+        var newest: UndoStepRecord?
+        for record in writer.fold.stepsOnTheList where record.phase == .done && record.step.seq < seq {
+            if record.step.setsTheScheduledDeploy(job) {
+                newest = record
+            }
+        }
+        guard let newest else {
+            return
+        }
+        try writer.append(UndoEventLine(seq: newest.step.seq, event: .scheduleRan, job: job))
     }
 
     /// Drops every undone step below a step that has just taken effect.
@@ -531,7 +557,10 @@ nonisolated enum JournaledWrite {
         // Re-derived by the caller once this answers
         // (`performAndRederive(ops:)`), outside the lock.
         _ = recomputes
-        finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal)
+        finish(
+            seq: seq, with: .applied, phase: nil, reason: nil, in: journal,
+            takingOffTheScheduleOf: draft.scheduledDeployThatRan
+        )
         return .applied(seq: seq)
     }
 

@@ -186,6 +186,34 @@ nonisolated enum UndoDeployRecord {
             .appendingPathComponent("section\(section).published-pages", isDirectory: true)
     }
 
+    /// A web leg's `website` op, recorded as already made: the one place a
+    /// deploy's step records it, the app's runner and a deploy set for
+    /// later alike (#1071 D6).
+    static func recordTheWebsite(into step: JournaledStep, courseCode: String, section: Int, replaced: Replaced) {
+        if let op = websiteOp(courseCode: courseCode, section: section, replaced: replaced) {
+            step.recordAlreadyMade(op)
+        }
+    }
+
+    /// Each fragment the run made (names not in `before`), as a made
+    /// `writeFile`: the one place a deploy's step records them (#1071 D6).
+    static func recordTheMadeFragments(
+        into step: JournaledStep, courseDirectory: URL, section: Int, workingFolder: URL, before: Set<String>
+    ) {
+        let folder: URL = fragmentFolder(courseDirectory: courseDirectory, section: section)
+        var madeFragments: [String] = Array(fragmentNames(in: folder).subtracting(before))
+        madeFragments.sort()
+        for name in madeFragments {
+            let url: URL = folder.appendingPathComponent(name)
+            guard let bytes = try? Data(contentsOf: url),
+                  let path = UndoFolderPlaces.relativePath(of: url, under: workingFolder) else {
+                continue
+            }
+            let op: UndoOp = UndoOp.writeFile(path: path, beforeSha: nil, afterSha: UndoHash.sha256(of: bytes))
+            step.recordAlreadyMade(op, blobs: [bytes])
+        }
+    }
+
     /// The fragments' names now, by name alone, never by time.
     static func fragmentNames(in folder: URL) -> Set<String> {
         var names: Set<String> = []
