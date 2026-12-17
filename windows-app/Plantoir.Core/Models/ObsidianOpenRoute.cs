@@ -105,6 +105,13 @@ public interface IObsidianWorld
     /// <summary>Stores the app-wide answer: one Settings step, made off the window's thread (#949 E1d).</summary>
     Task StoreAnswerAsync(ObsidianFigureAddOnsAnswer answer);
 
+    /// <summary>
+    /// Holds the answer Add Them from the press on (#949 E9): shown at once,
+    /// stored by the pass's own step, or by a step of its own when the press
+    /// ends with none (<see cref="AppSettings.FigureAddOnsHold.ReleaseAsync"/>).
+    /// </summary>
+    AppSettings.FigureAddOnsHold HoldAnswer(ObsidianFigureAddOnsAnswer answer);
+
     /// <summary>Shows the offer; closing it any other way is Not Now.</summary>
     Task<ObsidianFigureAddOnsTrail.Answered> AskOfferAsync(ObsidianAddOnsRequest request);
 

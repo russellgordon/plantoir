@@ -207,6 +207,25 @@ public sealed class AppSettings
             () => ObsidianFigureAddOns = stored);
     }
 
+    // ---- The answer held through a press of Add Them (#949 E9, the mac's holdTheFigureAddOnsChoice) ----
+
+    /// <summary>The answer one press of Add Them holds: STUB (tests first).</summary>
+    public sealed class FigureAddOnsHold
+    {
+        /// <summary>A hold with nothing to carry.</summary>
+        public static readonly FigureAddOnsHold Nothing = new();
+
+        /// <summary>Lets the hold go at the end of the press.</summary>
+        public Task ReleaseAsync() => Task.CompletedTask;
+    }
+
+    /// <summary>Whether a press holds the answer now.</summary>
+    [JsonIgnore]
+    internal bool HoldsAFigureAddOnsAnswer => false;
+
+    /// <summary>Holds the press's answer: STUB (tests first).</summary>
+    public FigureAddOnsHold HoldFigureAddOnsAnswer(ObsidianFigureAddOnsAnswer answer) => FigureAddOnsHold.Nothing;
+
     /// <summary>
     /// File ▸ Settings ▸ Obsidian's toggle (<c>answer.toggle</c>): on stores
     /// yes, off stores no. One Undo step (Win-32); nothing when unchanged. Turning it

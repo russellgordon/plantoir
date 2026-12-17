@@ -43,6 +43,7 @@ public sealed class UndoFigureAddOnsStepTests : IDisposable
     public UndoFigureAddOnsStepTests()
     {
         Directory.CreateDirectory(CourseFolder);
+        ObsidianFigureAddOnsThisRun.Forget();
     }
 
     // ---- Functions -------------------------------------------------------------------
@@ -50,6 +51,7 @@ public sealed class UndoFigureAddOnsStepTests : IDisposable
     public void Dispose()
     {
         ObsidianFigureAddOns.AfterThePassHasRead = null;
+        ObsidianFigureAddOnsThisRun.Forget();
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
@@ -400,5 +402,239 @@ public sealed class UndoFigureAddOnsStepTests : IDisposable
         Assert.True(redone.Kind == UndoOutcomeKind.Redone, "redo: " + redone.Kind);
         Assert.Equal(ListAfterBoth, File.ReadAllText(ListFile));
         Assert.True(File.Exists(Path.Combine(Plugins, "obsidian-functionplot", "manifest.json")));
+    }
+
+    // ---- #949 E9: one press of "Add Them" is one Undo step ---------------------------
+
+    private string StoreFile => Path.Combine(_root, "settings.json");
+
+    /// <summary>Settings of the test's own, in a file of its own, whose steps and door go to <paramref name="list"/>.</summary>
+    private AppSettings PressSettings(UndoForThisProcess list)
+    {
+        var settings = new AppSettings();
+        settings.Save(StoreFile);
+        settings.StepList = list;
+        settings.StepDoor = () => new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail, places: new UndoAppSettingsPlaces(StoreFile, () => settings));
+        return settings;
+    }
+
+    /// <summary>A course using functionplot, closed in Obsidian, and a world whose answer is <paramref name="settings"/>'.</summary>
+    private (ObsidianOpenRouteTests.FakeWorld World, Course Course) PressWorld(AppSettings settings, string code = "MPM2D", bool mismatched = false)
+    {
+        string course = Path.Combine(_root, "courses", code);
+        Directory.CreateDirectory(Path.Combine(course, ".obsidian"));
+        File.WriteAllText(Path.Combine(course, ".obsidian", "app.json"), "{}");
+        File.WriteAllText(Path.Combine(course, "course_config.json"), "{}");
+        File.WriteAllText(Path.Combine(course, "Graphs.md"), "```functionplot\ny = x^2\n```\n", new UTF8Encoding(false));
+        var (addOns, carried) = ObsidianFigureAddOnsTests.FakeAddOns(Path.Combine(_root, "carried-for-" + code), mismatched);
+        var world = new ObsidianOpenRouteTests.FakeWorld { Carried = carried, Defaults = ObsidianFigureAddOnsTests.Defaults, FakeAddOns = addOns, Settings = settings };
+        return (world, new Course(code, course, CourseConfiguration.Load(Path.Combine(course, "course_config.json"))));
+    }
+
+    /// <summary>Every step the list holds, oldest first.</summary>
+    private List<JsonObject> Steps()
+    {
+        var steps = new List<JsonObject>();
+        if (!Directory.Exists(ListFolder)) return steps;
+        var segments = new List<string>(Directory.EnumerateFiles(ListFolder, "journal-*.jsonl"));
+        segments.Sort(StringComparer.Ordinal);
+        foreach (string segment in segments)
+        {
+            foreach (string line in File.ReadAllLines(segment))
+            {
+                if (JsonNode.Parse(line) is JsonObject read && (string?)read["event"] == "begin") steps.Add(read["step"]!.AsObject());
+            }
+        }
+        return steps;
+    }
+
+    /// <summary>The step's external ops as "target before after".</summary>
+    private static List<string> Externals(JsonObject step)
+    {
+        var externals = new List<string>();
+        foreach (JsonNode? op in step["ops"]!.AsArray())
+        {
+            if ((string?)op!["kind"] == "external")
+                externals.Add((string?)op["target"] + " " + op["before"]?.ToJsonString() + " " + op["after"]?.ToJsonString());
+        }
+        return externals;
+    }
+
+    private const string AnswerCarried = "preference:ObsidianFigureAddOns \"notAsked\" \"yes\"";
+
+    private string StoredAnswer() => (string)Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(StoreFile))["ObsidianFigureAddOns"]!;
+
+    private bool Added(Course course) => File.Exists(Path.Combine(course.DirectoryPath, ".obsidian", "plugins", "obsidian-functionplot", "manifest.json"));
+
+    /// <summary>
+    /// E9 1. A press of Add Them that adds is ONE step, the pass's
+    /// addFigureAddOns, carrying the answer as an external op; its Undo takes
+    /// back the add-ons and the answer. MUST FAIL with the answer stored as a
+    /// step of its own (two steps).
+    /// </summary>
+    [Fact]
+    public async Task APressThatAddsIsOneStepAndItsUndoTakesBackBoth()
+    {
+        UndoForThisProcess list = List();
+        AppSettings settings = PressSettings(list);
+        var (world, course) = PressWorld(settings);
+
+        await new ObsidianOpenRoute(world).OpenAsync(course, course.DirectoryPath);
+
+        List<JsonObject> steps = Steps();
+        Assert.True(steps.Count == 1, "steps: " + string.Join(", ", WindowsActionsOnTheMacFixture.BeginKeys(ListFolder)));
+        Assert.Equal(ObsidianFigureAddOns.AddFigureAddOnsActionKey, (string?)steps[0]["action"]?["key"]);
+        Assert.Equal(new[] { AnswerCarried }, Externals(steps[0]));
+        Assert.True(Added(course));
+        Assert.Equal("yes", StoredAnswer());
+        Assert.False(settings.HoldsAFigureAddOnsAnswer, "the hold is let go when the press ends");
+
+        UndoOutcome undone = settings.StepDoor!().Undo();
+
+        Assert.True(undone.Kind == UndoOutcomeKind.Undone, "undo: " + undone.Kind);
+        Assert.False(Added(course));
+        Assert.Equal("notAsked", StoredAnswer());
+        Assert.Equal(ObsidianFigureAddOnsAnswer.NotAsked, settings.ObsidianFigureAddOnsAnswer);
+    }
+
+    /// <summary>
+    /// E9 2. A press that adds nothing (the add-ons came while the offer was
+    /// up) is one changeSetting step of the answer alone. MUST FAIL with the
+    /// hold never let go as a step (no step).
+    /// </summary>
+    [Fact]
+    public async Task APressThatAddsNothingIsOneSettingsStep()
+    {
+        UndoForThisProcess list = List();
+        AppSettings settings = PressSettings(list);
+        var (world, course) = PressWorld(settings);
+        var elsewhere = new UndoForThisProcess(Path.Combine(_root, "other-list"), null);
+        world.WhileOfferIsUp = () => ObsidianFigureAddOns.Install(world.FakeAddOns, course.DirectoryPath, world.Carried, world.Defaults, elsewhere, elsewhere.Door());
+
+        await new ObsidianOpenRoute(world).OpenAsync(course, course.DirectoryPath);
+
+        JsonObject step = Assert.Single(Steps());
+        Assert.Equal(AppSettings.ChangeSettingActionKey, (string?)step["action"]?["key"]);
+        Assert.Equal(new[] { AnswerCarried }, Externals(step));
+        Assert.Equal("yes", StoredAnswer());
+        Assert.False(settings.HoldsAFigureAddOnsAnswer);
+    }
+
+    /// <summary>
+    /// E9 3. The course opened in Obsidian while the offer was up, and the
+    /// reopen question answered no: one changeSetting step, nothing added. The
+    /// answer is shown at once, from the press on, while the file still holds
+    /// the old one. MUST FAIL with the answer shown only when the press ends.
+    /// </summary>
+    [Fact]
+    public async Task AReopenAnsweredNoIsOneStepAndTheAnswerShowsAtOnce()
+    {
+        UndoForThisProcess list = List();
+        AppSettings settings = PressSettings(list);
+        var (world, course) = PressWorld(settings);
+        world.ReopenAnswer = false;
+        world.WhileOfferIsUp = () => { world.Running = true; world.Registry = ObsidianFigureAddOnsTests.Registry((course.DirectoryPath, true)); };
+        ObsidianFigureAddOnsAnswer shownWhileAsked = ObsidianFigureAddOnsAnswer.NotAsked;
+        int stepsWhileAsked = -1;
+        string? storedWhileAsked = null;
+        world.WhileReopenIsUp = () =>
+        {
+            shownWhileAsked = settings.ObsidianFigureAddOnsAnswer;
+            stepsWhileAsked = Steps().Count;
+            // Another setting's save while the answer is held writes the old answer.
+            settings.Save(StoreFile);
+            storedWhileAsked = StoredAnswer();
+            return Task.CompletedTask;
+        };
+
+        await new ObsidianOpenRoute(world).OpenAsync(course, course.DirectoryPath);
+
+        Assert.Equal(ObsidianFigureAddOnsAnswer.Yes, shownWhileAsked);
+        Assert.Equal(0, stepsWhileAsked);
+        Assert.Equal("notAsked", storedWhileAsked);
+        JsonObject step = Assert.Single(Steps());
+        Assert.Equal(AppSettings.ChangeSettingActionKey, (string?)step["action"]?["key"]);
+        Assert.Equal(new[] { AnswerCarried }, Externals(step));
+        Assert.False(Added(course));
+        Assert.Equal("yes", StoredAnswer());
+    }
+
+    /// <summary>
+    /// E9 4. The pass refused (the carried copy fails its pin): the answer is
+    /// one changeSetting step, and the hold is let go. MUST FAIL with the hold
+    /// kept after a refused pass.
+    /// </summary>
+    [Fact]
+    public async Task TheHoldIsLetGoAfterARefusedPass()
+    {
+        UndoForThisProcess list = List();
+        AppSettings settings = PressSettings(list);
+        var (world, course) = PressWorld(settings, mismatched: true);
+
+        await new ObsidianOpenRoute(world).OpenAsync(course, course.DirectoryPath);
+
+        JsonObject step = Assert.Single(Steps());
+        Assert.Equal(AppSettings.ChangeSettingActionKey, (string?)step["action"]?["key"]);
+        Assert.False(Added(course));
+        Assert.False(settings.HoldsAFigureAddOnsAnswer, "the hold is let go after a refused pass");
+        Assert.Equal("yes", StoredAnswer());
+    }
+
+    /// <summary>
+    /// E9 5. Two presses whose offers are up at once: the one answered first
+    /// carries the answer in its pass's step; the other's pass carries
+    /// nothing, as its answer changed nothing. Its Undo leaves the answer.
+    /// </summary>
+    [Fact]
+    public async Task ASecondPressCarriesOnlyItsOwnAnswer()
+    {
+        UndoForThisProcess list = List();
+        AppSettings settings = PressSettings(list);
+        var (first, firstCourse) = PressWorld(settings, "MPM2D");
+        var (second, secondCourse) = PressWorld(settings, "ICS3U");
+        var firstAnswered = new TaskCompletionSource();
+        first.OfferAnsweredWhen = firstAnswered.Task;
+
+        Task firstPress = new ObsidianOpenRoute(first).OpenAsync(firstCourse, firstCourse.DirectoryPath);
+        await new ObsidianOpenRoute(second).OpenAsync(secondCourse, secondCourse.DirectoryPath);
+        firstAnswered.SetResult();
+        await firstPress;
+
+        List<JsonObject> steps = Steps();
+        Assert.True(steps.Count == 2, "steps: " + string.Join(", ", WindowsActionsOnTheMacFixture.BeginKeys(ListFolder)));
+        Assert.Equal(new[] { AnswerCarried }, Externals(steps[0]));
+        Assert.Empty(Externals(steps[1]));
+        Assert.Equal(ObsidianFigureAddOns.AddFigureAddOnsActionKey, (string?)steps[1]["action"]?["key"]);
+
+        UndoOutcome undone = settings.StepDoor!().Undo();
+
+        Assert.True(undone.Kind == UndoOutcomeKind.Undone, "undo: " + undone.Kind);
+        Assert.Equal("yes", StoredAnswer());
+    }
+
+    /// <summary>
+    /// E9 6, the mac's #1075: the Settings switch turned off while the answer
+    /// is held wins. Its own step stands; the pass carries nothing and the
+    /// press's end writes no "yes" back.
+    /// </summary>
+    [Fact]
+    public async Task TheSettingsSwitchWinsOverAHeldAnswer()
+    {
+        UndoForThisProcess list = List();
+        AppSettings settings = PressSettings(list);
+        var (world, course) = PressWorld(settings);
+        world.WhileOfferIsUp = () => { world.Running = true; world.Registry = ObsidianFigureAddOnsTests.Registry((course.DirectoryPath, true)); };
+        world.WhileReopenIsUp = async () => Assert.True(await settings.ChangeObsidianFigureAddOnsAsync(false));
+
+        await new ObsidianOpenRoute(world).OpenAsync(course, course.DirectoryPath);
+
+        List<JsonObject> steps = Steps();
+        Assert.True(steps.Count == 2, "steps: " + string.Join(", ", WindowsActionsOnTheMacFixture.BeginKeys(ListFolder)));
+        Assert.Equal(AppSettings.ChangeSettingActionKey, (string?)steps[0]["action"]?["key"]);
+        Assert.Equal(new[] { "preference:ObsidianFigureAddOns \"notAsked\" \"no\"" }, Externals(steps[0]));
+        Assert.Empty(Externals(steps[1]));
+        Assert.True(Added(course));
+        Assert.Equal("no", StoredAnswer());
+        Assert.Equal(ObsidianFigureAddOnsAnswer.No, settings.ObsidianFigureAddOnsAnswer);
     }
 }

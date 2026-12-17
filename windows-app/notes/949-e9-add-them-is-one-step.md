@@ -1,5 +1,7 @@
 # #949 E9 (Windows): one press of "Add Them" is one Undo step
 
+Second writer: started 14:29, hard stop 15:49 (80 minutes).
+
 Started 14:12, hard stop 16:02 (110 minutes, shared with the E7 review fixes). NOT BUILT: the writer stopped at its
 token budget after the E7 review fixes. What was found, so the next writer need not read it again:
 

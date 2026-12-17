@@ -33,7 +33,7 @@ public sealed class ObsidianOpenRouteTests : IDisposable
     }
 
     /// <summary>The world, as data: what it says, and what was asked of it, in order.</summary>
-    private sealed class FakeWorld : IObsidianWorld
+    internal sealed class FakeWorld : IObsidianWorld
     {
         public bool Installed = true;
         public bool Running;
@@ -104,12 +104,22 @@ public sealed class ObsidianOpenRouteTests : IDisposable
         }
         public string? CarriedFolder => Carried;
         public string? DefaultsFolder => Defaults;
-        public ObsidianFigureAddOnsAnswer Answer => Stored;
-        public Task StoreAnswerAsync(ObsidianFigureAddOnsAnswer answer)
+        /// <summary>#949 E9: when set, the answer is these settings', held and stored as the app's are.</summary>
+        public AppSettings? Settings;
+        /// <summary>Runs while the reopen question is up.</summary>
+        public Func<Task>? WhileReopenIsUp;
+        public ObsidianFigureAddOnsAnswer Answer => Settings?.ObsidianFigureAddOnsAnswer ?? Stored;
+        public async Task StoreAnswerAsync(ObsidianFigureAddOnsAnswer answer)
         {
             Asked.Add("answer " + answer);
             Stored = answer;
-            return Task.CompletedTask;
+            if (Settings is not null) await Settings.AnswerObsidianFigureAddOnsAsync(answer);
+        }
+        public AppSettings.FigureAddOnsHold HoldAnswer(ObsidianFigureAddOnsAnswer answer)
+        {
+            Asked.Add("answer " + answer);
+            Stored = answer;
+            return Settings is null ? AppSettings.FigureAddOnsHold.Nothing : Settings.HoldFigureAddOnsAnswer(answer);
         }
         public async Task<ObsidianFigureAddOnsTrail.Answered> AskOfferAsync(ObsidianAddOnsRequest request)
         {
@@ -120,11 +130,12 @@ public sealed class ObsidianOpenRouteTests : IDisposable
             if (OfferAnsweredWhen is not null) await OfferAnsweredWhen;
             return OfferAnswer;
         }
-        public Task<bool> AskReopenAsync(ObsidianAddOnsRequest request)
+        public async Task<bool> AskReopenAsync(ObsidianAddOnsRequest request)
         {
             Asked.Add("ask reopen");
             PagesAskedAbout.Add(request.Page);
-            return Task.FromResult(ReopenAnswer);
+            if (WhileReopenIsUp is not null) await WhileReopenIsUp();
+            return ReopenAnswer;
         }
 
         /// <summary>The scan finds the pinned add-ons; the pass writes the test's small stand-ins with the same ids.</summary>
