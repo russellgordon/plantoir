@@ -31,7 +31,7 @@
   "name": "5 the held zip not unzipped on Undo",
   "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
   "old": "            heldBy[\"leftOut\"] = new JsonObject",
-  "new": "            if (leftOutZip is null) heldBy[\"leftOut\"] = new JsonObject",
+  "new": "            if (held.Zip is null) heldBy[\"leftOut\"] = new JsonObject",
   "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.UndoBringsTheCourseBackExactlyAndRedoRemovesItAgain"
  },
  {
@@ -109,7 +109,7 @@
   "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
   "old": "        var deploys = DeploysReadFirst(workingFolder, course.Code, sectionNumber);\n",
   "new": "        var deploys = DeploysReadFirst(workingFolder, course.Code, sectionNumber);\n        Plantoir.Core.Assist.ScheduledDeployRemoval.TurnOffFirst(workingFolder, course.Code, sectionNumber, \"the section was removed\");\n",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.ASectionsDeployTheSchedulerWillNotLetGoRefusesTheWholeStep"
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.RemoveSectionRefusedForAnotherChangeSaysRound27sSentence"
  },
  {
   "name": "17 an add-on as carried held, not named",
@@ -145,5 +145,12 @@
   "old": "            archivePath = ArchiveCourseWithoutRemoving(course, coursesDirectory);\n            held = HoldWhatTheArchiveLeavesOut(course.DirectoryPath, archivePath, workingFolder);\n",
   "new": "            archivePath = ArchiveCourseWithoutRemoving(course, coursesDirectory);\n            try { held = HoldWhatTheArchiveLeavesOut(course.DirectoryPath, archivePath, workingFolder); }\n            catch (IOException) { CourseRestorer.DeleteTree(course.DirectoryPath); throw; }\n",
   "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.AHeldZipThatCannotBeWrittenFailsTheRemovalAsTheArchiveDoes"
+ },
+ {
+  "name": "22 Remove Course refused for another change says the door's words",
+  "file": "windows-app/Plantoir.Core/Models/CourseArchiver.cs",
+  "old": "            throw new RemovalRefusedForAnotherChange(RefusedForAnotherChange.Said(RefusedForAnotherChange.RemoveCourse(course.Code, another.ListIsBusy)));",
+  "new": "            throw;",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRemoveCourseStepTests.RemoveCourseRefusedForAnotherChangeSaysRound27sSentence"
  }
 ]

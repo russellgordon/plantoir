@@ -76,6 +76,12 @@ public static class ScheduledDeployRemoval
             : $"{Sections(sections)} of {course} are set to deploy on their own, and Plantoir could not turn that off — " +
               "so nothing has been removed. Turn off the scheduled deploys from the section’s menu, then try again.";
 
+    /// <summary>
+    /// Reached by nothing since #949 S2 (each removal is one step, its deploy
+    /// turned off inside it). Kept by the director's call (2026-12-17): the
+    /// contract's <c>scheduledDeployCancellation</c> prose still names it for
+    /// Windows, and its removal is a <c>contracts/</c> change owed with both gates.
+    /// </summary>
     public static string RemovalFailedAfterTurningItOff(string course, IReadOnlyList<int> sections, string reason) =>
         sections.Count == 1
             ? $"{Sections(sections)} of {course} will no longer deploy on its own — that was turned off first. " +

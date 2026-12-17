@@ -360,7 +360,15 @@ public static class CourseArchiver
             held = HoldWhatTheArchiveLeavesOut(course.DirectoryPath, archivePath, workingFolder);
         }
         var step = new UndoActionStep(new UndoStepMaker("menu", "removeCourse"), workingFolder, course.Code, null, holds: "course", undo, door);
-        MakeTheRemoval(step, course.Code, course.DirectoryPath, workingFolder, archivePath, held, deploys);
+        try
+        {
+            MakeTheRemoval(step, course.Code, course.DirectoryPath, workingFolder, archivePath, held, deploys);
+        }
+        catch (UndoStepAnotherChangeException another)
+        {
+            // Round 27 (Win-36's sentence): nothing removed, the archive stays.
+            throw new RemovalRefusedForAnotherChange(RefusedForAnotherChange.Said(RefusedForAnotherChange.RemoveCourse(course.Code, another.ListIsBusy)));
+        }
         NoteTheDeploysTurnedOff(deploys, course.Code, "turned off: the course was removed");
         DiscardBuilds(coursesDirectory, course.Code);
         return archivePath;
@@ -487,6 +495,9 @@ public static class CourseArchiver
         }
         return heldBy;
     }
+
+    /// <summary>A removal refused because another change to the course is under way (Round 27): its message is the whole sentence.</summary>
+    public sealed class RemovalRefusedForAnotherChange(string message) : Exception(message);
 
     /// <summary>What a removal holds beside its archive: the left-out zip (null when nothing is left out) and the add-ons named, never held.</summary>
     private sealed record HeldBeside(string? Zip, List<string> AddOns);
@@ -673,6 +684,13 @@ public static class CourseArchiver
         try
         {
             MakeTheRemoval(step, course.Code, sectionDir, workingFolder, archivePath, held, deploys);
+        }
+        catch (UndoStepAnotherChangeException another)
+        {
+            // Round 27 (Win-36's sentence): nothing removed, the archive stays.
+            config.PutValuesBack(previousValues);
+            throw new RemovalRefusedForAnotherChange(RefusedForAnotherChange.Said(
+                RefusedForAnotherChange.RemoveSection(sectionNumber, course.Code, another.ListIsBusy)));
         }
         catch
         {

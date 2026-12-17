@@ -395,7 +395,13 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail).JudgeAtOnce(seq);
 
         Assert.Equal(removed, !Directory.Exists(Place));
-        if (!removed) Assert.True(CourseIsBackExactly());
+        if (!removed)
+        {
+            Assert.True(CourseIsBackExactly());
+            // S2b review L3: rolled back, the step is off the list, and the prune that follows leaves the held place empty.
+            Assert.Equal(UndoOutcomeKind.NothingToUndo, list.Door().Undo().Kind);
+            Assert.Empty(HeldZips());
+        }
         Assert.Equal(!removed, _scheduler.Tasks.ContainsKey(one));
         Assert.Single(Directory.EnumerateFiles(Path.Combine(Courses, "_backups", "ICS3U"), "*.zip"));
         if (removed)
@@ -469,5 +475,67 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.True(CourseIsBackExactly(), "nothing removed");
         Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
         Assert.Empty(HeldZips());
+    }
+
+    /// <summary>S2b review M1: another change holding the list refuses Remove Course with Round 27's sentence; nothing removed, the archive stays.</summary>
+    [Fact]
+    public void RemoveCourseRefusedForAnotherChangeSaysRound27sSentence()
+    {
+        UndoForThisProcess list = List();
+        Exception refused;
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            refused = Assert.ThrowsAny<Exception>(() => Remove(list));
+
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RemoveCourse("ICS3U", listIsBusy: true)), refused.Message);
+        Assert.True(CourseIsBackExactly(), "nothing is removed");
+        Assert.Empty(HeldZips());
+    }
+
+    /// <summary>S2b review M1: the same for Remove Section, its settings untouched.</summary>
+    [Fact]
+    public void RemoveSectionRefusedForAnotherChangeSaysRound27sSentence()
+    {
+        string one = Scheduled(1);
+        UndoForThisProcess list = List();
+        Exception refused;
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            refused = Assert.ThrowsAny<Exception>(() => RemoveSection(list));
+
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RemoveSection(1, "ICS3U", listIsBusy: true)), refused.Message);
+        Assert.True(File.Exists(Path.Combine(Place, "section1", "index.md")));
+        Assert.Equal(Settings, SectionSettings());
+        Assert.True(_scheduler.Tasks.ContainsKey(one), "the section's deploy was turned off though nothing was removed");
+    }
+
+    /// <summary>S2b review L3: Remove Section stopped part way is settled all or none, the section folder and its settings together.</summary>
+    [Theory]
+    [InlineData("afterBegin", false)]
+    [InlineData("beforeApplied", true)]
+    public void RemoveSectionStoppedPartWayIsSettledAllOrNone(string point, bool removed)
+    {
+        UndoForThisProcess list = List();
+
+        Assert.ThrowsAny<UndoStepStoppedByATestException>(() =>
+            CourseArchiver.ArchiveAndRemoveSection(TheCourse(), 1, Courses, list, Door(list, point)));
+        long seq = list.Journal.Read().Folded.Highest;
+        new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail).JudgeAtOnce(seq);
+
+        Assert.Equal(removed, !Directory.Exists(Path.Combine(Place, "section1")));
+        Assert.Equal(removed, !TheCourse().Configuration.SectionNumbers.Contains(1));
+    }
+
+    /// <summary>S2b review L4: a setting changed outside a step after Remove Section is left as the teacher set it by Undo.</summary>
+    [Fact]
+    public void UndoOfRemoveSectionLeavesASettingChangedSince()
+    {
+        UndoForThisProcess list = List();
+        RemoveSection(list);
+        string changed = SectionSettings().Replace("\"netlify\"", "\"github\"");
+        File.WriteAllText(Path.Combine(Place, "course_config.json"), changed);
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+
+        Assert.Contains("\"github\"", SectionSettings());
+        Assert.Contains(1, TheCourse().Configuration.SectionNumbers);
     }
 }

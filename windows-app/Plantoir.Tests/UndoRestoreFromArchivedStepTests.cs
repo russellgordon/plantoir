@@ -342,4 +342,21 @@ public sealed class UndoRestoreFromArchivedStepTests : IDisposable
         Assert.Empty(HeldZips());
         Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
     }
+
+    /// <summary>11. Another change holding the list refuses with the restore's Round 27 sentence; nothing moves, the archive stays in Archived.</summary>
+    [Fact]
+    public void ARestoreRefusedForAnotherChangeSaysItsSentence()
+    {
+        ArchivedItem item = ArchiveTheCourse();
+        UndoForThisProcess list = List();
+        Exception refused;
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            refused = Assert.ThrowsAny<Exception>(() => Restore(item, list));
+
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreCourse("ICS3U", listIsBusy: true)), refused.Message);
+        Assert.False(Directory.Exists(Place));
+        Assert.True(ListedInArchived(item.FilePath));
+        Assert.Empty(HeldZips());
+        Assert.True(StagingIsGone());
+    }
 }

@@ -273,7 +273,7 @@ public static class RestoreSwap
         public ArchiveEntry? FileAt(string inside) =>
             _files.TryGetValue(inside.Normalize(NormalizationForm.FormC), out var entry) ? entry : null;
 
-        /// <summary>Whether anything at all is listed at this path: a file, or a folder with something in it.</summary>
+        /// <summary>Whether anything at all is listed at this path: a file, or a folder (since #949 S2 a Windows archive lists every folder, empty ones too).</summary>
         public bool HoldsAnything(string inside)
         {
             string key = inside.Normalize(NormalizationForm.FormC);

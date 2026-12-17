@@ -144,7 +144,22 @@ public static class CourseRestorer
                 catch (Exception error) when (error is not RestoreException) { throw new BackupSettingsUnreadable(); }
             }
             beforeTheStep?.Invoke(staging);
-            MakeTheRestore(item, workingFolder, payload, place, course, undo, door);
+            try
+            {
+                MakeTheRestore(item, workingFolder, payload, place, course, undo, door);
+            }
+            catch (UndoStepAnotherChangeException another)
+            {
+                // Nothing moved: said as another change still being made, with Round 18's trail line (Win-36's sentences).
+                int sectionNumber = item.SectionNumber ?? 0;
+                string trail = item.SectionNumber is int section
+                    ? RefusedForAnotherChange.RestoreSectionTrailLine(section, item.CourseCode, another.ListIsBusy)
+                    : RefusedForAnotherChange.RestoreCourseTrailLine(item.CourseCode, another.ListIsBusy);
+                ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas, trail, item.CourseCode, sectionNumber);
+                throw new RestoreException(RefusedForAnotherChange.Said(item.SectionNumber is int number
+                    ? RefusedForAnotherChange.RestoreSection(number, item.CourseCode, another.ListIsBusy)
+                    : RefusedForAnotherChange.RestoreCourse(item.CourseCode, another.ListIsBusy)));
+            }
         }
         finally
         {
