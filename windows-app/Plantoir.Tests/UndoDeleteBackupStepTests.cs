@@ -405,7 +405,7 @@ public sealed class UndoDeleteBackupStepTests : IDisposable
                 Assert.DoesNotContain(asking, before);
         }
         Assert.DoesNotContain("ConfirmDeleteBackup", sidebar);
-        string question = Member(sidebar, "private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn, bool keptOnlineByOneDrive = false)");
+        string question = Member(sidebar, "private async Task<bool> TheTeacherChoseDeleteForGood(string fileName, string askedIn, string? onlineOnlyMessage = null)");
         Assert.Contains("Title = BackupDeleteWording.NoRecycleBinTitle(fileName),", question);
         Assert.Contains("PrimaryButtonText = BackupDeleteWording.NoRecycleBinDelete,", question);
         Assert.Contains("CloseButtonText = BackupDeleteWording.NoRecycleBinCancel,", question);

@@ -38,6 +38,8 @@ public static class BackupDeleteWording
             "1 of these {total} backups is stored in OneDrive. Deleting it moves it to OneDrive’s recycle bin, and Undo can’t bring that one back.",
         ["oneDriveOnlineOnlySeveralQuestion.all"] =
             "These {total} backups are stored in OneDrive. Deleting them moves them to OneDrive’s recycle bin, and Undo can’t bring them back.",
+        ["oneDriveOnlineOnlySeveralQuestion.delete"] = "Delete",
+        ["oneDriveOnlineOnlySeveralQuestion.cancel"] = "Cancel",
         ["anotherServiceOnlineOnlyQuestion.message"] =
             "This backup is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring it back.",
         ["anotherServiceOnlineOnlyQuestion.delete"] = "Delete",
