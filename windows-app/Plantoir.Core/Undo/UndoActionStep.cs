@@ -178,7 +178,7 @@ internal sealed class UndoActionStep
     /// <param name="undo">The list and trail: this process's by default (<see cref="UndoForThisProcess.Current"/>), a test's own in a test.</param>
     /// <param name="door">A test's door over <paramref name="undo"/> (seams); the list's own by default.</param>
     internal UndoActionStep(UndoStepMaker maker, string? workingFolder, string? course, long? section, string? holds = "section",
-                            UndoForThisProcess? undo = null, UndoDoor? door = null)
+                            UndoForThisProcess? undo = null, UndoDoor? door = null, UndoLists? lists = null)
     {
         UndoForThisProcess list = undo ?? UndoForThisProcess.Current;
         _maker = maker;

@@ -79,7 +79,7 @@ internal sealed class SmallSectionBackupTwins
     {
         PutTheChangedCourseBack();
         CourseRestorer.SectionPutBack put = CourseRestorer.RestoreSectionSayingWhatWasKept(2, item, _sections.CoursesDir,
-            Plantoir.Core.Undo.UndoListForARestore.OfThisProcess);
+            Plantoir.Core.Undo.UndoListForARestore.OfThisProcess(_sections.CoursesDir));
         return (put, SectionSwapFixture.Snapshot(_sections.CourseDir));
     }
 

@@ -55,7 +55,7 @@ public sealed class UndoAddClassesStepTests : IDisposable
     private AssistWorkspace Open(UndoHistory history, UndoSeams? seams = null) =>
         new(Folder, new FakeLauncher(), undo: history)
         {
-            Surface = AssistSurface.Outside,
+            Surface = AssistSurface.LocalWindow,
             UndoList = new UndoForThisProcess(ListFolder, _trail.Add),
             UndoSeams = seams,
         };

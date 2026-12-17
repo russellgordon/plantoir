@@ -47,7 +47,7 @@ public sealed class UndoHowITeachStepTests : IDisposable
 
     private UndoForThisProcess List() => new(ListFolder, null);
 
-    private AssistWorkspace Open(UndoSeams? seams = null, AssistSurface surface = AssistSurface.Outside) => new(Folder, new FakeLauncher(), undo: _today)
+    private AssistWorkspace Open(UndoSeams? seams = null, AssistSurface surface = AssistSurface.LocalWindow) => new(Folder, new FakeLauncher(), undo: _today)
     {
         Surface = surface,
         UndoList = List(),
@@ -88,7 +88,7 @@ public sealed class UndoHowITeachStepTests : IDisposable
 
         JsonObject step = Assert.Single(Steps());
         Assert.Equal("writeHowITeach", (string?)step["action"]!["key"]);
-        Assert.StartsWith("outsideAssistant::", (string?)step["madeBy"]);
+        Assert.StartsWith("builtInAssistant:", (string?)step["madeBy"]);
         Assert.Equal("course", (string?)step["holds"]);
         Assert.Equal("ICS3U", (string?)step["course"]);
         Assert.Null(step["section"]);

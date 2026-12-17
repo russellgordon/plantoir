@@ -267,7 +267,7 @@ public sealed class OneSectionRestoreContractTests
         WriteInCourse(fixture, "section2/Unit 1/My App/.git/HEAD", "ref: main");
         var backup = fixture.BackUp(new BackupOccasion.Menu(2, SubjectMenuLayout.Menu.Section));
 
-        var put = CourseRestorer.RestoreSectionSayingWhatWasKept(2, backup, fixture.CoursesDir, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess);
+        var put = CourseRestorer.RestoreSectionSayingWhatWasKept(2, backup, fixture.CoursesDir, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess(fixture.CoursesDir));
 
         string keptName = Path.GetFileName(KeptFolder(fixture));
         Assert.Equal(new[] { "Unit 1/My App/.git" }, put.LeftOutFoldersKept);

@@ -17,5 +17,13 @@ namespace Plantoir.Core.Undo;
 /// </summary>
 internal static class UndoJournalLocation
 {
+    /// <summary>The root <c>undo\</c>: every list is a folder under it (#949 W1).</summary>
     internal static string Folder => Path.Combine(AppDataRoot.Current, "undo");
+
+    /// <summary>A working folder's own list: <c>undo\folders\&lt;folder id, lower case&gt;\</c>, named by the id, never the folder's name.</summary>
+    internal static string FolderFor(string root, string folderId) =>
+        Path.Combine(root, "folders", folderId.ToLowerInvariant());
+
+    /// <summary>The list of steps made with no working folder: <c>undo\no-folder\</c>.</summary>
+    internal static string NoFolder(string root) => Path.Combine(root, "no-folder");
 }

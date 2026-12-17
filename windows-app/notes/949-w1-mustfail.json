@@ -1,0 +1,58 @@
+[
+ {
+  "name": "1 one list for the app: B's step cuts A's redo",
+  "file": "windows-app/Plantoir.Core/Undo/UndoJournalLocation.cs",
+  "old": "        Path.Combine(root, \"folders\", folderId.ToLowerInvariant());\n",
+  "new": "        root;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.AStepInOneFolderLeavesAnotherFoldersRedo"
+ },
+ {
+  "name": "2 one lock for the app: B's step waits for A's lock and is refused as busy",
+  "file": "windows-app/Plantoir.Core/Undo/UndoJournalLocation.cs",
+  "old": "        Path.Combine(root, \"folders\", folderId.ToLowerInvariant());\n",
+  "new": "        root;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.AStepInOneFolderNeverWaitsForAnothersLock"
+ },
+ {
+  "name": "3 one list for the app: no list under folders by the id",
+  "file": "windows-app/Plantoir.Core/Undo/UndoJournalLocation.cs",
+  "old": "        Path.Combine(root, \"folders\", folderId.ToLowerInvariant());\n",
+  "new": "        root;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.EachFoldersListIsNamedByItsIdAndTheNoFolderListStandsApart"
+ },
+ {
+  "name": "4 launch recovery over the no-folder list only",
+  "file": "windows-app/Plantoir.Core/Undo/UndoLists.cs",
+  "old": "        if (Directory.Exists(folders))\n        {\n            foreach",
+  "new": "        if (!Directory.Exists(folders))\n        {\n            foreach",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.LaunchRecoveryRunsOverEveryList"
+ },
+ {
+  "name": "5 no removal: a list long unused stays for ever",
+  "file": "windows-app/Plantoir.Core/Undo/UndoLists.cs",
+  "old": "            if (RemovedAsLongUnused(list, diagnostic)) continue;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.AListLongUnusedIsRemovedAndAListInUseStays"
+ },
+ {
+  "name": "6 removal regardless of age: a list in use is removed",
+  "file": "windows-app/Plantoir.Core/Undo/UndoLists.cs",
+  "old": "            if (newest > now || !(newest < now - (UndoLimits.DaysKept + UndoLimits.Grace))) return false;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.AListLongUnusedIsRemovedAndAListInUseStays"
+ },
+ {
+  "name": "7 an outside assistant's change appends its step",
+  "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+  "old": "        if (maker.MadeBy.StartsWith(\"outsideAssistant\", StringComparison.Ordinal))\n",
+  "new": "        if (maker.MadeBy.StartsWith(\"neverAnyMaker\", StringComparison.Ordinal))\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.AnOutsideAssistantsChangeIsMadeButAppendsNoStep"
+ },
+ {
+  "name": "8 no guard: a page of another working folder is named in the step",
+  "file": "windows-app/Plantoir.Core/Undo/UndoActionStep.cs",
+  "old": "        if (relative.StartsWith(\"..\", StringComparison.Ordinal) || Path.IsPathRooted(relative)) return null;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoListPerFolderTests.AStepNamingAnotherFoldersPageIsRefusedAndNothingChanges"
+ }
+]

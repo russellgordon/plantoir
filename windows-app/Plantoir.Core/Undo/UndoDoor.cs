@@ -212,6 +212,9 @@ internal sealed partial class UndoDoor
 
     private readonly UndoJournal _journal;
     private readonly UndoSeams? _seams;
+
+    /// <summary>A test's seams (a put-back that fails, a kill point), carried onto an outside assistant's list of its own (#949 W1).</summary>
+    internal UndoSeams? Seams => _seams;
     private readonly IUndoMaintainers? _maintainers;
     private readonly JsonObject _process;
     private readonly TimeSpan _finishWait;

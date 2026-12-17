@@ -232,7 +232,7 @@ public class ContractTests
         Assert.Equal(wording["deployClosedAnOpenPreview"]!.ToString(),
                      AssistWording.DeployClosedAnOpenPreview("{course}", "{section}"));
         Assert.Equal(wording["publishStoppedPartWay"]!.ToString(), AssistWording.PublishStoppedPartWay("{what}", "{problem}"));
-        SaidAsTheContract(wording, "restoreSectionPutsItBack", AssistWording.RestoreSectionPutsItBack("{section}"));
+        SaidAsTheContract(wording, "restoreSectionPutsItBack", AssistWording.RestoreSectionPutsItBack("{section}"), heldAndAsked);
         Assert.Equal(wording["openEndedPublishRefused"]!.ToString(), AssistWording.OpenEndedPublishRefused("{day}"));
         Assert.Equal(wording["pagesAChangeCouldNotFinish"]!.ToString(),
                      AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 1, Day 3" }));

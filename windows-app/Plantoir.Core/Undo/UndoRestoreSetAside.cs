@@ -348,6 +348,8 @@ internal static class UndoRestoreSetAside
 internal sealed record UndoListForARestore(UndoJournal Journal, Action<UndoTrailLine>? Trail, TimeSpan FinishWait)
 {
     /// <summary>This process's list (<see cref="UndoForThisProcess.Current"/>), asked for only when a restore needs it.</summary>
+    internal static Func<UndoListForARestore> OfThisProcess(string? coursesDirectory) => OfThisProcess;
+
     internal static UndoListForARestore OfThisProcess()
     {
         UndoForThisProcess process = UndoForThisProcess.Current;

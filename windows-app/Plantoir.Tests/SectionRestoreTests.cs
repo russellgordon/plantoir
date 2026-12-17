@@ -336,7 +336,7 @@ public sealed class SectionRestoreTests : IDisposable
         };
         try
         {
-            Assert.Throws<IOException>(() => CourseRestorer.RestoreSectionSayingWhatWasKept(2, backup, fixture.CoursesDir, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess, hooks));
+            Assert.Throws<IOException>(() => CourseRestorer.RestoreSectionSayingWhatWasKept(2, backup, fixture.CoursesDir, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess(fixture.CoursesDir), hooks));
         }
         finally { held?.Dispose(); }
 

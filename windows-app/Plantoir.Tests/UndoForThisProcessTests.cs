@@ -78,11 +78,12 @@ public sealed class UndoForThisProcessTests : IDisposable
     {
         Assert.True(AppDataRoot.IsRedirected, "the unit suite runs with its state redirected");
         Assert.Equal(Path.Combine(AppDataRoot.Current, "undo"), UndoJournalLocation.Folder);
-        UndoForThisProcess current = UndoForThisProcess.Current;
-        Assert.Equal(UndoJournalLocation.Folder, current.Folder);
-        Assert.Equal(UndoJournalLocation.Folder, current.Journal.Folder);
+        // #949 W1: the lists are kept under it, one for each working folder.
+        UndoLists current = UndoLists.Current;
+        Assert.Equal(UndoJournalLocation.Folder, current.Root);
+        Assert.Equal(Path.Combine(UndoJournalLocation.Folder, "no-folder"), current.NoFolder().Journal.Folder);
         Assert.Equal(new Action<UndoTrailLine>(UndoTrail.ToTheActivityTrail), current.Trail);
-        Assert.Same(current, UndoForThisProcess.Current);
+        Assert.Same(current, UndoLists.Current);
     }
 
     /// <summary>

@@ -371,7 +371,7 @@ public sealed class PreviewReportFileTests : IDisposable
         File.Copy(Path.Combine(ContractLoader.RepositoryRoot, "preview.ps1"), Path.Combine(_root, "preview.ps1"));
         UndoForThisProcess list = List();
         var launcher = new ReportingLauncher(this);
-        var workspace = new AssistWorkspace(_root, launcher) { UndoList = list };
+        var workspace = new AssistWorkspace(_root, launcher) { Surface = AssistSurface.LocalWindow, UndoList = list };
 
         AssistResult result;
         try

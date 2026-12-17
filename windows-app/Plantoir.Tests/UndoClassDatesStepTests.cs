@@ -171,7 +171,7 @@ public sealed class UndoClassDatesStepTests : IDisposable
             "{\"course_code\":\"ICS3U\",\"course_name\":\"A course\",\"num_sections\":1,\"section_numbers\":[1],\"per_section_folders\":[\"All Classes\"],\"per_section_files\":[]}");
         var workspace = new AssistWorkspace(Folder, new FakeLauncher())
         {
-            Surface = AssistSurface.Outside,
+            Surface = AssistSurface.LocalWindow,
             UndoList = new UndoForThisProcess(ListFolder, null),
             UndoSeams = TheTimetableIsLeftPartWay(),
         };
