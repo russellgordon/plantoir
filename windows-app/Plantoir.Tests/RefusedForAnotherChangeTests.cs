@@ -242,4 +242,38 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
         Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RenameCourse("ICS3U", listIsBusy: true)), refused.Message);
         Assert.True(Directory.Exists(CourseFolder), "the course's folder moved");
     }
+
+    /// <summary>The timetable's Save with the list held: <c>timetable</c> in two paragraphs, in the sheet's place for "could not save"; nothing remembered.</summary>
+    [Fact]
+    public void TheTimetableSaysItsTwoParagraphs()
+    {
+        MakeCourse();
+        UndoForThisProcess list = List();
+        var dates = new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10) };
+        TimetableWriteOutcome written;
+        using (HoldTheList(list))
+        {
+            written = TimetableMemory.WriteDown(_root, "ICS3U", 1, dates, "test sheet", new DateOnly(2026, 9, 1),
+                new UndoActionStep(new UndoStepMaker("sheet", "rememberTimetable"), _root, "ICS3U", 1, undo: list, door: list.Door()));
+        }
+        Assert.False(written.Remembered);
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.Timetable(1, "ICS3U", listIsBusy: true)), written.RefusedForAnotherChange);
+    }
+
+    /// <summary>A timetable not saved for any other reason keeps the sheet's own words (no sentence of another change).</summary>
+    [Fact]
+    public void ATimetableNotSavedForAnotherReasonKeepsItsWords()
+    {
+        Assert.Null(TimetableWriteOutcome.NotSaved.RefusedForAnotherChange);
+    }
+
+    /// <summary>New Course's landing refused for another change: <c>newCourse</c>, which names no other course; another refusal keeps its words.</summary>
+    [Fact]
+    public void NewCourseSaysItsTwoParagraphs()
+    {
+        Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.NewCourse("ICS3U")),
+                     NewCourseCreator.ProblemAfterLanding(new UndoStepAnotherChangeException(listIsBusy: true), "ICS3U", CoursesFolder));
+        Assert.Equal("the list of changes could not be written",
+                     NewCourseCreator.ProblemAfterLanding(new IOException("the list of changes could not be written"), "ICS3U", CoursesFolder));
+    }
 }

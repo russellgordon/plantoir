@@ -132,6 +132,9 @@ public static class CoursePageCopy
     /// <summary>A page or file not copied, and the contract key (result tense) that says why.</summary>
     public sealed record Skip(string Name, string Reason);
 
+    /// <summary>A page's reason when the copy was refused because another change is still being made: said as <c>refusedForAnotherChange.copyPage</c>, the wait once at the end (#899 Win-36, Round 23 number 1).</summary>
+    public const string RefusedForAnotherChangeReason = "refusedForAnotherChange";
+
     public sealed record Plan(
         IReadOnlyList<PlannedPage> Pages,
         IReadOnlyList<PlannedMedia> Media,
@@ -500,6 +503,8 @@ public static class CoursePageCopy
     {
         public List<string> PagesCreated { get; } = new();
         public List<Skip> Skipped { get; } = new();
+        /// <summary>Null unless the copy was refused because another change is still being made; then whether the list's lock was held (no course named) (#899 Win-36).</summary>
+        public bool? AnotherChangeListIsBusy { get; set; }
         public List<string> MediaCreated { get; } = new();
         public List<string> MediaReused { get; } = new();
         public Dictionary<string, string> MediaRenamed { get; } = new();
