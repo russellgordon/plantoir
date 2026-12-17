@@ -92,6 +92,10 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
     /// one; nil otherwise (for its trail line, #899 M2).
     var section: Int? = nil
 
+    /// The setting's key of a Settings change, for its trail line only
+    /// (#899 M3, the review of M2, LOW); its title stays plain.
+    var settingKey: String? = nil
+
     // MARK: - Computed properties
 
     /// Greyed and plain.
@@ -124,7 +128,7 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
             return UndoMenuJudgedAnswer(
                 isEnabled: isEnabled, title: UndoMenuTitles.word(direction), course: nil,
                 hasWorkingFolder: false, workingFolderID: nil, workingFolderPath: nil, seq: step.seq,
-                courseAfterTheMove: nil
+                courseAfterTheMove: nil, settingKey: settingKey(of: step)
             )
         }
         var path: String? = nil
@@ -142,6 +146,22 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
             courseAfterTheMove: courseAfter(direction, of: step),
             section: step.section
         )
+    }
+
+    /// The key a Settings change sets (its `preference:<key>` op), or nil
+    /// for any other step.
+    static func settingKey(of step: UndoStep) -> String? {
+        // `AppSettings.changeSettingAction`, read off the main actor.
+        if step.action?.key != "changeSetting" {
+            return nil
+        }
+        let prefix: String = "preference:"
+        for op in step.ops where op.knownKind == .external {
+            if let target = op.target, target.hasPrefix(prefix) {
+                return String(target.dropFirst(prefix.count))
+            }
+        }
+        return nil
     }
 
     /// The step's course as it is called after `direction`'s move: a course

@@ -16,6 +16,36 @@ struct UndoMenuFolderWindow {
     let front: UndoMenuFront
 }
 
+/// The app's windows front to back, and those with a working folder model,
+/// as the front folder is found from them (#899 M2, M3).
+@MainActor
+struct UndoMenuWindows {
+
+    // MARK: - Stored properties
+
+    /// `NSApp.orderedWindows`, front to back.
+    let ordered: [NSWindow]
+
+    let folderWindows: [UndoMenuFolderWindow]
+
+    // MARK: - Computed properties
+
+    /// No windows at all.
+    static var none: UndoMenuWindows {
+        return UndoMenuWindows(ordered: [], folderWindows: [])
+    }
+
+    /// The working folder of the topmost window with one open, by the
+    /// menu's own rule (`UndoMenuState.frontmost`), or nil with none.
+    var frontFolderURL: URL? {
+        let front: UndoMenuFront = UndoMenuState.frontmost(orderedWindows: ordered, folderWindows: folderWindows)
+        guard let path = front.workingFolderPath else {
+            return nil
+        }
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+}
+
 /// What Edit ▸ Undo and Edit ▸ Redo show, as last answered (#899 u7-13): the
 /// menu reads `answers` without waiting, and the last answer stays shown
 /// until a newer one is ready. Each answer is computed off the main actor
@@ -258,9 +288,16 @@ final class UndoMenuState {
     /// topmost window with a folder open (#899 M2), so the Settings window
     /// or any other window in front of it is passed over.
     static func frontFolderAndCourse() -> UndoMenuFront {
-        // The app's model is made before the application object exists.
+        let windows: UndoMenuWindows = windowsNow()
+        return frontmost(orderedWindows: windows.ordered, folderWindows: windows.folderWindows)
+    }
+
+    /// The app's windows now, each folder window with its working folder
+    /// and selected course; none before the application object exists (the
+    /// app's model is made before it).
+    static func windowsNow() -> UndoMenuWindows {
         guard let application = NSApp else {
-            return UndoMenuFront.noWindow
+            return UndoMenuWindows.none
         }
         var folderWindows: [UndoMenuFolderWindow] = []
         for model in WorkspaceModel.windowModels {
@@ -269,7 +306,7 @@ final class UndoMenuState {
                 folderWindows.append(UndoMenuFolderWindow(window: window, front: front))
             }
         }
-        return frontmost(orderedWindows: application.orderedWindows, folderWindows: folderWindows)
+        return UndoMenuWindows(ordered: application.orderedWindows, folderWindows: folderWindows)
     }
 
     /// The first of `orderedWindows`, front to back, that is one of

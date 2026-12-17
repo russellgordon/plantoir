@@ -587,9 +587,15 @@ final class EditUndoCommandsModel {
 
     /// One line on the activity trail for an Undo or Redo of the menu that
     /// moved the step it named (CLAUDE.md rule 5; #899 M2): the step's
-    /// course and section, and the item's own title, never page text.
+    /// course and section, and the item's own title, never page text; for
+    /// a Settings change, the setting's key (#899 M3).
     static func noteTheMove(_ judged: UndoMenuJudgedAnswer) {
-        let line: String = judged.title + " from the Edit menu"
+        var line: String = judged.title + " from the Edit menu"
+        // A Settings change's item is plain "Undo": the line names the
+        // setting (#899 M3).
+        if let key = judged.settingKey {
+            line = judged.title + " of the setting " + key + " from the Edit menu"
+        }
         guard let course = judged.course else {
             ActivityTrail.note(ActivityTrail.Event.undoMovedAStep, line)
             return
