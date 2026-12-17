@@ -189,4 +189,118 @@ final class UndoScheduledDeployRunStepTests: XCTestCase {
         }
         XCTAssertTrue(schedule.contains("UndoScheduledDeployRun.record("), "the run records its step")
     }
+
+    // MARK: - D6b: the folder legs and the build's report
+
+    /// A folder leg the run named a held folder for, as `deploy.sh` leaves
+    /// it: the replaced `index.html` kept there, `new.html` added.
+    func aFolderLegRan() throws -> (kept: URL, site: URL, line: String) {
+        let site: URL = root.appendingPathComponent("site", isDirectory: true)
+        let kept: URL = UndoDeployRecord.newKeptPlace(forWorkingFolder: root)
+        try FileManager.default.createDirectory(at: site, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        try Data("old home\n".utf8).write(to: kept.appendingPathComponent("index.html"))
+        try Data("new home\n".utf8).write(to: site.appendingPathComponent("index.html"))
+        try Data("new page\n".utf8).write(to: site.appendingPathComponent("new.html"))
+        let line: String = "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"local_folder\",\"before\":null,\"after\":null,"
+            + "\"kept\":\"" + kept.path + "\",\"added\":[\"new.html\"]}"
+        return (kept: kept, site: site, line: line)
+    }
+
+    /// (D6b 1) A folder leg of a deploy set for later is a `folderDeploy`
+    /// op of the run's step, the same as an app deploy's leg, and its held
+    /// folder stays for Undo; a held folder no op names is removed.
+    func testAFolderLegOfTheRunIsRecordedAsAnAppDeploysIs() throws {
+        let leg = try aFolderLegRan()
+        let unused: URL = UndoDeployRecord.newKeptPlace(forWorkingFolder: root)
+        try FileManager.default.createDirectory(at: unused, withIntermediateDirectories: true)
+        UndoScheduledDeployRun.record(
+            job: UndoScheduledDeployRunStepTests.job, courseCode: "ICS3U", courseDirectory: courseURL, section: 1,
+            logText: leg.line + "\n", fragmentsBefore: [], fingerprint: "fp", stampDestinations: ["local_folder"],
+            folderLegs: [leg.kept.path: leg.site.path, unused.path: leg.site.path]
+        )
+        let deploy: UndoStepRecord = try XCTUnwrap(try onTheList().last)
+        var folderOps: [UndoOp] = []
+        for op in deploy.step.ops where op.knownKind == UndoOpKind.folderDeploy {
+            folderOps.append(op)
+        }
+        XCTAssertEqual(folderOps.count, 1, "\(deploy.step.ops)")
+        XCTAssertEqual(folderOps.first?.destination, leg.site.path)
+        XCTAssertEqual(folderOps.first?.added ?? [], ["new.html"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: leg.kept.path), "the held folder stays for Undo")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: unused.path), "a held folder no op names is removed")
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertFalse(trail.contains("recording a deploy set for later to a folder"), trail)
+    }
+
+    /// (D6b 2) The build's report, named by the run, lands as ops of the
+    /// run's step: the settings member and the page, the file removed.
+    func testTheBuildsReportLandsInTheRunsStep() throws {
+        let configURL: URL = courseURL.appendingPathComponent("course_config.json")
+        let pageURL: URL = courseURL.appendingPathComponent("section1/All Classes/Notes.md")
+        let configuration: [String: Any] = [
+            "course_code": "ICS3U", "course_name": "Introduction to Computer Science",
+            "section_numbers": [1], "num_sections": 1, "per_section_folders": ["All Classes"], "per_section_files": [],
+        ]
+        try JSONSerialization.data(withJSONObject: configuration, options: [.prettyPrinted]).write(to: configURL)
+        try Data("Notes for the class\n".utf8).write(to: pageURL)
+        let report: [String: Any] = [
+            "config": [
+                "readSha": PreviewSettingsStep.sha256Hex(try Data(contentsOf: configURL)),
+                "members": ["per_section_folders": ["before": ["All Classes"], "after": ["All Classes", "Unit 1"]]],
+            ],
+            "pages": [[
+                "path": "section1/All Classes/Notes.md", "readSha": PreviewSettingsStep.sha256Hex(try Data(contentsOf: pageURL)),
+                "from": 0, "remove": 0, "insert": "# Notes\n",
+            ]],
+            "console": ["Found a new folder"],
+        ]
+        let reportFile: URL = PreviewSettingsStep.newReportFile(forWorkingFolder: root)
+        try FileManager.default.createDirectory(at: reportFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let bytes: Data = try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
+        try bytes.write(to: reportFile)
+        let marker: String = PreviewSettingsStep.markerPrefix + " {\"sha256\": \"" + PreviewSettingsStep.sha256Hex(bytes) + "\"}"
+        UndoScheduledDeployRun.record(
+            job: UndoScheduledDeployRunStepTests.job, courseCode: "ICS3U", courseDirectory: courseURL, section: 1,
+            logText: marker + "\n" + UndoScheduledDeployRunStepTests.netlifyLine + "\n", fragmentsBefore: [],
+            fingerprint: "fp", stampDestinations: ["netlify"], buildReportFile: reportFile
+        )
+        let deploy: UndoStepRecord = try XCTUnwrap(try onTheList().last)
+        var paths: [String] = []
+        for op in deploy.step.ops {
+            if let path = op.path {
+                paths.append(path)
+            }
+        }
+        XCTAssertTrue(paths.contains("courses/ICS3U/course_config.json"), "\(paths)")
+        XCTAssertTrue(paths.contains("courses/ICS3U/section1/All Classes/Notes.md"), "\(paths)")
+        XCTAssertEqual(try String(contentsOf: pageURL, encoding: .utf8), "# Notes\nNotes for the class\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: reportFile.path), "the report file is removed")
+    }
+
+    /// (D6b 3) The run's wrapper names a held folder for each folder leg
+    /// and a report file for its build; the wrapper written when the deploy
+    /// is set names neither (the byte-identical test pins that one), and
+    /// the run passes both.
+    func testTheRunsWrapperKeepsWhatAFolderLegReplacesAndReportsTheBuild() throws {
+        let kept: URL = UndoDeployRecord.newKeptPlace(forWorkingFolder: root)
+        let reportFile: URL = PreviewSettingsStep.newReportFile(forWorkingFolder: root)
+        let command: String = ScheduledDeploy.oneShotCommand(
+            label: UndoScheduledDeployRunStepTests.job, folderID: "folder", courseCode: "ICS3U", sectionNumber: 1,
+            workspaceURL: root, deployArgumentsList: [["--to-folder", "/tmp/site", "--keep-replaced-in", kept.path]],
+            destinationTypes: ["local_folder"], destinationDescriptions: ["a folder"], homeFolder: root,
+            buildReportFile: reportFile
+        )
+        XCTAssertTrue(command.contains(PreviewSettingsStep.reportFlag), command)
+        XCTAssertTrue(command.contains(reportFile.path), command)
+        let source: String = try String(
+            contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent("QuartzTeachers/Models/ScheduledDeploy.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains("keepingFolderLegsIn: { (destinationPath: String) -> URL in"))
+        XCTAssertTrue(source.contains("buildReportFile: runsReportFile"))
+        XCTAssertTrue(source.contains("folderLegs: runsFolderLegs, buildReportFile: runsReportFile"))
+        XCTAssertTrue(source.contains("keepReplacedIn: keepReplacedIn"))
+    }
 }
