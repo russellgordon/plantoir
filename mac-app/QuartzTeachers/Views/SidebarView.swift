@@ -29,6 +29,10 @@ struct SidebarView: View {
     /// A failure while archiving, shown as an alert.
     @State var removalProblem: String?
 
+    /// The title of the alert that says `removalProblem` (#1092: Obsidian
+    /// not closing has its own).
+    @State var removalProblemTitle: String = "Could not remove"
+
     /// The footer's height, growing with the system text size so the bar
     /// and the path bar opposite it stay the same height.
     @ScaledMetric(relativeTo: .body) var scaledFooterHeight: CGFloat = WindowChrome.footerHeight
@@ -395,7 +399,7 @@ struct SidebarView: View {
             isPresented: removalRequestIsPresented,
             presenting: removalRequest
         ) { request in
-            Button("Remove", role: .destructive) {
+            Button(request.removeButton, role: .destructive) {
                 Task { await performRemoval(request) }
             }
             Button("Cancel", role: .cancel) {
@@ -575,7 +579,7 @@ struct SidebarView: View {
         } message: {
             Text(workspace.restoreProblem ?? "")
         }
-        .alert("Could not remove", isPresented: removalProblemBinding) {
+        .alert(removalProblemTitle, isPresented: removalProblemBinding) {
             Button("OK") {
                 removalProblem = nil
             }
@@ -2496,6 +2500,27 @@ struct SidebarView: View {
                 )
             }
         }
+        askAboutObsidianInsteadIfTheCourseIsOpenThere(course)
+    }
+
+    /// Remove Course with the course open in Obsidian (#1092, Round 37
+    /// number 10): its own question, in place of the plain one, never after
+    /// it, so the teacher is asked once.
+    func askAboutObsidianInsteadIfTheCourseIsOpenThere(_ course: Course) {
+        guard let request = removalRequest, request.sectionNumber == nil else {
+            return
+        }
+        let openVaultPaths: [String] = FolderActions.openVaultPathsNow
+        if !ScheduledDeployCleanup.courseIsOpenInObsidian(course, openVaultPaths: openVaultPaths) {
+            return
+        }
+        removalRequest = RemovalRequest(
+            courseCode: request.courseCode,
+            sectionNumber: nil,
+            title: CourseRenamer.obsidianHoldTitle(course: course.displayCode),
+            message: ScheduledDeployCleanup.removeCourseObsidianQuestion,
+            openVaultPaths: openVaultPaths
+        )
     }
 
     /// The confirmation's own sentence, with the scheduled-deploy warning
@@ -2552,6 +2577,12 @@ struct SidebarView: View {
                 from: courseToRemove,
                 coursesDirectoryURL: coursesDirectoryURL
             )
+        } else if let openVaultPaths = request.openVaultPaths {
+            result = await ScheduledDeployCleanup.removeCourseClosingObsidian(
+                courseToRemove,
+                coursesDirectoryURL: coursesDirectoryURL,
+                openVaultPaths: openVaultPaths
+            )
         } else {
             result = await ScheduledDeployCleanup.removeCourse(
                 courseToRemove,
@@ -2560,6 +2591,11 @@ struct SidebarView: View {
         }
 
         if let problem = result.problem {
+            if problem == ScheduledDeployCleanup.removeCourseObsidianDidNotClose {
+                removalProblemTitle = EditUndoWording.obsidianDidNotCloseTitle
+            } else {
+                removalProblemTitle = "Could not remove"
+            }
             removalProblem = problem
         }
         // Redraws the clocks: a deploy turned off on the way out must not
@@ -2605,7 +2641,19 @@ struct RemovalRequest: Identifiable {
     let title: String
     let message: String
 
+    /// The vaults open when the course was found open in Obsidian (#1092):
+    /// set, the answer closes Obsidian first. Nil for every other removal.
+    var openVaultPaths: [String]? = nil
+
     // MARK: - Computed properties
+
+    /// The destructive button's name.
+    var removeButton: String {
+        if openVaultPaths != nil {
+            return ScheduledDeployCleanup.removeCourseObsidianButton
+        }
+        return "Remove"
+    }
 
     var id: String {
         if let sectionNumber {

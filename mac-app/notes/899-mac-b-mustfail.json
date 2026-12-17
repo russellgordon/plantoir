@@ -1,0 +1,20 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/ScheduledDeployCleanup.swift",
+    "find": "            calls: calls,\n            stopIfStillRunning: true\n",
+    "replace": "            calls: calls\n",
+    "classes": ["RemoveCourseAsksAboutObsidianTests"],
+    "mustFail": "testObsidianStillOpenRemovesNothingWritesNothingAndSaysSo",
+    "breaks": "Remove Course goes on with Obsidian still open"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoObsidianHold.swift",
+    "find": "            if op.knownKind == .removeTree && direction == .redo\n",
+    "replace": "            if op.knownKind == .removeTree && direction == .redo && false\n",
+    "classes": ["RemoveCourseAsksAboutObsidianTests"],
+    "mustFail": "testRedoRemoveCourseWithTheCourseOpenAsks",
+    "breaks": "Redo Remove Course asks nothing with the course open in Obsidian"
+  }
+]

@@ -508,6 +508,9 @@ enum CourseRenamer {
         case .undoKeepACopyForReference:
             return "Undo Keep a Copy for Reference removes the copy’s folder, "
                 + "which is currently open in Obsidian.\n\n" + removedReason
+        case .redoRemoveCourse:
+            return "Redo Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\n"
+                + removedReason
         }
     }
 

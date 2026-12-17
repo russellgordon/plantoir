@@ -1273,6 +1273,8 @@ nonisolated enum EditUndoWording {
             return "Import for Reference"
         case .undoKeepACopyForReference:
             return "Keep a Copy for Reference"
+        case .redoRemoveCourse:
+            return "Remove Course"
         }
     }
 
