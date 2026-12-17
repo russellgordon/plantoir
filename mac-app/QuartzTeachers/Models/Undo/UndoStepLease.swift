@@ -220,6 +220,12 @@ enum UndoLeaseTaking {
                 return .anotherChangeIsUnderWay
             }
         }
+        // 2b. A web host's live version read now, under the step's lease and
+        // before the list's lock is taken (#1071 D4a's review, MEDIUM 2):
+        // inside the lock only the roll-back itself reaches the host.
+        if let moving = places as? UndoMovePlaces, case .step(let record) = answer {
+            await moving.readAhead(record.step)
+        }
         // 3. The move of the step judged alone, and the lease let go
         // however it ended.
         let outcome: UndoOutcome

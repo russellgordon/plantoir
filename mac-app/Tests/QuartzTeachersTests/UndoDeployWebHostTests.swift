@@ -574,4 +574,161 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertFalse(host.everyCall().isEmpty)
         XCTAssertFalse(host.anyCallOnTheMainThread())
     }
+
+    // MARK: - The fixes of D4a's review
+
+    /// MEDIUM 1: an Undo Deploy cut off after the website was rolled back
+    /// (a crash or Force Quit) is settled by the recovery that runs at the
+    /// next launch, through the web host, off the main thread, by the rule
+    /// of any step cut off before its swap ended: set back whole, the step
+    /// on the Undo side again and the website on the deploy's version, so
+    /// the course, the list and the website agree and Undo is offered.
+    func testAnUndoCutOffAfterTheWebsiteIsSettledByTheNextLaunch() async throws {
+        try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"6750a1\""))
+        try await deploy(to: [netlify])
+        let deployed: UndoStepRecord = try XCTUnwrap(try head())
+        host.show("netlify", "3f1c", netlifyVersion("6751b2"))
+        UndoKillPoints.hook = { (reached: UndoKillPoint) -> Bool in
+            return reached == UndoKillPoint.beforeSwap(1)
+        }
+        try await choose(.backward)
+        UndoKillPoints.hook = nil
+        XCTAssertEqual(host.shown("netlify", "3f1c"), netlifyVersion("6750a1"), "the website leg was set first")
+        let fakeHost: FakeWebsiteHost = host
+        UndoWebsiteRecovery.useHost { () -> UndoWebsiteHost in
+            return fakeHost
+        }
+        defer {
+            UndoWebsiteRecovery.useHost(nil)
+        }
+        let list: UndoJournal = try journal()
+        let afterTheCrash: UndoJournal = UndoJournal(folderURL: list.folderURL, processIsAlive: { (_: UndoProcess) -> Bool in
+            return false
+        })
+        let workingFolder: URL = root
+        await UndoWebsiteRecovery.settle(afterTheCrash, resolveRoot: { (_: UndoWorkingFolder) -> URL? in
+            return workingFolder
+        })
+        let fold: UndoFold = try list.read()
+        XCTAssertEqual(fold.records[deployed.step.seq]?.phase.isInFlight, false, "the step is settled")
+        XCTAssertEqual(try head()?.step.seq, deployed.step.seq, "set back whole: Undo Deploy is offered again")
+        XCTAssertEqual(host.shown("netlify", "3f1c"), netlifyVersion("6751b2"), "the website set back with the course")
+    }
+
+    /// MEDIUM 1: with no host to read (none set, as in a test or before the
+    /// app sets it), the step is left in flight for the next launch or
+    /// change, never settled wrongly.
+    func testNoHostLeavesTheCutOffUndoForTheNextTry() async throws {
+        try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"6750a1\""))
+        try await deploy(to: [netlify])
+        let deployed: UndoStepRecord = try XCTUnwrap(try head())
+        host.show("netlify", "3f1c", netlifyVersion("6751b2"))
+        UndoKillPoints.hook = { (reached: UndoKillPoint) -> Bool in
+            return reached == UndoKillPoint.beforeSwap(1)
+        }
+        try await choose(.backward)
+        UndoKillPoints.hook = nil
+        let notAnswering: FakeWebsiteHost = FakeWebsiteHost()
+        notAnswering.show("netlify", "3f1c", UndoWebsiteLive.notAnswered)
+        UndoWebsiteRecovery.useHost { () -> UndoWebsiteHost in
+            return notAnswering
+        }
+        defer {
+            UndoWebsiteRecovery.useHost(nil)
+        }
+        let list: UndoJournal = try journal()
+        let afterTheCrash: UndoJournal = UndoJournal(folderURL: list.folderURL, processIsAlive: { (_: UndoProcess) -> Bool in
+            return false
+        })
+        let workingFolder: URL = root
+        await UndoWebsiteRecovery.settle(afterTheCrash, resolveRoot: { (_: UndoWorkingFolder) -> URL? in
+            return workingFolder
+        })
+        XCTAssertEqual(try list.read().records[deployed.step.seq]?.phase.isInFlight, true, "kept for the next try")
+        XCTAssertTrue(UndoWebsiteRecovery.holdsACutOffWebsiteStep(afterTheCrash), "tried again later")
+    }
+
+    /// MEDIUM 2: every reading of the host is made with the list's lock
+    /// free, so another change to the folder made while the host is slow is
+    /// not held up by it (Round 27 number 8); only the roll-back itself is
+    /// made inside, under a short cap.
+    func testTheListIsNotLockedWhileTheHostIsRead() async throws {
+        try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"6750a1\""))
+        try await deploy(to: [netlify])
+        host.show("netlify", "3f1c", netlifyVersion("6751b2"))
+        let list: UndoJournal = try journal()
+        let watching: LockWatchingWebsiteHost = LockWatchingWebsiteHost(base: host, list: list)
+        let workingFolder: URL = root
+        let outcome: UndoOutcome = await UndoLeaseTaking.move(
+            UndoDirection.backward, in: list, resolveRoot: { (_: UndoWorkingFolder) -> URL? in workingFolder },
+            places: UndoMovePlaces(website: watching)
+        )
+        XCTAssertEqual(host.shown("netlify", "3f1c"), netlifyVersion("6750a1"), "the Undo went ahead: \(outcome)")
+        XCTAssertFalse(watching.readings().isEmpty, "the host was read")
+        XCTAssertFalse(watching.readings().contains(true), "no reading was made while the list was locked")
+    }
+
+    /// MEDIUM 2 and LOW 2: every request has a short cap on its whole time,
+    /// and nothing is answered from a cache.
+    func testARequestIsCappedAndNeverCached() throws {
+        let host: UndoWebsiteHostOverHTTPS = UndoWebsiteHostOverHTTPS(cloudflareAccountID: "acct")
+        let request: URLRequest = try XCTUnwrap(host.request("GET", "https://example.invalid/sites/3f1c", token: "t"))
+        XCTAssertEqual(request.cachePolicy, URLRequest.CachePolicy.reloadIgnoringLocalAndRemoteCacheData)
+        XCTAssertLessThanOrEqual(request.timeoutInterval, 10)
+        let configuration: URLSessionConfiguration = UndoWebsiteHostOverHTTPS.session.configuration
+        XCTAssertLessThanOrEqual(configuration.timeoutIntervalForResource, 10)
+        XCTAssertNil(configuration.urlCache)
+    }
+}
+
+/// A host that, at each reading, tries the list's lock from its own
+/// thread and notes whether it was held (MEDIUM 2).
+nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
+
+    // MARK: - Stored properties
+
+    let base: FakeWebsiteHost
+
+    let list: UndoJournal
+
+    private let guardLock: NSLock = NSLock()
+
+    /// One entry per reading: true when the list's lock was held then.
+    private var lockedAtEachReading: [Bool] = []
+
+    // MARK: - Initializer
+
+    init(base: FakeWebsiteHost, list: UndoJournal) {
+        self.base = base
+        self.list = list
+    }
+
+    // MARK: - Functions
+
+    func readings() -> [Bool] {
+        guardLock.lock()
+        defer {
+            guardLock.unlock()
+        }
+        return lockedAtEachReading
+    }
+
+    func live(destination: String, site: String) -> UndoWebsiteLive {
+        var held: Bool = true
+        do {
+            try list.withLock(waitingAtMost: 0.2) { (_: UndoJournalWriter) in
+                held = false
+            }
+        } catch {
+            held = true
+        }
+        guardLock.lock()
+        lockedAtEachReading.append(held)
+        guardLock.unlock()
+        return base.live(destination: destination, site: site)
+    }
+
+    func makeLive(destination: String, site: String, version: String) -> Bool {
+        return base.makeLive(destination: destination, site: site, version: version)
+    }
 }

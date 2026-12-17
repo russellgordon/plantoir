@@ -517,6 +517,10 @@ nonisolated enum UndoCheck {
         // The web hosts' legs first, in the step's op order both ways
         // (#1071 D4a): a host that cannot be reached or turns the roll-back
         // down stops the move before anything in the course is touched.
+        // `ordered` is already reversed for an Undo (the swap's own rule:
+        // the last op first), so reversing these legs again puts them back
+        // in the step's op order, which `undo.deployStep.order` asks for in
+        // both directions.
         var targets: [UndoSwapTarget] = []
         if direction == .backward {
             var index: Int = websiteTargets.count - 1
@@ -1467,7 +1471,10 @@ nonisolated enum UndoSwap {
                 var found: UndoExternalReading = UndoExternalReading.cannotTell
                 let isAWebsite: Bool = UndoDeployStep.isWebsiteTarget(externalTarget)
                 if isAWebsite {
-                    // Read again just before it is set (#1071 D4a).
+                    // Read again just before it is set (#1071 D4a): from
+                    // what the move read before the list's lock was taken,
+                    // or after a roll-back of this move (MEDIUM 2 of its
+                    // review); the host only when nothing was read ahead.
                     found = places.readWebsite(externalTarget, expecting: expected)
                 } else {
                     found = places.read(externalTarget)

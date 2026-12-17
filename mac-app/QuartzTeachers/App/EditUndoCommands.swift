@@ -949,10 +949,11 @@ final class EditUndoCommandsModel {
     }
 }
 
-/// An alert's title and message, kept apart from the start (the review of
-/// u7-25, MEDIUM 1).
 /// What a refusal of a web host's leg says (#1071 D4a).
 nonisolated enum EditUndoWebsiteWords: Equatable, Sendable {
+
+    // MARK: - Stored properties
+
     /// The refusal is not a website's: the ordinary words.
     case notAWebsite
     /// A website's, with nothing ruled to say: the trail line alone.
@@ -960,6 +961,8 @@ nonisolated enum EditUndoWebsiteWords: Equatable, Sendable {
     case said(EditUndoMessage)
 }
 
+/// An alert's title and message, kept apart from the start (the review of
+/// u7-25, MEDIUM 1).
 nonisolated struct EditUndoMessage: Equatable, Sendable {
 
     // MARK: - Stored properties

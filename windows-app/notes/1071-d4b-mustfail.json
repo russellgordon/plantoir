@@ -1,0 +1,68 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+    "find": "        return await UndoRecoveryLeases.recoverHolding(\n            journal, resolveRoot: resolveRoot, places: UndoMovePlaces(website: host)\n        )\n",
+    "replace": "        return await UndoRecoveryLeases.recoverHolding(\n            journal, resolveRoot: resolveRoot, places: UndoAppPreferences()\n        )\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testAnUndoCutOffAfterTheWebsiteIsSettledByTheNextLaunch",
+    "what": "recovery of a cut-off Undo Deploy made without the web host (MEDIUM 1)"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+    "find": "            guard let process = record.process, !journal.processIsAlive(process) else {\n                continue\n            }\n            for op in record.step.ops {\n",
+    "replace": "            guard let process = record.process, !journal.processIsAlive(process) else {\n                continue\n            }\n            for op in record.step.ops.prefix(0) {\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testNoHostLeavesTheCutOffUndoForTheNextTry",
+    "what": "a cut-off website step not found, so never tried again (MEDIUM 1)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoStepLease.swift",
+    "find": "            await moving.readAhead(record.step)\n",
+    "replace": "            _ = moving\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testTheListIsNotLockedWhileTheHostIsRead",
+    "what": "the host read inside the list's lock (MEDIUM 2)"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+    "find": "        if let read = readings.reading(destination, site) {\n            return read\n        }\n",
+    "replace": "        if let read = readings.reading(destination, site), destination.isEmpty {\n            return read\n        }\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testTheListIsNotLockedWhileTheHostIsRead",
+    "what": "the swap reads the host again inside the lock (MEDIUM 2)"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+    "find": "        configuration.timeoutIntervalForResource = requestSeconds\n",
+    "replace": "        configuration.timeoutIntervalForResource = 604800\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testARequestIsCappedAndNeverCached",
+    "what": "no cap on a request's whole time (MEDIUM 2)"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+    "find": "        request.cachePolicy = URLRequest.CachePolicy.reloadIgnoringLocalAndRemoteCacheData\n",
+    "replace": "        request.cachePolicy = URLRequest.CachePolicy.useProtocolCachePolicy\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testARequestIsCappedAndNeverCached",
+    "what": "a reading answered from a cache (LOW 2)"
+  }
+]
