@@ -13,8 +13,9 @@ namespace Plantoir.Tests;
 /// <c>removeTree</c> held by that archive, what the archive leaves out held
 /// beside it (<c>leftOut</c>), and each deploy set for later as an
 /// <c>external</c> op, all or none. The mac's shelf assertions are dropped
-/// (Windows has no reference shelf). Remove Section's rows are S2's second
-/// half.
+/// (Windows has no reference shelf: the mac's shelf assertions in its tests
+/// 1, 2 and 6 are left out). Remove Section is the same step with the
+/// settings' section list as an <c>editJSON</c> in it.
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public sealed class UndoRemoveCourseStepTests : IDisposable
@@ -41,6 +42,7 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
     public UndoRemoveCourseStepTests()
     {
         ActivityTrail.SetCustomLogPathForTesting(Path.Combine(_root, "activity.txt"));
+        ObsidianFigureAddOns.CarriedPathForTesting.Value = ObsidianFigureAddOnsTests.VendorCarried;
         _scheduler = new FakeScheduler(_root);
         TaskScheduling.ForgetTheList();
         Directory.CreateDirectory(Path.Combine(Place, "section1"));
@@ -58,6 +60,8 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
     public void Dispose()
     {
         _scheduler.Dispose();
+        ObsidianFigureAddOns.CarriedPathForTesting.Value = null;
+        CourseArchiver.WhileTheLeftOutZipIsWritten = null;
         TaskScheduling.ForgetTheList();
         ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
         try { Directory.Delete(_root, recursive: true); } catch { }
@@ -67,7 +71,34 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
 
     private Course TheCourse() => ScheduledRun.ReadCourse(Folder, "ICS3U")!;
 
-    private string Remove(UndoForThisProcess list) => CourseArchiver.ArchiveAndRemoveCourse(TheCourse(), Courses, list);
+    private string Remove(UndoForThisProcess list, UndoDoor? door = null) => CourseArchiver.ArchiveAndRemoveCourse(TheCourse(), Courses, list, door);
+
+    private string RemoveSection(UndoForThisProcess list, int number = 1) => CourseArchiver.ArchiveAndRemoveSection(TheCourse(), number, Courses, list);
+
+    private static UndoDoor Door(UndoForThisProcess list, string stopAt) =>
+        new(list.Journal, list.Maintainers, seams: new UndoSeams { StopsHere = (at, _) => at == stopAt }, trail: list.Trail);
+
+    private string SectionSettings() => File.ReadAllText(Path.Combine(Place, "course_config.json"));
+
+    /// <summary>A pinned add-on's folder exactly as a pass makes it: the carried files and the marker.</summary>
+    private string AnAddOnAsCarried()
+    {
+        ObsidianFigureAddOn addOn = ObsidianFigureAddOns.Pinned[0];
+        string folder = Path.Combine(Place, ".obsidian", "plugins", addOn.Id);
+        Directory.CreateDirectory(folder);
+        foreach (CarriedFile file in addOn.Files)
+            File.Copy(Path.Combine(ObsidianFigureAddOnsTests.VendorCarried, addOn.Id, file.Name), Path.Combine(folder, file.Name));
+        File.WriteAllText(Path.Combine(folder, ObsidianFigureAddOns.MarkerName), ObsidianFigureAddOns.MarkerText(addOn.Version));
+        return folder;
+    }
+
+    private static Dictionary<string, string> Snapshot(string folder)
+    {
+        var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            files[Path.GetRelativePath(folder, file)] = Convert.ToHexString(File.ReadAllBytes(file));
+        return files;
+    }
 
     private string Scheduled(int section, DateTimeOffset? when = null)
     {
@@ -235,5 +266,170 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.True(CourseIsBackExactly());
         Assert.True(_scheduler.Tasks.ContainsKey(bare));
         Assert.False(Directory.Exists(Path.Combine(Courses, "_backups", "ICS3U")), "a zip was made before the deploy was read");
+    }
+
+    /// <summary>9. Remove Section is one step: the section's folder held by its archive, the settings' section list, its own deploy alone.</summary>
+    [Fact]
+    public void RemoveSectionIsOneStepWithItsSettingsAndItsOwnDeploy()
+    {
+        Directory.CreateDirectory(Path.Combine(Place, "section1", ".git"));
+        File.WriteAllBytes(Path.Combine(Place, "section1", ".git", "HEAD"), GitObject);
+        string one = Scheduled(1);
+        string two = Scheduled(2);
+
+        string archive = RemoveSection(List());
+
+        Assert.True(File.Exists(archive));
+        Assert.False(Directory.Exists(Path.Combine(Place, "section1")));
+        JsonObject step = TheStep();
+        Assert.Equal("removeSection", (string?)step["action"]!["key"]);
+        Assert.Equal("menu", (string?)step["madeBy"]);
+        Assert.Equal("course", (string?)step["holds"]);
+        Assert.Equal(1, (long?)step["section"]);
+        JsonObject removal = TheRemoval(step);
+        Assert.Equal("courses/ICS3U/section1", (string?)removal["path"]);
+        Assert.Equal("section1", (string?)removal["heldBy"]!["inZip"]);
+        Assert.NotNull(removal["heldBy"]!["leftOut"]);
+        var named = new List<string>();
+        foreach (JsonNode? op in step["ops"]!.AsArray())
+        {
+            if ((string?)op!["kind"] == "external") named.Add((string)op["target"]!);
+            else if ((string?)op["kind"] != "removeTree") named.Add((string)op["path"]!);
+        }
+        Assert.Equal(new[] { "courses/ICS3U/course_config.json", "scheduledDeploy:" + one }, named);
+        Assert.Contains("\"section_numbers\" : [2]", SectionSettings().Replace("[\n    2\n  ]", "[2]"));
+        Assert.False(_scheduler.Tasks.ContainsKey(one));
+        Assert.True(_scheduler.Tasks.ContainsKey(two), "another section's deploy was touched");
+    }
+
+    /// <summary>10. Undo brings the section back exactly with the settings as they were and its deploy; Redo removes it again.</summary>
+    [Fact]
+    public void UndoBringsTheSectionBackWithItsSettingsAndRedoRemovesItAgain()
+    {
+        Directory.CreateDirectory(Path.Combine(Place, "section1", "node_modules"));
+        File.WriteAllText(Path.Combine(Place, "section1", "node_modules", "kept.js"), "x");
+        string one = Scheduled(1);
+        var before = Snapshot(Path.Combine(Place, "section1"));
+        UndoForThisProcess list = List();
+        RemoveSection(list);
+        string removedSettings = SectionSettings();
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.Equal(before, Snapshot(Path.Combine(Place, "section1")));
+        Assert.Equal(Settings, SectionSettings());
+        Assert.True(_scheduler.Tasks.ContainsKey(one));
+
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.False(Directory.Exists(Path.Combine(Place, "section1")));
+        Assert.Equal(removedSettings, SectionSettings());
+        Assert.False(_scheduler.Tasks.ContainsKey(one));
+    }
+
+    /// <summary>11. A section's deploy the scheduler will not let go refuses the whole step: section, settings and held place as they were.</summary>
+    [Fact]
+    public void ASectionsDeployTheSchedulerWillNotLetGoRefusesTheWholeStep()
+    {
+        Directory.CreateDirectory(Path.Combine(Place, "section1", ".git"));
+        string one = Scheduled(1);
+        _scheduler.RefusesToDelete.Add(one);
+
+        var refused = Assert.Throws<ScheduledDeployRemoval.StillScheduledException>(() => RemoveSection(List()));
+
+        Assert.Equal(ScheduledDeployRemoval.CouldNotTurnItOff("ICS3U", [1]), refused.Message);
+        Assert.True(File.Exists(Path.Combine(Place, "section1", "index.md")));
+        Assert.Equal(Settings, SectionSettings());
+        Assert.Equal(2, TheCourse().Configuration.SectionNumbers.Count);
+        Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
+        Assert.Empty(HeldZips());
+    }
+
+    /// <summary>12. A section's deploy that cannot be read refuses before the zip.</summary>
+    [Fact]
+    public void ASectionsDeployThatCannotBeReadRefusesBeforeTheZip()
+    {
+        _scheduler.AddNew(Folder, "ICS3U", 1, DateTimeOffset.Now.AddDays(3));
+
+        var refused = Assert.Throws<ScheduledDeployRemoval.StillScheduledException>(() => RemoveSection(List()));
+
+        Assert.Equal(ScheduledDeployRemoval.CouldNotTurnItOff("ICS3U", [1]), refused.Message);
+        Assert.False(Directory.Exists(Path.Combine(Courses, "_backups", "ICS3U")), "a zip was made before the deploy was read");
+    }
+
+    /// <summary>13. An add-on exactly as carried is named in addOns, never held; one changed is held in leftOut; Undo brings both back.</summary>
+    [Fact]
+    public void AnAddOnAsCarriedIsNamedAndOneChangedIsHeld()
+    {
+        string carried = AnAddOnAsCarried();
+        string changed = Path.Combine(Place, ".obsidian", "plugins", "changed-one");
+        Directory.CreateDirectory(changed);
+        File.WriteAllText(Path.Combine(changed, ObsidianFigureAddOns.MarkerName), ObsidianFigureAddOns.MarkerText("0.0.1"));
+        File.WriteAllText(Path.Combine(changed, "main.js"), "// the teacher's own");
+        var before = Snapshot(Place);
+        UndoForThisProcess list = List();
+        Remove(list);
+
+        JsonObject heldBy = TheRemoval(TheStep())["heldBy"]!.AsObject();
+        Assert.Equal(new[] { Path.GetFileName(carried) }, heldBy["addOns"]!.AsArray().Select(id => (string)id!).ToArray());
+        using (ZipArchive held = ZipFile.OpenRead(Assert.Single(HeldZips())))
+        {
+            var entries = held.Entries.Select(entry => entry.FullName).ToList();
+            Assert.DoesNotContain(entries, entry => entry.Contains("/" + Path.GetFileName(carried) + "/"));
+            Assert.Contains(entries, entry => entry.EndsWith("changed-one/main.js"));
+        }
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.Equal(before, Snapshot(Place));
+    }
+
+    /// <summary>14. Killed part way through the step: settled all or none, the deploy with the folder; the archive stays.</summary>
+    [Theory]
+    [InlineData("afterBegin", false)]
+    [InlineData("beforeApplied", true)]
+    public void AStepStoppedPartWayIsSettledAllOrNone(string point, bool removed)
+    {
+        string one = Scheduled(1);
+        UndoForThisProcess list = List();
+
+        Assert.ThrowsAny<UndoStepStoppedByATestException>(() => Remove(list, Door(list, point)));
+        long seq = list.Journal.Read().Folded.Highest;
+        new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail).JudgeAtOnce(seq);
+
+        Assert.Equal(removed, !Directory.Exists(Place));
+        if (!removed) Assert.True(CourseIsBackExactly());
+        Assert.Equal(!removed, _scheduler.Tasks.ContainsKey(one));
+        Assert.Single(Directory.EnumerateFiles(Path.Combine(Courses, "_backups", "ICS3U"), "*.zip"));
+    }
+
+    /// <summary>15. A held zip that cannot be written fails the removal as the archive's own failure does: nothing removed, no step, nothing held.</summary>
+    [Fact]
+    public void AHeldZipThatCannotBeWrittenFailsTheRemovalAsTheArchiveDoes()
+    {
+        Directory.CreateDirectory(Path.Combine(Courses, "_backups"));
+        File.WriteAllText(HeldPlace, "not a folder");
+
+        Assert.ThrowsAny<IOException>(() => Remove(List()));
+
+        Assert.True(CourseIsBackExactly(), "nothing removed");
+        Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
+        Assert.True(File.Exists(HeldPlace), "nothing held");
+    }
+
+    /// <summary>16. The held zip is a copy of the course while it is written, as the archive is: Undo and Quit wait for it.</summary>
+    [Fact]
+    public void TheHeldZipIsACopyUnderWayWhileItIsWritten()
+    {
+        bool aCopyWasUnderWay = false;
+        CourseArchiver.WhileTheLeftOutZipIsWritten = () =>
+        {
+            foreach (UndoStepLease lease in CourseActivity.UndoHoldsNow(null))
+            {
+                if (lease.CourseCode == "ICS3U") aCopyWasUnderWay = true;
+            }
+        };
+
+        Remove(List());
+
+        Assert.True(aCopyWasUnderWay, "the held zip was written with no copy under way");
+        Assert.Empty(CourseActivity.UndoHoldsNow(null));
     }
 }

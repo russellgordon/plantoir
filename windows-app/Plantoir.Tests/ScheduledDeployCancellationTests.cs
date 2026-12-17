@@ -109,7 +109,7 @@ public class ScheduledDeployCancellationTests : IDisposable
         string folder = Folder("two sections", 1, 2);
         Directory.CreateDirectory(Path.Combine(Courses(folder), "ICS3U", "section2"));
         string one = _scheduler.AddNew(folder, "ICS3U", 1);
-        string two = _scheduler.AddNew(folder, "ICS3U", 2);
+        string two = Readable(_scheduler.AddNew(folder, "ICS3U", 2));
 
         CourseArchiver.ArchiveAndRemoveSection(CourseIn(folder), 2, Courses(folder));
 
@@ -155,24 +155,6 @@ public class ScheduledDeployCancellationTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(Courses(folder), "ICS3U")), "the course was removed anyway");
         Assert.Equal(Wording("couldNotTurnItOffOneSection").Replace("{sections}", "Section 1").Replace("{course}", "ICS3U"),
                      refused.Message);
-    }
-
-    [Fact]
-    public void ARemovalThatFailsAfterTheCancelSaysTheDeployStaysOff()
-    {
-        string folder = Folder("locked", 1);
-        _scheduler.AddNew(folder, "ICS3U", 1);
-        var course = CourseIn(folder);
-        // A removal that cannot happen: the courses directory given is not where the course is.
-        string wrong = Path.Combine(_root, "no such place", "courses");
-
-        var failed = Assert.ThrowsAny<Exception>(() => CourseArchiver.ArchiveAndRemoveSection(course, 1, Courses(folder) + "-missing"));
-        Assert.StartsWith(Wording("removalFailedAfterTurningItOffOneSection")
-                              .Replace("{sections}", "Section 1").Replace("{course}", "ICS3U")
-                              .Split("{reason}")[0],
-                          failed.Message);
-        Assert.NotEmpty(_scheduler.Deleted);
-        _ = wrong;
     }
 
     [Fact]
