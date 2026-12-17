@@ -189,11 +189,19 @@ final class UndoMenuState {
     /// The Redo Deploy `judged` offers, as it would be asked about.
     @ObservationIgnored private var judgedRedo: UndoRedoAsked?
 
-    /// The askings not yet answered.
-    @ObservationIgnored private var askings: [Task<Void, Never>] = []
+    /// The askings not yet answered, by their number; each removes itself
+    /// when it is answered (the D7 review's LOW 2).
+    @ObservationIgnored private var askings: [Int: Task<Void, Never>] = [:]
 
-    /// Raised when Plantoir comes to the front: the next answer asks the
-    /// host again.
+    /// The number of the newest asking.
+    @ObservationIgnored private var newestAsking: Int = 0
+
+    /// The newest asking's number for each Redo asked about: an older
+    /// asking that answers after it is dropped (the D7 review's LOW 3).
+    @ObservationIgnored private var newestAskingFor: [UndoRedoAsked: Int] = [:]
+
+    /// Raised when Plantoir comes to the front: every Redo Deploy is asked
+    /// about again when it is next in front.
     @ObservationIgnored private let cameToTheFront: UndoMenuFlag = UndoMenuFlag()
 
     @ObservationIgnored private var cameToTheFrontObserver: (any NSObjectProtocol)?
@@ -206,6 +214,11 @@ final class UndoMenuState {
     @ObservationIgnored var answered: (@MainActor () -> Void)?
 
     // MARK: - Computed properties
+
+    /// How many askings of the host have not answered yet.
+    var askingsUnanswered: Int {
+        return askings.count
+    }
 
     /// Undo's and Redo's titles and whether each can be chosen, as the menu
     /// reads them now: the course is put in brackets here, on the main actor,
@@ -299,9 +312,14 @@ final class UndoMenuState {
             judgedFolderPath = folderPath
             judgedJournal = fresh.journal
             answersShown += 1
-            let askAgain: Bool = cameToTheFront.lower()
+            // Coming to the front forgets every asking, of every folder,
+            // so a folder not in front now is asked again when it is (the
+            // D7 review's LOW 1).
+            if cameToTheFront.lower() {
+                askedTheHost.removeAll()
+            }
             if let redoNow, let journal = fresh.journal {
-                if askAgain || !askedTheHost.contains(redoNow) {
+                if !askedTheHost.contains(redoNow) {
                     askTheHost(about: redoNow, in: journal)
                 }
             }
@@ -332,9 +350,24 @@ final class UndoMenuState {
             return
         }
         askedTheHost.insert(redo)
+        newestAsking += 1
+        let number: Int = newestAsking
+        newestAskingFor[redo] = number
         let asking: Task<Void, Never> = Task { @MainActor [weak self] in
             let answer: UndoRedoHostAnswer? = await UndoRedoChangedSince.ask(redo, in: journal, host: host)
-            guard let self, let answer else {
+            guard let self else {
+                return
+            }
+            self.askings[number] = nil
+            guard let answer else {
+                return
+            }
+            if self.newestAskingFor[redo] != number {
+                return
+            }
+            // The same answer again changes nothing: no refresh, so asking
+            // can never feed itself.
+            if self.keptHostAnswers[answer.asked] == answer {
                 return
             }
             self.keptHostAnswers[answer.asked] = answer
@@ -342,15 +375,16 @@ final class UndoMenuState {
                 await self.refresh()
             }
         }
-        askings.append(asking)
+        askings[number] = asking
     }
 
     /// Returns once every asking of the host has answered, and the menu
     /// with it (for a test, which never waits on a clock).
     func hostAnswered() async {
-        while !askings.isEmpty {
-            let asking: Task<Void, Never> = askings.removeFirst()
+        while let entry = askings.first {
+            let asking: Task<Void, Never> = entry.value
             await asking.value
+            askings[entry.key] = nil
         }
     }
 
