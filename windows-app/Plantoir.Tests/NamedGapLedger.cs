@@ -743,6 +743,8 @@ internal static class NamedGapLedger
              "makingRoomCannotBeUndone", "makingRoomCannotBeUndoneForAMeeting",
              "makingRoomCannotBeUndoneFromTheMenu", "makingRoomCannotBeUndoneFromTheMenuForAMeeting"),
         Owed(StartOfYearWordingNotSaidHere, 949, V200, Reason949E3d, "undoAvailable", "undoEndsWhenYouQuit"),
+        Owed(AssistScenarios, 949, V200, Reason949E3d,
+             "the make-room card says Undo will not take it back when other classes move (proposed from Windows, #530)"),
 
         // ---- #868's held-by-name piece (2026-11-13): what the mac's #835
         // part 3 (holds narrow to the section) and #855 (Set Up an

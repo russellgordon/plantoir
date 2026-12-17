@@ -118,7 +118,7 @@ public sealed class UndoSwapTests : IDisposable
         var seams = new UndoSeams { StagingWriteFailsAt = index => index == 1 };
         UndoSwapResult result = UndoSwap.Swap([Target("courses/A/a.md", Old, New), Target("courses/A/b.md", Old, New)], "1-undo", _root, seams);
         var refused = Assert.IsType<UndoSwapResult.Refused>(result);
-        Assert.Equal(new UndoRefusal(UndoRefusalKind.CouldNotWrite, "courses/A/b.md"), refused.Refusal);
+        Assert.Equal(new UndoRefusal(UndoRefusalKind.CouldNotWrite, "courses/A/b.md") { DiskIsFull = true }, refused.Refusal);
         Assert.Equal(Old, File.ReadAllBytes(first));
         Assert.Equal(Old, File.ReadAllBytes(second));
         Assert.Empty(StagedLeft());
