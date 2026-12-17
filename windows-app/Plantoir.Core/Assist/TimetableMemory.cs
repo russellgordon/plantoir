@@ -255,6 +255,11 @@ public sealed class TimetableMemory
         // leftPartWay: its sheet says savedWithWhatItHeldKept, its assistant
         // saidWhenTheStepStopped). Never a plain "remembered".
         catch (UndoStepLeftPartWayException partWay) { return TimetableWriteOutcome.LeftPartWay(partWay); }
+        catch (UndoStepAnotherChangeException another)
+        {
+            return TimetableWriteOutcome.NotSavedForAnotherChange(Plantoir.Core.Undo.RefusedForAnotherChange.Said(
+                Plantoir.Core.Undo.RefusedForAnotherChange.Timetable(sectionNumber, courseCode, another.ListIsBusy)));
+        }
         catch { return TimetableWriteOutcome.NotSaved; }
     }
 
@@ -397,6 +402,10 @@ public sealed class TimetableWriteOutcome
         Remembered = remembered;
         _stoppedPartWay = stoppedPartWay;
     }
+
+    /// <summary>Not saved because another change is still being made: <paramref name="said"/> in the sheet's place (#899 Win-36).</summary>
+    internal static TimetableWriteOutcome NotSavedForAnotherChange(string said) =>
+        new(false, null) { RefusedForAnotherChange = said };
 
     // ---- Functions -------------------------------------------------------------------
 

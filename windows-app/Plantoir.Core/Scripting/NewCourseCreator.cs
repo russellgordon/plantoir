@@ -75,6 +75,8 @@ public sealed class NewCourseCreator
     {
         string place = Path.Combine(coursesDirectory, courseCode);
         if (Directory.Exists(place) || File.Exists(place)) return CourseCodeValidator.AlreadyExists(courseCode);
+        if (error is UndoStepAnotherChangeException)
+            return RefusedForAnotherChange.Said(RefusedForAnotherChange.NewCourse(courseCode));
         return error.Message;
     }
 

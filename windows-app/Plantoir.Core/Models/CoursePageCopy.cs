@@ -710,6 +710,19 @@ public static class CoursePageCopy
                 step.Make();
             }
         }
+        catch (Plantoir.Core.Undo.UndoStepAnotherChangeException another)
+        {
+            // Another change still being made (#899 Win-36, Round 23 number
+            // 1): each page named as refused for it, the wait said once at the
+            // end by the dialog; each picture as not copied, as today.
+            outcome.AnotherChangeListIsBusy = another.ListIsBusy;
+            foreach (var (page, _, _, _) in pagesToWrite)
+                outcome.Skipped.Add(new Skip(page.Name, RefusedForAnotherChangeReason));
+            foreach (var (file, _) in picturesToWrite)
+                outcome.Skipped.Add(new Skip(file.DestinationName, "aPictureCouldNotBeCopied"));
+            ActivityTrail.Note(ActivityTrail.Event.PagesCopiedFromAnotherCourse, TrailLine(request, outcome));
+            return outcome;
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             somethingThereWhenPlanned = true;
