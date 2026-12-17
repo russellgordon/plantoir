@@ -318,8 +318,9 @@ public sealed class ObsidianFigureAddOnsTests : IDisposable
             string? stored = c!["stored"]?.ToString();
             Assert.Equal(c["reads"]!.ToString(), ObsidianFigureAddOnsAnswers.Stored(ObsidianFigureAddOnsAnswers.Reading(stored)));
         }
-        string path = Path.Combine(_root, "settings.json");
-        var settings = new AppSettings();
+        // A store and an Undo list of its own: never this machine's (#899 Win-33).
+        using var own = new SettingsOfItsOwn();
+        var settings = own.Settings;
         foreach (var t in answer["toggle"]!.AsArray())
         {
             settings.ChangeObsidianFigureAddOns(t!["on"]!.GetValue<bool>());

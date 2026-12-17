@@ -102,11 +102,13 @@ public sealed class StopQuestionsContractTests : IDisposable
         {
             string name = c!["name"]!.ToString();
             var before = c["settingsBefore"]!;
-            var settings = new AppSettings
+            // A store and an Undo list of its own: never this machine's (#899 Win-33).
+            using var own = new SettingsOfItsOwn(startingWith: start =>
             {
-                AsksBeforeStoppingADeploy = before["deploy"]!.GetValue<bool>(),
-                AsksBeforeStoppingAShare = before["share"]!.GetValue<bool>(),
-            };
+                start.AsksBeforeStoppingADeploy = before["deploy"]!.GetValue<bool>();
+                start.AsksBeforeStoppingAShare = before["share"]!.GetValue<bool>();
+            });
+            var settings = own.Settings;
             StopQuestion? question = c["question"]?.ToString() switch
             {
                 null => null,
@@ -201,12 +203,14 @@ public sealed class StopQuestionsContractTests : IDisposable
     [Fact]
     public void BothQuestionsAreAskedUntilTheTeacherSaysOtherwise_AndTheAnswerIsKept()
     {
-        var fresh = new AppSettings();
+        // A store and an Undo list of its own: never this machine's (#899 Win-33).
+        using var own = new SettingsOfItsOwn();
+        var fresh = own.Settings;
         Assert.True(fresh.AsksBeforeStoppingADeploy);
         Assert.True(fresh.AsksBeforeStoppingAShare);
         Assert.True(fresh.ChangeAsksBeforeStopping(StopQuestion.Deploy, false));
         Assert.False(fresh.ChangeAsksBeforeStopping(StopQuestion.Deploy, false));
-        var loaded = AppSettings.Load();
+        var loaded = own.Stored();
         Assert.False(loaded.AsksBeforeStoppingADeploy);
         Assert.True(loaded.AsksBeforeStoppingAShare);
     }
@@ -722,7 +726,9 @@ public sealed class StopQuestionsContractTests : IDisposable
     [Fact]
     public void AChangedQuestionIsAnnounced_OncePerChange_SoAnOpenSettingsShowsIt()
     {
-        var settings = new AppSettings();
+        // A store and an Undo list of its own: never this machine's (#899 Win-33).
+        using var own = new SettingsOfItsOwn();
+        var settings = own.Settings;
         var heard = new List<StopQuestion>();
         settings.StopQuestionSettingChanged += question => heard.Add(question);
         var asking = new StopQuestionAsking(StopQuestion.Deploy, settings, note: _ => { });
