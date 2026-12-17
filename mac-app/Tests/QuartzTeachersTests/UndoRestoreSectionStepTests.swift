@@ -8,7 +8,7 @@ import XCTest
 /// the backup), then the shared pages' per-section lines, planned before the
 /// swap and written exactly as planned. Undo and Redo byte for byte; a kill
 /// at any moment leaves all or none; the assistant window's own restore is
-/// unchanged and makes no step.
+/// one step too since M6, under its own key.
 @MainActor
 final class UndoRestoreSectionStepTests: XCTestCase {
 
@@ -277,9 +277,10 @@ final class UndoRestoreSectionStepTests: XCTestCase {
         XCTAssertEqual(steps.first?.setAsidePaths ?? ["no step"], [], "none of the step's own files is set aside")
     }
 
-    /// The assistant window's Restore Section N… is as it was: no step, and
-    /// the step in flight in the section is set aside.
-    func testTheAssistantsRestoreMakesNoStepAndSetsAsideAsBefore() async throws {
+    /// The assistant window's Restore Section N is ONE step since #899 M6
+    /// (Round 27 number 1), its own key, and the step in flight in the
+    /// section is set aside as before, but never its own.
+    func testTheAssistantsRestoreIsOneStepAndSetsAsideAsBefore() async throws {
         let made = try await makeCourse()
         let other: Int = try beginAStep(writing: ["courses/ICS3U/section2/index.md"], root: root(made.fixture))
 
@@ -289,7 +290,10 @@ final class UndoRestoreSectionStepTests: XCTestCase {
 
         let fold: UndoFold = try journal().read()
         XCTAssertEqual(fold.records[other]?.phase, .interrupted, "set aside as before")
-        XCTAssertEqual(try stepsOnTheList().count, 0, "no step")
+        let steps: [UndoStepRecord] = try stepsOnTheList()
+        XCTAssertEqual(steps.count, 1, "one step")
+        XCTAssertEqual(steps.first?.step.action?.key, UndoRestoreSectionStep.assistantWindowActionKey)
+        XCTAssertEqual(steps.first?.setAsidePaths ?? ["no step"], [], "none of the step's own files is set aside")
     }
 
     /// Through the workspace, the way the alert calls it: the archive the
