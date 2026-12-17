@@ -355,9 +355,9 @@ public static class CourseArchiver
         var places = new UndoScheduledDeployPlaces();
         var deploys = new List<(string Target, UndoJson Value, int Section)>();
         var unreadable = new List<int>();
-        foreach (var task in TaskScheduling.InFolder(workingFolder))
+        foreach (var task in Plantoir.Core.Assist.TaskScheduling.InFolder(workingFolder))
         {
-            if (!TaskScheduling.SameCode(task.CourseCode, course.Code)) continue;
+            if (!Plantoir.Core.Assist.TaskScheduling.SameCode(task.CourseCode, course.Code)) continue;
             string target = UndoScheduledDeployPlaces.Family + task.Name;
             UndoExternalReading reading = places.Read(target);
             if (reading.NotSet) continue;
