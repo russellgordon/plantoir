@@ -1435,6 +1435,8 @@ internal static class UndoRecovery
     internal const string FindingTheWorkingFolder = "finding the working folder";
     internal const string SettlingAChangeThatStopped = "settling a change that stopped";
     internal const string RemovingAnUnusedList = "removing an unused list";
+    internal const string RecordingAChange = "recording a change";
+    internal const string RemovingAnOutsideChangesOwnList = "removing an outside change's own list";
     internal const string TriesAgain = "It tries again at the next opening.";
     internal const string ChangeLeftAsItWas = "The change is left as it was.";
     internal const string ListLeftAsItWas = "The list is left as it was.";

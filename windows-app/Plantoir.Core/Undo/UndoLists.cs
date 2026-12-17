@@ -63,14 +63,6 @@ internal sealed class UndoLists
         return Made(UndoJournalLocation.FolderFor(Root, identity));
     }
 
-    /// <summary>The working folder's list when the folder already has an id, for a reading; never makes one.</summary>
-    internal UndoForThisProcess? ExistingForWorkingFolder(string workingFolder)
-    {
-        FolderIdentityFile.Answer answer = new FolderIdentityFile(IdentityFileOf(workingFolder), _clock).Read();
-        if (answer.Outcome != FolderIdentityFile.Outcome.Identifier || answer.Identifier is not { } identity) return null;
-        return Made(UndoJournalLocation.FolderFor(Root, identity));
-    }
-
     /// <summary>The list of steps made with no working folder open (Round 27 number 4; W5 hands them over).</summary>
     internal UndoForThisProcess NoFolder() => Made(UndoJournalLocation.NoFolder(Root));
 
