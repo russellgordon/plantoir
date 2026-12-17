@@ -1123,6 +1123,7 @@ nonisolated final class JournaledStep {
     static func removeIfItsOwn(_ journal: UndoJournal, maker: UndoStepMaker) {
         if maker.appendsNothing {
             try? FileManager.default.removeItem(at: journal.folderURL)
+            UndoFoldCache.forgetAListGone(journal.folderURL)
         }
     }
 

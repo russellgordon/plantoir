@@ -330,4 +330,24 @@ final class UndoSettingsOnTheFrontFolderTests: XCTestCase {
         XCTAssertTrue(lines.first?.hasSuffix("Undo of the setting asksBeforeStoppingADeploy from the Edit menu") ?? false, trail)
         XCTAssertTrue(lines.last?.hasSuffix("Redo of the setting asksBeforeStoppingADeploy from the Edit menu") ?? false, trail)
     }
+
+    /// The review of M7, LOW 1 (carried by M3): a temporary list taken away
+    /// once its change is made leaves nothing kept for it in this process.
+    /// MUST FAIL with `removeIfItsOwn` not forgetting the list.
+    func testATemporaryListTakenAwayLeavesNothingKept() throws {
+        let list: UndoJournal = JournaledStep.listOfItsOwn()
+        try FileManager.default.createDirectory(at: list.folderURL, withIntermediateDirectories: true)
+        let op: UndoOp = UndoOp.external(target: "preference:aPreference", before: .string("before"), after: .string("after"))
+        let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: nil, action: "changeSetting")
+        let memory: UndoMemoryPlaces = UndoMemoryPlaces()
+        XCTAssertTrue(memory.write("preference:aPreference", .string("before")))
+        XCTAssertEqual(JournaledWrite.perform(ops: draft, in: list, places: memory), .applied(seq: 1))
+        _ = try list.read()
+        XCTAssertTrue(UndoFoldCache.remembersAnything(of: list.folderURL), "the read is kept")
+
+        JournaledStep.removeIfItsOwn(list, maker: UndoStepMaker.outsideAssistant("editPage"))
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: list.folderURL.path))
+        XCTAssertFalse(UndoFoldCache.remembersAnything(of: list.folderURL), "nothing kept for a list gone")
+    }
 }
