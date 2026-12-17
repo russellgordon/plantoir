@@ -1583,7 +1583,19 @@ nonisolated enum UndoSwap {
                 switch UndoFolderDeploy.verdict(op, direction: direction, root: folderRoot) {
                 case .canMove, .alreadyThere:
                     if let failed = UndoFolderDeploy.move(op, direction: direction, root: folderRoot) {
-                        refusal = .couldNotWrite(path: failed)
+                        // The teacher knows the deploy's folder, not the
+                        // file inside it that failed (Round 33 number 1:
+                        // "Undo Deploy to a folder with a file that could
+                        // not be written uses the first"): the folder is
+                        // named, the file goes on the trail's line.
+                        var place: String = failed
+                        if let destination = op.destination, !destination.isEmpty {
+                            place = destination
+                            if !failed.isEmpty && failed != destination {
+                                UndoFolderDeploy.noteTheFileThatCouldNotBeWritten(failed)
+                            }
+                        }
+                        refusal = .couldNotWrite(path: place)
                     }
                 case .changedSince(let path):
                     refusal = .changedSince(firstPath: path, others: 0)

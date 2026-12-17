@@ -440,6 +440,19 @@ nonisolated enum UndoFolderDeploy {
     /// One trail line when a cut-off exchange's leftover could not be
     /// settled, so the move stopped (review of D4b's fix, FL1; Round 30).
     /// Names the leg, never the path.
+    /// One trail line naming the file inside the deploy's folder that could
+    /// not be written; the refusal itself names the folder (#899 Mac A
+    /// review, H2).
+    static func noteTheFileThatCouldNotBeWritten(_ path: String) {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange,
+            step: "could not write \(path) in a folder deploy's folder",
+            about: UndoDeployOffer.deployActionKey, errorKind: nil,
+            next: "Every file moved was moved back."
+        )
+        ActivityTrail.note(.actionMetAnError, line)
+    }
+
     static func noteALeftoverNotRepaired() {
         let line: String = ActivityTrail.actionMetAnErrorLine(
             action: JournaledStep.recordingAChange,
