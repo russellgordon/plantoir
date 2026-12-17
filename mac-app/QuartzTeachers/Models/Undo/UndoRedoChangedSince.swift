@@ -95,10 +95,6 @@ nonisolated enum UndoRedoChangedSince {
     /// `redoGreyedChangedSince` for the first web-host leg the move would
     /// find changed since the Undo, or nil (offered).
     static func reasonFromTheHost(_ step: UndoStep, journal: UndoJournal, host: UndoWebsiteHost) async -> String? {
-        // Stubbed in the tests-first commit.
-        if !step.ops.isEmpty {
-            return nil
-        }
         let places: UndoMovePlaces = UndoMovePlaces(website: host)
         await places.readAhead(step)
         for op in step.ops where op.knownKind == .external {
