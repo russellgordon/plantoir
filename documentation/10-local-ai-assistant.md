@@ -9903,3 +9903,9 @@ only), `outside assistant removed` (counts). No path, account or output.
 
 **The local assistant and the MCP surface are unchanged**: no tool, schema,
 description or prompt byte moved, and no tool can set up or sign in.
+
+## "Undo that" is Edit ▸ Undo, "redo that" is Edit ▸ Redo (#899 u7-16)
+
+Russell, 2026-11-13: "If the assistant receives an undo that, it should be like pressing undo in the menu. Same with redo." On the Mac, `undo_last_change` in the built-in assistant's window goes through `AssistToolRunner.editUndoFromThisWindow`, which `AssistSession` sets to `EditUndoCommandsModel.chooseFromTheAssistantWindow`. That call reads the list of the window's own working folder (Round 24), never the front window's, and never the window's own text field. It acts on the newest step, whoever made it, and goes through the same path as the menu (`moveTheJudgedStep`). The window shows the menu item's title when the step moves. When the menu refuses, the window shows the menu's own words in its chat line, with no alert on top. The preview is neither stopped nor rebuilt, as with the menu (Round 26).
+
+"Redo that", and "put it back" when the previous turn in this window was an Undo, are matched before the model is asked (`AssistCardCommand.isARedo`, `contracts/assist-cases.json` → `redoThat`). They run Edit ▸ Redo, and nothing goes into the model's messages. This is the one exception Russell allowed (2026-11-14) to the assistant's frozen surface: no tool, description, schema or prompt byte changes, and `AssistUndoIsEditUndoTests` pins that with a hash. The outside assistants keep their own `undo_last_change` and `AssistChangeHistory` (Round 27 number 5). Windows copies this in its own piece.

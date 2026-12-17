@@ -204,6 +204,14 @@ final class AssistToolRunner {
     /// `--mcp-stdio` process or one menu runner.
     @ObservationIgnored private let undoSessionID: String = UUID().uuidString
 
+    /// Edit ▸ Undo and Edit ▸ Redo on the built-in assistant window's
+    /// working folder (#899 u7-16, ruling 15 as replaced): set by the
+    /// window's session (`AssistSession`). `undo_last_change` on `.local`
+    /// is Edit ▸ Undo through it, and the window's "redo that" is Edit ▸
+    /// Redo. nil on every other surface: an outside assistant keeps its own
+    /// undo (Round 27 number 5), and Section ▸ Undo Last Change its own.
+    @ObservationIgnored var editUndoFromThisWindow: (@MainActor (UndoDirection) async -> EditUndoForTheWindow)?
+
     // MARK: - Computed properties
 
     /// The section of the change `undo_last_change` would take back next, or
@@ -635,6 +643,11 @@ final class AssistToolRunner {
         case "rebuild_preview":
             return await rebuildPreview(arguments)
         case "undo_last_change":
+            // The built-in assistant's "undo that" is Edit ▸ Undo on its
+            // window's working folder (#899 u7-16, ruling 15 as replaced).
+            if surface == .local, let editUndo = editUndoFromThisWindow {
+                return Self.outcome(ofTheWindows: await editUndo(UndoDirection.backward), direction: UndoDirection.backward)
+            }
             return await undoLastChange()
         case "deploy_section":
             return await deploySection(arguments)
@@ -3042,6 +3055,36 @@ final class AssistToolRunner {
         detail += "\n\n" + AssistWording.undoDoesNotReachTheLiveSite
 
         return AssistToolOutcome.wrote(summary, detail: detail)
+    }
+
+    /// The window's "redo that" (and "put it back" straight after an Undo):
+    /// Edit ▸ Redo on the window's working folder (#899 u7-16), or nil when
+    /// this runner is not a window's.
+    func redoFromThisWindow() async -> AssistToolOutcome? {
+        guard surface == .local, let editUndo = editUndoFromThisWindow else {
+            return nil
+        }
+        return Self.outcome(ofTheWindows: await editUndo(UndoDirection.forward), direction: UndoDirection.forward)
+    }
+
+    /// What the window shows for Edit ▸ Undo or Redo chosen from it: the
+    /// item's own title when the step moved, the menu's own words when it
+    /// refused (Round 21), and for a greyed item or a move that moved
+    /// nothing, the released "nothing to undo" sentence for an Undo
+    /// (PARKED, u7-16 notes: it speaks of this conversation) and nothing for
+    /// a Redo (PARKED: no ruled words).
+    static func outcome(ofTheWindows answer: EditUndoForTheWindow, direction: UndoDirection) -> AssistToolOutcome {
+        switch answer {
+        case .moved(let title):
+            return AssistToolOutcome.wrote(title, detail: title)
+        case .refused(let words):
+            return AssistToolOutcome.refused(words.sentence)
+        case .greyed, .movedNothing:
+            if direction == UndoDirection.backward {
+                return AssistToolOutcome.refused(AssistWording.nothingToUndo)
+            }
+            return AssistToolOutcome.refused("")
+        }
     }
 
     /// An undo that wrote nothing still stopped the preview at step (a), and

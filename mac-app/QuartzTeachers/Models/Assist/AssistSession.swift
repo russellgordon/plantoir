@@ -373,6 +373,16 @@ final class AssistSession {
             workspace: workspace, openMainWindow: openMainWindow
         )
         self.toolRunner = runner
+        // "Undo that" and "redo that" are Edit ▸ Undo and Edit ▸ Redo on
+        // this window's working folder (#899 u7-16, Round 24).
+        let windowFolderPath: String = UndoMenuFront.canonicalFolderPath(of: workingFolder) ?? workingFolder.path
+        let windowCourse: String = courseCode
+        runner.editUndoFromThisWindow = { (direction: UndoDirection) async -> EditUndoForTheWindow in
+            guard let editUndo = EditUndoCommandsModel.theApp else {
+                return EditUndoForTheWindow.greyed
+            }
+            return await editUndo.chooseFromTheAssistantWindow(direction, folderPath: windowFolderPath, courseCode: windowCourse)
+        }
         // The backups this conversation makes are the ones its Restore button
         // puts the section back from, so nothing may delete them while this
         // window is open (#242). Asked of the runner each time rather than

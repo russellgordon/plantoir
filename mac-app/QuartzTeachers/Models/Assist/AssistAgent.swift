@@ -139,6 +139,12 @@ final class AssistAgent {
     /// other unbounded.
     private var modelRequestsThisTurn: Int = 0
 
+    /// Whether the previous turn in this window was an Undo (#899 u7-16):
+    /// "put it back" said straight after one is Edit ▸ Redo. Set by the turn
+    /// that ran `undo_last_change`, cleared at the start of every other
+    /// turn; no timer.
+    private(set) var previousTurnWasAnUndo: Bool = false
+
     /// Where the record of each turn is written. Replaceable so a test can
     /// point it somewhere of its own.
     var reportStore: ProblemReportStore = ProblemReportStore.standard
@@ -236,6 +242,18 @@ final class AssistAgent {
             ),
             wholeLine: true
         )
+
+        // "Redo that", and "put it back" straight after an Undo: Edit ▸ Redo
+        // on this window's working folder, matched here before the model
+        // sees the message (#899 u7-16, Russell 2026-11-14), and never put
+        // in `messages`, so nothing the model is shown changes.
+        let straightAfterAnUndo: Bool = previousTurnWasAnUndo
+        previousTurnWasAnUndo = false
+        if AssistCardCommand.isARedo(trimmed, straightAfterAnUndo: straightAfterAnUndo) {
+            if await redoAsTheEditMenuDoes() {
+                return
+            }
+        }
 
         // "What does Unit 2, Day 3 in SPH3U section 1 link to?", typed in
         // another course's window (#167). A card binds THIS window's course
@@ -1664,6 +1682,9 @@ final class AssistAgent {
     private func execute(call: AssistToolCall, approvedByTheTeacher: Bool = false) async {
         activity = .running(toolName: call.function.name)
         let outcome: AssistToolOutcome = await tools.run(call: call)
+        if call.function.name == "undo_last_change" {
+            previousTurnWasAnUndo = true
+        }
 
         entries.append(Entry(
             speaker: .toolResult(name: call.function.name),
@@ -1688,6 +1709,31 @@ final class AssistAgent {
             activity = .idle
         }
     }
+
+    /// Edit ▸ Redo chosen from this window (#899 u7-16): the outcome is
+    /// shown as a tool's line, and the model is not asked. False when the
+    /// runner is not a window's, so the message goes on as before.
+    private func redoAsTheEditMenuDoes() async -> Bool {
+        activity = .running(toolName: "undo_last_change")
+        guard let outcome = await tools.redoFromThisWindow() else {
+            activity = .idle
+            return false
+        }
+        ActivityTrail.note(
+            .assistantMatchedAFixedPhrase,
+            AssistAgent.redoMatchedInCodeLine,
+            course: courseCode,
+            section: sectionNumber
+        )
+        if !outcome.summary.isEmpty {
+            entries.append(Entry(speaker: .toolResult(name: "undo_last_change"), text: outcome.summary))
+        }
+        activity = .idle
+        return true
+    }
+
+    /// The trail's line for the window's Redo (#899 u7-16).
+    static let redoMatchedInCodeLine: String = "matched in code, not sent to the model — Edit ▸ Redo"
 
     private func encode(_ arguments: [String: String]) -> String {
         var payload: [String: Any] = [

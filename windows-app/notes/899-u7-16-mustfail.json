@@ -1,0 +1,112 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "            if surface == .local, let editUndo = editUndoFromThisWindow {\n",
+    "replace": "            if surface == .mcp, let editUndo = editUndoFromThisWindow {\n",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testTheToolUndoesAStepTheMenuMade",
+    "what": "the tool undoes only this conversation's change (history), never the list"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistCardCommand.swift",
+    "find": "        for phrasing in redoThatPhrasings where tidied == phrasing {\n            return true\n        }\n",
+    "replace": "",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testRedoThatRedoesWithoutTheModel",
+    "what": "\"redo that\" reaches the model"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistCardCommand.swift",
+    "find": "        if !straightAfterAnUndo {\n            return false\n        }\n",
+    "replace": "",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testPutItBackAtAnyOtherTimeGoesToTheModel",
+    "what": "\"put it back\" redoes when not straight after an Undo"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistAgent.swift",
+    "find": "        previousTurnWasAnUndo = false\n        if AssistCardCommand",
+    "replace": "        if AssistCardCommand",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testPutItBackAtAnyOtherTimeGoesToTheModel",
+    "what": "\"straight after an Undo\" never cleared by a later turn"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistAgent.swift",
+    "find": "        if call.function.name == \"undo_last_change\" {\n            previousTurnWasAnUndo = true\n        }\n",
+    "replace": "",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testPutItBackStraightAfterAnUndoRedoes",
+    "what": "an Undo turn not remembered"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        if !judged.isEnabled {\n            return EditUndoForTheWindow.greyed\n        }\n",
+    "replace": "",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testAGreyedUndoMovesNothingAsTheMenusDoes",
+    "what": "a greyed item moved from the window"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            ofFolder: folderPath,\n            listOfFolder: menuState.listOfFolder,",
+    "replace": "            ofFolder: menuState.frontWindow().workingFolderPath,\n            listOfFolder: menuState.listOfFolder,",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testTheWindowsFolderIsTheOneUndone",
+    "what": "the front window's folder read for the assistant window"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "            return AssistToolOutcome.refused(words.sentence)\n",
+    "replace": "            return AssistToolOutcome.refused(AssistWording.nothingToUndo)\n",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testARefusalSaysTheMenusWordsInTheWindow",
+    "what": "other words than the menu's in the window"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolSurface.swift",
+    "find": "mind, undo\\\". Take back the most recent change this conversation made",
+    "replace": "mind, undo\\\". Take back the most recent change in this folder",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testTheModelFacingBytesAreUnchanged",
+    "what": "a model-facing byte changed (undo_last_change's description)"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistAgent.swift",
+    "find": "            AssistAgent.redoMatchedInCodeLine,\n",
+    "replace": "            \"\",\n",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testTheTrailSaysTheRedoWasMatchedInCode",
+    "what": "no trail line for the redo"
+  }
+]
