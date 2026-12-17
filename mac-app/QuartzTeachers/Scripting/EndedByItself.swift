@@ -78,6 +78,9 @@ nonisolated enum EndedByItself {
     static let openedPrefix: String = "Plantoir opened — "
     static let closedPrefix: String = "Plantoir closed — "
     static let fromXcodeMark: String = " · run from Xcode"
+    /// A run a UI test started (#1084 review, MEDIUM 2): XCUITest ends it
+    /// without a quit, so it is marked and never judged as an ending.
+    static let byATestMark: String = " · run by a test"
     static let endedMarker: String = ") ended by itself"
 
     // MARK: - Functions
@@ -102,7 +105,7 @@ nonisolated enum EndedByItself {
                     processIdentifier: pid,
                     openedAt: moment,
                     openedText: formatter.string(from: moment),
-                    fromXcode: words.contains(fromXcodeMark),
+                    fromXcode: words.contains(fromXcodeMark) || words.contains(byATestMark),
                     writesItsClosing: writesItsClosing(words),
                     lastLineAt: moment
                 ))
@@ -127,12 +130,11 @@ nonisolated enum EndedByItself {
         return ended
     }
 
-    /// How one unclosed run ended.
+    /// How one unclosed run ended. A crash report is decisive: a restart,
+    /// a shut down or a power cut never makes one for the pid, so a crash
+    /// followed by a restart is still a crash (#1084 review, MEDIUM 1). The
+    /// Mac's start time stands only for "no report from macOS".
     static func judge(_ run: OpenedRun, facts: Facts) -> EndedRun {
-        if let started = facts.macStartedAt, started > run.openedAt {
-            return EndedRun(processIdentifier: run.processIdentifier, openedAt: run.openedAt,
-                            endedAt: run.lastLineAt, ending: .macStartedSince)
-        }
         if run.fromXcode {
             return EndedRun(processIdentifier: run.processIdentifier, openedAt: run.openedAt,
                             endedAt: run.lastLineAt, ending: .fromXcode)
@@ -140,6 +142,10 @@ nonisolated enum EndedByItself {
         if let report = facts.crashReport(run.processIdentifier, run.openedAt) {
             return EndedRun(processIdentifier: run.processIdentifier, openedAt: run.openedAt,
                             endedAt: report.madeAt, ending: .crashed(reportFileName: report.fileName))
+        }
+        if let started = facts.macStartedAt, started > run.openedAt {
+            return EndedRun(processIdentifier: run.processIdentifier, openedAt: run.openedAt,
+                            endedAt: run.lastLineAt, ending: .macStartedSince)
         }
         return EndedRun(processIdentifier: run.processIdentifier, openedAt: run.openedAt,
                         endedAt: run.lastLineAt, ending: .forcedToQuit)
@@ -245,7 +251,7 @@ nonisolated enum EndedByItself {
         case .macStartedSince:
             line += ": the Mac started again since (a restart, a shut down or a power cut); no report offered"
         case .fromXcode:
-            line += ": a run from Xcode; no report offered"
+            line += ": a run from Xcode or a test; no report offered"
         }
         return line
     }
@@ -361,6 +367,40 @@ nonisolated enum EndedByItself {
     /// are read as plain paths first, or the cleaning would not see them.
     static func cleanedCrashReport(_ text: String) -> String {
         let plainPaths: String = text.replacingOccurrences(of: "\\/", with: "/")
-        return LogRedactor.redacting(plainPaths)
+        return withoutDeviceIdentifiers(LogRedactor.redacting(plainPaths))
     }
+
+    /// The fields of a crash report that identify this Mac and nothing about
+    /// the crash (#1084 review, L3).
+    static let deviceIdentifierFields: [String] = [
+        "crashReporterKey", "deviceIdentifierForVendor", "bootSessionUUID", "sleepWakeUUID",
+    ]
+
+    /// Each `"field" : "value"` of `deviceIdentifierFields` with its value
+    /// taken out; the field name stays, so the record still reads as itself.
+    static func withoutDeviceIdentifiers(_ text: String) -> String {
+        var result: String = text
+        for field in deviceIdentifierFields {
+            var searchStart: String.Index = result.startIndex
+            while let fieldRange = result.range(of: "\"" + field + "\"", range: searchStart..<result.endIndex) {
+                var index: String.Index = fieldRange.upperBound
+                while index < result.endIndex && (result[index] == " " || result[index] == ":") {
+                    index = result.index(after: index)
+                }
+                guard index < result.endIndex, result[index] == "\"" else {
+                    searchStart = fieldRange.upperBound
+                    continue
+                }
+                let valueStart: String.Index = result.index(after: index)
+                guard let valueEnd = result[valueStart...].firstIndex(of: "\"") else {
+                    break
+                }
+                result.replaceSubrange(valueStart..<valueEnd, with: removedIdentifier)
+                searchStart = result.index(valueStart, offsetBy: removedIdentifier.count)
+            }
+        }
+        return result
+    }
+
+    static let removedIdentifier: String = "[removed: device identifier]"
 }

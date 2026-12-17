@@ -183,7 +183,10 @@ enum ProblemReportPresenter {
         alert.messageText = title(after: run)
         alert.informativeText = informativeText(after: run)
         alert.addButton(withTitle: saveReportButton)
-        alert.addButton(withTitle: run == nil ? cancelButton : notNowButton)
+        let backOut: NSButton = alert.addButton(withTitle: run == nil ? cancelButton : notNowButton)
+        // NSAlert gives Escape only to a button titled Cancel; Not Now backs
+        // out the same way (#1084 review, L2).
+        backOut.keyEquivalent = "\u{1b}"
 
         var includePrompts: NSButton?
         if offeringAssistantPrompts {

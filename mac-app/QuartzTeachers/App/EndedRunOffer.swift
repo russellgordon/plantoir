@@ -29,20 +29,36 @@ final class EndedRunOffer {
 
     // MARK: - Functions
 
-    /// The trail as it stood before this launch wrote anything.
-    static func trailLinesBeforeThisLaunch(store: ProblemReportStore = ActivityTrail.store) -> [String] {
+    /// The trail as it stood before this launch wrote anything: every line
+    /// before this run's own "Plantoir opened" line (#1084 review, L1: read
+    /// off the main actor, after the launch lines are written).
+    nonisolated static func trailLinesBeforeThisLaunch(
+        store: ProblemReportStore = ActivityTrail.store,
+        processIdentifier: Int32 = ProcessInfo.processInfo.processIdentifier
+    ) -> [String] {
         let url: URL = store.folderURL.appendingPathComponent(ProblemReportStore.activityFileName)
         guard let text = ProblemReportStore.trailText(at: url) else {
             return []
         }
-        return text.components(separatedBy: "\n")
+        let lines: [String] = text.components(separatedBy: "\n")
+        let ownOpening: String = " · " + EndedByItself.openedPrefix
+        let ownPid: String = " · pid \(processIdentifier) · "
+        var index: Int = lines.count - 1
+        while index >= 0 {
+            let line: String = lines[index]
+            if line.contains(ownOpening) && line.contains(ownPid) {
+                return Array(lines[0..<index])
+            }
+            index -= 1
+        }
+        return lines
     }
 
     /// Judges the runs in `linesBefore`, writes a line for each, and returns
     /// the one to offer: the newest offered one. Several at once (only a
     /// first launch after several endings) get one dialog, for the newest.
     @discardableResult
-    static func judge(linesBefore: [String], facts: EndedByItself.Facts) -> EndedByItself.EndedRun? {
+    nonisolated static func judge(linesBefore: [String], facts: EndedByItself.Facts) -> EndedByItself.EndedRun? {
         let ended: [EndedByItself.EndedRun] = EndedByItself.runsThatEnded(trailLines: linesBefore, facts: facts)
         var toOffer: EndedByItself.EndedRun?
         for run in ended {
@@ -54,18 +70,35 @@ final class EndedRunOffer {
         return toOffer
     }
 
-    /// Called once from `applicationDidFinishLaunching`, with the trail read
-    /// before the launch lines were written.
-    static func startAtLaunch(linesBefore: [String]) {
-        if WorkspaceModel.isRunningTests || EndedByItself.isRunFromXcode() {
+    /// Whether this launch judges anything: never under the unit tests, a
+    /// UI test (#1084 review, MEDIUM 2) or Xcode.
+    static func judgesAtThisLaunch(isRunningTests: Bool, isUnderUITest: Bool, isRunFromXcode: Bool) -> Bool {
+        return !isRunningTests && !isUnderUITest && !isRunFromXcode
+    }
+
+    /// Called once from `applicationDidFinishLaunching`, after the launch
+    /// lines. The trail is read and judged off the main actor, so the first
+    /// window is never held up; the offer then waits for that window.
+    static func startAtLaunch() {
+        let judges: Bool = judgesAtThisLaunch(
+            isRunningTests: WorkspaceModel.isRunningTests,
+            isUnderUITest: RealHome.isUnderUITest,
+            isRunFromXcode: EndedByItself.isRunFromXcode()
+        )
+        if !judges {
             return
         }
-        guard let run = judge(linesBefore: linesBefore, facts: EndedByItself.factsOfThisMac()) else {
-            return
+        Task.detached(priority: .utility) {
+            let lines: [String] = EndedRunOffer.trailLinesBeforeThisLaunch()
+            guard let run = EndedRunOffer.judge(linesBefore: lines, facts: EndedByItself.factsOfThisMac()) else {
+                return
+            }
+            await MainActor.run {
+                let offer: EndedRunOffer = EndedRunOffer(run: run)
+                EndedRunOffer.waiting = offer
+                offer.waitForAWindow()
+            }
         }
-        let offer: EndedRunOffer = EndedRunOffer(run: run)
-        waiting = offer
-        offer.waitForAWindow()
     }
 
     /// Waits for a window to come up, and for any sheet to end.

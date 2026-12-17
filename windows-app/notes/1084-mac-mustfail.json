@@ -130,5 +130,60 @@
     ],
     "mustFail": "testTheWordsAreTheContractsLetterForLetter",
     "what": "the second dialog's words differ from the ruling"
+  },
+  {
+    "row": 13,
+    "file": "mac-app/QuartzTeachers/Scripting/EndedByItself.swift",
+    "find": "        if let report = facts.crashReport(run.processIdentifier, run.openedAt) {\n",
+    "replace": "        if let report = facts.crashReport(run.processIdentifier, run.openedAt), (facts.macStartedAt ?? Date.distantPast) <= run.openedAt {\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testACrashFollowedByARestartIsStillOfferedAsQuitUnexpectedly",
+    "what": "a crash followed by a restart is not offered (MEDIUM 1)"
+  },
+  {
+    "row": 14,
+    "file": "mac-app/QuartzTeachers/App/EndedRunOffer.swift",
+    "find": "        return !isRunningTests && !isUnderUITest && !isRunFromXcode\n",
+    "replace": "        return !isRunningTests && !isRunFromXcode\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testAUITestRunJudgesNothingAndIsNeverJudgedLater",
+    "what": "a UI test run judges and offers (MEDIUM 2)"
+  },
+  {
+    "row": 15,
+    "file": "mac-app/QuartzTeachers/Scripting/ActivityTrail.swift",
+    "find": "        } else if byATest {\n",
+    "replace": "        } else if byATest && Int.max < 0 {\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testAUITestRunJudgesNothingAndIsNeverJudgedLater",
+    "what": "a UI test run's opened line is not marked, so a later launch judges it (MEDIUM 2)"
+  },
+  {
+    "row": 16,
+    "file": "mac-app/QuartzTeachers/Scripting/EndedByItself.swift",
+    "find": "        return withoutDeviceIdentifiers(LogRedactor.redacting(plainPaths))\n",
+    "replace": "        return LogRedactor.redacting(plainPaths)\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testTheCrashRecordLosesTheAccountNameAndHomeFolder",
+    "what": "the crash record keeps the device identifiers"
+  },
+  {
+    "row": 17,
+    "file": "mac-app/QuartzTeachers/App/EndedRunOffer.swift",
+    "find": "            if line.contains(ownOpening) && line.contains(ownPid) {\n",
+    "replace": "            if line.contains(ownOpening) && line.contains(ownPid) && index < 0 {\n",
+    "classes": [
+      "EndedByItselfTests"
+    ],
+    "mustFail": "testTheTrailBeforeThisLaunchStopsAtThisRunsOwnOpening",
+    "what": "the judge reads this run's own lines"
   }
 ]

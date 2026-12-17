@@ -94,10 +94,49 @@ final class EndedByItselfTests: XCTestCase {
     func testAPowerCutOrARestartWithNoClosingLineIsWrittenButNotOffered() {
         let ended: [EndedByItself.EndedRun] = EndedByItself.runsThatEnded(
             trailLines: [openedLine(), lastLine()],
-            facts: facts(macStartedAt: "2026-12-16 22:05:00", crashReportFor: pid)
+            facts: facts(macStartedAt: "2026-12-16 22:05:00")
         )
         XCTAssertEqual(ended.first?.ending, .macStartedSince)
         XCTAssertEqual(ended.first?.isOffered, false)
+    }
+
+    func testACrashFollowedByARestartIsStillOfferedAsQuitUnexpectedly() {
+        let ended: [EndedByItself.EndedRun] = EndedByItself.runsThatEnded(
+            trailLines: [openedLine(), lastLine()],
+            facts: facts(macStartedAt: "2026-12-16 22:05:00", crashReportFor: pid)
+        )
+        XCTAssertEqual(ended.first?.ending, .crashed(reportFileName: "Plantoir-2026-12-16-214000.ips"))
+        XCTAssertEqual(ended.first?.isOffered, true)
+    }
+
+    func testAUITestRunJudgesNothingAndIsNeverJudgedLater() {
+        XCTAssertFalse(EndedRunOffer.judgesAtThisLaunch(isRunningTests: false, isUnderUITest: true, isRunFromXcode: false))
+        XCTAssertFalse(EndedRunOffer.judgesAtThisLaunch(isRunningTests: true, isUnderUITest: false, isRunFromXcode: false))
+        XCTAssertFalse(EndedRunOffer.judgesAtThisLaunch(isRunningTests: false, isUnderUITest: false, isRunFromXcode: true))
+        XCTAssertTrue(EndedRunOffer.judgesAtThisLaunch(isRunningTests: false, isUnderUITest: false, isRunFromXcode: false))
+        let words: String = ActivityTrail.openedLine(
+            appDescription: "Plantoir 2.0.0 (12) · pid 4711 · /Applications/Plantoir.app", fromXcode: false, byATest: true
+        )
+        XCTAssertTrue(words.hasSuffix(" · run by a test"))
+        let ended: [EndedByItself.EndedRun] = EndedByItself.runsThatEnded(
+            trailLines: [openedAt + " · " + words, lastLine()], facts: facts(crashReportFor: pid)
+        )
+        XCTAssertEqual(ended.first?.isOffered, false)
+    }
+
+    func testTheTrailBeforeThisLaunchStopsAtThisRunsOwnOpening() throws {
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ended-by-itself-" + UUID().uuidString, isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let store: ProblemReportStore = ProblemReportStore(folderURL: folder)
+        store.appendActivityLine(openedLine())
+        store.appendActivityLine(lastLine())
+        store.appendActivityLine(openedLine(pid: 900, at: "2026-12-17 08:00:00"))
+        store.appendActivityLine("2026-12-17 08:00:00 · running on macOS")
+        let before: [String] = EndedRunOffer.trailLinesBeforeThisLaunch(store: store, processIdentifier: 900)
+        XCTAssertEqual(before, [openedLine(), lastLine()])
     }
 
     func testASecondCopyStillRunningIsNotAnEnding() {
@@ -197,6 +236,18 @@ final class EndedByItselfTests: XCTestCase {
             """
         let cleaned: String = EndedByItself.cleanedCrashReport(ips)
         XCTAssertFalse(cleaned.contains("russellgordon"))
+        let identified: String = """
+            "crashReporterKey" : "A1B2C3D4-0000-1111-2222-333344445555",
+            "storeInfo" : {"deviceIdentifierForVendor":"F00DF00D-1234-5678-9ABC-DEF012345678","thirdParty":true},
+            "bootSessionUUID" : "B007B007-1111-2222-3333-444455556666",
+            "sleepWakeUUID" : "51EE9000-1111-2222-3333-444455556666",
+            """
+        let withoutThem: String = EndedByItself.cleanedCrashReport(identified)
+        XCTAssertFalse(withoutThem.contains("A1B2C3D4"))
+        XCTAssertFalse(withoutThem.contains("F00DF00D"))
+        XCTAssertFalse(withoutThem.contains("B007B007"))
+        XCTAssertFalse(withoutThem.contains("51EE9000"))
+        XCTAssertTrue(withoutThem.contains("\"thirdParty\":true"))
         XCTAssertTrue(cleaned.contains("/Applications/Plantoir.app"))
         XCTAssertTrue(EndedByItself.namesProcess(4711, ips))
         XCTAssertFalse(EndedByItself.namesProcess(471, ips))

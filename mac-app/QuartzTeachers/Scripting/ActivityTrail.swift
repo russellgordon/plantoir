@@ -2253,7 +2253,8 @@ nonisolated enum ActivityTrail {
     static func noteLaunch() {
         ActivityTrail.note(.appOpened, openedLine(
             appDescription: ProblemReportEnvironment.appDescription,
-            fromXcode: EndedByItself.isRunFromXcode()
+            fromXcode: EndedByItself.isRunFromXcode(),
+            byATest: RealHome.isUnderUITest
         ))
         ActivityTrail.note(.machine, "running on " + ProblemReportEnvironment.systemDescription)
     }
@@ -2261,10 +2262,12 @@ nonisolated enum ActivityTrail {
     /// "Plantoir opened — {app} · pid N · {bundle}", and " · run from Xcode"
     /// when Xcode started it (#1084): Xcode's Stop ends a run the way Force
     /// Quit does, and such a run is never offered a report.
-    static func openedLine(appDescription: String, fromXcode: Bool) -> String {
+    static func openedLine(appDescription: String, fromXcode: Bool, byATest: Bool = false) -> String {
         var line: String = EndedByItself.openedPrefix + appDescription
         if fromXcode {
             line += EndedByItself.fromXcodeMark
+        } else if byATest {
+            line += EndedByItself.byATestMark
         }
         return line
     }
