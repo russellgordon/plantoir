@@ -710,6 +710,8 @@ public sealed class AssistAgent
     /// </summary>
     public Func<Task<string?>>? RebuildPreviewInApp { get; set; }
 
+    public Func<bool, Task<string>>? EditUndoFromThisWindow { get; set; } // #949 E5 stub
+
     /// <summary>Whether the Section menu is changing this section right now (#489's claim, <c>SectionMenuActivity</c>).</summary>
     public Func<bool>? SectionIsChangingFromTheMenu { get; set; }
 

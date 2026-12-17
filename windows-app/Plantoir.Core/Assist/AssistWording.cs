@@ -542,6 +542,12 @@ public static partial class AssistWording
     public const string NothingToUndo =
         "There is nothing on my undo list — I have not changed any pages in this conversation yet. Anything older is in Plantoir's Backups list.";
 
+    // #949 E5 stub
+    public static string EditUndoDone(string title) => "";
+    public static string EditRedoDone(string title) => "";
+    public const string NothingToUndoInThisWorkingFolder = "";
+    public const string NothingToRedoInThisWorkingFolder = "";
+
     public const string ACreatedPageCanBeTakenBack =
         "“Undo that” takes the page away again, as long as you have not written anything in it yet. Once you have, it is yours and I will leave it alone.";
 

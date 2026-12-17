@@ -689,4 +689,65 @@ public class AssistAgentTests
         foreach (string promise in promised)
             Assert.Contains(promise, AssistAgent.ExampleRequests);
     }
+
+    // ---- #949 E5: "redo that" and "put it back" are Edit > Redo ----------
+
+    private static List<bool> ChoicesOn(Rig rig)
+    {
+        var chosen = new List<bool>();
+        rig.Agent.EditUndoFromThisWindow = backward =>
+        {
+            chosen.Add(backward);
+            return Task.FromResult(backward ? "undone" : "redone");
+        };
+        return chosen;
+    }
+
+    /// <summary>"Redo that." is Edit ▸ Redo, matched before the model; nothing is added to what the model is shown. MUST FAIL with a message added to the model's list.</summary>
+    [Fact]
+    public void RedoThatIsEditRedoAndTheModelIsNotShownIt()
+    {
+        var rig = new Rig { Confirming = false };
+        List<bool> chosen = ChoicesOn(rig);
+
+        var lines = rig.Say("Redo that.");
+
+        Assert.Equal([false], chosen);
+        Assert.Contains(lines, line => line.Text == "redone");
+        Assert.Empty(rig.Model.Asked);
+        rig.Model.ThenSays("Hello.");
+        rig.Say("hello");
+        Assert.DoesNotContain("Redo that", rig.Model.Asked[0].ToJsonString(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("redone", rig.Model.Asked[0].ToJsonString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// "undo that" is Edit ▸ Undo; "put it back" is Edit ▸ Redo only straight
+    /// after it, and the model's otherwise (no timer). MUST FAIL with
+    /// previousTurnWasAnUndo never cleared.
+    /// </summary>
+    [Fact]
+    public void PutItBackIsARedoOnlyStraightAfterAnUndo()
+    {
+        var rig = new Rig { Confirming = false };
+        List<bool> chosen = ChoicesOn(rig);
+        rig.Model.ThenSays("What should I put back?").ThenSays("Later, then.").ThenSays("What should I put back?");
+
+        rig.Say("put it back");
+        Assert.Empty(chosen);
+        Assert.Single(rig.Model.Asked);
+
+        rig.Say("undo that");
+        Assert.Equal([true], chosen);
+        rig.Say("please put it back later");
+        Assert.Equal([true], chosen);
+        Assert.Equal(2, rig.Model.Asked.Count);
+
+        rig.Say("undo that");
+        rig.Say("Put it back.");
+        Assert.Equal([true, true, false], chosen);
+        rig.Say("put it back");
+        Assert.Equal([true, true, false], chosen);
+        Assert.Equal(3, rig.Model.Asked.Count);
+    }
 }

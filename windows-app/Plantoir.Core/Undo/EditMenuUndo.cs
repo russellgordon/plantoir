@@ -33,6 +33,10 @@ public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, s
     /// close): the dialog's title and message, kept apart; null says nothing.
     /// </summary>
     public EditUndoSaid? Said { get; init; }
+
+    public string? Title { get; init; }
+
+    public bool WasGreyed { get; init; }
 }
 
 /// <summary>
@@ -120,6 +124,9 @@ public sealed class EditMenuUndo
             DeployOffer = choice.DeployOffer,
         };
     }
+
+    public Task<EditMenuChoice> ChooseFromTheAssistantWindow(bool backward, string folder, string? courseCode) =>
+        Task.FromResult(new EditMenuChoice(false, false, null, null, null)); // #949 E5 stub
 
     /// <summary>The window's Obsidian half as the menu's: the question's ruled words (<see cref="UndoObsidianHold"/>) put together here.</summary>
     private static EditUndoObsidian? ObsidianFor(EditMenuObsidian? window)

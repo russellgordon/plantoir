@@ -144,6 +144,8 @@ public sealed partial record AssistCardCommand(string ToolName, IReadOnlyDiction
 
     public static AssistCardCommand? Matching(string message) => Matching(message, null);
 
+    public static bool IsARedo(string message, bool afterAnUndo) => false; // #949 E5 stub
+
     /// <param name="numberedPageWord">
     /// The window's course's page word when that course is NUMBERED ("Week"),
     /// else null. Only the numbered make-room family reads it (#274): it
