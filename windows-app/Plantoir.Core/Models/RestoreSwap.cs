@@ -147,6 +147,9 @@ public static class RestoreSwap
     /// <summary>What the engine reports; <see cref="RestoreWholeCourseWording.Problem"/> says it.</summary>
     public abstract class Failure(string message) : Exception(message)
     {
+        /// <summary>The Undo list's lock was held by another change, so nothing moved (#899 Win-36): <c>refusedForAnotherChange.restoreCourse</c>.</summary>
+        public sealed class AnotherChangeIsUnderWay() : Failure(CourseRestorer.ListBusyReason);
+
         /// <summary>Nothing of the course changed; the reason names no staging folder.</summary>
         public sealed class LeftAsItWas(string reason, string? newcomersKeptAt = null, Refused? refused = null, bool beforeAnythingMoved = false) : Failure(reason)
         {
@@ -681,9 +684,10 @@ public static class RestoreSwap
         }
         catch (Plantoir.Core.Undo.UndoRestoreSetAside.TheListIsBusy)
         {
-            // The list is held by another change: nothing moved, and the existing "left as it was" sentence is true.
+            // The list is held by another change: nothing moved, said as another
+            // change still being made (#899 Win-36, Round 15 rulings 2 and 3).
             RemoveStaging(staging);
-            throw new Failure.LeftAsItWas(CourseRestorer.ListBusyReason, beforeAnythingMoved: true);
+            throw new Failure.AnotherChangeIsUnderWay();
         }
         if (otherError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(otherError).Throw();
         if (stoppedBy is not null && back is not null)

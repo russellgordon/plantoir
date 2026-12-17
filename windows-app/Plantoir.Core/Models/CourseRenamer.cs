@@ -306,6 +306,13 @@ public static class CourseRenamer
                 step.ForgetExternal(target);
                 notTurnedOff.Add(target);
             }
+            catch (UndoStepAnotherChangeException another)
+            {
+                // Another change still being made: Rename Course's own two
+                // paragraphs, never the door's clause (#899 Win-36).
+                throw new InvalidOperationException(RefusedForAnotherChange.Said(
+                    RefusedForAnotherChange.RenameCourse(previousCode, another.ListIsBusy)), another);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
                 throw new InvalidOperationException($"The course's folder could not be renamed: {ex.Message}", ex);

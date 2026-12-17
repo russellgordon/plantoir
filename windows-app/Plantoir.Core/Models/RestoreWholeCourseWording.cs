@@ -263,6 +263,9 @@ public static class RestoreWholeCourseWording
     {
         if (failure is RestoreSwap.Failure.AnotherRestoreUnderWay)
             return new CourseRestorer.RestoreException(AnotherRestoreUnderWay(courseCode));
+        if (failure is RestoreSwap.Failure.AnotherChangeIsUnderWay)
+            return new CourseRestorer.RestoreException(Plantoir.Core.Undo.RefusedForAnotherChange.Said(
+                Plantoir.Core.Undo.RefusedForAnotherChange.RestoreCourse(courseCode, listIsBusy: true)));
         if (failure is RestoreSwap.Failure.NoSpace)
             return new CourseRestorer.RestoreException(RanOutOfSpace(courseCode));
         if (failure is RestoreSwap.Failure.Unreadable unreadable)

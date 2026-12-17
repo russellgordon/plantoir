@@ -621,6 +621,13 @@ public static class SpecialFolderRenamer
                     SettingPutBack.OfferedLine("folder name " + oldName, course));
                 throw new SettingCouldNotFinishException(new SettingPutBackOffer(couldNotFinish.Seq, "folder name", oldName));
             }
+            catch (UndoStepAnotherChangeException another)
+            {
+                // Another change still being made: nothing was changed, said
+                // in Round 27 item 2's two paragraphs (#899 Win-36).
+                record.NothingWasChanged();
+                throw new RenameException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RenameFolder(oldName, course, another.ListIsBusy)));
+            }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 // A refusal (the door's UndoStepRefusedException is one) or

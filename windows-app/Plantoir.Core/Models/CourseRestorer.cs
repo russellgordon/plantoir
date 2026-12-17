@@ -1135,8 +1135,11 @@ public static class CourseRestorer
         }
         catch (UndoRestoreSetAside.TheListIsBusy)
         {
-            // Nothing moved: the section is as it was.
-            throw new RestoreException(OneSectionRestoreWording.LeftAsItWas(sectionNumber, ListBusyReason));
+            // Nothing moved: the section is as it was, said as another change
+            // still being made, with Round 18's trail line (#899 Win-36).
+            ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
+                RefusedForAnotherChange.RestoreSectionTrailLine(sectionNumber, courseCode, listIsBusy: true), courseCode, sectionNumber);
+            throw new RestoreException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreSection(sectionNumber, courseCode, listIsBusy: true)));
         }
         if (swapError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(swapError).Throw();
         return kept;
