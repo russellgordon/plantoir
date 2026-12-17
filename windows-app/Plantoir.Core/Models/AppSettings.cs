@@ -93,14 +93,15 @@ public sealed class AppSettings
     /// <summary>Raised after <see cref="ChangePreviewOpensAt"/> stores a new choice. Static, as the setting is app-wide; a subscriber unsubscribes when it goes.</summary>
     public static event Action? PreviewOpensAtChanged;
 
-    /// <summary>File ▸ Settings ▸ Preview's change: saved at once and announced, so every window's titles follow; nothing when unchanged.</summary>
-    public void ChangePreviewOpensAt(PreviewStartPage.Setting choice)
+    /// <summary>File ▸ Settings ▸ Preview's change: saved at once and announced, so every window's titles follow; nothing when unchanged. Returns whether it changed.</summary>
+    public bool ChangePreviewOpensAt(PreviewStartPage.Setting choice)
     {
         string stored = PreviewStartPage.Stored(choice);
-        if (PreviewOpensAt == stored) return;
+        if (PreviewOpensAt == stored) return false;
         PreviewOpensAt = stored;
         Save();
         PreviewOpensAtChanged?.Invoke();
+        return true;
     }
 
     /// <summary>
@@ -270,6 +271,84 @@ public sealed class AppSettings
     /// Whether the assistant asks for confirmation before changing anything.
     /// </summary>
     public bool AssistantAsksBeforeChanging { get; set; } = true;
+
+    /// <summary>File ▸ Settings ▸ Assistant's choice of assistant. Returns whether it changed.</summary>
+    public bool ChangeAssistantModelChoice(string choice)
+    {
+        if (AssistantModelChoice == choice) return false;
+        AssistantModelChoice = choice;
+        Save();
+        return true;
+    }
+
+    /// <summary>File ▸ Settings ▸ Assistant's "ask before changing" switch. Returns whether it changed.</summary>
+    public bool ChangeAssistantAsksBeforeChanging(bool asks)
+    {
+        if (AssistantAsksBeforeChanging == asks) return false;
+        AssistantAsksBeforeChanging = asks;
+        Save();
+        return true;
+    }
+
+    // ---- Settings steps (#899 Win-32) ----------------------------------------------
+
+    /// <summary>The action every Settings step is recorded as (<c>undo.settingsSteps</c>).</summary>
+    internal const string ChangeSettingActionKey = "changeSetting";
+
+    /// <summary>
+    /// The contract's keys (<c>undo.settingsSteps.steps</c>, the mac's names)
+    /// and the member each is stored under in <c>settings.json</c>, which is
+    /// what an <c>external</c> op's <c>preference:</c> target names on Windows
+    /// (<see cref="Undo.UndoAppSettingsPlaces"/>).
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> SettingsStepMembers = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["previewOpensAt"] = nameof(PreviewOpensAt),
+        ["obsidianFigureAddOns"] = nameof(ObsidianFigureAddOns),
+        ["assistantModelChoice"] = nameof(AssistantModelChoice),
+        ["assistantAsksBeforeChanging"] = nameof(AssistantAsksBeforeChanging),
+        ["asksBeforeStoppingADeploy"] = nameof(AsksBeforeStoppingADeploy),
+        ["asksBeforeStoppingAShareOfUnitPlans"] = nameof(AsksBeforeStoppingAShare),
+        ["cloudflareAccountID"] = nameof(CloudflareAccountId),
+    };
+
+    /// <summary>
+    /// The working folder a Settings step joins (Round 24): the app gives the
+    /// folder of the frontmost main window with a folder open
+    /// (<see cref="FolderInFront"/>); null with none open, a step with no
+    /// working folder (Win-31).
+    /// </summary>
+    [JsonIgnore]
+    public Func<string?> FrontmostWorkingFolder { get; set; } = () => null;
+
+    /// <summary>A test's list for the Settings steps; this process's by default.</summary>
+    [JsonIgnore]
+    internal Undo.UndoForThisProcess? StepList { get; set; }
+
+    /// <summary>A test's door over <see cref="StepList"/>, one per step; the list's own by default.</summary>
+    [JsonIgnore]
+    internal Func<Undo.UndoDoor>? StepDoor { get; set; }
+
+    /// <summary>
+    /// The folder of the window most recently in front among those with a
+    /// folder open (the topmost in z-order with a folder; with Settings in
+    /// front, the window behind it), or null when none has one.
+    /// </summary>
+    public static string? FolderInFront(IReadOnlyList<(string? Folder, long InFrontAt)> windows)
+    {
+        string? folder = null;
+        long newest = long.MinValue;
+        foreach ((string? candidate, long inFrontAt) in windows)
+        {
+            if (candidate is null) continue;
+            if (folder is null || inFrontAt > newest)
+            {
+                folder = candidate;
+                newest = inFrontAt;
+            }
+        }
+        return folder;
+    }
 
     /// <summary>
     /// How many plans the teacher has accepted app-wide across all sessions.
