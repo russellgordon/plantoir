@@ -89,5 +89,75 @@
   "old": "                open[open.Count - 1] = (newest.Pid, newest.Opened, moment);\n",
   "new": "",
   "test": "FullyQualifiedName~Plantoir.Tests.EndedByItselfTests.ARunThatNeverClosedIsFound"
+ },
+ {
+  "name": "14 1084: words drift: Not Now",
+  "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs",
+  "old": "    public const string NotNowButton = \"Not Now\";\n",
+  "new": "    public const string NotNowButton = \"Later\";\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.TheWordsAreTheContracts"
+ },
+ {
+  "name": "15 1084: End task titled as a crash",
+  "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs",
+  "old": "        _ => ForcedToQuitTitle,\n",
+  "new": "        _ => QuitUnexpectedlyTitle,\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.EachWayInHasItsTitle"
+ },
+ {
+  "name": "16 1084: no time in the happened paragraph",
+  "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs",
+  "old": "\" at \" + endedAt.ToString(\"t\", culture)",
+  "new": "\"\"",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.TheHappenedParagraphIsTheContractsExample"
+ },
+ {
+  "name": "17 1084: the offer is not written as the contract's line",
+  "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs",
+  "old": "\"offered a report about the run of pid \" + run.ProcessId + \" that ended by itself\";",
+  "new": "\"offered a report\";",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.TheOfferAndTheAnswerAreTheContractsLines"
+ },
+ {
+  "name": "18 1084: another run's Windows record taken",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "        return read && pid == processId;\n",
+  "new": "        return read;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.WindowsRecordIsMatchedByItsProcessId"
+ },
+ {
+  "name": "19 1084: decimal pid not read",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "            : int.TryParse(spelled, NumberStyles.None, CultureInfo.InvariantCulture, out pid);\n",
+  "new": "            : (pid = 0) == 1;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.WindowsRecordAloneIsACrash"
+ },
+ {
+  "name": "20 1084: Windows' record alone is not a crash record",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "        if (string.IsNullOrEmpty(own)) return windows;\n",
+  "new": "        if (string.IsNullOrEmpty(own)) return null;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.WindowsRecordAloneIsACrash"
+ },
+ {
+  "name": "21 1084: the report leaves out the crash record",
+  "file": "windows-app/Plantoir.Core/Scripting/ProblemReportBuilder.cs",
+  "old": "            foreach (string recordName in EndedByItself.CrashRecordNames(trail))\n",
+  "new": "            foreach (string recordName in new string[0])\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.TheReportCarriesTheCrashRecordCleaned"
+ },
+ {
+  "name": "22 1084: the crash record is not cleaned",
+  "file": "windows-app/Plantoir.Core/Scripting/ProblemReportBuilder.cs",
+  "old": "                writer.Write(LogRedactor.Redacting(recordText));\n",
+  "new": "                writer.Write(recordText);\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.TheReportCarriesTheCrashRecordCleaned"
+ },
+ {
+  "name": "23 1084: a named record missed",
+  "file": "windows-app/Plantoir.Core/Scripting/EndedByItself.cs",
+  "old": "            if (match.Success && !names.Contains(match.Value)) names.Add(match.Value);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.ReportOfferTests.CrashRecordNamesComeFromTheTrail"
  }
 ]
