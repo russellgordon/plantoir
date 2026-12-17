@@ -293,6 +293,34 @@ final class UndoMenuFrontFolderTests: XCTestCase {
         await fulfillment(of: [greyed], timeout: 30)
     }
 
+    /// (9) Another working folder opened in a window is a refresh point:
+    /// the menu then reads that folder's list. MUST FAIL with the point
+    /// taken out of `refreshPoints`.
+    func testAWindowsFolderChangingRefreshes() async throws {
+        let a = try workingFolder("A", course: "ICS3U")
+        let b = try workingFolder("B", course: "ICS4U")
+        try makeAStep(on: b.page, in: b.root, course: "ICS4U")
+        let seen: UndoMenuFrontSeen = UndoMenuFrontSeen(folder: a.root, course: "ICS3U")
+        let state: UndoMenuState = aState(front: seen, roots: [a.root, b.root])
+        await state.refresh()
+        XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo"))
+        let answered: XCTestExpectation = expectation(description: "answered for B")
+        answered.assertForOverFulfill = false
+        state.answered = {
+            if state.answers.undo.isEnabled {
+                answered.fulfill()
+            }
+        }
+        state.startListening()
+        defer {
+            state.stopListening()
+        }
+        seen.folder = b.root
+        UndoMenuReading.postFrontFolderChanged()
+        await fulfillment(of: [answered], timeout: 30)
+        XCTAssertEqual(state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Publish Pages (ICS4U)"))
+    }
+
     /// (7) A Rename Unit Word of the course holds it in this copy (the sweep
     /// of tree 31, item 5). MUST FAIL with the claim left out of `now()`.
     func testAUnitWordRenameHoldsItsCourse() throws {

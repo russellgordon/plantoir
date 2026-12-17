@@ -20958,6 +20958,29 @@ from a step number outside the folder: the store's holds,
 `computer-id` is the list's. What follows says "the list"; read it as the
 folder's list.
 
+**The Edit menu reads the front window's folder's list (#899 M2).**
+`UndoMenuState` reads the list of the front window's working folder only:
+the topmost window in `NSApp.orderedWindows` that has a folder open
+(`UndoMenuState.frontmost`), so with the Settings window in front the
+folder window behind it is read, the folder a Settings change joins; with
+no folder window, the no-folder list. The answer keeps the folder it was
+judged for and the list (`judgedFolderPath`, `judgedJournal`), and is shown
+only while that folder is still the front one; another folder brought
+forward shows plain greyed items until its own answer is ready, never the
+first folder's step. The Undo or Redo chosen moves a step of that list
+alone, and the Obsidian question is asked of it. " (ICS3U)" now names only
+another course of the same folder. Two more refresh points: a window's
+working folder changing (`UndoMenuReading.frontFolderChanged`), and
+anything `UndoHoldsInThisCopy.now()` reads beginning or ending (a preview
+stopped, a deploy finished), seen with `withObservationTracking` over the
+observable stores it reads, never a timer; only the newest watch asks for a
+refresh. A Rename Unit Word now holds its course there too
+(`undo.holdCases`). Each Undo or Redo of the menu that moves the step it
+named leaves one trail line, `undid or redid a change` ("ICS3U/1 · Undo
+Publish Pages from the Edit menu"). Rejected: judging every open folder's
+list at each refresh (work for lists nobody is looking at); reading
+`isMainWindow`, which is the Settings window when it is in front.
+
 Russell's rulings on #899 make Undo and Redo ONE list for the whole app:
 every change made through Plantoir (a menu, a sheet, the wizard, the
 built-in assistant's window, an outside assistant calling Plantoir's
@@ -24582,7 +24605,7 @@ An Undo or Redo of a step takes, for as long as it runs, the lease its step's `h
 
 ### u7-13: what Edit ▸ Undo and Redo say
 
-One value (`UndoMenuAnswers`, `Models/Undo/UndoMenuAnswer.swift`) says what Edit ▸ Undo and Edit ▸ Redo show for the front window: enabled or greyed, and the title. `UndoMenuReading.answers` computes it off the main actor (`@concurrent`) from the list's availability and the very checks an Undo makes before it moves (`UndoCheck.plan` with nothing taken in, a held zip by identity alone, `UndoReplaceContents.isAvailable`), writing nothing. Greyed and plain for nothing, a step it cannot read, a folder it cannot reach, a step under way, or anything the move would call not available (ruling 10); greyed and titled for a lease held elsewhere (u7-12) and for anything changed since (round 4); otherwise enabled and titled, with " (CODE)" for another course or window (ruling 11). Titles are one table by action key (`UndoMenuTitles`, `shared-rules.json` → `undo.menuTitleCases`, each row saying whether it is ruled, derived and waiting for Russell, or parked and plain). `UndoMenuState` (`Models/UndoMenuState.swift`, `@Observable`, main actor) keeps the last answer and asks again at the refresh points only: `UndoMenuReading.listChanged`, posted when a hold of the list's lock wrote a line (every step, Undo and Redo of this copy), `NSApplication.didBecomeActiveNotification` and `NSWindow.didBecomeMainNotification`; an older answer never replaces a newer one. Nothing owns it in the app yet: u7-14 makes it and wires the menu. Rejected: computing on the main actor when the menu opens (`menuNeedsUpdate`), which reads the head step's files under the teacher's click; a timer, which polls.
+One value (`UndoMenuAnswers`, `Models/Undo/UndoMenuAnswer.swift`) says what Edit ▸ Undo and Edit ▸ Redo show for the front window: enabled or greyed, and the title. `UndoMenuReading.answers` computes it off the main actor (`@concurrent`) from the list's availability and the very checks an Undo makes before it moves (`UndoCheck.plan` with nothing taken in, a held zip by identity alone, `UndoReplaceContents.isAvailable`), writing nothing. Greyed and plain for nothing, a step it cannot read, a folder it cannot reach, a step under way, or anything the move would call not available (ruling 10); greyed and titled for a lease held elsewhere (u7-12) and for anything changed since (round 4); otherwise enabled and titled, with " (CODE)" for another course or window (ruling 11). Titles are one table by action key (`UndoMenuTitles`, `shared-rules.json` → `undo.menuTitleCases`, each row saying which ruling gave it; Round 20 named every step, so none is derived or parked). `UndoMenuState` (`Models/UndoMenuState.swift`, `@Observable`, main actor) keeps the last answer and asks again at the refresh points only: `UndoMenuReading.listChanged`, posted when a hold of the list's lock wrote a line (every step, Undo and Redo of this copy), `NSApplication.didBecomeActiveNotification` and `NSWindow.didBecomeMainNotification`; an older answer never replaces a newer one. `EditUndoCommandsModel` (u7-14) owns it and wires the menu; M2 below says which list it reads. Rejected: computing on the main actor when the menu opens (`menuNeedsUpdate`), which reads the head step's files under the teacher's click; a timer, which polls.
 
 ### u7-19: live, a rename writes no rename record
 
