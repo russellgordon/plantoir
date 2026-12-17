@@ -1,0 +1,112 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                guard let verdict = UndoCheck.websiteVerdict(of: op, target: target, direction: direction, places: places) else {\n",
+    "replace": "                guard let verdict = Optional(direction == .backward ? UndoDeployStep.Verdict.canUndo : UndoDeployStep.Verdict.canRedo) else {\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testAnUnknownBeforeIsRefusedAsChangedSince",
+    "what": "the roll-back planned without reading the live version first"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                case .changedSince:\n                    if !inTheWay.contains(target) {\n                        inTheWay.append(target)\n                    }\n                    continue\n                case .canUndo, .canRedo:\n",
+    "replace": "                case .changedSince:\n                    if cannotTellPath == nil {\n                        cannotTellPath = target\n                    }\n                    continue\n                case .canUndo, .canRedo:\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testAWebsiteChangedSinceIsRefusedWithTheFirstAlertAndClearsTheList",
+    "what": "a website changed since not clearing the list (alert 1 lost)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                    // The host did not answer: refused, the list kept.\n                    if cannotTellPath == nil {\n                        cannotTellPath = target\n                    }\n",
+    "replace": "                    // The host did not answer: refused, the list kept.\n                    inTheWay.append(target)\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testNetlifyNotAnsweringGivesTheSecondAlertAndChangesNothing",
+    "what": "a host not answering clears the list"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                    case .notWritten:\n                        refusal = .couldNotWrite(path: target.relativePath)\n",
+    "replace": "                    case .notWritten:\n                        break\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testARollBackTurnedDownGivesTheSecondAlert",
+    "what": "the course changed when the host turned the roll-back down"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployStep.swift",
+    "find": "        return (title, message + \"\\n\\n\" + next)\n",
+    "replace": "        return (title, message + \" \" + next)\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testCloudflareNotAnsweringGivesTheSecondAlertWithItsName",
+    "what": "the Next line not a separate paragraph (a word of the alert changed)"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployStep.swift",
+    "find": "            prefix = redo ? \"redoNotAnswered\" : \"undoNotAnswered\"\n",
+    "replace": "            prefix = \"undoNotAnswered\"\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testRedoNotAnsweredGivesRedosWords",
+    "what": "Redo shows Undo's words"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployStep.swift",
+    "find": "            if redo {\n                return nil\n            }\n            prefix = \"undoChangedSince\"\n",
+    "replace": "            prefix = \"undoChangedSince\"\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testRedoChangedSinceShowsNoAlert",
+    "what": "a Redo found changed since shows an alert"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                    if failsHere || !places.write(externalTarget, expected) {\n",
+    "replace": "                    if failsHere {\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testTheSecondDestinationFailingSetsTheFirstBack",
+    "what": "a leg already rolled not set back when a later leg fails"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        if moved {\n            EditUndoCommandsModel.noteTheMove(judged, leftApartCount: leftApartCount)\n        }\n",
+    "replace": "        if moved {\n            EditUndoCommandsModel.noteTheMove(judged, leftApartCount: leftApartCount)\n            sayTitled(title, \"\")\n        }\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testSuccessShowsNoAlertAndShowsTheSection",
+    "what": "an alert on success"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "                showSection(course, section, judgedFolderPath ?? judged.workingFolderPath, chosenIn)\n",
+    "replace": "                showCourse(course, judgedFolderPath ?? judged.workingFolderPath, chosenIn)\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testSuccessShowsNoAlertAndShowsTheSection",
+    "what": "the section not shown after Undo Deploy"
+  }
+]

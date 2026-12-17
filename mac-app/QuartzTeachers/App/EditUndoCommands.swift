@@ -357,7 +357,16 @@ final class EditUndoCommandsModel {
                 // the list's `undoNewestAndRederive` or
                 // `redoNewestAndRederive`, off the main actor, of the step
                 // the item named alone (u7-14c).
-                return await UndoLeaseTaking.move(direction, in: journal, named: named)
+                // A web host's leg goes through the real hosts (#1071 D4a),
+                // off the main actor inside the move; every other place as
+                // before. The Account ID is read on the main actor.
+                let accountID: String = await MainActor.run {
+                    return AppSettings.shared.cloudflareAccountID
+                }
+                let website: UndoWebsiteHostOverHTTPS = UndoWebsiteHostOverHTTPS(cloudflareAccountID: accountID)
+                return await UndoLeaseTaking.move(
+                    direction, in: journal, named: named, places: UndoMovePlaces(website: website)
+                )
             },
             typing: { (direction: UndoDirection) in
                 EditUndoCommandsModel.sendToTheFocusedField(direction)
@@ -419,6 +428,11 @@ final class EditUndoCommandsModel {
             },
             windowChosenIn: { () -> WorkspaceModel? in
                 return UndoMenuState.frontmostWindowModel()
+            },
+            showSection: { (course: String, section: Int, folderPath: String?, chosenIn: WorkspaceModel?) in
+                WorkspaceModel.showTheResult(
+                    ofStepInFolderAt: folderPath, course: course, section: section, chosenIn: chosenIn
+                )
             }
         )
         EditUndoCommandsModel.theApp = model
@@ -715,7 +729,13 @@ final class EditUndoCommandsModel {
             if judged.course != nil {
                 course = judged.courseAfterTheMove
             }
-            showCourse(course, judgedFolderPath ?? judged.workingFolderPath, chosenIn)
+            if judged.actionKey == UndoDeployOffer.deployActionKey, let course, let section = judged.section {
+                // A deploy's result is its section, whose title shows
+                // " — Edited" again (#1071 D4a).
+                showSection(course, section, judgedFolderPath ?? judged.workingFolderPath, chosenIn)
+            } else {
+                showCourse(course, judgedFolderPath ?? judged.workingFolderPath, chosenIn)
+            }
         }
         if !startsAtTheNextLogin.isEmpty {
             say(AssistWording.undoScheduleStartsAtTheNextLogin)
@@ -926,6 +946,15 @@ final class EditUndoCommandsModel {
 
 /// An alert's title and message, kept apart from the start (the review of
 /// u7-25, MEDIUM 1).
+/// What a refusal of a web host's leg says (#1071 D4a).
+nonisolated enum EditUndoWebsiteWords: Equatable, Sendable {
+    /// The refusal is not a website's: the ordinary words.
+    case notAWebsite
+    /// A website's, with nothing ruled to say: the trail line alone.
+    case nothingSaid
+    case said(EditUndoMessage)
+}
+
 nonisolated struct EditUndoMessage: Equatable, Sendable {
 
     // MARK: - Stored properties
@@ -1072,6 +1101,14 @@ nonisolated enum EditUndoWording {
     /// none is ruled: not available and nothing to undo (ruling 10), the
     /// other refusals, a plain item, a busy course not known (parked).
     static func whatToSay(_ outcome: UndoOutcome, _ direction: UndoDirection, judged: UndoMenuJudgedAnswer) -> EditUndoMessage? {
+        switch websiteWords(outcome, direction) {
+        case .notAWebsite:
+            break
+        case .nothingSaid:
+            return nil
+        case .said(let words):
+            return words
+        }
         guard let action = actionName(fromTitle: judged.title) else {
             return nil
         }
@@ -1095,6 +1132,35 @@ nonisolated enum EditUndoWording {
         default:
             return nil
         }
+    }
+
+    /// What a refusal of a web host's leg says (#1071 D4a; Round 9 Q3,
+    /// Round 12 R1). Nothing is said for a Redo found changed since
+    /// (greyed beforehand, Round 12 R1).
+    static func websiteWords(_ outcome: UndoOutcome, _ direction: UndoDirection) -> EditUndoWebsiteWords {
+        guard case .refused(let refusal, _) = outcome else {
+            return .notAWebsite
+        }
+        var path: String = ""
+        var alert: UndoDeployStep.Alert = UndoDeployStep.Alert.hostDidNotAnswer
+        switch refusal {
+        case .changedSince(let firstPath, _):
+            path = firstPath
+            alert = UndoDeployStep.Alert.changedSince
+        case .cannotTellNow(let place):
+            path = place
+        case .couldNotWrite(let place):
+            path = place
+        default:
+            return .notAWebsite
+        }
+        if !UndoDeployStep.isWebsiteTarget(path) {
+            return .notAWebsite
+        }
+        guard let words = UndoDeployStep.alertWords(alert, redo: direction == .forward, target: path) else {
+            return .nothingSaid
+        }
+        return .said(EditUndoMessage(title: words.title, message: words.message))
     }
 
     /// The trail's reason for an outcome that did not move, or nil when

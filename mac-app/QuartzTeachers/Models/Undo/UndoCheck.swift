@@ -257,6 +257,9 @@ nonisolated enum UndoCheck {
         var movingNow: Set<String> = []
         var stagedAtItsTurn: Set<String> = []
         var leadingTargets: [UndoSwapTarget] = []
+        // Each web host's leg to set, made before anything else of the step
+        // (#1071 D4a, `undo.deployStep.order`).
+        var websiteTargets: [UndoSwapTarget] = []
 
         for op in ordered {
             guard let kind = op.knownKind else {
@@ -294,6 +297,41 @@ nonisolated enum UndoCheck {
                     inTheWay.append(placeLeavingTheFolder)
                 }
                 continue
+            }
+            if kind == .external, let target = op.target, UndoDeployStep.isWebsiteTarget(target) {
+                // A web host's leg (#1071 D4a): its live version read from
+                // the host first, judged by D2's rows; set FIRST in the swap
+                // (`undo.deployStep.order`).
+                if op.valueBefore == .null {
+                    // A first deploy: its Undo publishes the one-page
+                    // version (D4b); never guessed at here.
+                    return .refused(.notReadable)
+                }
+                guard let verdict = UndoCheck.websiteVerdict(of: op, target: target, direction: direction, places: places) else {
+                    // The host did not answer: refused, the list kept.
+                    if cannotTellPath == nil {
+                        cannotTellPath = target
+                    }
+                    continue
+                }
+                switch verdict {
+                case .alreadyBack, .alreadyRedone:
+                    continue
+                case .changedSince:
+                    if !inTheWay.contains(target) {
+                        inTheWay.append(target)
+                    }
+                    continue
+                case .canUndo, .canRedo:
+                    let wanted: UndoJSON? = direction == .backward ? op.valueBefore : op.valueAfter
+                    let expected: UndoJSON? = direction == .backward ? op.valueAfter : op.valueBefore
+                    websiteTargets.append(UndoSwapTarget(
+                        url: URL(fileURLWithPath: "/"),
+                        relativePath: target,
+                        change: .setExternal(target: target, expected: expected, value: wanted)
+                    ))
+                    continue
+                }
             }
             if op.isWhole {
                 var overridingTo: [String: UndoItem] = [:]
@@ -476,8 +514,25 @@ nonisolated enum UndoCheck {
             return .refused(.contentMissing(path: missingContentPath))
         }
 
+        // The web hosts' legs first, in the step's op order both ways
+        // (#1071 D4a): a host that cannot be reached or turns the roll-back
+        // down stops the move before anything in the course is touched.
+        var targets: [UndoSwapTarget] = []
+        if direction == .backward {
+            var index: Int = websiteTargets.count - 1
+            while index >= 0 {
+                targets.append(websiteTargets[index])
+                index -= 1
+            }
+        } else {
+            for target in websiteTargets {
+                targets.append(target)
+            }
+        }
         // Going forward, a move that carries edits goes in before them.
-        var targets: [UndoSwapTarget] = leadingTargets
+        for target in leadingTargets {
+            targets.append(target)
+        }
         for path in pathsInOrder {
             let before: UndoItem = original[path] ?? .absent
             let after: UndoItem = working[path] ?? .absent
@@ -1409,7 +1464,17 @@ nonisolated enum UndoSwap {
                     originals[index] = asideURL
                 }
             case .setExternal(let externalTarget, let expected, let value):
-                if !UndoCheck.externalMatches(places.read(externalTarget), expected) {
+                var found: UndoExternalReading = UndoExternalReading.cannotTell
+                let isAWebsite: Bool = UndoDeployStep.isWebsiteTarget(externalTarget)
+                if isAWebsite {
+                    // Read again just before it is set (#1071 D4a).
+                    found = places.readWebsite(externalTarget, expecting: expected)
+                } else {
+                    found = places.read(externalTarget)
+                }
+                if isAWebsite && found == .cannotTell {
+                    refusal = .cannotTellNow(path: target.relativePath)
+                } else if !UndoCheck.externalMatches(found, expected) {
                     refusal = .changedSince(firstPath: target.relativePath, others: 0)
                 } else {
                     switch places.writeSaying(externalTarget, value) {
