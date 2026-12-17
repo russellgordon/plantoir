@@ -104,6 +104,42 @@ public sealed class OneDriveOnlineOnlyBackupTests : IDisposable
         Assert.False(OneDriveFile.IsKeptOnlineOnly(Path.Combine(Backups, "not-there.zip")));
     }
 
+    /// <summary>
+    /// Online only is also what Dropbox, iCloud and Box mark their placeholders
+    /// with; OneDrive's words are said only for a file under one of OneDrive's
+    /// own folders (the OneDrive, OneDriveConsumer and OneDriveCommercial
+    /// variables), compared as working folders are: whole folders, case ignored.
+    /// </summary>
+    [Fact]
+    public void AFileKeptOnlineOnlyOutsideEveryOneDriveIsNotAskedAboutInOneDrivesWords()
+    {
+        FileAttributes onlineOnly = (FileAttributes)0x00400000 | FileAttributes.Archive;
+        string oneDrive = Path.Combine(_root, "OneDrive - School");
+        string[] roots = { oneDrive };
+        string inside = Path.Combine(oneDrive, "Courses", "ICS3U", First);
+        Assert.True(OneDriveFile.IsOneDrivesOnlineOnly(inside, onlineOnly, roots));
+        Assert.True(OneDriveFile.IsOneDrivesOnlineOnly(inside.ToUpperInvariant(), onlineOnly, roots), "case is ignored, as for working folders");
+        Assert.False(OneDriveFile.IsOneDrivesOnlineOnly(Path.Combine(_root, "Dropbox", "Courses", First), onlineOnly, roots), "another provider's file is asked about in OneDrive's words");
+        Assert.False(OneDriveFile.IsOneDrivesOnlineOnly(Path.Combine(_root, "OneDrive - School 2", First), onlineOnly, roots), "a folder whose name only starts the same is not OneDrive's");
+        Assert.False(OneDriveFile.IsOneDrivesOnlineOnly(inside, FileAttributes.Archive, roots));
+        Assert.False(OneDriveFile.IsOneDrivesOnlineOnly(inside, onlineOnly, new string[0]));
+    }
+
+    /// <summary>OneDrive's folders are the three variables OneDrive sets; an unset or empty one names none.</summary>
+    [Fact]
+    public void OneDrivesFoldersAreTheThreeVariablesOneDriveSets()
+    {
+        var environment = new Dictionary<string, string?>
+        {
+            ["OneDrive"] = @"C:\Users\Teacher\OneDrive - School",
+            ["OneDriveConsumer"] = "",
+            ["OneDriveCommercial"] = @"C:\Users\Teacher\OneDrive - School",
+            ["Dropbox"] = @"C:\Users\Teacher\Dropbox",
+        };
+        List<string> roots = OneDriveFile.Roots(name => environment.TryGetValue(name, out string? value) ? value : null);
+        Assert.Equal(new[] { @"C:\Users\Teacher\OneDrive - School", @"C:\Users\Teacher\OneDrive - School" }, roots);
+    }
+
     [Fact]
     public void TheQuestionSaysTheRuledWords()
     {
