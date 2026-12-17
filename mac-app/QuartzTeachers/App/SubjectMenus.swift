@@ -308,10 +308,6 @@ struct SectionMenu: Commands {
             return "Hide Pages…"
         case .publishPagesLinksLeadTo:
             return LinksChecklistWording.menuItem
-        case .undoLastChange:
-            return "Undo Last Change"
-        case .undoGettingReady:
-            return StartOfYearWording.undoMenuItem
         case .deploy:
             return "Deploy…"
         case .scheduleDeploy:
@@ -429,10 +425,7 @@ struct SectionMenu: Commands {
             item("Open in Obsidian", .sectionOpenInObsidian, enabled)
                 .keyboardShortcut(current.row == .section ? KeyboardShortcut("o", modifiers: [.command, .shift]) : nil)
         case .item(let plain):
-            // No key on the rest. Undo Last Change in particular: ⌘Z
-            // belongs to text editing in Edit, and a key that took back a
-            // page change from inside a text field would be a surprise
-            // nobody could undo.
+            // No key on the rest.
             // A layout item with no title draws its raw name, and
             // `SubjectMenuLayoutTests` fails on it.
             item(SectionMenu.title(for: plain, noun: noun) ?? plain.rawValue, plain, enabled)
@@ -466,7 +459,7 @@ struct SectionMenu: Commands {
         MenuRoute.run(item, in: workspace?.window) {
             switch item {
             case .preview, .deploy, .openInBrowser, .stopShowingDeployedFolder,
-                 .publishPages, .hidePages, .publishClassForADate, .rebuildPreview, .undoLastChange,
+                 .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
                  .addClass,
                  .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:
                 site?.perform(item)

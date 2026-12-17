@@ -970,7 +970,6 @@ struct SectionDetailView: View {
                 previewIsShowing: previewURL != nil,
                 deployedFolderReady: deployedFolderIsReady,
                 deployedFolderShown: deployedFolderShowHere != nil,
-                lastChangeIsHere: lastMenuChangeIsHere,
                 verbIsRunning: verbIsRunningHere,
                 previewOpensAt: AppSettings.shared.previewOpensAt,
                 perform: performSiteMenuItem,
@@ -2048,7 +2047,7 @@ struct SectionDetailView: View {
             openInBrowserPressed(from: .sectionMenu)
         case .stopShowingDeployedFolder:
             stopShowingTheDeployedFolder()
-        case .publishPages, .hidePages, .publishClassForADate, .rebuildPreview, .undoLastChange,
+        case .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
              .addClass,
              .reDateClasses, .makeRoomForClasses, .classDates, .rollOverToANewYear:
             performVerb(item)

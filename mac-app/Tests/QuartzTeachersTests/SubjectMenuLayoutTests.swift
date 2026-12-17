@@ -323,7 +323,6 @@ final class SubjectMenuLayoutTests: XCTestCase {
         XCTAssertEqual(SectionVerbs.menuPath(of: .makeRoomForClasses, noun: .class), "Classes ▸ Make Room for Classes…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .rollOverToANewYear, noun: .class), "Classes ▸ Roll Over to a New Year…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .publishPages, noun: .class), "Section ▸ Publish Pages…")
-        XCTAssertEqual(SectionVerbs.menuPath(of: .undoLastChange, noun: .class), "Section ▸ Undo Last Change")
         XCTAssertEqual(SectionVerbs.menuPath(of: .rebuildPreview, noun: .class), "Section ▸ Rebuild Preview")
         // A club's trail names its menus as its menu bar does (#990, 2026-11-20 evening).
         XCTAssertEqual(SectionVerbs.menuPath(of: .makeRoomForClasses, noun: .meeting), "Meetings ▸ Make Room for Meetings…")

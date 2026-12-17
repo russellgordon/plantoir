@@ -25943,7 +25943,6 @@
     "wordingNote": "Every sentence the app's sheet says, and the plan an outside assistant is shown. Placeholders: {course} {section} {first} (the first class's name) {noun} {nouns} (\"class\"/\"classes\", or \"meeting\"/\"meetings\" in a club) {page} {pages} (a number with its word: \"1 page\", \"12 pages\") {classes} (the same, with the noun) {links} (\"1 link\", \"3 links\") {name} (a page as named by pageName or pageNameInFolder) {folder} (the folder a page is in, within the course: its segments joined with \"/\", or the course code for a page at the top of the course folder) {reason} (one of the reason clauses) {moment} {backup} (a backup's file name) {code}. The mac pins StartOfYearWording to these key by key (StartOfYearPlannerTests); the two refusals only an outside assistant meets are AssistWording's, in assist-wording.json (startOfYearNeedsItsPlan, startOfYearPlanHasChanged, startOfYearNeedsABackup).",
     "wording": {
       "menuItem": "Get Ready for the Start of the Year…",
-      "undoMenuItem": "Undo Getting Ready for the Start of the Year…",
       "sheetTitle": "Get {course} Section {section} Ready for the Start of the Year",
       "intro": "Every {noun} after “{first}” goes into draft, with the pages students won't need until a later {noun}, and the pages nothing students can still see links to. Students keep “{first}”, the pages it links to, your Key Links and the pages they list. Nothing changes for students until you deploy.",
       "classesHeading": "Going into draft: {classes}",
@@ -28684,7 +28683,6 @@
       "deploying": false,
       "folderRenameUnderWay": false,
       "hasSchedule": false,
-      "hasStartOfYearUndo": false,
       "hasLinksOffer": false,
       "reviseBlocked": [],
       "obsidianInstalled": false,
@@ -28694,7 +28692,6 @@
       "deployButtonEnabled": false,
       "previewIsShowing": false,
       "previewIsRunning": false,
-      "lastChangeIsHere": false,
       "verbIsRunning": false,
       "canGoBack": false,
       "canGoForward": false,
@@ -28713,7 +28710,6 @@
       "deploying": "A deploy of the course is running.",
       "folderRenameUnderWay": "A Rename Folder holds the selected course, or the selected section's course (#1067): Get Ready for the Start of the Year…, its Undo, Publish Pages That Links Lead To… and Copy a Page… wait for it.",
       "hasSchedule": "The selected section has a deploy scheduled.",
-      "hasStartOfYearUndo": "The selected section holds a start-of-the-year undo (#96).",
       "hasLinksOffer": "The selected section's last build left a links checklist (#379).",
       "reviseBlocked": "Which Revise targets are greyed for a reason (#458): claude, codex, copilot (#783), localAssistant.",
       "obsidianInstalled": "Obsidian is installed.",
@@ -28723,7 +28719,6 @@
       "deployButtonEnabled": "The section window's Deploy button would be enabled (it is not drawn on a course kept for reference).",
       "previewIsShowing": "The section window is showing a preview.",
       "previewIsRunning": "A preview of the selected section is running, building or showing. Rebuild Preview is live only then (Russell's decision 5 on #457 batch B: with no preview it would be Preview under a second name).",
-      "lastChangeIsHere": "The last change the Section menu made in THIS window was made in the selected section, so Undo Last Change would take it back (Russell's decision 4: the assistant's window keeps its own undo list).",
       "verbIsRunning": "One of the assistant's functions is running on the selected section - from this window's menu, another window's, or the in-app assistant's own window (#457 batch B plan review, note 14). They run one at a time.",
       "canGoBack": "The preview can go back a page.",
       "canGoForward": "The preview can go forward a page.",
@@ -28764,7 +28759,6 @@
       "scheduleDeploy",
       "cancelScheduledDeploy",
       "getReadyForTheStartOfTheYear",
-      "undoGettingReady",
       "publishPagesLinksLeadTo",
       "sectionReviseWithClaude",
       "sectionReviseWithCodex",
@@ -28778,7 +28772,6 @@
       "hidePages",
       "publishClassForADate",
       "rebuildPreview",
-      "undoLastChange",
       "addClass",
       "reDateClasses",
       "makeRoomForClasses",
@@ -28797,7 +28790,7 @@
           "titleForAMeeting": "Section",
           "groups": [
             ["preview", "rebuildPreview", "openInBrowser", "stopShowingDeployedFolder"],
-            ["publishClassForADate", "publishPages", "hidePages", "publishPagesLinksLeadTo", "undoLastChange", "undoGettingReady"],
+            ["publishClassForADate", "publishPages", "hidePages", "publishPagesLinksLeadTo"],
             ["deploy", "scheduleDeploy", "cancelScheduledDeploy"],
             ["sectionReviseWith"],
             ["sectionOpenInObsidian", "sectionShowInFinder", "sectionNewTerminalAtFolder"],
@@ -29076,7 +29069,6 @@
           "previewIsShowing": true,
           "canGoBack": true,
           "hasSchedule": true,
-          "hasStartOfYearUndo": true,
           "hasLinksOffer": true,
           "structuralHold": true,
           "busy": true,
@@ -29116,8 +29108,7 @@
           "sectionReviseWithClaude",
           "sectionReviseWithCodex",
           "sectionReviseWithCopilot",
-          "sectionShowInFinder",
-          "undoGettingReady"
+          "sectionShowInFinder"
         ]
       },
       {
@@ -29129,7 +29120,6 @@
           "deploying": true,
           "structuralHold": true,
           "busy": true,
-          "hasStartOfYearUndo": true,
           "hasLinksOffer": true
         },
         "enabled": [
@@ -29280,8 +29270,7 @@
           "previewButtonEnabled": true,
           "deployButtonEnabled": true,
           "previewIsShowing": true,
-          "previewIsRunning": true,
-          "lastChangeIsHere": true
+          "previewIsRunning": true
         },
         "enabled": [
           "addClass",
@@ -29316,8 +29305,7 @@
           "sectionReviseWithCodex",
           "sectionReviseWithCopilot",
           "sectionReviseWithLocalAssistant",
-          "sectionShowInFinder",
-          "undoLastChange"
+          "sectionShowInFinder"
         ]
       },
       {
@@ -29329,7 +29317,6 @@
           "previewButtonEnabled": true,
           "deployButtonEnabled": true,
           "previewIsRunning": true,
-          "lastChangeIsHere": true,
           "verbIsRunning": true
         },
         "enabled": [
@@ -29366,8 +29353,7 @@
           "keptForReference": true,
           "previewButtonEnabled": true,
           "deployButtonEnabled": true,
-          "previewIsRunning": true,
-          "lastChangeIsHere": true
+          "previewIsRunning": true
         },
         "enabled": [
           "backUpNow",
@@ -29394,8 +29380,7 @@
           "row": "section",
           "previewButtonEnabled": true,
           "deployButtonEnabled": true,
-          "copying": true,
-          "lastChangeIsHere": true
+          "copying": true
         },
         "enabled": [
           "addSection",
@@ -29431,8 +29416,7 @@
           "previewIsShowing": true,
           "settingsMaySave": true,
           "sheetIsUp": true,
-          "previewIsRunning": true,
-          "lastChangeIsHere": true
+          "previewIsRunning": true
         },
         "enabled": []
       },
@@ -29535,7 +29519,6 @@
           "deploying": true,
           "structuralHold": true,
           "busy": true,
-          "hasStartOfYearUndo": true,
           "hasLinksOffer": true,
           "deployedFolderShown": true
         },
@@ -29593,7 +29576,6 @@
           "row": "section",
           "structuralHold": true,
           "folderRenameUnderWay": true,
-          "hasStartOfYearUndo": true,
           "hasLinksOffer": true
         },
         "enabled": [

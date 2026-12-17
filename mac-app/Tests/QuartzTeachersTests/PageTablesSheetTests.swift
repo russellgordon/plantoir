@@ -861,13 +861,13 @@ final class PageTablesSheetTests: XCTestCase {
             hideOutcome, kind: .hidePages, course: hiding.course
         )
         let finished: SectionVerbSheetModel = SectionVerbSheetModel(
-            kind: .result, course: plans.course, sectionNumber: 1, title: AssistWording.menuUndoLastChangeTitle,
-            item: .undoLastChange, stage: .finished
+            kind: .result, course: plans.course, sectionNumber: 1, title: AssistWording.menuRebuildPreviewTitle,
+            item: .rebuildPreview, stage: .finished
         )
         finished.body = "Nothing to undo."
         let working: SectionVerbSheetModel = SectionVerbSheetModel(
-            kind: .result, course: plans.course, sectionNumber: 1, title: AssistWording.menuUndoLastChangeTitle,
-            item: .undoLastChange, stage: .working
+            kind: .result, course: plans.course, sectionNumber: 1, title: AssistWording.menuRebuildPreviewTitle,
+            item: .rebuildPreview, stage: .working
         )
         let reDate: SectionVerbSheetModel = SectionVerbSheetModel(
             kind: .reDateClasses, course: plans.course, sectionNumber: 1,
