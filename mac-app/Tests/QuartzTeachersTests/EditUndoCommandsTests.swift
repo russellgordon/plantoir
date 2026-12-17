@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import WebKit
 import XCTest
 @testable import QuartzTeachers
 
@@ -380,6 +381,94 @@ final class EditUndoCommandsTests: XCTestCase {
         XCTAssertEqual(model.item(.backward), EditUndoItem(title: "Undo", isEnabled: false, route: .greyed))
         await model.choose(.backward)
         XCTAssertEqual(seen.moves, [], "a field with nothing to undo never reaches the step")
+    }
+
+    /// A window holding a web view and a text field, the web view given
+    /// focus: as the website preview and the code runner are.
+    func aWindowWithAWebView() -> (window: NSWindow, webView: WKWebView, field: NSTextField) {
+        let window: NSWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 240), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let field: NSTextField = NSTextField(frame: NSRect(x: 0, y: 200, width: 200, height: 24))
+        let webView: WKWebView = WKWebView(frame: NSRect(x: 0, y: 0, width: 320, height: 190))
+        window.contentView?.addSubview(field)
+        window.contentView?.addSubview(webView)
+        return (window, webView, field)
+    }
+
+    /// Typing inside a web view (the preview's search box, the code
+    /// runner's text area and input box) keeps the web view's own undo, as a
+    /// text field does (#899 u7-14d, HIGH 1): the items are the web view's
+    /// "Undo Typing" and "Redo Typing", sent down the responder chain, never
+    /// the list's step. Measured in a real window first: the first responder
+    /// is the `WKWebView` itself and its undo manager is the window's. MUST
+    /// FAIL with only an `NSTextView` counted as typing.
+    func testAWebViewKeepsItsOwnUndo() throws {
+        let made = aWindowWithAWebView()
+        defer {
+            made.window.close()
+        }
+        XCTAssertTrue(made.window.makeFirstResponder(made.webView))
+        let manager: UndoManager = try XCTUnwrap(made.webView.undoManager)
+        manager.registerUndo(withTarget: made.webView) { (_: WKWebView) in }
+        manager.setActionName("Typing")
+        let focus: EditUndoFocus = EditUndoFocus.reading(firstResponder: made.window.firstResponder, sheetOrAlertIsOpen: false)
+        XCTAssertEqual(focus, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: true, typingUndoTitle: "Undo Typing", typingRedoTitle: nil))
+        manager.undo()
+        let afterUndo: EditUndoFocus = EditUndoFocus.reading(firstResponder: made.window.firstResponder, sheetOrAlertIsOpen: false)
+        XCTAssertEqual(afterUndo, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: true, typingUndoTitle: nil, typingRedoTitle: "Redo Typing"))
+    }
+
+    /// A web view with focus and nothing of its own to undo greys the
+    /// items: choosing one does nothing, never the list's step (#899 u7-14d,
+    /// HIGH 1). A view inside a web view counts as the web view. MUST FAIL
+    /// with the list reachable while the preview has focus.
+    func testAWebViewWithNothingToUndoReachesNoStep() async throws {
+        let made = aWindowWithAWebView()
+        defer {
+            made.window.close()
+        }
+        XCTAssertTrue(made.window.makeFirstResponder(made.webView))
+        made.webView.undoManager?.removeAllActions()
+        let focus: EditUndoFocus = EditUndoFocus.reading(firstResponder: made.window.firstResponder, sheetOrAlertIsOpen: false)
+        XCTAssertEqual(focus, EditUndoFocus(sheetOrAlertIsOpen: false, textFieldHasFocus: true, typingUndoTitle: nil, typingRedoTitle: nil))
+        let inside: NSView = NSView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+        made.webView.addSubview(inside)
+        XCTAssertTrue(EditUndoFocus.isInsideAWebView(inside))
+        XCTAssertFalse(EditUndoFocus.isInsideAWebView(made.field))
+        XCTAssertFalse(EditUndoFocus.isInsideAWebView(made.window))
+
+        let seen: EditUndoSeen = EditUndoSeen()
+        let model: EditUndoCommandsModel = try await aModel(named: "web", seen: seen)
+        seen.focus = focus
+        XCTAssertEqual(model.item(.backward), EditUndoItem(title: "Undo", isEnabled: false, route: .greyed))
+        await model.choose(.backward)
+        XCTAssertEqual(seen.moves, [])
+        XCTAssertEqual(seen.typing, [])
+    }
+
+    /// The items are drawn again when typing in a web view changes what it
+    /// can undo, and when focus moves without any typing at all (the review
+    /// of u7-14, LOW 8; a field nobody typed in, then a click elsewhere):
+    /// any undo group closing, any undo or redo, and a window's first
+    /// responder changing are focus points. MUST FAIL with the items redrawn
+    /// on text editing notifications alone.
+    func testFocusMovingAndWebTypingRedrawTheItems() async throws {
+        let points: [Notification.Name] = EditUndoCommandsModel.focusPoints
+        XCTAssertTrue(points.contains(NSNotification.Name.NSUndoManagerDidCloseUndoGroup))
+        XCTAssertTrue(points.contains(NSNotification.Name.NSUndoManagerDidUndoChange))
+        XCTAssertTrue(points.contains(NSNotification.Name.NSUndoManagerDidRedoChange))
+
+        let seen: EditUndoSeen = EditUndoSeen()
+        let model: EditUndoCommandsModel = try await aModel(named: "focus", seen: seen)
+        let made = aWindowWithAWebView()
+        defer {
+            made.window.close()
+        }
+        model.watchFirstResponder(of: made.window)
+        let before: Int = model.focusChanges
+        XCTAssertTrue(made.window.makeFirstResponder(made.webView))
+        XCTAssertTrue(made.window.makeFirstResponder(nil))
+        XCTAssertGreaterThanOrEqual(model.focusChanges, before + 2, "each change of the first responder redraws the items")
     }
 
     /// ⌘Z and ⇧⌘Z, the standard keys. MUST FAIL with Redo bound to ⌘Y.
