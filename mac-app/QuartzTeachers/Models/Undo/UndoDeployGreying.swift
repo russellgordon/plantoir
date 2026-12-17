@@ -18,13 +18,20 @@ nonisolated struct UndoDeployFacts: Sendable {
     /// is saved; presence only, never the token itself.
     let hasToken: @Sendable (_ destination: String) -> Bool?
 
-    let now: @Sendable () -> Date
+    /// The time now, or nil when it cannot tell (Netlify's 30 days are
+    /// then not judged).
+    let now: @Sendable () -> Date?
 
     // MARK: - Computed properties
 
     /// The app's own: the system's path monitor, the Keychain items
-    /// Settings ▸ Deploying keeps, and the clock.
+    /// Settings ▸ Deploying keeps, and the clock. Under the test host it
+    /// knows nothing, so no test reads this Mac's Keychain, network or
+    /// clock (as `RealHome` keeps tests out of the real home folder).
     static var live: UndoDeployFacts {
+        if RealHome.isInsideTestBundle {
+            return knowsNothing
+        }
         return UndoDeployFacts(
             isConnected: { () -> Bool? in
                 return UndoDeployNetwork.shared.isConnected()
@@ -32,8 +39,23 @@ nonisolated struct UndoDeployFacts: Sendable {
             hasToken: { (destination: String) -> Bool? in
                 return UndoDeployTokens.isSaved(for: destination)
             },
-            now: { () -> Date in
+            now: { () -> Date? in
                 return Date()
+            }
+        )
+    }
+
+    /// Every fact "cannot tell": nothing is greyed by them.
+    static var knowsNothing: UndoDeployFacts {
+        return UndoDeployFacts(
+            isConnected: { () -> Bool? in
+                return nil
+            },
+            hasToken: { (_: String) -> Bool? in
+                return nil
+            },
+            now: { () -> Date? in
+                return nil
             }
         )
     }
@@ -58,6 +80,7 @@ nonisolated enum UndoDeployGreying {
         var connected: Bool? = nil
         var connectedAsked: Bool = false
         var now: Date? = nil
+        var nowAsked: Bool = false
         for op in step.ops where op.knownKind == .external {
             guard let target = op.target,
                   let destination = UndoDeployStep.destination(ofTarget: target),
@@ -74,13 +97,19 @@ nonisolated enum UndoDeployGreying {
             if connected != false {
                 tokenInSettings = facts.hasToken(destination) ?? true
             }
-            if now == nil {
+            if !nowAsked {
                 now = facts.now()
+                nowAsked = true
+            }
+            // With no time known, the earlier version's age is not judged.
+            var beforeCreated: Date? = nil
+            if now != nil {
+                beforeCreated = madeAt(op.beforeCreated)
             }
             let situation: UndoDeployStep.Situation = UndoDeployStep.Situation(
                 connected: connected ?? true,
                 tokenInSettings: tokenInSettings,
-                beforeCreated: madeAt(op.beforeCreated),
+                beforeCreated: beforeCreated,
                 // Known only by reading the host, which the menu never does
                 // (D4a): a Redo found changed since is refused when chosen.
                 changedAfterTheUndo: false,
@@ -190,8 +219,24 @@ nonisolated final class UndoDeployNetwork: @unchecked Sendable {
         return connected
     }
 
+    /// Connected only when the path is satisfied, offline only when it is
+    /// unsatisfied; a path that would connect on demand (an on-demand VPN)
+    /// or any other state is "cannot tell", which never greys.
+    static func connected(from status: NWPath.Status) -> Bool? {
+        switch status {
+        case .satisfied:
+            return true
+        case .unsatisfied:
+            return false
+        case .requiresConnection:
+            return nil
+        @unknown default:
+            return nil
+        }
+    }
+
     /// Keeps the system's answer; true when it changed.
-    private func record(_ now: Bool) -> Bool {
+    private func record(_ now: Bool?) -> Bool {
         guardLock.lock()
         defer {
             guardLock.unlock()
@@ -205,7 +250,7 @@ nonisolated final class UndoDeployNetwork: @unchecked Sendable {
     private func watch() async {
         let monitor: NWPathMonitor = NWPathMonitor()
         for await path in monitor {
-            if record(path.status == .satisfied) {
+            if record(UndoDeployNetwork.connected(from: path.status)) {
                 NotificationCenter.default.post(name: UndoMenuReading.networkChanged, object: nil)
             }
         }
