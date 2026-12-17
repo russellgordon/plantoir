@@ -216,22 +216,18 @@ final class AssistToolRunner {
         return (pending.courseCode, pending.sectionNumber)
     }
 
-    /// Who the app-wide undo list says made a change from here
-    /// (`file-formats.json` → `undoJournal.stepKeys.madeBy`). An outside
-    /// assistant's client name is empty until the door names it (#884).
-    /// The maker of a step this runner makes, for the door (#899, U3).
+    /// The maker of a step this runner makes, for the door (#899, U3). An
+    /// outside assistant's change is no step (#899 M7, Round 27 numbers 3
+    /// and 5): the same door, nothing appended to the Undo list, and its
+    /// own `undo_last_change` takes it back from `history`.
     func undoMaker(_ actionKey: String) -> UndoStepMaker {
-        return UndoStepMaker(madeBy: undoMadeBy, action: actionKey)
-    }
-
-    var undoMadeBy: String {
         switch surface {
         case .menu:
-            return "menu"
+            return UndoStepMaker(madeBy: "menu", action: actionKey)
         case .local:
-            return "builtInAssistant:" + undoSessionID
+            return UndoStepMaker(madeBy: "builtInAssistant:" + undoSessionID, action: actionKey)
         case .mcp:
-            return "outsideAssistant::" + undoSessionID
+            return UndoStepMaker.outsideAssistant(actionKey)
         }
     }
 

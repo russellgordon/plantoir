@@ -253,8 +253,9 @@ nonisolated struct UndoStep: Codable, Equatable, Sendable {
 
     var action: UndoAction?
 
-    /// `menu`, `sheet`, `wizard`, `builtInAssistant:<conversation id>` or
-    /// `outsideAssistant:<client name>:<session id>`.
+    /// `menu`, `sheet`, `wizard` or `builtInAssistant:<conversation id>`;
+    /// an open string, so another version's value is read and kept. An
+    /// outside assistant's change is no step (#899 M7).
     var madeBy: String?
 
     var workingFolder: UndoWorkingFolder?

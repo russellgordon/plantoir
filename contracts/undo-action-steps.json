@@ -149,7 +149,7 @@
           "path" : "courses/ICS3U/section1/All Classes/Unit 2, Day 3.md"
         }
       ],
-      "madeBy" : "outsideAssistant",
+      "madeBy" : "builtInAssistant",
       "name" : "addClasses",
       "ops" : [
         "writeFile",
@@ -299,7 +299,7 @@
           "path" : "courses/ICS3U/Concepts/Loops.md"
         }
       ],
-      "madeBy" : "outsideAssistant",
+      "madeBy" : "builtInAssistant",
       "name" : "addCurriculumMentions",
       "ops" : [
         "writeFile"
@@ -317,7 +317,7 @@
           "path" : "courses/ICS3U/How I Teach.md"
         }
       ],
-      "madeBy" : "outsideAssistant",
+      "madeBy" : "builtInAssistant",
       "name" : "writeHowITeach",
       "ops" : [
         "writeFile"

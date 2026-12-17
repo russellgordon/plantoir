@@ -42,15 +42,18 @@ final class UndoOutsideAssistantOffTheStackTests: XCTestCase {
         let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .mcp)
         roots.append(made.root)
         ActivityTrail.store = ProblemReportStore(folderURL: made.root.appendingPathComponent("trail"))
-        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", body: "One.", in: made.course)
-        try AssistFixture.write(page: "Unit 1, Day 2", publish: "false", body: "Two.", in: made.course)
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", date: "2026-09-08", body: "One.", in: made.course)
+        try AssistFixture.write(page: "Unit 1, Day 2", publish: "false", date: "2026-09-10", body: "Two.", in: made.course)
+        try DuplicateAsNextClassTests.rememberTimetable(
+            ["2026-09-08", "2026-09-10", "2026-09-14", "2026-09-16"], in: made.course
+        )
         let list: URL = made.root.appendingPathComponent("list-\(UUID().uuidString)", isDirectory: true)
         UndoJournalLocation.folderOverride = list
         return (made: made, list: list)
     }
 
-    /// The teacher's own runner over the same working folder: a change from
-    /// it is a step.
+    /// The teacher's own runner over the same working folder (the
+    /// assistant window): a change from it is a step.
     func teacherRunner(over root: URL) -> AssistToolRunner {
         let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         workspace.chooseWorkspace(at: root)
@@ -59,7 +62,7 @@ final class UndoOutsideAssistantOffTheStackTests: XCTestCase {
             siteWork: StubSiteWork(),
             today: { return CalendarDay(year: 2026, month: 9, day: 8)! },
             launchControl: SilentLaunchControl(),
-            surface: .menu
+            surface: .local
         )
     }
 
@@ -146,13 +149,22 @@ final class UndoOutsideAssistantOffTheStackTests: XCTestCase {
     }
 
     /// Row 3. After an outside change to a page, Edit ▸ Undo of the
-    /// teacher's earlier step on that page is greyed as changed since; a
-    /// teacher's step on another page is still offered. MUST FAIL with the
-    /// content check skipped.
+    /// teacher's earlier step that made that page is greyed as changed
+    /// since; after an outside change to another page it is still offered.
+    /// MUST FAIL with the content check skipped.
     func testEditUndoOfAPageTheOutsideAssistantChangedIsChangedSince() async throws {
         let folder: (made: AssistFixture.Made, list: URL) = try makeFolder()
         let teacher: AssistToolRunner = teacherRunner(over: folder.made.root)
-        _ = await AssistFixture.run("publish_pages", with: ["pages": ["Unit 1, Day 1"]], on: teacher)
+        let classes: URL = ClassPages.folderURL(forSection: 1, in: folder.made.course)
+        _ = await AssistFixture.run("add_next_class", with: [:], on: teacher)
+        var madeTitle: String? = nil
+        for name in try FileManager.default.contentsOfDirectory(atPath: classes.path) where name.hasSuffix(".md") {
+            let title: String = String(name.dropLast(3))
+            if title != "Unit 1, Day 1" && title != "Unit 1, Day 2" {
+                madeTitle = title
+            }
+        }
+        let made: String = try XCTUnwrap(madeTitle, "the teacher's Add Next Class made no page")
         XCTAssertEqual(try judgedUndo(folder.list, root: folder.made.root).judged, .goesAhead)
 
         // Another page: the teacher's step is still offered.
@@ -162,9 +174,9 @@ final class UndoOutsideAssistantOffTheStackTests: XCTestCase {
         XCTAssertEqual(offered.seq, 1)
         XCTAssertEqual(offered.judged, .goesAhead)
 
-        // The same page: changed since.
-        _ = await AssistFixture.run("unpublish_pages", with: ["pages": ["Unit 1, Day 1"]], on: folder.made.runner)
-        XCTAssertTrue(try pageText("Unit 1, Day 1", in: folder.made.course).contains("publish: false"))
+        // The page the step made: changed since.
+        _ = await AssistFixture.run("publish_pages", with: ["pages": [made]], on: folder.made.runner)
+        XCTAssertTrue(try pageText(made, in: folder.made.course).contains("publish: true"))
         let greyed: (seq: Int, judged: UndoMenuReading.Judged) = try judgedUndo(folder.list, root: folder.made.root)
         XCTAssertEqual(greyed.seq, 1)
         XCTAssertEqual(greyed.judged, .changedSince)
