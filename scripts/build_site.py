@@ -11926,9 +11926,6 @@ def build_section_site(
         print(f"📆 The front page now carries the date of the class it shows ({dating['front_page']}).")
     print(f"📆 Dated {dating['site_pages']} page(s) from the first class that links to them.")
     announce_dated_pages(dating, course_code, section_number, console=report_console(page_changes))
-    still_undated = _date_the_pages_still_undated(content_root)
-    if still_undated:
-        print(f"📆 Dated {still_undated} page(s) with no date of their own from when they were last changed.")
     # A preview the app starts wrote none of it: the whole report in its file
     # and one line naming it, for the app to make as one step (#899 U4d-5b1,
     # U4d-P1).
@@ -11939,6 +11936,10 @@ def build_section_site(
     # === #379: the links checklist ==============================================
     # AFTER both date passes, so a page a class links directly already carries
     # its class's date, and after the How I Teach sweep and the #246 hiding.
+    # BEFORE the third one, `_date_the_pages_still_undated` (#1085 F2): that
+    # pass gives an undated class page's copy a made-up day, which the offer
+    # would read as the class's date and Publish would write into the
+    # teacher's own page (fromTheLinksChecklist, noClassToDateFrom).
     # ALWAYS section: every existing folder picks it up on its next build.
     # Writes only the offer file; no page's visibility changes here.
     # The pages this build shows, read BEFORE the checklist's offer - which
@@ -11958,6 +11959,14 @@ def build_section_site(
         config=config)
     _offer_the_links_checklist(content_root, course_dir, course_code, section_number,
                                frozen_course, _this_build_id)
+    # #1085 F2, last of the date passes: a page still undated takes the day
+    # the teacher last changed it, in the build's copy only. After every
+    # reader of the teacher's dates (the coverage maps, the dates written
+    # back, the page-changes report, the page list and the links checklist);
+    # My Progress below reads only the classes the class-date pass chose.
+    still_undated = _date_the_pages_still_undated(content_root)
+    if still_undated:
+        print(f"📆 Dated {still_undated} page(s) with no date of their own from when they were last changed.")
     # ===========================================================================
 
     # === #545: My Progress =======================================================

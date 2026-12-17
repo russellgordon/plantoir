@@ -118,5 +118,20 @@
     "classes": [
       "scripts/test_steady_dates.py"
     ]
+  },
+  {
+    "row": 9,
+    "file": "scripts/build_site.py",
+    "find": "    _offer_the_links_checklist(content_root, course_dir, course_code, section_number,\n                               frozen_course, _this_build_id)\n",
+    "replace": "    _date_the_pages_still_undated(content_root)\n    _offer_the_links_checklist(content_root, course_dir, course_code, section_number,\n                               frozen_course, _this_build_id)\n",
+    "python": [
+      "scripts/test_links_checklist.py"
+    ],
+    "mustFail": "test_the_builds_own_order_offers_what_the_contract_says",
+    "what": "the undated-page pass runs before the links checklist, which then offers a made-up day",
+    "runsIn": "image",
+    "classes": [
+      "scripts/test_links_checklist.py"
+    ]
   }
 ]
