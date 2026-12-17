@@ -282,7 +282,10 @@ final class EditUndoCommandsModel {
 
     /// The app's model.
     static func forTheApp() -> EditUndoCommandsModel {
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
+        // One list per working folder (#899 M1). Which list the menu reads
+        // is M2's (the front window's folder's list), merged with M1 in one
+        // window; until then the menu reads the no-folder list.
+        let journal: UndoJournal = UndoJournalLocation.noFolderJournal()
         let state: UndoMenuState = UndoMenuState(journal: journal)
         let model: EditUndoCommandsModel = EditUndoCommandsModel(
             menuState: state,
@@ -385,7 +388,10 @@ final class EditUndoCommandsModel {
                 self?.watchFirstResponder(of: window)
             }
         }
-        if let keyWindow = NSApp.keyWindow {
+        // The app's model is made as the app's own value is, before the
+        // application object exists (`NSApp` is nil then): a window that
+        // becomes key later is watched by the observer above.
+        if let application = NSApp, let keyWindow = application.keyWindow {
             watchFirstResponder(of: keyWindow)
         }
     }

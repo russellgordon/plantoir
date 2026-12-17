@@ -16570,7 +16570,7 @@ Also owed by 889b, from the surface above and the fixes review:
 ## Undo and Redo: the journal Windows owes (#899, piece U1)
 
 The mac's journal core is described in `documentation/09-mac-app.md` →
-"Undo and Redo: one list for the app (#899)", with what was measured and
+"Undo and Redo: one list for each working folder (#899)", with what was measured and
 what was rejected. U1 merged into `dev` at cadd8eb11 on 2026-11-14 and the
 `windows` issue for it is #949, so steps 1 to 8 below may be built (this
 paragraph said "do not start it until U1's fix reviews have cleared" until

@@ -160,7 +160,7 @@ struct SetSchoolYearSheet: View {
     /// that fails too (`couldNotSetSchoolYear`, true there).
     static func putBack(_ offer: SettingPutBackOffer, course: Course) -> String? {
         let verdict: UndoPutBackVerdict = UndoStoppedStep.putBackAtOnce(
-            seq: offer.seq, in: UndoJournalLocation.standardJournal()
+            seq: offer.seq, inWorkingFolderAt: course.workingFolderURL
         )
         try? course.configuration.reloadFromDisk(url: course.configFileURL)
         ActivityTrail.note(

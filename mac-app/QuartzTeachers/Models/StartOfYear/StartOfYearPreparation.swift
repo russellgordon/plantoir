@@ -229,7 +229,7 @@ enum StartOfYearPreparation {
 
         // 4. Write, through the door (#899, U3), the list read off the main
         // actor first.
-        await JournaledStep.readTheListAhead()
+        await JournaledStep.readTheListAhead(forWorkingFolderAt: course.workingFolderURL)
         let applied: (change: AssistChange, leftAlone: [String])
         do {
             applied = try await StartOfYearPlanner.apply(plan, in: course)

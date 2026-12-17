@@ -909,6 +909,10 @@ nonisolated enum UndoJournalError: Error, Equatable {
     /// A read of the list itself failed (a failing disk, a network home
     /// that dropped mid-read): the list is unreadable for this attempt.
     case couldNotRead
+    /// A step's draft names a path outside its one working folder (#899
+    /// M1): a step belongs to one folder's list, so it is refused before
+    /// anything is written.
+    case namesTwoWorkingFolders
 }
 
 /// The one way the list's own files are read (the Fable sweep of U1, F4).

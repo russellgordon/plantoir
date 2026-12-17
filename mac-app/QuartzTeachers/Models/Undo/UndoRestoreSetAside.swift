@@ -147,7 +147,7 @@ nonisolated enum UndoRestoreSetAside {
         inside replaced: [String],
         workingFolderRoot: URL,
         course: String,
-        journal: UndoJournal,
+        journal: UndoJournal? = nil,
         keeping ownStep: () -> Int? = { () -> Int? in
             return nil
         },
@@ -158,11 +158,13 @@ nonisolated enum UndoRestoreSetAside {
             _ = swap()
             return []
         }
+        // The working folder's own list (#899 M1), unless a test names one.
+        let list: UndoJournal = journal ?? UndoJournalLocation.journal(forWorkingFolderID: workingFolderID)
         var swapRan: Bool = false
         var replacedFiles: Bool = false
         var setAside: [Int] = []
         do {
-            try journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer in
+            try list.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer in
                 swapRan = true
                 replacedFiles = swap()
                 if replacedFiles {
@@ -200,15 +202,16 @@ nonisolated enum UndoRestoreSetAside {
     static func setAsideAfterASettledRestore(
         course: String,
         coursesDirectoryURL: URL,
-        journal: UndoJournal = UndoJournalLocation.standardJournal(),
+        journal: UndoJournal? = nil,
         except ownStep: Int? = nil
     ) {
         let root: URL = coursesDirectoryURL.deletingLastPathComponent()
         guard let workingFolderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root) else {
             return
         }
+        let list: UndoJournal = journal ?? UndoJournalLocation.journal(forWorkingFolderID: workingFolderID)
         do {
-            try journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer in
+            try list.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer in
                 _ = try setAsideSteps(
                     inside: ["courses/" + course], workingFolderID: workingFolderID, root: root,
                     course: course, writer: writer, except: ownStep

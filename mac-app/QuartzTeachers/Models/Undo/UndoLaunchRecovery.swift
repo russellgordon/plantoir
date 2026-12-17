@@ -72,8 +72,11 @@ enum UndoLaunchRecovery {
         // its step was made (#899 u7-18's LOW): `UndoReach` reads the list
         // `RecentWorkingFolders.shared` publishes once it is built.
         _ = RecentWorkingFolders.shared
+        // Every list on disk (#899 M1): each working folder's and the
+        // no-folder list, one after another, each in its own lock.
         UndoLaunchRecovery.start(
-            journal: UndoJournalLocation.standardJournal(),
+            journals: UndoJournalLocation.everyList(),
+            removingLongUnused: true,
             resolveRoot: { folder in
                 return UndoReach.root(for: folder)
             }
@@ -87,13 +90,34 @@ enum UndoLaunchRecovery {
         journal: UndoJournal,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
     ) -> Task<Void, Never> {
+        return start(journals: [journal], resolveRoot: resolveRoot)
+    }
+
+    /// Starts recovery over each of `journals` in turn, once (#899 M1: one
+    /// list per working folder). A list whose lock cannot be had now is
+    /// left for its next action's recovery and holds up no other list.
+    ///
+    /// `removingLongUnused` first removes each list long unused
+    /// (`UndoListsLongUnused`), as the app's launch does.
+    @discardableResult
+    static func start(
+        journals: [UndoJournal],
+        removingLongUnused: Bool = false,
+        resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+    ) -> Task<Void, Never> {
         if let running {
             return running
         }
         owedAtThisLaunch = true
         let task: Task<Void, Never> = Task { @MainActor in
-            let settled: Int = await UndoLaunchRecovery.recover(journal, resolveRoot: resolveRoot)
-            UndoLaunchRecovery.settledSoFar += settled
+            var listsLeft: [UndoJournal] = journals
+            if removingLongUnused {
+                listsLeft = await UndoLaunchRecovery.keepingOnlyListsInUse(journals)
+            }
+            for journal in listsLeft {
+                let settled: Int = await UndoLaunchRecovery.recover(journal, resolveRoot: resolveRoot)
+                UndoLaunchRecovery.settledSoFar += settled
+            }
             UndoLaunchRecovery.hasRun = true
         }
         // A reading waiting for the start goes on only once this returns
@@ -157,10 +181,11 @@ enum UndoLaunchRecovery {
         if !opening {
             return nil
         }
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
         guard let folderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root) else {
             return nil
         }
+        // Only this folder's own list holds its steps (#899 M1).
+        let journal: UndoJournal = UndoJournalLocation.journal(forWorkingFolderID: folderID)
         if !UndoStepsLeftHere.holdsAny(in: journal) {
             return nil
         }
@@ -198,6 +223,19 @@ enum UndoLaunchRecovery {
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
     ) async -> Int {
         return await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot)
+    }
+
+    /// Removes, off the main actor, each of `journals` long unused, and
+    /// answers the rest.
+    @concurrent
+    nonisolated static func keepingOnlyListsInUse(_ journals: [UndoJournal]) async -> [UndoJournal] {
+        var kept: [UndoJournal] = []
+        for journal in journals {
+            if !UndoListsLongUnused.removeIfLongUnused(journal) {
+                kept.append(journal)
+            }
+        }
+        return kept
     }
 
     /// For tests: this launch owes a recovery not yet started, as the app
@@ -371,5 +409,98 @@ nonisolated enum UndoStepsLeftHere {
         }
         keys = kept
         lock.unlock()
+    }
+}
+
+/// A working folder's list with nothing left in it, removed whole at
+/// launch (#899 M1): a folder never opened again would otherwise keep its
+/// list, and the content its last steps stored, for ever. A list goes only
+/// when it keeps no step at all (none on the list, none in flight) and
+/// nothing in it was written in the last sixty days (the thirty days a step
+/// is kept and the thirty of grace a segment holding an unreadable line is
+/// kept after it, `UndoFold.deletionGraceDays`), by its newest line's own
+/// time or, with no line, its files' modification times; never while the
+/// clock is behind the list. Checked and removed inside the list's own
+/// lock, by its explicit path; a list that cannot be locked now is left for
+/// the next launch.
+nonisolated enum UndoListsLongUnused {
+
+    // MARK: - Computed properties
+
+    static var daysUnused: Int {
+        return UndoSwitch.daysKept + UndoFold.deletionGraceDays
+    }
+
+    // MARK: - Functions
+
+    /// Removes each of `lists` that is long unused; answers how many went.
+    @discardableResult
+    static func removeEach(of lists: [UndoJournal]) -> Int {
+        var removed: Int = 0
+        for list in lists {
+            if removeIfLongUnused(list) {
+                removed += 1
+            }
+        }
+        return removed
+    }
+
+    static func removeIfLongUnused(_ list: UndoJournal) -> Bool {
+        var removed: Bool = false
+        do {
+            try list.withLock(waitingAtMost: 0) { writer in
+                if !isLongUnused(writer.fold, in: list) {
+                    return
+                }
+                UndoFoldCache.forget(list.folderURL)
+                try FileManager.default.removeItem(at: list.folderURL)
+                removed = true
+            }
+        } catch {
+            return false
+        }
+        return removed
+    }
+
+    static func isLongUnused(_ fold: UndoFold, in list: UndoJournal) -> Bool {
+        if !fold.stepsOnTheList.isEmpty || !fold.inFlight.isEmpty {
+            return false
+        }
+        var newest: Date? = fold.newestWrittenAt
+        if newest == nil {
+            newest = newestModification(under: list.folderURL)
+        }
+        guard let newest else {
+            return false
+        }
+        let now: Date = list.now()
+        if newest > now {
+            return false
+        }
+        return now.timeIntervalSince(newest) > Double(daysUnused) * 86_400
+    }
+
+    /// The newest modification time of the list's own files (its lock
+    /// left out: taking it is no use of the list).
+    static func newestModification(under folder: URL) -> Date? {
+        guard let walker = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey]
+        ) else {
+            return nil
+        }
+        var newest: Date? = nil
+        while let item = walker.nextObject() as? URL {
+            if item.lastPathComponent == ".lock" {
+                continue
+            }
+            let values: URLResourceValues? = try? item.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey])
+            guard let values, values.isRegularFile == true, let modified = values.contentModificationDate else {
+                continue
+            }
+            if newest == nil || modified > newest! {
+                newest = modified
+            }
+        }
+        return newest
     }
 }

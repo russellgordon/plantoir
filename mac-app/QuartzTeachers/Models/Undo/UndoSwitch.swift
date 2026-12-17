@@ -7,11 +7,13 @@ nonisolated enum UndoSwitch {
 
     // MARK: - Stored properties
 
-    /// The list keeps the last fifty steps, counted across the whole app
-    /// (Russell's rulings 3 and 5 on #899).
+    /// Each working folder's list keeps its last fifty steps, counted per
+    /// working folder (Russell's ruling 3 on #899; Round 24: one list per
+    /// working folder, so a busy folder never pushes another's steps off).
     static let stepsKept: Int = 50
 
-    /// And keeps none older than thirty days, by the step's `madeAt`.
+    /// And keeps none older than thirty days, by the step's `madeAt`, per
+    /// working folder.
     static let daysKept: Int = 30
 
     /// A new journal segment starts once the current one passes this size.

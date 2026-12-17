@@ -24,6 +24,12 @@ class Course: Identifiable {
         return directoryURL.deletingLastPathComponent().deletingLastPathComponent().path
     }
 
+    /// The working folder this course sits in, as a URL: whose Undo list a
+    /// step in the course is on (#899 M1).
+    var workingFolderURL: URL {
+        return directoryURL.deletingLastPathComponent().deletingLastPathComponent()
+    }
+
     /// Whether a Rename folder is under way for this course, in ANY window
     /// (#899 U4b): read from `CourseActivity`, because each window holds its
     /// own copy of the course. Its plan, check and swap run off the main

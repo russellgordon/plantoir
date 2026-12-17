@@ -1,16 +1,27 @@
 import Foundation
 
-/// Where the app keeps its list, and how the list reaches the trail.
+/// Where the app keeps its lists, and how a list reaches the trail.
 ///
 /// The one file of `Models/Undo/` that knows about the rest of the app
 /// (`RealHome`, `ActivityTrail`), so every other file there compiles on its
 /// own: the U1 harness builds them without the app.
+///
+/// One list per working folder (#899 M1, ruling Round 24): each a whole list
+/// of the one format, with its own lock, `computer-id`, segments and
+/// content, at `undo/folders/<folder id>/`, keyed by the folder's own
+/// identifier (`FolderIdentityFile`), so a change in one working folder
+/// never cuts, bars, clears, prunes or waits for another's. A step made with
+/// no working folder (an app Settings change) is on `undo/no-folder/`. The
+/// lists are never kept in a working folder, which may be synced between
+/// computers.
 nonisolated enum UndoJournalLocation {
 
     // MARK: - Stored properties
 
-    /// A test points the list somewhere of its own (an unwritable place, to
-    /// prove a failing list never touches the action). Nil in the app.
+    /// A test that acts in ONE working folder points its list somewhere of
+    /// its own (an unwritable place, to prove a failing list never touches
+    /// the action): every list is then that one folder. Nil in the app, and
+    /// in a test of two working folders.
     nonisolated(unsafe) static var folderOverride: URL?
 
     // MARK: - Computed properties
@@ -18,10 +29,8 @@ nonisolated enum UndoJournalLocation {
     /// `Library/Application Support/Plantoir/undo` under the home
     /// `RealHome.forFiles` answers: the real one in the app, the `--state-dir`
     /// folder in a UI-tested app, the throwaway home under the unit suite.
+    /// The lists are inside it, never in it.
     static var folderURL: URL {
-        if let folderOverride {
-            return folderOverride
-        }
         return RealHome.forFiles
             .appendingPathComponent("Library", isDirectory: true)
             .appendingPathComponent("Application Support", isDirectory: true)
@@ -29,12 +38,103 @@ nonisolated enum UndoJournalLocation {
             .appendingPathComponent("undo", isDirectory: true)
     }
 
+    /// `undo/folders`: one list in it for each working folder.
+    static var foldersURL: URL {
+        return folderURL.appendingPathComponent("folders", isDirectory: true)
+    }
+
+    /// `undo/no-folder`: the list of steps made with no working folder.
+    static var noFolderURL: URL {
+        if let folderOverride {
+            return folderOverride
+        }
+        return folderURL.appendingPathComponent("no-folder", isDirectory: true)
+    }
+
     // MARK: - Functions
 
-    /// The app's list, with its trail lines connected.
-    static func standardJournal() -> UndoJournal {
+    /// The list of the working folder whose identifier is `id`. The
+    /// identifier is a UUID, so its lower-case text is a plain folder name
+    /// whatever the working folder itself is called.
+    static func folderURL(forWorkingFolderID id: String) -> URL {
+        if let folderOverride {
+            return folderOverride
+        }
+        return foldersURL.appendingPathComponent(id.lowercased(), isDirectory: true)
+    }
+
+    /// The list of the working folder at `root`, its identifier made now if
+    /// it has none (`courses/.internal/folder-id`, as a step's begin makes
+    /// it). Throws when the identifier can be neither read nor made: no step
+    /// can be recorded there then.
+    static func standardJournal(forWorkingFolderAt root: URL) throws -> UndoJournal {
+        let id: String = try FolderIdentityFile.identifier(forWorkingFolder: root)
+        return journal(forWorkingFolderID: id)
+    }
+
+    /// The list of the working folder at `root`, or nil when the folder has
+    /// no identifier yet, so no step was ever recorded in it. Never makes
+    /// one: for a reading.
+    static func existingJournal(forWorkingFolderAt root: URL) -> UndoJournal? {
+        guard let id = FolderIdentityFile.existingIdentifier(forWorkingFolder: root) else {
+            return nil
+        }
+        return journal(forWorkingFolderID: id)
+    }
+
+    /// The list of the working folder whose identifier is `id`, with its
+    /// trail lines connected.
+    static func journal(forWorkingFolderID id: String) -> UndoJournal {
         UndoTrail.install()
-        return UndoJournal(folderURL: folderURL)
+        return UndoJournal(folderURL: folderURL(forWorkingFolderID: id))
+    }
+
+    /// The list of a step that names `folder`, or the no-folder list for a
+    /// step that names none.
+    static func journal(for folder: UndoWorkingFolder?) -> UndoJournal {
+        guard let folder else {
+            return noFolderJournal()
+        }
+        return journal(forWorkingFolderID: folder.id)
+    }
+
+    /// The list of steps made with no working folder, with its trail lines
+    /// connected.
+    static func noFolderJournal() -> UndoJournal {
+        UndoTrail.install()
+        return UndoJournal(folderURL: noFolderURL)
+    }
+
+    /// Every list on disk now: each working folder's, sorted by identifier,
+    /// then the no-folder list, each only when its directory exists. Under
+    /// `folderOverride`, that one list.
+    static func everyList() -> [UndoJournal] {
+        UndoTrail.install()
+        var lists: [UndoJournal] = []
+        if let folderOverride {
+            lists.append(UndoJournal(folderURL: folderOverride))
+            return lists
+        }
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: foldersURL.path)) ?? []
+        var sortedNames: [String] = []
+        for name in names {
+            if !name.hasPrefix(".") {
+                sortedNames.append(name)
+            }
+        }
+        sortedNames.sort()
+        for name in sortedNames {
+            var isDirectory: ObjCBool = false
+            let url: URL = foldersURL.appendingPathComponent(name, isDirectory: true)
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue {
+                lists.append(UndoJournal(folderURL: url))
+            }
+        }
+        var noFolderIsDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: noFolderURL.path, isDirectory: &noFolderIsDirectory), noFolderIsDirectory.boolValue {
+            lists.append(UndoJournal(folderURL: noFolderURL))
+        }
+        return lists
     }
 }
 

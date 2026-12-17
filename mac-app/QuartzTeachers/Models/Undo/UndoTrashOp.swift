@@ -198,7 +198,7 @@ nonisolated extension JournaledWrite {
     /// inside the lock before the first trash call, and released on every
     /// path that records no step.
     static func perform(
-        trashingEach paths: [String], draft: UndoOpsDraft, in journal: UndoJournal, trashing: UndoTrashing
+        trashingEach paths: [String], draft: UndoOpsDraft, in givenJournal: UndoJournal?, trashing: UndoTrashing
     ) -> UndoTrashEachOutcome {
         var result: UndoTrashEachOutcome = UndoTrashEachOutcome(outcome: .changedNothing)
         guard let root = draft.workingFolderURL else {
@@ -237,6 +237,11 @@ nonisolated extension JournaledWrite {
         } catch {
             result.outcome = .couldNotRecordTheStep
             return result
+        }
+        // The working folder's own list (#899 M1), unless a test names one.
+        var journal: UndoJournal = UndoJournalLocation.journal(for: folder)
+        if let givenJournal {
+            journal = givenJournal
         }
         var failed: [(path: String, error: Error)] = []
         var refusedInside: [(path: String, refusal: UndoRefusal)] = []

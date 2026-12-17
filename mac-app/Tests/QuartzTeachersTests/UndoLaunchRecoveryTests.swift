@@ -542,7 +542,7 @@ extension UndoLaunchRecoveryTests {
     func testAnOrdinaryReadingWaitsForTheOpeningsSettle() async throws {
         UndoJournalLocation.folderOverride = listFolder
         _ = try FolderIdentityFile.identifier(forWorkingFolder: root)
-        UndoStepsLeftHere.note(1, in: UndoJournalLocation.standardJournal())
+        UndoStepsLeftHere.note(1, in: UndoJournalLocation.theOneListOfATest())
 
         let opening: Task<Void, Never>? = UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: root, opening: true)
         let ordinary: Task<Void, Never>? = UndoLaunchRecovery.recoveryAReadingWaitsFor(workingFolderAt: root, opening: false)

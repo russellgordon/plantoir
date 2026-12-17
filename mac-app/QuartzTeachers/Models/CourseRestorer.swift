@@ -1277,10 +1277,11 @@ enum CourseRestorer {
             replacedPlaces.append("courses/" + courseCode + "/" + file.path(forSection: sectionNumber))
         }
         var swapError: Error? = nil
+        let workingFolderRoot: URL = courseURL.deletingLastPathComponent().deletingLastPathComponent()
         do {
         try UndoRestoreSetAside.swapHoldingTheList(
-            inside: replacedPlaces, workingFolderRoot: courseURL.deletingLastPathComponent().deletingLastPathComponent(),
-            course: courseCode, journal: UndoJournalLocation.standardJournal(),
+            inside: replacedPlaces, workingFolderRoot: workingFolderRoot,
+            course: courseCode,
             keeping: { () -> Int? in
                 // The menu's own step (#899 u7-6b-2) is never set aside by
                 // its own restore; the assistant's window passes none.

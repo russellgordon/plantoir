@@ -391,7 +391,7 @@ struct LinksChecklistSheet: View {
             // list is read off it now, while the teacher reads the sheet, so
             // that step reads on from here (#899, ruling 8 on U1's third
             // round; the first review of U3a, LOW 6).
-            await JournaledStep.readTheListAhead()
+            await JournaledStep.readTheListAhead(forWorkingFolderAt: model.course.workingFolderURL)
         }
     }
 

@@ -952,10 +952,20 @@ nonisolated final class JournaledStep {
     /// actor: a main-actor caller awaits `makeOffTheMainActor()`, and the
     /// lock (up to 2 s to begin and 10 s to finish) is waited for on the
     /// step's own thread (#899 u7-11; documentation 09).
+    ///
+    /// The list read is the one of the working folder at `root` (#899 M1),
+    /// or the no-folder list when `root` is nil; a folder with no
+    /// identifier yet has no list to read, and none is made for a reading.
     @concurrent
-    static func readTheListAhead() async {
+    static func readTheListAhead(forWorkingFolderAt root: URL?) async {
         JournaledStep.readAheadHook?()
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
+        var journal: UndoJournal = UndoJournalLocation.noFolderJournal()
+        if let root {
+            guard let folderList = UndoJournalLocation.existingJournal(forWorkingFolderAt: root) else {
+                return
+            }
+            journal = folderList
+        }
         _ = try? journal.read()
     }
 
@@ -1040,7 +1050,10 @@ nonisolated final class JournaledStep {
             changes: changes,
             recomputes: recomputes
         )
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
+        // The step's own working folder's list (#899 M1).
+        guard let journal = try? UndoJournalLocation.standardJournal(forWorkingFolderAt: root) else {
+            throw JournaledStepError.couldNotRecordTheStep
+        }
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: journal)
         switch outcome {
         case .applied, .changedNothing:
@@ -1202,7 +1215,15 @@ nonisolated final class JournaledStep {
             blobFiles: blobFiles,
             takenIn: takenIn
         )
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
+        // The step's own working folder's list, or the no-folder list for a
+        // step with none (#899 M1).
+        var journal: UndoJournal = UndoJournalLocation.noFolderJournal()
+        if let root {
+            guard let folderList = try? UndoJournalLocation.standardJournal(forWorkingFolderAt: root) else {
+                throw JournaledStepError.couldNotRecordTheStep
+            }
+            journal = folderList
+        }
         let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, places: places)
         switch outcome {
         case .applied, .changedNothing:

@@ -48,7 +48,6 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         ActivityTrail.store = previousStore
         UndoJournalLocation.folderOverride = nil
         UndoTrashLocation.override = nil
-        JournaledStep.modeOverride = nil
         try? FileManager.default.removeItem(at: scratchURL)
     }
 
@@ -389,7 +388,6 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         try Data("PK archive\n".utf8).write(to: backups.appendingPathComponent("ICS3U-section2_2026-12-01_090000.zip"))
         UndoJournalLocation.folderOverride = scratchURL.appendingPathComponent("undo", isDirectory: true)
         UndoTrashLocation.override = UndoFixtureTrash(folder: trash)
-        JournaledStep.modeOverride = .live
         let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         model.chooseWorkspace(at: root)
         return model

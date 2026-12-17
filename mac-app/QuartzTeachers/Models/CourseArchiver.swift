@@ -71,13 +71,17 @@ enum CourseArchiver {
     static func pruneBackups(
         forCourseCode courseCode: String,
         coursesDirectoryURL: URL,
-        undoJournal: UndoJournal = UndoJournalLocation.standardJournal()
+        undoJournal: UndoJournal? = nil
     ) {
         // A zip a step on the Undo list names (#899 u7-2, `heldBy`) holds
         // that step's folder: never pruned while the step is on the list.
-        let heldByTheList: Set<String> = UndoHeldByZip.zipsNamedOnTheList(
-            undoJournal, root: coursesDirectoryURL.deletingLastPathComponent()
-        )
+        // The list is the working folder's own (#899 M1); a folder with no
+        // identifier has never had a step, so nothing on a list holds a zip.
+        let root: URL = coursesDirectoryURL.deletingLastPathComponent()
+        var heldByTheList: Set<String> = []
+        if let list = undoJournal ?? UndoJournalLocation.existingJournal(forWorkingFolderAt: root) {
+            heldByTheList = UndoHeldByZip.zipsNamedOnTheList(list, root: root)
+        }
         let backupsURL: URL = coursesDirectoryURL
             .appendingPathComponent("_backups")
             .appendingPathComponent(courseCode)

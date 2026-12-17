@@ -582,7 +582,7 @@ final class AssistToolRunner {
         let arguments: [String: Any] = call.argumentValues
         // The app-wide list read off the main actor first, so a step this
         // call makes reads on from there (#899, U3; `JournaledStep`).
-        await JournaledStep.readTheListAhead()
+        await JournaledStep.readTheListAhead(forWorkingFolderAt: workspace.workspaceURL)
 
         // Nothing writes to a course kept for reference, whichever client is
         // calling. First, before the tool is dispatched at all: a refusal that

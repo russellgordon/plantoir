@@ -20934,7 +20934,29 @@ block, an unelevated process listens there, and a loopback-only listener
 raises no firewall prompt. `12-windows-app.md` → "A deployed folder opened
 in the browser (#889, the mac's #850)".
 
-## Undo and Redo: one list for the app (#899)
+## Undo and Redo: one list for each working folder (#899)
+
+**One list per working folder (#899 M1, Round 24).** Each working folder
+has its own list, as each document has its own in a word processor: a whole
+list of the one format, with its own lock, `computer-id`, segments and
+content, at `~/Library/Application Support/Plantoir/undo/folders/<folder
+id>/`, keyed by the folder's `courses/.internal/folder-id`; a step with no
+working folder (an app Settings change) is on `undo/no-folder/`.
+`UndoJournalLocation` answers the list for a folder
+(`standardJournal(forWorkingFolderAt:)`, which makes the folder id as a
+step's begin does; `existingJournal(forWorkingFolderAt:)` for a reading,
+which never makes one), and every writer passes the folder it acts on. So
+a step, Undo, Redo, pruning and clearing in one folder never cuts, bars,
+clears, prunes or waits for another's: 50 steps and 30 days are per folder,
+and the lock is per list. Launch recovery runs over every list in turn. A
+draft naming a path outside its one folder (`..`, or from the top of the
+disk) is refused before anything is written (`UndoOneWorkingFolder`).
+Rejected: one list read per folder, which would need a per-folder redo cut,
+clearing, barrier and prune inside one file. No lease or hold name is built
+from a step number outside the folder: the store's holds,
+`undo-<computer id>-<seq>`, are in the folder's own store and the
+`computer-id` is the list's. What follows says "the list"; read it as the
+folder's list.
 
 Russell's rulings on #899 make Undo and Redo ONE list for the whole app:
 every change made through Plantoir (a menu, a sheet, the wizard, the

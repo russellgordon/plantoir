@@ -76,7 +76,7 @@ final class UndoMakeRoomLinkedPageTests: XCTestCase {
     }
 
     func stepCount() throws -> Int {
-        let fold: UndoFold = try UndoJournalLocation.standardJournal().read()
+        let fold: UndoFold = try UndoJournalLocation.theOneListOfATest().read()
         return fold.records.count
     }
 
@@ -110,7 +110,7 @@ final class UndoMakeRoomLinkedPageTests: XCTestCase {
         let result = try await makeRoom(atDay: 2, in: made)
 
         XCTAssertEqual(result.steps, 1, "one step")
-        let fold: UndoFold = try UndoJournalLocation.standardJournal().read()
+        let fold: UndoFold = try UndoJournalLocation.theOneListOfATest().read()
         guard let lastSeq = fold.orderedSeqs.last, let record = fold.records[lastSeq] else {
             return XCTFail("no step")
         }

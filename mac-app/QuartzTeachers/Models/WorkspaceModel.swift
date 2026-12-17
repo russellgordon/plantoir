@@ -3895,7 +3895,7 @@ class WorkspaceModel {
         )
         draft.picturesToHold = pictures
         let each: UndoTrashEachOutcome = JournaledWrite.perform(
-            trashingEach: paths, draft: draft, in: UndoJournalLocation.standardJournal(),
+            trashingEach: paths, draft: draft, in: nil,
             trashing: UndoTrashLocation.forThisProcess
         )
         for path in each.moved {
@@ -4478,7 +4478,7 @@ class WorkspaceModel {
             blobs: []
         )
         let each: UndoTrashEachOutcome = JournaledWrite.perform(
-            trashingEach: [path], draft: draft, in: UndoJournalLocation.standardJournal(),
+            trashingEach: [path], draft: draft, in: nil,
             trashing: UndoTrashLocation.forThisProcess
         )
         for failure in each.failed {
