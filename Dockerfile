@@ -446,6 +446,16 @@ COPY support/ /opt/support/
 # cannot read.
 COPY contracts/ /opt/contracts/
 
+# Bake the side lists' steady labels into the image (#1085 F1), as the hide
+# filter above is. Quartz gives each overflow list (Explorer, Table of
+# Contents, Backlinks) a random id on every build, so every page changed and
+# every publish sent every page. The old fixed id lived only in a RUNNING
+# container (setup_course.py patched it there), so a fresh container drew
+# random ids again, and three lists on one page shared one label. The same
+# function every build runs over the section's copy, imported rather than
+# copied; after contracts/ because build_site.py imports its readers.
+RUN python3 -c "import sys; sys.path.insert(0, '/opt/scripts'); import build_site; sys.exit(0 if build_site.patch_overflow_list_ids(build_site.toolchain_paths.QUARTZ_DIR / 'quartz' / 'components' / 'OverflowList.tsx') else 1)"  && grep -q 'CQ4T-OVERFLOW-IDS: v1' /opt/quartz/quartz/components/OverflowList.tsx
+
 # --- Bake launcher scripts for export ---
 RUN mkdir -p /opt/export
 COPY setup.sh preview.sh deploy.sh /opt/export/

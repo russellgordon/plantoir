@@ -1,0 +1,68 @@
+[
+  {
+    "row": 1,
+    "file": "scripts/build_site.py",
+    "find": "               + f\"{indent}const id = `overflow-${{overflowListCount}}`\"\n",
+    "replace": "               + f\"{indent}const id = \\\"j8p48f\\\"\"\n",
+    "python": [
+      "scripts/test_overflow_list_ids.py"
+    ],
+    "mustFail": "test_each_list_on_a_page_has_its_own_label",
+    "what": "every list on a page shares one fixed label again"
+  },
+  {
+    "row": 2,
+    "file": "scripts/build_site.py",
+    "find": "    if OVERFLOW_LIST_IDS_MARKER in src:\n        return True\n",
+    "replace": "    if OVERFLOW_LIST_IDS_MARKER in src:\n        return True\n    if \"j8p48f\" in src:\n        return True\n",
+    "python": [
+      "scripts/test_overflow_list_ids.py"
+    ],
+    "mustFail": "test_a_scaffold_with_the_old_fixed_label_is_brought_up_to_date",
+    "what": "a scaffold patched by a released version keeps its shared label"
+  },
+  {
+    "row": 3,
+    "file": "scripts/build_site.py",
+    "find": "    patch_overflow_list_ids(output_dir / \"quartz\" / \"components\" / \"OverflowList.tsx\")\n",
+    "replace": "",
+    "python": [
+      "scripts/test_overflow_list_ids.py"
+    ],
+    "mustFail": "test_every_build_patches_the_sections_own_copy",
+    "what": "a reused build folder is never brought up to date"
+  },
+  {
+    "row": 4,
+    "file": "scripts/build_site.py",
+    "find": "        f\"// {OVERFLOW_LIST_IDS_MARKER}: each list's label comes from this counter,\\n\"\n",
+    "replace": "        f\"// each list's label comes from this counter,\\n\"\n",
+    "python": [
+      "scripts/test_overflow_list_ids.py"
+    ],
+    "mustFail": "test_a_second_pass_changes_nothing",
+    "what": "no marker, so every build adds another counter"
+  },
+  {
+    "row": 5,
+    "file": "Dockerfile",
+    "find": "import build_site; sys.exit(0 if build_site.patch_overflow_list_ids(",
+    "replace": "import build_site; sys.exit(0 if build_site.ensure_sidebar_hide_rule_current(",
+    "python": [
+      "scripts/test_overflow_list_ids.py"
+    ],
+    "mustFail": "test_the_mac_image_bakes_it_with_the_same_function",
+    "what": "the Mac image no longer bakes the steady labels"
+  },
+  {
+    "row": 6,
+    "file": "windows-app/Vendor/fetch-runtime.ps1",
+    "find": "import build_site; sys.exit(0 if build_site.patch_overflow_list_ids(",
+    "replace": "import build_site; sys.exit(0 if build_site.ensure_sidebar_hide_rule_current(",
+    "python": [
+      "scripts/test_overflow_list_ids.py"
+    ],
+    "mustFail": "test_the_windows_runtime_bakes_it_with_the_same_function",
+    "what": "the Windows runtime no longer bakes the steady labels"
+  }
+]

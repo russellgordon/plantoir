@@ -501,7 +501,7 @@ traceback. The reasoning, the numbers and what was rejected are in
 
 The delta algorithm is the reason several build-side customizations exist:
 
-- the [stable OverflowList id](06-quartz-customizations.md#b2-stable-id-in-overflowlisttsx)
+- the [steady OverflowList ids](06-quartz-customizations.md#b2-steady-ids-in-overflowlisttsx)
   (a random id changed every page, every build),
 - `TZ=UTC` and a fixed `SOURCE_DATE_EPOCH` in the build environment,
 - dropping git/filesystem dates in favour of frontmatter
