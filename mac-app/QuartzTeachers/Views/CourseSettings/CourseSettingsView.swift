@@ -876,7 +876,7 @@ struct CourseSettingsView: View {
     /// settings are saved (#899 u7-11b-2, Round 19 number 2): the page's
     /// own, shared with the Planning tab's Save.
     var saveWait: ButtonWaitsForTheList {
-        return session.saveWait
+        return settingsSession.saveWait
     }
 
     /// Save's press: the save runs while Save is greyed with a spinner
