@@ -287,6 +287,13 @@ final class EditUndoCommandsModel {
     /// D4a; Apple's "Show the results of an undo or redo").
     @ObservationIgnored let showSection: @MainActor (_ course: String, _ section: Int, _ folderPath: String?, _ chosenIn: WorkspaceModel?) -> Void
 
+    /// After Undo took back a Roll Over whose new website was deployed
+    /// since (#899 u7-28, Round 22 number 1): the question, answering true
+    /// for Delete Website; and the host that deletes it.
+    @ObservationIgnored let askAboutTheNewWebsite: @MainActor (_ title: String, _ message: String) async -> Bool
+
+    @ObservationIgnored let newWebsiteHost: @MainActor () async -> UndoWebsiteHost
+
     @ObservationIgnored private var listening: Task<Void, Never>?
 
     /// Each window's first responder, watched from the first time it
@@ -334,7 +341,13 @@ final class EditUndoCommandsModel {
         windowChosenIn: @escaping @MainActor () -> WorkspaceModel? = { () -> WorkspaceModel? in
             return nil
         },
-        showSection: @escaping @MainActor (_ course: String, _ section: Int, _ folderPath: String?, _ chosenIn: WorkspaceModel?) -> Void = { (_: String, _: Int, _: String?, _: WorkspaceModel?) in }
+        showSection: @escaping @MainActor (_ course: String, _ section: Int, _ folderPath: String?, _ chosenIn: WorkspaceModel?) -> Void = { (_: String, _: Int, _: String?, _: WorkspaceModel?) in },
+        askAboutTheNewWebsite: @escaping @MainActor (_ title: String, _ message: String) async -> Bool = { (_: String, _: String) async -> Bool in
+            return false
+        },
+        newWebsiteHost: @escaping @MainActor () async -> UndoWebsiteHost = { () async -> UndoWebsiteHost in
+            return UndoNoWebsiteHost()
+        }
     ) {
         self.menuState = menuState
         self.focus = focus
@@ -350,6 +363,8 @@ final class EditUndoCommandsModel {
         self.offerToDeploy = offerToDeploy
         self.windowChosenIn = windowChosenIn
         self.showSection = showSection
+        self.askAboutTheNewWebsite = askAboutTheNewWebsite
+        self.newWebsiteHost = newWebsiteHost
     }
 
     // MARK: - Functions
@@ -444,6 +459,12 @@ final class EditUndoCommandsModel {
                 WorkspaceModel.showTheResult(
                     ofStepInFolderAt: folderPath, course: course, section: section, chosenIn: chosenIn
                 )
+            },
+            askAboutTheNewWebsite: { (title: String, message: String) async -> Bool in
+                return EditUndoCommandsModel.showTheNewWebsiteQuestion(title: title, message: message)
+            },
+            newWebsiteHost: { () async -> UndoWebsiteHost in
+                return UndoWebsiteHostOverHTTPS(cloudflareAccountID: AppSettings.shared.cloudflareAccountID)
             }
         )
         EditUndoCommandsModel.theApp = model
@@ -751,6 +772,12 @@ final class EditUndoCommandsModel {
         if !startsAtTheNextLogin.isEmpty {
             say(AssistWording.undoScheduleStartsAtTheNextLogin)
         }
+        if moved && direction == .backward {
+            // The new website of a Roll Over taken back (#899 u7-28): asked
+            // after the move, the list already let go, before any offer to
+            // deploy, so that offer goes where the section deploys now.
+            await askAboutTheNewWebsiteAfter(outcome, judged: judged, before: before, folderPath: judgedFolderPath ?? judged.workingFolderPath)
+        }
         if moved {
             // The offer to deploy (#899 u7-15): `afterUndoMove` once, after
             // the course is shown, in the window Undo was chosen in.
@@ -854,6 +881,45 @@ final class EditUndoCommandsModel {
             return
         }
         ActivityTrail.note(ActivityTrail.Event.undoMovedAStep, line, course: course, section: judged.section ?? 0)
+    }
+
+    /// Round 22 number 1 (#899 u7-28): after an Undo of a Roll Over that
+    /// left the section's website records apart, the teacher is asked about
+    /// the new website the record in the section's place names; nothing is
+    /// asked for any other step, or when no new website is named.
+    func askAboutTheNewWebsiteAfter(_ outcome: UndoOutcome, judged: UndoMenuJudgedAnswer, before: UndoDeployOffer.Before?, folderPath: String?) async {
+        if judged.actionKey != UndoNewWebsiteAfterRollOver.rollOverActionKey {
+            return
+        }
+        guard case .undone(_, let leftApart, _) = outcome, !leftApart.isEmpty else {
+            return
+        }
+        guard let step = before?.step, let course = judged.course, let section = judged.section, let folderPath else {
+            return
+        }
+        let root: URL = URL(fileURLWithPath: folderPath, isDirectory: true)
+        let host: UndoWebsiteHost = await newWebsiteHost()
+        _ = await UndoNewWebsiteAfterRollOver.afterTheUndo(
+            step: step, leftApart: leftApart, root: root, course: course, section: section,
+            ask: askAboutTheNewWebsite, host: host
+        )
+    }
+
+    /// The question of Round 22 number 1: no default button (Apple's
+    /// "Alerts": "If you want to encourage people to read an alert and not
+    /// just automatically press Return to dismiss it, avoid making any
+    /// button the default button."), Delete Website in the destructive
+    /// style, Keep Website on the leading side and answering Escape.
+    static func showTheNewWebsiteQuestion(title: String, message: String) -> Bool {
+        let alert: NSAlert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        let deleteButton: NSButton = alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.deleteButton)
+        let keepButton: NSButton = alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.keepButton)
+        deleteButton.hasDestructiveAction = true
+        deleteButton.keyEquivalent = ""
+        keepButton.keyEquivalent = "\u{1b}"
+        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
     }
 
     /// The step the item named and its pages' texts as they stand, off the
