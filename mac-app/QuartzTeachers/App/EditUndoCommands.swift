@@ -8,10 +8,8 @@ import SwiftUI
 /// find undo and redo at the top of the Edit menu; they also expect to use
 /// Command–Z and Shift–Command–Z to perform undo and redo, respectively."
 ///
-/// The items exist only in live mode (`EditUndoMode`): with the switch off
-/// the Edit menu is the system's own, exactly as before. In live mode they
-/// replace the system's group, so the case the system used to cover is built
-/// back here: while a text field has focus they undo and redo typing in
+/// The items replace the system's group, so the case the system used to
+/// cover is built back here: while a text field has focus they undo and redo typing in
 /// that field (Russell, #989: "Typing in a text field keeps its own undo."),
 /// and while a sheet or an alert is open the list's items are greyed
 /// (2026-11-19 ruling 1). The keys belong to these visible items; nothing
@@ -20,16 +18,14 @@ struct EditUndoCommands: Commands {
 
     // MARK: - Stored properties
 
-    var model: EditUndoCommandsModel?
+    var model: EditUndoCommandsModel
 
     // MARK: - Body
 
     var body: some Commands {
-        if let model {
-            CommandGroup(replacing: .undoRedo) {
-                EditUndoButton(model: model, direction: .backward)
-                EditUndoButton(model: model, direction: .forward)
-            }
+        CommandGroup(replacing: .undoRedo) {
+            EditUndoButton(model: model, direction: .backward)
+            EditUndoButton(model: model, direction: .forward)
         }
     }
 }
@@ -54,26 +50,6 @@ struct EditUndoButton: View {
         }
         .keyboardShortcut(EditUndoCommandsModel.shortcut(direction))
         .disabled(!item.isEnabled)
-    }
-}
-
-/// The one seam for whether the items exist: live mode only. The switch
-/// itself goes in u7-21; this stays as the mode.
-@MainActor
-enum EditUndoMode {
-
-    // MARK: - Stored properties
-
-    /// Set by a test; nil reads the switch.
-    static var isLiveForATest: Bool?
-
-    // MARK: - Computed properties
-
-    static var isLive: Bool {
-        if let isLiveForATest {
-            return isLiveForATest
-        }
-        return UndoSwitch.undoJournalIsLive
     }
 }
 
@@ -244,12 +220,8 @@ final class EditUndoCommandsModel {
 
     // MARK: - Functions
 
-    /// The app's model, live mode only: nil with the switch off, so the
-    /// Edit menu is the system's own, exactly as before.
-    static func forTheApp() -> EditUndoCommandsModel? {
-        if !EditUndoMode.isLive {
-            return nil
-        }
+    /// The app's model.
+    static func forTheApp() -> EditUndoCommandsModel {
         let journal: UndoJournal = UndoJournalLocation.standardJournal()
         let state: UndoMenuState = UndoMenuState(journal: journal)
         let model: EditUndoCommandsModel = EditUndoCommandsModel(

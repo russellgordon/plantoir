@@ -317,7 +317,6 @@ enum CourseRestorer {
                 noteNothingWasChangedIfTheListCouldNotTakeIt(error, course: item.courseCode, section: sectionNumber)
                 throw error
             }
-            leaveNoHeldArchiveWithoutAList(step, heldZipURL: heldZipURL)
             course.configuration.finishRecord(plannedSettings, putTheSectionBack)
             discardBuiltSite(
                 forSection: sectionNumber,
@@ -412,7 +411,6 @@ enum CourseRestorer {
                 throw error
             }
             shelfLock.release()
-            leaveNoHeldArchiveWithoutAList(step, heldZipURL: heldZipURL)
             // The rename records and the reference lock, as after the swap's
             // commit before u7-4.
             WholeCourseRestore.afterTheCommit(courseURL: courseURL)
@@ -458,15 +456,6 @@ enum CourseRestorer {
             }
         }
         WholeCourseRestore.noteLeftAsItWas(error, courseCode: courseCode, backupFileName: archiveName)
-    }
-
-    /// While Undo is not live, no list holds the step, so nothing would
-    /// ever release the archive: it is deleted for good, as it always was
-    /// before u7-4 (the switch's one seam; u7-21 removes the shadow).
-    private static func leaveNoHeldArchiveWithoutAList(_ step: JournaledStep, heldZipURL: URL) {
-        if step.mode != .live {
-            try? FileManager.default.removeItem(at: heldZipURL)
-        }
     }
 
     /// A one-section restore refused because the list is held by another
@@ -603,23 +592,19 @@ enum CourseRestorer {
             // too (#899 u7-5c): the course made from the backup, which stays
             // in Backups, and the shelf's record of the arrival, by its
             // school year (#572 plan review H2), written by the step once it
-            // is begun (`recordArrival` before u7-5c, which a step not
-            // recorded in shadow still calls). A restore IN PLACE keeps the
-            // course and its group.
+            // is begun. A restore IN PLACE keeps the course and its group.
             undoStep = UndoRestoreBackupStep(
                 courseCode: item.courseCode,
                 coursesDirectoryURL: coursesDirectoryURL,
                 backupURL: item.fileURL,
-                archiveURL: nil,
-                mode: JournaledStep.modeOverride ?? UndoSwitch.currentMode
+                archiveURL: nil
             )
         } else if let archiveURL {
             undoStep = UndoRestoreBackupStep(
                 courseCode: item.courseCode,
                 coursesDirectoryURL: coursesDirectoryURL,
                 backupURL: item.fileURL,
-                archiveURL: archiveURL,
-                mode: JournaledStep.modeOverride ?? UndoSwitch.currentMode
+                archiveURL: archiveURL
             )
         }
         // Every Undo step left in flight in the course is set aside by
@@ -1157,8 +1142,7 @@ enum CourseRestorer {
                 sectionNumber: sectionNumber,
                 coursesDirectoryURL: coursesDirectoryURL,
                 backupURL: item.fileURL,
-                archiveURL: safetyArchive,
-                mode: JournaledStep.modeOverride ?? UndoSwitch.currentMode
+                archiveURL: safetyArchive
             )
             do {
                 try step.begin(payload: payload, unpacked: unpacked, plan: plan)

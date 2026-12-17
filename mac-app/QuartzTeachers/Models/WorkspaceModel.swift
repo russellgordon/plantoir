@@ -2278,8 +2278,7 @@ class WorkspaceModel {
     /// That second reading happens only when it can show something new
     /// (#899 u7-10c, LOW 3 of the sweep of window int28): when the
     /// recovery settled a step, or when a reading left it a restore to
-    /// settle. With the switch off, shadow settles nothing, so an ordinary
-    /// launch reads the folder once.
+    /// settle.
     func leavesItsSettlesToARecovery(workingFolderAt root: URL) -> Bool {
         let restoring: URL = RestoreSwap.restoringFolder(root.appendingPathComponent("courses", isDirectory: true))
         let holdsARestore: Bool = FileManager.default.fileExists(atPath: restoring.path)
@@ -3862,9 +3861,8 @@ class WorkspaceModel {
             blobs: []
         )
         draft.picturesToHold = pictures
-        let mode: UndoMode = JournaledStep.modeOverride ?? UndoSwitch.currentMode
         let each: UndoTrashEachOutcome = JournaledWrite.perform(
-            trashingEach: paths, draft: draft, in: UndoJournalLocation.standardJournal(), mode: mode,
+            trashingEach: paths, draft: draft, in: UndoJournalLocation.standardJournal(),
             trashing: UndoTrashLocation.forThisProcess
         )
         for path in each.moved {
@@ -4424,9 +4422,8 @@ class WorkspaceModel {
             ops: [],
             blobs: []
         )
-        let mode: UndoMode = JournaledStep.modeOverride ?? UndoSwitch.currentMode
         let each: UndoTrashEachOutcome = JournaledWrite.perform(
-            trashingEach: [path], draft: draft, in: UndoJournalLocation.standardJournal(), mode: mode,
+            trashingEach: [path], draft: draft, in: UndoJournalLocation.standardJournal(),
             trashing: UndoTrashLocation.forThisProcess
         )
         for failure in each.failed {
@@ -4447,8 +4444,8 @@ class WorkspaceModel {
             showArchiveProblem(reason)
             return
         }
-        // Moved, with or without a step (shadow, or left in the Trash when
-        // the step could not be made): gone from its place, as a delete.
+        // Moved, with a step or left in the Trash when the step could not
+        // be made: gone from its place, as a delete.
         if FileManager.default.fileExists(atPath: item.fileURL.path) {
             return
         }

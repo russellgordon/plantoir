@@ -129,17 +129,13 @@ nonisolated enum JournaledStepError: Error, LocalizedError, Equatable {
 /// first and then stages every file beside its target and swaps them in
 /// together: all of them or none (`undo.rule.stagedThenSwapped`).
 ///
-/// While the switch is off the step is recorded in SHADOW: the files are
-/// written exactly as the action planned them whether or not the list could
-/// take the step (a busy list leaves one trail line), and nothing is ever
-/// offered back. A course that is not inside a working folder (no `courses`
-/// folder above it), a file outside its working folder through a link, or a
-/// target that is not a plain file (a folder, a file that cannot be read)
-/// cannot be named in a step: in shadow those files are staged and swapped
-/// in together without the list (`writePlainly`), with one trail line, and
-/// a target that is not a plain file is refused there before anything
-/// changes; live, the step is refused before anything changes, because an
-/// unrecorded change above the head would be passed over by the next Undo.
+/// A step the list cannot take, and one that cannot be named in a step (a
+/// course that is not inside a working folder, with no `courses` folder
+/// above it; a file outside its working folder through a link; a target
+/// that is not a plain file, such as a folder or a file that cannot be
+/// read), is refused before anything changes, because an unrecorded change
+/// above the head would be passed over by the next Undo (one mode since
+/// M0, Round 25 number 2).
 ///
 /// A page that is a LINK is planned at the file the link leads to
 /// (`placeALinkLeadsTo`, Russell's ruling on #899, 2026-11-25): its
@@ -153,10 +149,6 @@ nonisolated enum JournaledStepError: Error, LocalizedError, Equatable {
 nonisolated final class JournaledStep {
 
     // MARK: - Stored properties
-
-    /// A test runs the door live while the app's switch is off, to prove
-    /// what a live step leaves when it is killed part way. Nil in the app.
-    nonisolated(unsafe) static var modeOverride: UndoMode?
 
     /// The course the step belongs to; nil for a step with no course (U4c-2:
     /// a file of the working folder that belongs to no course, such as
@@ -279,20 +271,6 @@ nonisolated final class JournaledStep {
     )] = []
 
     // MARK: - Computed properties
-
-    /// The mode the step is made in.
-    var mode: UndoMode {
-        if let override = JournaledStep.modeOverride {
-            return override
-        }
-        return UndoSwitch.currentMode
-    }
-
-    /// The course a trail line names: empty for a step with no course, so
-    /// the line names none (`UndoTrail.couldNotRecordLine`).
-    var trailCourse: String {
-        return courseCode ?? ""
-    }
 
     /// Whether nothing has been planned.
     var isEmpty: Bool {
@@ -972,16 +950,13 @@ nonisolated final class JournaledStep {
     /// class dates, Course Settings for How I Teach), unawaited, so the
     /// order of effects is unchanged. Nothing of the step waits on the main
     /// actor: a main-actor caller awaits `makeOffTheMainActor()`, and the
-    /// lock (at most 50 ms to begin and 50 ms to finish in shadow; live up to
-    /// 2 s and 10 s) is waited for on the step's own thread (#899 u7-11;
-    /// documentation 09). Also tidies what a shadow swap without
-    /// the list left when its process died (`UndoShadowStaging`).
+    /// lock (up to 2 s to begin and 10 s to finish) is waited for on the
+    /// step's own thread (#899 u7-11; documentation 09).
     @concurrent
     static func readTheListAhead() async {
         JournaledStep.readAheadHook?()
         let journal: UndoJournal = UndoJournalLocation.standardJournal()
         _ = try? journal.read()
-        UndoShadowStaging.tidyLeftovers(of: journal)
     }
 
     /// `make()` for a caller on the main actor (#899 u7-11): the step is
@@ -1020,9 +995,8 @@ nonisolated final class JournaledStep {
         }
     }
 
-    /// Makes the step through the door: written down first (in shadow, when
-    /// the list can take it), then every planned file staged and swapped in
-    /// together. Throws, having written nothing, when the door refuses.
+    /// Makes the step through the door: written down first, then every
+    /// planned file staged and swapped in together. Throws, having written nothing, when the door refuses.
     /// Off the main actor only: a main-actor caller awaits
     /// `makeOffTheMainActor()`.
     func make() throws {
@@ -1030,8 +1004,8 @@ nonisolated final class JournaledStep {
             return
         }
         // A step with no working folder holds external ops alone: anything
-        // that names a path is refused before anything is written, in every
-        // mode (#899 U4d-7a).
+        // that names a path is refused before anything is written (#899
+        // U4d-7a).
         if hasNoWorkingFolder && plansAnythingThatNamesAPath {
             throw JournaledStepError.aStepWithNoWorkingFolderNamesAPath
         }
@@ -1041,18 +1015,8 @@ nonisolated final class JournaledStep {
             try makeAsOps()
             return
         }
-        let currentMode: UndoMode = mode
         guard let root = workingFolderURL, let changes = recordableChanges(under: root) else {
-            if currentMode == .live {
-                throw JournaledStepError.couldNotRecordTheStep
-            }
-            // The trail says what became of it once that is known (the U3
-            // sweep, finding 2).
-            try UndoTrailHook.couldNotRecord(
-                action: maker.actionKey, course: trailCourse, section: section,
-                why: "a file it writes cannot be named in a step", after: { try writePlainly() }
-            )
-            return
+            throw JournaledStepError.couldNotRecordTheStep
         }
         var recomputes: [UndoOp] = []
         for kept in recomputeURLs {
@@ -1077,9 +1041,9 @@ nonisolated final class JournaledStep {
             recomputes: recomputes
         )
         let journal: UndoJournal = UndoJournalLocation.standardJournal()
-        let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: journal, mode: currentMode)
+        let outcome: JournaledWriteOutcome = JournaledWrite.perform(draft, in: journal)
         switch outcome {
-        case .applied, .appliedWithoutARecord, .changedNothing:
+        case .applied, .changedNothing:
             return
         case .inTheTrashWithoutAStep:
             // Only the door's trash call answers this (a step of moves and
@@ -1121,11 +1085,9 @@ nonisolated final class JournaledStep {
     /// all of it or none (the door plans the ops forward and swaps them in
     /// together, setting back what went in when a later change cannot).
     ///
-    /// In shadow, a list that cannot take the step leaves one trail line and
-    /// the change is still made all or none, unrecorded
-    /// (`makeWithoutARecord`); a step that cannot be named (no working
-    /// folder, a place through a link out of it) is the same. Live, either
-    /// refuses before anything changes.
+    /// A list that cannot take the step, and a step that cannot be named (no
+    /// working folder, a place through a link out of it), refuse before
+    /// anything changes.
     ///
     /// A step with no working folder (#899 U4d-7a, `init(maker:)`) reaches
     /// here holding external ops alone (`make()` refused anything else), so
@@ -1135,7 +1097,6 @@ nonisolated final class JournaledStep {
     /// system's root (the root `UndoCheck.root` answers for such a step)
     /// names nothing.
     private func makeAsOps() throws {
-        let currentMode: UndoMode = mode
         let root: URL? = hasNoWorkingFolder ? nil : workingFolderURL
         let namingRoot: URL = root ?? URL(fileURLWithPath: "/", isDirectory: true)
         guard root != nil || hasNoWorkingFolder,
@@ -1143,14 +1104,7 @@ nonisolated final class JournaledStep {
               let moveOps = recordableMoves(under: namingRoot),
               let treeOps = recordableTrees(under: namingRoot),
               let folderMoveOps = recordableFolderMoves(under: namingRoot) else {
-            if currentMode == .live {
-                throw JournaledStepError.couldNotRecordTheStep
-            }
-            try UndoTrailHook.couldNotRecord(
-                action: maker.actionKey, course: trailCourse, section: section,
-                why: "a file it writes cannot be named in a step", after: { try makeWithoutARecord() }
-            )
-            return
+            throw JournaledStepError.couldNotRecordTheStep
         }
         var ops: [UndoOp] = []
         var blobs: [Data] = []
@@ -1249,9 +1203,9 @@ nonisolated final class JournaledStep {
             takenIn: takenIn
         )
         let journal: UndoJournal = UndoJournalLocation.standardJournal()
-        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, mode: currentMode, places: places)
+        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, places: places)
         switch outcome {
-        case .applied, .appliedWithoutARecord, .changedNothing:
+        case .applied, .changedNothing:
             return
         case .inTheTrashWithoutAStep:
             // Only the door's trash call answers this (a step of moves and
@@ -1264,13 +1218,7 @@ nonisolated final class JournaledStep {
                 refusal, fileName: JournaledStep.fileName(in: refusal), keptOriginals: keptOriginals
             )
         case .couldNotRecordTheStep:
-            if currentMode == .live {
-                throw JournaledStepError.couldNotRecordTheStep
-            }
-            try UndoTrailHook.couldNotRecord(
-                action: maker.actionKey, course: trailCourse, section: section,
-                why: "the list could not take the step", after: { try makeWithoutARecord() }
-            )
+            throw JournaledStepError.couldNotRecordTheStep
         case .anotherChangeIsUnderWay:
             throw JournaledStepError.anotherChangeIsUnderWay
         case .theListIsBusy:
@@ -1433,146 +1381,6 @@ nonisolated final class JournaledStep {
         return result
     }
 
-    /// A step with moves or external ops made in shadow with no record:
-    /// every change staged and swapped in together by `UndoSwap`, all or
-    /// none, exactly as the door would have made it, so a sentence saying
-    /// nothing was changed is true when this throws. Whether every place is
-    /// inside the working folder was settled before this is reached (or
-    /// cannot be, for a step that cannot be named), so the swap is given no
-    /// root to check against.
-    func makeWithoutARecord() throws {
-        var targets: [UndoSwapTarget] = []
-        // A folder's move first, and every file inside it staged only at its
-        // turn, once the folder is at its new place (U4b).
-        for planned in plannedFolderMoves {
-            // The op carries the paths its listing's rule was decided from
-            // (#899 U4d-6x), so the swap reads it as it was planned.
-            let paths: (from: String, to: String) = pathsAFolderMoveCarries(from: planned.from, to: planned.to)
-            let op: UndoOp = JournaledStep.folderMoveOp(from: paths.from, to: paths.to, planned: planned)
-            targets.append(UndoSwapTarget(
-                url: planned.to, relativePath: planned.to.lastPathComponent,
-                change: .moveHere(from: planned.from, fromPath: planned.from.lastPathComponent, op: op)
-            ))
-        }
-        // So does a file's move that carries a file planned at its `to`
-        // (U4d-3); the file is staged at its turn, once it has moved.
-        var movesCarryingAFile: [Int] = []
-        for (index, planned) in plannedMoves.enumerated() where planned.kind == .move {
-            let movedTo: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: planned.to.path))
-            for key in plannedOrder {
-                guard let url = plannedURL[key] else {
-                    continue
-                }
-                let place: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: url.path))
-                if UndoOp.partInside(movedTo, of: place) == "" && !movesCarryingAFile.contains(index) {
-                    movesCarryingAFile.append(index)
-                    let op: UndoOp = UndoOp.moveFile(from: planned.from.path, to: planned.to.path, sha: planned.sha)
-                    targets.append(UndoSwapTarget(
-                        url: planned.to, relativePath: planned.to.lastPathComponent,
-                        change: .moveHere(from: planned.from, fromPath: planned.from.lastPathComponent, op: op)
-                    ))
-                }
-            }
-        }
-        for key in plannedOrder {
-            guard let url = plannedURL[key], let after = plannedAfter[key] else {
-                continue
-            }
-            // The bytes the plan read, so a file another program changed
-            // after the plan read it is refused, never written over.
-            var before: Data? = nil
-            if !mustBeNew.contains(key) {
-                switch plannedBefore[key] ?? UndoItem.read(at: url) {
-                case .absent:
-                    before = nil
-                case .file(let data):
-                    before = data
-                case .notAFile, .unreadable:
-                    let refusal: UndoRefusal = .cannotTellNow(path: url.path)
-                    throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
-                }
-            }
-            if before == after {
-                continue
-            }
-            let carried: Bool = placeOnDiskNow(url) != url
-            targets.append(UndoSwapTarget(
-                url: url, relativePath: url.lastPathComponent, expected: before, replacement: after, stagesAtItsTurn: carried
-            ))
-        }
-        for (index, planned) in plannedMoves.enumerated() where !movesCarryingAFile.contains(index) {
-            let op: UndoOp = UndoOp.moveFile(from: planned.from.path, to: planned.to.path, sha: planned.sha)
-            targets.append(UndoSwapTarget(
-                url: planned.to, relativePath: planned.to.lastPathComponent,
-                change: .moveHere(from: planned.from, fromPath: planned.from.lastPathComponent, op: op)
-            ))
-        }
-        for tree in plannedTrees {
-            // A folder taken in goes in by the rename alone (U4c-1).
-            if let stagedFolder = tree.takenInFrom {
-                targets.append(UndoSwapTarget(
-                    url: tree.url, relativePath: tree.url.lastPathComponent,
-                    change: .takeInTree(from: stagedFolder, listingSha: tree.listing.sha, rule: tree.rule)
-                ))
-                continue
-            }
-            targets.append(UndoSwapTarget(
-                url: tree.url, relativePath: tree.url.lastPathComponent,
-                change: .makeTree(tree.listing, contents: tree.contents)
-            ))
-        }
-        // A folder taken in from its staged place (#899 u7-4).
-        for takeIn in plannedHeldTakeIns {
-            targets.append(UndoSwapTarget(
-                url: takeIn.url, relativePath: takeIn.url.lastPathComponent,
-                change: .takeInTree(from: takeIn.stagedURL, listingSha: takeIn.listing.sha, rule: takeIn.rule)
-            ))
-        }
-        // A folder taken out (#899 u7-3): renamed aside while its listing is
-        // as planned, removed once every change has gone in.
-        for removal in plannedHeldRemovals {
-            targets.append(UndoSwapTarget(
-                url: removal.url, relativePath: removal.url.lastPathComponent,
-                change: .takeTree(listingSha: removal.listing.sha, rule: removal.rule)
-            ))
-        }
-        // A folder replaced by a staged one (#899 u7-7b): taken out first,
-        // then the staged folder renamed into the place it leaves free.
-        for replacement in plannedReplacements {
-            targets.append(UndoSwapTarget(
-                url: replacement.url, relativePath: replacement.url.lastPathComponent,
-                change: .takeTree(listingSha: replacement.removal.listing.sha, rule: replacement.rule)
-            ))
-            targets.append(UndoSwapTarget(
-                url: replacement.url, relativePath: replacement.url.lastPathComponent,
-                change: .takeInTree(
-                    from: replacement.creation.stagedURL, listingSha: replacement.creation.listing.sha, rule: replacement.rule
-                )
-            ))
-        }
-        for op in plannedExternals {
-            guard let target = op.target else {
-                continue
-            }
-            targets.append(UndoSwapTarget(
-                url: URL(fileURLWithPath: "/"), relativePath: target,
-                change: .setExternal(target: target, expected: op.valueBefore, value: op.valueAfter)
-            ))
-        }
-        switch UndoShadowStaging.swap(targets, noting: UndoJournalLocation.standardJournal(), places: places) {
-        case .swapped:
-            return
-        case .refused(let refusal):
-            throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
-        case .notPutBack(let refusal, let keptOriginals):
-            throw JournaledStepError.leftPartWay(
-                refusal, fileName: JournaledStep.fileName(in: refusal), keptOriginals: keptOriginals
-            )
-        case .stoppedByATest:
-            throw JournaledStepError.stoppedByATest
-        }
-    }
-
     /// Every planned file as a change inside the working folder, its before
     /// the bytes it held when it was FIRST planned (`plannedBefore`, never a
     /// second read now); nil when any cannot be named in a step.
@@ -1603,58 +1411,6 @@ nonisolated final class JournaledStep {
             }
         }
         return result
-    }
-
-    /// The files of a step that cannot be named, in shadow: written as the
-    /// door writes a step, all of them or none, without the list (the first
-    /// review of U3a, LOW 3: file by file, a failure part way left half an
-    /// action while the reply said "Nothing was changed"). Every new content
-    /// is staged beside its target and the files are swapped in together
-    /// (`UndoSwap`, label `shadow`, its staged names noted for a tidy after a
-    /// kill: `UndoShadowStaging`); each must still hold what it held when it
-    /// was planned, and one that was absent must still be absent. A page that
-    /// is a link was planned at the file it leads to (`placeALinkLeadsTo`),
-    /// so it is written there and the link stays a link. A target that was a
-    /// folder or a file that could not be read when it was planned (a link
-    /// to a folder included) is refused before anything is written, as a
-    /// live step is: its content cannot be checked.
-    func writePlainly() throws {
-        var targets: [UndoSwapTarget] = []
-        for key in plannedOrder {
-            guard let url = plannedURL[key], let after = plannedAfter[key] else {
-                continue
-            }
-            let expected: Data?
-            switch mustBeNew.contains(key) ? UndoItem.absent : (plannedBefore[key] ?? UndoItem.read(at: url)) {
-            case .absent:
-                expected = nil
-            case .file(let data):
-                expected = data
-            case .notAFile, .unreadable:
-                let refusal: UndoRefusal = .cannotTellNow(path: url.path)
-                throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
-            }
-            if expected == after {
-                continue
-            }
-            targets.append(UndoSwapTarget(url: url, relativePath: url.path, expected: expected, replacement: after))
-        }
-        if targets.isEmpty {
-            return
-        }
-        let journal: UndoJournal = UndoJournalLocation.standardJournal()
-        switch UndoShadowStaging.swap(targets, noting: journal) {
-        case .swapped:
-            return
-        case .refused(let refusal):
-            throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
-        case .notPutBack(let refusal, let keptOriginals):
-            throw JournaledStepError.leftPartWay(
-                refusal, fileName: JournaledStep.fileName(in: refusal), keptOriginals: keptOriginals
-            )
-        case .stoppedByATest:
-            throw JournaledStepError.stoppedByATest
-        }
     }
 
     // MARK: - Functions: helpers

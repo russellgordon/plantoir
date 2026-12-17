@@ -99,7 +99,6 @@ nonisolated final class UndoJournal: @unchecked Sendable {
     @discardableResult
     func withLock<Result>(
         waitingAtMost seconds: Double = UndoSwitch.lockWaitSeconds,
-        inShadow: Bool = false,
         _ body: (UndoJournalWriter) throws -> Result
     ) throws -> Result {
         try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
@@ -111,7 +110,7 @@ nonisolated final class UndoJournal: @unchecked Sendable {
                 UndoMenuReading.postListChanged()
             }
         }
-        let lock: UndoLock = try UndoLock.take(at: lockFileURL, waitingAtMost: seconds, inShadow: inShadow)
+        let lock: UndoLock = try UndoLock.take(at: lockFileURL, waitingAtMost: seconds)
         defer {
             lock.release()
         }
@@ -917,9 +916,8 @@ nonisolated enum UndoJournalError: Error, Equatable {
 /// `FileHandle.read(upToCount:)` throws on a read error, where the legacy
 /// `readData(ofLength:)` raises an Objective-C exception that Swift cannot
 /// catch, which would end the app inside Publish. A throw here makes the
-/// list unreadable for this attempt: a step in shadow goes ahead without a
-/// record, and a live step, Undo or Redo is refused before anything
-/// changes.
+/// list unreadable for this attempt: a step, Undo or Redo is refused
+/// before anything changes.
 nonisolated enum UndoFileReads {
 
     // MARK: - Functions

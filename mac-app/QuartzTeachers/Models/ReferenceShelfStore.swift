@@ -181,9 +181,7 @@ nonisolated enum ReferenceShelfStore {
     /// Given a `maker` (the teacher's five group changes, #899 U4c-3), the
     /// write is planned as ONE step with no course and made through the
     /// door BEFORE the lock is let go: the shelf's lock, then the list's,
-    /// never the other way. With none (a placement written by a door that
-    /// is not yet a step, `recordArrival`), it is written atomically as
-    /// before. A course landing as a step plans its arrival into its own
+    /// never the other way. With none, it is written atomically as before. A course landing as a step plans its arrival into its own
     /// step instead (`landAsOneStep`).
     ///
     /// A folder with no file and nothing to keep gets no file: an arrival
@@ -776,41 +774,6 @@ nonisolated enum ReferenceShelfStore {
 
     // MARK: - What every door that lands a course does
 
-    /// Writes where a course that has just ARRIVED goes, at the moment it
-    /// arrives (plan review H2): the made group the wizard was told, or no
-    /// placement at all, so a folder name freed by a removal never inherits
-    /// the old course's group. Silent on the screen, because the arrival
-    /// says what happened; a refusal (the file cannot be read) leaves a line.
-    ///
-    /// Not called by a replace, which keeps the replaced course's folder
-    /// name and therefore its group, or by a restore in place, which keeps
-    /// the course.
-    @discardableResult
-    static func recordArrival(
-        of folderName: String,
-        inMadeGroup id: String?,
-        coursesDirectoryURL: URL
-    ) -> ReferenceShelfRefusal? {
-        // A folder with no arrangement has no placement to clear, and no
-        // group to put a course in: nothing to lock, read or write.
-        let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL)
-        if !FileManager.default.fileExists(atPath: fileURL.path) {
-            return nil
-        }
-        let outcome: Outcome = ReferenceShelfStore.change(inCoursesDirectory: coursesDirectoryURL) { arrangement in
-            ReferenceShelfStore.placeArrival(of: folderName, inMadeGroup: id, in: &arrangement)
-            return nil
-        }
-        if let refusal = outcome.refusal {
-            ReferenceShelfStore.noteArrivalNotRecorded(of: folderName, sentence: refusal)
-            return ReferenceShelfRefusal(sentence: refusal)
-        }
-        if case .changed = outcome {
-            ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
-        }
-        return nil
-    }
-
     /// Where an arriving course goes: the made group it was given while
     /// that group still exists, else no placement at all (the kept entries
     /// cleared too), so a folder name freed by a removal never inherits the
@@ -844,8 +807,8 @@ nonisolated enum ReferenceShelfStore {
     /// reuse it.
     ///
     /// No shelf file: the take-in alone, and no file made. A shelf that
-    /// cannot be read: the take-in alone, and the line `recordArrival`
-    /// leaves; the course still lands. Throws, having changed nothing, when
+    /// cannot be read: the take-in alone, and the shelf's line saying
+    /// it was not changed; the course still lands. Throws, having changed nothing, when
     /// the door refuses (something already at the place); the staged folder
     /// is then still the caller's.
     static func landAsOneStep(
@@ -926,7 +889,7 @@ nonisolated enum ReferenceShelfStore {
 
     /// Plans a RESTORED course's arrival from Archived into the restore's
     /// own step (#899 u7-4): filed by its school year, as every arrival
-    /// with no group (`recordArrival`), so Undo puts the shelf back with
+    /// with no group, so Undo puts the shelf back with
     /// the folder. The same change, planned the same way, as a removed
     /// course's forgetting (`forgetRemoved(_:coursesDirectoryURL:into:)`);
     /// the caller holds the shelf's lock (`HeldLock`) until the step is

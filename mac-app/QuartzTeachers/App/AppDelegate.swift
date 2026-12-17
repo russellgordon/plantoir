@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         ActivityTrail.noteLaunch()
         // Before the Edit menu can offer anything, the Undo list's recovery
-        // runs once over the whole list, in the switch's mode, off the main
+        // runs once over the whole list, off the main
         // actor: every step a process that is gone left in flight is
         // settled (#899 u7-10). Not under the test host.
         UndoLaunchRecovery.startAtLaunch()

@@ -24,11 +24,10 @@ import Foundation
 ///   never copied and deleted, with its new text named at the new name; each
 ///   page whose links change written from the text read; `unit_word` set in
 ///   the same step. Whole or absent, so a rename no longer stops part way.
-/// * **A record is written before the step and cleared once it is made**
-///   (`UnitWordRenameRecordClaim`), so a run that dies in between is
-///   recognised the next time the sheet opens rather than guessed at — and
-///   believed only when the disk agrees. A rename left part way by an older
-///   version is still finished by running it again with the same word.
+/// * **No record is written** (#899 u7-19, M0): the list's recovery settles
+///   a stopped rename all or none. A record an older version left is read
+///   the next time the sheet opens, believed only when the disk agrees, and
+///   that rename is still finished by running it again with the same word.
 /// * **The undo is renaming it back** — the operation is its own inverse — and
 ///   a backup of the whole course is saved first as the last resort. Restoring
 ///   that backup replaces every page, edits since included, which is why the
@@ -213,16 +212,13 @@ nonisolated enum UnitWordRenamer {
     /// (#899 U4d-3): ONE step, in `SpecialFolderRenamer.rename`'s shape. Every
     /// page change is planned from what was read (`planPages`, off the main
     /// actor), `unit_word` by `planRecordOnDisk` in the same step (here, on
-    /// the main actor, as `CourseSettingsView.renameFolder` plans it), the
-    /// record written, and the step made off the main actor
-    /// (`SpecialFolderRenamer.make`). Whole or absent: nothing on disk changes
+    /// the main actor, as `CourseSettingsView.renameFolder` plans it), and
+    /// the step made off the main actor (`SpecialFolderRenamer.make`). Whole or absent: nothing on disk changes
     /// unless all of it does, so a rename can no longer stop part way.
     ///
-    /// The record is this run's only while this run is unfinished
-    /// (`UnitWordRenameRecordClaim`, the shape of `RenameRecordClaim`):
-    /// written before the step, cleared once the step is made, put back as
-    /// it was when the step is refused, and kept when the step stopped part
-    /// way or the process died.
+    /// No record is written (#899 u7-19, M0): the list's recovery settles a
+    /// stopped rename all or none. A record an older version left is
+    /// cleared once the step is made.
     ///
     /// Throws `UnitWordRenameProblem`; its `changedTheCourse` is true only
     /// when the door left the step part way.
@@ -281,24 +277,9 @@ nonisolated enum UnitWordRenamer {
             )
         }
 
-        // The record that a rename is under way. Its failure is a refusal:
-        // the backup already exists, so refusing here costs nothing, and a
-        // rename with no record is one that cannot be recognised if it stops.
-        var record: UnitWordRenameRecordClaim = UnitWordRenameRecordClaim(
-            from: plan.from, to: plan.to, courseDirectory: courseFacts.directoryURL
-        )
-        do {
-            try record.renameIsStarting()
-        } catch {
-            throw UnitWordRenameProblem(
-                sentence: UnitWordRenameWording.problemRecordNotWritten(reason: error.localizedDescription),
-                pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false
-            )
-        }
         do {
             try await SpecialFolderRenamer.make(step)
         } catch let stopped as JournaledStepError {
-            record.stepWasNotMade(stopped)
             var leftPartWay: Bool = false
             if case .leftPartWay = stopped {
                 leftPartWay = true
@@ -313,13 +294,14 @@ nonisolated enum UnitWordRenamer {
                 sentence: sentence, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: leftPartWay
             )
         } catch {
-            record.nothingWasChanged()
             throw UnitWordRenameProblem(
                 sentence: error.localizedDescription, pagesRenamed: 0, linksRewritten: 0, changedTheCourse: false
             )
         }
         course.configuration.finishRecord(plannedSettings, change)
-        record.renameIsWhole()
+        // A record an older version left of this course's word is stale
+        // once the step has set `unit_word`.
+        UnitWordRenamer.clearRenameRecord(courseDirectory: courseFacts.directoryURL)
 
         let outcome: UnitWordRenameOutcome = UnitWordRenameOutcome(
             pagesRenamed: pages.pagesRenamed,
@@ -567,12 +549,10 @@ nonisolated enum UnitWordRenamer {
     ///
     /// `clearingAStaleRecord: false` judges without clearing (#897a): Add
     /// Class… and Restore Section N ask from any window. The record says only
-    /// that a rename STOPPED part way, and only in shadow (#899 u7-19; it goes
-    /// with shadow mode in u7-21). That a rename is RUNNING, in any window,
-    /// live or shadow, is its `CourseActivity` claim (#899 u7-19b), which
-    /// those readers ask first. Judging without clearing stays: in shadow, a
-    /// running rename's record reads as stale until its first page moves. The
-    /// rename sheet, which owns the record, keeps clearing as it always has.
+    /// that a rename an older version ran STOPPED part way (#899 u7-19, M0:
+    /// this version writes none). That a rename is RUNNING, in any window, is
+    /// its `CourseActivity` claim (#899 u7-19b), which those readers ask
+    /// first. The rename sheet, which owns the record, keeps clearing as it always has.
     static func interruptedRenameTarget(
         facts: UnitWordRenameCourseFacts, clearingAStaleRecord: Bool = true
     ) -> String? {
@@ -911,105 +891,5 @@ nonisolated struct UnitWordLinkPage {
         self.url = url
         self.read = read
         self.text = text
-    }
-}
-
-/// The unit-word rename's record, claimed as `RenameRecordClaim` claims a
-/// folder rename's (#899 U4d-3): the record exists only while the rename
-/// that wrote it is unfinished, and nothing clears a record another run
-/// wrote. The record is one file per course, so this reads what was there
-/// before writing its own, and on every exit leaves the file as the rule
-/// says:
-///
-/// - refused with nothing changed (`nothingWasChanged`): the earlier record
-///   put back byte for byte, or no record when there was none;
-/// - stopped part way or killed (`stepWasNotMade` with `.leftPartWay` or
-///   `.stoppedByATest`, as a process that died): this run's record kept, so
-///   the next time the sheet opens `interruptedRenameTarget` judges it
-///   against the disk, as it always has;
-/// - whole (`renameIsWhole`): cleared, since the step set `unit_word` and an
-///   earlier record of this course's word is stale from then on (its `from`
-///   is no longer the course's word).
-///
-/// Live, no record is written (#899 u7-19): the list's recovery settles a
-/// stopped rename all or none. The record is shadow's only, and goes with
-/// shadow mode.
-nonisolated struct UnitWordRenameRecordClaim {
-
-    // MARK: - Stored properties
-
-    let oldWord: String
-    let newWord: String
-    let courseDirectory: URL
-    let marker: URL
-
-    /// The record on disk before this run wrote anything, if any.
-    let earlierRecord: Data?
-
-    /// Whether the record on disk is this run's own.
-    private(set) var thisRunWroteTheRecord: Bool = false
-
-    /// The mode the rename's step is made in, read once with the record.
-    let mode: UndoMode
-
-    // MARK: - Computed properties
-
-    /// Live, the list's recovery settles a rename stopped part way, all or
-    /// none, so no rename record is written (#899 u7-19).
-    var writesTheRecord: Bool {
-        return mode == .shadow
-    }
-
-    // MARK: - Initializer
-
-    /// Read once, before the record is written.
-    init(from oldWord: String, to newWord: String, courseDirectory: URL) {
-        self.mode = JournaledStep.modeOverride ?? UndoSwitch.currentMode
-        self.oldWord = oldWord
-        self.newWord = newWord
-        self.courseDirectory = courseDirectory
-        self.marker = UnitWordRenamer.renameMarkerURL(courseDirectory: courseDirectory)
-        self.earlierRecord = try? Data(contentsOf: marker)
-    }
-
-    // MARK: - Functions
-
-    /// Written BEFORE the step is made. Throws when it cannot be written.
-    mutating func renameIsStarting() throws {
-        if !writesTheRecord {
-            return
-        }
-        try UnitWordRenamer.recordRenameStarting(from: oldWord, to: newWord, courseDirectory: courseDirectory)
-        thisRunWroteTheRecord = true
-    }
-
-    /// The step was not made: kept when it stopped part way or was killed,
-    /// otherwise nothing was changed.
-    mutating func stepWasNotMade(_ stopped: JournaledStepError) {
-        switch stopped {
-        case .leftPartWay, .stoppedByATest:
-            return
-        default:
-            nothingWasChanged()
-        }
-    }
-
-    /// Refused with nothing changed: the record as it was before this run.
-    mutating func nothingWasChanged() {
-        if !thisRunWroteTheRecord {
-            return
-        }
-        thisRunWroteTheRecord = false
-        if let earlierRecord {
-            try? earlierRecord.write(to: marker, options: [.atomic])
-            return
-        }
-        UnitWordRenamer.clearRenameRecord(courseDirectory: courseDirectory)
-    }
-
-    /// The step is made, so this rename is whole.
-    mutating func renameIsWhole() {
-        thisRunWroteTheRecord = false
-        UnitWordRenamer.clearRenameRecord(courseDirectory: courseDirectory)
     }
 }

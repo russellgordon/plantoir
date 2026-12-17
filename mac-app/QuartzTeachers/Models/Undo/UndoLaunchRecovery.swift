@@ -2,13 +2,11 @@ import Foundation
 
 /// Recovery at every launch (#899 u7-10, U7c with U7e): when Plantoir
 /// starts, before the Edit menu can offer anything, the list's recovery
-/// runs once over the whole list, in the mode the switch says, off the main
-/// actor. It settles every step a process that is gone left in flight: a
-/// page write, a replacement pair (u7-7a), a section restore (u7-6b) and
-/// every other kind recovery knows. Live, it repairs (`UndoRecovery.
-/// recoverAndRederive`, the re-derivation of what it settled included); in
-/// shadow it only records what it found and never writes into a working
-/// folder (`UndoMode.shadow`).
+/// runs once over the whole list, off the main actor. It settles every step
+/// a process that is gone left in flight: a page write, a replacement pair
+/// (u7-7a), a section restore (u7-6b) and every other kind recovery knows,
+/// and repairs (`UndoRecovery.recoverAndRederive`, the re-derivation of
+/// what it settled included).
 ///
 /// Before this, a step a crash left in flight waited for the next action
 /// that took the list's lock. The menu reads `hasRun` before it offers
@@ -45,8 +43,7 @@ enum UndoLaunchRecovery {
     /// How many steps this process's recoveries of a working folder (this
     /// launch's, and each settle of steps left here) have settled so far
     /// (#899 u7-10c): a reading that waited for one reads the folder again
-    /// only when this has grown meanwhile. Shadow settles nothing in a
-    /// folder, so it never adds to it.
+    /// only when this has grown meanwhile.
     private(set) static var settledSoFar: Int = 0
 
     // MARK: - Computed properties
@@ -65,8 +62,8 @@ enum UndoLaunchRecovery {
 
     // MARK: - Functions
 
-    /// The call `applicationDidFinishLaunching` makes: the app's own list,
-    /// in the switch's mode. Nothing at all under the test host.
+    /// The call `applicationDidFinishLaunching` makes: the app's own list.
+    /// Nothing at all under the test host.
     static func startAtLaunch(isRunningTests: Bool = WorkspaceModel.isRunningTests) {
         if isRunningTests {
             return
@@ -77,7 +74,6 @@ enum UndoLaunchRecovery {
         _ = RecentWorkingFolders.shared
         UndoLaunchRecovery.start(
             journal: UndoJournalLocation.standardJournal(),
-            mode: UndoSwitch.currentMode,
             resolveRoot: { folder in
                 return UndoReach.root(for: folder)
             }
@@ -89,7 +85,6 @@ enum UndoLaunchRecovery {
     @discardableResult
     static func start(
         journal: UndoJournal,
-        mode: UndoMode,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
     ) -> Task<Void, Never> {
         if let running {
@@ -97,7 +92,7 @@ enum UndoLaunchRecovery {
         }
         owedAtThisLaunch = true
         let task: Task<Void, Never> = Task { @MainActor in
-            let settled: Int = await UndoLaunchRecovery.recover(journal, mode: mode, resolveRoot: resolveRoot)
+            let settled: Int = await UndoLaunchRecovery.recover(journal, resolveRoot: resolveRoot)
             UndoLaunchRecovery.settledSoFar += settled
             UndoLaunchRecovery.hasRun = true
         }
@@ -188,31 +183,21 @@ enum UndoLaunchRecovery {
         return task
     }
 
-    /// Recovery itself, off the main actor. Live: under the list's lock,
-    /// then each settled step's re-derivation with the lock released.
-    /// Shadow: under the lock, recorded only. A list that cannot be locked
-    /// now is left for the next action's recovery, as always.
+    /// Recovery itself, off the main actor: under the list's lock, then each
+    /// settled step's re-derivation with the lock released. A list that
+    /// cannot be locked now is left for the next action's recovery, as
+    /// always.
     ///
-    /// Live, each step it may move is held by its lease while it runs, as
-    /// an Undo holds its own (`UndoRecoveryLeases`). Returns how many
-    /// steps it settled in a working folder: none in shadow.
+    /// Each step it may move is held by its lease while it runs, as an Undo
+    /// holds its own (`UndoRecoveryLeases`). Returns how many steps it
+    /// settled in a working folder.
     @discardableResult
     @concurrent
     nonisolated static func recover(
         _ journal: UndoJournal,
-        mode: UndoMode,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
     ) async -> Int {
-        if mode == .live {
-            return await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot)
-        }
-        // Remembered as every shadow caller's is, so a lock shadow gave up
-        // on costs the next shadow attempt no wait (the review of u7-8 to
-        // u7-10, C-L2).
-        _ = try? journal.withLock(inShadow: true) { writer -> [UndoRecoveryResult] in
-            return UndoRecovery.run(writer, mode: .shadow, resolveRoot: resolveRoot)
-        }
-        return 0
+        return await UndoRecoveryLeases.recoverHolding(journal, resolveRoot: resolveRoot)
     }
 
     /// For tests: this launch owes a recovery not yet started, as the app

@@ -12,8 +12,7 @@ import Foundation
 /// page's visibility worked out for that section by the build's own hide
 /// rule. Only `offerToDeploy` offers: `noOffer` and `cannotTell`
 /// say nothing, and the section's own Deploy button stays the truth (D3).
-/// A step recorded in shadow never offers (`rule.shadow`), nor does a step
-/// whose action is a deploy (`deploySection`, #1071, whatever its Undo comes
+/// A step whose action is a deploy (`deploySection`, #1071, whatever its Undo comes
 /// to be). The alert is shown for an Undo that leaves exactly one section
 /// out of step; a Redo, and a move that leaves two or more sections out of
 /// step, have no ruled words, so they leave a trail line and nothing else.
@@ -101,10 +100,7 @@ nonisolated enum UndoDeployOffer {
     }
 
     /// What a live move comes to, section by section.
-    static func decide(step: UndoStep, pages: [PageText], sections: [SectionRecord], journalIsLive: Bool) -> Decision {
-        if !journalIsLive {
-            return .nothing
-        }
+    static func decide(step: UndoStep, pages: [PageText], sections: [SectionRecord]) -> Decision {
         if let action = step.action, action.key == UndoDeployOffer.deployActionKey {
             return .nothing
         }

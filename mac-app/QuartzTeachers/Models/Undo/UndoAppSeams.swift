@@ -381,8 +381,6 @@ nonisolated enum UndoTrail {
         }
         line += "the undo list could not record \(action): \(why). "
         switch change {
-        case .wentAhead:
-            line += "The change went ahead (the list is not in use yet)."
         case .nothingWasChanged:
             line += "Nothing was changed."
         case .stoppedPartWay:
