@@ -301,6 +301,28 @@ nonisolated enum SectionPublishState {
     /// destination succeeded: a course publishing to two hosts, one of
     /// which failed, has not published, and its marker should stay up.
     @discardableResult
+    /// The bytes `recordPublish` writes for a stamp, for a caller that
+    /// writes it through the door itself (#1071 D3a: a deploy the app
+    /// starts plans the stamp into the deploy's step). Nil when it cannot
+    /// be encoded.
+    static func stampBytes(
+        fingerprint: String,
+        destinations: [String],
+        rule: Int = SectionPublishState.currentFingerprintRule,
+        at moment: Date = Date()
+    ) -> Data? {
+        let stamp: Stamp = Stamp(
+            fingerprint: fingerprint,
+            publishedAt: moment,
+            destinations: destinations,
+            fingerprintRule: rule
+        )
+        let encoder: JSONEncoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try? encoder.encode(stamp)
+    }
+
     static func recordPublish(
         courseDirectory: URL,
         sectionNumber: Int,

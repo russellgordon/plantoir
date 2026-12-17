@@ -202,6 +202,12 @@ class ScriptRunner {
     /// "waiting" when the dialog after Change Password is owed.
     var planPasswordSaved: String?
 
+    /// Every `PLANTOIR_DEPLOY_REPLACED:` line this run printed (#1071 D1),
+    /// whole and trimmed, in order: what a deploy leg replaced, read by
+    /// `MultiDestinationDeployRunner` to record the deploy's step (D3a).
+    /// A machine line, so the transcript never shows it.
+    var deployReplacedLines: [String] = []
+
     /// The answer the script would use if the teacher simply agreed —
     /// what it showed in square brackets. Offered in the answer field
     /// rather than left in the wording of the question.
@@ -929,6 +935,7 @@ class ScriptRunner {
         planShareLists = nil
         isAskingAboutPlanShareLists = false
         planPasswordSaved = nil
+        deployReplacedLines = []
         hasHandedPreflightReport = false
         heldStepTrailLines = []
         sentencesAfterTheStep = []
@@ -1122,6 +1129,12 @@ class ScriptRunner {
         PlanShareLists.read(completeLines, into: &planShareLists)
         if let outcome = PlanSharing.passwordSavedOutcome(in: completeLines.joined(separator: "\n")) {
             planPasswordSaved = outcome
+        }
+        for line in completeLines {
+            let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.hasPrefix(UndoDeployRecord.markerPrefix + " ") {
+                deployReplacedLines.append(trimmed)
+            }
         }
     }
 

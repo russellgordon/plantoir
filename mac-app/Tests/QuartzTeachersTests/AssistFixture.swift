@@ -514,7 +514,7 @@ final class StubSiteWork: AssistSiteWork {
         )
     }
 
-    func deploy(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult {
+    func deploy(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {
         deploys += 1
         if deployMeetsAQuestion {
             return AssistSiteWorkResult(

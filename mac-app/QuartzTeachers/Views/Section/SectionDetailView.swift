@@ -1035,7 +1035,7 @@ struct SectionDetailView: View {
                         },
                         startPreview: { startPreview() },
                         stopPreview: { await stopPreviewAndWait() },
-                        deploy: { await deployAndWait(pressedByTheAssistant: true) },
+                        deploy: { maker in await deployAndWait(pressedByTheAssistant: true, maker: maker) },
                         // #475: the in-app assistant's deploy asks HERE, before
                         // it stops anything, as the Deploy button does.
                         askAboutClassesDatedLater: {
@@ -2968,7 +2968,9 @@ struct SectionDetailView: View {
     /// `pressedByTheAssistant` so the conversation says what the window says:
     /// when the deploy used the saved settings over unsaved edits (#335), the
     /// same sentence is added to the result the assistant reads out.
-    func deployAndWait(pressedByTheAssistant: Bool) async -> AssistSiteWorkResult {
+    /// `maker`: who the deploy's step is made by (#1071 D3a): the Deploy
+    /// button's is a sheet's; the assistant pressing it passes its own.
+    func deployAndWait(pressedByTheAssistant: Bool, maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)) async -> AssistSiteWorkResult {
         // FIRST — before the busy check, before the destination check, before
         // any preview is stopped. A course kept for reference is never
         // deployed, and the teacher meets that as a missing button rather
@@ -3201,7 +3203,8 @@ struct SectionDetailView: View {
             destinations: destinations,
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
             workingDirectory: workspaceURL,
-            buildReason: buildReason
+            buildReason: buildReason,
+            maker: maker
         )
 
         // A failed shared build is reported the same way regardless of

@@ -3566,11 +3566,14 @@ final class AssistToolRunner {
         }
 
         let result: AssistSiteWorkResult
+        // Who the deploy's step is made by (#1071 D3a): this conversation's
+        // assistant; an outside assistant's deploy appends nothing.
+        let deployMaker: UndoStepMaker = undoMaker(UndoDeployOffer.deployActionKey)
         if let window = sectionWindow(for: located.course, sectionNumber: located.sectionNumber) {
-            result = await window.deploy()
+            result = await window.deploy(deployMaker)
         } else {
             result = await siteWork.deploy(
-                course: located.course, sectionNumber: located.sectionNumber
+                course: located.course, sectionNumber: located.sectionNumber, maker: deployMaker
             )
         }
 

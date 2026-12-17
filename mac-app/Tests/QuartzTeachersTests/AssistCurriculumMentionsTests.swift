@@ -556,7 +556,7 @@ final class AssistCurriculumMentionsTests: XCTestCase {
             return AssistSiteWorkResult(succeeded: true, message: "Rebuilt the preview.")
         }
 
-        func deploy(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult {
+        func deploy(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {
             return AssistSiteWorkResult(succeeded: true, message: "Deployed.")
         }
     }

@@ -95,7 +95,9 @@ protocol AssistSiteWork {
     /// (#899 U4d-5), the caller's `AssistToolRunner.undoMaker`.
     func rebuildPreview(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult
 
-    func deploy(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult
+    /// `maker`: who the deploy's step is made by (#1071 D3a), the caller's
+    /// `AssistToolRunner.undoMaker`; an outside assistant's appends nothing.
+    func deploy(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult
 }
 
 /// The real thing: the same `preview.sh` and `deploy.sh` a teacher would run in
@@ -268,7 +270,7 @@ final class AssistToolchainWork: AssistSiteWork {
     /// open the assistant presses ITS Deploy instead, so the output lands in
     /// the console the teacher is looking at — `AssistToolRunner.deploySection`
     /// decides which, and this runs when nothing is on screen to press.
-    func deploy(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult {
+    func deploy(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {
         // The backstop on the headless path — what an MCP client and a
         // scheduled deploy take. The runner refuses first; this is here
         // because a deploy that reports success on a course kept for
@@ -390,7 +392,8 @@ final class AssistToolchainWork: AssistSiteWork {
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
             workingDirectory: workspaceURL,
             buildReason: buildReason,
-            unattended: true
+            unattended: true,
+            maker: maker
         )
 
         if deployRunner.legs.first?.buildNeededAnAnswer == true {

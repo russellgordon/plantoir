@@ -35,7 +35,7 @@ final class AssistSettingsFreshnessTests: XCTestCase {
             return AssistSiteWorkResult(succeeded: true, message: "rebuilt")
         }
 
-        func deploy(course: Course, sectionNumber: Int) async -> AssistSiteWorkResult {
+        func deploy(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {
             var types: [String] = []
             for destination in course.configuration.allDeployDestinations {
                 types.append(destination.type)

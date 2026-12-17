@@ -1,0 +1,198 @@
+import Foundation
+
+/// #1071 D3a: what a deploy the app starts records, as ops of its ONE step
+/// (`shared-rules.json` → `undo.deployStep`). Read from each leg's
+/// `PLANTOIR_DEPLOY_REPLACED:` line (D1) and from the disk after the run;
+/// nothing here reaches a host. `MultiDestinationDeployRunner` makes the
+/// step through the door once its last leg has finished.
+nonisolated enum UndoDeployRecord {
+
+    // MARK: - Stored properties
+
+    /// The line's prefix: `deploy.py`'s `DEPLOY_REPLACED_MARKER`, and the
+    /// line `deploy.sh` prints for a folder leg.
+    static let markerPrefix: String = "PLANTOIR_DEPLOY_REPLACED:"
+
+    /// The start of a kept folder's name in the held place.
+    static let keptFolderPrefix: String = "deploy-"
+
+    // MARK: - Nested types
+
+    /// What one leg's line says.
+    struct Replaced: Equatable {
+
+        // MARK: - Stored properties
+
+        let destination: String
+
+        /// Netlify's site id or Cloudflare's project name; nil for a folder.
+        let site: String?
+
+        /// The version id live before, `nil` when nothing was live, or
+        /// `UndoDeployStep.unknownBefore`.
+        let before: String?
+
+        let beforeCreated: String?
+
+        /// The version the deploy made live; nil for a folder.
+        let after: String?
+
+        /// Where a folder leg kept what it replaced; nil when it kept
+        /// nothing (D1's `"kept":null`).
+        let kept: String?
+
+        /// What a folder leg added, files then folders deepest first.
+        let added: [String]
+    }
+
+    // MARK: - Functions
+
+    /// What a line says, or nil when it does not read as D1 prints it.
+    static func replaced(inLine line: String) -> Replaced? {
+        guard line.hasPrefix(markerPrefix + " ") else {
+            return nil
+        }
+        let json: String = String(line.dropFirst(markerPrefix.count + 1))
+        guard let object = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any],
+              let destination = object["destination"] as? String else {
+            return nil
+        }
+        var added: [String] = []
+        if let listed = object["added"] as? [Any] {
+            for entry in listed {
+                guard let path = entry as? String else {
+                    return nil
+                }
+                added.append(path)
+            }
+        }
+        var site: String? = object["site"] as? String
+        if destination == "cloudflare_pages" {
+            site = object["project"] as? String
+        }
+        return Replaced(
+            destination: destination,
+            site: site,
+            before: object["before"] as? String,
+            beforeCreated: object["beforeCreated"] as? String,
+            after: object["after"] as? String,
+            kept: object["kept"] as? String,
+            added: added
+        )
+    }
+
+    /// The `website` op a web-host leg's line makes, or nil when the line
+    /// does not carry what one needs (then the leg records nothing).
+    static func websiteOp(courseCode: String, section: Int, replaced: Replaced) -> UndoOp? {
+        guard UndoDeployStep.webHosts.contains(replaced.destination),
+              let site = replaced.site, !site.isEmpty,
+              let after = replaced.after, !after.isEmpty else {
+            return nil
+        }
+        let siteKey: String = replaced.destination == "netlify" ? "site" : "project"
+        let afterValue: UndoJSON = .object([siteKey: .string(site), "version": .string(after)])
+        var beforeValue: UndoJSON = .null
+        if let before = replaced.before {
+            if before == UndoDeployStep.unknownBefore {
+                beforeValue = .string(UndoDeployStep.unknownBefore)
+            } else if !before.isEmpty {
+                beforeValue = .object([siteKey: .string(site), "version": .string(before)])
+            }
+        }
+        let target: String = UndoDeployStep.family + ":" + courseCode + "/section" + String(section)
+            + "/" + replaced.destination
+        var op: UndoOp = UndoOp.external(target: target, before: beforeValue, after: afterValue)
+        if replaced.destination == "netlify", beforeValue != .null, beforeValue != .string(UndoDeployStep.unknownBefore) {
+            op.beforeCreated = replaced.beforeCreated
+        }
+        return op
+    }
+
+    /// A new folder for one deploy's folder leg to keep what it replaces
+    /// in: a name of its own directly in the working folder's held place.
+    /// `deploy.sh` makes it.
+    static func newKeptPlace(forWorkingFolder root: URL) -> URL {
+        return root
+            .appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+            .appendingPathComponent(keptFolderPrefix + UUID().uuidString, isDirectory: true)
+    }
+
+    /// The `folderDeploy` op a folder leg's line makes, or nil when it
+    /// kept nothing (`"kept":null`, a full disk) or the kept folder is not
+    /// the one this deploy named: then its Undo could only guess.
+    static func folderOp(destinationPath: String, keptPlace: URL, root: URL, replaced: Replaced) -> UndoOp? {
+        guard replaced.destination == "local_folder", let kept = replaced.kept,
+              kept == keptPlace.path else {
+            return nil
+        }
+        let heldFolder: String = UndoHeldByZip.heldPlace + "/" + keptPlace.lastPathComponent
+        guard UndoHeldByZip.isInTheHeldPlace(heldFolder) else {
+            return nil
+        }
+        let destination: URL = URL(fileURLWithPath: destinationPath.trimmingCharacters(in: .whitespaces))
+        let keptFiles: [String: String] = filesAndHashes(under: keptPlace)
+        var written: [String: String] = [:]
+        for (path, _) in keptFiles {
+            if let sha = UndoHash.sha256(ofFileAt: destination.appendingPathComponent(path)) {
+                written[path] = sha
+            }
+        }
+        for path in replaced.added {
+            var isFolder: ObjCBool = false
+            let url: URL = destination.appendingPathComponent(path)
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), !isFolder.boolValue,
+               let sha = UndoHash.sha256(ofFileAt: url) {
+                written[path] = sha
+            }
+        }
+        var op: UndoOp = UndoOp(kind: UndoOpKind.folderDeploy.rawValue, path: nil)
+        op.destination = destination.path
+        op.keptIn = heldFolder
+        op.keptFiles = keptFiles
+        op.written = written
+        op.added = replaced.added
+        return op
+    }
+
+    /// Every regular file under `folder`, by its path inside it, and its
+    /// SHA-256.
+    static func filesAndHashes(under folder: URL) -> [String: String] {
+        var result: [String: String] = [:]
+        let base: String = folder.resolvingSymlinksInPath().path + "/"
+        guard let walker = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: [.isRegularFileKey], options: []
+        ) else {
+            return result
+        }
+        for case let url as URL in walker {
+            let values: URLResourceValues? = try? url.resourceValues(forKeys: [.isRegularFileKey])
+            if values?.isRegularFile != true {
+                continue
+            }
+            let path: String = url.resolvingSymlinksInPath().path
+            guard path.hasPrefix(base), let sha = UndoHash.sha256(ofFileAt: url) else {
+                continue
+            }
+            result[String(path.dropFirst(base.count))] = sha
+        }
+        return result
+    }
+
+    /// Where a section's published-pages fragments are
+    /// (`deploy.py`'s `record_published_pages`).
+    static func fragmentFolder(courseDirectory: URL, section: Int) -> URL {
+        return courseDirectory
+            .appendingPathComponent(".publish_state", isDirectory: true)
+            .appendingPathComponent("section\(section).published-pages", isDirectory: true)
+    }
+
+    /// The fragments' names now, by name alone, never by time.
+    static func fragmentNames(in folder: URL) -> Set<String> {
+        var names: Set<String> = []
+        let found: [String] = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in found where name.hasSuffix(".json") && !name.hasPrefix(".") {
+            names.insert(name)
+        }
+        return names
+    }
+}
