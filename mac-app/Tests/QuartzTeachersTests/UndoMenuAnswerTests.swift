@@ -462,11 +462,14 @@ extension UndoMenuAnswerTests {
     }
 
     /// Another working folder opened in the same window, with a course of
-    /// the same code selected: the step's course is named at once.
-    func testOpeningAnotherWorkingFolderNamesTheStepsCourseAtOnce() async throws {
+    /// the same code selected: the menu reads that folder's list (#899 M2,
+    /// Round 24), so nothing of the first folder's step is shown, at once.
+    func testOpeningAnotherWorkingFolderShowsNothingOfTheFirstFoldersStep() async throws {
         let made = try await aStateAnsweredWithTheStepsCourseInFront(named: "another-folder")
         made.front.folder = scratch.appendingPathComponent("another-working-folder", isDirectory: true)
-        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section (TST1O)"))
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: false, title: "Undo"))
+        made.front.folder = made.root
+        XCTAssertEqual(made.state.answers.undo, UndoMenuAnswer(isEnabled: true, title: "Undo Add Section"))
     }
 }
 

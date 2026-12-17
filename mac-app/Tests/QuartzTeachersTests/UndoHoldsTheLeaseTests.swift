@@ -147,6 +147,8 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
                 CourseActivity.beginRestore(folderPath: root.path, courseCode: "TST1O")
             } else if what == "backup" {
                 CourseActivity.beginCopy(folderPath: root.path, courseCode: "TST1O")
+            } else if what == "renameUnitWord" {
+                XCTAssertNotNil(CourseActivity.beginUnitWordRename(folderPath: root.path, courseCode: "TST1O"))
             } else {
                 XCTFail("no holder '" + what + "'")
             }

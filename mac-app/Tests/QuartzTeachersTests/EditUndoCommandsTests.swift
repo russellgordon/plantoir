@@ -111,7 +111,7 @@ final class EditUndoCommandsTests: XCTestCase {
         let model: EditUndoCommandsModel = EditUndoCommandsModel(
             menuState: state,
             focus: { seen.focus },
-            move: { (direction: UndoDirection, named: UndoJudgedStep) async -> UndoOutcome in
+            move: { (direction: UndoDirection, named: UndoJudgedStep, _: UndoJournal) async -> UndoOutcome in
                 return await MainActor.run {
                     seen.moves.append(direction)
                     seen.namedSteps.append(named)
@@ -191,7 +191,7 @@ final class EditUndoCommandsTests: XCTestCase {
             typing: plain.typing,
             showCourse: plain.showCourse,
             say: plain.say,
-            obsidianCheck: { (_: UndoDirection, _: UndoJudgedStep) async -> UndoObsidianHold.Answer in
+            obsidianCheck: { (_: UndoDirection, _: UndoJudgedStep, _: UndoJournal) async -> UndoObsidianHold.Answer in
                 return seen.nextObsidianAnswer()
             },
             askToCloseObsidian: { (_: UndoObsidianHold.Request, direction: UndoDirection) async -> Bool in
