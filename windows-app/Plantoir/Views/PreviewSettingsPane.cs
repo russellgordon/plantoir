@@ -27,6 +27,7 @@ public sealed class PreviewSettingsPane
 
     private readonly AppSettings _settings;
     private readonly RadioButtons _choices;
+    private readonly SettingsControlPutBack<PreviewStartPage.Setting> _putBack;
 
     public PreviewSettingsPane(AppSettings settings)
     {
@@ -45,6 +46,11 @@ public sealed class PreviewSettingsPane
         AutomationProperties.SetName(_choices, PreviewStartPage.SettingLabel);
         // Shown as stored BEFORE listening, so opening the pane writes nothing.
         _choices.SelectedIndex = PreviewStartPage.Read(settings.PreviewOpensAt) == PreviewStartPage.Setting.LastViewed ? 1 : 0;
+        _putBack = new SettingsControlPutBack<PreviewStartPage.Setting>(
+            settings,
+            () => _choices.SelectedIndex == 1 ? PreviewStartPage.Setting.LastViewed : PreviewStartPage.Setting.FrontPage,
+            () => PreviewStartPage.Read(_settings.PreviewOpensAt),
+            stored => _choices.SelectedIndex = stored == PreviewStartPage.Setting.LastViewed ? 1 : 0);
         _choices.SelectionChanged += (_, _) => Choose();
         panel.Children.Add(_choices);
 
@@ -64,15 +70,12 @@ public sealed class PreviewSettingsPane
     {
         if (_choices.SelectedIndex < 0) return;
         var choice = _choices.SelectedIndex == 1 ? PreviewStartPage.Setting.LastViewed : PreviewStartPage.Setting.FrontPage;
-        if (PreviewStartPage.Read(_settings.PreviewOpensAt) == choice) return;
-        // The choice shows at once; the step is made off this thread, in the order begun (#949 E1d).
-        if (!await _settings.ChangePreviewOpensAtAsync(choice))
-        {
-            // The Undo step was refused (#899 Win-32): nothing changed, so the
-            // choice shown goes back to what is stored (which Choose then finds unchanged).
-            _choices.SelectedIndex = PreviewStartPage.Read(_settings.PreviewOpensAt) == PreviewStartPage.Setting.LastViewed ? 1 : 0;
-            return;
-        }
+        // The choice shows at once; the step is made off this thread, in the
+        // order begun (#949 E1d). Whether it is already stored is answered at
+        // its turn, never here: a change still in hand would be missed (#949
+        // E1d2). Unchanged or refused (#899 Win-32): the choice shown goes back
+        // to what is stored once no later change is in hand.
+        if (!await _putBack.ChooseAsync(choice, _settings.ChangePreviewOpensAtAsync)) return;
         ActivityTrail.Note(ActivityTrail.Event.PreviewStartPageChosenInSettings, PreviewStartPage.SettingChangedTrail(choice));
     }
 }

@@ -159,26 +159,15 @@ public sealed class DeployingSettingsPane
             };
             AutomationProperties.SetAutomationId(box, automationId);
             AutomationProperties.SetName(box, label);
-            // Each change is one Undo step (#899 Win-32); a step refused
-            // changes nothing, and the box goes back to what is stored (setting
-            // it to the stored value changes nothing again).
-            void ShowWhatIsStored()
-            {
-                bool stored = settings.AsksBeforeStopping(question);
-                if (box.IsChecked != stored) box.IsChecked = stored;
-            }
-            // The box shows the choice at once; the step is made off this
-            // thread, in the order begun (#949 E1d).
-            box.Checked += async (_, _) =>
-            {
-                await StopQuestionWording.SetAskedAsync(question, true, settings, StopQuestionChangedFrom.Settings);
-                ShowWhatIsStored();
-            };
-            box.Unchecked += async (_, _) =>
-            {
-                await StopQuestionWording.SetAskedAsync(question, false, settings, StopQuestionChangedFrom.Settings);
-                ShowWhatIsStored();
-            };
+            // Each change is one Undo step (#899 Win-32), made off this thread
+            // in the order begun (#949 E1d). A step refused changes nothing:
+            // the box goes back to what is stored once no later change is in
+            // hand, and that put-back is never a choice (#949 E1d2).
+            var putBack = new SettingsControlPutBack<bool>(
+                settings, () => box.IsChecked == true, () => settings.AsksBeforeStopping(question), stored => box.IsChecked = stored);
+            Task<bool> SetAsked(bool asked) => StopQuestionWording.SetAskedAsync(question, asked, settings, StopQuestionChangedFrom.Settings);
+            box.Checked += async (_, _) => await putBack.ChooseAsync(true, SetAsked);
+            box.Unchecked += async (_, _) => await putBack.ChooseAsync(false, SetAsked);
             // A question's Don't ask again, ticked while this pane is open,
             // shows here at once (#1009's review). Setting the box to what is
             // stored already changes nothing, so it writes no second trail
@@ -186,13 +175,13 @@ public sealed class DeployingSettingsPane
             void ShowStored(StopQuestion changed)
             {
                 if (changed != question) return;
-                box.DispatcherQueue.TryEnqueue(() => box.IsChecked = settings.AsksBeforeStopping(question));
+                box.DispatcherQueue.TryEnqueue(putBack.ShowWhatIsStored);
             }
             box.Loaded += (_, _) =>
             {
                 settings.StopQuestionSettingChanged -= ShowStored;
                 settings.StopQuestionSettingChanged += ShowStored;
-                box.IsChecked = settings.AsksBeforeStopping(question);
+                putBack.ShowWhatIsStored();
             };
             box.Unloaded += (_, _) => settings.StopQuestionSettingChanged -= ShowStored;
             panel.Children.Add(box);

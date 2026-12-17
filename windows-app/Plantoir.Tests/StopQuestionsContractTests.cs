@@ -285,8 +285,9 @@ public sealed class StopQuestionsContractTests : IDisposable
         Assert.Contains("StopQuestionWording.SectionHeader", pane);
         Assert.Contains("StopQuestionWording.SettingLabel(question)", pane);
         Assert.Contains("StopQuestionWording.Footer", pane);
-        Assert.Contains("await StopQuestionWording.SetAskedAsync(question, true, settings, StopQuestionChangedFrom.Settings);", pane);
-        Assert.Contains("await StopQuestionWording.SetAskedAsync(question, false, settings, StopQuestionChangedFrom.Settings);", pane);
+        Assert.Contains("StopQuestionWording.SetAskedAsync(question, asked, settings, StopQuestionChangedFrom.Settings);", pane);
+        Assert.Contains("await putBack.ChooseAsync(true, SetAsked);", pane);
+        Assert.Contains("await putBack.ChooseAsync(false, SetAsked);", pane);
     }
 
     // ---- one "under way" rule, and every route asks (#1009's first review) ------
