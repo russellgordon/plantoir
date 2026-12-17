@@ -55988,8 +55988,14 @@
       "editRedoCouldNotBeChanged": "Plantoir could not redo {action}, because “{page}” could not be changed. Wait a moment, then choose Edit > Redo again.",
       "editUndoSettingsCouldNotBeChanged": "Plantoir could not undo {action}, because this course's settings could not be changed. Wait a moment, then choose Edit > Undo again.",
       "editRedoSettingsCouldNotBeChanged": "Plantoir could not redo {action}, because this course's settings could not be changed. Wait a moment, then choose Edit > Redo again.",
-      "editUndoDiskFull": "Plantoir could not undo {action}, because your {computer}'s disk is full. Make some room, then choose Edit > Undo again.",
-      "editRedoDiskFull": "Plantoir could not redo {action}, because your {computer}'s disk is full. Make some room, then choose Edit > Redo again.",
+      "editUndoDiskFull": "Plantoir could not undo {action}, because {disk} is full. Make some room, then choose Edit > Undo again.",
+      "editRedoDiskFull": "Plantoir could not redo {action}, because {disk} is full. Make some room, then choose Edit > Redo again.",
+      "diskFullDisk": {
+        "placeholder": "{disk}",
+        "mac": "this Mac's disk",
+        "windows": "your PC's disk",
+        "why": "Round 33 number 1 of 2026-12-12-RULINGS-pm (2026-12-17), approved word for word: the Mac says \"because this Mac's disk is full\", Windows \"your PC's disk\", as the contract's other Windows sentences do. The determiner differs, so the placeholder carries determiner and noun together (not {computer} or {machine}, which are the bare noun)."
+      },
       "undoRollOverNewWebsiteTitle": "Delete the new website too?",
       "undoRollOverNewWebsiteMessage": "Section {section} of {course} is back as it was before Roll Over. The new website you deployed is still online, and this section still uses it. Last year's website was not changed.\n\nIf you delete the new website, links students have saved to it will stop working, and Undo can't bring it back.",
       "undoRollOverNewWebsiteKeepButton": "Keep Website",

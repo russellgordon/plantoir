@@ -18,7 +18,7 @@
   "classes": [
    "TheWordsApprovedOn1217Tests"
   ],
-  "mustFail": "testAFullDiskSaysYourMacsDiskIsFull",
+  "mustFail": "testAFullDiskSaysThisMacsDiskIsFull",
   "breaks": "a full disk says could not be changed"
  },
  {
@@ -42,5 +42,27 @@
   ],
   "mustFail": "testAFileThatIsNotAPageIsNeverNamed",
   "breaks": "a hidden file is named"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "    static let diskFullDisk: String = \"this Mac's disk\"",
+  "replace": "    static let diskFullDisk: String = \"your Mac's disk\"",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAFullDiskSaysThisMacsDiskIsFull",
+  "breaks": "the Mac says your Mac's disk, not the approved this Mac's disk"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "                    stagingFoundTheDiskFull = failure == ENOSPC || failure == EDQUOT",
+  "replace": "                    stagingFoundTheDiskFull = false",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAFullDiskDuringTheStagingWriteIsReportedAsAFullDisk",
+  "breaks": "a full disk during the staging write is reported as could not be changed"
  }
 ]

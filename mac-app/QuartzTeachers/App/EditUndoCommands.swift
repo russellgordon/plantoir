@@ -1170,12 +1170,16 @@ nonisolated enum EditUndoWording {
         return settingsCouldNotBeChangedParts(direction, action: action).sentence
     }
 
-    /// `editUndoDiskFull` or `editRedoDiskFull`, "your Mac", as title and
-    /// message.
+    /// The Mac's words for `{disk}` in `editUndoDiskFull` (undo.wording's
+    /// `diskFullDisk.mac`, Round 33 number 1: "this Mac's disk").
+    static let diskFullDisk: String = "this Mac's disk"
+
+    /// `editUndoDiskFull` or `editRedoDiskFull`, "this Mac's disk", as
+    /// title and message.
     static func diskFullParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
         let item: String = UndoMenuTitles.word(direction)
         return EditUndoMessage(
-            title: "Plantoir could not \(verb(direction)) \(action), because your Mac's disk is full.",
+            title: "Plantoir could not \(verb(direction)) \(action), because \(diskFullDisk) is full.",
             message: "Make some room, then choose Edit > \(item) again."
         )
     }

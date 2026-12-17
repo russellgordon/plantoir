@@ -69,6 +69,15 @@ public sealed class TheWordsDroppedOn1217Tests
     }
 
     [Fact]
+    public void TheDiskIsWindowsOwnWordsInTheContract()
+    {
+        // Round 33 number 1: "your PC's disk" here, "this Mac's disk" on the mac.
+        JsonObject disk = UndoWording["diskFullDisk"]!.AsObject();
+        Assert.Equal("{disk}", disk["placeholder"]!.GetValue<string>());
+        Assert.Equal(disk["windows"]!.GetValue<string>(), EditUndoWording.DiskFullDisk);
+    }
+
+    [Fact]
     public void NothingIsHeldAheadOfTheUndoWordingAnyMore()
     {
         Assert.DoesNotContain(NamedGapLedger.All, entry => entry.Area == NamedGapLedger.UndoWordingAheadOfTheContract);

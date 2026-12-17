@@ -390,9 +390,9 @@ final class UndoSweepFindingsTests: XCTestCase {
             "editUndoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.backward, action: "{action}"),
             "editRedoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.forward, action: "{action}"),
             "editUndoDiskFull": EditUndoWording.diskFull(.backward, action: "{action}")
-                .replacingOccurrences(of: "your Mac", with: "your {computer}"),
+                .replacingOccurrences(of: EditUndoWording.diskFullDisk, with: "{disk}"),
             "editRedoDiskFull": EditUndoWording.diskFull(.forward, action: "{action}")
-                .replacingOccurrences(of: "your Mac", with: "your {computer}"),
+                .replacingOccurrences(of: EditUndoWording.diskFullDisk, with: "{disk}"),
             // After Undo of a Roll Over whose new website was deployed since
             // (#899 u7-28, Round 22 number 1).
             "undoRollOverNewWebsiteTitle": UndoNewWebsiteAfterRollOver.title,

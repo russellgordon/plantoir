@@ -57,10 +57,13 @@ internal static class EditUndoWording
     internal const string RedoCouldNotBeChanged = "Plantoir could not redo {action}, because “{page}” could not be changed. Wait a moment, then choose Edit > Redo again.";
 
     /// <summary>The disk is full (the mac's half: <c>editUndoDiskFull</c>).</summary>
-    internal const string UndoDiskFull = "Plantoir could not undo {action}, because your {computer}'s disk is full. Make some room, then choose Edit > Undo again.";
+    internal const string UndoDiskFull = "Plantoir could not undo {action}, because {disk} is full. Make some room, then choose Edit > Undo again.";
 
     /// <summary>The mac's half: <c>editRedoDiskFull</c>.</summary>
-    internal const string RedoDiskFull = "Plantoir could not redo {action}, because your {computer}'s disk is full. Make some room, then choose Edit > Redo again.";
+    internal const string RedoDiskFull = "Plantoir could not redo {action}, because {disk} is full. Make some room, then choose Edit > Redo again.";
+
+    /// <summary>Windows' words for <c>{disk}</c> (<c>undo.wording.diskFullDisk.windows</c>; the Mac says "this Mac's disk", Round 33 number 1).</summary>
+    internal const string DiskFullDisk = "your PC's disk";
 
     /// <summary>The trail's reason when the step the item named is no longer the newest.</summary>
     internal const string ReasonNotTheNamedStep = "the step it named was no longer the newest";
@@ -89,6 +92,7 @@ internal static class EditUndoWording
         string filled = text.Replace("{action}", action, StringComparison.Ordinal);
         if (page is not null) filled = filled.Replace("{page}", page, StringComparison.Ordinal);
         if (course is not null) filled = filled.Replace("{course}", course, StringComparison.Ordinal);
+        filled = filled.Replace("{disk}", DiskFullDisk, StringComparison.Ordinal);
         return filled.Replace("{computer}", MachineWord.Name, StringComparison.Ordinal);
     }
 

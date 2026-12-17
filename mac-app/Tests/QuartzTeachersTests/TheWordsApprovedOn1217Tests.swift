@@ -40,16 +40,63 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
     }
 
     /// A full disk says so, and the trail line says why. MUST FAIL with
-    /// "could not be changed" said.
-    func testAFullDiskSaysYourMacsDiskIsFull() {
+    /// "could not be changed" said, or with "your Mac's disk" (Round 33
+    /// number 1 approved "this Mac's disk" word for word).
+    func testAFullDiskSaysThisMacsDiskIsFull() {
         let refusal: UndoRefusal = .couldNotWrite(path: "courses/ICS3U/Section 1/Classes/Unit 1, Day 1.md", diskIsFull: true)
         XCTAssertEqual(
             said(refusal, .backward),
-            "Plantoir could not undo Publish Pages, because your Mac's disk is full. Make some room, then choose Edit > Undo again."
+            "Plantoir could not undo Publish Pages, because this Mac's disk is full. Make some room, then choose Edit > Undo again."
+        )
+        XCTAssertEqual(
+            said(refusal, .forward, title: "Redo Publish Pages"),
+            "Plantoir could not redo Publish Pages, because this Mac's disk is full. Make some room, then choose Edit > Redo again."
         )
         XCTAssertEqual(
             EditUndoWording.reason(of: UndoOutcome.refused(refusal, clearedTheList: false)),
             "nothing could be written to courses/ICS3U/Section 1/Classes/Unit 1, Day 1.md, because the disk is full"
+        )
+    }
+
+    /// The contract carries both approved words for `{disk}`: the Mac's
+    /// "this Mac's disk", Windows' "your PC's disk".
+    func testTheContractCarriesBothDisksWords() throws {
+        let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
+        let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
+        let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        let disk: [String: Any] = try XCTUnwrap(wording["diskFullDisk"] as? [String: Any])
+        XCTAssertEqual(disk["placeholder"] as? String, "{disk}")
+        XCTAssertEqual(disk["mac"] as? String, EditUndoWording.diskFullDisk)
+        XCTAssertEqual(disk["windows"] as? String, "your PC's disk")
+    }
+
+    /// Through `UndoCheck`: a staging write that fails as a full disk does
+    /// (ENOSPC) is refused as `couldNotWrite` with `diskIsFull`, and says
+    /// the disk is full. MUST FAIL with `stagingFoundTheDiskFull` never set.
+    func testAFullDiskDuringTheStagingWriteIsReportedAsAFullDisk() throws {
+        let parent: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("words-1217-\(UUID().uuidString)", isDirectory: true)
+        defer {
+            UndoKillPoints.stagingWriteFailsAt = nil
+            try? FileManager.default.removeItem(at: parent)
+        }
+        let place: (root: URL, journalFolder: URL) = try UndoContractReplay.scratch(under: parent, named: "full-disk")
+        let path: String = "courses/TST1O/Section 1/Classes/Page 1.md"
+        try UndoContractReplay.write("---\ntitle: Page 1\npublish: false\n---\nBody.\n", to: path, in: place.root)
+        let journal: UndoJournal = UndoJournal(folderURL: place.journalFolder)
+        let stepChanges: [UndoFileChange] = UndoContractReplay.changes(setting: [(path: path, key: "publish", line: "publish: true")], in: place.root)
+        _ = JournaledWrite.perform(UndoContractReplay.draft(changes: stepChanges, root: place.root, action: "publishPages"), in: journal)
+        UndoKillPoints.stagingWriteFailsAt = { index in index == 0 }
+        let outcome: UndoOutcome = journal.undoNewest(resolveRoot: { _ in place.root })
+        UndoKillPoints.stagingWriteFailsAt = nil
+        guard case .refused(.couldNotWrite(let refusedPath, let diskIsFull), _) = outcome else {
+            return XCTFail("not refused as couldNotWrite: \(outcome)")
+        }
+        XCTAssertEqual(refusedPath, path)
+        XCTAssertTrue(diskIsFull)
+        XCTAssertEqual(
+            EditUndoWording.whatToSay(outcome, .backward, judged: judged("Undo Publish Pages"))?.sentence,
+            "Plantoir could not undo Publish Pages, because this Mac's disk is full. Make some room, then choose Edit > Undo again."
         )
     }
 
