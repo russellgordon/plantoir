@@ -112,11 +112,27 @@ internal static class UndoObsidianHold
     /// <summary>The question's title: the rename's own (<c>undoObsidianHoldTitle</c>).</summary>
     internal static string TitleText(string course) => CourseRenamer.ObsidianHoldTitle(course);
 
-    /// <summary>Stub.</summary>
-    internal static string DidNotCloseTitle => "";
+    /// <summary>The title when Obsidian was still running after the wait (Round 28 number 4; <c>undo.wording.renameCourseObsidianDidNotCloseTitle</c>).</summary>
+    internal static string DidNotCloseTitle => "Obsidian didn’t close";
 
-    /// <summary>Stub.</summary>
-    internal static string? DidNotCloseText(Question question) => "";
+    /// <summary>
+    /// What is said when Obsidian was still running after the wait
+    /// (<see cref="HeldKind.ObsidianDidNotClose"/>), for Undo or Redo of Rename
+    /// Course (Round 28 number 4); null for the other questions, which have no
+    /// ruled words yet.
+    /// </summary>
+    internal static string? DidNotCloseText(Question question)
+    {
+        switch (question)
+        {
+            case Question.UndoRenameCourse:
+                return "Plantoir did not undo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.";
+            case Question.RedoRenameCourse:
+                return "Plantoir did not redo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Redo again.";
+            default:
+                return null;
+        }
+    }
 
     /// <summary>The go-ahead's words, by direction.</summary>
     internal static string ButtonText(Direction direction) => direction == Direction.Undo ? UndoButtonWords : RedoButtonWords;
