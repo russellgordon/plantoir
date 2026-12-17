@@ -365,6 +365,11 @@ final class UndoMenuState {
             if self.newestAskingFor[redo] != number {
                 return
             }
+            // The same answer again changes nothing: no refresh, so asking
+            // can never feed itself.
+            if self.keptHostAnswers[answer.asked] == answer {
+                return
+            }
             self.keptHostAnswers[answer.asked] = answer
             if answer.asked == self.judgedRedo {
                 await self.refresh()
