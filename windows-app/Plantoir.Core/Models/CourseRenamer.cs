@@ -140,6 +140,17 @@ public static class CourseRenamer
             ? SpecialNames.RestoreCourseUnderWayMenuReason
             : null;
 
+    /// <summary>
+    /// Rename Course's refusal while the course's Unit word is being renamed
+    /// in any window, or null (#949 E7 review, MEDIUM 2): Round 15's
+    /// <c>refusedForAnotherChange.renameCourse</c>, then the wait. Asked at
+    /// the click, before the dialog, and again when the rename begins.
+    /// </summary>
+    public static string? UnitWordRenameRefusal(string workingFolder, string courseCode) =>
+        CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode)
+            ? RefusedForAnotherChange.Said(RefusedForAnotherChange.RenameCourse(courseCode, listIsBusy: false))
+            : null;
+
     internal static async Task<UnderWay> RenameUnderWayAsync(Course course, string requestedCode, string coursesDirectory,
         IEnumerable<string> existingCodes, UndoForThisProcess? undo)
     {
@@ -152,6 +163,12 @@ public static class CourseRenamer
         }
 
         string workingFolder = WorkingFolderOf(coursesDirectory);
+        // A Rename Unit Word of the course, in any window (#949 E7 review,
+        // MEDIUM 2; the mac's rename, u7-19c, Round 19 number 1): greyed first,
+        // refused here when the click beat the grey, since the course rename
+        // moves the folder its swaps name.
+        if (UnitWordRenameRefusal(workingFolder, course.Code) is { } unitWord)
+            throw new InvalidOperationException(unitWord);
         CourseActivity.CourseRenameClaim claim = CourseActivity.BeginCourseRename(workingFolder, course.Code, newCode)
             ?? throw new InvalidOperationException(CourseActivity.FolderRenameRefusal(workingFolder, course.Code)
                                                    ?? CourseActivity.FolderRenameRefusal(workingFolder, newCode)

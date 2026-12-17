@@ -220,6 +220,20 @@ public sealed class AssistToolRunner
         "add_next_class", "plan_add_next_class",
     };
 
+    /// <summary>
+    /// Why a tool that adds a class waits now, or null (#949 E7; the mac's
+    /// <c>addClassWaitsForARename</c>): the course's Unit word is being
+    /// renamed in any window of this copy. Asked by the runner and, before a
+    /// plan is shown, by the assistant window (E7 review, MEDIUM 1).
+    /// </summary>
+    internal static string? AddClassWaits(string toolName, string? workingFolder, string courseCode, ClassNoun noun)
+    {
+        if (!AddClassTools.Contains(toolName) || workingFolder is null) return null;
+        if (!Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode)) return null;
+        return Plantoir.Core.Undo.RefusedForAnotherChange.Said(
+            Plantoir.Core.Undo.RefusedForAnotherChange.AddClass(noun, courseCode, listIsBusy: false));
+    }
+
     private bool ThisSectionIsBeingDeployed() => SectionIsBeingDeployed?.Invoke() == true;
 
     /// <summary>
@@ -279,10 +293,8 @@ public sealed class AssistToolRunner
         // window of this copy, since the new page would keep the old word.
         // An outside assistant's server is held back by the rename's build
         // lease instead (OutsideChangeGate).
-        if (AddClassTools.Contains(name) && WorkingFolder is { } addingIn
-            && Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(addingIn, _courseCode))
-            return Handed(Plantoir.Core.Undo.RefusedForAnotherChange.Said(
-                Plantoir.Core.Undo.RefusedForAnotherChange.AddClass(CourseNoun, _courseCode, listIsBusy: false)));
+        if (AddClassWaits(name, WorkingFolder, _courseCode, CourseNoun) is { } addClassWaits)
+            return Handed(addClassWaits);
 
         // #690: Open in Obsidian is answered by the APP, by pressing the
         // section window's own button (#681's route), never by the server,

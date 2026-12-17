@@ -126,6 +126,12 @@ public static class AssistSectionRestore
         // folder of the course under way in any window refuses before the
         // backup is read or anything is moved.
         string workingFolder = WorkingFolderOf(coursesDirectory);
+        // #949 E7 review, MEDIUM 2 (the mac's AssistSectionRestore 298): a
+        // Rename Unit Word of the course in any window, first, with Round 15's
+        // sentence for the section.
+        if (Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode))
+            throw new Problem(Plantoir.Core.Undo.RefusedForAnotherChange.Said(
+                Plantoir.Core.Undo.RefusedForAnotherChange.RestoreSection(sectionNumber, courseCode, listIsBusy: false)));
         if (Plantoir.Core.Models.CourseActivity.FolderRenameRefusal(workingFolder, courseCode) is { } renaming)
             throw new Problem(renaming);
         if (!File.Exists(backupPath) || BackupItem.From(backupPath, courseCode) is not { } item)

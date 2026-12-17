@@ -1588,6 +1588,22 @@ public sealed class AssistAgent
     /// </summary>
     private async Task<List<Line>> ShowPlan(string twinName, JsonObject call, CancellationToken cancellation)
     {
+        // #949 E7 review, MEDIUM 1 (the mac's planAddNextClass, which asks
+        // addClassWaitsForARename first): while the course's Unit word is
+        // being renamed, the plan to add a class is refused AT the plan, with
+        // Round 21 number 4's sentence, before the server is called and with
+        // no "Shall I go ahead?" under it.
+        if (AssistToolRunner.AddClassWaits(twinName, WorkingFolder, _courseCode, CourseNoun) is { } addClassWaits)
+        {
+            _messages.Add(new JsonObject
+            {
+                ["role"] = "tool",
+                ["tool_call_id"] = call["id"]?.DeepClone(),
+                ["content"] = addClassWaits,
+            });
+            return new List<Line> { new("assistant", addClassWaits) };
+        }
+
         var answer = await _tools.CallTool(twinName, ArgumentsOf(call), OnToolProgress, cancellation);
         if (answer.ConversationBackupPath is { } savedCopy) OnConversationBackup?.Invoke(savedCopy);
 

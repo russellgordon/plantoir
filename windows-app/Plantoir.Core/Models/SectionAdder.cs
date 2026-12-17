@@ -28,9 +28,37 @@ public static class SectionAdder
     /// <param name="created">The moment written into every page the add makes or gives keys (a test pins it).</param>
     /// <param name="undo">The list, mode and trail: this process's by default, a test's own in a test.</param>
     /// <param name="door">A test's door over <paramref name="undo"/>; the list's own by default.</param>
+    /// <summary>
+    /// Add Section's refusal at the menu's click while the course's Unit word
+    /// is being renamed in any window, or null (#949 E7 review, MEDIUM 2; the
+    /// mac's <c>addSectionWaitsForTheUnitWord</c>): Round 23 number 2's
+    /// sentence for the number the dialog would offer, then the wait.
+    /// </summary>
+    public static string? WaitsForTheUnitWord(string workingFolder, Course course) =>
+        CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, course.Code)
+            ? RefusedForAnotherChange.Said(RefusedForAnotherChange.AddSection(SuggestedNumber(course.SectionNumbers), course.Code, listIsBusy: false))
+            : null;
+
+    /// <summary>
+    /// Why the dialog's Add Section waits, or null (#949 E7 review, MEDIUM 2;
+    /// the mac's u7-19d item 1): a Rename folder, a whole-course restore or a
+    /// Rename Unit Word of the course, in any window, with the reason line
+    /// that long change greys items with.
+    /// </summary>
+    public static string? AddWaits(Course course) =>
+        HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath) is { } folder
+            ? CourseActivity.LongChangeMenuReason(folder, course.Code)
+            : null;
+
     internal static void AddSection(int number, Course course, string created, UndoForThisProcess? undo, UndoDoor? door)
     {
         var config = course.Configuration;
+        // A long change of the course in any window (the mac's planTheSection,
+        // u7-19d item 1): the dialog's Add is greyed meanwhile, and refused
+        // here when the click beat the grey, since the new section would copy
+        // a tree and settings that change under it.
+        if (AddWaits(course) is not null)
+            throw new SectionAddException(RefusedForAnotherChange.Said(RefusedForAnotherChange.AddSection(number, course.Code, listIsBusy: false)));
         if (config.SectionNumbers.Contains(number))
             throw new SectionAddException($"Section {number} of {course.Code} already exists.");
         string sectionDir = course.SectionDirectory(number);
