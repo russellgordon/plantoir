@@ -104,7 +104,13 @@ public sealed class ObsidianOpenRouteTests : IDisposable
         }
         public string? CarriedFolder => Carried;
         public string? DefaultsFolder => Defaults;
-        public ObsidianFigureAddOnsAnswer Answer { get => Stored; set { Asked.Add("answer " + value); Stored = value; } }
+        public ObsidianFigureAddOnsAnswer Answer => Stored;
+        public Task StoreAnswerAsync(ObsidianFigureAddOnsAnswer answer)
+        {
+            Asked.Add("answer " + answer);
+            Stored = answer;
+            return Task.CompletedTask;
+        }
         public async Task<ObsidianFigureAddOnsTrail.Answered> AskOfferAsync(ObsidianAddOnsRequest request)
         {
             Asked.Add(request.CourseIsOpen ? "offer while open" : "offer");

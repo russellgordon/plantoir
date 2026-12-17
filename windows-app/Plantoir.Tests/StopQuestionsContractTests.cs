@@ -94,7 +94,7 @@ public sealed class StopQuestionsContractTests : IDisposable
     // ---- the cases ---------------------------------------------------------------
 
     [Fact]
-    public void EveryCaseHolds()
+    public async Task EveryCaseHolds()
     {
         var cases = Contract["cases"]!.AsArray();
         Assert.True(cases.Count >= 14, $"only {cases.Count} stopQuestions cases");
@@ -128,11 +128,11 @@ public sealed class StopQuestionsContractTests : IDisposable
                 {
                     case "pressCancel": stops = asking.PressCancel(running); break;
                     case "tickDontAskAgain": asking.DontAskAgain = true; break;
-                    case "chooseStop": asking.ChooseStop(); stops = true; break;
+                    case "chooseStop": await asking.ChooseStop(); stops = true; break;
                     case "chooseCancel": asking.ChooseCancel(); break;
                     case "taskEnded": asking.TaskEnded(); break;
-                    case "settingsTurnOn": StopQuestionWording.SetAsked(question!.Value, true, settings, StopQuestionChangedFrom.Settings, written.Add); break;
-                    case "settingsTurnOff": StopQuestionWording.SetAsked(question!.Value, false, settings, StopQuestionChangedFrom.Settings, written.Add); break;
+                    case "settingsTurnOn": await StopQuestionWording.SetAskedAsync(question!.Value, true, settings, StopQuestionChangedFrom.Settings, written.Add); break;
+                    case "settingsTurnOff": await StopQuestionWording.SetAskedAsync(question!.Value, false, settings, StopQuestionChangedFrom.Settings, written.Add); break;
                     default: throw new Xunit.Sdk.XunitException($"{name}: unknown step {step}");
                 }
                 Assert.True(c["stopsAfterStep"]![index]!.GetValue<bool>() == stops, $"{name}, step {index + 1} ({step}): stops {stops}");
@@ -201,15 +201,15 @@ public sealed class StopQuestionsContractTests : IDisposable
     }
 
     [Fact]
-    public void BothQuestionsAreAskedUntilTheTeacherSaysOtherwise_AndTheAnswerIsKept()
+    public async Task BothQuestionsAreAskedUntilTheTeacherSaysOtherwise_AndTheAnswerIsKept()
     {
         // A store and an Undo list of its own: never this machine's (#899 Win-33).
         using var own = new SettingsOfItsOwn();
         var fresh = own.Settings;
         Assert.True(fresh.AsksBeforeStoppingADeploy);
         Assert.True(fresh.AsksBeforeStoppingAShare);
-        Assert.True(fresh.ChangeAsksBeforeStopping(StopQuestion.Deploy, false));
-        Assert.False(fresh.ChangeAsksBeforeStopping(StopQuestion.Deploy, false));
+        Assert.True(await fresh.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, false));
+        Assert.False(await fresh.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, false));
         var loaded = own.Stored();
         Assert.False(loaded.AsksBeforeStoppingADeploy);
         Assert.True(loaded.AsksBeforeStoppingAShare);
@@ -285,8 +285,8 @@ public sealed class StopQuestionsContractTests : IDisposable
         Assert.Contains("StopQuestionWording.SectionHeader", pane);
         Assert.Contains("StopQuestionWording.SettingLabel(question)", pane);
         Assert.Contains("StopQuestionWording.Footer", pane);
-        Assert.Contains("StopQuestionWording.SetAsked(question, true, settings, StopQuestionChangedFrom.Settings)", pane);
-        Assert.Contains("StopQuestionWording.SetAsked(question, false, settings, StopQuestionChangedFrom.Settings)", pane);
+        Assert.Contains("await StopQuestionWording.SetAskedAsync(question, true, settings, StopQuestionChangedFrom.Settings);", pane);
+        Assert.Contains("await StopQuestionWording.SetAskedAsync(question, false, settings, StopQuestionChangedFrom.Settings);", pane);
     }
 
     // ---- one "under way" rule, and every route asks (#1009's first review) ------
@@ -305,7 +305,7 @@ public sealed class StopQuestionsContractTests : IDisposable
     }
 
     [Fact]
-    public void ACancelInTheGapMarksTheRunCancelled_SoTheDeployNeverStarts()
+    public async Task ACancelInTheGapMarksTheRunCancelled_SoTheDeployNeverStarts()
     {
         var runner = new ScriptRunner { IsBetweenPhases = true };
         runner.CancelByUser();
@@ -724,7 +724,7 @@ public sealed class StopQuestionsContractTests : IDisposable
     }
 
     [Fact]
-    public void AChangedQuestionIsAnnounced_OncePerChange_SoAnOpenSettingsShowsIt()
+    public async Task AChangedQuestionIsAnnounced_OncePerChange_SoAnOpenSettingsShowsIt()
     {
         // A store and an Undo list of its own: never this machine's (#899 Win-33).
         using var own = new SettingsOfItsOwn();
@@ -734,9 +734,9 @@ public sealed class StopQuestionsContractTests : IDisposable
         var asking = new StopQuestionAsking(StopQuestion.Deploy, settings, note: _ => { });
         asking.PressCancel(taskCanStillBeStopped: true);
         asking.DontAskAgain = true;
-        asking.ChooseStop();
+        await asking.ChooseStop();
         Assert.Equal(new[] { StopQuestion.Deploy }, heard);
-        StopQuestionWording.SetAsked(StopQuestion.Deploy, false, settings, StopQuestionChangedFrom.Settings, _ => { });
+        await StopQuestionWording.SetAskedAsync(StopQuestion.Deploy, false, settings, StopQuestionChangedFrom.Settings, _ => { });
         Assert.Single(heard);
         string pane = AppSource("Views", "DeployingSettingsPane.cs");
         Assert.Contains("settings.StopQuestionSettingChanged += ShowStored;", pane);

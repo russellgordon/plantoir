@@ -593,6 +593,9 @@ public sealed partial class MainWindow : Window
     /// <summary>While the last window's close waits for the start of the year's Go to end (#912 C): a second close asks nothing.</summary>
     private bool _waitingForGo;
 
+    /// <summary>While the last window's close waits for a Settings change in hand to be made (#949 E1d): a second close asks nothing.</summary>
+    private bool _waitingForSettings;
+
     /// <summary>The wait above has been done once; the close that follows does not wait again.</summary>
     private bool _copiesWaitedFor;
 
@@ -636,6 +639,8 @@ public sealed partial class MainWindow : Window
             if (_waitingForCopies || _waitingForSwaps) { args.Cancel = true; pass.NotAQuit(); return; }
             // The same for the wait for the start of the year's Go (#912 C).
             if (_waitingForGo) { args.Cancel = true; pass.NotAQuit(); return; }
+            // The same for the wait for a Settings change in hand (#949 E1d).
+            if (_waitingForSettings) { args.Cancel = true; pass.NotAQuit(); return; }
             if (!App.ClosingThisQuits(this)) { pass.NotAQuit(); return; }
 
             if (!_quitConfirmed)
@@ -700,9 +705,14 @@ public sealed partial class MainWindow : Window
             // for too, as a swap is (#912 C, Russell's ruling of 2026-12-12),
             // never while Windows ends the session (the copy's rule).
             bool waitsForGo = !Services.SessionEnding.IsEnding && StartOfYearGoing.AnyIsRunning;
+            // A Settings change is made off the window's thread (#949 E1d): the
+            // quit waits for one in hand as it waited for the step itself. An
+            // Account ID typed and not committed is committed first.
+            Views.SettingsWindow.NoteBeforeQuit();
+            bool waitsForSettings = App.Settings.AChangeIsInHand;
             bool waitsForCopies = ToolchainReadiness.ClosingWaitsForTheCopy(closingQuits: true, ToolchainReadiness.AnyCopyIsWriting,
                                                                             Services.SessionEnding.IsEnding, _copiesWaitedFor);
-            if (!waitsForCopies && !waitsForSwaps && !waitsForGo)
+            if (!waitsForCopies && !waitsForSwaps && !waitsForGo && !waitsForSettings)
             {
                 pass.TheCloseGoesThrough();
                 return;
@@ -742,6 +752,15 @@ public sealed partial class MainWindow : Window
                 _waitingForGo = false;   // before Close(), as the swap's flag
                 App.LogDiagnostic("closing: the start of the year's Go has ended");
             }
+            if (waitsForSettings)
+            {
+                // Shows nothing new: Settings keeps the choice shown.
+                _waitingForSettings = true;
+                App.LogDiagnostic("closing waits for a Settings change to be made");
+                await App.Settings.WhenTheChangesInHandEnd();
+                _waitingForSettings = false;   // before Close(), as the swap's flag
+                App.LogDiagnostic("closing: the Settings change has been made");
+            }
             // A window opened while this one waited: this close no longer
             // quits, so the pass ends taking the quit back and the copies held
             // back for it go ahead after all. Otherwise the next pass decides.
@@ -756,6 +775,7 @@ public sealed partial class MainWindow : Window
             _waitingForCopies = false;
             _waitingForSwaps = false;
             _waitingForGo = false;
+            _waitingForSettings = false;
             pass.TakeBack();
         }
     }

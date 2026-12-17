@@ -64,11 +64,9 @@ public sealed class ObsidianWorld : IObsidianWorld
 
     public string? DefaultsFolder => BundledToolchain.SupportPath("obsidian_defaults/.obsidian");
 
-    public ObsidianFigureAddOnsAnswer Answer
-    {
-        get => App.Settings.ObsidianFigureAddOnsAnswer;
-        set => App.Settings.ObsidianFigureAddOnsAnswer = value;
-    }
+    public ObsidianFigureAddOnsAnswer Answer => App.Settings.ObsidianFigureAddOnsAnswer;
+
+    public Task StoreAnswerAsync(ObsidianFigureAddOnsAnswer answer) => App.Settings.AnswerObsidianFigureAddOnsAsync(answer);
 
     /// <summary>
     /// The offer, BEFORE Obsidian opens: Add Them (the default), Not Now, and a

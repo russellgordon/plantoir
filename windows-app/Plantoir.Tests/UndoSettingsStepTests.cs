@@ -99,28 +99,28 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// one of them written by <c>Save()</c> again instead of the step.
     /// </summary>
     [Fact]
-    public void EachChoiceIsOneStepOfItsPreference()
+    public async Task EachChoiceIsOneStepOfItsPreference()
     {
-        Assert.True(_settings.ChangePreviewOpensAt(PreviewStartPage.Setting.LastViewed));
+        Assert.True(await _settings.ChangePreviewOpensAtAsync(PreviewStartPage.Setting.LastViewed));
         Assert.False(AssertTheNewestStep(nameof(AppSettings.PreviewOpensAt), "\"frontPage\"", "\"lastViewed\"").ContainsKey("workingFolder"));
 
-        Assert.True(_settings.ChangeObsidianFigureAddOns(true));
+        Assert.True(await _settings.ChangeObsidianFigureAddOnsAsync(true));
         AssertTheNewestStep(nameof(AppSettings.ObsidianFigureAddOns), "\"notAsked\"", "\"yes\"");
 
-        Assert.True(_settings.ChangeAssistantModelChoice(AssistModelChoice.Smaller));
+        Assert.True(await _settings.ChangeAssistantModelChoiceAsync(AssistModelChoice.Smaller));
         AssertTheNewestStep(nameof(AppSettings.AssistantModelChoice), "\"automatic\"", "\"smaller\"");
 
-        Assert.True(_settings.ChangeAssistantAsksBeforeChanging(false));
+        Assert.True(await _settings.ChangeAssistantAsksBeforeChangingAsync(false));
         AssertTheNewestStep(nameof(AppSettings.AssistantAsksBeforeChanging), "true", "false");
 
-        Assert.True(_settings.ChangeAsksBeforeStopping(StopQuestion.Deploy, false));
+        Assert.True(await _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, false));
         AssertTheNewestStep(nameof(AppSettings.AsksBeforeStoppingADeploy), "true", "false");
 
-        Assert.True(_settings.ChangeAsksBeforeStopping(StopQuestion.Share, false));
+        Assert.True(await _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Share, false));
         AssertTheNewestStep(nameof(AppSettings.AsksBeforeStoppingAShare), "true", "false");
 
         // And back: the before is what the step before stored.
-        Assert.True(_settings.ChangeAsksBeforeStopping(StopQuestion.Share, true));
+        Assert.True(await _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Share, true));
         AssertTheNewestStep(nameof(AppSettings.AsksBeforeStoppingAShare), "false", "true");
 
         Assert.Equal(7, Steps().Count);
@@ -139,12 +139,12 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// with the frontmost folder not asked.
     /// </summary>
     [Fact]
-    public void AChoiceJoinsTheFolderOfTheFrontmostWindow()
+    public async Task AChoiceJoinsTheFolderOfTheFrontmostWindow()
     {
         string folder = _scribe.FullPath("A", "");
         _settings.FrontmostWorkingFolder = () => folder;
 
-        Assert.True(_settings.ChangeAssistantAsksBeforeChanging(false));
+        Assert.True(await _settings.ChangeAssistantAsksBeforeChangingAsync(false));
 
         JsonObject step = AssertTheNewestStep(nameof(AppSettings.AssistantAsksBeforeChanging), "true", "false");
         Assert.Equal(_scribe.WorkingFolder("A")["id"]!.ToJsonString(), step["workingFolder"]?["id"]?.ToJsonString());
@@ -161,17 +161,17 @@ public sealed class UndoSettingsStepTests : IDisposable
 
     /// <summary>A choice set to what the store already holds makes no step and returns false. MUST FAIL with the unchanged check dropped.</summary>
     [Fact]
-    public void AChoiceSetToWhatItIsMakesNoStep()
+    public async Task AChoiceSetToWhatItIsMakesNoStep()
     {
-        Assert.True(_settings.ChangeObsidianFigureAddOns(false));
+        Assert.True(await _settings.ChangeObsidianFigureAddOnsAsync(false));
         int afterTheAnswer = Steps().Count;
 
-        Assert.False(_settings.ChangeObsidianFigureAddOns(false));
-        Assert.False(_settings.ChangePreviewOpensAt(PreviewStartPage.Setting.FrontPage));
-        Assert.False(_settings.ChangeAssistantModelChoice(AssistModelChoice.Automatic));
-        Assert.False(_settings.ChangeAssistantAsksBeforeChanging(true));
-        Assert.False(_settings.ChangeAsksBeforeStopping(StopQuestion.Deploy, true));
-        Assert.False(_settings.ChangeAsksBeforeStopping(StopQuestion.Share, true));
+        Assert.False(await _settings.ChangeObsidianFigureAddOnsAsync(false));
+        Assert.False(await _settings.ChangePreviewOpensAtAsync(PreviewStartPage.Setting.FrontPage));
+        Assert.False(await _settings.ChangeAssistantModelChoiceAsync(AssistModelChoice.Automatic));
+        Assert.False(await _settings.ChangeAssistantAsksBeforeChangingAsync(true));
+        Assert.False(await _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, true));
+        Assert.False(await _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Share, true));
 
         Assert.Equal(afterTheAnswer, Steps().Count);
     }
@@ -183,11 +183,11 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// Undo writes the store.
     /// </summary>
     [Fact]
-    public void UndoAndRedoAreShownAndMakeNoNewStep()
+    public async Task UndoAndRedoAreShownAndMakeNoNewStep()
     {
         var noticed = new List<StopQuestion>();
         _settings.StopQuestionSettingChanged += question => noticed.Add(question);
-        Assert.True(_settings.ChangeAsksBeforeStopping(StopQuestion.Deploy, false));
+        Assert.True(await _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, false));
         Assert.Single(Steps());
         noticed.Clear();
 
@@ -204,7 +204,7 @@ public sealed class UndoSettingsStepTests : IDisposable
         Assert.Single(Steps());
 
         // Choosing what the Redo already shows changes nothing.
-        Assert.False(_settings.ChangeAsksBeforeStopping(StopQuestion.Deploy, false));
+        Assert.False(await _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, false));
         Assert.Single(Steps());
     }
 
@@ -254,10 +254,10 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// them, a text member as a JSON string and a switch as a JSON boolean.
     /// </summary>
     [Fact]
-    public void TheStoredValuesAreSpelledAsTodaysSave()
+    public async Task TheStoredValuesAreSpelledAsTodaysSave()
     {
-        _settings.ChangePreviewOpensAt(PreviewStartPage.Setting.LastViewed);
-        _settings.ChangeAssistantAsksBeforeChanging(false);
+        await _settings.ChangePreviewOpensAtAsync(PreviewStartPage.Setting.LastViewed);
+        await _settings.ChangeAssistantAsksBeforeChangingAsync(false);
 
         JObject asSaved = JObject.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(_settings, Newtonsoft.Json.Formatting.Indented));
         Assert.Equal(asSaved[nameof(AppSettings.PreviewOpensAt)]!.ToString(Newtonsoft.Json.Formatting.None), StoredSpelling(nameof(AppSettings.PreviewOpensAt)));
@@ -273,13 +273,13 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// with the in-memory value set before the step is made.
     /// </summary>
     [Fact]
-    public void ARefusedStepLeavesTheStoredValueShown()
+    public async Task ARefusedStepLeavesTheStoredValueShown()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_scribe.Journal.LockPath)!);
         bool changed;
         using (UndoLock.Take(_scribe.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
         {
-            changed = _settings.ChangeAssistantAsksBeforeChanging(false);
+            changed = await _settings.ChangeAssistantAsksBeforeChangingAsync(false);
         }
 
         Assert.False(changed);
@@ -313,7 +313,7 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// MUST FAIL with the ID written on every letter.
     /// </summary>
     [Fact]
-    public void TheAccountIdTypedLetterByLetterIsOneStepAtItsCommit()
+    public async Task TheAccountIdTypedLetterByLetterIsOneStepAtItsCommit()
     {
         int noticed = 0;
         void Count() => noticed++;
@@ -326,7 +326,7 @@ public sealed class UndoSettingsStepTests : IDisposable
             Assert.Equal("\"\"", StoredSpelling(nameof(AppSettings.CloudflareAccountId)));
             Assert.Empty(Steps());
 
-            AppSettings.AccountIdChange? change = _settings.CommitCloudflareAccountId();
+            AppSettings.AccountIdChange? change = await _settings.CommitCloudflareAccountIdAsync();
 
             Assert.Equal(new AppSettings.AccountIdChange("", AValidId), change);
             Assert.Single(Steps());
@@ -348,11 +348,11 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// unwired.
     /// </summary>
     [Fact]
-    public void ThePaneCommitsTheAccountIdAtEachOfItsMoments()
+    public async Task ThePaneCommitsTheAccountIdAtEachOfItsMoments()
     {
         TypeLetterByLetter(AValidId);
-        Assert.NotNull(_settings.CommitCloudflareAccountId());
-        Assert.Null(_settings.CommitCloudflareAccountId());
+        Assert.NotNull(await _settings.CommitCloudflareAccountIdAsync());
+        Assert.Null(await _settings.CommitCloudflareAccountIdAsync());
         Assert.Single(Steps());
 
         string pane = AppSource("Views", "DeployingSettingsPane.cs");
@@ -362,15 +362,15 @@ public sealed class UndoSettingsStepTests : IDisposable
         string whileTyping = pane[typing..typed];
         Assert.Contains("_settings.TypeCloudflareAccountId(", whileTyping);
         Assert.DoesNotContain("Commit", whileTyping);
-        Assert.Contains("if (args.Key == VirtualKey.Enter) NoteTheChange();", pane);
-        Assert.Contains("_field.LostFocus += (_, _) => NoteTheChange();", pane);
-        Assert.Contains("_settings.CommitCloudflareAccountId()", pane);
+        Assert.Contains("if (args.Key == VirtualKey.Enter) _ = NoteTheChange();", pane);
+        Assert.Contains("_field.LostFocus += (_, _) => _ = NoteTheChange();", pane);
+        Assert.Contains("await _settings.CommitCloudflareAccountIdAsync()", pane);
         Assert.DoesNotContain("ChangeCloudflareAccountId(", pane);
 
         string window = AppSource("Views", "SettingsWindow.cs");
         int closed = window.IndexOf("Closed += (_, _) =>", StringComparison.Ordinal);
         Assert.True(closed >= 0, "the Settings window's Closed handler");
-        Assert.Contains("_deploying.NoteTheChange();", window[closed..]);
+        Assert.Contains("_ = _deploying.NoteTheChange();", window[closed..]);
     }
 
     /// <summary>
@@ -379,18 +379,18 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// pane already shows. MUST FAIL with a step made for an unchanged ID.
     /// </summary>
     [Fact]
-    public void ACommitWithNothingChangedMakesNoStep()
+    public async Task ACommitWithNothingChangedMakesNoStep()
     {
         TypeLetterByLetter(AValidId);
         _settings.TypeCloudflareAccountId("");
-        Assert.Null(_settings.CommitCloudflareAccountId());
+        Assert.Null(await _settings.CommitCloudflareAccountIdAsync());
         Assert.Empty(Steps());
 
         TypeLetterByLetter(AValidId);
-        Assert.NotNull(_settings.CommitCloudflareAccountId());
+        Assert.NotNull(await _settings.CommitCloudflareAccountIdAsync());
         Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door(places: Places).Undo().Kind);
         Assert.Equal("", _settings.CloudflareAccountId);
-        Assert.Null(_settings.CommitCloudflareAccountId());
+        Assert.Null(await _settings.CommitCloudflareAccountIdAsync());
         Assert.Single(Steps());
     }
 
@@ -400,13 +400,13 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// MUST FAIL with the pane comparing with its opening value.
     /// </summary>
     [Fact]
-    public void TheTrailLineComesOnlyFromTheCommitsChange()
+    public async Task TheTrailLineComesOnlyFromTheCommitsChange()
     {
         TypeLetterByLetter(AValidId);
-        Assert.NotNull(_settings.CommitCloudflareAccountId());
+        Assert.NotNull(await _settings.CommitCloudflareAccountIdAsync());
         TypeLetterByLetter(AnotherValidId);
 
-        AppSettings.AccountIdChange? change = _settings.CommitCloudflareAccountId();
+        AppSettings.AccountIdChange? change = await _settings.CommitCloudflareAccountIdAsync();
 
         Assert.Equal(new AppSettings.AccountIdChange(AValidId, AnotherValidId), change);
         Assert.Equal("Settings ▸ Deploying — the Cloudflare Account ID was changed", DeployingSettings.TrailLine(change!.Before, change.After));
@@ -421,13 +421,13 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// stored ID and tells the box. MUST FAIL with the box told on every Undo.
     /// </summary>
     [Fact]
-    public void TheBoxFollowsTheStoreOnlyWhenTheStoredIdChanged()
+    public async Task TheBoxFollowsTheStoreOnlyWhenTheStoredIdChanged()
     {
         int followed = 0;
         _settings.AccountIdFollowedTheStore += () => followed++;
         TypeLetterByLetter(AValidId);
-        Assert.NotNull(_settings.CommitCloudflareAccountId());
-        Assert.True(_settings.ChangeAsksBeforeStopping(StopQuestion.Deploy, false));
+        Assert.NotNull(await _settings.CommitCloudflareAccountIdAsync());
+        Assert.True(await _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, false));
         TypeLetterByLetter(AnotherValidId);
 
         Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door(places: Places).Undo().Kind);
@@ -437,7 +437,7 @@ public sealed class UndoSettingsStepTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door(places: Places).Undo().Kind);
         Assert.Equal("", _settings.CloudflareAccountId);
         Assert.Equal(1, followed);
-        Assert.Null(_settings.CommitCloudflareAccountId());
+        Assert.Null(await _settings.CommitCloudflareAccountIdAsync());
     }
 
     /// <summary>
@@ -446,7 +446,7 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// MUST FAIL with <c>Save()</c> writing the typed ID.
     /// </summary>
     [Fact]
-    public void ASaveWhileTypingKeepsTheStoredId()
+    public async Task ASaveWhileTypingKeepsTheStoredId()
     {
         TypeLetterByLetter(AValidId);
         _settings.LastSettingsSection = "deploying";
@@ -454,7 +454,7 @@ public sealed class UndoSettingsStepTests : IDisposable
 
         Assert.Equal("\"\"", StoredSpelling(nameof(AppSettings.CloudflareAccountId)));
         Assert.Equal(AValidId, _settings.CloudflareAccountId);
-        Assert.NotNull(_settings.CommitCloudflareAccountId());
+        Assert.NotNull(await _settings.CommitCloudflareAccountIdAsync());
         Assert.Equal("\"" + AValidId + "\"", StoredSpelling(nameof(AppSettings.CloudflareAccountId)));
     }
 
@@ -463,21 +463,21 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// unchanged; the next commit makes the step.
     /// </summary>
     [Fact]
-    public void ARefusedCommitKeepsWhatWasTyped()
+    public async Task ARefusedCommitKeepsWhatWasTyped()
     {
         TypeLetterByLetter(AValidId);
         Directory.CreateDirectory(Path.GetDirectoryName(_scribe.Journal.LockPath)!);
         AppSettings.AccountIdChange? refused;
         using (UndoLock.Take(_scribe.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
         {
-            refused = _settings.CommitCloudflareAccountId();
+            refused = await _settings.CommitCloudflareAccountIdAsync();
         }
 
         Assert.Null(refused);
         Assert.Equal(AValidId, _settings.CloudflareAccountId);
         Assert.Equal("\"\"", StoredSpelling(nameof(AppSettings.CloudflareAccountId)));
         Assert.Empty(Steps());
-        Assert.Equal(new AppSettings.AccountIdChange("", AValidId), _settings.CommitCloudflareAccountId());
+        Assert.Equal(new AppSettings.AccountIdChange("", AValidId), await _settings.CommitCloudflareAccountIdAsync());
     }
 
     /// <summary>
@@ -488,19 +488,19 @@ public sealed class UndoSettingsStepTests : IDisposable
     /// with one outside caller writing the store directly.
     /// </summary>
     [Fact]
-    public void EachOutsideCallerIsOneStep()
+    public async Task EachOutsideCallerIsOneStep()
     {
         var asking = new StopQuestionAsking(StopQuestion.Deploy, _settings, note: _ => { });
         asking.PressCancel(taskCanStillBeStopped: true);
         asking.DontAskAgain = true;
-        asking.ChooseStop();
+        await asking.ChooseStop();
         AssertTheNewestStep(nameof(AppSettings.AsksBeforeStoppingADeploy), "true", "false");
 
-        _settings.ObsidianFigureAddOnsAnswer = ObsidianFigureAddOnsAnswer.No;
+        await _settings.AnswerObsidianFigureAddOnsAsync(ObsidianFigureAddOnsAnswer.No);
         AssertTheNewestStep(nameof(AppSettings.ObsidianFigureAddOns), "\"notAsked\"", "\"no\"");
         Assert.Equal("\"no\"", StoredSpelling(nameof(AppSettings.ObsidianFigureAddOns)));
 
-        _settings.ObsidianFigureAddOnsAnswer = ObsidianFigureAddOnsAnswer.Yes;
+        await _settings.AnswerObsidianFigureAddOnsAsync(ObsidianFigureAddOnsAnswer.Yes);
         AssertTheNewestStep(nameof(AppSettings.ObsidianFigureAddOns), "\"no\"", "\"yes\"");
         Assert.Equal(3, Steps().Count);
     }

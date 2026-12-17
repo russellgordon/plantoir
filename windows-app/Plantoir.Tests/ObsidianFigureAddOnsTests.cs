@@ -307,7 +307,7 @@ public sealed class ObsidianFigureAddOnsTests : IDisposable
     // ---- answer ---------------------------------------------------------------
 
     [Fact]
-    public void TheAnswerCasesAndTheToggle()
+    public async Task TheAnswerCasesAndTheToggle()
     {
         var answer = Contract["answer"]!;
         Assert.Equal(answer["values"]!.AsArray().Select(v => v!.ToString()),
@@ -323,11 +323,11 @@ public sealed class ObsidianFigureAddOnsTests : IDisposable
         var settings = own.Settings;
         foreach (var t in answer["toggle"]!.AsArray())
         {
-            settings.ChangeObsidianFigureAddOns(t!["on"]!.GetValue<bool>());
+            await settings.ChangeObsidianFigureAddOnsAsync(t!["on"]!.GetValue<bool>());
             Assert.Equal(t["stores"]!.ToString(), settings.ObsidianFigureAddOns);
         }
-        Assert.False(settings.ChangeObsidianFigureAddOns(false));   // unchanged: nothing to say
-        Assert.True(settings.ChangeObsidianFigureAddOns(true));
+        Assert.False(await settings.ChangeObsidianFigureAddOnsAsync(false));   // unchanged: nothing to say
+        Assert.True(await settings.ChangeObsidianFigureAddOnsAsync(true));
     }
 
     // ---- offerCases, previewCases, whichVaultOpens, sequence -----------------
