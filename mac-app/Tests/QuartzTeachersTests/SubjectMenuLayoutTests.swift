@@ -360,8 +360,6 @@ final class SubjectMenuLayoutTests: XCTestCase {
         }
         XCTAssertEqual(SubjectMenuLayout.eitherMenu(noun: .class), "Section or Classes")
         XCTAssertEqual(SubjectMenuLayout.eitherMenu(noun: .meeting), "Section or Meetings")
-        XCTAssertTrue(AssistWording.nothingToUndoFromTheMenu(noun: .class).contains("the Section or Classes menu"))
-        XCTAssertTrue(AssistWording.nothingToUndoFromTheMenu(noun: .meeting).contains("the Section or Meetings menu"))
     }
 
     /// The Backups list's column names the menu that made the copy.

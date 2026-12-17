@@ -118,7 +118,6 @@ public sealed class UndoFilesContractTests : IDisposable
                 var found = history.Entries.Count == 0 ? new List<(string Path, UndoHistory.FileState State, UndoVerdict.Kind Verdict)>()
                     : history.Entries[^1].Files.Select(f => (Path: f.Key, State: f.Value, Verdict: UndoVerdict.Of(f.Key, f.Value))).ToList();
                 var verdicts = found.Select(f => f.Verdict).ToList();
-                int entriesBefore = history.Entries.Count;
 
                 var answer = await tools.CallTool("undo_last_change", new JsonObject());
 
@@ -149,8 +148,11 @@ public sealed class UndoFilesContractTests : IDisposable
 
                 Assert.True(answer.ChangesToUndo == history.Entries.Count, $"{label}: the server's depth");
                 Assert.True(answer.Changed is not null, $"{label}: the menu's server says whether it changed anything");
-                string ending = SectionVerbs.Ending("undo_last_change", answer, entriesBefore, answer.ChangesToUndo, "ICS3U", 1);
-                Assert.True(step["expectEnding"]!.ToString() == ending, $"{label}: trail ending {ending}");
+                // The trail ending left the contract with the mac's menu undo
+                // (u7-27); this app still writes it, held by name.
+                var fieldsHeld = NamedGapLedger.StillHereAfterTheContractWithdrewIt(
+                    NamedGapLedger.UndoPressFieldsStillHere, step.AsObject().Select(pair => pair.Key), new[] { "expectEnding" });
+                Assert.Contains("expectEnding", fieldsHeld);
             }
         }
     }

@@ -2397,43 +2397,6 @@ nonisolated enum AssistWording {
         return "\(listing) could not be finished, so look them over in Obsidian before they go on your website."
     }
 
-    /// Undo Last Change worked.
-    static func undidFromTheMenu(_ whatHappened: String) -> String {
-        return "Undone. Earlier, you \(whatHappened); that is put back now."
-    }
-
-    /// Undo Last Change worked for some files and left the rest alone,
-    /// because they have been edited since.
-    static func undidPartlyFromTheMenu(_ whatHappened: String, leftAlone: Int) -> String {
-        let pages: String = leftAlone == 1 ? "one page was" : "\(leftAlone) pages were"
-        return "Earlier, you \(whatHappened). Everything that could be put back is put back — but "
-             + "\(pages) left alone, because they have been edited since."
-    }
-
-    /// Undo Last Change put nothing back: every file has been edited since.
-    static func couldNotUndoFromTheMenu(_ whatHappened: String, leftAlone: Int) -> String {
-        let pages: String = leftAlone == 1 ? "that page has" : "those \(leftAlone) pages have"
-        return "Earlier, you \(whatHappened) — but nothing was undone, because \(pages) been edited "
-             + "since. Putting the old copy back would throw away that newer work."
-    }
-
-    /// After a partial or refused undo: the change is still the last one.
-    static let undoIsStillAvailableFromTheMenu: String =
-        "That change is still the last one, so Section ▸ Undo Last Change can take it back once "
-        + "you have dealt with the pages left alone."
-
-    /// Undo Last Change with nothing to undo — greyed in the menu, so this is
-    /// said only when the change went away between drawing the menu and the click.
-    /// Undo Last Change takes back a change from either menu, so this names
-    /// both (#990, "name the real menu"), as the menu bar of the selected
-    /// section's course titles them: "the Section or Meetings menu" in a club
-    /// (#1027), whose twin is `nothingToUndoFromTheMeetingsMenu` in the
-    /// contract.
-    static func nothingToUndoFromTheMenu(noun: ClassNoun) -> String {
-        return "Nothing has been changed from the \(SubjectMenuLayout.eitherMenu(noun: noun)) menu in this window yet, so there is "
-             + "nothing to undo. Anything older is in Plantoir's Backups list."
-    }
-
     /// The section changed while its copy was being saved (#351), so the
     /// plan no longer fits and nothing was written.
     static func changedWhileSavingACopyFromTheMenu(course: String, section: String) -> String {
@@ -2574,10 +2537,9 @@ nonisolated enum AssistWording {
 
     static let menuWorking: String = "Working…"
 
-    /// Titles for the answer to Rebuild Preview, Undo Last Change and Add
-    /// Next Class, which have no sheet of their own.
+    /// Titles for the answer to Rebuild Preview and Add Next Class, which
+    /// have no sheet of their own.
     static let menuRebuildPreviewTitle: String = "Rebuild preview"
-    static let menuUndoLastChangeTitle: String = "Undo last change"
     static func menuAddNextClassTitle(noun: ClassNoun = .class) -> String {
         return "Add next \(noun.singular)"
     }

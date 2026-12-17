@@ -1,0 +1,13 @@
+[
+  {
+    "row": 1,
+    "file": "contracts/assist-cases.json",
+    "find": "        \"name\" : \"one page edited, then set back by the teacher\",\n        \"steps\" : [\n          {\n            \"expectAlreadyBack\" : 0,\n",
+    "replace": "        \"name\" : \"one page edited, then set back by the teacher\",\n        \"steps\" : [\n          {\n            \"expectAlreadyBack\" : 0,\n            \"expectEnding\" : \"took part of the last change back\",\n",
+    "classes": [
+      "UndoFilesContractTests"
+    ],
+    "mustFail": "testEveryPressRowEndsAsTheContractSays",
+    "what": "a press step names the withdrawn trail ending of the menu's undo again"
+  }
+]

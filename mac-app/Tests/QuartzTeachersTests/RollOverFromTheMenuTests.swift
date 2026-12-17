@@ -265,7 +265,7 @@ final class RollOverFromTheMenuTests: XCTestCase {
         XCTAssertNotEqual(try String(contentsOf: page, encoding: .utf8), pageBefore, "the page was not re-dated")
         XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(outcome.summary), outcome.summary)
 
-        _ = await made.runner.run(call: SectionVerbs.undoLastChange())
+        _ = await made.runner.run(call: SectionVerbs.call("undo_last_change", [:]))
         XCTAssertEqual(made.runner.changeCount, changesBefore)
         XCTAssertEqual(try String(contentsOf: page, encoding: .utf8), pageBefore, "one undo takes the dates back too")
         for marker in markers {
@@ -304,7 +304,7 @@ final class RollOverFromTheMenuTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: legacy.path), "the finished migration's leftover is removed")
         XCTAssertFalse(FileManager.default.fileExists(atPath: broughtIn.path), "never brought in as a leftover")
 
-        _ = await made.runner.run(call: SectionVerbs.undoLastChange())
+        _ = await made.runner.run(call: SectionVerbs.call("undo_last_change", [:]))
         XCTAssertEqual(made.runner.changeCount, changesBefore)
         for marker in markers {
             XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "one undo puts \(marker.lastPathComponent) back")
@@ -393,7 +393,7 @@ final class RollOverFromTheMenuTests: XCTestCase {
         XCTAssertEqual(made.runner.changeCount, changesBefore + 1)
         XCTAssertEqual(PublishedPagesRecord.places(courseDirectory: made.course.directoryURL, section: 1), [])
 
-        _ = await made.runner.run(call: SectionVerbs.undoLastChange())
+        _ = await made.runner.run(call: SectionVerbs.call("undo_last_change", [:]))
         XCTAssertEqual(PublishedPagesRecord.places(courseDirectory: made.course.directoryURL, section: 1), ["Concepts/Worksheet"])
         XCTAssertTrue(FileManager.default.fileExists(
             atPath: made.course.directoryURL.appendingPathComponent(".netlify_sites/section1.json").path
