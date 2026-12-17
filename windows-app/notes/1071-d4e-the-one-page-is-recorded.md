@@ -8,7 +8,7 @@ Started 03:04 on 2026-12-17, hard stop 04:24 (80 minutes). Branch `issue/1071-d4
 - MEDIUM 1 (c): `deploy.py` gives the one page `--commit-message=Plantoir one page` (`UndoOnePage.cloudflareMessage`); recovery of a cut-off Cloudflare Undo whose lines name no page asks the host (`onePageLive`) and knows a live deployment with that message as the one page.
 - LOW 1: the launcher's "❌" line is written to the support log ("Undo met an error uploading the one page (<destination>). <refusal>"), any path cut off.
 - LOW 2: a lost line at the upload is logged ("Undo met an error naming the one page at its upload: <kind>. The undone line names it instead.").
-- LOW 3: the output is read on one path only (the readability handler, to its end), handed on with the exit status once both are in.
+- LOW 3: the output is read on one path only (`readDataToEndOfFile` on a thread of its own, the writing end closed after launch), handed on with the exit status once both are in.
 - LOW 4: Netlify's draft is awaited without holding a thread (`standInAhead`, a continuation).
 - D4c L1, L2: a failed wrangler run says "❌ The page could not be uploaded to Cloudflare."; Netlify's id is checked before any file is sent.
 
