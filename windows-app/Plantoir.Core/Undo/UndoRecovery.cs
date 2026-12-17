@@ -409,6 +409,13 @@ internal static class UndoRecovery
         DateTimeOffset now = journal.Now;
         HashSet<long>? pruningWouldClose = null;
         var inFlight = writer.Folded.Steps.Values.Where(step => step.IsInFlight).ToList();
+        // #949 S1: an unzip folder a step on the list left beside its place is
+        // removed, never the place, unless its owner file names a live process.
+        foreach (UndoFoldedStep record in writer.Folded.OnTheList)
+        {
+            if (!record.Readable || !UndoHeldByZip.Holds(record.Step) || RootOf(record.Step, journal) is not { Length: > 0 } heldRoot) continue;
+            UndoHeldByZip.TidyWhatNoLiveProcessIsUsing(record.Step, heldRoot, journal.IsAlive);
+        }
         foreach (UndoFoldedStep record in inFlight)
         {
             if (!MaySettle(record, journal)) continue;

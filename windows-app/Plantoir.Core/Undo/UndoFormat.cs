@@ -101,6 +101,13 @@ internal sealed record UndoOp
     /// <summary><c>trash</c>: which file it moved (size, NTFS file ID, last-write ticks).</summary>
     internal UndoTrashIdentity? Identity { get; init; }
 
+    /// <summary>
+    /// <c>removeTree</c> and <c>createTree</c>: the zip Plantoir made inside the
+    /// working folder that holds the folder's files, in place of the list's
+    /// blobs (#949 S1, the mac's u7-2; <c>opKinds.removeTree</c>'s heldBy).
+    /// </summary>
+    internal UndoHeldBy? HeldBy { get; init; }
+
     /// <summary><c>external</c>: what outside every working folder it changed (<c>preference:&lt;name&gt;</c>).</summary>
     internal string? Target { get; init; }
 
@@ -849,11 +856,17 @@ internal static class UndoFormat
             else if (createdElement.ValueKind is JsonValueKind.False or JsonValueKind.Null) created = false;
             else okCreated = false;
         }
-        // `element` (an array element of editJSON) and `heldBy` (a removeTree
-        // held outside the journal) are later pieces' meanings: an op carrying
-        // either is one this version cannot undo by its own rule.
+        // `element` (an array element of editJSON) is a later piece's meaning:
+        // an op carrying it is one this version cannot undo by its own rule.
         if (kind == UndoOp.EditJson && element.TryGetProperty("element", out _)) readable = false;
-        if (kind == UndoOp.RemoveTree && element.TryGetProperty("heldBy", out _)) readable = false;
+        // `heldBy` (#949 S1): a tree's files held by a zip, on removeTree and
+        // createTree only; on any other kind, or not of its shape, unreadable.
+        UndoHeldBy? heldBy = null;
+        if (element.TryGetProperty("heldBy", out JsonElement heldByElement))
+        {
+            heldBy = kind is UndoOp.RemoveTree or UndoOp.CreateTree ? ReadHeldBy(heldByElement) : null;
+            if (heldBy is null) readable = false;
+        }
 
         switch (kind)
         {
@@ -907,6 +920,7 @@ internal static class UndoFormat
             Target = target,
             ResultingPath = resultingPath,
             Identity = identity,
+            HeldBy = heldBy,
             Store = store,
             ListName = listName,
             Blobs = blobs.Distinct(StringComparer.Ordinal).ToList(),
@@ -982,6 +996,58 @@ internal static class UndoFormat
         return true;
     }
 
+    /// <summary>
+    /// A tree's <c>heldBy</c>: <c>{zip, identity, inZip, leftOut?, addOns?}</c>
+    /// (<c>opKinds.removeTree</c>), or null when it is not of that shape: zip a
+    /// plain relative path, inZip empty or one, leftOut a zip in the held place,
+    /// each addOns id without a slash, no other key.
+    /// </summary>
+    private static UndoHeldBy? ReadHeldBy(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object || HasDuplicateKeys(element)) return null;
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (property.Name is not ("zip" or "identity" or "inZip" or "leftOut" or "addOns")) return null;
+        }
+        if (!RequiredString(element, "zip", out string zip) || !UndoHeldByZip.IsAPlainRelativePath(zip)) return null;
+        if (!RequiredString(element, "inZip", out string inZip)) return null;
+        if (inZip.Length > 0 && !UndoHeldByZip.IsAPlainRelativePath(inZip)) return null;
+        if (!element.TryGetProperty("identity", out JsonElement identityElement) || ReadIdentity(identityElement) is not { } identity) return null;
+        UndoHeldLeftOut? leftOut = null;
+        if (element.TryGetProperty("leftOut", out JsonElement leftOutElement))
+        {
+            if (leftOutElement.ValueKind != JsonValueKind.Object || HasDuplicateKeys(leftOutElement)) return null;
+            foreach (JsonProperty property in leftOutElement.EnumerateObject())
+            {
+                if (property.Name is not ("zip" or "identity")) return null;
+            }
+            if (!RequiredString(leftOutElement, "zip", out string leftOutZip) || !UndoHeldByZip.IsInTheHeldPlace(leftOutZip)) return null;
+            if (!leftOutElement.TryGetProperty("identity", out JsonElement leftOutIdentity) || ReadIdentity(leftOutIdentity) is not { } leftOutFound) return null;
+            leftOut = new UndoHeldLeftOut(leftOutZip, leftOutFound);
+        }
+        List<string>? addOns = null;
+        if (element.TryGetProperty("addOns", out JsonElement addOnsElement))
+        {
+            if (addOnsElement.ValueKind != JsonValueKind.Array) return null;
+            addOns = [];
+            foreach (JsonElement id in addOnsElement.EnumerateArray())
+            {
+                if (id.ValueKind != JsonValueKind.String || id.GetString() is not { Length: > 0 } named || named.Contains('/') || named.Contains('\\')) return null;
+                addOns.Add(named);
+            }
+        }
+        return new UndoHeldBy(zip, identity, inZip, leftOut, addOns);
+    }
+
+    /// <summary>A member that must be present and a string.</summary>
+    private static bool RequiredString(JsonElement element, string name, out string value)
+    {
+        value = "";
+        if (!element.TryGetProperty(name, out JsonElement found) || found.ValueKind != JsonValueKind.String) return false;
+        value = found.GetString()!;
+        return true;
+    }
+
     /// <summary>A trash op's <c>identity</c>: <c>{size, fileNumber, modified}</c>, each a whole number, or null.</summary>
     private static UndoTrashIdentity? ReadIdentity(JsonElement element)
     {
@@ -997,7 +1063,7 @@ internal static class UndoFormat
         return new UndoTrashIdentity(size, fileNumber, modified);
     }
 
-    private static UndoProcess? ReadProcess(JsonElement element)
+    internal static UndoProcess? ReadProcess(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Object) return null;
         if (WholeNumber(element, "pid") is not { } pid) return null;

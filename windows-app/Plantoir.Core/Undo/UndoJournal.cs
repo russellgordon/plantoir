@@ -425,6 +425,8 @@ internal sealed class UndoJournal
         {
             if (folded.IsOnTheList || !folded.Readable) continue;
             UndoStep step = folded.Step;
+            // #949 S1: a zip in the held place goes for good with its step.
+            if (UndoHeldByZip.Holds(step) && ReachedRoot(step) is { } heldRoot) UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, heldRoot);
             foreach (UndoOp op in step.Ops)
             {
                 if (op.Kind != UndoOp.StoreHeld) continue;

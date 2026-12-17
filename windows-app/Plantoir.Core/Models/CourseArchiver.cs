@@ -200,10 +200,22 @@ public static class CourseArchiver
     /// <c>PruneBackups_AStampPastTheCeiling_CountsOnceTheClockCatchesUp</c>,
     /// which asks about one file twice with the clock in two places.
     /// </param>
-    public static void PruneBackups(string courseCode, string coursesDirectory, DateTime? now = null)
+    public static void PruneBackups(string courseCode, string coursesDirectory, DateTime? now = null) =>
+        PruneBackups(courseCode, coursesDirectory, now, null);
+
+    /// <summary>The prune, given the working folder's Undo list (a test's seam).</summary>
+    /// <param name="undoJournal">The working folder's Undo list; by default the one it already has, never made here.</param>
+    internal static void PruneBackups(string courseCode, string coursesDirectory, DateTime? now, Plantoir.Core.Undo.UndoJournal? undoJournal)
     {
         string backupsDir = BackupsDirectory(coursesDirectory, courseCode);
         if (!Directory.Exists(backupsDir)) return;
+        // #949 S1 (the mac's u7-2): a zip a step on the Undo list names holds
+        // that step's folder: never pruned while the step is on the list. A
+        // folder with no identifier has never had a step.
+        string root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory))) ?? coursesDirectory;
+        HashSet<string> heldByTheList = new(StringComparer.OrdinalIgnoreCase);
+        Plantoir.Core.Undo.UndoJournal? list = undoJournal ?? Plantoir.Core.Undo.UndoLists.Current.ExistingJournalFor(root);
+        if (list is not null) heldByTheList = Plantoir.Core.Undo.UndoHeldByZip.ZipsNamedOnTheList(list, root);
 
         var entries = Directory.GetFiles(backupsDir, "*.zip");
         // Two groups of five, counted APART (#489, mac #457 batch B;
@@ -216,6 +228,7 @@ public static class CourseArchiver
         foreach (var file in entries)
         {
             if (BackupItem.From(file, courseCode) is not { } item) continue;
+            if (heldByTheList.Contains(Path.GetFullPath(file))) continue;
             var group = item.Maker switch
             {
                 BackupMaker.Assistant => assistantBackups,

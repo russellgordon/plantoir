@@ -406,6 +406,8 @@ internal sealed partial class UndoDoor
                     byte[]? listingBytes = given.TryGetValue(op.ListingSha!, out byte[]? givenListing) ? givenListing : _journal.Blob(op.ListingSha!);
                     if (listingBytes is null || UndoTreeListing.Parse(listingBytes) is not { } listing)
                         return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: new UndoRefusal(UndoRefusalKind.NotReadable));
+                    // A folder held by a zip keeps only its listing (#949 S1).
+                    if (op.HeldBy is not null) continue;
                     foreach ((_, string sha) in listing.Files)
                     {
                         if (!op.Blobs.Contains(sha, StringComparer.Ordinal))
@@ -417,6 +419,11 @@ internal sealed partial class UndoDoor
         catch (UndoListUnreadableException) { return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep); }
 
         string root = draft.WorkingFolder ?? "";
+        // #949 S1: a folder held by a zip is taken out only while that very zip
+        // can put it back (identity, never opened); a step that puts one in
+        // place takes in a folder its maker unzipped (TakenIn, S3 and S4b).
+        if (root.Length > 0 && UndoHeldByZip.AnswerFor(step, root) != UndoHeldByAnswer.Available)
+            return new UndoOutcome(UndoOutcomeKind.NotAvailable);
         // A step that died part way and keeps a file true by a rule is settled
         // AND re-derived first: the recovery inside the begin below leaves such
         // a step for this one (the mac's performAndRederive; the second hard
@@ -578,6 +585,17 @@ internal sealed partial class UndoDoor
         // as recovery does (the mac's U3c, rule.recovery). One that cannot be
         // read just now may be the one: then the answer is cannot tell now,
         // the list kept, never content missing, which clears it (LOW 5).
+        // #949 S1: a folder held by a zip is unzipped beside its place, its
+        // listing checked; a zip gone, changed or holding another folder (in
+        // either direction) is not available, nothing written, the list kept.
+        // The unzip folders go when this Undo or Redo ends, whatever the outcome.
+        using UndoHeldByZip.Unpacked unpacked = UndoHeldByZip.Unpack(record.Step, backward, root, _process);
+        if (unpacked.Answer != UndoHeldByAnswer.Available) return new UndoOutcome(UndoOutcomeKind.NotAvailable);
+        if (Stops("afterTheUnzip"))
+        {
+            unpacked.LeaveForRecovery();
+            return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
+        }
         UndoCheck.PlanResult plan;
         string? keptOriginalNotRead = null;
         var uses = new List<UndoKeptOriginalUse>();
@@ -586,7 +604,7 @@ internal sealed partial class UndoDoor
             plan = UndoCheck.Plan(record.Step.Ops, backward, relative => UndoCurrent.Read(FullPath(root, relative)),
                                   _journal.Blob, () => _journal.CanReach(record.Step), new UndoWholeReads(root, _places),
                                   keptOriginal: UndoRecovery.KeptOriginal(record.Step, root, path => keptOriginalNotRead ??= path),
-                                  keptOriginalUsed: uses.Add, ownSeq: record.Step.Seq, leavesApart: true);
+                                  keptOriginalUsed: uses.Add, ownSeq: record.Step.Seq, leavesApart: true, takingIn: unpacked.TakingIn);
         }
         catch (UndoListUnreadableException) { return new UndoOutcome(UndoOutcomeKind.ListUnavailable); }
         _seams?.AfterTheCheck?.Invoke();

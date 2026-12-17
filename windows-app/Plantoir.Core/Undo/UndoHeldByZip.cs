@@ -1,0 +1,294 @@
+using System.IO.Compression;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Plantoir.Core.Undo;
+
+/// <summary>A tree's <c>heldBy</c> (<c>file-formats.json → undoJournal.opKinds.removeTree</c>): the zip that holds its files.</summary>
+internal sealed record UndoHeldBy(string Zip, UndoTrashIdentity Identity, string InZip, UndoHeldLeftOut? LeftOut = null, IReadOnlyList<string>? AddOns = null);
+
+/// <summary><c>heldBy.leftOut</c>: a zip in the held place holding what the main zip leaves out.</summary>
+internal sealed record UndoHeldLeftOut(string Zip, UndoTrashIdentity Identity);
+
+/// <summary>Whether a step's zips can put its folders in place or let them be taken out now.</summary>
+internal enum UndoHeldByAnswer { Available, ZipGone, ZipChanged, ListingDiffers, CannotTellNow }
+
+/// <summary>
+/// #949 S1 (the mac's u7-2, <c>UndoHeldByZip.swift</c>): a folder taken out
+/// or made is held by a zip Plantoir made inside the working folder, and the
+/// list keeps only the folder's listing. Putting the folder in place unzips
+/// that very zip BESIDE the place (<c>.&lt;name&gt;.plantoir-undo-&lt;seq&gt;-unzip</c>),
+/// checks the listing, and takes it in by one rename; taking it out checks the
+/// zip's identity first. A zip gone, changed or holding another folder greys
+/// the item: judged by identity alone, never by opening the zip, which is
+/// opened only at Undo or Redo.
+/// </summary>
+internal static class UndoHeldByZip
+{
+    // ---- Stored properties ---------------------------------------------------------
+
+    /// <summary>Where a step moves a zip it would otherwise delete; the list's prune deletes it once the step leaves the list.</summary>
+    internal const string HeldPlace = "courses/_backups/.plantoir-undo-held";
+
+    internal const string UnzipRole = "unzip";
+    internal const string UnzipOwnerRole = "unzip-owner";
+
+    /// <summary>What <see cref="Unpack"/> made: each held folder's unzipped place by its path, and the answer.</summary>
+    internal sealed class Unpacked : IDisposable
+    {
+        private readonly UndoStep? _step;
+        private readonly string _root;
+        private bool _leftForRecovery;
+
+        internal Unpacked(UndoStep? step, string root, IReadOnlyDictionary<string, string> takingIn, UndoHeldByAnswer answer)
+        {
+            _step = step;
+            _root = root;
+            TakingIn = takingIn;
+            Answer = answer;
+        }
+
+        internal IReadOnlyDictionary<string, string> TakingIn { get; }
+        internal UndoHeldByAnswer Answer { get; }
+
+        /// <summary>A test's stop after the unzip: what a process killed there leaves, for recovery to remove.</summary>
+        internal void LeaveForRecovery() => _leftForRecovery = true;
+
+        /// <summary>Whatever the outcome, the unzip folders go afterwards.</summary>
+        public void Dispose()
+        {
+            if (_step is not null && !_leftForRecovery) Tidy(_step, _root);
+        }
+    }
+
+    // ---- Functions -------------------------------------------------------------------
+
+    /// <summary>A path inside the working folder with / between parts, none empty, "." or "..", and no backslash.</summary>
+    internal static bool IsAPlainRelativePath(string path)
+    {
+        if (path.Length == 0 || path.StartsWith('/') || path.Contains('\\') || path.Contains(':')) return false;
+        foreach (string part in path.Split('/'))
+        {
+            if (part.Length == 0 || part == "." || part == "..") return false;
+        }
+        return true;
+    }
+
+    /// <summary>A zip directly inside the held place.</summary>
+    internal static bool IsInTheHeldPlace(string zip) =>
+        IsAPlainRelativePath(zip) && zip.StartsWith(HeldPlace + "/", StringComparison.Ordinal)
+        && !zip.Substring(HeldPlace.Length + 1).Contains('/');
+
+    /// <summary>Whether going this way puts the folder in place from its zip (Undo of a removeTree, Redo of a createTree).</summary>
+    internal static bool MakesFromTheZip(UndoOp op, bool backward)
+    {
+        if (op.HeldBy is null) return false;
+        if (op.Kind == UndoOp.RemoveTree) return backward;
+        if (op.Kind == UndoOp.CreateTree) return !backward;
+        return false;
+    }
+
+    /// <summary>Whether any op of the step is held by a zip.</summary>
+    internal static bool Holds(UndoStep step)
+    {
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.HeldBy is not null) return true;
+        }
+        return false;
+    }
+
+    /// <summary>One zip judged by its identity alone, never opened.</summary>
+    private static UndoHeldByAnswer IdentityAnswer(string root, string zip, UndoTrashIdentity recorded)
+    {
+        UndoIdentityReading found = UndoFileIdentity.ReadingAt(UndoDoor.FullPath(root, zip));
+        switch (found.Kind)
+        {
+            case UndoIdentityReadingKind.Absent: return UndoHeldByAnswer.ZipGone;
+            case UndoIdentityReadingKind.NotAFile: return UndoHeldByAnswer.ZipChanged;
+            case UndoIdentityReadingKind.Unreadable: return UndoHeldByAnswer.CannotTellNow;
+        }
+        return found.Identity == recorded ? UndoHeldByAnswer.Available : UndoHeldByAnswer.ZipChanged;
+    }
+
+    /// <summary>One op's zips (the main one, then leftOut), by identity alone.</summary>
+    internal static UndoHeldByAnswer AnswerFor(UndoOp op, string root)
+    {
+        if (op.HeldBy is not { } heldBy) return UndoHeldByAnswer.Available;
+        UndoHeldByAnswer main = IdentityAnswer(root, heldBy.Zip, heldBy.Identity);
+        if (main != UndoHeldByAnswer.Available) return main;
+        if (heldBy.LeftOut is { } leftOut) return IdentityAnswer(root, leftOut.Zip, leftOut.Identity);
+        return UndoHeldByAnswer.Available;
+    }
+
+    /// <summary>The Edit menu's answer for a step, in either direction: every held op's zips by identity alone (greyed in both directions).</summary>
+    internal static UndoHeldByAnswer AnswerFor(UndoStep step, string root)
+    {
+        foreach (UndoOp op in step.Ops)
+        {
+            UndoHeldByAnswer found = AnswerFor(op, root);
+            if (found != UndoHeldByAnswer.Available) return found;
+        }
+        return UndoHeldByAnswer.Available;
+    }
+
+    /// <summary>The staged place a held folder is unzipped into, beside its place.</summary>
+    internal static string UnzipFolder(UndoOp op, long seq, string root) =>
+        UndoSwap.BesidePath(UndoDoor.FullPath(root, op.Path!), seq.ToString(System.Globalization.CultureInfo.InvariantCulture), UnzipRole);
+
+    /// <summary>The file beside the unzip folder naming the process that unzipped it.</summary>
+    internal static string UnzipOwnerFile(UndoOp op, long seq, string root) =>
+        UndoSwap.BesidePath(UndoDoor.FullPath(root, op.Path!), seq.ToString(System.Globalization.CultureInfo.InvariantCulture), UnzipOwnerRole);
+
+    /// <summary>
+    /// At Undo or Redo, before the plan: every folder this way takes out has its
+    /// zip checked by identity; every folder it puts in place is unzipped beside
+    /// its place and its listing checked. Anything other than available leaves
+    /// nothing behind. Dispose the result to remove the unzip folders afterwards.
+    /// </summary>
+    internal static Unpacked Unpack(UndoStep step, bool backward, string root, JsonObject owner)
+    {
+        var takingIn = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!Holds(step)) return new Unpacked(null, root, takingIn, UndoHeldByAnswer.Available);
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.HeldBy is null || MakesFromTheZip(op, backward)) continue;
+            UndoHeldByAnswer identityNow = AnswerFor(op, root);
+            if (identityNow != UndoHeldByAnswer.Available) return new Unpacked(null, root, takingIn, identityNow);
+        }
+        foreach (UndoOp op in step.Ops)
+        {
+            if (!MakesFromTheZip(op, backward) || op.HeldBy is not { } heldBy || op.Path is not { } path || op.ListingSha is not { } listingSha) continue;
+            UndoHeldByAnswer answer = UnpackOne(op, heldBy, step.Seq, root, owner, out string? staged);
+            if (answer != UndoHeldByAnswer.Available || staged is null || UndoTreeReading.Read(staged, UndoListingRules.ForPlace(path)) is not { } reading
+                || !string.Equals(reading.ListingSha, listingSha, StringComparison.Ordinal))
+            {
+                if (answer == UndoHeldByAnswer.Available)
+                {
+                    bool cannotRead = staged is not null && UndoTreeReading.Read(staged, UndoListingRules.ForPlace(path)) is UndoTreeReading.CannotRead;
+                    answer = cannotRead ? UndoHeldByAnswer.CannotTellNow : UndoHeldByAnswer.ListingDiffers;
+                }
+                Tidy(step, root);
+                return new Unpacked(null, root, new Dictionary<string, string>(StringComparer.Ordinal), answer);
+            }
+            takingIn[path] = staged;
+        }
+        return new Unpacked(step, root, takingIn, UndoHeldByAnswer.Available);
+    }
+
+    /// <summary>One held folder unzipped beside its place: the zip checked by identity, its owner written, then the zip and leftOut over it.</summary>
+    private static UndoHeldByAnswer UnpackOne(UndoOp op, UndoHeldBy heldBy, long seq, string root, JsonObject owner, out string? staged)
+    {
+        staged = null;
+        UndoHeldByAnswer identityNow = AnswerFor(op, root);
+        if (identityNow != UndoHeldByAnswer.Available) return identityNow;
+        // Plantoir's own add-ons put back from the app's carried copy, and a
+        // small zip's pictures from the shared store, come with the pieces
+        // that make such zips (S2, S4b): until a Windows step carries them,
+        // such a step cannot be told now.
+        if (heldBy.AddOns is { Count: > 0 }) return UndoHeldByAnswer.CannotTellNow;
+        string unzipFolder = UnzipFolder(op, seq, root);
+        string ownerFile = UnzipOwnerFile(op, seq, root);
+        try
+        {
+            if (Directory.Exists(unzipFolder)) Directory.Delete(unzipFolder, recursive: true);
+            File.WriteAllText(ownerFile, owner.ToJsonString());
+            ZipFile.ExtractToDirectory(UndoDoor.FullPath(root, heldBy.Zip), unzipFolder, overwriteFiles: false);
+            if (heldBy.LeftOut is { } leftOut) ZipFile.ExtractToDirectory(UndoDoor.FullPath(root, leftOut.Zip), unzipFolder, overwriteFiles: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+        {
+            return UndoHeldByAnswer.CannotTellNow;
+        }
+        staged = heldBy.InZip.Length == 0 ? unzipFolder : UndoTreeReading.Under(unzipFolder, heldBy.InZip);
+        return UndoHeldByAnswer.Available;
+    }
+
+    /// <summary>Removes every unzip folder of the step and its owner file; never the place.</summary>
+    internal static void Tidy(UndoStep step, string root)
+    {
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.HeldBy is null || op.Path is null) continue;
+            RemoveTheUnzip(op, step.Seq, root);
+        }
+    }
+
+    private static void RemoveTheUnzip(UndoOp op, long seq, string root)
+    {
+        try { if (Directory.Exists(UnzipFolder(op, seq, root))) Directory.Delete(UnzipFolder(op, seq, root), recursive: true); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        try { File.Delete(UnzipOwnerFile(op, seq, root)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Recovery: removes a step's unzip folders unless their owner file names a process still running.</summary>
+    internal static void TidyWhatNoLiveProcessIsUsing(UndoStep step, string root, Func<UndoProcess?, bool> isAlive)
+    {
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.HeldBy is null || op.Path is null) continue;
+            string unzipFolder = UnzipFolder(op, step.Seq, root);
+            string ownerFile = UnzipOwnerFile(op, step.Seq, root);
+            if (!Directory.Exists(unzipFolder) && !File.Exists(ownerFile)) continue;
+            if (OwnerIn(ownerFile) is { } owner && isAlive(owner)) continue;
+            RemoveTheUnzip(op, step.Seq, root);
+        }
+    }
+
+    private static UndoProcess? OwnerIn(string ownerFile)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(ownerFile));
+            return UndoFormat.ReadProcess(document.RootElement);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Every zip a step on the list names in this working folder (told by its
+    /// identifier), as full paths: the backups prune never deletes one.
+    /// </summary>
+    internal static HashSet<string> ZipsNamedOnTheList(UndoJournal journal, string root)
+    {
+        var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        FolderIdentityFile.Answer folderId = new FolderIdentityFile(Path.Combine(root, "courses", ".internal", "folder-id"), journal.Clock).Read();
+        if (folderId.Identifier is not { } identifier) return named;
+        UndoReading reading;
+        try { reading = journal.Read(); }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException) { return named; }
+        foreach (UndoFoldedStep record in reading.Folded.OnTheList)
+        {
+            if (!string.Equals(record.Step.WorkingFolder?.Id, identifier, StringComparison.OrdinalIgnoreCase)) continue;
+            foreach (UndoOp op in record.Step.Ops)
+            {
+                if (op.HeldBy is not { } heldBy) continue;
+                named.Add(Path.GetFullPath(UndoDoor.FullPath(root, heldBy.Zip)));
+                if (heldBy.LeftOut is { } leftOut) named.Add(Path.GetFullPath(UndoDoor.FullPath(root, leftOut.Zip)));
+            }
+        }
+        return named;
+    }
+
+    /// <summary>The list's prune, once a step leaves the list: its zips in the held place are deleted for good, only if still those very zips.</summary>
+    internal static void ReleaseZipsInTheHeldPlace(UndoStep step, string root)
+    {
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.HeldBy is not { } heldBy) continue;
+            var held = new List<(string Zip, UndoTrashIdentity Identity)> { (heldBy.Zip, heldBy.Identity) };
+            if (heldBy.LeftOut is { } leftOut) held.Add((leftOut.Zip, leftOut.Identity));
+            foreach ((string zip, UndoTrashIdentity identity) in held)
+            {
+                if (!IsInTheHeldPlace(zip)) continue;
+                if (IdentityAnswer(root, zip, identity) != UndoHeldByAnswer.Available) continue;
+                try { File.Delete(UndoDoor.FullPath(root, zip)); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            }
+        }
+    }
+}

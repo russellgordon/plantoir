@@ -731,6 +731,16 @@ internal static class UndoCheck
                 if (blob(op.ListingSha!) is not { } listingBytes || UndoTreeListing.Parse(listingBytes) is not { } listing
                     || !string.Equals(listing.Sha, op.ListingSha, StringComparison.Ordinal))
                     return null;
+                // #949 S1: a folder held by a zip. Put in place from the zip,
+                // unzipped beside the place by the door before the plan (never
+                // here); taken out as any folder, its files never blobs.
+                if (op.HeldBy is not null)
+                {
+                    var heldTarget = new UndoSwapTarget(UndoTreeReading.Under(root, op.Path!), op.Path!, null, null);
+                    if (!makes) return heldTarget with { Change = new UndoSwapChange.TakeTree(op.ListingSha!) };
+                    if (takingIn is null || !takingIn.TryGetValue(op.Path!, out string? unzipped)) return null;
+                    return heldTarget with { Change = new UndoSwapChange.TakeInTree(unzipped, op.ListingSha!) };
+                }
                 if (makes && !backward && takingIn is not null && blobIsHeld is not null
                     && takingIn.TryGetValue(op.Path!, out string? stagedFull))
                 {
