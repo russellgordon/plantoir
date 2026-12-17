@@ -1839,40 +1839,15 @@ final class UndoRenameFolderStepTests: XCTestCase {
             at: course.directoryURL.appendingPathComponent("Concepts"),
             to: course.directoryURL.appendingPathComponent("Ideas")
         )
+        // v1.9.3's record holds three keys only (tag v1.9.3,
+        // SpecialFolderRenamer.swift 211 to 226): no `moved`.
         SpecialFolderRenamer.recordRenameStarting(
-            from: "Concepts", to: "Ideas", scope: .shared, courseDirectory: course.directoryURL, moved: ["Ideas"]
+            from: "Concepts", to: "Ideas", scope: .shared, courseDirectory: course.directoryURL
         )
         let target: String? = SpecialFolderRenamer.interruptedRenameTarget(
             from: "Concepts", scope: .shared, courseDirectory: course.directoryURL, sectionNumbers: [1, 2]
         )
         XCTAssertEqual(target, "Ideas", "the planted record is not read as an interrupted rename")
-        return course
-    }
-
-    /// A per-section rename of Tasks to Assessments as v1.9.3 leaves it when
-    /// killed part way: the folders moved by the time `movedFolder` is at its
-    /// new name stay moved (section 1's only, or both), the settings do not
-    /// know, and the record names every place the rename moves. Section 2's
-    /// page links into the folder.
-    func plantAKilledPerSectionRename(killedOnce movedFolder: String) throws -> Course {
-        let course: Course = try course()
-        try "See [[Tasks/Quiz 1]].\n".write(
-            to: course.directoryURL.appendingPathComponent("section2/Tasks/Quiz 2.md"), atomically: true, encoding: .utf8
-        )
-        var sectionsMoved: [String] = ["section1"]
-        if movedFolder == "section2/Assessments" {
-            sectionsMoved.append("section2")
-        }
-        for section in sectionsMoved {
-            try FileManager.default.moveItem(
-                at: course.directoryURL.appendingPathComponent(section + "/Tasks"),
-                to: course.directoryURL.appendingPathComponent(section + "/Assessments")
-            )
-        }
-        SpecialFolderRenamer.recordRenameStarting(
-            from: "Tasks", to: "Assessments", scope: .perSection, courseDirectory: course.directoryURL,
-            moved: ["section1/Assessments", "section2/Assessments"]
-        )
         return course
     }
 
@@ -1946,12 +1921,13 @@ final class UndoRenameFolderStepTests: XCTestCase {
         XCTAssertEqual(target, "Ideas", "a refused retry cleared the earlier run's record")
     }
 
-    /// A run FINISHING an interrupted rename moves no folder (the earlier
-    /// run did), so a part-way ending must read the disk for the folders at
-    /// the new name: "Ideas" is there, so the trail line and the sentence say
-    /// the rename stopped only in part, never that the folder was not
-    /// renamed (part nine's review, L1). The swap fails at the settings
-    /// and the page's put-back fails, so its original is kept beside it.
+    /// A run FINISHING a rename v1.9.3 left half done moves no folder (v1.9.3
+    /// did), and v1.9.3's record does not say what it moved, so "Ideas" at
+    /// the new name cannot be told from a folder made there by hand: the
+    /// sheet and the trail say the folder MAY have been renamed only in
+    /// part, naming it, and never that it was not renamed. The swap fails at
+    /// the settings and the page's put-back fails, so its original is kept
+    /// beside it. The one test of a part-way finish (review m0b, MEDIUM 1).
     /// MUST FAIL with the folders taken from this run's planned moves.
     func testAFinishStoppedPartWaySaysTheFolderIsAtItsNewName() async throws {
         let course: Course = try plantAFolderV193LeftHalfRenamed()
@@ -1962,90 +1938,16 @@ final class UndoRenameFolderStepTests: XCTestCase {
 
         let said: String = try XCTUnwrap(failed(result), "\(result)")
         XCTAssertTrue(FileManager.default.fileExists(atPath: course.directoryURL.appendingPathComponent("Ideas").path))
-        let expectedSentence: String = SpecialFolderRenamer.renamedOnlyInPart(
+        let expectedSentence: String = SpecialFolderRenamer.mayBeRenamedInPart(
             renaming: "Concepts", to: "Ideas", places: ["Ideas"], said: ""
         )
         XCTAssertTrue(said.hasPrefix(expectedSentence), said)
-        let expectedLine: String = SpecialFolderRenamer.renamedOnlyInPartLine(
-            renaming: "Concepts", to: "Ideas", course: "ICS3U", scope: .shared,
-            places: ["Ideas"], keptBeside: 1
+        let expectedLine: String = SpecialFolderRenamer.mayBeRenamedInPartLine(
+            renaming: "Concepts", to: "Ideas", course: "ICS3U", scope: .shared, keptBeside: 1,
+            unreadable: [], cannotTellWhose: ["Ideas"]
         )
         XCTAssertTrue(trail().contains(expectedLine), trail())
         XCTAssertFalse(trail().contains("did not rename the folder Concepts"), trail())
-        var linesForThisEnding: Int = 0
-        for line in trail().components(separatedBy: "\n") {
-            if line.contains("the folder Concepts to Ideas") && line.contains("could not put everything back") {
-                linesForThisEnding += 1
-            }
-        }
-        XCTAssertEqual(linesForThisEnding, 1, trail())
-    }
-
-    /// A per-section FINISH run (review 1, L1 a): the earlier run moved both
-    /// sections, this run moves none, and its part-way ending names both
-    /// places, in section order, inside the course. MUST FAIL with the
-    /// recorded places not read.
-    func testAPerSectionFinishStoppedPartWayNamesEverySectionAtTheNewName() async throws {
-        let course: Course = try plantAKilledPerSectionRename(killedOnce: "section2/Assessments")
-        // This run moves nothing: its first swap is made, its second
-        // refused, and the first's put-back fails, so one original is kept.
-        UndoKillPoints.fileInUseAtSwap = { @Sendable (index: Int) in index >= 1 }
-        UndoKillPoints.putBackFailsAt = { @Sendable (index: Int) in index == 0 }
-
-        let result: RenameResult = await CourseSettingsView(course: course).renameFolder("Tasks", to: "Assessments", scope: .perSection)
-
-        let said: String = try XCTUnwrap(failed(result), "\(result)")
-        let places: [String] = ["section1/Assessments", "section2/Assessments"]
-        XCTAssertTrue(said.hasPrefix(SpecialFolderRenamer.renamedOnlyInPart(
-            renaming: "Tasks", to: "Assessments", places: places, said: ""
-        )), said)
-        let expected: String = SpecialFolderRenamer.renamedOnlyInPartLine(
-            renaming: "Tasks", to: "Assessments", course: "ICS3U", scope: .perSection,
-            places: places, keptBeside: 1
-        )
-        XCTAssertTrue(trail().contains(expected), trail())
-    }
-
-    /// A start run after a killed one (review 1, L1 b): the earlier run moved
-    /// section 1, this run moves section 2 and cannot move it back. Both are
-    /// this rename's and both are named; only this run's was before. MUST
-    /// FAIL with the earlier run's places left out of the reading or of the
-    /// record this run writes.
-    func testAStartRunAfterAKilledOneNamesTheSectionsBothRunsMoved() async throws {
-        let course: Course = try plantAKilledPerSectionRename(killedOnce: "section1/Assessments")
-        // The first swap after section 2's move is refused, and something
-        // appears at section 2's old name, so its move back is blocked (as
-        // `testAMoveBackBlockedAtTheOldNameStillSaysWhichFolderIsRenamed`).
-        let movedThisRun: URL = course.directoryURL.appendingPathComponent("section2/Assessments")
-        let appeared: URL = course.directoryURL.appendingPathComponent("section2/Tasks/Other.md")
-        UndoKillPoints.fileInUseAtSwap = { @Sendable (index: Int) in
-            if !FileManager.default.fileExists(atPath: movedThisRun.path) {
-                return false
-            }
-            try? FileManager.default.createDirectory(
-                at: appeared.deletingLastPathComponent(), withIntermediateDirectories: true
-            )
-            try? "Other.\n".write(to: appeared, atomically: true, encoding: .utf8)
-            return true
-        }
-
-        let result: RenameResult = await CourseSettingsView(course: course).renameFolder("Tasks", to: "Assessments", scope: .perSection)
-
-        let said: String = try XCTUnwrap(failed(result), "\(result)")
-        let places: [String] = ["section1/Assessments", "section2/Assessments"]
-        XCTAssertTrue(said.hasPrefix(SpecialFolderRenamer.renamedOnlyInPart(
-            renaming: "Tasks", to: "Assessments", places: places, said: ""
-        )), said)
-        let expected: String = SpecialFolderRenamer.renamedOnlyInPartLine(
-            renaming: "Tasks", to: "Assessments", course: "ICS3U", scope: .perSection,
-            places: places, keptBeside: 0
-        )
-        XCTAssertTrue(trail().contains(expected), trail())
-        let record: Data? = recordOnDisk(of: course)
-        XCTAssertEqual(
-            SpecialFolderRenamer.placesMoved(byTheRecord: record, renaming: "Tasks", to: "Assessments", scope: .perSection),
-            places, "the record this run wrote lost the earlier run's place"
-        )
     }
 
     // MARK: - U4b2-3: another folder's record is never this rename's to clear

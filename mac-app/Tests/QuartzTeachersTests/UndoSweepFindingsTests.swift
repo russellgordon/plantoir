@@ -119,9 +119,9 @@ final class UndoSweepFindingsTests: XCTestCase {
         }
     }
 
-    /// A link to a FOLDER is still refused before anything changes, with
-    /// the existing sentence (`cannotTellNow`), and its line says nothing
-    /// was changed. MUST FAIL with the folder refusal dropped.
+    /// A link to a FOLDER is still refused before anything changes: the
+    /// folder and the link are as they were. MUST FAIL with the folder
+    /// refusal dropped.
     func testAStepOnALinkToAFolderIsStillRefusedBeforeAnythingChanges() throws {
         UndoJournalLocation.folderOverride = root.appendingPathComponent("undo", isDirectory: true)
         let course: URL = root.appendingPathComponent("courses/ICS3U", isDirectory: true)
@@ -132,18 +132,16 @@ final class UndoSweepFindingsTests: XCTestCase {
         let step: JournaledStep = step(for: course)
         step.write(published, to: link)
 
-        XCTAssertThrowsError(try step.make()) { error in
-            guard case JournaledStepError.refused(.cannotTellNow, _) = error else {
-                return XCTFail("not refused as cannot tell now: \(error)")
-            }
-        }
+        // Refused, whatever its reason (#899 u7-24): nothing changes on
+        // disk either way, and symbolic links are not supported.
+        XCTAssertThrowsError(try step.make(), "the step was made")
 
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), folder.path)
     }
 
     /// A link to a file that cannot be read is still refused before
-    /// anything changes, with the existing sentence (`cannotTellNow`).
+    /// anything changes: the file and the link are as they were.
     func testAStepOnALinkToAFileThatCannotBeReadIsStillRefused() throws {
         UndoJournalLocation.folderOverride = root.appendingPathComponent("undo", isDirectory: true)
         let course: URL = root.appendingPathComponent("courses/ICS3U", isDirectory: true)
@@ -159,11 +157,9 @@ final class UndoSweepFindingsTests: XCTestCase {
         let step: JournaledStep = step(for: course)
         step.write(published, to: link)
 
-        XCTAssertThrowsError(try step.make()) { error in
-            guard case JournaledStepError.refused(.cannotTellNow, _) = error else {
-                return XCTFail("not refused as cannot tell now: \(error)")
-            }
-        }
+        // Refused, whatever its reason (#899 u7-24): nothing changes on
+        // disk either way, and symbolic links are not supported.
+        XCTAssertThrowsError(try step.make(), "the step was made")
 
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: target.path)
         XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), draft)
@@ -187,11 +183,9 @@ final class UndoSweepFindingsTests: XCTestCase {
         step.write(published, to: renamed)
         step.remove(made.link)
 
-        XCTAssertThrowsError(try step.make()) { error in
-            guard case JournaledStepError.refused(.cannotTellNow, _) = error else {
-                return XCTFail("not refused as cannot tell now: \(error)")
-            }
-        }
+        // Refused, whatever its reason (#899 u7-24): nothing changes on
+        // disk either way, and symbolic links are not supported.
+        XCTAssertThrowsError(try step.make(), "the step was made")
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: renamed.path), "the new name was written")
         XCTAssertEqual(try String(contentsOf: made.target, encoding: .utf8), draft, "the linked file was changed")

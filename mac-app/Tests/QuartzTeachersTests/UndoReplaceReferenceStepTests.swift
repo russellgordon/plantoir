@@ -648,4 +648,28 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         XCTAssertEqual(whatThePlaceHolds(), "new")
         XCTAssertTrue(everyPageIsLocked(oldURL))
     }
+
+    // MARK: - Functions: refused for another change (#899 u7-24, Round 23 number 3)
+
+    /// Replace with the list held by another change says Round 23's
+    /// sentence, then "Wait a moment…", and the old course stays as it was.
+    /// MUST FAIL with "ICS3U-2025 could not be replaced. It is as it was.".
+    func testAReplaceWithTheListHeldSaysItsSentence() async throws {
+        try FileManager.default.createDirectory(at: listFolder, withIntermediateDirectories: true)
+        let lockURL: URL = UndoJournal(folderURL: listFolder).lockFileURL
+        let descriptor: Int32 = open(lockURL.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
+        XCTAssertEqual(flock(descriptor, LOCK_EX | LOCK_NB), 0, "the test holds the list's lock")
+        defer { close(descriptor) }
+
+        do {
+            try await replace()
+            XCTFail("the replace went ahead")
+        } catch {
+            XCTAssertEqual(
+                error.localizedDescription,
+                RefusedForAnotherChange.said(RefusedForAnotherChange.replaceReferenceCourse(course: "ICS3U-2025", listIsBusy: true))
+            )
+        }
+        XCTAssertEqual(whatThePlaceHolds(), "old")
+    }
 }
