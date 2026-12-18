@@ -581,6 +581,7 @@ internal static class WindowsActionsOnTheMacFixture
         string recordedTarget = recorded.GetProperty("target").GetString()!;
         string windowsTarget = (string)windows["target"]!;
         MacSchedule? schedule = MacScheduleOf(recorded);
+        MacSchedule? standing = MacScheduleIn(recorded, "before");
         MacSchedule? setTo = MacScheduleIn(recorded, "after");
         string wantTarget = schedule is null
             ? recordedTarget
@@ -588,7 +589,7 @@ internal static class WindowsActionsOnTheMacFixture
         SameBytes(stepName, recordedTarget, "target", Encoding.UTF8.GetBytes(wantTarget), Encoding.UTF8.GetBytes(windowsTarget));
         foreach (string side in new[] { "before", "after" })
         {
-            if (schedule is not null && side == "before")
+            if (standing is not null && side == "before")
             {
                 Assert.True(windows[side] is JsonObject, $"{stepName}: {recordedTarget}: Windows' op holds no before");
                 if (!laid.TryGetValue(wantTarget, out string? asLaid))
