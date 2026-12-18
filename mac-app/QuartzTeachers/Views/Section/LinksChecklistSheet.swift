@@ -74,6 +74,12 @@ final class LinksChecklistSheetModel: Identifiable {
 
     private(set) var stage: Stage = .choosing
 
+    /// Publish's press, through the wait every sheet's button uses (#899
+    /// mac-c, the review's LOW 4), so a quit waits for the pages as it
+    /// waits for a Save in hand (`ButtonWaitsForTheList.waitForEveryPress`).
+    /// The stages still say what is greyed and which wheel turns.
+    let publishWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
+
     // MARK: - Computed properties
 
     /// Whether the safety copy is being saved just now: Publish and Not Now
@@ -318,11 +324,20 @@ final class LinksChecklistSheetModel: Identifiable {
     /// the copy is saved or the pages wait does nothing (the pm-8 review,
     /// LOW 2). Once the copy is saved the stage is `.writing` while the
     /// pages' step waits for the Undo list off the main actor (#899 mac-c).
+    /// The press runs through `publishWait`, so a quit waits for it.
     func publish() async {
         guard stage == .choosing else {
             return
         }
         stage = .savingACopy
+        let press: Task<Void, Never>? = publishWait.start { () async -> Void in
+            await self.publishTheTicked()
+        }
+        await press?.value
+    }
+
+    /// Publish's work: the copy, then the pages, then the stage it came to.
+    private func publishTheTicked() async {
         let result: LinksChecklistPublisher.Result = await LinksChecklistPublisher.publish(
             offer: LinksChecklistOffer(
                 course: offer.course, section: offer.section, buildId: offer.buildId,

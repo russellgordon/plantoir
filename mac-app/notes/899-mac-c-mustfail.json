@@ -42,5 +42,16 @@
   ],
   "mustFail": "testCreateAndOpenHowITeachStaysGreyedThenMakesThePageOnce",
   "breaks": "Create and Open waits for the Undo list on the main actor"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Views/Section/LinksChecklistSheet.swift",
+  "find": "        let press: Task<Void, Never>? = publishWait.start { () async -> Void in\n            await self.publishTheTicked()\n        }\n        await press?.value\n",
+  "replace": "        await publishTheTicked()\n",
+  "classes": [
+   "LinksChecklistSafetyCopyTests"
+  ],
+  "mustFail": "testAQuitWaitsForAPublishThatIsWaiting",
+  "breaks": "the checklist's Publish runs outside ButtonWaitsForTheList, so a quit does not wait for it"
  }
 ]
