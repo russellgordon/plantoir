@@ -37,6 +37,17 @@ Brief: `vm-tools/briefs/2026-12-17-win-S5b-the-door-swaps-a-section.md`. Base 36
 - The Mac's wholeOps test (a shared-page line beside the section op) not copied.
 - A section side of a small backup (pictures): set aside, below.
 
+## Second writer
+
+Start 04:30; hard stop 05:45. Commit 26c57b7c9. Run `s5b-4` (VM A, the twelve classes plus RestoreTrailTests): 289 passed of 290, 0 failed, 1 skipped.
+
+- Done-item 3: `UndoSectionContentsTests.AnUndoKilledAtEachMoveIsAllOrNone` (the Mac's): an Undo killed before each move of the section swap and at its commit, then recovery: no record left, the course wholly as it was or wholly as the step left it, and the other way works. Product seams for it: `SwapPoint.Committed` (the Mac's `committed`, reached after `done`), and `UndoReplaceContents.Perform(..., sectionHooks)`.
+- Done-item 2: `UndoAndRedoSwapTheSectionExactly` is a theory; with a `leftOut` zip, Undo puts `section2/node_modules/pkg/index.js` back.
+- The Mac's wholeOps test copied: `TheSectionAndItsOutsideFilesStandAloneInTheStep`.
+- `ASettleOfTheDoorsDoneRecordWritesNoKeys` now carries a `publishForSection2` key on the shared page (the backup's differs): must-fail row 1 stayed green without it.
+- Must-fail rows: 3 re-aimed at the wholeOps test, 4 at the kill test; 1's test strengthened; new 8 (leftOut ignored) and 9 (no route on the door's record). 9 rows.
+- S5a review LOW 1: `ActivityTrail.NoteSettled` writes the section's own line (`section restore stopped part way`) when the outcome names a section, else the course line; the settle's keep (`KeepASectionsSetAside`) no longer writes it a second time (`KeepTheSetAsideFiles(..., notesIt: false)`). LOW 2: a settled section `done` returns the left-out folders' `KeptAt`, so both lines are written; S5a's notes corrected. LOW 4: the doc comment moved to `ListBusyReason`. No new words. No test of LOWs 1 and 2 added.
+
 ## Questions for Russell
 
 - none
