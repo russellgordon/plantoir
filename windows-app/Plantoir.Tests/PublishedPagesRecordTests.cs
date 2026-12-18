@@ -80,7 +80,7 @@ public class PublishedPagesRecordTests : IDisposable
         File.WriteAllText(Path.Combine(record, "20260901T000000Z-folder.json"), "{}");
         File.WriteAllText(LinksChecklist.AnsweredPathFor(course, 1), """{"offered": [], "leftUnticked": []}""");
         var list = new UndoForThisProcess(Path.Combine(_root, "undo"), null);
-        var workspace = new AssistWorkspace(_root, new FakeLauncher()) { UndoList = list, MomentOfTheRollover = new DateTime(2026, 9, 30, 8, 0, 0) };
+        var workspace = new AssistWorkspace(_root, new FakeLauncher()) { Surface = AssistSurface.LocalWindow, UndoList = list, MomentOfTheRollover = new DateTime(2026, 9, 30, 8, 0, 0) };
 
         workspace.ReleasePublishedPagesForARollover(workspace.Course("ICS3U"), 1);
 

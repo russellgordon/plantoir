@@ -310,17 +310,22 @@ public class RolloverWebsiteTests : IDisposable
         Directory.CreateDirectory(record);
         string fragment = Path.Combine(record, "20260901T120000Z-netlify.json");
         File.WriteAllText(fragment, "{}");
+        // #949 S7b1: inside the rollover's ONE step, never on the old list.
         var undo = new UndoHistory();
-        var tools = new PlantoirTools(new AssistWorkspace(_folder, _launcher, undo: undo));
-        int before = undo.Entries.Count;
+        var list = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "undo-list"), null);
+        var tools = new PlantoirTools(new AssistWorkspace(_folder, _launcher, undo: undo)
+        {
+            Surface = AssistSurface.LocalWindow,
+            UndoList = list,
+        });
 
         await tools.ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default,
                                   pages: null, meetings: null, firstDay: "", startYear: 0,
                                   website: "same", rollover: "yes");
 
         Assert.False(File.Exists(fragment), "a rollover releases the record");
-        Assert.Equal(before + 1, undo.Entries.Count);
-        Assert.True(undo.Undo().Succeeded);
+        Assert.Empty(undo.Entries);
+        Assert.Equal(Plantoir.Core.Undo.UndoOutcomeKind.Undone, list.Door().Undo().Kind);
         Assert.True(File.Exists(fragment), "one undo puts the record back with the dates");
     }
 

@@ -138,7 +138,7 @@ public sealed class FutureDatedClassesContractTests : IDisposable
         File.WriteAllText(Path.Combine(courseDirectory, "course_config.json"),
             "{\"course_code\":\"ICS3U\",\"course_name\":\"A course\",\"num_sections\":1,\"section_numbers\":[1],\"per_section_folders\":[\"All Classes\"],\"per_section_files\":[]}");
         var list = new UndoForThisProcess(Path.Combine(_folder, "undo-list"), null);
-        var workspace = new AssistWorkspace(_folder, new FakeLauncher()) { UndoList = list };
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher()) { Surface = AssistSurface.LocalWindow, UndoList = list };
         workspace.ReleasePublishedPagesForARollover(workspace.Course("ICS3U"), 1);
 
         Assert.False(File.Exists(path));
