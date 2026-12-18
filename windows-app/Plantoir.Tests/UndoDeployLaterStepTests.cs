@@ -1,0 +1,243 @@
+using System.Text.Json.Nodes;
+using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
+using Plantoir.Mcp;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// #949 S6 (the Windows copy of the mac's u7-9, <c>UndoDeployLaterStepTests</c>
+/// by meaning; ruling 23): setting a deploy for later and cancelling one are
+/// each ONE section step, actions <c>scheduleDeploy</c> and
+/// <c>cancelScheduledDeploy</c>, whose ops are <c>external</c>
+/// <c>scheduledDeploy:&lt;task name&gt;</c> only, and the step makes the
+/// change. Through the fake scheduler: nothing is ever scheduled for real.
+/// </summary>
+[Collection(SharedActivityState.Name)]
+public sealed class UndoDeployLaterStepTests : IDisposable
+{
+    // ---- Stored properties ---------------------------------------------------------
+
+    private readonly string _root = RunOwnedTempFolders.Create("plantoir-s6-");
+    private readonly List<UndoTrailLine> _undoTrail = [];
+    private readonly FakeScheduler _scheduler;
+
+    private static readonly IReadOnlyList<CourseConfiguration.DeployDestination> Promised = [];
+
+    // ---- Computed properties -------------------------------------------------------
+
+    private string Folder => Path.Combine(_root, "wf");
+    private string ListFolder => Path.Combine(_root, "state", "undo");
+    private string TrailFile => Path.Combine(_root, "activity.txt");
+    private string TaskName => TaskScheduling.NameFor("ICS3U", 1, Folder);
+    private string Target => UndoScheduledDeployPlaces.Family + TaskName;
+    private string JobFile => TaskScheduling.JobPath(TaskName);
+
+    // ---- Initializer ---------------------------------------------------------------
+
+    public UndoDeployLaterStepTests()
+    {
+        ActivityTrail.SetCustomLogPathForTesting(TrailFile);
+        _scheduler = new FakeScheduler(_root);
+        // The task's program must be there, or its definition is cannot tell (Win-25 fix round 2).
+        string program = Path.Combine(_root, "Plantoir.exe");
+        File.WriteAllText(program, "");
+        TaskScheduling.RunnerExecutableForTests = program;
+        TaskScheduling.ForgetTheList();
+        string section = Path.Combine(Folder, "courses", "ICS3U", "section1");
+        Directory.CreateDirectory(section);
+        File.WriteAllText(Path.Combine(Folder, "courses", "ICS3U", "course_config.json"),
+            "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"A course\",\n  \"num_sections\" : 1,\n" +
+            "  \"deploy_target\" : \"folder\",\n  \"deploy_folder_path\" : \"" + _root.Replace("\\", "\\\\") + "\",\n" +
+            "  \"per_section_folders\" : [\"All Classes\"],\n  \"per_section_files\" : []\n}\n");
+        File.WriteAllText(Path.Combine(section, "index.md"), "# Section 1\n");
+        File.WriteAllText(Path.Combine(Folder, Workspace.MarkerLauncher), "");
+        File.WriteAllText(Path.Combine(Folder, "deploy.ps1"), "# stub");
+    }
+
+    // ---- Functions -------------------------------------------------------------------
+
+    public void Dispose()
+    {
+        _scheduler.Dispose();
+        TaskScheduling.ForgetTheList();
+        ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
+        try { Directory.Delete(_root, recursive: true); } catch { }
+    }
+
+    private UndoForThisProcess List() => new(ListFolder, _undoTrail.Add);
+
+    private UndoActionStep Step(UndoForThisProcess list, string madeBy, string action) =>
+        new(new UndoStepMaker(madeBy, action), Folder, "ICS3U", 1, undo: list);
+
+    private string? Set(UndoForThisProcess list, DateTime when) =>
+        TaskScheduling.ScheduleDeployAsAStep(Folder, "ICS3U", 1, when, Promised, Step(list, "sheet", "scheduleDeploy"));
+
+    private string? Cancel(UndoForThisProcess list) =>
+        TaskScheduling.CancelScheduledDeployAsAStep(Folder, "ICS3U", 1, Step(list, "menu", "cancelScheduledDeploy"));
+
+    private List<JsonObject> Steps() => WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder);
+
+    private static JsonObject TheOp(JsonObject begin)
+    {
+        JsonArray ops = begin["step"]!["ops"]!.AsArray();
+        return Assert.Single(ops)!.AsObject();
+    }
+
+    private bool IsSet() => _scheduler.Tasks.ContainsKey(TaskName);
+
+    private static DateTime Ahead(int days) => DateTime.Now.Date.AddDays(days).AddHours(6).AddMinutes(30);
+
+    /// <summary>1. A set is one step from not set to the new task; Undo takes it away, Redo sets it again.</summary>
+    [Fact]
+    public void SettingADeployForLaterIsOneStepThatUndoCancelsAndRedoSetsAgain()
+    {
+        UndoForThisProcess list = List();
+
+        Assert.Null(Set(list, Ahead(2)));
+
+        JsonObject begin = Assert.Single(Steps());
+        JsonObject step = begin["step"]!.AsObject();
+        Assert.Equal("scheduleDeploy", (string?)step["action"]!["key"]);
+        Assert.Equal("sheet", (string?)step["madeBy"]);
+        Assert.Equal("section", (string?)step["holds"]);
+        Assert.Equal(1, (int?)step["section"]);
+        JsonObject op = TheOp(begin);
+        Assert.Equal("external", (string?)op["kind"]);
+        Assert.Equal(Target, (string?)op["target"]);
+        Assert.Null(op["before"]);
+        Assert.NotNull(op["after"]);
+        Assert.True(IsSet());
+        Assert.True(File.Exists(JobFile));
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(IsSet());
+        Assert.False(File.Exists(JobFile));
+
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.True(IsSet());
+        Assert.True(File.Exists(JobFile));
+    }
+
+    /// <summary>2. A cancel is one step from the task to not set; Undo sets it again while its moment is ahead.</summary>
+    [Fact]
+    public void CancellingIsOneStepThatUndoSetsAgainWhileItsMomentIsAhead()
+    {
+        UndoForThisProcess list = List();
+        Assert.Null(Set(list, Ahead(2)));
+        string job = File.ReadAllText(JobFile);
+
+        Assert.Null(Cancel(list));
+
+        List<JsonObject> steps = Steps();
+        Assert.Equal(2, steps.Count);
+        Assert.Equal("cancelScheduledDeploy", (string?)steps[1]["step"]!["action"]!["key"]);
+        Assert.Equal("menu", (string?)steps[1]["step"]!["madeBy"]);
+        JsonObject op = TheOp(steps[1]);
+        Assert.Equal(Target, (string?)op["target"]);
+        Assert.NotNull(op["before"]);
+        Assert.Null(op["after"]);
+        Assert.False(IsSet());
+        Assert.False(File.Exists(JobFile));
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.True(IsSet());
+        Assert.Equal(job, File.ReadAllText(JobFile));
+    }
+
+    /// <summary>3. Setting the section again is ONE step from the earlier task; Undo brings the earlier task back.</summary>
+    [Fact]
+    public void UndoOfAReplaceRestoresTheEarlierTask()
+    {
+        UndoForThisProcess list = List();
+        Assert.Null(Set(list, Ahead(2)));
+        string earlier = File.ReadAllText(JobFile);
+
+        Assert.Null(Set(list, Ahead(3)));
+
+        List<JsonObject> steps = Steps();
+        Assert.Equal(2, steps.Count);
+        JsonObject op = TheOp(steps[1]);
+        Assert.NotNull(op["before"]);
+        Assert.NotNull(op["after"]);
+        Assert.NotEqual(earlier, File.ReadAllText(JobFile));
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.True(IsSet());
+        Assert.Equal(earlier, File.ReadAllText(JobFile));
+    }
+
+    /// <summary>4. Undo of a cancel after the moment leaves the task apart and names it; it is never set again.</summary>
+    [Fact]
+    public void UndoAfterTheMomentLeavesTheTaskApartAndSaysSo()
+    {
+        UndoForThisProcess list = List();
+        string name = _scheduler.AddNew(Folder, "ICS3U", 1, DateTimeOffset.Now.AddMinutes(-5));
+        _scheduler.Definitions[name] = "<Task><Actions><Exec><Command>" + TaskScheduling.RunnerExecutableForTests + "</Command></Exec></Actions></Task>";
+        TaskScheduling.ForgetTheList();
+
+        Assert.Null(Cancel(list));
+        Assert.Single(Steps());
+        Assert.False(IsSet());
+
+        UndoOutcome undone = list.Door().Undo();
+        Assert.Equal(UndoOutcomeKind.Undone, undone.Kind);
+        Assert.Equal(new[] { Target }, undone.LeftApart);
+        Assert.False(IsSet());
+    }
+
+    /// <summary>5. The assistant window's set and cancel (plantoir-mcp, the same tools the outside assistants use) are the same steps.</summary>
+    [Fact]
+    public void TheAssistantsSetAndCancelAreTheSameSteps()
+    {
+        UndoForThisProcess list = List();
+        var tools = new PlantoirTools(new AssistWorkspace(Folder, new FakeLauncher()) { Surface = AssistSurface.LocalWindow, UndoList = list });
+
+        tools.ScheduleDeploy("ICS3U", 1, Ahead(2).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+        Assert.True(IsSet(), string.Join(" | ", _scheduler.Calls));
+        tools.CancelScheduledDeploy("ICS3U", 1);
+        Assert.False(IsSet());
+
+        List<JsonObject> steps = Steps();
+        Assert.Equal(2, steps.Count);
+        Assert.Equal("scheduleDeploy", (string?)steps[0]["step"]!["action"]!["key"]);
+        Assert.Equal("cancelScheduledDeploy", (string?)steps[1]["step"]!["action"]!["key"]);
+        Assert.StartsWith("builtInAssistant:", (string?)steps[0]["step"]!["madeBy"]);
+        Assert.Equal(Target, (string?)TheOp(steps[0])["target"]);
+        Assert.Equal(Target, (string?)TheOp(steps[1])["target"]);
+    }
+
+    /// <summary>6. Task Scheduler refusing records nothing and leaves no job file; the words are today's.</summary>
+    [Fact]
+    public void ATaskSchedulerRefusalRecordsNothingAndChangesNothing()
+    {
+        UndoForThisProcess list = List();
+        _scheduler.CreatingFails = true;
+
+        string? problem = Set(list, Ahead(2));
+
+        Assert.NotNull(problem);
+        Assert.Contains("Windows would not accept the scheduled task: ERROR: Access is denied.", problem);
+        Assert.Empty(Steps());
+        Assert.False(IsSet());
+        Assert.False(File.Exists(JobFile));
+        Assert.Empty(Directory.GetFiles(_scheduler.Directory));
+    }
+
+    /// <summary>7. The sidebar and the tools set and cancel only as a step (source text, the mac's must-fail row 9).</summary>
+    [Fact]
+    public void TheSidebarAndTheToolsSetAndCancelOnlyAsAStep()
+    {
+        string app = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+        foreach (string file in new[] { Path.Combine(app, "Plantoir", "Views", "SidebarPane.xaml.cs"), Path.Combine(app, "Plantoir.Mcp", "PlantoirTools.cs") })
+        {
+            string source = File.ReadAllText(file);
+            Assert.DoesNotContain("TaskScheduling.Schedule(", source);
+            Assert.DoesNotContain("TaskScheduling.Cancel(", source);
+            Assert.Contains("ScheduleDeployAsAStep(", source);
+            Assert.Contains("CancelScheduledDeployAsAStep(", source);
+        }
+    }
+}

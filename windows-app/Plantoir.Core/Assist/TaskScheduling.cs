@@ -39,7 +39,7 @@ namespace Plantoir.Core.Assist;
 ///
 /// It deliberately does not ask for a wake timer. See ScheduledDeploy for why.
 /// </summary>
-public static class TaskScheduling
+public static partial class TaskScheduling
 {
     /// <summary>
     /// The date formats schtasks might want, most likely first. Which one is
