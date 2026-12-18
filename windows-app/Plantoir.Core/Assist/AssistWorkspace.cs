@@ -1814,12 +1814,21 @@ public sealed partial class AssistWorkspace
         {
             // unattended: --non-interactive, so a question refuses with exit 3
             // instead of waiting for ever on a terminal nobody reads (#391).
-            var arguments = Models.DeployCommand.Arguments(course.Code, section, destination, cloudflareAccount, unattended: true);
+            // A folder leg keeps what it replaces in a folder of its own in
+            // the held place (#1071 D2b, review MEDIUM 1; the mac's assistant
+            // runs the button's runner). Never for an outside assistant: its
+            // deploy makes no step, so nothing would ever remove the folder.
+            bool aFolderLeg = destination.Type == "local_folder";
+            string? keptPlace = !IsOutside && aFolderLeg ? UndoDeployRecord.NewKeptPlace(_folder) : null;
+            var arguments = Models.DeployCommand.Arguments(course.Code, section, destination, cloudflareAccount, unattended: true,
+                                                           keepReplacedIn: keptPlace);
             progress?.Report($"Deploying to {Models.DeployCommand.DestinationDescription(destination)}…");
             var deployed = await _launcher.Run("deploy", arguments, _folder, progress, cancellation);
             outcomeLegs.Add((destination, deployed.Succeeded));
             stepLegs.Add(new UndoDeployLeg(destination.Type, Models.DeployCommand.DestinationDescription(destination),
-                                           deployed.Succeeded, UndoDeployRecord.LastLineIn(deployed.DeployReplacedLines)));
+                                           deployed.Succeeded, UndoDeployRecord.LastLineIn(deployed.DeployReplacedLines),
+                                           keptPlace,
+                                           aFolderLeg ? Models.DeployedFolderOffer.SectionFolder(destination.Path, _folder, section) : null));
             if (deployed.NeededAnAnswer) askedAt.Add(destination);
             if (!deployed.Succeeded)
             {

@@ -113,7 +113,7 @@ internal static class UndoDeployRecord
         {
             return null;
         }
-        Dictionary<string, string> keptFiles = FilesAndHashes(placeFull);
+        if (FilesAndHashes(placeFull) is not { } keptFiles) return null;
         var written = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string path in keptFiles.Keys.Concat(added))
         {
@@ -123,20 +123,27 @@ internal static class UndoDeployRecord
         return UndoDeployStep.FolderDeployOp(destinationFull, section, heldFolder, keptFiles, written, added);
     }
 
-    /// <summary>Every file under <paramref name="folder"/>, by its path inside it (<c>/</c> between names), and its SHA-256.</summary>
-    internal static Dictionary<string, string> FilesAndHashes(string folder)
+    /// <summary>
+    /// Every file under <paramref name="folder"/>, by its path inside it
+    /// (<c>/</c> between names), and its SHA-256; null when the folder is not
+    /// there or cannot be listed whole (an entry that cannot be read, a file
+    /// that cannot be hashed, a link): never a short list, so a folderDeploy
+    /// op never leaves out a file it replaced (review of D2b, LOW 3).
+    /// </summary>
+    internal static Dictionary<string, string>? FilesAndHashes(string folder)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (!Directory.Exists(folder)) return result;
+        if (!Directory.Exists(folder)) return null;
         try
         {
             foreach (string full in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
             {
-                if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0) continue;
-                if (ShaOf(full) is { } sha) result[Path.GetRelativePath(folder, full).Replace('\\', '/')] = sha;
+                if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0) return null;
+                if (ShaOf(full) is not { } sha) return null;
+                result[Path.GetRelativePath(folder, full).Replace('\\', '/')] = sha;
             }
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
         return result;
     }
 
@@ -298,6 +305,23 @@ internal static class UndoDeployRecord
             return UndoDeployStepAnswer.NoStep;
         }
 
+        // The contract's order (undo.deployStep.step): every website op (leg
+        // order), then every folderDeploy op (leg order), then the fragments
+        // (review of D2b, LOW 1).
+        foreach (UndoDeployLeg leg in legs)
+        {
+            if (!leg.Succeeded || !UndoDeployStep.WebHosts.Contains(leg.DestinationType)) continue;
+            JsonObject? op = leg.ReplacedLine is null ? null : WebsiteOpOf(courseCode, section, leg.ReplacedLine);
+            if (op is null)
+            {
+                // Never expected: the launcher is the bundle's own, which
+                // prints the line after every leg that succeeded.
+                note(ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, ReadingWhatItReplaced,
+                     UndoDeployOffer.DeployActionKey, null, "Edit ▸ Undo does not take back the deploy to " + leg.Description + "."));
+                continue;
+            }
+            step.RecordAlreadyMade(op);
+        }
         foreach (UndoDeployLeg leg in legs)
         {
             // A folder leg (#1071 D2b): one folderDeploy op naming its kept folder, or nothing.
@@ -312,23 +336,12 @@ internal static class UndoDeployRecord
             }
             if (leg.Succeeded && leg.DestinationType == "local_folder")
             {
-                // "kept": null (a full disk), or a line that names another folder: Undo could only guess.
+                // "kept": null (a full disk), a line that names another folder,
+                // or a kept folder that cannot be listed whole: Undo could only guess.
                 if (leg.KeptPlace is not null)
                     note(ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, ReadingWhatItReplaced,
                          UndoDeployOffer.DeployActionKey, null, "Edit ▸ Undo does not take back the deploy to " + leg.Description + "."));
-                continue;
             }
-            if (!leg.Succeeded || !UndoDeployStep.WebHosts.Contains(leg.DestinationType)) continue;
-            JsonObject? op = leg.ReplacedLine is null ? null : WebsiteOpOf(courseCode, section, leg.ReplacedLine);
-            if (op is null)
-            {
-                // Never expected: the launcher is the bundle's own, which
-                // prints the line after every leg that succeeded.
-                note(ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, ReadingWhatItReplaced,
-                     UndoDeployOffer.DeployActionKey, null, "Edit ▸ Undo does not take back the deploy to " + leg.Description + "."));
-                continue;
-            }
-            step.RecordAlreadyMade(op);
         }
 
         var madeFragments = new List<string>();
