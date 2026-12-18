@@ -283,6 +283,23 @@ final class UndoDeployStepTests: XCTestCase {
         XCTAssertNotNil(SectionPublishState.stamp(courseDirectory: courseURL, sectionNumber: 1), "the stamp was written")
     }
 
+    /// #1098: a folder leg listed BEFORE a web-host leg still records the
+    /// website op first (shared-rules.json -> undo.deployStep.step: one
+    /// website op per web-host leg, then one folderDeploy op per folder
+    /// leg, then the rest).
+    func testAFolderLegListedFirstStillRecordsTheWebsiteOpFirst() async throws {
+        try tell("netlify", "line", UndoDeployStepTests.netlifyLine)
+        try await deploy(to: [folder, netlify])
+        let step: UndoStep = try XCTUnwrap(try steps().first)
+        var kinds: [String] = []
+        for op in step.ops {
+            if op.knownKind == .external || op.knownKind == .folderDeploy {
+                kinds.append(op.kind)
+            }
+        }
+        XCTAssertEqual(kinds, [UndoOpKind.external.rawValue, UndoOpKind.folderDeploy.rawValue], "the website op, then the folder's")
+    }
+
     /// (2) Netlify and a folder: ONE step holding both legs' ops.
     func testNetlifyAndAFolderAreOneStep() async throws {
         try tell("netlify", "line", UndoDeployStepTests.netlifyLine)
