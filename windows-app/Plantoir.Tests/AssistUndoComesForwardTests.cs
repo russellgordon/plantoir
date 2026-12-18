@@ -30,7 +30,7 @@ public sealed class AssistUndoComesForwardTests
     [Fact]
     public void BothQuestionsBringAHiddenWindowForwardBeforeTheyAreShown()
     {
-        foreach (string signature in new[] { "public async Task<DeployOfferAnswer> AskToDeploy(", "private async Task<bool> AskToCloseObsidian(" })
+        foreach (string signature in new[] { "public async Task<DeployOfferAnswer> AskToDeploy(", "private async Task<UndoObsidianAnswer> AskToCloseObsidian(" })
         {
             string body = Body(signature);
             int forward = body.IndexOf("ComeForwardIfHidden()", StringComparison.Ordinal);
