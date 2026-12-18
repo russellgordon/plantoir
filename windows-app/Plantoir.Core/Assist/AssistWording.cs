@@ -373,7 +373,7 @@ public static partial class AssistWording
 
     /// <summary>The pointer to Restore Section — said only in Plantoir's OWN assistant window, which has the button.</summary>
     public static string RestoreSectionPutsItBack(string section) =>
-        $"A copy from before this conversation changed anything is saved — Restore Section {section}… puts the section back.";
+        $"A copy from before this conversation changed anything is saved — Restore Section {section} puts the section back.";
 
     /// <summary>A publish by date with a start and no end, refused.</summary>
     public static string OpenEndedPublishRefused(string day) =>

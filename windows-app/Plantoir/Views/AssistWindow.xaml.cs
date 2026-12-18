@@ -242,44 +242,40 @@ public sealed partial class AssistWindow : Window
     /// reason is shown here, as on the mac; the click's refusal stays.
     /// </summary>
     private void RefreshRestoreButton() =>
-        RestoreSectionButton.IsEnabled = !AssistSectionRestore.WaitsForARename(_course.Code, Workspace.CoursesDirectory(_folder));
+        RestoreSectionButton.IsEnabled = !_isRestoring && !AssistSectionRestore.WaitsForARename(_course.Code, Workspace.CoursesDirectory(_folder));
+
+    /// <summary>Whether the restore is running off the window's thread: the button is greyed meanwhile (#949 S5d).</summary>
+    private bool _isRestoring;
 
     private void OnFolderRenameChanged() => DispatcherQueue?.TryEnqueue(RefreshRestoreButton);
 
     /// <summary>
-    /// Ask, then put the section back — and write the outcome into the
-    /// transcript either way. A restore that quietly failed would leave a
-    /// teacher believing their section had gone back when it had not.
-    /// Nothing is rebuilt afterwards; the sentence tells them to ask.
+    /// Put the section back at once, with no question first (#949 S5d, the
+    /// mac's M6, Round 27 number 1): it is one step on the folder's Undo list,
+    /// so Edit ▸ Undo Restore Section takes it back. The refusals run here, on
+    /// the window's thread; the restore runs off it, the button greyed while it
+    /// does. The outcome goes into the transcript either way. Nothing is
+    /// rebuilt afterwards; the sentence tells them to ask.
     /// </summary>
     private async void RestoreSection_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new ContentDialog
+        string? coursesDirectory = Workspace.CoursesDirectory(_folder);
+        try { AssistSectionRestore.CheckBeforeRestoring(_conversationBackupPath, _course.Code, _section, coursesDirectory); }
+        catch (AssistSectionRestore.Problem problem)
         {
-            Title = AssistSectionRestore.ConfirmationTitle(_course.Code, _section),
-            Content = new TextBlock
-            {
-                Text = AssistSectionRestore.ConfirmationMessage(_course.Code, _section),
-                TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 460,
-            },
-            PrimaryButtonText = AssistSectionRestore.GoAheadTitle(_section),
-            CloseButtonText = "Cancel",
-            XamlRoot = Root.XamlRoot,
-        };
-        // This discards work: no button is the default (the mac's D1, #987),
-        // and the focus starts on Cancel, so Enter is never the put-back (#979).
-        DialogButtons.AskWithNoDefault(dialog);
-        ContentDialogResult choice;
-        try { choice = await dialog.ShowAsync(); }
-        catch (Exception ex) { App.LogDiagnostic($"restore dialog: {ex.Message}"); return; }
-        if (choice != ContentDialogResult.Primary) return;
+            Say("Assistant", "Nothing was put back: " + problem.Message);
+            return;
+        }
 
+        string? backupPath = _conversationBackupPath;
+        string courseCode = _course.Code;
+        int section = _section;
+        _isRestoring = true;
+        RefreshRestoreButton();
         CourseRestorer.SectionPutBack put;
         try
         {
-            put = AssistSectionRestore.RestoreSayingWhatWasKept(_conversationBackupPath, _course.Code, _section,
-                                         Workspace.CoursesDirectory(_folder));
+            put = await Task.Run(() => AssistSectionRestore.RestoreSayingWhatWasKept(backupPath, courseCode, section, coursesDirectory));
         }
         catch (AssistSectionRestore.StoppedPartWay stopped)
         {
@@ -292,6 +288,11 @@ public sealed partial class AssistWindow : Window
         {
             Say("Assistant", "Nothing was put back: " + error.Message);
             return;
+        }
+        finally
+        {
+            _isRestoring = false;
+            RefreshRestoreButton();
         }
         ActivityTrail.Note(ActivityTrail.Event.SectionRestored,
             "put the section back to how it was when this conversation started, from " +

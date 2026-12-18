@@ -754,8 +754,14 @@ public static class CourseRestorer
     public sealed record SectionPutBack(int PagesNotPutBack, string? LeftOutFoldersKeptAt, IReadOnlyList<string> LeftOutFoldersKept);
 
     /// <summary><see cref="RestoreSection(int, BackupItem, string, Func{UndoListForARestore}, SectionSwapHooks?)"/>, saying what it kept of what backups leave out (<c>leftOutFolders</c>).</summary>
+    /// <para>#949 S5d (the mac's M6): with <paramref name="asOneStep"/> (the
+    /// window always), the restore is ONE Undo step, <c>restoreSectionInTheAssistant</c>
+    /// (<see cref="UndoRestoreSectionStep.ForTheAssistantWindow"/>), begun after
+    /// every refusal, the unpack and <c>.staged</c>; the shared pages planned
+    /// before the swap as this route writes them and written in the lock as planned.</para>
     internal static SectionPutBack RestoreSectionSayingWhatWasKept(int sectionNumber, BackupItem item, string coursesDirectory,
-                                       Func<UndoListForARestore> theList, SectionSwapHooks? hooks = null)
+                                       Func<UndoListForARestore> theList, SectionSwapHooks? hooks = null,
+                                       bool asOneStep = false, UndoForThisProcess? undo = null)
     {
         hooks ??= SectionSwapHooks.Real;
         string courseDir = Path.Combine(coursesDirectory, item.CourseCode);
@@ -788,7 +794,27 @@ public static class CourseRestorer
             staging.Record = SectionRecord(item, sectionNumber, RestoreRecord.AssistantRoute);
             hooks.Reached(SwapPoint.Staged);
 
-            int notPutBack = 0;
+            // The shared pages planned on the bytes read now, as this route writes them (the mac's planPerSectionKeys(fromTheMenu: false)).
+            PerSectionKeysPlan plan = PlanPerSectionKeysForTheAssistant(sectionNumber, courseDir, payload);
+            UndoRestoreSectionStep? step = null;
+            if (asOneStep && workingFolder is not null)
+            {
+                step = UndoRestoreSectionStep.ForTheAssistantWindow(workingFolder, item.CourseCode, sectionNumber, item.FilePath, undo);
+                try { staging.Record.JournalStep = step.Begin(courseDir, payload, plan.Pages, scratch: staging.Folder); }
+                catch (UndoStepAnotherChangeException another)
+                {
+                    ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
+                        RefusedForAnotherChange.RestoreSectionTrailLine(sectionNumber, item.CourseCode, another.ListIsBusy), item.CourseCode, sectionNumber);
+                    throw new RestoreException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreSection(sectionNumber, item.CourseCode, another.ListIsBusy)));
+                }
+                catch (UndoStepRefusedException)
+                {
+                    // A list that cannot take the step: the restore goes ahead with none (the mac's shadow, as the menu's).
+                    step = null;
+                }
+            }
+
+            int notPutBack = plan.NotPutBack;
             SectionSwapHooks theHooks = hooks;
             LeftOutFoldersKept leftOutKept;
             try
@@ -797,17 +823,27 @@ public static class CourseRestorer
                     keepingWhatWasReplaced: null, theList,
                     thenInsideTheLock: () =>
                     {
-                        notPutBack = RestorePerSectionKeys(sectionNumber, courseDir, payload);
+                        // Each written only where it still reads as planned, so the step's lines are the restore's bytes.
+                        WritePlannedKeys(plan.Pages);
                         theHooks.Reached(SwapPoint.PerSectionKeysPutBack);
-                    });
+                    },
+                    ownStep: () => step?.Seq);
             }
             catch (WayBackDidNotFinish)
             {
                 // The window makes no archive first, so it may not say one is in Archived.
                 var kept = KeepTheSetAsideFiles(staging.Aside, sectionNumber, item.CourseCode, coursesDirectory);
                 staging.KeepAside = kept.IsStillInStaging;
-                throw new SectionRestoreStoppedPartWay(StoppedPartWaySentence(sectionNumber, kept.PathToSay, archived: false));
+                var stopped = new SectionRestoreStoppedPartWay(StoppedPartWaySentence(sectionNumber, kept.PathToSay, archived: false));
+                step?.Close(stopped);
+                throw stopped;
             }
+            catch (Exception error)
+            {
+                step?.Close(error);
+                throw;
+            }
+            step?.Close(null);
             // The course's kept copies of geogebra.org sketches live at course
             // level (builds\<id>\<CODE>\.geogebra-cache), so a section's discard
             // never reaches them (#805; KeptCopiesTests).
@@ -1121,6 +1157,39 @@ public static class CourseRestorer
     }
 
     /// <summary>
+    /// <see cref="RestorePerSectionKeys"/>'s walk, planned and not written
+    /// (#949 S5d, the mac's <c>planPerSectionKeys(fromTheMenu: false)</c>): the
+    /// same pages and the same text as the window's restore always wrote
+    /// (no page hidden, no outside file left out of the walk).
+    /// </summary>
+    internal static PerSectionKeysPlan PlanPerSectionKeysForTheAssistant(int sectionNumber, string courseDir, string payload)
+    {
+        var pages = new List<PlannedPage>();
+        int notPutBack = 0;
+        foreach (string page in SharedMarkdownPages(courseDir))
+        {
+            string relative = Path.GetRelativePath(courseDir, page);
+            string backedUpPage = Path.Combine(payload, relative);
+            byte[] liveBytes;
+            string backupText;
+            try
+            {
+                if (!File.Exists(backedUpPage)) continue;
+                backupText = File.ReadAllText(backedUpPage);
+                liveBytes = File.ReadAllBytes(page);
+            }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            string liveText = ReadAsText(liveBytes);
+            var (rewritten, couldNotBePutBack) = SettingPerSectionKeys(sectionNumber, liveText, backupText);
+            if (couldNotBePutBack) notPutBack++;
+            if (rewritten == liveText) continue;
+            pages.Add(new PlannedPage(page, relative, liveBytes, Encoding.UTF8.GetBytes(rewritten), MadeSince: false));
+        }
+        return new PerSectionKeysPlan(pages, notPutBack, 0);
+    }
+
+    /// <summary>
     /// The planned pages written, inside the lock, each only where it still
     /// reads as planned (the mac's <c>writePlannedKeys</c>); a page changed
     /// since the plan, or whose write fails, is counted as not saved.
@@ -1251,6 +1320,9 @@ public static class CourseRestorer
         public string Aside { get; }
 
         public string CoursesDirectory { get; }
+
+        /// <summary>This restore's own staging folder (<c>courses\.internal\restoring\&lt;id&gt;</c>).</summary>
+        internal string Folder => _root;
 
         /// <summary>The section restore's record (#949 S5a), written into staging before the first move.</summary>
         public RestoreRecord? Record { get; set; }

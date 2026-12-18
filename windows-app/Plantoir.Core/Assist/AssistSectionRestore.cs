@@ -43,35 +43,26 @@ public static class AssistSectionRestore
     private static string WorkingFolderOf(string coursesDirectory) =>
         Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
 
-    /// <summary>The ellipsis is the promise that a question comes next.</summary>
-    public static string ButtonTitle(int sectionNumber) => $"Restore Section {sectionNumber}…";
+    /// <summary>
+    /// "Restore Section 2", no ellipsis: it acts at once with no question
+    /// first, and Edit ▸ Undo takes it back (#949 S5d, the mac's M6, Round 27 number 1).
+    /// </summary>
+    public static string ButtonTitle(int sectionNumber) => $"Restore Section {sectionNumber}";
     public static string BannerTitle(int sectionNumber) => $"This conversation has changed Section {sectionNumber}.";
     public static string BannerDetail() => "A copy from before it started is saved.";
-    public static string ConfirmationTitle(string courseCode, int sectionNumber) =>
-        $"Put {courseCode} Section {sectionNumber} back to how it was?";
 
-    /// <summary>
-    /// Three paragraphs, and the third is the one nobody guesses. It is a
-    /// promise, and <see cref="CourseRestorer.RestoreSection"/> is what makes
-    /// it true: the section folder is replaced wholesale, work done in
-    /// Obsidian included.
-    /// </summary>
-    public static string ConfirmationMessage(string courseCode, int sectionNumber) =>
-        $"Section {sectionNumber} goes back to exactly how it was when this conversation started — " +
-        $"its pages, and whether the course's shared pages are published for Section {sectionNumber}.\n\n" +
-        "Your other sections are not touched. Their pages, and their own publishing, stay exactly " +
-        "as they are.\n\n" +
-        $"Anything YOU changed in Section {sectionNumber} since this conversation started goes back " +
-        "too — work done in Obsidian included. Plantoir cannot bring that part back.";
-    public static string GoAheadTitle(int sectionNumber) => $"Restore Section {sectionNumber}";
+    /// <summary>The last sentence of the line once the section is back (Round 27 number 1): the restore is one step on the folder's Undo list.</summary>
+    public const string EditUndoTakesItBack = "To take this back, choose Edit > Undo.";
+
     public static string DoneMessage(string courseCode, int sectionNumber, int settingsNotPutBack = 0)
     {
         string done = $"Put {courseCode} Section {sectionNumber} back to how it was when this conversation " +
             "started. Nothing in your other sections was touched. Ask me to rebuild the preview to " +
             "see it.";
         return settingsNotPutBack <= 0
-            ? done
-            : done + " " + AssistWording.SharedPagesWhoseSettingsCouldNotBePutBack(settingsNotPutBack, sectionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            ? done + " " + EditUndoTakesItBack
+            : done + " " + AssistWording.SharedPagesWhoseSettingsCouldNotBePutBack(settingsNotPutBack, sectionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture))
+              + " " + EditUndoTakesItBack;
     }
 
     /// <summary>
@@ -114,11 +105,34 @@ public static class AssistSectionRestore
     /// <see cref="OneSectionRestoreWording.LeftOutKept"/> as a line of its own
     /// after its success sentence, which #897 froze.
     /// </summary>
+    /// <remarks>The window's: ONE Undo step, "Undo Restore Section" (#949 S5d).</remarks>
     public static CourseRestorer.SectionPutBack RestoreSayingWhatWasKept(string? backupPath, string courseCode, int sectionNumber, string? coursesDirectory) =>
-        RestoreSayingWhatWasKept(backupPath, courseCode, sectionNumber, coursesDirectory, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess(coursesDirectory));
+        RestoreSayingWhatWasKept(backupPath, courseCode, sectionNumber, coursesDirectory, Plantoir.Core.Undo.UndoListForARestore.OfThisProcess(coursesDirectory),
+            asOneStep: true);
+
+    /// <summary>
+    /// The refusals the window asks on its own thread before the restore runs
+    /// off it (the mac's <c>checkBeforeRestoring</c>): a <see cref="Problem"/>
+    /// saying why not, else the backup to restore from. The restore asks them again.
+    /// </summary>
+    public static BackupItem CheckBeforeRestoring(string? backupPath, string courseCode, int sectionNumber, string? coursesDirectory)
+    {
+        if (backupPath is null) throw new Problem(NothingToRestore);
+        if (coursesDirectory is null) throw new Problem(NoWorkingFolder);
+        string workingFolder = WorkingFolderOf(coursesDirectory);
+        if (Plantoir.Core.Models.CourseActivity.CourseIsRenamingItsUnitWord(workingFolder, courseCode))
+            throw new Problem(Plantoir.Core.Undo.RefusedForAnotherChange.Said(
+                Plantoir.Core.Undo.RefusedForAnotherChange.RestoreSection(sectionNumber, courseCode, listIsBusy: false)));
+        if (Plantoir.Core.Models.CourseActivity.FolderRenameRefusal(workingFolder, courseCode) is { } renaming)
+            throw new Problem(renaming);
+        if (!File.Exists(backupPath) || BackupItem.From(backupPath, courseCode) is not { } item)
+            throw new Problem(UnreadableBackup(Path.GetFileName(backupPath)));
+        return item;
+    }
 
     internal static CourseRestorer.SectionPutBack RestoreSayingWhatWasKept(string? backupPath, string courseCode, int sectionNumber, string? coursesDirectory,
-                                Func<Plantoir.Core.Undo.UndoListForARestore> theList, CourseRestorer.SectionSwapHooks? hooks = null)
+                                Func<Plantoir.Core.Undo.UndoListForARestore> theList, CourseRestorer.SectionSwapHooks? hooks = null,
+                                bool asOneStep = false, Plantoir.Core.Undo.UndoForThisProcess? undo = null)
     {
         if (backupPath is null) throw new Problem(NothingToRestore);
         if (coursesDirectory is null) throw new Problem(NoWorkingFolder);
@@ -137,7 +151,7 @@ public static class AssistSectionRestore
         if (!File.Exists(backupPath) || BackupItem.From(backupPath, courseCode) is not { } item)
             throw new Problem(UnreadableBackup(Path.GetFileName(backupPath)));
         CourseRestorer.SectionPutBack put;
-        try { put = CourseRestorer.RestoreSectionSayingWhatWasKept(sectionNumber, item, coursesDirectory, theList, hooks); }
+        try { put = CourseRestorer.RestoreSectionSayingWhatWasKept(sectionNumber, item, coursesDirectory, theList, hooks, asOneStep, undo); }
         catch (CourseRestorer.SectionRestoreStoppedPartWay stopped) { throw new StoppedPartWay(stopped.Message); }
         catch (CourseRestorer.RestoreException error) { throw new Problem(error.Message); }
         catch (IOException error) { throw new Problem(error.Message); }

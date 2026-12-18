@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
 
@@ -13,6 +14,15 @@ namespace Plantoir.Core.Undo;
 /// <c>outside</c> list (before: the safety archive, what it leaves out held;
 /// after: the backup), then each shared page the restore will write, as
 /// planned before the swap.
+///
+/// <para>#949 S5d (the mac's M6, Round 27 number 1): the assistant window's
+/// Restore Section N is ONE step by the same type, key
+/// <c>restoreSectionInTheAssistant</c> ("Undo Restore Section"). It makes no
+/// safety archive, so both sides are zips the step makes in the held place,
+/// each holding the section's folder and every outside path that is there,
+/// every item: before, the live course's; after, the backup's section with
+/// the outside paths as the live course has them. The list's prune deletes
+/// them when the step leaves the list; a step not made or failed deletes them at once.</para>
 /// </summary>
 internal sealed class UndoRestoreSectionStep
 {
@@ -22,11 +32,14 @@ internal sealed class UndoRestoreSectionStep
     private readonly string _code;
     private readonly int _section;
     private readonly string _backup;
-    private readonly string _archive;
+    private readonly string? _archive;
+    private readonly string _actionKey;
+    private readonly List<string> _heldSides = [];
     private readonly UndoForThisProcess? _undo;
     private UndoDoor? _door;
     private long? _seq;
     private string? _leftOutZip;
+    private string? _why;
 
     // MARK: - Computed properties
 
@@ -38,14 +51,27 @@ internal sealed class UndoRestoreSectionStep
     // MARK: - Initializer
 
     internal UndoRestoreSectionStep(string workingFolder, string courseCode, int section, string backupZip, string safetyArchive, UndoForThisProcess? undo)
+        : this(workingFolder, courseCode, section, backupZip, Path.GetFullPath(safetyArchive), UndoRestoreBackupStep.ActionKey, undo)
+    {
+    }
+
+    private UndoRestoreSectionStep(string workingFolder, string courseCode, int section, string backupZip, string? safetyArchive, string actionKey, UndoForThisProcess? undo)
     {
         _root = Path.GetFullPath(workingFolder);
         _code = courseCode;
         _section = section;
         _backup = Path.GetFullPath(backupZip);
-        _archive = Path.GetFullPath(safetyArchive);
+        _archive = safetyArchive;
+        _actionKey = actionKey;
         _undo = undo;
     }
+
+    /// <summary>The assistant window's Restore Section N (the mac's <c>init(assistantWindowRestoreOf:)</c>): no safety archive; both sides are held zips made at the begin.</summary>
+    internal static UndoRestoreSectionStep ForTheAssistantWindow(string workingFolder, string courseCode, int section, string backupZip, UndoForThisProcess? undo) =>
+        new(workingFolder, courseCode, section, backupZip, null, AssistantWindowActionKey, undo);
+
+    /// <summary>The assistant window's key: "Undo Restore Section" (Round 27 number 1).</summary>
+    internal const string AssistantWindowActionKey = "restoreSectionInTheAssistant";
 
     // MARK: - Functions
 
@@ -56,28 +82,28 @@ internal sealed class UndoRestoreSectionStep
     /// <see cref="UndoStepAnotherChangeException"/>; a list that cannot take
     /// the step refuses the restore with nothing moved.
     /// </summary>
-    internal string? Begin(string courseFolder, string payload, IReadOnlyList<CourseRestorer.PlannedPage> pages)
+    /// <param name="scratch">A folder of the restore's own staging (the assistant window's): the after side is laid out there, and removed again.</param>
+    internal string? Begin(string courseFolder, string payload, IReadOnlyList<CourseRestorer.PlannedPage> pages, string? scratch = null)
     {
-        if (!IsInsideTheWorkingFolder(_backup) || !IsInsideTheWorkingFolder(_archive)) return null;
-        UndoTreeListing? listingBefore = UndoReplaceContents.SectionListing(courseFolder, _section);
-        UndoTreeListing? listingAfter = UndoReplaceContents.SectionListing(payload, _section);
-        if (listingBefore is null || listingAfter is null)
-            throw Refused(new UndoRefusal(UndoRefusalKind.CannotTellNow, _code));
-        var blobs = new List<byte[]> { listingBefore.Bytes, listingAfter.Bytes };
+        if (!IsInsideTheWorkingFolder(_backup)) return null;
+        if (_archive is not null && !IsInsideTheWorkingFolder(_archive)) return null;
         var outside = new JsonArray();
         foreach (string path in UndoReplaceContents.OutsidePaths(_code, _section)) outside.Add(path);
-        var op = new JsonObject
+        JsonObject op;
+        List<byte[]> blobs;
+        try
         {
-            ["kind"] = UndoOp.ReplaceContents, ["path"] = Place,
-            ["before"] = Side(_archive, Path.GetFileName(Path.TrimEndingDirectorySeparator(courseFolder)), listingBefore.Sha),
-            ["after"] = Side(_backup, Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)), listingAfter.Sha),
-            ["blobs"] = new JsonArray(listingBefore.Sha, listingAfter.Sha),
-            ["outside"] = outside,
-        };
-        CourseArchiver.HeldBeside held = CourseArchiver.HoldWhatTheArchiveLeavesOut(courseFolder, _archive, _root);
-        _leftOutZip = held.Zip;
-        if (held.Zip is not null)
-            op["leftOut"] = new JsonObject { ["zip"] = CourseArchiver.RelativeTo(_root, held.Zip), ["identity"] = CourseArchiver.IdentityOf(held.Zip) };
+            (op, blobs) = _archive is null
+                ? TheAssistantWindowsSection(courseFolder, payload, scratch ?? throw new ArgumentNullException(nameof(scratch)))
+                : TheMenusSection(courseFolder, payload, _archive);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            LetGoOfTheLeftOutZip();
+            NoteCouldNotRecord("the step's zips could not be written");
+            throw Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite));
+        }
+        op["outside"] = outside;
         var ops = new JsonArray { op };
         foreach (CourseRestorer.PlannedPage page in pages)
         {
@@ -92,7 +118,7 @@ internal sealed class UndoRestoreSectionStep
         }
         var draft = new UndoOpsDraft
         {
-            ActionKey = UndoRestoreBackupStep.ActionKey,
+            ActionKey = _actionKey,
             MadeBy = "menu",
             WorkingFolder = _root,
             Course = _code,
@@ -111,21 +137,28 @@ internal sealed class UndoRestoreSectionStep
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {
             begun = new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
+            _why = UndoDoor.WordFor(error);
         }
         if (begun.Kind == UndoOutcomeKind.Applied)
         {
             _seq = begun.Seq;
-            return $"{_door.Journal.ComputerId()}-{_seq}";
+            return $"{_door!.Journal.ComputerId()}-{_seq}";
         }
         LetGoOfTheLeftOutZip();
         if (begun.Kind == UndoOutcomeKind.AnotherChangeIsUnderWay) throw new UndoStepAnotherChangeException(begun.ListIsBusy);
+        // As the other doors' trail says it (the mac's UndoTrailHook.couldNotRecordLine): nothing was changed.
+        NoteCouldNotRecord(_why ?? "the list could not be written");
         throw Refused(begun.Refusal ?? new UndoRefusal(UndoRefusalKind.CouldNotWrite));
     }
 
     /// <summary>The close after the restore: <c>applied</c>, or how it stopped.</summary>
     internal void Close(Exception? error)
     {
-        if (_seq is not long seq || _door is null) return;
+        if (_seq is not long seq || _door is null)
+        {
+            LetGoOfTheLeftOutZip();
+            return;
+        }
         if (error is null)
         {
             _door.CloseBegun(seq, "applied");
@@ -140,6 +173,131 @@ internal sealed class UndoRestoreSectionStep
         LetGoOfTheLeftOutZip();
     }
 
+    /// <summary>The menu's section op: before, the safety archive with what it leaves out INSIDE the section held; after, the backup.</summary>
+    private (JsonObject Op, List<byte[]> Blobs) TheMenusSection(string courseFolder, string payload, string archive)
+    {
+        (UndoTreeListing before, UndoTreeListing after) = Listings(courseFolder, payload);
+        var op = new JsonObject
+        {
+            ["kind"] = UndoOp.ReplaceContents, ["path"] = Place,
+            ["before"] = Side(archive, Path.GetFileName(Path.TrimEndingDirectorySeparator(courseFolder)), before.Sha),
+            ["after"] = Side(_backup, Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)), after.Sha),
+            ["blobs"] = new JsonArray(before.Sha, after.Sha),
+        };
+        // Only what lies inside this section: the swap moves nothing else (the mac's sectionPrefix filter).
+        CourseArchiver.HeldBeside held = CourseArchiver.HoldWhatTheArchiveLeavesOut(courseFolder, archive, _root,
+            insideOnly: "section" + _section);
+        _leftOutZip = held.Zip;
+        if (held.Zip is not null)
+            op["leftOut"] = new JsonObject { ["zip"] = CourseArchiver.RelativeTo(_root, held.Zip), ["identity"] = CourseArchiver.IdentityOf(held.Zip) };
+        return (op, [before.Bytes, after.Bytes]);
+    }
+
+    /// <summary>
+    /// The assistant window's section op (the mac's <c>planTheAssistantWindowsSection</c>):
+    /// before, a held zip of the live section and its outside paths; after, a
+    /// held zip of the backup's section with those paths as they are now,
+    /// laid out in <paramref name="scratch"/>. No leftOut: each zip holds every item.
+    /// </summary>
+    private (JsonObject Op, List<byte[]> Blobs) TheAssistantWindowsSection(string courseFolder, string payload, string scratch)
+    {
+        string folderName = "section" + _section;
+        string coursePrefix = "courses/" + _code + "/";
+        var outsideInTheCourse = new List<string>();
+        foreach (string path in UndoReplaceContents.OutsidePaths(_code, _section))
+        {
+            if (path.StartsWith(coursePrefix, StringComparison.Ordinal)) outsideInTheCourse.Add(path.Substring(coursePrefix.Length));
+        }
+        string afterCourse = Path.Combine(scratch, "undo-after", _code);
+        try
+        {
+            Directory.CreateDirectory(afterCourse);
+            var namesBefore = new List<string>();
+            var namesAfter = new List<string>();
+            if (Directory.Exists(Path.Combine(courseFolder, folderName))) namesBefore.Add(folderName);
+            string backedUpSection = Path.Combine(payload, folderName);
+            if (Directory.Exists(backedUpSection))
+            {
+                CopyFolder(backedUpSection, Path.Combine(afterCourse, folderName));
+                namesAfter.Add(folderName);
+            }
+            foreach (string path in outsideInTheCourse)
+            {
+                string live = Path.Combine(courseFolder, path.Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(live) && !Directory.Exists(live)) continue;
+                namesBefore.Add(path);
+                namesAfter.Add(path);
+                string copy = Path.Combine(afterCourse, path.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                if (File.Exists(live)) File.Copy(live, copy);
+                else CopyFolder(live, copy);
+            }
+            (UndoTreeListing before, UndoTreeListing after) = Listings(courseFolder, afterCourse);
+            string stamp = Guid.NewGuid().ToString("N");
+            string beforeZip = HoldInAZip(namesBefore, courseFolder, _code + "-section" + _section + "-before-" + stamp);
+            string afterZip = HoldInAZip(namesAfter, afterCourse, _code + "-section" + _section + "-after-" + stamp);
+            var op = new JsonObject
+            {
+                ["kind"] = UndoOp.ReplaceContents, ["path"] = Place,
+                ["before"] = Side(beforeZip, _code, before.Sha),
+                ["after"] = Side(afterZip, _code, after.Sha),
+                ["blobs"] = new JsonArray(before.Sha, after.Sha),
+            };
+            return (op, [before.Bytes, after.Bytes]);
+        }
+        finally
+        {
+            try { if (Directory.Exists(Path.Combine(scratch, "undo-after"))) Directory.Delete(Path.Combine(scratch, "undo-after"), recursive: true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private (UndoTreeListing Before, UndoTreeListing After) Listings(string courseFolder, string afterFolder)
+    {
+        UndoTreeListing? before = UndoReplaceContents.SectionListing(courseFolder, _section);
+        UndoTreeListing? after = UndoReplaceContents.SectionListing(afterFolder, _section);
+        if (before is null || after is null) throw Refused(new UndoRefusal(UndoRefusalKind.CannotTellNow, _code));
+        return (before, after);
+    }
+
+    /// <summary>A zip in the held place holding each named item of <paramref name="folder"/>, every item, under the course's code.</summary>
+    private string HoldInAZip(IReadOnlyList<string> names, string folder, string name)
+    {
+        string heldPlace = Path.Combine(_root, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(heldPlace);
+        string held = Path.Combine(heldPlace, name + ".zip");
+        _heldSides.Add(held);
+        using var zip = ZipFile.Open(held, ZipArchiveMode.Create);
+        zip.CreateEntry(_code + "/");
+        foreach (string item in names)
+        {
+            string full = Path.Combine(folder, item.Replace('/', Path.DirectorySeparatorChar));
+            string entry = _code + "/" + item;
+            if (File.Exists(full)) zip.CreateEntryFromFile(full, entry, CompressionLevel.Fastest);
+            else CourseArchiver.AddEverything(zip, full, entry);
+        }
+        return held;
+    }
+
+    private static void CopyFolder(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (string file in Directory.EnumerateFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+        foreach (string sub in Directory.EnumerateDirectories(from))
+        {
+            if ((new DirectoryInfo(sub).Attributes & FileAttributes.ReparsePoint) != 0) continue;
+            CopyFolder(sub, Path.Combine(to, Path.GetFileName(sub)));
+        }
+    }
+
+    /// <summary>The "undo could not record a step" line, nothing changed (the mac's <c>couldNotRecordLine</c>).</summary>
+    private void NoteCouldNotRecord(string why)
+    {
+        Action<UndoTrailLine>? trail = _undo?.Trail ?? UndoLists.Current.Trail;
+        trail?.Invoke(new UndoTrailLine(Plantoir.Core.Scripting.ActivityTrail.Event.UndoCouldNotRecordAStep, _code, _section,
+            UndoTrail.CouldNotRecordWords(_actionKey, why, UndoUnrecordedChange.NothingWasChanged)));
+    }
+
     private bool IsInsideTheWorkingFolder(string full)
     {
         string relative = Path.GetRelativePath(_root, full);
@@ -152,11 +310,17 @@ internal sealed class UndoRestoreSectionStep
         ["inZip"] = inZip, ["listingSha"] = listingSha,
     };
 
+    /// <summary>Deletes the leftOut zip and the held sides while no step names them.</summary>
     private void LetGoOfTheLeftOutZip()
     {
-        if (_leftOutZip is null) return;
-        try { File.Delete(_leftOutZip); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        var zips = new List<string>(_heldSides);
+        if (_leftOutZip is not null) zips.Add(_leftOutZip);
+        foreach (string zip in zips)
+        {
+            try { File.Delete(zip); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
         _leftOutZip = null;
+        _heldSides.Clear();
     }
 
     private static UndoStepRefusedException Refused(UndoRefusal refusal) => new(refusal, "the list of changes could not take the step");

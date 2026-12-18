@@ -515,7 +515,8 @@ public static class CourseArchiver
     /// is left out. A link is never followed (#1055). A zip that cannot be
     /// written fails the removal as the archive's own does, and is deleted.
     /// </summary>
-    internal static HeldBeside HoldWhatTheArchiveLeavesOut(string folderPath, string archivePath, string workingFolder)
+    /// <param name="insideOnly">#949 S5d: when given, only what lies inside this folder of <paramref name="folderPath"/> is held (the menu's one-section restore, the mac's <c>sectionPrefix</c>): the swap moves nothing else.</param>
+    internal static HeldBeside HoldWhatTheArchiveLeavesOut(string folderPath, string archivePath, string workingFolder, string? insideOnly = null)
     {
         string rootName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folderPath));
         var addOns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -533,6 +534,7 @@ public static class CourseArchiver
         var toHold = new List<(string Full, string Entry, bool IsFolder)>();
         foreach (var item in leftOut)
         {
+            if (insideOnly is not null && !item.Entry.StartsWith(rootName + "/" + insideOnly + "/", StringComparison.Ordinal)) continue;
             if (!(item.IsFolder && named.Contains(Path.GetFileName(item.Full)) && addOns.Contains(Path.GetFullPath(item.Full)))) toHold.Add(item);
         }
         if (toHold.Count == 0) return new HeldBeside(null, named);
@@ -580,7 +582,7 @@ public static class CourseArchiver
         }
     }
 
-    private static void AddEverything(ZipArchive zip, string folder, string entryPrefix)
+    internal static void AddEverything(ZipArchive zip, string folder, string entryPrefix)
     {
         zip.CreateEntry(entryPrefix + "/");
         foreach (string file in Directory.EnumerateFiles(folder))
