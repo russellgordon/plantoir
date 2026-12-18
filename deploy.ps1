@@ -177,6 +177,9 @@ $DIAGNOSE    = ''
 $TEAM_SLUG   = ''
 $RESET_TOKEN = $false
 $TO_FOLDER = ''
+# Where a folder deploy keeps what it replaces or removes (#1071 D1a): the
+# app's own place, given for its Undo; empty, nothing is kept.
+$KEEP_REPLACED_IN = ''
 $TARGET = 'netlify'
 # Whether --target was typed. Without it, and without --to-folder, the
 # destination comes from the course's own settings (#739, below).
@@ -205,6 +208,8 @@ for ($i = 2; $i -lt $args.Count; $i++) {
     '^--to-folder=(.+)$' { $TO_FOLDER = $Matches[1]; continue }
     '^--reset-token$'    { $RESET_TOKEN = $true; continue }
     '^--logout$'         { $RESET_TOKEN = $true; continue }
+    '^--keep-replaced-in$' { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --keep-replaced-in"; Show-Help; exit 1 }; $KEEP_REPLACED_IN = [string]$args[$i+1]; $i++; continue }
+    '^--keep-replaced-in=(.+)$' { $KEEP_REPLACED_IN = [string]$Matches[1]; continue }
     default              { Write-Host "Unknown option: $($args[$i])"; Show-Help; exit 1 }
   }
 }
@@ -1106,6 +1111,106 @@ function Record-PublishedPages([string]$built, [string]$course, [string]$section
 }
 # END Record-PublishedPages
 
+# ---- What a folder deploy replaced (#1071 D1a, the mac's D1) ----
+# The folder leg's PLANTOIR_DEPLOY_REPLACED: line, the machine line deploy.py
+# prints for Netlify and Cloudflare Pages: a folder has no versions, so before
+# and after are null; `kept` is where the replaced and removed files were kept
+# (null without --keep-replaced-in, or when keeping them failed: the deploy
+# still goes ahead, and a later Undo is refused rather than guessed); `added`
+# lists every file and then every folder the copy added, deepest folder first,
+# relative to the section folder with "/" between names, as on the mac.
+#
+# robocopy keeps nothing it replaces, so the two folders are compared in
+# PowerShell BEFORE the copy, by robocopy's own rule for /MIR: a file is
+# copied when it is new or its size or time differs, and whatever is in the
+# destination but not in the site is removed. The comparison, not robocopy's
+# /L listing, because that listing's words are in Windows' own language.
+# Names compare without regard to case, as Windows' do. The line is one ASCII
+# line (every other letter written \uXXXX), whatever the console's code page.
+# BEGIN Copy-SiteToFolder
+function ConvertTo-DeployJsonString([string]$text) {
+  $out = New-Object System.Text.StringBuilder
+  $null = $out.Append('"')
+  foreach ($ch in $text.ToCharArray()) {
+    $code = [int]$ch
+    if ($ch -eq '"') { $null = $out.Append('\"') }
+    elseif ($ch -eq '\') { $null = $out.Append('\\') }
+    elseif ($code -lt 0x20 -or $code -gt 0x7E) { $null = $out.Append(('\u{0:x4}' -f $code)) }
+    else { $null = $out.Append($ch) }
+  }
+  $null = $out.Append('"')
+  return $out.ToString()
+}
+
+# Every file and folder under $root, by its path relative to $root ("/"
+# between names), each with whether it is a folder, its size and its time.
+function Get-FolderEntries([string]$root) {
+  $entries = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::OrdinalIgnoreCase)
+  if (-not [IO.Directory]::Exists($root)) { return ,$entries }
+  $full = [IO.Path]::GetFullPath($root).TrimEnd('\', '/')
+  foreach ($info in (New-Object IO.DirectoryInfo $full).GetFileSystemInfos('*', [IO.SearchOption]::AllDirectories)) {
+    $relative = $info.FullName.Substring($full.Length).TrimStart('\', '/').Replace('\', '/')
+    $isFolder = ($info -is [IO.DirectoryInfo])
+    $length = 0
+    if (-not $isFolder) { $length = $info.Length }
+    $entries[$relative] = [pscustomobject]@{ Path = $relative; IsFolder = $isFolder; Length = $length; Time = $info.LastWriteTimeUtc }
+  }
+  return ,$entries
+}
+
+# Copies $source over $target as robocopy /MIR, keeping first in $keepIn
+# (when given) every file the copy replaces or removes, and making there
+# every folder it removes. Returns the copy's exit code and the line.
+function Copy-SiteToFolder([string]$source, [string]$target, [string]$keepIn) {
+  $inTarget = Get-FolderEntries $target
+  $inSource = Get-FolderEntries $source
+  $addedFiles = New-Object 'System.Collections.Generic.List[string]'
+  $addedFolders = New-Object 'System.Collections.Generic.List[string]'
+  foreach ($entry in $inSource.Values) {
+    if ($inTarget.ContainsKey($entry.Path)) { continue }
+    if ($entry.IsFolder) { $addedFolders.Add($entry.Path) } else { $addedFiles.Add($entry.Path) }
+  }
+  $addedFiles.Sort([StringComparer]::Ordinal)
+  # Deepest first, so taking them away in this order empties each folder before it goes.
+  $foldersByDepth = @($addedFolders | Sort-Object -Property @{ Expression = { $_.Split('/').Count }; Descending = $true }, @{ Expression = { $_ }; Descending = $false })
+
+  $kept = $null
+  if ($keepIn) {
+    try {
+      $null = [IO.Directory]::CreateDirectory($keepIn)
+      foreach ($entry in $inTarget.Values) {
+        $coming = $null
+        if ($inSource.ContainsKey($entry.Path)) { $coming = $inSource[$entry.Path] }
+        $keptPath = [IO.Path]::Combine($keepIn, $entry.Path.Replace('/', '\'))
+        if ($entry.IsFolder) {
+          if ($null -eq $coming) { $null = [IO.Directory]::CreateDirectory($keptPath) }
+          continue
+        }
+        $replaced = ($null -ne $coming -and -not $coming.IsFolder -and ($coming.Length -ne $entry.Length -or $coming.Time -ne $entry.Time))
+        if ($null -eq $coming -or $replaced) {
+          $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($keptPath))
+          [IO.File]::Copy([IO.Path]::Combine($target, $entry.Path.Replace('/', '\')), $keptPath, $true)
+        }
+      }
+      $kept = $keepIn
+    } catch {
+      $kept = $null
+    }
+  }
+
+  robocopy $source $target /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+  $copyExit = $LASTEXITCODE
+
+  $added = New-Object 'System.Collections.Generic.List[string]'
+  foreach ($path in $addedFiles) { $added.Add((ConvertTo-DeployJsonString $path)) }
+  foreach ($path in $foldersByDepth) { $added.Add((ConvertTo-DeployJsonString $path)) }
+  $keptJson = 'null'
+  if ($null -ne $kept) { $keptJson = ConvertTo-DeployJsonString $kept }
+  $line = 'PLANTOIR_DEPLOY_REPLACED: {"destination":"local_folder","before":null,"after":null,"kept":' + $keptJson + ',"added":[' + ($added -join ',') + ']}'
+  return [pscustomobject]@{ Exit = $copyExit; Line = $line }
+}
+# END Copy-SiteToFolder
+
 $SECTION_DIR_HOST = Normalize-HostPath (Join-Path -Path $MERGED_DIR_HOST -ChildPath ("section{0}" -f $SECTION_NUM))
 $PUBLIC_DIR_HOST  = Normalize-HostPath (Join-Path -Path $SECTION_DIR_HOST -ChildPath "public")
 if ($NATIVE_RUNTIME) {
@@ -1215,12 +1320,14 @@ if ($TO_FOLDER -and -not $RESET_TOKEN) {
 
   Write-Host ("Deploying {0} section {1} to a folder..." -f $COURSE_CODE, $SECTION_NUM)
   # /MIR mirrors (copies changes, deletes removals); robocopy exit codes
-  # below 8 all mean success.
-  robocopy $PUBLIC_DIR_HOST $targetDir /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
-  if ($LASTEXITCODE -ge 8) {
+  # below 8 all mean success. Copy-SiteToFolder (above) keeps first what the
+  # copy replaces or removes, when --keep-replaced-in names a place (#1071 D1a).
+  if ($KEEP_REPLACED_IN -and -not [IO.Path]::IsPathRooted($KEEP_REPLACED_IN)) { $KEEP_REPLACED_IN = Join-Path $ScriptDir $KEEP_REPLACED_IN }
+  $folderCopy = Copy-SiteToFolder $PUBLIC_DIR_HOST $targetDir $KEEP_REPLACED_IN
+  if ($folderCopy.Exit -ge 8) {
     # deploy.sh's own words for the same failure (#304), so the app's one
     # explanation lifts both; the copy's number stays for whoever reads on.
-    $copyExit = $LASTEXITCODE
+    $copyExit = $folderCopy.Exit
     Write-Host ("{0} Not every page could be copied into the deploy folder, so it is not up to date." -f [char]::ConvertFromUtf32(0x274C))
     Write-Host ("   Folder: {0}" -f $targetDir)
     Write-Host ("   (copy error {0})" -f $copyExit)
@@ -1228,6 +1335,8 @@ if ($TO_FOLDER -and -not $RESET_TOKEN) {
   }
   $global:LASTEXITCODE = 0
   Record-PublishedPages $SECTION_DIR_HOST $COURSE_CODE $SECTION_NUM "folder"
+  # What this deploy replaced, for its Undo (#1071 D1a); hidden from the console.
+  Write-Host $folderCopy.Line
   Write-Host "Deployed."
   Write-Host (" Folder: {0}" -f $targetDir)
   Write-Host " Upload that folder to your web host however you prefer (e.g. SFTP)."

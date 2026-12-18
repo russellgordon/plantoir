@@ -120,6 +120,17 @@ public sealed class DeployFolderLegSaysWhatItReplacedTests : IDisposable
         return JsonDocument.Parse(found!).RootElement.Clone();
     }
 
+    private static int ExitOf(string output)
+    {
+        foreach (string line in output.Split('\n'))
+        {
+            string trimmed = line.TrimEnd('\r');
+            if (trimmed.StartsWith("EXIT=", StringComparison.Ordinal)) return int.Parse(trimmed.Substring(5));
+        }
+        Assert.Fail("no EXIT= line:\n" + output);
+        return -1;
+    }
+
     private static List<string> AddedOf(JsonElement line)
     {
         var added = new List<string>();
@@ -246,7 +257,7 @@ public sealed class DeployFolderLegSaysWhatItReplacedTests : IDisposable
             string output = RunCopy(shell, source, target, kept);
             JsonElement line = TheOneLine(output);
             Assert.Equal(JsonValueKind.Null, line.GetProperty("kept").ValueKind);
-            Assert.Contains("EXIT=1", output, StringComparison.Ordinal);
+            Assert.True(ExitOf(output) < 8, shell + ": the copy went ahead and succeeded:\n" + output);
             Assert.Equal("new front page, longer", File.ReadAllText(Path.Combine(target, "index.html")));
             Assert.False(Directory.Exists(Path.Combine(target, "old")));
             Directory.Delete(Path.Combine(_root, "Site [été]"), recursive: true);
