@@ -46,6 +46,11 @@ Started 02:56; hard stop 04:11.
 
 Started 04:12; hard stop 05:12.
 
+- `AKillAtEveryPointIsSettledWhole` (`DirectoryNotFoundException` on `restoring`): a settle that removes the last staging folder removes `restoring` too, and the test's after-settle listing did not allow for it; the mac's test reads a missing folder as holding no record. Test changed, not product.
+- `AWayBackThatDoesNotFinishOnTheMenusRouteSaysTheArchiveIsInArchived` ("Sequence contains no elements"): the `First()` was the test's own hook; the moves now go in name order (ordinal, the mac's `sortedByName`), so the empty `All Classes` folder moves first and holds no file to hold. The hook now holds the first moved entry that holds a file. Test changed, not product.
+- Must-fail row 9 added (the way back's failure swallowed); not run.
+- `s5a-5` at 1879ad0d3 (vma, the eight classes): 318 passed of 319, 0 failed, 1 skipped.
+
 ## Questions for Russell
 
 - none
