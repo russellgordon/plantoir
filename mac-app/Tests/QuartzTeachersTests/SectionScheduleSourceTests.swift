@@ -15,13 +15,24 @@ final class SectionScheduleSourceTests: XCTestCase {
     /// A stand-in for the network: hands back a fixed body and remembers what
     /// was asked for. No test in here ever reaches Google — a test that did
     /// would start failing the day somebody unshared a sheet.
-    final class FakeFetch: @unchecked Sendable {
+    final class FakeFetch: Sendable {
 
         // MARK: - Stored properties
 
         let body: Data
-        var lastURL: URL?
-        var count: Int = 0
+
+        /// What was asked for, under a lock the compiler checks (#1094).
+        private let asked: LockedValue<(lastURL: URL?, count: Int)> = LockedValue((lastURL: nil, count: 0))
+
+        // MARK: - Computed properties
+
+        var lastURL: URL? {
+            return asked.value.lastURL
+        }
+
+        var count: Int {
+            return asked.value.count
+        }
 
         // MARK: - Initializer
 
@@ -32,8 +43,10 @@ final class SectionScheduleSourceTests: XCTestCase {
         // MARK: - Functions
 
         func answer(_ url: URL) -> Data {
-            lastURL = url
-            count += 1
+            asked.change { (state: inout (lastURL: URL?, count: Int)) -> Void in
+                state.lastURL = url
+                state.count += 1
+            }
             return body
         }
     }

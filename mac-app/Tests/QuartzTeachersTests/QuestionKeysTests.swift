@@ -366,7 +366,7 @@ final class QuestionKeysTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    nonisolated(unsafe) private var rootURL: URL?
+    private var rootURL: URL?
 
     // MARK: - Functions
 

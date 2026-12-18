@@ -251,31 +251,26 @@ final class AboutWindowLinksTests: XCTestCase {
 
 /// What an `OpenURLAction` was asked to open, in order (#1012). Locked,
 /// because SwiftUI does not promise which thread calls the action.
-final class OpenedAddresses: @unchecked Sendable {
+final class OpenedAddresses: Sendable {
 
     // MARK: - Stored properties
 
-    private let lock: NSLock = NSLock()
-    private var opened: [String] = []
+    /// Under a lock the compiler checks (#1094).
+    private let opened: LockedValue<[String]> = LockedValue([])
 
     // MARK: - Functions
 
     func record(_ address: URL) {
-        lock.lock()
-        opened.append(address.absoluteString)
-        lock.unlock()
+        opened.change { (all: inout [String]) -> Void in
+            all.append(address.absoluteString)
+        }
     }
 
     func clear() {
-        lock.lock()
-        opened = []
-        lock.unlock()
+        opened.value = []
     }
 
     func addresses() -> [String] {
-        lock.lock()
-        let copy: [String] = opened
-        lock.unlock()
-        return copy
+        return opened.value
     }
 }

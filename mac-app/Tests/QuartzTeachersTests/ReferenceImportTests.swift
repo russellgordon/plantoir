@@ -1316,28 +1316,26 @@ final class ReferenceImportTests: XCTestCase {
 
 /// Somewhere a `@Sendable` closure running off the main actor can leave an
 /// answer for the test that is waiting for it.
-final class LockedBox: @unchecked Sendable {
+final class LockedBox: Sendable {
 
     // MARK: - Stored properties
 
-    private let lock: NSLock = NSLock()
-    private var answer: Bool?
+    /// Under a lock the compiler checks (#1094).
+    private let answer: LockedValue<Bool?> = LockedValue(nil)
 
     // MARK: - Computed properties
 
     var value: Bool? {
-        lock.lock()
-        defer { lock.unlock() }
-        return answer
+        return answer.value
     }
 
     // MARK: - Functions
 
     func record(_ isOnTheMainThread: Bool) {
-        lock.lock()
-        defer { lock.unlock() }
-        if answer == nil {
-            answer = isOnTheMainThread
+        answer.change { (stored: inout Bool?) -> Void in
+            if stored == nil {
+                stored = isOnTheMainThread
+            }
         }
     }
 }

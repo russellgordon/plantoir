@@ -37,7 +37,17 @@ final class AssistScenarioTests: XCTestCase {
     /// no override it read the REAL `ICS3U` section-1 agent of whoever was
     /// running the suite, and its transcript depended on their Mac. Both
     /// folders together: moving one without the other is trapped in Debug.
-    nonisolated(unsafe) private static var scheduleFolder: URL?
+    private nonisolated static let scheduleFolderSeam: LockedValue<URL?> = LockedValue(nil)
+
+    /// `scheduleFolderSeam`'s value, read and written under its lock (#1094).
+    private nonisolated static var scheduleFolder: URL? {
+        get {
+            return scheduleFolderSeam.value
+        }
+        set {
+            scheduleFolderSeam.value = newValue
+        }
+    }
 
     // MARK: - Setting up
 

@@ -1,4 +1,5 @@
 import AppKit
+import Synchronization
 import XCTest
 
 /// Gives the front back to whoever had it, after any test that left the test
@@ -31,15 +32,47 @@ import XCTest
 /// Registered from the bundle's principal class (`PlantoirTestBundleSetup`),
 /// so it is in place before the first test. It never activates the host
 /// itself, and does nothing while the host is not active.
-final class ActivationHandBack: NSObject, XCTestObservation {
+final class ActivationHandBack: NSObject, XCTestObservation, Sendable {
 
     // MARK: - Stored properties
 
-    /// The one observer, once registered.
-    nonisolated(unsafe) static var shared: ActivationHandBack? = nil
+    /// The one observer, once registered, under a lock (#1094).
+    static let sharedSeam: Mutex<ActivationHandBack?> = Mutex(nil)
 
-    /// The last app other than the host that was frontmost.
-    nonisolated(unsafe) var rememberedApp: NSRunningApplication? = nil
+    /// The last app other than the host that was frontmost, under a lock
+    /// (#1094): the workspace's notification writes it and the end of each
+    /// test reads it.
+    private let rememberedAppSeam: Mutex<NSRunningApplication?> = Mutex(nil)
+
+    // MARK: - Computed properties
+
+    /// `sharedSeam`'s value.
+    static var shared: ActivationHandBack? {
+        get {
+            return sharedSeam.withLock { (stored: inout ActivationHandBack?) -> ActivationHandBack? in
+                return stored
+            }
+        }
+        set {
+            sharedSeam.withLock { (stored: inout ActivationHandBack?) -> Void in
+                stored = newValue
+            }
+        }
+    }
+
+    /// `rememberedAppSeam`'s value.
+    var rememberedApp: NSRunningApplication? {
+        get {
+            return rememberedAppSeam.withLock { (stored: inout NSRunningApplication?) -> NSRunningApplication? in
+                return stored
+            }
+        }
+        set {
+            rememberedAppSeam.withLock { (stored: inout NSRunningApplication?) -> Void in
+                stored = newValue
+            }
+        }
+    }
 
     // MARK: - Functions
 

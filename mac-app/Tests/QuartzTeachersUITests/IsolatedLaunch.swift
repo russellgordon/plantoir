@@ -1,6 +1,7 @@
 import AppKit
-import XCTest
 import Darwin
+import Synchronization
+import XCTest
 
 /// The ONE door a UI test launches Plantoir through (#154).
 ///
@@ -59,15 +60,46 @@ struct IsolatedLaunch {
     /// The app this runner launched last, so a test that must know no OTHER
     /// Plantoir is running can first end the one a previous test left behind
     /// (XCUITest leaves it running after a test that did not quit it).
-    nonisolated(unsafe) static var lastLaunched: XCUIApplication?
+    /// Under a lock the compiler checks (#1094); read through `lastLaunched`.
+    private static let lastLaunchedSeam: Mutex<XCUIApplication?> = Mutex(nil)
 
     /// The copies of the app this runner launched and that are still
     /// running, each by its id and the moment it started, so a later process
     /// given the same id is never taken for one of them (#978c). A record is
     /// dropped once its process has ended.
-    nonisolated(unsafe) static var copiesLaunchedHere: Set<ProcessStamp> = []
+    /// Under a lock the compiler checks (#1094); read through
+    /// `copiesLaunchedHere`.
+    private static let copiesLaunchedHereSeam: Mutex<Set<ProcessStamp>> = Mutex([])
 
     // MARK: - Computed properties
+
+    /// `lastLaunchedSeam`'s value.
+    static var lastLaunched: XCUIApplication? {
+        get {
+            return lastLaunchedSeam.withLock { (stored: inout XCUIApplication?) -> XCUIApplication? in
+                return stored
+            }
+        }
+        set {
+            lastLaunchedSeam.withLock { (stored: inout XCUIApplication?) -> Void in
+                stored = newValue
+            }
+        }
+    }
+
+    /// `copiesLaunchedHereSeam`'s value.
+    static var copiesLaunchedHere: Set<ProcessStamp> {
+        get {
+            return copiesLaunchedHereSeam.withLock { (stored: inout Set<ProcessStamp>) -> Set<ProcessStamp> in
+                return stored
+            }
+        }
+        set {
+            copiesLaunchedHereSeam.withLock { (stored: inout Set<ProcessStamp>) -> Void in
+                stored = newValue
+            }
+        }
+    }
 
     /// The trail this launch writes: the redirected one.
     var trailURL: URL {
@@ -234,7 +266,9 @@ struct IsolatedLaunch {
                 continue
             }
             if let stamp = LaunchProcesses.stamp(ofProcess: copy.processIdentifier) {
-                copiesLaunchedHere.insert(stamp)
+                copiesLaunchedHereSeam.withLock { (stored: inout Set<ProcessStamp>) -> Void in
+                    stored.insert(stamp)
+                }
             }
         }
     }

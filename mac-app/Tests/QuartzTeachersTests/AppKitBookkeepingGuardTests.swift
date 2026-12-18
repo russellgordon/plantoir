@@ -133,11 +133,14 @@ final class AppKitBookkeepingGuardTests: XCTestCase {
         let repairsBefore: Int = guardian.repairsMade
         let original: NSRect = window.frame
 
-        let changes: ChangeCounter = ChangeCounter()
+        // The notification centre may call the closure on any thread (#1094).
+        let changes: LockedValue<Int> = LockedValue(0)
         let observer: NSObjectProtocol = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: guardian.store, queue: nil
         ) { _ in
-            changes.count += 1
+            changes.change { (count: inout Int) -> Void in
+                count += 1
+            }
         }
         defer { NotificationCenter.default.removeObserver(observer) }
 
@@ -151,8 +154,8 @@ final class AppKitBookkeepingGuardTests: XCTestCase {
             return guardian.repairsMade > repairsBefore && same
         }
         window.setFrame(original, display: true)
-        print("#361 step 0: didChangeNotification posted \(changes.count) time(s); repairs \(repairsBefore) → \(guardian.repairsMade)")
-        XCTAssertGreaterThan(changes.count, 0, "AppKit's frame save did not post didChangeNotification in-process")
+        print("#361 step 0: didChangeNotification posted \(changes.value) time(s); repairs \(repairsBefore) → \(guardian.repairsMade)")
+        XCTAssertGreaterThan(changes.value, 0, "AppKit's frame save did not post didChangeNotification in-process")
         XCTAssertTrue(
             actedAndRestored,
             "The real \(key) was not put back while the app ran (repairs \(repairsBefore) → \(guardian.repairsMade))"
@@ -171,13 +174,4 @@ final class AppKitBookkeepingGuardTests: XCTestCase {
         }
         return condition()
     }
-}
-
-/// Counts notifications from a closure the notification centre may call on
-/// any thread.
-final class ChangeCounter: @unchecked Sendable {
-
-    // MARK: - Stored properties
-
-    var count: Int = 0
 }

@@ -10,10 +10,6 @@ import XCTest
 /// by the hardware; and a model must not be deleted out from under a running
 /// conversation. All three are invisible in a screenshot and all three would
 /// be discovered by a teacher rather than by us.
-/// A box `withObservationTracking`'s `@Sendable` change handler can write to.
-private final class NoticeBox: @unchecked Sendable {
-    var happened: Bool = false
-}
 
 final class AssistantSettingsTests: XCTestCase {
 
@@ -424,7 +420,8 @@ final class AssistantSettingsTests: XCTestCase {
 
         // A reference box rather than a captured `var`: `onChange` is a
         // `@Sendable` closure, so a local variable cannot be written from it.
-        let noticed: NoticeBox = NoticeBox()
+        // `withObservationTracking`'s `@Sendable` change handler writes it.
+        let noticed: LockedValue<Bool> = LockedValue(false)
         withObservationTracking {
             _ = panel.whatHappensNext
             _ = panel.bytesOnDisk
@@ -432,13 +429,13 @@ final class AssistantSettingsTests: XCTestCase {
             _ = panel.spaceDescription(for: .large)
             _ = panel.mayRemove(.large)
         } onChange: {
-            noticed.happened = true
+            noticed.value = true
         }
 
         panel.remove(.large)
 
         XCTAssertTrue(
-            noticed.happened,
+            noticed.value,
             "Removing a model changed every one of those sentences and told nobody. "
             + "The panel will keep describing a model that is no longer on the Mac."
         )
