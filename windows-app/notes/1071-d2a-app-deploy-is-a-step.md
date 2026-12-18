@@ -18,3 +18,32 @@ Branch `issue/949-d2a-app-deploy-is-a-step` from 6ea84bea1 (D1b's head; the dire
 - The assistant window's deploy now writes the stamp (in the step), as the button and the mac's assistant (same sequencer) do; before D2a this loop wrote no stamp at all. Its "recorded … as deployed" trail line is not written (that loop never wrote one): see Questions.
 - No kill test is written for the deploy's step: a step killed after its begin holds website ops that read cannot tell, and recovery's handling of those is D3a/D4a's; unproven here.
 - No interface is changed (no word a teacher sees), so no HIG section applied; the trail lines are the mac's.
+- The writer scan allows `door` only for `Plantoir.Core/Undo/` files, so MultiDestinationDeployRunner's line is `notAStep` (its writing calls are the launcher runs themselves; its run is recorded as one step), not `door` as the brief said; AssistWorkspace's line stays `waitsFor: W7` for its other writers and names the deploy loop as through the door.
+
+## Runs (VM A)
+
+- d2a-1 (0428f7b95): test build failed (helper named `Contracts`, a test fault).
+- d2a-2 (568bf0c81): 213 of 215, 1 failed: `UndoWriterScanTests.EveryReasonIsOneOfTheThreeKinds` (the scan's `door` rule above).
+- d2a-3 (c80d33f9d): 239 passed of 240, 0 failed, 1 skipped. Classes: UndoDeployStepRecordTests, MultiDestinationDeployRunnerTests, SectionPublishStateTests, UndoDeployOfferTests, UndoWriterScanTests, NamedGapLedgerTests, ContractTests, UndoDoorTests, UndoActionStepTests, UndoRestoreFromBackupStepTests, UndoRestoreSectionStepTests, UndoDeployStepTests, ClassesDatedLaterAtDeployTests, ReferenceRefusalTests, LauncherRunnerCaptureTests, BuildMachineLinesTests, FingerprintRuleTests, DeployWhileItsSectionDeploysTests, AssistTests, UndoStepContractTests. (`AssistToolRunnerTests` named in the brief is no class on Windows.)
+- RED at the tests-first commit is by compile; not run here (the clerk's --red run shows it).
+
+## Must-fail rows
+
+`vm-tools/guest/1071-d2a-mustfail.json`, 8 rows, each `old` found exactly once at c80d33f9d: 1 a step made before the upload; 2 a failed leg's op recorded; 3 the outside assistants' deploy makes a step; 4 the stamp written outside the step; 5 the assistants' loop makes no step; 6 a step made with no leg succeeded; 7 the door plans the ops already made forward; 8 a leg with no line not said. Not run by me.
+
+## Unproven
+
+- The Deploy button's runner path is proved by the shared function's tests and a source-order test (`TheButtonsRunnerMakesTheStepAfterItsLastLeg`), not by a run of RunAsync (its legs are real ScriptRunner processes); ScriptRunner's collection of the line is not run in a test. Row 1 catches the order on the assistants' loop only.
+- No kill test (above).
+
+## Questions for Russell
+
+- The brief's "Undo Deploy Section 1" against the contract's "Undo Deploy" (Round 20): the contract's words are kept; is "Section 1" meant anywhere?
+- The assistant window's deploy now writes the stamp (in its step), which that loop never did; should it also write the "recorded … as deployed" trail line the button writes?
+
+## Set aside (Round 30: the line that would show each)
+
+- An Undo chosen while a deploy of the same section is still uploading goes ahead on the earlier step; the deploy's step lands on top when it finishes. Shown by the journal's lines in their order.
+- A leg that succeeded with no `PLANTOIR_DEPLOY_REPLACED:` line: that leg records nothing. Shown by the trail's "reading what the deploy replaced" line.
+- The door refusing the deploy's step: the deploy is not on the list, the stamp is written directly. Shown by the trail's "recording the deploy as a change Undo can take back" line.
+- A fragment that cannot be read after the run, or lies outside the working folder: it is left out of the step silently. No line shows it (the step's ops).
