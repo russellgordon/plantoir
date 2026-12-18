@@ -493,7 +493,7 @@ class TheOneReaderOfTheProcessTable(unittest.TestCase):
         reports, so the guards can tell a deploy's build leg from a rebuild.
         Run through EACH launcher's copy with a pretend ps (the guard tests'
         own), not read as text."""
-        from test_preview_while_deploying import PretendMac as GuardMac
+        from test_preview_while_deploying import PretendMac as GuardMac, pretend_pid
         for launcher in LAUNCHERS:
             with self.subTest(launcher=launcher):
                 with tempfile.TemporaryDirectory() as scratch:
@@ -520,10 +520,10 @@ class TheOneReaderOfTheProcessTable(unittest.TestCase):
                     for line in result.stdout.splitlines():
                         fields = line.split()
                         flags[fields[0]] = fields[4]
-                    self.assertEqual(flags.get("700"), "build-only,for-deploy", result.stdout)
-                    self.assertEqual(flags.get("701"), "build-only", result.stdout)
+                    self.assertEqual(flags.get(str(pretend_pid(700))), "build-only,for-deploy", result.stdout)
+                    self.assertEqual(flags.get(str(pretend_pid(701))), "build-only", result.stdout)
                     # A longer word is not the flag.
-                    self.assertEqual(flags.get("702"), "build-only", result.stdout)
+                    self.assertEqual(flags.get(str(pretend_pid(702))), "build-only", result.stdout)
 
     def test_the_block_prints_nothing_a_teacher_reads(self):
         block = between(launcher_text("setup.sh"), TABLE_START, TABLE_END)
