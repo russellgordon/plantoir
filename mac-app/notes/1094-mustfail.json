@@ -1,0 +1,13 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/RealHome.swift",
+    "find": "    static let stateDirectoryFlag: String = \"--state-dir\"\n",
+    "replace": "    nonisolated(unsafe) static var stateDirectoryFlag: String = \"--state-dir\"\n",
+    "classes": [
+      "DataRaceOptOutTripwireTests"
+    ],
+    "mustFail": "testTheProductAddsNoOptOutOfDataRaceChecking",
+    "breaks": "a new nonisolated(unsafe) in a file the table does not list goes unnoticed"
+  }
+]
