@@ -18,7 +18,7 @@ Branch `issue/949-d1b-format-holds-a-deploy` from `dev` 00bb7bfe3 (the director'
 
 ## Runs
 
-- d1b-1 (head 5652edacd): UndoDeployStepTests, UndoFormatTests, UndoFoldMovesContractTests, UndoStackContractTests, ContractTests, NamedGapLedgerTests, UndoWriterScanTests, UndoOpKindsContractTests, UndoCheckContractTests, UndoWebsiteContractTests, UndoScheduledDeployPlaceTests, UndoRecoveryContractTests, UndoStepContractTests, FileFormatContractTests, SharedRuleContractTests, UndoJournalReadingTests.
+- d1b-1 (head 5652edacd): UndoDeployStepTests, UndoFormatTests, UndoFoldMovesContractTests, UndoStackContractTests, ContractTests, NamedGapLedgerTests, UndoWriterScanTests, UndoOpKindsContractTests, UndoCheckContractTests, UndoWebsiteContractTests, UndoScheduledDeployPlaceTests, UndoRecoveryContractTests, UndoStepContractTests, FileFormatContractTests, SharedRuleContractTests, UndoJournalReadingTests: 872 passed of 873, 0 failed, 1 skipped (06:54 to 06:57). RED at the tests-first commit is by compile (not run here; the clerk's --red run shows it).
 
 ## Must-fail rows
 
