@@ -1345,12 +1345,29 @@ internal static class UndoRecovery
                         {
                             StopsHere = (point, index) => seams.Stops(point == "beforeSwap" ? "recoveryBeforeSwap" : point, index),
                         };
+                        // A course's contents that took effect (#949 S4a's leftover, the mac's
+                        // UndoRecovery 1246) are put back first, and only by the same staged
+                        // restore the other way, its record naming this step: never dropped by
+                        // the plan, never moved by anything else. Stopped or refused: the step
+                        // stays in flight, and the next pass settles the course with
+                        // RestoreSettle before judging it again.
+                        int contentsPutBack = 0;
+                        foreach (UndoOp op in opsToPutBack)
+                        {
+                            if (op.Kind != UndoOp.ReplaceContents) continue;
+                            try { UndoReplaceContents.Perform(op, startedFromBefore, root, $"{journal.ComputerId()}-{step.Seq}"); }
+                            catch (Exception error) when (error is not OutOfMemoryException)
+                            {
+                                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, op.Path ?? ""));
+                            }
+                            contentsPutBack += 1;
+                        }
                         switch (UndoSwap.Swap(putBackTargets, label + "-recover", root.Length == 0 ? null : root, recoverySeams, places, keepingTheOriginalsOf))
                         {
                             case UndoSwapResult.StoppedByATest: return SettleAnswer.Halted;
                             case UndoSwapResult.Refused refused: return SettleAnswer.AgainFor(refused.Refusal);   // a file in use: tried again on the schedule
                         }
-                        putBack = putBackTargets.Count;
+                        putBack = putBackTargets.Count + contentsPutBack;
                         break;
                     }
                     default:
