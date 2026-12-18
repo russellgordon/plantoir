@@ -307,6 +307,29 @@ final class SheetWaitsInSightTests: XCTestCase {
         XCTAssertEqual(try stepsOnTheList(), 1, "the change is made once")
     }
 
+    /// 9. The timetable sheet's Remember These Dates: greyed while the list
+    /// is busy, then the dates are remembered once and the sheet closes
+    /// (#899 mac-c). MUST FAIL with the dates written on the main actor.
+    func testRememberTheseDatesStaysOpenGreyedThenRemembersOnceAndCloses() async throws {
+        let course: Course = try course()
+        let plan: RememberTimetablePlan = try SectionTimetableStore.planRememberTimetable(
+            dates: ["2026-09-08", "2026-09-10"], source: "typed", forSection: 1, in: course,
+            today: try XCTUnwrap(CalendarDay(year: 2026, month: 9, day: 1))
+        )
+        var remembered: Bool = false
+
+        let seen: SheetSeen = try await pressWhileTheListIsBusy {
+            if case .remembered = await SectionScheduleSheet.saveOffTheMainActor(plan, noun: .class) {
+                remembered = true
+            }
+        }
+
+        XCTAssertEqual(seen.lines, ["probe: sheet open, button greyed", "made, closed"])
+        XCTAssertTrue(remembered)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: plan.fileURL.path))
+        XCTAssertEqual(try stepsOnTheList(), 1, "the change is made once")
+    }
+
     /// 3. A press while one waits does nothing, and the button comes back
     /// once the action has ended, even when it threw. MUST FAIL with the
     /// second-press guard gone.
@@ -346,6 +369,8 @@ final class SheetWaitsInSightTests: XCTestCase {
              "canAdd && !addWait.isWaiting)"),
             ("Views/Wizard/SetSchoolYearSheet.swift", "SetSchoolYearSheet.writeJudgedOffTheMainActor(",
              "SetSchoolYearSheet.writeJudged(", "entryProblem == nil && !setWait.isWaiting)"),
+            ("Views/Section/SectionScheduleSheet.swift", "SectionScheduleSheet.saveOffTheMainActor(",
+             "switch SectionScheduleSheet.save(", ".defaultButton(isEnabled: !rememberWait.isWaiting)"),
         ]
         var waiting: [String] = []
         for sheet in sheets {

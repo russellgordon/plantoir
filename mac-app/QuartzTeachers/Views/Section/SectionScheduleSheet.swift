@@ -79,6 +79,11 @@ struct SectionScheduleSheet: View {
     /// instant.
     @State var isFetching: Bool = false
 
+    /// Remember These Dates while the Undo list is busy (#899 mac-c, the
+    /// u7-11b wait in sight): the sheet stays open, the button greyed with a
+    /// small spinner, until the dates are remembered.
+    @State var rememberWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
+
     /// The one question a column sometimes cannot answer for itself, waiting
     /// on the teacher. Nil the rest of the time, which is most of the time.
     @State var question: SectionScheduleSource.OrderingQuestion?
@@ -185,6 +190,7 @@ struct SectionScheduleSheet: View {
             explanation: { header }
         )
         .frame(width: 560)
+        .interactiveDismissDisabled(rememberWait.isWaiting)
         .fileImporter(
             isPresented: $isPickingFile,
             allowedContentTypes: readableFileTypes
@@ -430,21 +436,30 @@ struct SectionScheduleSheet: View {
                     question = nil
                     failure = nil
                 }
+                // The dates are handed over while they wait (#899 mac-c).
+                .disabled(rememberWait.isWaiting)
                 .accessibilityIdentifier("sectionScheduleBackButton")
             }
 
+            // While the dates wait for the Undo list, Cancel and Escape do
+            // nothing, as in Add Section: the change is handed over.
             Button("Cancel", role: .cancel) {
                 dismiss()
             }
             .keyboardShortcut(.cancelAction)
+            .disabled(rememberWait.isWaiting)
             .accessibilityIdentifier("sectionScheduleCancelButton")
 
             if let plan {
                 Button("Remember These Dates") {
-                    remember(plan)
+                    rememberWait.start {
+                        await remember(plan)
+                    }
                 }
-                .keyboardShortcut(.defaultAction)
+                // Off the accent while it waits (#364).
+                .defaultButton(isEnabled: !rememberWait.isWaiting)
                 .accessibilityIdentifier("sectionScheduleRememberButton")
+                .greyedWithASpinner(whileWaiting: rememberWait.isWaiting)
             } else if question == nil {
                 Button("Read the Dates") {
                     Task { await read() }
@@ -567,25 +582,47 @@ struct SectionScheduleSheet: View {
     /// waits on them carries on once the one alert naming the kept file
     /// closes, never held up by a blocking line.
     static func save(_ plan: RememberTimetablePlan, noun: ClassNoun) -> Remembering {
+        do {
+            try SectionTimetableStore.applyRememberTimetable(plan)
+        } catch {
+            return remembering(plan, noun: noun, failedWith: error)
+        }
+        return remembering(plan, noun: noun, failedWith: nil)
+    }
+
+    /// `save` from Remember These Dates (#899 mac-c): the step made off the
+    /// main actor, so the sheet stays open, its button greyed with a small
+    /// spinner, while another change holds the Undo list.
+    static func saveOffTheMainActor(_ plan: RememberTimetablePlan, noun: ClassNoun) async -> Remembering {
+        do {
+            try await SectionTimetableStore.applyRememberTimetableOffTheMainActor(plan)
+        } catch {
+            return remembering(plan, noun: noun, failedWith: error)
+        }
+        return remembering(plan, noun: noun, failedWith: nil)
+    }
+
+    /// What saving came to, from the error it threw (nil: saved), for both
+    /// forms.
+    static func remembering(_ plan: RememberTimetablePlan, noun: ClassNoun, failedWith error: Error?) -> Remembering {
         let timetable: SectionTimetable = SectionTimetable(
             sectionNumber: plan.sectionNumber,
             dates: plan.dates,
             source: plan.source,
             recorded: plan.recorded
         )
-        do {
-            try SectionTimetableStore.applyRememberTimetable(plan)
-        } catch JournaledStepError.leftPartWay(_, _, let keptOriginals) {
+        guard let error else {
+            return .remembered(timetable)
+        }
+        if case JournaledStepError.leftPartWay(_, _, let keptOriginals) = error {
             return .rememberedKeeping(RememberedKeeping(
                 title: SectionTimetableStore.Problem.rememberedTitle(plan.courseCode, plan.sectionNumber, noun: noun),
                 message: SectionTimetableStore.Problem.keptMessage(keptOriginals),
                 timetable: timetable,
                 keptFiles: SectionScheduleSheet.keptFiles(keptOriginals, beside: plan.fileURL)
             ))
-        } catch {
-            return .notRemembered(SectionScheduleSheet.sentence(for: error, noun: noun))
         }
-        return .remembered(timetable)
+        return .notRemembered(SectionScheduleSheet.sentence(for: error, noun: noun))
     }
 
     /// A refusal as this sheet says it: in the course's noun when it is one
@@ -614,8 +651,8 @@ struct SectionScheduleSheet: View {
         return files
     }
 
-    func remember(_ plan: RememberTimetablePlan) {
-        switch SectionScheduleSheet.save(plan, noun: noun) {
+    func remember(_ plan: RememberTimetablePlan) async {
+        switch await SectionScheduleSheet.saveOffTheMainActor(plan, noun: noun) {
         case .remembered(let timetable):
             onRemembered(timetable)
             dismiss()
