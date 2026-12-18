@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Text;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.SharedMedia;
 using Plantoir.Core.Undo;
@@ -846,8 +847,14 @@ public static class CourseRestorer
         RestoreSectionFromTheMenu(sectionNumber, item, coursesDirectory, UndoListForARestore.OfThisProcess(coursesDirectory), hooks, keepingWhatWasReplaced);
 
     /// <summary>The same, holding <paramref name="theList"/> (this process's list in the app; a test's own in a test).</summary>
+    /// <para>#949 S5c: with <paramref name="safetyArchive"/> (the archive the
+    /// caller made), the restore is ONE Undo step (<see cref="UndoRestoreSectionStep"/>),
+    /// begun after every refusal, the unpack and <c>.staged</c>, before the
+    /// swap's lock; the shared pages are planned before the swap and written
+    /// in the lock where they still read as planned.</para>
     internal static OneSectionRestore.Outcome RestoreSectionFromTheMenu(int sectionNumber, BackupItem item, string coursesDirectory,
-        Func<UndoListForARestore> theList, SectionSwapHooks? hooks = null, Action<string>? keepingWhatWasReplaced = null)
+        Func<UndoListForARestore> theList, SectionSwapHooks? hooks = null, Action<string>? keepingWhatWasReplaced = null,
+        string? safetyArchive = null, UndoForThisProcess? undo = null)
     {
         hooks ??= SectionSwapHooks.Real;
         string courseDir = Path.Combine(coursesDirectory, item.CourseCode);
@@ -885,7 +892,23 @@ public static class CourseRestorer
             staging.Record = SectionRecord(item, sectionNumber, RestoreRecord.MenuRoute);
             hooks.Reached(SwapPoint.Staged);
 
-            (int NotPutBack, int NotSaved, int MadeSinceHidden) keys = (0, 0, 0);
+            // The shared pages planned on the bytes read now, before the swap (#949 S5c, the mac's planPerSectionKeys).
+            PerSectionKeysPlan plan = PlanPerSectionKeysFromTheMenu(sectionNumber, item.CourseCode, courseDir, payload);
+            UndoRestoreSectionStep? step = null;
+            if (safetyArchive is not null)
+            {
+                string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
+                step = new UndoRestoreSectionStep(workingFolder, item.CourseCode, sectionNumber, item.FilePath, safetyArchive, undo);
+                try { staging.Record.JournalStep = step.Begin(courseDir, payload, plan.Pages); }
+                catch (UndoStepAnotherChangeException another)
+                {
+                    ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
+                        RefusedForAnotherChange.RestoreSectionTrailLine(sectionNumber, item.CourseCode, another.ListIsBusy), item.CourseCode, sectionNumber);
+                    throw new RestoreException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreSection(sectionNumber, item.CourseCode, another.ListIsBusy)));
+                }
+            }
+
+            (int NotSaved, int MadeSinceHidden) written = (0, 0);
             SectionSwapHooks theHooks = hooks;
             LeftOutFoldersKept leftOutKept;
             try
@@ -895,17 +918,28 @@ public static class CourseRestorer
                     thenInsideTheLock: () =>
                     {
                         // The shared pages' keys for this section, inside the
-                        // same lock, so no recovery judges them half written.
-                        keys = RestorePerSectionKeysFromTheMenu(sectionNumber, courseDir, payload);
+                        // same lock, so no recovery judges them half written;
+                        // each written only where it still reads as planned.
+                        written = WritePlannedKeys(plan.Pages);
                         theHooks.Reached(SwapPoint.PerSectionKeysPutBack);
-                    });
+                    },
+                    ownStep: () => step?.Seq);
             }
             catch (WayBackDidNotFinish)
             {
                 var kept = KeepTheSetAsideFiles(staging.Aside, sectionNumber, item.CourseCode, coursesDirectory);
                 staging.KeepAside = kept.IsStillInStaging;
-                throw new SectionRestoreStoppedPartWay(StoppedPartWaySentence(sectionNumber, kept.PathToSay, archived: true));
+                var stopped = new SectionRestoreStoppedPartWay(StoppedPartWaySentence(sectionNumber, kept.PathToSay, archived: true));
+                step?.Close(stopped);
+                throw stopped;
             }
+            catch (Exception error)
+            {
+                step?.Close(error);
+                throw;
+            }
+            step?.Close(null);
+            (int NotPutBack, int NotSaved, int MadeSinceHidden) keys = (plan.NotPutBack, plan.NotSaved + written.NotSaved, written.MadeSinceHidden);
 
             DiscardBuiltSiteKeepingItsWebsiteMarker(sectionNumber, item.CourseCode, coursesDirectory);
             return new OneSectionRestore.Outcome(keys.NotPutBack, keys.NotSaved, keys.MadeSinceHidden, websiteRecordDiffers,
@@ -1025,6 +1059,89 @@ public static class CourseRestorer
             catch (UnauthorizedAccessException) { notSaved++; }
         }
         return (notPutBack, notSaved, madeSinceHidden);
+    }
+
+    /// <summary>A shared page the menu's restore will write: its path from the course folder, its bytes as read and as it will be written.</summary>
+    internal sealed record PlannedPage(string FullPath, string RelativePath, byte[] Before, byte[] After, bool MadeSince);
+
+    /// <summary>The menu's per-section keys planned before the swap: the pages to write, and the counts known at the plan.</summary>
+    internal sealed record PerSectionKeysPlan(IReadOnlyList<PlannedPage> Pages, int NotPutBack, int NotSaved);
+
+    /// <summary>
+    /// <see cref="RestorePerSectionKeysFromTheMenu"/>'s walk, planned and not
+    /// written (#949 S5c, the mac's <c>planPerSectionKeys(fromTheMenu: true)</c>):
+    /// each page computed on the bytes read now. The section's files outside
+    /// its folder are left out of the plan: the swap replaces them whole.
+    /// </summary>
+    internal static PerSectionKeysPlan PlanPerSectionKeysFromTheMenu(int sectionNumber, string courseCode, string courseDir, string payload)
+    {
+        var pages = new List<PlannedPage>();
+        int notPutBack = 0, notSaved = 0;
+        List<string> outside = ReplacedByASectionRestore(sectionNumber, courseCode, OneSectionRestore.FilesOutsideTheSection);
+        foreach (string page in SharedMarkdownPages(courseDir))
+        {
+            string relative = Path.GetRelativePath(courseDir, page);
+            string fromTheWorkingFolder = "courses/" + courseCode + "/" + relative.Replace('\\', '/');
+            bool isOutside = false;
+            foreach (string path in outside)
+            {
+                if (fromTheWorkingFolder == path || fromTheWorkingFolder.StartsWith(path + "/", StringComparison.Ordinal)) isOutside = true;
+            }
+            if (isOutside) continue;
+            string backedUpPage = Path.Combine(payload, relative);
+            byte[] liveBytes;
+            try { liveBytes = File.ReadAllBytes(page); }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            string liveText = ReadAsText(liveBytes);
+            if (!File.Exists(backedUpPage))
+            {
+                if (!OneSectionRestore.IsPublishable(relative)) continue;
+                var hiding = HidingAPageMadeSinceTheBackup(sectionNumber, liveText);
+                if (hiding.NoRoomForAKey) { notPutBack++; continue; }
+                if (hiding.Text is not { } hidden) continue;
+                pages.Add(new PlannedPage(page, relative, liveBytes, Encoding.UTF8.GetBytes(hidden), MadeSince: true));
+                continue;
+            }
+            string backupText;
+            try { backupText = File.ReadAllText(backedUpPage); }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            var (rewritten, couldNotBePutBack) = SettingPerSectionKeys(sectionNumber, liveText, backupText);
+            if (couldNotBePutBack) notPutBack++;
+            if (rewritten == liveText) continue;
+            pages.Add(new PlannedPage(page, relative, liveBytes, Encoding.UTF8.GetBytes(rewritten), MadeSince: false));
+        }
+        return new PerSectionKeysPlan(pages, notPutBack, notSaved);
+    }
+
+    /// <summary>
+    /// The planned pages written, inside the lock, each only where it still
+    /// reads as planned (the mac's <c>writePlannedKeys</c>); a page changed
+    /// since the plan, or whose write fails, is counted as not saved.
+    /// </summary>
+    internal static (int NotSaved, int MadeSinceHidden) WritePlannedKeys(IReadOnlyList<PlannedPage> pages)
+    {
+        int notSaved = 0, madeSinceHidden = 0;
+        foreach (PlannedPage page in pages)
+        {
+            try
+            {
+                if (!File.ReadAllBytes(page.FullPath).AsSpan().SequenceEqual(page.Before)) { notSaved++; continue; }
+                File.WriteAllBytes(page.FullPath, page.After);
+                if (page.MadeSince) madeSinceHidden++;
+            }
+            catch (IOException) { notSaved++; }
+            catch (UnauthorizedAccessException) { notSaved++; }
+        }
+        return (notSaved, madeSinceHidden);
+    }
+
+    /// <summary>A page's bytes as <see cref="File.ReadAllText(string)"/> reads them (a BOM taken as the encoding).</summary>
+    private static string ReadAsText(byte[] bytes)
+    {
+        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
     }
 
     /// <summary>
@@ -1475,7 +1592,7 @@ public static class CourseRestorer
     /// </summary>
     private static LeftOutFoldersKept SwapSectionHoldingTheList(int sectionNumber, string courseDir, string payload,
         IReadOnlyList<OneSectionRestore.OutsideFile> outsideFiles, RestoreStaging staging, SectionSwapHooks hooks,
-        Action<string>? keepingWhatWasReplaced, Func<UndoListForARestore> theList, Action thenInsideTheLock)
+        Action<string>? keepingWhatWasReplaced, Func<UndoListForARestore> theList, Action thenInsideTheLock, Func<long?>? ownStep = null)
     {
         string trimmed = courseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string courseCode = Path.GetFileName(trimmed);
@@ -1506,7 +1623,7 @@ public static class CourseRestorer
                     swapError = error;
                     return moved;
                 }
-            });
+            }, ownStep);
         }
         catch (UndoRestoreSetAside.TheListIsBusy)
         {
