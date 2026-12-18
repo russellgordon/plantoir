@@ -504,7 +504,8 @@ enum UndoCoreChecks {
     /// Keeping the original under a second name falls back to a copy on a
     /// volume without hard links, and a copy that fails for room or
     /// permission is `couldNotWrite`, not `fileIsInUse` (the review of
-    /// U2a, LOW 1). Any other failure there stays `fileIsInUse`.
+    /// U2a, LOW 1), carrying the disk full or read-only it was told. Any
+    /// other failure there stays `fileIsInUse`.
     static func keepingTheOriginalWithNoRoomIsCouldNotWrite(under parent: URL) throws -> [String] {
         var failures: [String] = []
         let answers: [(failure: Int32, word: String)] = [(failure: ENOSPC, word: "couldNotWrite"), (failure: EACCES, word: "couldNotWrite"), (failure: EBUSY, word: "fileIsInUse")]
@@ -534,7 +535,11 @@ enum UndoCoreChecks {
             )
             UndoKillPoints.keepingTheOriginalFails = nil
             var word: String = "\(outcome)"
-            if outcome == .refused(.couldNotWrite(path: "b.md")) {
+            // The kept copy's own error number is carried (the re-review
+            // of Mac E, MEDIUM 1): a full disk or a read-only place.
+            if outcome == .refused(.couldNotWrite(path: "b.md", diskIsFull: true)) && failure == ENOSPC {
+                word = "couldNotWrite"
+            } else if outcome == .refused(.couldNotWrite(path: "b.md", problem: .readOnly)) && failure == EACCES {
                 word = "couldNotWrite"
             } else if outcome == .refused(.fileIsInUse(path: "b.md")) {
                 word = "fileIsInUse"
