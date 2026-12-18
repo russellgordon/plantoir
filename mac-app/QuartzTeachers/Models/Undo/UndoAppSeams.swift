@@ -18,13 +18,39 @@ nonisolated enum UndoJournalLocation {
 
     // MARK: - Stored properties
 
+    /// What `folderOverride` holds, read and written only under
+    /// `overrideLock`.
+    nonisolated(unsafe) private static var storedFolderOverride: URL? = nil
+
+    /// A test sets the override on the main actor while the app's own Undo
+    /// menu reads it off the main actor (`UndoMenuReading.judgedAnswers`):
+    /// unguarded, a read overlapping a write took a URL already freed (the
+    /// 2026-12-17 gate's two crashes, in `noFolderURL` and in
+    /// `UndoFoldCache.read`).
+    private static let overrideLock: NSLock = NSLock()
+
+    // MARK: - Computed properties
+
     /// A test that acts in ONE working folder points its list somewhere of
     /// its own (an unwritable place, to prove a failing list never touches
     /// the action): every list is then that one folder. Nil in the app, and
-    /// in a test of two working folders.
-    nonisolated(unsafe) static var folderOverride: URL?
-
-    // MARK: - Computed properties
+    /// in a test of two working folders. Safe to read from any thread.
+    static var folderOverride: URL? {
+        get {
+            overrideLock.lock()
+            defer {
+                overrideLock.unlock()
+            }
+            return storedFolderOverride
+        }
+        set {
+            overrideLock.lock()
+            defer {
+                overrideLock.unlock()
+            }
+            storedFolderOverride = newValue
+        }
+    }
 
     /// `Library/Application Support/Plantoir/undo` under the home
     /// `RealHome.forFiles` answers: the real one in the app, the `--state-dir`

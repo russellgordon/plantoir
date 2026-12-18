@@ -91,7 +91,7 @@
     "row": 9,
     "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
     "find": "            tryingToDelete = await tellNotDeleted(\n",
-    "replace": "            tryingToDelete = false && await tellNotDeleted(\n",
+    "replace": "            tryingToDelete = false\n            _ = await tellNotDeleted(\n",
     "classes": [
       "UndoNewWebsiteAfterRollOverTests"
     ],
@@ -130,5 +130,16 @@
     ],
     "mustFail": "testTheSidebarAsksAboutObsidianOnlyForACourseOpenThere",
     "breaks": "a course not open in Obsidian is asked the Obsidian question"
+  },
+  {
+    "row": 13,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoAppSeams.swift",
+    "find": "            overrideLock.lock()\n            defer {\n                overrideLock.unlock()\n            }\n            return storedFolderOverride\n",
+    "replace": "            return storedFolderOverride\n",
+    "classes": [
+      "UndoListPerFolderTests"
+    ],
+    "mustFail": "testTheListsPlaceIsReadWholeWhileATestChangesIt",
+    "breaks": "the list's place is read unguarded while a test sets it"
   }
 ]
