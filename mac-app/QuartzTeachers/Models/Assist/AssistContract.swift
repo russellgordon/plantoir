@@ -1063,7 +1063,6 @@ enum AssistContract {
     /// tests fail on a class key that is on neither list.
     static let wordingThatStaysClass: [String: String] = [
         "howITeachDraftingBrief": "read only by the model: it is appended to a tool result's detail",
-        "otherClassesMoved": "read only by the model: it is appended to a tool result's detail",
         "openEndedPublishRefused": "written to the model, naming publish_class_on and its onOrAfter and "
             + "before arguments; the model asks again in a narrower way",
         "menuAddClassGreyedRenameHoldsANewUnit": "about a new unit: a club numbers its pages without units",

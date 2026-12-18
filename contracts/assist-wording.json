@@ -25,8 +25,7 @@
     "menuAddClassNextInThisUnitInAModuleCourse" : "a course whose unit word is module only",
     "nextClassNeedsItsOwnPhrasing" : "the form for a course with units; a club is numbered, and the numbered form takes the course's noun",
     "nextClassNeedsItsOwnPhrasingInAModuleCourse" : "a course whose unit word is module only",
-    "openEndedPublishRefused" : "written to the model, naming publish_class_on and its onOrAfter and before arguments; the model asks again in a narrower way",
-    "otherClassesMoved" : "read only by the model: it is appended to a tool result's detail"
+    "openEndedPublishRefused" : "written to the model, naming publish_class_on and its onOrAfter and before arguments; the model asks again in a narrower way"
   },
   "wording" : {
     "aCreatedPageCanBeTakenBack" : "“Undo that” takes the page away again, as long as you have not written anything in it yet. Once you have, it is yours and I will leave it alone.",

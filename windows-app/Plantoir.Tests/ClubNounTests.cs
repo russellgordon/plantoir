@@ -679,7 +679,10 @@ public sealed class ClubNounTests : IDisposable
 
         var made = Club("meeting").MakeRoomForClasses("ICS3U", 1, 1, 2, 1);
         Assert.Equal(AssistWording.MadeRoomForAMeeting(1, "Week 2"), TeacherCopy(made));
-        Assert.Contains("Because other classes moved", ModelCopy(made));
+        // Round 37 number 5 dropped "Because other classes moved, “Undo that”
+        // will not take this back."; the backup's sentence is what is left.
+        Assert.Contains("The copy made before any of it is", ModelCopy(made));
+        Assert.DoesNotContain("Because other classes moved", ModelCopy(made));
         Assert.StartsWith(AssistWording.MadeRoom(1, "Week 2"), ModelCopy(made));
     }
 }
