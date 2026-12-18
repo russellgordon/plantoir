@@ -50,7 +50,7 @@ public sealed class UndoDeployLaterStepTests : IDisposable
         Directory.CreateDirectory(section);
         File.WriteAllText(Path.Combine(Folder, "courses", "ICS3U", "course_config.json"),
             "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"A course\",\n  \"num_sections\" : 1,\n" +
-            "  \"deploy_target\" : \"folder\",\n  \"deploy_folder_path\" : \"" + _root.Replace("\\", "\\\\") + "\",\n" +
+            "  \"deploy_target\" : \"local_folder\",\n  \"deploy_folder_path\" : \"" + _root.Replace("\\", "\\\\") + "\",\n" +
             "  \"per_section_folders\" : [\"All Classes\"],\n  \"per_section_files\" : []\n}\n");
         File.WriteAllText(Path.Combine(section, "index.md"), "# Section 1\n");
         File.WriteAllText(Path.Combine(Folder, Workspace.MarkerLauncher), "");
@@ -195,8 +195,8 @@ public sealed class UndoDeployLaterStepTests : IDisposable
         UndoForThisProcess list = List();
         var tools = new PlantoirTools(new AssistWorkspace(Folder, new FakeLauncher()) { Surface = AssistSurface.LocalWindow, UndoList = list });
 
-        tools.ScheduleDeploy("ICS3U", 1, Ahead(2).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
-        Assert.True(IsSet(), string.Join(" | ", _scheduler.Calls));
+        string said = tools.ScheduleDeploy("ICS3U", 1, Ahead(2).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)).Summary();
+        Assert.True(IsSet(), said);
         tools.CancelScheduledDeploy("ICS3U", 1);
         Assert.False(IsSet());
 
@@ -239,5 +239,14 @@ public sealed class UndoDeployLaterStepTests : IDisposable
             Assert.Contains("ScheduleDeployAsAStep(", source);
             Assert.Contains("CancelScheduledDeployAsAStep(", source);
         }
+    }
+
+    /// <summary>8. The task's own tidy after it runs is not a step (its step is D6's): source text.</summary>
+    [Fact]
+    public void TheTidyAfterARunIsNotAStep()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Assist", "ScheduledRun.cs"));
+        Assert.Contains("TaskScheduling.Cancel(new TaskScheduling.ScheduledTask(", source);
+        Assert.DoesNotContain("AsAStep(", source);
     }
 }
