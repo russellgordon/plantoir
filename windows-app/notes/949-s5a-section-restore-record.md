@@ -32,6 +32,16 @@ True at 7cdbda8fa, line numbers moved: `RestoreRecord` had no `section`/`route`;
 
 `windows-app/notes/949-s5a-mustfail.json`: 8 rows, the Mac's eight re-aimed at the Windows code; each `old` found exactly once at 0aa26ba82. Not run by the writer.
 
+## Second writer
+
+Started 02:56; hard stop 04:11.
+
+- `NoSectionDoorCallsTheStore`: the test was stale since S3 (it scanned `Extract`, folded by S3 into `RestoreAsOneStep` and `MakeTheRestore`); failed on the base too. Fixed by merging `origin/dev` 3d51e59c2, which carries that test change (no conflict). Test changed, not product.
+- `s5a-2` (0aa26ba82): the same 3 failed of 47; it printed no WHY lines.
+- `s5a-3` (ea2636741, the three classes): took VM A's lock at 03:00, gave no result by 04:06; not retried (hard stop 04:11). Lock left as it is.
+- Leads not proven: `AKillAtEveryPointIsSettledWhole` ends each snapshot with `Directory.GetDirectories(restoring)`, but a settle that removes staging also removes the empty `restoring` folder (`RestoreSwap.RemoveTheStagingFoldersWhenEmpty`, three levels), so that call likely throws `DirectoryNotFoundException` (test wrong, if so). The menu way-back test: not diagnosed.
+- Final class run of the s5a-1 list: not done.
+
 ## Questions for Russell
 
 - none
