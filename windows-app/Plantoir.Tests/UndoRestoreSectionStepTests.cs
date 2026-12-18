@@ -318,4 +318,28 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         Assert.True(undone.Kind == UndoOutcomeKind.Undone, "undo: " + undone);
         Assert.Equal(AsItIsNow["section2/Day 1.md"], File.ReadAllText(Path.Combine(Course, "section2", "Day 1.md")));
     }
+
+    /// <summary>(Fix round; the mac's testAKillAtEveryMomentIsAllOrNone) A kill at every moment of the menu's restore, the step begun to the last page: after recovery, all or none.</summary>
+    [Fact]
+    public void AKillAtEveryMomentIsAllOrNone()
+    {
+        WriteAll(Course, AsItIsNow);
+        string zip = MakeTheBackup(InTheBackup);
+        SectionRestoreStepKills.AKillAtEveryMomentIsAllOrNone(_root, Folder, ListFolder, plannedPages: 1,
+            hooks => Restore(zip, List(), hooks), ContentsOfTheCourse,
+            Path.Combine(Folder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar)));
+    }
+
+    /// <summary>(Fix round; the mac's testASharedPageEditedSinceGreysUndo) The shared page edited after the restore greys its Undo.</summary>
+    [Fact]
+    public void ASharedPageEditedSinceGreysUndo()
+    {
+        WriteAll(Course, AsItIsNow);
+        string zip = MakeTheBackup(InTheBackup);
+        UndoForThisProcess list = List();
+        Restore(zip, list);
+        Assert.True(list.Door().JudgeForTheMenu(true).IsEnabled, "the restore's Undo, before the edit");
+        File.AppendAllText(Path.Combine(Course, SharedPage.Replace('/', Path.DirectorySeparatorChar)), "Edited since.\n");
+        Assert.False(list.Door().JudgeForTheMenu(true).IsEnabled);
+    }
 }

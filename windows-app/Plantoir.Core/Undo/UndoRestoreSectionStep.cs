@@ -333,5 +333,5 @@ internal sealed class UndoRestoreSectionStep
         _heldSides.Clear();
     }
 
-    private static UndoStepRefusedException Refused(UndoRefusal refusal) => new(refusal, "the list of changes could not take the step" + " DIAG " + refusal.Kind + " " + refusal.Path);
+    private static UndoStepRefusedException Refused(UndoRefusal refusal) => new(refusal, "the list of changes could not take the step");
 }

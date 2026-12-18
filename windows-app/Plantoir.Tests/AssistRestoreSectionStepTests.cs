@@ -282,4 +282,15 @@ public sealed class AssistRestoreSectionStepTests : IDisposable
         Assert.Equal("A copy from before this conversation changed anything is saved — Restore Section 2 puts the section back.",
             AssistWording.RestoreSectionPutsItBack("2"));
     }
+
+    /// <summary>(Fix round; the mac's testAKillAtEveryMomentIsAllOrNone) A kill at every moment of the assistant window's restore, the step begun to the last page: after recovery, all or none.</summary>
+    [Fact]
+    public void AKillAtEveryMomentIsAllOrNone()
+    {
+        WriteAll(Course, AsItIsNow);
+        string zip = MakeTheBackup(InTheBackup);
+        SectionRestoreStepKills.AKillAtEveryMomentIsAllOrNone(_root, Folder, ListFolder, plannedPages: 1,
+            hooks => Restore(zip, List(), hooks), ContentsOfTheCourse,
+            Path.Combine(Folder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar)));
+    }
 }

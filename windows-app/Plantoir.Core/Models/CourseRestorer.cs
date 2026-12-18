@@ -800,7 +800,7 @@ public static class CourseRestorer
             if (asOneStep && workingFolder is not null)
             {
                 step = UndoRestoreSectionStep.ForTheAssistantWindow(workingFolder, item.CourseCode, sectionNumber, item.FilePath, undo);
-                try { staging.Record.JournalStep = step.Begin(courseDir, payload, plan.Pages, scratch: staging.Folder); }
+                try { staging.Record.JournalStep = step.Begin(courseDir, payload, plan.Pages, scratch: staging.Folder); hooks.Reached(SwapPoint.StepBegun); }
                 catch (UndoStepAnotherChangeException another)
                 {
                     ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
@@ -819,7 +819,7 @@ public static class CourseRestorer
                     thenInsideTheLock: () =>
                     {
                         // Each written only where it still reads as planned, so the step's lines are the restore's bytes.
-                        WritePlannedKeys(plan.Pages);
+                        WritePlannedKeys(plan.Pages, () => theHooks.Reached(SwapPoint.ASharedPageWritten));
                         theHooks.Reached(SwapPoint.PerSectionKeysPutBack);
                     },
                     ownStep: () => step?.Seq);
@@ -930,7 +930,7 @@ public static class CourseRestorer
             {
                 string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
                 step = new UndoRestoreSectionStep(workingFolder, item.CourseCode, sectionNumber, item.FilePath, safetyArchive, undo);
-                try { staging.Record.JournalStep = step.Begin(courseDir, payload, plan.Pages); }
+                try { staging.Record.JournalStep = step.Begin(courseDir, payload, plan.Pages); hooks.Reached(SwapPoint.StepBegun); }
                 catch (UndoStepAnotherChangeException another)
                 {
                     ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
@@ -951,7 +951,7 @@ public static class CourseRestorer
                         // The shared pages' keys for this section, inside the
                         // same lock, so no recovery judges them half written;
                         // each written only where it still reads as planned.
-                        written = WritePlannedKeys(plan.Pages);
+                        written = WritePlannedKeys(plan.Pages, () => theHooks.Reached(SwapPoint.ASharedPageWritten));
                         theHooks.Reached(SwapPoint.PerSectionKeysPutBack);
                     },
                     ownStep: () => step?.Seq);
@@ -1184,7 +1184,7 @@ public static class CourseRestorer
     /// reads as planned (the mac's <c>writePlannedKeys</c>); a page changed
     /// since the plan, or whose write fails, is counted as not saved.
     /// </summary>
-    internal static (int NotSaved, int MadeSinceHidden) WritePlannedKeys(IReadOnlyList<PlannedPage> pages)
+    internal static (int NotSaved, int MadeSinceHidden) WritePlannedKeys(IReadOnlyList<PlannedPage> pages, Action? afterEachPage = null)
     {
         int notSaved = 0, madeSinceHidden = 0;
         foreach (PlannedPage page in pages)
@@ -1197,6 +1197,7 @@ public static class CourseRestorer
             }
             catch (IOException) { notSaved++; }
             catch (UnauthorizedAccessException) { notSaved++; }
+            afterEachPage?.Invoke();
         }
         return (notSaved, madeSinceHidden);
     }
@@ -1242,6 +1243,10 @@ public static class CourseRestorer
         PerSectionKeysPutBack,
         /// <summary>Every move is made and the record says <c>done</c>; nothing after the commit has run (the mac's <c>committed</c>).</summary>
         Committed,
+        /// <summary>The restore's Undo step is begun on the list; nothing in the course has moved (a test's kill point).</summary>
+        StepBegun,
+        /// <summary>One planned shared page is written (or left, not saved), inside the list's lock (the mac's <c>aSharedPageWritten</c>, a test's kill point).</summary>
+        ASharedPageWritten,
     }
 
     /// <summary>
