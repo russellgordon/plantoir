@@ -248,7 +248,10 @@ public sealed class SectionRestoreSettleTests : IDisposable
                 }
                 Assert.Equal(1, settled[0].Section);
                 Assert.Equal("Two.\n", File.ReadAllText(Path.Combine(courses, "ICS3U", "section2", "All Classes", "Unit 1, Day 1.md")));
-                foreach (string staging in Directory.GetDirectories(restoring))
+                // A settle that removes the last staging folder removes `restoring` too (the mac's
+                // test reads a missing folder as holding no record).
+                string[] stagingLeft = Directory.Exists(restoring) ? Directory.GetDirectories(restoring) : Array.Empty<string>();
+                foreach (string staging in stagingLeft)
                     Assert.False(File.Exists(Path.Combine(staging, RestoreRecord.FileName)), $"{snapshots[index]}: a record is left");
             }
         }

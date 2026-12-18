@@ -54,5 +54,12 @@
   "old": "            if (file.Treatment != OneSectionRestore.Treatment.FromTheBackup) continue;\n            string relative = file.PathFor(sectionNumber);\n            string backedUp = Path.Combine(payload, relative);\n            if (!File.Exists(backedUp) && !Directory.Exists(backedUp)) continue;\n            moves.Add(",
   "new": "            if (file.PathFor(sectionNumber).Length > 0) continue;\n            string relative = file.PathFor(sectionNumber);\n            string backedUp = Path.Combine(payload, relative);\n            if (!File.Exists(backedUp) && !Directory.Exists(backedUp)) continue;\n            moves.Add(",
   "test": "FullyQualifiedName~Plantoir.Tests.SectionRestoreSettleTests.TheRecordIsWrittenBeforeTheFirstMove"
+ },
+ {
+  "name": "9 a way back that cannot move an entry back says it finished: the menu's stopped sentence is lost",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                catch { everyFileIsBack = false; }\n",
+  "new": "                catch { }\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.MenuSectionRestoreTests.AWayBackThatDoesNotFinishOnTheMenusRouteSaysTheArchiveIsInArchived"
  }
 ]

@@ -351,8 +351,10 @@ public sealed class MenuSectionRestoreTests : IDisposable
         string? heldAt = null;
         var hooks = new CourseRestorer.SectionSwapHooks
         {
-            // The first entry moved aside is held at its new place, so the way
-            // back cannot move it; let go once it has failed, so the keep can.
+            // The first entry moved aside that holds a file is held at its new
+            // place, so the way back cannot move it; let go once it has failed,
+            // so the keep can. The moves go in name order (the mac's), so an
+            // empty folder ("All Classes") can come first: it holds nothing to hold.
             Move = (source, destination) =>
             {
                 try { CourseRestorer.MoveEntry(source, destination); }
@@ -363,9 +365,12 @@ public sealed class MenuSectionRestoreTests : IDisposable
                 }
                 if (heldAt is null)
                 {
-                    heldAt = destination;
-                    string file = File.Exists(destination) ? destination : Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories).First();
-                    handles.Add(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read));
+                    string? file = File.Exists(destination) ? destination : Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories).FirstOrDefault();
+                    if (file is not null)
+                    {
+                        heldAt = destination;
+                        handles.Add(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read));
+                    }
                 }
             },
             Reached = _ => { },

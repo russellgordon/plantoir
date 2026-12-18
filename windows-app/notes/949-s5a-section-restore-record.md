@@ -42,6 +42,10 @@ Started 02:56; hard stop 04:11.
 - Leads not proven: `AKillAtEveryPointIsSettledWhole` ends each snapshot with `Directory.GetDirectories(restoring)`, but a settle that removes staging also removes the empty `restoring` folder (`RestoreSwap.RemoveTheStagingFoldersWhenEmpty`, three levels), so that call likely throws `DirectoryNotFoundException` (test wrong, if so). The menu way-back test: not diagnosed.
 - Final class run of the s5a-1 list: not done.
 
+## Third writer
+
+Started 04:12; hard stop 05:12.
+
 ## Questions for Russell
 
 - none
