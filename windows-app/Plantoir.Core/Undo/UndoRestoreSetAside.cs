@@ -147,13 +147,14 @@ internal static class UndoRestoreSetAside
     }
 
     /// <summary>The same, inside a lock already held (<paramref name="writer"/>; #949 S4a, recovery's settle before it judges a replaceContents).</summary>
-    internal static IReadOnlyList<long> SetAsideAfterASettledRestore(string course, string courses, UndoJournalWriter writer, long? exceptStep)
+    internal static IReadOnlyList<long> SetAsideAfterASettledRestore(string course, string courses, UndoJournalWriter writer, long? exceptStep,
+        Action<UndoTrailLine>? trail = null)
     {
         string root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(courses)))!;
         FolderIdentityFile.Answer identity =
             new FolderIdentityFile(Path.Combine(root, "courses", ".internal", "folder-id"), TimeProvider.System).Read();
         if (identity.Outcome != FolderIdentityFile.Outcome.Identifier || identity.Identifier is not { } id) return [];
-        return SetAsideSteps(["courses/" + course], new UndoWorkingFolder(id, root), writer, null, exceptStep);
+        return SetAsideSteps(["courses/" + course], new UndoWorkingFolder(id, root), writer, trail, exceptStep);
     }
 
     /// <summary>The step number in a restore record's journalStep (<c>&lt;computer id&gt;-&lt;seq&gt;</c>), or null.</summary>

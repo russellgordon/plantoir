@@ -250,6 +250,9 @@ public static class RestoreSettle
 
         /// <summary>#949 S4a (the mac's <c>context.heldList</c>): the list's writer when the settle runs inside its lock (recovery before it judges a replaceContents).</summary>
         public Plantoir.Core.Undo.UndoJournalWriter? HeldList { get; init; }
+
+        /// <summary>Where the held list's set-aside writes its trail lines (#949 S4b, the S4a review's LOW 2): recovery's trail.</summary>
+        public Action<Plantoir.Core.Undo.UndoTrailLine>? HeldListTrail { get; init; }
     }
 
     public static List<Settled> Settle(string courses) => Settle(courses, DateTime.UtcNow, new Seams());
@@ -830,7 +833,7 @@ public static class RestoreSettle
         // restore, closed by the list's recovery.
         long? ownStep = Plantoir.Core.Undo.UndoRestoreSetAside.SeqOfJournalStep(record.JournalStep);
         if (seams.HeldList is { } heldList)
-            Plantoir.Core.Undo.UndoRestoreSetAside.SetAsideAfterASettledRestore(record.Course, courses, heldList, ownStep);
+            Plantoir.Core.Undo.UndoRestoreSetAside.SetAsideAfterASettledRestore(record.Course, courses, heldList, ownStep, seams.HeldListTrail);
         else
             Plantoir.Core.Undo.UndoRestoreSetAside.SetAsideAfterASettledRestore(record.Course, courses,
                 seams.TheList ?? Plantoir.Core.Undo.UndoListForARestore.OfThisProcess(courses), ownStep);

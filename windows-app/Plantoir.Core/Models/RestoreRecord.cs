@@ -36,7 +36,7 @@ public sealed class RestoreRecord
     [JsonPropertyName("computer")] public string Computer { get; set; } = "";
     [JsonPropertyName("owner")] public string Owner { get; set; } = "";
     [JsonPropertyName("writtenAt")] public string WrittenAt { get; set; } = "";
-    /// <summary>Undo's (U5); never written here.</summary>
+    /// <summary>The Undo step this restore is or belongs to (<c>&lt;computer id&gt;-&lt;seq&gt;</c>), written by <see cref="RestoreSwap.Restore"/> on the <c>swapping</c> record (#949 S4a, S4b).</summary>
     [JsonPropertyName("journalStep")] public string? JournalStep { get; set; }
     /// <summary>True when no archive was made of a course folder that is there, decided under the hold when the moves are planned (873-3b1); never written false. Absent reads as false.</summary>
     [JsonPropertyName("keepsWhatWasReplaced")] public bool? KeepsWhatWasReplaced { get; set; }

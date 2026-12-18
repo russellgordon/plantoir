@@ -436,7 +436,7 @@ internal static class UndoRecovery
             // so its listing judges the op whole after or whole before. So is an
             // arrival from Backups (S4b), whose one move a settle may put back.
             if (UndoReplaceContents.HoldsOne(record.Step) || UndoRestoreBackupStep.IsAnArrival(record.Step))
-                UndoReplaceContents.SettleTheCourses(record.Step, root, writer);
+                UndoReplaceContents.SettleTheCourses(record.Step, root, writer, trail);
             bool keepsAFileTrue = KeepsAFileTrue(record.Step);
             // Never settled with its re-derivation skipped (the hard review of U2b, MEDIUM 5).
             if (keepsAFileTrue && !CanRederive(record.Step, maintainers)) continue;

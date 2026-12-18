@@ -103,5 +103,12 @@
   "old": "        if (hooks.BeginTheStep is { } beginTheStep) record.JournalStep = beginTheStep(payload, isAnArrival) ?? record.JournalStep;\n",
   "new": "        if (hooks.BeginTheStep is { } beginTheStep) beginTheStep(payload, isAnArrival);\n",
   "test": "FullyQualifiedName~Plantoir.Tests.UndoArrivalFromBackupsStepTests.AKilledArrivalIsAllOrNone"
+ },
+ {
+  "name": "16 recovery leaves a mixed step's course contents where they are",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRecovery.cs",
+  "old": "                            try { UndoReplaceContents.Perform(op, startedFromBefore, root, $\"{journal.ComputerId()}-{step.Seq}\"); }\n",
+  "new": "                            try { }\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.ATwoOpStepKilledAtEachPointIsAllOrNone"
  }
 ]

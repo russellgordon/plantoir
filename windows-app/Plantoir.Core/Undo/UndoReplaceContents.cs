@@ -13,8 +13,8 @@ internal sealed record UndoContentsSide(string Zip, UndoTrashIdentity Identity, 
 /// (<c>file-formats.json → undoJournal.opKinds.replaceContents</c>). The
 /// listing a restore moves, the judgement of
 /// <c>shared-rules.json → undo.replaceContentsCases</c>, pure and from the
-/// disk, and the zips the op holds from the prunes. No door records the op
-/// yet (S4b); its move through <see cref="RestoreSwap"/> is not built here.
+/// disk, the zips the op holds from the prunes, and its move through
+/// <see cref="RestoreSwap"/> (<see cref="Perform"/>, <see cref="PutBack"/>); Restore from Backup's door records it (S4b).
 /// </summary>
 internal static class UndoReplaceContents
 {
@@ -239,7 +239,7 @@ internal static class UndoReplaceContents
     /// inside the list's lock: <paramref name="writer"/> is handed to the
     /// settle, and the restore's own step is never set aside by it.
     /// </summary>
-    internal static void SettleTheCourses(UndoStep step, string root, UndoJournalWriter writer)
+    internal static void SettleTheCourses(UndoStep step, string root, UndoJournalWriter writer, Action<UndoTrailLine>? trail = null)
     {
         string courses = Path.Combine(root, "courses");
         // #949 S4b: so is an arrival from Backups, whose one move a settle may put back.
@@ -248,7 +248,7 @@ internal static class UndoReplaceContents
         {
             bool restoresTheCourse = op.Kind == ReplaceContentsKind || (isAnArrival && op.Kind == UndoOp.CreateTree);
             if (!restoresTheCourse || op.Path is not { } path) continue;
-            RestoreSettle.Settle(courses, DateTime.UtcNow, new RestoreSettle.Seams { HeldList = writer }, path.Split('/')[1]);
+            RestoreSettle.Settle(courses, DateTime.UtcNow, new RestoreSettle.Seams { HeldList = writer, HeldListTrail = trail }, path.Split('/')[1]);
         }
     }
 

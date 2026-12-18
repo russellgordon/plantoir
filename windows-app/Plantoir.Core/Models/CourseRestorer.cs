@@ -145,6 +145,19 @@ public static class CourseRestorer
     {
         object? kind = error.Data[WholeCourseRestoreTrail.Kind];
         if (kind is WholeCourseRestoreTrail.Refusal) return;
+        // The engine's own kinds (a disk that filled, a move that failed, a stop part way) as the mac notes them
+        // (#949 S4b, the S4a review's LOW 3), never "it could not finish".
+        if (error is RestoreSwap.DiskFilledWhileUnpacking)
+        {
+            WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.RanOutOfSpace, courseCode, archiveName);
+            return;
+        }
+        if (error is RestoreSwap.Failure.NoSpace or RestoreSwap.Failure.LeftAsItWas or RestoreSwap.Failure.StoppedPartWay)
+        {
+            var failure = (RestoreSwap.Failure)error;
+            WholeCourseRestoreTrail.NoteTheEngineFailure(failure, courseCode, archiveName);
+            return;
+        }
         WholeCourseRestoreTrail.DidNotGoAhead why = kind is WholeCourseRestoreTrail.Unreadable || error is BackupSettingsUnreadable
             ? WholeCourseRestoreTrail.DidNotGoAhead.Unreadable
             : WholeCourseRestoreTrail.DidNotGoAhead.OtherProblem;
