@@ -335,6 +335,10 @@ final class UndoSweepFindingsTests: XCTestCase {
         // in-use case and never names a program (Round 38 number 8).
         let saidOnlyOnWindows: [String] = [
             "editUndoInUseByAProgram", "editRedoInUseByAProgram", "editUndoInUseByAnotherProgram", "editRedoInUseByAnotherProgram",
+            // Round 39: a teacher's own page in use, and no permission, are Windows' sentences too.
+            "editUndoPageInUseByAProgram", "editRedoPageInUseByAProgram",
+            "editUndoPageInUseByAnotherProgram", "editRedoPageInUseByAnotherProgram",
+            "editUndoFileReadOnlyOnWindows", "editRedoFileReadOnlyOnWindows",
         ]
         for (key, value) in try XCTUnwrap(undo["wording"] as? [String: Any]) where key != "note" && key != "removeCourseObsidianWhy" {
             if saidOnlyOnWindows.contains(key) {
