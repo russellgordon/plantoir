@@ -20,7 +20,7 @@ public sealed class UndoWordingHeldHereTests
     /// </summary>
     private static readonly string[] SaidOnlyOnTheMac =
     [
-        "editUndoCouldNotTellWhy", "editRedoCouldNotTellWhy",
+        // editUndoCouldNotTellWhy and editRedoCouldNotTellWhy are said here since Round 39 number 1.
         "editUndoFileLocked", "editRedoFileLocked",
         "editUndoFileReadOnly", "editRedoFileReadOnly",
     ];

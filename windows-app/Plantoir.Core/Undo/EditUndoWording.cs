@@ -80,6 +80,34 @@ internal static class EditUndoWording
     /// <summary><c>undo.wording.editRedoInUseByAnotherProgram</c>.</summary>
     internal const string RedoInUseByAnotherProgram = "Plantoir could not redo {action}, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.";
 
+    // Round 39 numbers 1 and 2 (2026-12-18), Windows: a teacher's own page in
+    // use names the page; no permission says read-only with File Explorer; a
+    // cause Windows cannot tell says the plain fallback.
+
+    /// <summary><c>undo.wording.editUndoPageInUseByAProgram</c>.</summary>
+    internal const string UndoPageInUseByAProgram = "Plantoir could not undo {action}, because {program} is using “{page}”. Close {program}, then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoPageInUseByAProgram</c>.</summary>
+    internal const string RedoPageInUseByAProgram = "Plantoir could not redo {action}, because {program} is using “{page}”. Close {program}, then choose Edit > Redo again.";
+
+    /// <summary><c>undo.wording.editUndoPageInUseByAnotherProgram</c>.</summary>
+    internal const string UndoPageInUseByAnotherProgram = "Plantoir could not undo {action}, because another program is using “{page}”. Close any program that has it open, then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoPageInUseByAnotherProgram</c>.</summary>
+    internal const string RedoPageInUseByAnotherProgram = "Plantoir could not redo {action}, because another program is using “{page}”. Close any program that has it open, then choose Edit > Redo again.";
+
+    /// <summary><c>undo.wording.editUndoFileReadOnlyOnWindows</c>.</summary>
+    internal const string UndoFileReadOnly = "Plantoir could not undo {action}, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoFileReadOnlyOnWindows</c>.</summary>
+    internal const string RedoFileReadOnly = "Plantoir could not redo {action}, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Redo again.";
+
+    /// <summary><c>undo.wording.editUndoCouldNotTellWhy</c>: the plain fallback, on both platforms since Round 39 number 1.</summary>
+    internal const string UndoCouldNotTellWhy = "Plantoir could not undo {action}. Choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoCouldNotTellWhy</c>.</summary>
+    internal const string RedoCouldNotTellWhy = "Plantoir could not redo {action}. Choose Edit > Redo again.";
+
     /// <summary><c>undo.wording.inUseSettingsChangeAction.words</c>: a Settings change's plain item, in place of an action's name.</summary>
     internal const string SettingsChangeAction = "this change";
 
@@ -145,8 +173,9 @@ internal static class EditUndoWording
         if (ShownInUse(outcome, holders))
         {
             string? program = holders is { Kind: FileHoldersKind.OneName } named ? named.Name : null;
-            return InUse(backward, judged.Name ?? SettingsChangeAction, program);
+            return InUse(backward, judged.Name ?? SettingsChangeAction, program, outcome.Refusal!.Path!);
         }
+        if (NotShownInUseOrWrite(outcome) is { } said) return said(backward, judged.Name ?? SettingsChangeAction);
         if (judged.Name is not { } action) return null;
         switch (outcome.Kind)
         {
@@ -198,7 +227,7 @@ internal static class EditUndoWording
     {
         if (outcome.NotTheNamedStep || outcome.Kind != UndoOutcomeKind.Refused) return null;
         if (outcome.Refusal is not { Kind: UndoRefusalKind.FileIsInUse, Path: { Length: > 0 } path }) return null;
-        if (IsATeachersPageOrFolder(path)) return null;
+        // Round 39 number 2: a teacher's own page is asked about too.
         return path;
     }
 
@@ -208,7 +237,8 @@ internal static class EditUndoWording
     /// Restart Manager found a holder other than Plantoir; never when only
     /// Plantoir held it (LOW 2: what was said before, and the trail says so).
     /// Access denied with no holder, a path gone, a device not ready: not in
-    /// use, so what was said before (their words are not ruled yet).
+    /// use (Round 39 number 1's read-only sentence or plain fallback, or for a
+    /// teacher's page Round 33's).
     /// </summary>
     internal static bool ShownInUse(UndoOutcome outcome, FileHolders? holders)
     {
@@ -221,12 +251,40 @@ internal static class EditUndoWording
     /// <summary>The trail's words added when only Plantoir held the file when asked (LOW 2).</summary>
     internal const string OnlyPlantoirHeldIt = " (only Plantoir held it when asked)";
 
-    /// <summary>The in-use sentence: the program by name when Windows named one, else "another program".</summary>
-    private static EditUndoSaid InUse(bool backward, string action, string? program)
+    /// <summary>
+    /// The in-use sentence: the program by name when Windows named one, else
+    /// "another program"; a teacher's own page or folder by its name (Round 39
+    /// number 2), any other file as "one of this course's files" (Round 38).
+    /// </summary>
+    private static EditUndoSaid InUse(bool backward, string action, string? program, string path)
     {
-        if (!string.IsNullOrWhiteSpace(program))
-            return Parts(backward ? UndoInUseByAProgram : RedoInUseByAProgram, action, program: program);
+        bool named = !string.IsNullOrWhiteSpace(program);
+        if (IsATeachersPageOrFolder(path))
+        {
+            string page = PageName(path);
+            if (named) return Parts(backward ? UndoPageInUseByAProgram : RedoPageInUseByAProgram, action, page: page, program: program);
+            return Parts(backward ? UndoPageInUseByAnotherProgram : RedoPageInUseByAnotherProgram, action, page: page);
+        }
+        if (named) return Parts(backward ? UndoInUseByAProgram : RedoInUseByAProgram, action, program: program);
         return Parts(backward ? UndoInUseByAnotherProgram : RedoInUseByAnotherProgram, action);
+    }
+
+    /// <summary>
+    /// Round 39 number 1, a file that is not one of the teacher's own and was
+    /// not shown in use: access denied (no permission), or a write refused for
+    /// permission, says the read-only sentence with File Explorer; any other
+    /// cause Windows cannot tell says the plain fallback. A full disk keeps its
+    /// own sentence; a teacher's own page keeps Round 33's; null otherwise.
+    /// </summary>
+    private static Func<bool, string, EditUndoSaid>? NotShownInUseOrWrite(UndoOutcome outcome)
+    {
+        if (outcome.Kind != UndoOutcomeKind.Refused) return null;
+        if (outcome.Refusal is not { Path: { Length: > 0 } path } refusal || IsATeachersPageOrFolder(path)) return null;
+        Func<bool, string, EditUndoSaid> readOnly = (backward, action) => Parts(backward ? UndoFileReadOnly : RedoFileReadOnly, action);
+        Func<bool, string, EditUndoSaid> fallback = (backward, action) => Parts(backward ? UndoCouldNotTellWhy : RedoCouldNotTellWhy, action);
+        if (refusal.Kind == UndoRefusalKind.FileIsInUse) return refusal.AccessDenied && !refusal.SharingViolation ? readOnly : fallback;
+        if (refusal.Kind == UndoRefusalKind.CouldNotWrite && !refusal.DiskIsFull) return refusal.EveryKeptNameTaken ? fallback : readOnly;
+        return null;
     }
 
     /// <summary>

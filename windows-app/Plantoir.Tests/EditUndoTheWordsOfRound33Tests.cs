@@ -69,8 +69,9 @@ public sealed class EditUndoTheWordsOfRound33Tests : IDisposable
         foreach (string path in new[] { "courses/TST1O/course_config.json", "courses/TST1O/.obsidian/workspace.json", "courses/TST1O/.publish_state/state" })
         {
             UndoOutcome inUse = Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, path) { SharingViolation = true });
-            // Not shown in use (no sharing violation, nobody asked): what it said before, nothing.
-            Assert.Null(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, path)), true, Judged(true)));
+            // Not shown in use (no sharing violation, nobody asked): Round 39 number 1's plain fallback.
+            Assert.Equal("Plantoir could not undo Publish Pages. Choose Edit > Undo again.",
+                         Whole(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, path)), true, Judged(true))));
             Assert.Equal("Plantoir could not undo Publish Pages, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again.",
                          Whole(EditUndoWording.WhatToSay(inUse, true, Judged(true))));
             Assert.DoesNotContain(Path.GetFileName(path), Whole(EditUndoWording.WhatToSay(inUse, false, Judged(false))));
@@ -125,8 +126,9 @@ public sealed class EditUndoTheWordsOfRound33Tests : IDisposable
     {
         var notWritten = Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, "settings.json") { DiskIsFull = true });
         Assert.Null(EditUndoWording.WhatToSay(notWritten, true, Judged(true, name: null)));
-        // Not shown in use: nothing, as before. Shown in use, "this change" (EditUndoInUseByAProgramTests.ASettingsChangeSaysThisChange).
-        Assert.Null(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, "settings.json")), false, Judged(false, name: null)));
+        // Not shown in use: Round 39 number 1's plain fallback, with "this change".
+        Assert.Equal("Plantoir could not redo this change. Choose Edit > Redo again.",
+                     Whole(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, "settings.json")), false, Judged(false, name: null))));
     }
 
     [Theory]

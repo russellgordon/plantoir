@@ -34,6 +34,9 @@ internal sealed record UndoRefusal(UndoRefusalKind Kind, string? Path = null, in
     /// <summary>Windows said sharing or lock violation (Win32 32 or 33): the file was truly in use (Round 38 number 1; the review of Round 38 Windows, MEDIUM 1).</summary>
     internal bool SharingViolation { get; init; }
 
+    /// <summary>Windows said access denied (Win32 5) on a file that is not read-only: no permission, unless a holder is found (Round 39 number 1).</summary>
+    internal bool AccessDenied { get; init; }
+
     /// <summary>The word the contract spells it with (<c>stepCases</c>' <c>undo</c>, the traces' <c>expect</c>).</summary>
     internal string Word => Kind switch
     {
@@ -1160,7 +1163,7 @@ internal static class UndoSwap
 
     /// <summary>A refused rename or delete as a refusal: its word, and whether the disk was full (Round 33 number 1).</summary>
     private static UndoRefusal RefusalFor(int error, string target, string relative) =>
-        new(Classify(error, target), relative) { DiskIsFull = error is 39 or 112, SharingViolation = error is 32 or 33 };
+        new(Classify(error, target), relative) { DiskIsFull = error is 39 or 112, SharingViolation = error is 32 or 33, AccessDenied = error == 5 };
 
     /// <summary>A refused rename or delete in the contract's words: a read-only page or a full disk cannot be written; anything else is a file in use.</summary>
     private static UndoRefusalKind Classify(int error, string target)
