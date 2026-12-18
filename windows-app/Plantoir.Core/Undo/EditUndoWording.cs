@@ -65,6 +65,24 @@ internal static class EditUndoWording
     /// <summary>Windows' words for <c>{disk}</c> (<c>undo.wording.diskFullDisk.windows</c>; the Mac says "this Mac's disk", Round 33 number 1).</summary>
     internal const string DiskFullDisk = "your PC's disk";
 
+    // Round 38 number 1 of 2026-12-12-RULINGS-pm (2026-12-18), WINDOWS ONLY by
+    // number 8: a file of the course that another program holds open.
+
+    /// <summary><c>undo.wording.editUndoInUseByAProgram</c>: Windows names the one program holding the file.</summary>
+    internal const string UndoInUseByAProgram = "Plantoir could not undo {action}, because {program} is using one of this course's files. Close {program}, then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoInUseByAProgram</c>.</summary>
+    internal const string RedoInUseByAProgram = "Plantoir could not redo {action}, because {program} is using one of this course's files. Close {program}, then choose Edit > Redo again.";
+
+    /// <summary><c>undo.wording.editUndoInUseByAnotherProgram</c>: no one program known.</summary>
+    internal const string UndoInUseByAnotherProgram = "Plantoir could not undo {action}, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoInUseByAnotherProgram</c>.</summary>
+    internal const string RedoInUseByAnotherProgram = "Plantoir could not redo {action}, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.";
+
+    /// <summary><c>undo.wording.inUseSettingsChangeAction.words</c>: a Settings change's plain item, in place of an action's name.</summary>
+    internal const string SettingsChangeAction = "this change";
+
     /// <summary>The trail's reason when the step the item named is no longer the newest.</summary>
     internal const string ReasonNotTheNamedStep = "the step it named was no longer the newest";
 
@@ -78,20 +96,21 @@ internal static class EditUndoWording
     /// its first ". " BEFORE anything is put in, so a page named "Unit 1.
     /// Introduction" is never cut (the mac's u7-25 review, MEDIUM 1).
     /// </summary>
-    internal static EditUndoSaid Parts(string template, string action, string? page = null, string? course = null)
+    internal static EditUndoSaid Parts(string template, string action, string? page = null, string? course = null, string? program = null)
     {
         int end = template.IndexOf(". ", StringComparison.Ordinal);
         string title = template.Substring(0, end + 1);
         string message = template.Substring(end + 2);
-        return new EditUndoSaid(Fill(title, action, page, course), Fill(message, action, page, course)) { TitleIsTheFirstSentence = true };
+        return new EditUndoSaid(Fill(title, action, page, course, program), Fill(message, action, page, course, program)) { TitleIsTheFirstSentence = true };
     }
 
-    /// <summary>The placeholders put in: the action, the page, the course, and this app's word for the computer.</summary>
-    private static string Fill(string text, string action, string? page, string? course)
+    /// <summary>The placeholders put in: the action, the page, the course, the program, and this app's word for the computer.</summary>
+    private static string Fill(string text, string action, string? page, string? course, string? program)
     {
         string filled = text.Replace("{action}", action, StringComparison.Ordinal);
         if (page is not null) filled = filled.Replace("{page}", page, StringComparison.Ordinal);
         if (course is not null) filled = filled.Replace("{course}", course, StringComparison.Ordinal);
+        if (program is not null) filled = filled.Replace("{program}", program, StringComparison.Ordinal);
         filled = filled.Replace("{disk}", DiskFullDisk, StringComparison.Ordinal);
         return filled.Replace("{computer}", MachineWord.Name, StringComparison.Ordinal);
     }
@@ -112,9 +131,15 @@ internal static class EditUndoWording
     /// ruled words (<see cref="CouldNotGoAhead"/>), a plain item (a Settings change), a busy course not known, a
     /// step no longer the one named.
     /// </summary>
-    internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged)
+    /// <remarks>
+    /// <paramref name="program"/> is the one program Windows says holds the
+    /// file (<see cref="FileToAskAbout"/>, <see cref="IProgramUsingAFile"/>),
+    /// null when it named none or several: "another program" (Round 38 number 1).
+    /// </remarks>
+    internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged, string? program = null)
     {
         if (outcome.NotTheNamedStep) return null;
+        if (FileToAskAbout(outcome) is not null) return InUse(backward, judged.Name ?? SettingsChangeAction, program);
         if (judged.Name is not { } action) return null;
         switch (outcome.Kind)
         {
@@ -154,6 +179,28 @@ internal static class EditUndoWording
         // names it. Its own name is a question for Russell (PARKED).
         if (!IsATeachersPageOrFolder(refusal.Path)) return null;
         return Parts(backward ? UndoCouldNotBeChanged : RedoCouldNotBeChanged, action, page: PageName(refusal.Path));
+    }
+
+    /// <summary>
+    /// Round 38 number 1: the file to ask Windows about, when the refusal is a
+    /// file of the course in use that is not one of the teacher's own pages or
+    /// folders (those keep Round 33's "“{page}” could not be changed"); null
+    /// otherwise, and for an in-use refusal that names no file.
+    /// </summary>
+    internal static string? FileToAskAbout(UndoOutcome outcome)
+    {
+        if (outcome.NotTheNamedStep || outcome.Kind != UndoOutcomeKind.Refused) return null;
+        if (outcome.Refusal is not { Kind: UndoRefusalKind.FileIsInUse, Path: { Length: > 0 } path }) return null;
+        if (IsATeachersPageOrFolder(path)) return null;
+        return path;
+    }
+
+    /// <summary>The in-use sentence: the program by name when Windows named one, else "another program".</summary>
+    private static EditUndoSaid InUse(bool backward, string action, string? program)
+    {
+        if (!string.IsNullOrWhiteSpace(program))
+            return Parts(backward ? UndoInUseByAProgram : RedoInUseByAProgram, action, program: program);
+        return Parts(backward ? UndoInUseByAnotherProgram : RedoInUseByAnotherProgram, action);
     }
 
     /// <summary>

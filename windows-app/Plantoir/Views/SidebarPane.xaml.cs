@@ -1529,8 +1529,9 @@ public sealed partial class SidebarPane : UserControl
         string? problem;
         try
         {
-            problem = TaskScheduling.CancelScheduledDeployAsAStep(cancelIn, course.Code, number, madeBy: "menu");
-            if (problem is not null) problem = $"Windows would not remove the scheduled task: {problem}";
+            // Round 38 number 5: Task Scheduler's refusal or the Undo list's, each in its own words.
+            problem = TaskScheduling.CancelScheduledDeployAsAStep(cancelIn, course.Code, number, madeBy: "menu", out bool byTaskScheduler);
+            if (problem is not null) problem = TaskScheduling.RemovalRefusedSentence(problem, byTaskScheduler);
         }
         catch (DeployLaterRefusedForAnotherChangeException another) { problem = another.Message; }
         if (problem is not null)

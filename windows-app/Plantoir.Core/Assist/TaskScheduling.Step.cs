@@ -94,6 +94,37 @@ public static partial class TaskScheduling
                                      new UndoActionStep(new UndoStepMaker(madeBy, "cancelScheduledDeploy"), workingFolder, courseCode, section));
 
     /// <summary>
+    /// The sidebar's Remove, telling whose refusal it was (Round 38 number 5 of
+    /// 2026-12-12-RULINGS-pm, 2026-12-18): <paramref name="byTaskScheduler"/>
+    /// is true only when Task Scheduler itself turned the removal down, false
+    /// when Plantoir's own Undo list did (or nothing was refused).
+    /// </summary>
+    public static string? CancelScheduledDeployAsAStep(string workingFolder, string courseCode, int section, string madeBy, out bool byTaskScheduler) =>
+        CancelScheduledDeployAsAStep(workingFolder, courseCode, section,
+                                     new UndoActionStep(new UndoStepMaker(madeBy, "cancelScheduledDeploy"), workingFolder, courseCode, section),
+                                     out byTaskScheduler);
+
+    /// <summary>The cancel made as <paramref name="step"/>, telling whose refusal it was.</summary>
+    internal static string? CancelScheduledDeployAsAStep(string workingFolder, string courseCode, int section, UndoActionStep step, out bool byTaskScheduler)
+    {
+        string? problem = CancelScheduledDeployAsAStep(workingFolder, courseCode, section, step);
+        // LastRemovalRefusal is thread-static, cleared and set on this thread by
+        // the cancel just made: still there only when Task Scheduler refused.
+        byTaskScheduler = problem is not null && LastRemovalRefusal is not null;
+        return problem;
+    }
+
+    /// <summary>
+    /// Round 38 number 5: a removal Task Scheduler turned down says so
+    /// ("Windows would not remove the scheduled task: …"); one Plantoir's own
+    /// Undo list turned down opens with the Mac's words (ScheduledDeploy.swift's
+    /// cancel), "The scheduled deploy could not be removed: …".
+    /// </summary>
+    public static string RemovalRefusedSentence(string problem, bool byTaskScheduler) =>
+        byTaskScheduler ? $"Windows would not remove the scheduled task: {problem}"
+                        : $"The scheduled deploy could not be removed: {problem}";
+
+    /// <summary>
     /// The cancel, made as <paramref name="step"/>: one op per task this
     /// working folder has for the section, from its value to not set; the op's
     /// write removes the task, then its job. Nothing set: no step.

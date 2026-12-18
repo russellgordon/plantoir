@@ -57,15 +57,21 @@ public sealed class EditUndoTheWordsOfRound33Tests : IDisposable
                      Whole(EditUndoWording.WhatToSay(notWritten, false, Judged(false))));
     }
 
-    /// <summary>E3d's review, MEDIUM 2: a file Plantoir keeps for itself is never named; nothing is said, the trail line names it.</summary>
+    /// <summary>
+    /// E3d's review, MEDIUM 2: a file Plantoir keeps for itself is never named;
+    /// since Round 38 number 1 (2026-12-18) one in use says "another program is
+    /// using one of this course's files" (EditUndoInUseByAProgramTests), and the
+    /// trail line names it.
+    /// </summary>
     [Fact]
     public void AFileThatIsNotAPageIsNeverNamed()
     {
         foreach (string path in new[] { "courses/TST1O/course_config.json", "courses/TST1O/.obsidian/workspace.json", "courses/TST1O/.publish_state/state" })
         {
             UndoOutcome inUse = Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, path));
-            Assert.Null(EditUndoWording.WhatToSay(inUse, true, Judged(true)));
-            Assert.Null(EditUndoWording.WhatToSay(inUse, false, Judged(false)));
+            Assert.Equal("Plantoir could not undo Publish Pages, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again.",
+                         Whole(EditUndoWording.WhatToSay(inUse, true, Judged(true))));
+            Assert.DoesNotContain(Path.GetFileName(path), Whole(EditUndoWording.WhatToSay(inUse, false, Judged(false))));
             Assert.Equal(path + " is in use by another program", EditUndoWording.Reason(inUse));
         }
     }

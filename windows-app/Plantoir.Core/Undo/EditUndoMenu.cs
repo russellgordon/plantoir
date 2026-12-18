@@ -72,7 +72,8 @@ public sealed record EditUndoTextBox(bool CanUndo, bool CanRedo, Action Undo, Ac
 /// thread at the refresh points; the last answer is shown until the next is
 /// ready, so the menu never waits. A choice moves exactly the step it named.
 /// </summary>
-internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string?, UndoForThisProcess> listFor, EditUndoObsidian? obsidian = null)
+internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string?, UndoForThisProcess> listFor, EditUndoObsidian? obsidian = null,
+                                    IProgramUsingAFile? programs = null)
 {
     // ---- Stored properties ---------------------------------------------------------
 
@@ -111,7 +112,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian);
 
     /// <summary>#949 E5: the same lists and Obsidian half, judged for one folder (the assistant window's), whatever is in front.</summary>
-    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian);
+    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs);
 
     /// <summary>
     /// A refresh point (a change to the list made here, a window activated or
@@ -305,9 +306,31 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         {
             trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, reason, outcome.Outcome.ClearedTheList));
         }
-        EditUndoSaid? toSay = EditUndoWording.WhatToSay(outcome.Outcome, backward, judged);
+        string? program = await TheProgramUsing(outcome.Outcome, folder);
+        EditUndoSaid? toSay = EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, program);
         await Refresh();
         return new EditUndoChoice(outcome.Outcome, null, folder) { Said = toSay };
+    }
+
+    /// <summary>
+    /// Round 38 number 1: the one program Windows says holds the file a
+    /// refusal named, asked off the UI thread just after the refusal; null
+    /// (said as "another program") when it names none or several, when there
+    /// is no folder to find the file in, or when the look-up fails.
+    /// </summary>
+    private async Task<string?> TheProgramUsing(UndoOutcome outcome, string? folder)
+    {
+        if (EditUndoWording.FileToAskAbout(outcome) is not { } relative || folder is null) return null;
+        string fullPath = Path.IsPathRooted(relative) ? relative : Path.Combine(folder, relative.Replace('/', Path.DirectorySeparatorChar));
+        IProgramUsingAFile lookUp = programs ?? ProgramUsingAFileByRestartManager.ForTheApp;
+        try
+        {
+            return await Task.Run(() => lookUp.TheOneProgramUsing(fullPath));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>A move's outcome, with the step's pages read just before it (#949 E6), returned together (E6's review, LOW 2: no field to race on).</summary>
