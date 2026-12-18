@@ -99,7 +99,7 @@ public sealed class UndoDeployPreflightTests : IDisposable
         byte[] bytes = ReportBytes();
         Directory.CreateDirectory(Path.GetDirectoryName(report.FilePath)!);
         File.WriteAllBytes(report.FilePath, bytes);
-        report.Hold(PreviewReportStep.MarkerPrefix + " " + Sha(bytes));
+        report.Hold(PreviewReportStep.MarkerPrefix + " {\"sha256\": \"" + Sha(bytes) + "\"}");
         report.Finish();
         return report;
     }
