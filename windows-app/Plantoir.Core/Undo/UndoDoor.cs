@@ -48,6 +48,28 @@ internal sealed record UndoOpsDraft
     internal string? Holds { get; init; }
     internal required JsonArray Ops { get; init; }
 
+    /// <summary>
+    /// Ops whose change the action made before its step, outside the door
+    /// (#1071 D2a, the mac's <c>UndoOpsDraft.opsAlreadyMade</c>: a deploy's
+    /// website versions and the fragments deploy.py wrote): written in the
+    /// begin BEFORE <see cref="Ops"/>, vetted as they are, never planned
+    /// forward, since what they name is already as their <c>after</c> says.
+    /// Empty: none.
+    /// </summary>
+    internal JsonArray OpsAlreadyMade { get; init; } = [];
+
+    /// <summary>Every op the step's begin holds: those already made, then <see cref="Ops"/>.</summary>
+    internal JsonArray AllOps
+    {
+        get
+        {
+            var all = new JsonArray();
+            foreach (JsonNode? op in OpsAlreadyMade) all.Add(op?.DeepClone());
+            foreach (JsonNode? op in Ops) all.Add(op?.DeepClone());
+            return all;
+        }
+    }
+
     /// <summary>The content every blob the ops name holds, stored in the same hold as the begin.</summary>
     internal IReadOnlyList<byte[]> Blobs { get; init; } = [];
 
@@ -352,7 +374,11 @@ internal sealed partial class UndoDoor
         UndoCheck.PlanResult plan;
         try
         {
-            plan = UndoCheck.Plan(step!.Ops, backward: false, relative => UndoCurrent.Read(FullPath(root, relative)), _journal.Blob,
+            // Only the ops to be made: those already made are not planned
+            // forward (#1071 D2a, the mac's opsAlreadyMade).
+            var forward = new List<UndoOp>();
+            for (int index = draft.OpsAlreadyMade.Count; index < step!.Ops.Count; index++) forward.Add(step.Ops[index]);
+            plan = UndoCheck.Plan(forward, backward: false, relative => UndoCurrent.Read(FullPath(root, relative)), _journal.Blob,
                                   whole: new UndoWholeReads(root, _places), takingIn: draft.TakenIn,
                                   blobIsHeld: name => File.Exists(_journal.BlobPath(name)));
         }
@@ -404,7 +430,8 @@ internal sealed partial class UndoDoor
         root = draft.WorkingFolder ?? "";
         JsonObject header = Header(draft.ActionKey, draft.ActionArguments, draft.MadeBy, draft.Course, draft.Section, draft.Class, draft.Holds);
         bool hasAContentOp = false;
-        foreach (JsonNode? op in draft.Ops)
+        JsonArray allOps = draft.AllOps;
+        foreach (JsonNode? op in allOps)
         {
             if ((string?)op?["kind"] != UndoOp.Recompute) hasAContentOp = true;
         }
@@ -421,7 +448,7 @@ internal sealed partial class UndoDoor
         {
             ["id"] = "00000000-0000-0000-0000-000000000000", ["pathAtTheTime"] = draft.WorkingFolder,
         };
-        JsonObject trial = BeginLine(1, header, trialFolder, (JsonArray)draft.Ops.DeepClone(), _journal.Now);
+        JsonObject trial = BeginLine(1, header, trialFolder, (JsonArray)allOps.DeepClone(), _journal.Now);
         UndoLine readBack = UndoFormat.Parse(UndoJournalWriter.Encode(Stamped(trial)));
         if (!readBack.Readable || readBack.Step is not { Readable: true } step)
             return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: new UndoRefusal(UndoRefusalKind.NotReadable));
@@ -490,7 +517,7 @@ internal sealed partial class UndoDoor
         Recover();
         _seams?.BeforeTheBegin?.Invoke();
         long seq;
-        try { seq = Begin(header, draft.WorkingFolder, (JsonArray)draft.Ops.DeepClone(), draft.Blobs, draft.Course, held, draft.BlobFiles, draft.PicturesToHold); }
+        try { seq = Begin(header, draft.WorkingFolder, (JsonArray)allOps.DeepClone(), draft.Blobs, draft.Course, held, draft.BlobFiles, draft.PicturesToHold); }
         catch (AnotherChangeIsUnderWayException)
         {
             return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);

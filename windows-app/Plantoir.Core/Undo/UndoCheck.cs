@@ -219,7 +219,7 @@ internal static class UndoCheck
             case UndoOp.EditJson:
                 return UndoJsonMember.StateOf(op, current);
 
-            case UndoOp.Move or UndoOp.CreateTree or UndoOp.RemoveTree or UndoOp.External or UndoOp.Trash:
+            case UndoOp.Move or UndoOp.MoveApart or UndoOp.SetAside or UndoOp.CreateTree or UndoOp.RemoveTree or UndoOp.External or UndoOp.Trash:
                 // Judged on the disk as a whole (WholeStateOf), never by one file.
                 return UndoOpState.Neither;
 
@@ -253,7 +253,7 @@ internal static class UndoCheck
         if (!op.Readable) return UndoOpState.NotReadable;
         switch (op.Kind)
         {
-            case UndoOp.Move:
+            case UndoOp.Move or UndoOp.MoveApart or UndoOp.SetAside:
             {
                 if (op.IsCaseOnlyMove && UndoMoveSides.SpellingListed(UndoTreeReading.Under(root, op.From!), UndoTreeReading.Under(root, op.To!), cannotRead) is { } spelled)
                 {
@@ -423,6 +423,26 @@ internal static class UndoCheck
     }
 
     /// <summary>
+    /// Whether any <c>moveApart</c> op of a step (a website record) is changed
+    /// since, judged as <see cref="Plan"/> judges it: the one test that leaves
+    /// the whole group apart (the mac's <c>aWebsiteRecordIsChangedSince</c>).
+    /// A record whose place leads out of the working folder is left to the
+    /// plan, which names it in the way.
+    /// </summary>
+    private static bool AWebsiteRecordIsChangedSince(IReadOnlyList<UndoOp> ops, bool backward, UndoWholeReads whole)
+    {
+        foreach (UndoOp op in ops)
+        {
+            if (op.Kind != UndoOp.MoveApart) continue;
+            if (UndoPlaces.FirstPlaceLeadingOut(whole.Root, op) is not null) continue;
+            UndoOpState state = WholeStateOf(op, whole.Root, whole.Places, whole.CannotRead);
+            UndoVerdict verdict = backward ? UndoVerdictOf(state) : RedoVerdictOf(state);
+            if (verdict == UndoVerdict.ChangedSince) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Checks EVERY op of a step before anything is written (ruling 4,
     /// <c>rule.stagedThenSwapped</c>), and works out what each file it touches
     /// becomes. Pure: it reads through <paramref name="read"/> and
@@ -472,6 +492,12 @@ internal static class UndoCheck
 
         var wholeChanges = new List<UndoSwapTarget>();
         var leftApart = new List<string>();
+        // A step's moveApart ops (a section's website records) move as a
+        // GROUP (the director's decision of 2026-11-20, on #899): any one
+        // changed since leaves every one apart, so a section is never split
+        // across two websites; a setAside is never one of them (U3b; the
+        // mac's groupStaysApart; #949 S7a).
+        bool groupStaysApart = leavesApart && whole is { Root.Length: > 0 } && AWebsiteRecordIsChangedSince(ordered, backward, whole);
         // U4b (opKinds.wholeOps' order; #899 W8-2): each edit named inside a
         // move's new place, after the move in the step, is carried by it.
         // Going forward it is judged where its file is before the move and
@@ -548,6 +574,11 @@ internal static class UndoCheck
                 // A moved item is named where a teacher finds it now: its to
                 // before an Undo, its from before a Redo (placeAsFound).
                 if (verdict == UndoVerdict.CannotTell) { cannotTell ??= op.PlaceAsFound(backward); continue; }
+                if (groupStaysApart && op.Kind == UndoOp.MoveApart)
+                {
+                    leftApart.Add(op.PlaceName);
+                    continue;
+                }
                 // An op that stands apart, found changed since or set to a job
                 // whose moment has gone by (never registered again), is left
                 // where it is and named, the rest going ahead: an Undo or a
@@ -726,7 +757,7 @@ internal static class UndoCheck
     {
         switch (op.Kind)
         {
-            case UndoOp.Move:
+            case UndoOp.Move or UndoOp.MoveApart or UndoOp.SetAside:
             {
                 string source = backward ? op.To! : op.From!;
                 string destination = backward ? op.From! : op.To!;

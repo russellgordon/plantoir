@@ -143,6 +143,9 @@ public static class BuildMachineLines
     /// both of which the step now writes. Written later through
     /// <see cref="Record"/>, so the words are today's.
     /// </summary>
+    /// <summary>A deploy's <c>PLANTOIR_DEPLOY_REPLACED:</c> line (#1071 D2a), kept for its step, never progress.</summary>
+    public static bool IsADeployReplacedLine(string line) => Plantoir.Core.Undo.UndoDeployRecord.IsTheLine(line);
+
     public static bool IsAStepsTrailLine(string line) =>
         PagesDatedByTheBuild.IsMarkerLine(line) || BuildRepairReport.IsMarkerLine(line);
 

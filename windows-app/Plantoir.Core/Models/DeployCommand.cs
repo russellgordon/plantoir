@@ -68,7 +68,8 @@ public static class DeployCommand
         int sectionNumber,
         CourseConfiguration.DeployDestination destination,
         string cloudflareAccountID = "",
-        bool unattended = false)
+        bool unattended = false,
+        string? keepReplacedIn = null)
     {
         var args = new List<string> { courseCode, sectionNumber.ToString() };
         if (unattended) args.Add("--non-interactive");
@@ -78,6 +79,16 @@ public static class DeployCommand
             // TRIMMED, the way DeployFolderProblem checked it (#304): a
             // trailing space names another folder.
             args.Add(destination.Path.Trim());
+            // Where the copy keeps every file it replaces or removes (#1071
+            // D1a), so the deploy's step can put the folder back: a folder of
+            // its own in the working folder's held place, named by
+            // MultiDestinationDeployRunner for this deploy (D2b; the mac's
+            // DeployCommand.arguments(keepReplacedIn:)). A web leg never passes it.
+            if (keepReplacedIn is not null)
+            {
+                args.Add("--keep-replaced-in");
+                args.Add(keepReplacedIn);
+            }
             return args;
         }
 

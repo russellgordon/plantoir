@@ -50,14 +50,16 @@ public static class PreviewCommand
     /// <c>--report-preflight-changes &lt;file&gt;</c>, two arguments, to a
     /// rebuild only, and only when the folder's <c>preview.ps1</c> takes it
     /// (the reason <c>--for-deploy</c> is asked about, above). A deploy's
-    /// build never carries it: its arguments are what they were.</param>
+    /// build carries it too (#1071 D2c), with its own report file, from the
+    /// window's Deploy and the in-app assistant only; an outside assistant's
+    /// deploy passes none.</param>
     public static string[] BuildOnlyArguments(string workingFolder, string course, int section, bool forADeploy, bool nonInteractive,
                                               string? reportFile = null)
     {
         var arguments = new List<string> { course, section.ToString(), "--build-only" };
         if (nonInteractive) arguments.Add("--non-interactive");
         if (forADeploy && LauncherTakesForDeploy(workingFolder)) arguments.Add(ForDeployFlag);
-        if (!forADeploy && reportFile is not null && LauncherTakes(workingFolder, PreflightReport.Flag))
+        if (reportFile is not null && LauncherTakes(workingFolder, PreflightReport.Flag))
         {
             arguments.Add(PreflightReport.Flag);
             arguments.Add(reportFile);

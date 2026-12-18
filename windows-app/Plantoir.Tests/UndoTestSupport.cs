@@ -355,7 +355,11 @@ internal sealed class UndoScribe : IDisposable
     /// <summary>What pruning and deletion decide, carried out by the product inside the lock.</summary>
     internal void Prune() => Journal.WithLock(writer => Door().RecoverThenPrune(writer));
 
-    internal sealed record Outcome(string Name, long? Seq = null, string? Page = null, int Others = 0, string? Cleared = null, long? ClearedSeq = null);
+    internal sealed record Outcome(string Name, long? Seq = null, string? Page = null, int Others = 0, string? Cleared = null, long? ClearedSeq = null)
+    {
+        /// <summary>Each place the Undo or Redo left apart (<c>leftApart</c>; #949 S7a).</summary>
+        internal IReadOnlyList<string> LeftApart { get; init; } = [];
+    }
 
     internal string FolderOf(UndoStep step) =>
         _folders.First(pair => string.Equals(pair.Value, step.WorkingFolder?.PathAtTheTime, StringComparison.Ordinal)).Key;
@@ -365,9 +369,9 @@ internal sealed class UndoScribe : IDisposable
         if (outcome.ClearedTheList)
         {
             var clearing = Fold().LastClearing!.Value;
-            return new Outcome(outcome.Word, outcome.Seq, outcome.Refusal?.Path, outcome.Refusal?.Others ?? 0, clearing.Reason, clearing.Seq);
+            return new Outcome(outcome.Word, outcome.Seq, outcome.Refusal?.Path, outcome.Refusal?.Others ?? 0, clearing.Reason, clearing.Seq) { LeftApart = outcome.LeftApart };
         }
-        return new Outcome(outcome.Word, outcome.Seq, outcome.Refusal?.Path, outcome.Refusal?.Others ?? 0);
+        return new Outcome(outcome.Word, outcome.Seq, outcome.Refusal?.Path, outcome.Refusal?.Others ?? 0) { LeftApart = outcome.LeftApart };
     }
 
     /// <summary>Undo through the real door; <paramref name="afterTheCheck"/> runs once it has checked its ops.</summary>
@@ -491,6 +495,85 @@ internal static class UndoKindsForTheCases
     }
 
     internal static string? Text(byte[]? bytes) => bytes is null ? null : Encoding.UTF8.GetString(bytes);
+
+    // ---- U3b's rollover by hand (#949 S7a): the records as moveApart, a leftover as setAside ----
+
+    internal const string CloudflareFrom = "courses/TST1O/.cloudflare_sites/section1.json";
+    internal const string CloudflareTo = "courses/TST1O/.cloudflare_sites/section1.previous-20261118T120000Z.json";
+    internal const string CloudflareMarker = "{\"project\": \"ccc-cf\"}\n";
+    internal const string LeftoverFrom = "courses/TST1O/.netlify_sites/section1.from-built-output.json";
+    internal const string LeftoverTo = "courses/TST1O/.netlify_sites/section1.from-built-output.previous-20261118T120000Z.json";
+    internal const string Leftover = "{\"site_id\": \"ccc-333\"}\n";
+    internal const string SettingsBefore = "{\n  \"course_name\" : \"Test\",\n  \"school_year\" : \"2025-2026\"\n}\n";
+
+    /// <summary>A <c>moveApart</c> or a <c>setAside</c> of a file: exactly a move's shape under its own kind.</summary>
+    internal static JsonObject MoveOfKind(string kind, string from, string to, byte[] content) => new()
+    {
+        ["kind"] = kind, ["from"] = from, ["to"] = to, ["sha"] = UndoCheck.Sha(content),
+    };
+
+    /// <summary>The year's setting moved on, as a rollover's editJSON.</summary>
+    internal static JsonObject TheYearMovesOn() => new()
+    {
+        ["kind"] = "editJSON", ["path"] = Settings, ["keyPath"] = new JsonArray("school_year"), ["before"] = "2025-2026", ["after"] = "2026-2027",
+    };
+
+    /// <summary>Lays <paramref name="text"/> at <paramref name="from"/> when neither place holds anything.</summary>
+    internal static void LayWhenNeitherHolds(UndoScribe scribe, string from, string to, string text)
+    {
+        if (scribe.Page("A", from) is null && scribe.Page("A", to) is null) scribe.WritePage("A", from, Encoding.UTF8.GetBytes(text));
+    }
+
+    /// <summary>
+    /// A rollover's ops, as the mac's replay makes them: the year, the netlify
+    /// record (moveApart), and the cloudflare record (moveApart) and the
+    /// leftover (setAside) when asked.
+    /// </summary>
+    internal static JsonArray RolloverOps(UndoScribe scribe, bool twoHosts, bool leftover)
+    {
+        LayWhenNeitherHolds(scribe, MarkerFrom, MarkerTo, OldMarker);
+        if (scribe.Page("A", Settings) is null) scribe.WritePage("A", Settings, Encoding.UTF8.GetBytes(SettingsBefore));
+        var ops = new JsonArray(TheYearMovesOn(), MoveOfKind("moveApart", MarkerFrom, MarkerTo, Encoding.UTF8.GetBytes(OldMarker)));
+        if (twoHosts)
+        {
+            LayWhenNeitherHolds(scribe, CloudflareFrom, CloudflareTo, CloudflareMarker);
+            ops.Add(MoveOfKind("moveApart", CloudflareFrom, CloudflareTo, Encoding.UTF8.GetBytes(CloudflareMarker)));
+        }
+        if (leftover)
+        {
+            LayWhenNeitherHolds(scribe, LeftoverFrom, LeftoverTo, Leftover);
+            ops.Add(MoveOfKind("setAside", LeftoverFrom, LeftoverTo, Encoding.UTF8.GetBytes(Leftover)));
+        }
+        return ops;
+    }
+
+    /// <summary>The cases' <c>cloudflareMarkers</c>.</summary>
+    internal static string CloudflareMarkers(UndoScribe scribe)
+    {
+        string? from = Text(scribe.Page("A", CloudflareFrom));
+        string? to = Text(scribe.Page("A", CloudflareTo));
+        if (from is null && to == CloudflareMarker) return "moved";
+        if (from == CloudflareMarker && to is null) return "movedBack";
+        return $"from {from ?? "nothing"}, to {to ?? "nothing"}";
+    }
+
+    /// <summary>The cases' <c>leftoverMarkers</c>.</summary>
+    internal static string LeftoverMarkers(UndoScribe scribe)
+    {
+        string? from = Text(scribe.Page("A", LeftoverFrom));
+        string? to = Text(scribe.Page("A", LeftoverTo));
+        if (from is null && to == Leftover) return "moved";
+        if (from == Leftover && to is null) return "movedBack";
+        if (from is null && to is null) return "gone";
+        return $"from {from ?? "nothing"}, to {to ?? "nothing"}";
+    }
+
+    /// <summary>The cases' <c>schoolYear</c>: the settings file's school_year member.</summary>
+    internal static string? SchoolYear(UndoScribe scribe)
+    {
+        if (Text(scribe.Page("A", Settings)) is not { } text) return null;
+        return JsonNode.Parse(text)?["school_year"]?.GetValue<string>();
+    }
 
     // ---- U4b's carrying move (stackCases' moveAFolderWithAPageEditedInside, recoveryCases' withAMovedFolder) ----
 

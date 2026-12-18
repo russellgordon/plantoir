@@ -105,7 +105,7 @@ public static class DeployedFolderOffer
     /// <summary>
     /// Where <c>deploy.ps1 --to-folder</c> deploys, resolved exactly as its
     /// <c>Resolve-PublishFolder</c> resolves it (the plan review's M5): the value
-    /// TRIMMED (the same trim <see cref="DeployCommand.Arguments(string, int, CourseConfiguration.DeployDestination, string, bool)"/>
+    /// TRIMMED (the same trim <see cref="DeployCommand.Arguments(string, int, CourseConfiguration.DeployDestination, string, bool, string)"/>
     /// makes before handing it over); a drive and a separator, or a UNC path,
     /// made full as it is; a DRIVE-relative (<c>C:out</c>) or ROOT-relative
     /// (<c>\out</c>) path refused (null, so the folder is "not found", never a
