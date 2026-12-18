@@ -100,3 +100,7 @@ Start 04:53; hard stop 06:53. Branch as above, from f4f894577. S5b head held: 4e
 - `s5d-2` at d66835388 (10 classes): 104 of 111, 6 failed: five test faults (a backup named so `BackupItem.From` does not read it; the done-line pages test; the menu's Run test), fixed.
 - `s5d-3` at 40a54c52a (22 classes): 290 of 292, 1 failed (the menu's Run test used a teacher's backup: "not made for Section 2"), fixed.
 - `s5d-4` at 7394e86e9 (S5b's 0e1e22cc4 merged in; the same 22 classes): 291 of 292, 0 failed, 1 skipped. Classes: UndoRestoreSectionStepTests, UndoSectionContentsTests, MenuSectionRestoreTests, MenuSectionRestoreClickTests, SectionSwapTests, SectionRestoreTests, UndoRestoreSetAsideSectionTests, UndoWriterScanTests, NamedGapLedgerTests, OneSectionRestoreContractTests, RestoreRefusesADifferentCourseTests, UndoReplaceContentsSectionShapeTests, ARefusedCopyTests, UnitWordRenameRefusesAtTheClickTests, AssistantRefusesDuringARenameTests, PictureNamesWindowsAllowsTests, ContractTests, AssistTests, AssistRestoreSectionStepTests, FolderRenameShownTests, UndoHeldByZipTests, UndoRemoveCourseStepTests. (`AssistSectionRestoreTests` does not exist.)
+
+## Fix round (review 2026-12-18-review-949-s5c-s5d)
+
+Start 05:23; hard stop 06:53. Base 0a90e0c37.

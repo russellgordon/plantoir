@@ -115,6 +115,15 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         return zip;
     }
 
+    /// <summary>The zips in the held place (courses/_backups/.plantoir-undo-held), none when it is not there.</summary>
+    internal static List<string> FilesInTheHeldPlace(string workingFolder)
+    {
+        string held = Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
+        var found = new List<string>();
+        if (Directory.Exists(held)) found.AddRange(Directory.EnumerateFiles(held, "*", SearchOption.AllDirectories));
+        return found;
+    }
+
     private Course TheCourseNow() => new(Code, Course, CourseConfiguration.Load(Path.Combine(Course, "course_config.json")));
 
     /// <summary>The menu's restore as Restore Section 2 runs it: the safety archive first, then the restore with this test's list.</summary>
@@ -277,7 +286,7 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         Assert.True(sawTheSections, "the section's own node_modules is held");
     }
 
-    /// <summary>(8, S5d) A list that cannot take the step: the restore goes ahead with none, and "undo could not record a step" is written.</summary>
+    /// <summary>(8, S5d; fix round) A list that cannot take the step refuses the restore, as the mac's: the section is as it was, "undo could not record a step" is written, and no zip is left held.</summary>
     [Fact]
     public void AListThatCannotTakeTheStepWritesCouldNotRecord()
     {
@@ -285,8 +294,9 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         string zip = MakeTheBackup(InTheBackup);
         Directory.CreateDirectory(Path.GetDirectoryName(ListFolder)!);
         File.WriteAllText(ListFolder, "a file where the list's folder goes");
-        Restore(zip, List());
-        Assert.Equal(InTheBackup["section2/Day 1.md"], File.ReadAllText(Path.Combine(Course, "section2", "Day 1.md")));
+        Assert.ThrowsAny<Exception>(() => Restore(zip, List()));
+        Assert.Equal(AsItIsNow, ContentsOfTheCourse());
+        Assert.Empty(FilesInTheHeldPlace(Folder));
         UndoTrailLine line = Assert.Single(_undoTrail, found => found.Event == ActivityTrail.Event.UndoCouldNotRecordAStep);
         Assert.Contains("restoreFromBackup", line.Words, StringComparison.Ordinal);
         Assert.Contains("Nothing was changed.", line.Words, StringComparison.Ordinal);

@@ -807,11 +807,6 @@ public static class CourseRestorer
                         RefusedForAnotherChange.RestoreSectionTrailLine(sectionNumber, item.CourseCode, another.ListIsBusy), item.CourseCode, sectionNumber);
                     throw new RestoreException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreSection(sectionNumber, item.CourseCode, another.ListIsBusy)));
                 }
-                catch (UndoStepRefusedException)
-                {
-                    // A list that cannot take the step: the restore goes ahead with none (the mac's shadow, as the menu's).
-                    step = null;
-                }
             }
 
             int notPutBack = plan.NotPutBack;
@@ -941,11 +936,6 @@ public static class CourseRestorer
                     ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
                         RefusedForAnotherChange.RestoreSectionTrailLine(sectionNumber, item.CourseCode, another.ListIsBusy), item.CourseCode, sectionNumber);
                     throw new RestoreException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreSection(sectionNumber, item.CourseCode, another.ListIsBusy)));
-                }
-                catch (UndoStepRefusedException)
-                {
-                    // A list that cannot take the step: the restore goes ahead with no step (the mac's u7-6b-2 shadow, as u7-5b).
-                    step = null;
                 }
             }
 

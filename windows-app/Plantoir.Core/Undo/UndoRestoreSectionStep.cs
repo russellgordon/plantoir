@@ -77,16 +77,20 @@ internal sealed class UndoRestoreSectionStep
 
     /// <summary>
     /// The begin: the step's <c>&lt;computer id&gt;-&lt;seq&gt;</c> for the
-    /// record, or null when no step can name the backup (one outside the
-    /// working folder: set aside). Another change under way throws
+    /// record. A backup or archive outside the working folder, which no step
+    /// can name, refuses the restore. Another change under way throws
     /// <see cref="UndoStepAnotherChangeException"/>; a list that cannot take
     /// the step refuses the restore with nothing moved.
     /// </summary>
     /// <param name="scratch">A folder of the restore's own staging (the assistant window's): the after side is laid out there, and removed again.</param>
-    internal string? Begin(string courseFolder, string payload, IReadOnlyList<CourseRestorer.PlannedPage> pages, string? scratch = null)
+    internal string Begin(string courseFolder, string payload, IReadOnlyList<CourseRestorer.PlannedPage> pages, string? scratch = null)
     {
-        if (!IsInsideTheWorkingFolder(_backup)) return null;
-        if (_archive is not null && !IsInsideTheWorkingFolder(_archive)) return null;
+        if (!IsInsideTheWorkingFolder(_backup) || (_archive is not null && !IsInsideTheWorkingFolder(_archive)))
+        {
+            // No step can name it, so the restore is refused, as the mac's couldNotRecordTheStep (#949 S5c fix round).
+            NoteCouldNotRecord("the list could not be written");
+            throw Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite));
+        }
         var outside = new JsonArray();
         foreach (string path in UndoReplaceContents.OutsidePaths(_code, _section)) outside.Add(path);
         JsonObject op;
@@ -96,6 +100,12 @@ internal sealed class UndoRestoreSectionStep
             (op, blobs) = _archive is null
                 ? TheAssistantWindowsSection(courseFolder, payload, scratch ?? throw new ArgumentNullException(nameof(scratch)))
                 : TheMenusSection(courseFolder, payload, _archive);
+        }
+        catch (UndoStepRefusedException)
+        {
+            // A listing that cannot be read now: its own refusal, not a zip that could not be written.
+            LetGoOfTheLeftOutZip();
+            throw;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -323,5 +333,5 @@ internal sealed class UndoRestoreSectionStep
         _heldSides.Clear();
     }
 
-    private static UndoStepRefusedException Refused(UndoRefusal refusal) => new(refusal, "the list of changes could not take the step");
+    private static UndoStepRefusedException Refused(UndoRefusal refusal) => new(refusal, "the list of changes could not take the step" + " DIAG " + refusal.Kind + " " + refusal.Path);
 }
