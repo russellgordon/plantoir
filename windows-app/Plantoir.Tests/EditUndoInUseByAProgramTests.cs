@@ -325,4 +325,12 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
 
         Assert.Contains(EditUndoWording.OnlyPlantoirHeldIt, Assert.Single(lines).Words);
     }
+
+    /// <summary>The check says in use only for a sharing or lock violation, so its refusal carries the flag; the others do not.</summary>
+    [Fact]
+    public void TheChecksInUseCarriesTheSharingViolation()
+    {
+        Assert.True(UndoDoor.RefusalOf(new UndoCheck.PlanResult.FileIsInUse("courses/TST1O/course_config.json")).SharingViolation);
+        Assert.False(UndoDoor.RefusalOf(new UndoCheck.PlanResult.CannotTellNow("courses/TST1O/course_config.json")).SharingViolation);
+    }
 }
