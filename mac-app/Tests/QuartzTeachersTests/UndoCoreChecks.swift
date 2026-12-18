@@ -261,8 +261,11 @@ enum UndoCoreChecks {
             UndoContractReplay.draft(changes: changes, root: place.root, action: "publishPages"), in: journal
         )
         UndoKillPoints.stagingWriteFailsAt = nil
-        if outcome != .refused(.couldNotWrite(path: pages[1])) {
-            failures.append("the step came to \(outcome), not refused couldNotWrite naming b.md")
+        // The kill point fails the write as a full disk does (ENOSPC), so the
+        // refusal also says the disk is full (Round 33 number 1 of
+        // 2026-12-12-RULINGS-pm; Windows' UndoSwapTests made the same change).
+        if outcome != .refused(.couldNotWrite(path: pages[1], diskIsFull: true)) {
+            failures.append("the step came to \(outcome), not refused couldNotWrite naming b.md with the disk full")
         }
         var after: [String?] = []
         for page in pages {
