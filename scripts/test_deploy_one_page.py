@@ -82,7 +82,7 @@ class TheOnePage(ADeployThroughMain):
             mock.patch.object(deploy, "netlify_api", fake),
             mock.patch.object(deploy, "create_delta_deploy", fake_manifest),
             mock.patch.object(deploy, "_upload_required_files", fake_upload),
-            mock.patch.object(deploy, "wait_until_netlify_can_publish", lambda deploy_id, token: True),
+            mock.patch.object(deploy, "wait_until_netlify_can_publish", lambda deploy_id, token: deploy.NetlifyWait("publishable")),
         ]
 
     def test_netlify_uploads_the_page_as_a_draft_and_names_its_version(self):
@@ -102,12 +102,24 @@ class TheOnePage(ADeployThroughMain):
     def test_netlify_names_no_version_until_it_will_publish_the_draft(self):
         self.save_netlify_site()
         fake = FakeNetlify(live={"id": "deploy-class", "created_at": "2026-12-13T09:00:00.000Z"})
-        never_ready = mock.patch.object(deploy, "wait_until_netlify_can_publish", lambda deploy_id, token: False)
+        never_ready = mock.patch.object(deploy, "wait_until_netlify_can_publish", lambda deploy_id, token: deploy.NetlifyWait("timedOut"))
         output, status = self.run_main("netlify", self.netlify_page_patches(fake) + [never_ready]
                                        + self.nothing_else_runs() + [self.one_page_argv("netlify")])
         self.assertEqual(status, 1, output)
         self.assertNotIn("PLANTOIR_DEPLOY_REPLACED", output)
         self.assertIn("Netlify did not finish taking in the page", output)
+
+    def test_a_refused_token_while_waiting_is_reported_as_what_it_is(self):
+        self.save_netlify_site()
+        fake = FakeNetlify(live={"id": "deploy-class", "created_at": "2026-12-13T09:00:00.000Z"})
+        refused = mock.patch.object(deploy, "wait_until_netlify_can_publish",
+                                    lambda deploy_id, token: deploy.NetlifyWait("tokenRefused", "Netlify API error 401: Access Denied"))
+        output, status = self.run_main("netlify", self.netlify_page_patches(fake) + [refused]
+                                       + self.nothing_else_runs() + [self.one_page_argv("netlify")])
+        self.assertEqual(status, 1, output)
+        self.assertNotIn("PLANTOIR_DEPLOY_REPLACED", output)
+        self.assertIn("Netlify refused the deploy token", output)
+        self.assertIn(" Details: Netlify API error 401", output)
 
     def test_netlify_with_no_website_record_uploads_nothing(self):
         fake = FakeNetlify(live=None)
@@ -210,11 +222,15 @@ class NetlifyTakesTheDraftIn(unittest.TestCase):
     """A draft is named only once Netlify will publish it (#1071 real-hosts
     test, 2026-12-17: "processing" was refused with 422, "processed" taken)."""
 
+    def setUp(self):
+        self.timeouts = []
+
     def states(self, *answers):
         replies = list(answers)
         asked = []
 
-        def fake(method, path, token, payload=None, headers=None, data=None):
+        def fake(method, path, token, payload=None, headers=None, data=None, timeout=60):
+            self.timeouts.append(timeout)
             asked.append((method, path))
             reply = replies.pop(0) if replies else replies_end
             if isinstance(reply, Exception):
@@ -229,25 +245,51 @@ class NetlifyTakesTheDraftIn(unittest.TestCase):
 
     def test_processing_is_waited_out_until_processed(self):
         fake, asked = self.states("processing", "processing", "processed")
-        self.assertTrue(self.wait(fake))
+        self.assertEqual(self.wait(fake).outcome, "publishable")
         self.assertEqual(asked, [("GET", "/deploys/deploy-page")] * 3)
 
     def test_ready_is_taken_at_once(self):
         fake, asked = self.states("ready")
-        self.assertTrue(self.wait(fake))
+        self.assertEqual(self.wait(fake).outcome, "publishable")
         self.assertEqual(len(asked), 1)
 
     def test_an_unanswered_reading_is_asked_again(self):
         fake, _ = self.states(RuntimeError("Netlify API error 503"), "processed")
-        self.assertTrue(self.wait(fake))
+        self.assertEqual(self.wait(fake).outcome, "publishable")
 
     def test_error_is_not_named(self):
         fake, _ = self.states("processing", "error")
-        self.assertFalse(self.wait(fake))
+        self.assertEqual(self.wait(fake).outcome, "rejected")
+
+    def test_rejected_is_final_at_once(self):
+        fake, asked = self.states("processing", "rejected")
+        waited = self.wait(fake)
+        self.assertEqual(waited.outcome, "rejected")
+        self.assertEqual(len(asked), 2)
+        self.assertIn("rejected", waited.details)
 
     def test_never_ready_gives_up_at_the_limit(self):
         fake, _ = self.states("processing")
-        self.assertFalse(self.wait(fake, seconds=0.0))
+        self.assertEqual(self.wait(fake, seconds=0.0).outcome, "timedOut")
+
+    def test_a_refused_token_is_said_at_once_with_its_cause_and_never_the_token(self):
+        fake, asked = self.states(RuntimeError('Netlify API error 401: {"code":401,"message":"Access Denied"}'), "processed")
+        waited = self.wait(fake)
+        self.assertEqual(waited.outcome, "tokenRefused")
+        self.assertEqual(len(asked), 1, "not retried for a minute")
+        self.assertIn("401", waited.details)
+        self.assertNotIn("secret", waited.details)
+
+    def test_a_site_that_is_gone_is_said_at_once(self):
+        fake, asked = self.states(RuntimeError('Netlify API error 404: {"code":404,"message":"Not Found"}'), "processed")
+        self.assertEqual(self.wait(fake).outcome, "siteGone")
+        self.assertEqual(len(asked), 1)
+
+    def test_each_request_is_given_only_the_time_left(self):
+        fake, _ = self.states("processing", "processed")
+        self.wait(fake, seconds=5.0)
+        for timeout in self.timeouts:
+            self.assertLessEqual(timeout, 5.0)
 
 
 class TheLauncherPassesItThrough(unittest.TestCase):
