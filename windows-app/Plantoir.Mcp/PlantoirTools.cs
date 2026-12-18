@@ -543,9 +543,15 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             var scheduledCourse = workspace.Course(plan.CourseCode);
             DateTime? replaced = TaskScheduling.MomentItWouldReplace(
                 workspace.FolderPath, plan.CourseCode, plan.SectionNumber, moment, DateTime.Now);
-            if (TaskScheduling.Schedule(workspace.FolderPath, plan.CourseCode, plan.SectionNumber, moment,
-                                        scheduledCourse.Configuration.AllDeployDestinations) is { } problem)
-                throw new AssistRefusal($"Nothing was scheduled. {problem}");
+            // One step through the door (#949 S6, ruling 23), made by this surface.
+            string? problem;
+            try
+            {
+                problem = workspace.ScheduleDeployAsAStep(plan.CourseCode, plan.SectionNumber, moment,
+                                                          scheduledCourse.Configuration.AllDeployDestinations);
+            }
+            catch (DeployLaterRefusedForAnotherChangeException another) { throw new AssistRefusal(another.Message); }
+            if (problem is not null) throw new AssistRefusal($"Nothing was scheduled. {problem}");
 
             // The caution about the computer being awake is on the card the
             // teacher agreed to, before this ran. Repeating it afterwards is
@@ -572,12 +578,16 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             // THIS working folder's deploy of the section (#309), found by the
             // folder its task names — another folder's ICS3U is not ours.
-            if (TaskScheduling.For(workspace.FolderPath, found.Code, number) is not { } scheduled)
+            if (TaskScheduling.For(workspace.FolderPath, found.Code, number) is null)
                 return Answering($"There is no deploy scheduled for {found.Code} Section {number}.",
                                  $"There is no deploy scheduled for {found.Code} Section {number}, " +
                                  "so there was nothing to call off.");
 
-            return TaskScheduling.Cancel(scheduled) is { } problem
+            // One step through the door (#949 S6, ruling 23), made by this surface.
+            string? problem;
+            try { problem = workspace.CancelScheduledDeployAsAStep(found.Code, number); }
+            catch (DeployLaterRefusedForAnotherChangeException another) { throw new AssistRefusal(another.Message); }
+            return problem is not null
                 ? Answering($"That could not be cancelled: {problem}")
                 : Answering($"Cancelled the scheduled deploy for {found.Code} Section {number}.");
         });

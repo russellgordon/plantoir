@@ -165,19 +165,14 @@ public static partial class TaskScheduling
     /// removed only AFTER the new one is accepted, so a refusal hands the old
     /// one back rather than losing it (the mac's review M1).</para>
     /// </remarks>
-    public static string? Schedule(string workingFolder, string courseCode, int section, DateTime when,
+    internal static string? Schedule(string workingFolder, string courseCode, int section, DateTime when,
                                    IReadOnlyList<CourseConfiguration.DeployDestination> promised)
     {
         // The launcher does the deploy, exactly as the app does it.
         // The sentence names no file and no folder (#928 item 9, the mac's
         // scheduled-deploy refusal): the teacher can do nothing with either.
-        if (!File.Exists(Path.Combine(workingFolder, "deploy.ps1")))
-            return CouldNotBeSet(courseCode, section, when, null, null, NothingToSchedule);
-
-        if (RunnerExecutable() is not { } runner)
-            return CouldNotBeSet(courseCode, section, when, null, null,
-                "Plantoir could not find its own program on this computer, so it cannot deploy later on its own. " +
-                "Deploy this section yourself instead.");
+        if (WhyItCannotBeSet(workingFolder, courseCode, section, when) is { } cannot) return cannot;
+        string runner = RunnerExecutable()!;
 
         string taskName = NameFor(courseCode, section, workingFolder);
         var existing = For(workingFolder, courseCode, section);
@@ -1123,7 +1118,7 @@ public static partial class TaskScheduling
     /// does not delete a file it merely pointed at, and a leftover one is not
     /// runnable on its own so it is simply litter.
     /// </summary>
-    public static string? Cancel(ScheduledTask task) => CancelByName(task.Name);
+    internal static string? Cancel(ScheduledTask task) => CancelByName(task.Name);
 
     private static string? CancelByName(string taskName)
     {
@@ -1137,7 +1132,7 @@ public static partial class TaskScheduling
         // folder while the suite ran.
         var (exitCode, output) = Run(["/Delete", "/F", "/TN", taskName]);
         ForgetTheList();
-        if (exitCode != 0) return output.Trim();
+        if (exitCode != 0) return LastRemovalRefusal = output.Trim();
         if (SchtasksForTests is null || ScheduledDirectoryForTests is not null)
         {
             try { File.Delete(WrapperScriptPath(taskName)); } catch { }
@@ -1313,7 +1308,8 @@ public static partial class TaskScheduling
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { output = error.Message; }
         finally { try { File.Delete(xmlPath); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { } }
         ForgetTheList();
-        return exitCode == 0 ? null : output.Trim();
+        LastRegistrationRefusal = exitCode == 0 ? null : output.Trim();
+        return LastRegistrationRefusal;
     }
 
     /// <summary>

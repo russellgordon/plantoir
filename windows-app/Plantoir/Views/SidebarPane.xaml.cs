@@ -1502,8 +1502,15 @@ public sealed partial class SidebarPane : UserControl
                 course.Code, number);
         // Where it goes and the Account ID are read when it RUNS (#347); the
         // destinations handed over here are only what the teacher was told.
-        if (TaskScheduling.Schedule(folder, course.Code, number, when,
-                                    course.Configuration.AllDeployDestinations) is { } failure)
+        // One step through the door (#949 S6, ruling 23), made by the sheet.
+        string? failure;
+        try
+        {
+            failure = TaskScheduling.ScheduleDeployAsAStep(folder, course.Code, number, when,
+                                                           course.Configuration.AllDeployDestinations, madeBy: "sheet");
+        }
+        catch (DeployLaterRefusedForAnotherChangeException another) { failure = another.Message; }
+        if (failure is not null)
         {
             await ShowError("That couldn't be scheduled", failure);
             return;
@@ -1539,15 +1546,22 @@ public sealed partial class SidebarPane : UserControl
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
 
         if (Workspace.WorkspacePath is not { } cancelIn
-            || TaskScheduling.For(cancelIn, course.Code, number) is not { } scheduled)
+            || TaskScheduling.For(cancelIn, course.Code, number) is null)
         {
             Refresh();   // gone already — the clock goes with it
             return;
         }
-        if (TaskScheduling.Cancel(scheduled) is { } problem)
+        // One step through the door (#949 S6, ruling 23), made by the menu.
+        string? problem;
+        try
         {
-            await ShowError("That couldn't be cancelled",
-                $"Windows would not remove the scheduled task: {problem}");
+            problem = TaskScheduling.CancelScheduledDeployAsAStep(cancelIn, course.Code, number, madeBy: "menu");
+            if (problem is not null) problem = $"Windows would not remove the scheduled task: {problem}";
+        }
+        catch (DeployLaterRefusedForAnotherChangeException another) { problem = another.Message; }
+        if (problem is not null)
+        {
+            await ShowError("That couldn't be cancelled", problem);
             return;
         }
         // Redraw so the clock goes with it.

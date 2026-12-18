@@ -5277,6 +5277,17 @@ public sealed partial class AssistWorkspace
         TimetableMemory.WriteDown(_folder, courseCode, section, dates, source, today,
                                   NewUndoStep("rememberTimetable", courseCode, section));
 
+    /// <summary>Set a deploy for later as ONE step made by this workspace's surface (#949 S6, ruling 23): <see cref="TaskScheduling.ScheduleDeployAsAStep(string, string, int, DateTime, IReadOnlyList{CourseConfiguration.DeployDestination}, UndoActionStep)"/>.</summary>
+    public string? ScheduleDeployAsAStep(string courseCode, int section, DateTime when,
+                                         IReadOnlyList<CourseConfiguration.DeployDestination> promised) =>
+        TaskScheduling.ScheduleDeployAsAStep(_folder, courseCode, section, when, promised,
+                                             NewUndoStep("scheduleDeploy", courseCode, section));
+
+    /// <summary>Cancel a deploy for later as ONE step made by this workspace's surface (#949 S6): null when done or nothing was set, else Task Scheduler's words.</summary>
+    public string? CancelScheduledDeployAsAStep(string courseCode, int section) =>
+        TaskScheduling.CancelScheduledDeployAsAStep(_folder, courseCode, section,
+                                                    NewUndoStep("cancelScheduledDeploy", courseCode, section));
+
     /// <summary>A test's own door for every step of this workspace (the contract replay's list, with its clock); none in the app.</summary>
     internal UndoDoor? UndoDoorOfATest { get; init; }
 
