@@ -143,6 +143,9 @@ public sealed class UndoDeployStepRecordTests : IDisposable
     [Fact]
     public void NoLegSucceededMakesNoStep()
     {
+        // A fragment written all the same: still no step.
+        Directory.CreateDirectory(FragmentFolder);
+        File.WriteAllText(Path.Combine(FragmentFolder, "new.json"), "{}");
         UndoForThisProcess list = List();
         Assert.Equal(UndoDeployStepAnswer.NoStep, Record(NewStep(list), [Netlify(false), Cloudflare(false)]));
         Assert.Empty(Steps(list));
