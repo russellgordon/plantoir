@@ -113,7 +113,6 @@ public class QuestionDialogScanTests
     {
         ["MainWindow.xaml.cs"] = 2,                // the quit question; the synced folder
         ["Views/AssistantSettingsPane.cs"] = 1,    // Remove the downloaded assistant (D22)
-        ["Views/AssistWindow.xaml.cs"] = 1,        // put a section back (D1)
         ["Views/FormBuilders.cs"] = 1,             // Remove a Course Settings list entry
         ["Views/SidebarPane.xaml.cs"] = 3,         // Remove; Remove the scheduled deploy; the no-Recycle-Bin question every delete of one file asks (TheTeacherChoseDeleteForGood: Delete Backup, All Backups with one chosen, Delete Archive; #899 W9d and W9e: the confirmations gone)
         ["Views/StartOfYearDialog.cs"] = 2,        // Get Ready's go-ahead (D39); its undo when nothing would go back

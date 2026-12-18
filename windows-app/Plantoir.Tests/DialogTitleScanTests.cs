@@ -40,7 +40,7 @@ public class DialogTitleScanTests
         ["Views/AboutDialog.cs"] = 1,
         ["Views/AddSectionDialog.cs"] = 1,
         ["Views/AssistantSettingsPane.cs"] = 1,   // #987, D22: the question before a downloaded assistant is removed
-        ["Views/AssistWindow.xaml.cs"] = 2,
+        ["Views/AssistWindow.xaml.cs"] = 1,   // #949 S5d: Restore Section N asks no question now; the download offer stays
         ["Views/CopyAPageDialog.cs"] = 1,
         ["Views/CourseSettingsView.xaml.cs"] = 3,   // +1 with #899 W8b-19a2: Preview Again's "Cannot Preview Yet" while a Rename folder holds the course
         ["Views/FolderProblemsDialog.cs"] = 2,
