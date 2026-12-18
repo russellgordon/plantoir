@@ -59,6 +59,7 @@ final class UndoDeployStepTests: XCTestCase {
         root = temporary.appendingPathComponent("undo-deploy-step-\(unique)", isDirectory: true)
         listFolder = temporary.appendingPathComponent("undo-deploy-step-list-\(unique)", isDirectory: true)
         siteFolder = temporary.appendingPathComponent("undo-deploy-step-site-\(unique)", isDirectory: true)
+            .appendingPathComponent("section1", isDirectory: true)
         try FileManager.default.createDirectory(
             at: courseURL.appendingPathComponent("section1/All Classes"), withIntermediateDirectories: true
         )
@@ -93,7 +94,7 @@ final class UndoDeployStepTests: XCTestCase {
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: root)
         try? FileManager.default.removeItem(at: listFolder)
-        try? FileManager.default.removeItem(at: siteFolder)
+        try? FileManager.default.removeItem(at: siteFolder.deletingLastPathComponent())
     }
 
     // MARK: - Helpers
@@ -109,7 +110,7 @@ final class UndoDeployStepTests: XCTestCase {
         let script: String = """
         #!/bin/bash
         echo "$*" >> "\(root.path)/deploy-words.txt"
-        dest=netlify; folder=""; kept=""
+        dest=netlify; folder=""; kept=""; section="$2"
         while [[ $# -gt 0 ]]; do
           case "$1" in
             --target) dest="$2"; shift ;;
@@ -119,6 +120,8 @@ final class UndoDeployStepTests: XCTestCase {
           shift
         done
         [[ "$dest" == "cloudflare" ]] && dest=cloudflare_pages
+        # Into section<N> of the folder it is given, as deploy.sh (#1098).
+        [[ -n "$folder" ]] && folder="${folder%/}/section$section"
         leg="\(root.path)/leg-$dest"
         if [[ -f "$leg.wait" ]]; then
           touch "$leg.started"
@@ -173,7 +176,7 @@ final class UndoDeployStepTests: XCTestCase {
     )
 
     var folder: CourseConfiguration.DeployDestination {
-        return CourseConfiguration.DeployDestination(type: "local_folder", path: siteFolder.path)
+        return CourseConfiguration.DeployDestination(type: "local_folder", path: siteFolder.deletingLastPathComponent().path)
     }
 
     func deploy(

@@ -193,9 +193,11 @@ final class UndoScheduledDeployRunStepTests: XCTestCase {
     // MARK: - D6b: the folder legs and the build's report
 
     /// A folder leg the run named a held folder for, as `deploy.sh` leaves
-    /// it: the replaced `index.html` kept there, `new.html` added.
+    /// it: the replaced `index.html` kept there, `new.html` added, in
+    /// `section1` of the folder the run was given (`site`'s parent), where
+    /// `deploy.sh` copies (#1098).
     func aFolderLegRan() throws -> (kept: URL, site: URL, line: String) {
-        let site: URL = root.appendingPathComponent("site", isDirectory: true)
+        let site: URL = root.appendingPathComponent("site/section1", isDirectory: true)
         let kept: URL = UndoDeployRecord.newKeptPlace(forWorkingFolder: root)
         try FileManager.default.createDirectory(at: site, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
@@ -217,7 +219,10 @@ final class UndoScheduledDeployRunStepTests: XCTestCase {
         UndoScheduledDeployRun.record(
             job: UndoScheduledDeployRunStepTests.job, courseCode: "ICS3U", courseDirectory: courseURL, section: 1,
             logText: leg.line + "\n", fragmentsBefore: [], fingerprint: "fp", stampDestinations: ["local_folder"],
-            folderLegs: [leg.kept.path: leg.site.path, unused.path: leg.site.path]
+            folderLegs: [
+                leg.kept.path: leg.site.deletingLastPathComponent().path,
+                unused.path: leg.site.deletingLastPathComponent().path,
+            ]
         )
         let deploy: UndoStepRecord = try XCTUnwrap(try onTheList().last)
         var folderOps: [UndoOp] = []

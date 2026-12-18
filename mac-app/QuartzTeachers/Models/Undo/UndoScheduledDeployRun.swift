@@ -97,22 +97,24 @@ nonisolated enum UndoScheduledDeployRun {
         let step: JournaledStep = JournaledStep(
             courseCode: courseCode, courseDirectory: courseDirectory, section: section, maker: maker
         )
-        for leg in replaced {
-            if leg.destination == "local_folder" {
-                // #1071 D6b: the run's wrapper named a held folder for the
-                // leg, so its op is the one an app deploy's leg records.
-                if let kept = leg.kept, let destinationPath = folderLegs[kept], let op = UndoDeployRecord.folderOp(
-                    destinationPath: destinationPath, keptPlace: URL(fileURLWithPath: kept, isDirectory: true),
-                    root: workingFolder, replaced: leg
-                ) {
-                    step.recordAlreadyMade(op)
-                    recordedKeptPlaces.insert(kept)
-                } else {
-                    noteAFolderLegNotRecorded(courseCode: courseCode, section: section)
-                }
-                continue
-            }
+        // The website ops first, then the folders' (shared-rules.json ->
+        // undo.deployStep.step), whatever order the legs ran in (#1098).
+        for leg in replaced where leg.destination != "local_folder" {
             UndoDeployRecord.recordTheWebsite(into: step, courseCode: courseCode, section: section, replaced: leg)
+        }
+        for leg in replaced where leg.destination == "local_folder" {
+            // #1071 D6b: the run's wrapper named a held folder for the
+            // leg, so its op is the one an app deploy's leg records.
+            if let kept = leg.kept, let destinationPath = folderLegs[kept], let op = UndoDeployRecord.folderOp(
+                destinationPath: destinationPath, section: section,
+                keptPlace: URL(fileURLWithPath: kept, isDirectory: true),
+                root: workingFolder, replaced: leg
+            ) {
+                step.recordAlreadyMade(op)
+                recordedKeptPlaces.insert(kept)
+            } else {
+                noteAFolderLegNotRecorded(courseCode: courseCode, section: section)
+            }
         }
         UndoDeployRecord.recordTheMadeFragments(
             into: step, courseDirectory: courseDirectory, section: section,

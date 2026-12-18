@@ -291,7 +291,8 @@ final class UndoDeployRealFolderLegTests: XCTestCase {
         XCTAssertEqual(op.destination, sectionFolder.path, "the folder the deploy copied into")
         let destination: URL = URL(fileURLWithPath: try XCTUnwrap(op.destination), isDirectory: true)
         let added: [String] = op.added ?? []
-        XCTAssertEqual(added, ["extra/deep/page.html", "new.html", "extra/deep", "extra"])
+        XCTAssertEqual(Set(added), ["extra/deep/page.html", "new.html", "extra/deep", "extra"])
+        XCTAssertEqual(Array(added.suffix(2)), ["extra/deep", "extra"], "folders after the files, deepest first")
         for path in added {
             let url: URL = destination.appendingPathComponent(path)
             XCTAssertTrue(isAFile(url) || isAFolder(url), "added \(path) is in the destination")
