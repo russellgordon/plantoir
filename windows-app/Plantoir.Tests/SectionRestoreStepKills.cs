@@ -87,7 +87,7 @@ internal static class SectionRestoreStepKills
         };
         restore(hooks);
         Dictionary<string, string> after = contentsOfTheCourse();
-        UndoJournal theListNow = Journal(listFolder, everyProcessIsGone: false);
+        UndoJournal theList = Journal(listFolder, everyProcessIsGone: false);
         long seq = theList.Read().Folded.Steps.Keys.Max();
         string stepId = $"{theList.ComputerId()}-{seq}";
 
