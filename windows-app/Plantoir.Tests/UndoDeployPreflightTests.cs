@@ -131,7 +131,7 @@ public sealed class UndoDeployPreflightTests : IDisposable
     }
 
     private static string Source(string relative) =>
-        File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(ContractLoader.GetContractPath("shared-rules.json")))!, "windows-app", relative.Replace('/', Path.DirectorySeparatorChar)));
+        File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", relative.Replace('/', Path.DirectorySeparatorChar)));
 
     /// <summary>(1) A deploy's build carries the flag and its report file, as a preview's does, when the folder's launcher takes it.</summary>
     [Fact]

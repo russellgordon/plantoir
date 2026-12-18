@@ -110,8 +110,8 @@ public sealed class PreviewReportFileTests : IDisposable
                          PreviewCommand.PreviewArguments("ICS3U", 1, 8081, first.FilePath));
             Assert.Equal(new[] { "ICS3U", "1", "--build-only", "--non-interactive", "--report-preflight-changes", first.FilePath },
                          PreviewCommand.BuildOnlyArguments(folder, "ICS3U", 1, forADeploy: false, nonInteractive: true, reportFile: first.FilePath));
-            // A deploy's build: byte for byte as before, whatever it is handed.
-            Assert.Equal(new[] { "ICS3U", "1", "--build-only", "--non-interactive", "--for-deploy" },
+            // A deploy's build (#1071 D2c): the flag and its file when handed one, as before when not.
+            Assert.Equal(new[] { "ICS3U", "1", "--build-only", "--non-interactive", "--for-deploy", "--report-preflight-changes", first.FilePath },
                          PreviewCommand.BuildOnlyArguments(folder, "ICS3U", 1, forADeploy: true, nonInteractive: true, reportFile: first.FilePath));
             Assert.Equal(new[] { "ICS3U", "1", "--build-only", "--for-deploy" },
                          PreviewCommand.BuildOnlyArguments(folder, "ICS3U", 1, forADeploy: true, nonInteractive: false));
@@ -123,7 +123,7 @@ public sealed class PreviewReportFileTests : IDisposable
         }
 
         // The callers: the section window's two previews and the assistant's
-        // three rebuilds pass it; the deploys never.
+        // three rebuilds pass it; the deploys' builds since #1071 D2c.
         string root = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
         string window = File.ReadAllText(Path.Combine(root, "Plantoir", "Views", "SectionDetailView.xaml.cs"));
         int runs = 0;
@@ -141,14 +141,7 @@ public sealed class PreviewReportFileTests : IDisposable
         string assistant = File.ReadAllText(Path.Combine(root, "Plantoir.Core", "Assist", "AssistWorkspace.cs"));
         Assert.Equal(3, CountOf(assistant, "await RunAPreviewBuild(course, section, progress, cancellation)"));
         Assert.Contains("forADeploy: false, nonInteractive: true,\n                                                  reportFile: report.FilePath", assistant.Replace("\r\n", "\n"));
-        foreach (string file in new[] { Path.Combine(root, "Plantoir.Core", "Assist", "AssistWorkspace.cs"), Path.Combine(root, "Plantoir.Core", "Scripting", "MultiDestinationDeployRunner.cs") })
-        {
-            foreach (string line in File.ReadLines(file))
-            {
-                if (line.Contains("forADeploy: true", StringComparison.Ordinal))
-                    Assert.DoesNotContain("report", line, StringComparison.OrdinalIgnoreCase);
-            }
-        }
+        // The deploys' builds name a held report (#1071 D2c): UndoDeployPreflightTests.
     }
 
     private static int CountOf(string text, string part)
