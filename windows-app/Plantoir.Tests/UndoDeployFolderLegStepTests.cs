@@ -23,6 +23,9 @@ public sealed class UndoDeployFolderLegStepTests : IDisposable
     // MARK: - Stored properties
 
     private readonly string _folder = RunOwnedTempFolders.Create("plantoir-d2b-");
+
+    // The folder deploy's destination: a temporary folder of its own, outside the working folder.
+    private readonly string _site = RunOwnedTempFolders.Create("plantoir-d2b-site-");
     private readonly List<string> _errors = new();
 
     // MARK: - Initializer
@@ -50,13 +53,14 @@ public sealed class UndoDeployFolderLegStepTests : IDisposable
     {
         ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
         try { Directory.Delete(_folder, recursive: true); } catch { }
+        try { Directory.Delete(_site, recursive: true); } catch { }
     }
 
     // MARK: - Computed properties
 
     private string CourseDirectory => Path.Combine(_folder, "courses", "ICS3U");
 
-    private string DeployFolder => Path.Combine(_folder, "site out");
+    private string DeployFolder => Path.Combine(_site, "site out");
 
     private string SectionFolder => Path.Combine(DeployFolder, "section1");
 
