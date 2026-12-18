@@ -37,6 +37,8 @@ public sealed class UndoStackContractTests
         "keptBesideThePage",
         // U4c-2's (W-U4c-2)
         "theShelfAfterEachCall", "theShelfStepCarries",
+        // U3b's (#949 S7a): the rollover's records and leftover made by hand.
+        "leftApart", "schoolYear", "cloudflareMarkers", "leftoverMarkers",
     };
 
     public static IEnumerable<object[]> Cases() =>
@@ -146,6 +148,15 @@ public sealed class UndoStackContractTests
         }
         if (stackCase.TryGetProperty("markers", out JsonElement markers))
             Assert.Equal(markers.GetString(), UndoKindsForTheCases.Markers(scribe));
+        if (stackCase.TryGetProperty("leftApart", out JsonElement leftApart))
+            Assert.Equal(leftApart.EnumerateArray().Select(place => place.GetString()!).Order(StringComparer.Ordinal).ToList(),
+                         replay.LeftApart.Order(StringComparer.Ordinal).ToList());
+        if (stackCase.TryGetProperty("schoolYear", out JsonElement schoolYear))
+            Assert.Equal(schoolYear.GetString(), UndoKindsForTheCases.SchoolYear(scribe));
+        if (stackCase.TryGetProperty("cloudflareMarkers", out JsonElement cloudflareMarkers))
+            Assert.Equal(cloudflareMarkers.GetString(), UndoKindsForTheCases.CloudflareMarkers(scribe));
+        if (stackCase.TryGetProperty("leftoverMarkers", out JsonElement leftoverMarkers))
+            Assert.Equal(leftoverMarkers.GetString(), UndoKindsForTheCases.LeftoverMarkers(scribe));
         if (stackCase.TryGetProperty("folderKept", out JsonElement folderKept))
             Assert.Equal(folderKept.GetBoolean(), UndoKindsForTheCases.FolderIsThere(scribe));
         if (stackCase.TryGetProperty("rederived", out JsonElement rederived))
@@ -236,6 +247,9 @@ public sealed class UndoStackContractTests
 
         internal string? Last { get; private set; }
 
+        /// <summary>Each place the last Undo or Redo left apart (<c>leftApart</c>; #949 S7a).</summary>
+        internal IReadOnlyList<string> LeftApart { get; private set; } = [];
+
         /// <summary>The first place the last undo or redo's changedSince refusal named (<c>refusalNamed</c>); null when it was not so refused.</summary>
         internal string? RefusalNamed { get; private set; }
 
@@ -324,6 +338,7 @@ public sealed class UndoStackContractTests
                 {
                     UndoScribe.Outcome outcome = _scribe.Undo();
                     Last = outcome.Name;
+                    LeftApart = outcome.LeftApart;
                     RefusalNamed = outcome.Name == "changedSince" ? outcome.Page : null;
                     if (outcome.Cleared is { } reason) Clearings.Add((reason, outcome.ClearedSeq!.Value));
                     return;
@@ -332,6 +347,7 @@ public sealed class UndoStackContractTests
                 {
                     UndoScribe.Outcome outcome = _scribe.Redo();
                     Last = outcome.Name;
+                    LeftApart = outcome.LeftApart;
                     RefusalNamed = outcome.Name == "changedSince" ? outcome.Page : null;
                     return;
                 }
@@ -539,6 +555,20 @@ public sealed class UndoStackContractTests
                     Ops(new JsonArray(UndoKindsForTheCases.MoveFile(UndoKindsForTheCases.MarkerFrom, UndoKindsForTheCases.MarkerTo, content)), []);
                     return;
                 }
+                case "rollOverOntoANewWebsite":
+                    // U3b by hand (#949 S7a; S7b makes the real step): the
+                    // year and the record as a moveApart, in one step.
+                    Ops(UndoKindsForTheCases.RolloverOps(_scribe, twoHosts: false, leftover: false), []);
+                    return;
+                case "rollOverOntoNewWebsitesOnTwoHosts":
+                    Ops(UndoKindsForTheCases.RolloverOps(_scribe, twoHosts: true, leftover: false), []);
+                    return;
+                case "rollOverSettingALeftoverAside":
+                    Ops(UndoKindsForTheCases.RolloverOps(_scribe, twoHosts: false, leftover: true), []);
+                    return;
+                case "removeTheKeptLeftover":
+                    File.Delete(_scribe.FullPath("A", UndoKindsForTheCases.LeftoverTo));
+                    return;
                 case "deployANewMarker":
                     // What a deploy after a rollover onto a new website does: a
                     // new marker in the place the rollover emptied, nothing in the list.

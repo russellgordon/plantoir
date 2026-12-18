@@ -235,7 +235,7 @@ public sealed class UndoCheckContractTests : IDisposable
         string relative = given.TryGetProperty("path", out JsonElement pathElement) && pathElement.ValueKind == JsonValueKind.String
                           && UndoPath.IsWithinTheRules(pathElement.GetString()) ? pathElement.GetString()! : "page.md";
         string full = UndoTreeReading.Under(root, relative);
-        if (kind == "move")
+        if (kind is "move" or "moveApart" or "setAside")
         {
             string? from = given.TryGetProperty("from", out JsonElement f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null;
             string? to = given.TryGetProperty("to", out JsonElement t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
