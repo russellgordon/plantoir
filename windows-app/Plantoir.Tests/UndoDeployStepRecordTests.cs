@@ -385,6 +385,219 @@ public sealed class UndoDeployStepRecordTests : IDisposable
         Assert.Contains("recorded ICS3U-S1's pages as deployed to Netlify", TrailText(), StringComparison.Ordinal);
     }
 
+    // ---- The build's held report, driven through the real code (#1071 D2c, review MEDIUM 2) ----
+
+    private const string GaveADate = "📆 Gave 1 class its date.";
+
+    private string DayOnePage => Path.Combine(CourseDirectory, "section1", "All Classes", "Day 1.md");
+
+    private string ConfigFile => Path.Combine(CourseDirectory, "course_config.json");
+
+    private static string Sha(byte[] bytes) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+
+    /// <summary>The build's report: Day 1 gains a date, <c>expandable</c> is added to the settings, one console sentence.</summary>
+    private byte[] BuildsReport()
+    {
+        var report = new JsonObject
+        {
+            ["config"] = new JsonObject
+            {
+                ["readSha"] = Sha(File.ReadAllBytes(ConfigFile)),
+                ["members"] = new JsonObject
+                {
+                    ["expandable"] = new JsonObject { ["absentBefore"] = true, ["after"] = new JsonArray("All Classes") },
+                },
+            },
+            ["pages"] = new JsonArray(new JsonObject
+            {
+                ["path"] = "section1/All Classes/Day 1.md",
+                ["readSha"] = Sha(File.ReadAllBytes(DayOnePage)),
+                ["from"] = System.Text.Encoding.UTF8.GetByteCount("---\n"),
+                ["remove"] = 0,
+                ["insert"] = "date: 2026-09-08\n",
+            }),
+            ["console"] = new JsonArray(GaveADate),
+        };
+        return System.Text.Encoding.UTF8.GetBytes(report.ToJsonString());
+    }
+
+    private static string ReportLine(byte[] report) => "PLANTOIR_PREFLIGHT_CHANGES: {\"sha256\": \"" + Sha(report) + "\"}";
+
+    /// <summary>Every op that names a file, whatever its kind (a page's write is planned from its read).</summary>
+    private static List<string> PathsNamed(UndoFoldedStep step)
+    {
+        var paths = new List<string>();
+        foreach (UndoOp op in step.Step.Ops)
+        {
+            if (op.Path is { } path) paths.Add(path);
+        }
+        return paths;
+    }
+
+    private static bool AnyEndsWith(List<string> paths, string ending)
+    {
+        foreach (string path in paths)
+        {
+            if (path.EndsWith(ending, StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// (14) The Deploy button's build, end to end: a fake preview.ps1 writes
+    /// the report to the file after the flag and prints its line; a fake
+    /// deploy.ps1 prints the deploy's line. The build writes nothing (the
+    /// page and the settings are as they were when the upload starts), the
+    /// report lands in the deploy's ONE step, and its console sentence is
+    /// said on the first leg's console. Rows 6 (the held branch dropped) and
+    /// 8 (the console sentences left off) turn this red.
+    /// </summary>
+    [Fact]
+    public async Task TheButtonsBuildLandsItsReportInTheDeploysOneStep()
+    {
+        byte[] report = BuildsReport();
+        string reportSource = Path.Combine(_folder, "report-source.json");
+        File.WriteAllBytes(reportSource, report);
+        File.WriteAllText(Path.Combine(_folder, "preview.ps1"),
+            "# The flags this launcher takes: '--for-deploy' '--report-preflight-changes'\r\n"
+            + "$at = [Array]::IndexOf($args, '--report-preflight-changes')\r\n"
+            + "$target = $args[$at + 1]\r\n"
+            + "New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null\r\n"
+            + $"Copy-Item -LiteralPath '{reportSource}' -Destination $target\r\n"
+            + $"Write-Output '{ReportLine(report)}'\r\n"
+            + "exit 0\r\n");
+        File.WriteAllText(Path.Combine(_folder, DeployCommand.ScriptName), $"Write-Output '{NetlifyLine}'\r\nexit 0\r\n");
+        Course? course = null;
+        foreach (Course found in Plantoir.Core.Models.Workspace.DiscoverCourses(_folder))
+        {
+            if (found.Code == "ICS3U") course = found;
+        }
+        Assert.NotNull(course);
+        string pageBefore = File.ReadAllText(DayOnePage);
+        string configBefore = File.ReadAllText(ConfigFile);
+        var lists = new UndoLists(Path.Combine(_folder, "lists"), null);
+        using var context = new SingleThreadContext();
+        var run = new MultiDestinationDeployRunner(context) { UndoListsOfATest = lists };
+        bool hooked = false;
+        // The page and the settings each time the first leg's runner starts: the build, then the upload.
+        var pagesAtEachStart = new List<string>();
+        var settingsAtEachStart = new List<string>();
+        run.PropertyChanged += (_, changed) =>
+        {
+            if (hooked || changed.PropertyName != nameof(MultiDestinationDeployRunner.IsRunning) || !run.IsRunning) return;
+            hooked = true;
+            ScriptRunner first = run.Legs[0].Runner;
+            first.PropertyChanged += (_, firstChanged) =>
+            {
+                if (firstChanged.PropertyName != nameof(ScriptRunner.IsRunning) || !first.IsRunning) return;
+                pagesAtEachStart.Add(File.ReadAllText(DayOnePage));
+                settingsAtEachStart.Add(File.ReadAllText(ConfigFile));
+            };
+        };
+        await RunOn(context, () => run.RunAsync(course!, 1, [new CourseConfiguration.DeployDestination("netlify", "")], "", _folder,
+                                                buildReason: "pages"));
+
+        Assert.True(run.CurrentOutcome.AllSucceeded, run.Legs[0].Runner.Transcript.DisplayText);
+        Assert.True(pagesAtEachStart.Count >= 2, "the build and the upload did not both start");
+        // When the upload starts, the build has written nothing.
+        Assert.Equal(pageBefore, pagesAtEachStart[^1]);
+        Assert.Equal(configBefore, settingsAtEachStart[^1]);
+        // ONE step: the website op, the stamp, the page and the settings.
+        UndoFoldedStep deploy = Assert.Single(Steps(lists.ForWorkingFolder(_folder)));
+        Assert.Equal("deploySection", deploy.Step.ActionKey);
+        Assert.Equal(ContractTarget("ICS3U", 1, "netlify"), Assert.Single(ExternalOps(deploy)).Target);
+        List<string> paths = PathsNamed(deploy);
+        Assert.True(AnyEndsWith(paths, ".publish_state/section1.json"), string.Join(" | ", paths));
+        Assert.True(AnyEndsWith(paths, "Day 1.md"), string.Join(" | ", paths));
+        Assert.Contains("date: 2026-09-08", File.ReadAllText(DayOnePage), StringComparison.Ordinal);
+        Assert.Contains("expandable", File.ReadAllText(ConfigFile), StringComparison.Ordinal);
+        // The report's console sentence, on the first leg's console, once the step is made.
+        Assert.Contains(GaveADate, run.Legs[0].Runner.Transcript.DisplayText, StringComparison.Ordinal);
+    }
+
+    /// <summary>A launcher that writes the build's report to the file after the flag, prints its line, then the deploy's.</summary>
+    private sealed class ReportingLauncher : ILauncherRunner
+    {
+        private readonly object _gate = new();
+        private readonly byte[] _report;
+        private readonly string _page;
+        private bool _sawTheFlag;
+        private string? _pageAtTheUpload;
+
+        internal ReportingLauncher(byte[] report, string page)
+        {
+            _report = report;
+            _page = page;
+        }
+
+        internal bool SawTheFlag { get { lock (_gate) return _sawTheFlag; } }
+
+        internal string? PageAtTheUpload { get { lock (_gate) return _pageAtTheUpload; } }
+
+        Task<LaunchOutcome> ILauncherRunner.Run(string launcher, IReadOnlyList<string> arguments, string workingFolder,
+                                                IProgress<string>? progress, CancellationToken cancellation)
+        {
+            if (launcher == "deploy")
+            {
+                string page = File.ReadAllText(_page);
+                lock (_gate) _pageAtTheUpload = page;
+                return Task.FromResult(new LaunchOutcome(true, "deployed", DeployReplacedLines: [NetlifyLine]));
+            }
+            int at = -1;
+            for (int index = 0; index < arguments.Count; index++)
+            {
+                if (arguments[index] == PreflightReport.Flag) at = index;
+            }
+            if (at < 0 || at + 1 >= arguments.Count) return Task.FromResult(new LaunchOutcome(true, "built"));
+            lock (_gate) _sawTheFlag = true;
+            string file = arguments[at + 1];
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, _report);
+            return Task.FromResult(new LaunchOutcome(true, "built", PreflightChangesLine: ReportLine(_report)));
+        }
+    }
+
+    /// <summary>What the assistant's deploy reports as it goes, in order.</summary>
+    private sealed class SaidSentences : IProgress<string>
+    {
+        private readonly object _gate = new();
+        private readonly List<string> _said = new();
+
+        internal string[] Said { get { lock (_gate) return _said.ToArray(); } }
+
+        public void Report(string value)
+        {
+            lock (_gate) _said.Add(value);
+        }
+    }
+
+    /// <summary>
+    /// (15) The assistant window's deploy, through its own loop: the build
+    /// writes nothing before the upload, the report lands in the deploy's ONE
+    /// step, and its console sentence is reported. Rows 7 (the report held
+    /// after the file was finished) and 9 (the sentences left off) turn this red.
+    /// </summary>
+    [Fact]
+    public async Task TheAssistantWindowsBuildLandsItsReportInTheDeploysOneStep()
+    {
+        File.WriteAllText(Path.Combine(_folder, "preview.ps1"), "# The flags this launcher takes: '--for-deploy' '--report-preflight-changes'\r\n");
+        string pageBefore = File.ReadAllText(DayOnePage);
+        var launcher = new ReportingLauncher(BuildsReport(), DayOnePage);
+        var said = new SaidSentences();
+        UndoForThisProcess list = List();
+        var workspace = new AssistWorkspace(_folder, launcher, undo: new UndoHistory()) { Surface = AssistSurface.LocalWindow, UndoList = list };
+        await workspace.Deploy("ICS3U", 1, said);
+
+        Assert.True(launcher.SawTheFlag, "the build was not handed a report file");
+        Assert.Equal(pageBefore, launcher.PageAtTheUpload);
+        UndoFoldedStep deploy = Assert.Single(Steps(list));
+        Assert.Equal("deploySection", deploy.Step.ActionKey);
+        Assert.True(AnyEndsWith(PathsNamed(deploy), "Day 1.md"), string.Join(" | ", PathsNamed(deploy)));
+        Assert.Contains("date: 2026-09-08", File.ReadAllText(DayOnePage), StringComparison.Ordinal);
+        Assert.Contains(GaveADate, said.Said);
+    }
+
     /// <summary>(13) The runner keeps the deploy's line for its step, and out of the console.</summary>
     [Fact]
     public void TheRunnerKeepsTheLineForTheStepAndOutOfTheConsole()

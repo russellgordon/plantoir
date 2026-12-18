@@ -46,7 +46,7 @@ public sealed class PreflightReport
     private bool _wasHanded;
     private bool _isFinished;
 
-    /// <summary>Guards the held report and its held trail lines (#1071 D2c): the build's output and the deploy's ending may be on different threads.</summary>
+    /// <summary>Guards the hand-over of the held report and its held trail lines to <see cref="TakeHeld"/> (#1071 D2c). Each route is confined to one thread (the button: the window's thread; the assistant: one task, in sequence), so <c>_wasHanded</c> and <c>_isFinished</c> need no lock.</summary>
     private readonly object _heldGate = new();
     private PreviewReportStep.Report? _heldReport;
     private readonly List<string> _heldTrailLines = new();

@@ -15,7 +15,7 @@ Branch `issue/949-d2c-deploy-build-in-its-step` from D2a's head 060028107. Tests
 - `MultiDestinationDeployRunner`: the build names `PreflightReport.ForADeploy`, passes it, and the held report goes into `RecordTheDeploysStep`.
 - `AssistWorkspace` (deploy loop): the assistant window's build does the same; an outside assistant's (`IsOutside`) names none and writes as before (Round 27).
 - `UndoDeployRecord.RecordTheDeploysStep` (new overload): the report planned LAST, after the stamp; compared on the bytes planned from; changed since (or settings not JSON): dropped with one `action met an error` line in the mac's words ("recording the folders and folder notes the build found" / "A page or the settings changed during the upload; the next build finds them again."); no leg succeeded: nothing. `FinishRecord` after `Make`. Held trail lines and console sentences only when the report landed (the button: first leg's console; the assistant: progress).
-- Scan: the runner's entry is `notAStep` (its one counted write is the stamp written directly when the door refused, D2a's fallback), no `waitsFor`.
+- Scan: the runner's entry was `notAStep`; the fix round made it `waitsFor: W11a (#1097 ...)` (below).
 - `PreviewReportFileTests`: its "a deploy's build never carries it" asserts turned (a deploy's build carries the flag when handed a file).
 
 ## Not changed, and why
@@ -51,3 +51,13 @@ Branch `issue/949-d2c-deploy-build-in-its-step` from D2a's head 060028107. Tests
 - The runner's and the assistant's wiring is proved by source-reading tests (2 and 8), not by a run: the held line through `ScriptRunner` (`HoldsForADeploy`) and the button's console sentences after the step are not driven by a test. Row 1 and row 4 catch only the source.
 - The must-fail rows are not run (the clerk's).
 - No kill test (above).
+
+## Fix round (review `2026-12-18-review-1071-d2c.md`)
+
+Started 08:17 (hard stop 09:32).
+
+- MEDIUM 2: two tests in `UndoDeployStepRecordTests` drive the held report through the real code. (14) `TheButtonsBuildLandsItsReportInTheDeploysOneStep`: `RunAsync` with `buildReason: "pages"`, a fake `preview.ps1` that copies the report to the file after the flag and prints its line, a fake `deploy.ps1`; the page and the settings are unchanged each time the first leg starts (the upload's start is the last), ONE deploySection step names the website op, the stamp and the page, and the console sentence is on the first leg's console. (15) `TheAssistantWindowsBuildLandsItsReportInTheDeploysOneStep`: a fake launcher writes the report and returns `PreflightChangesLine`; the page is unchanged at the upload, ONE step names the page, the sentence is reported to `progress`.
+- MEDIUM 1 is #1097 (scripts, both platforms), not this piece. The scan entry for `MultiDestinationDeployRunner.cs` is now `waitsFor: W11a (#1097: deploy.py's own rebuild, run under a deploy's leg, still writes the build's changes in the course outside the deploy's step, so the switch stays off until it writes nothing; both platforms; W11a only because this check names no other piece) ...`: it cannot honestly be `notAStep` while deploy.py's rebuild writes, and the scan's check accepts only W7, W8, W9 and W11a. When #1097 lands, the entry goes back to `notAStep`.
+- LOW 1: fixed, the comment on `_heldGate` now says each route is confined to one thread and the lock guards the hand-over to `TakeHeld`.
+- LOW 2: not fixed: it needs a `contracts/` line, which this piece may not touch.
+- Must-fail rows 6 to 9 added (not run): 6 the held branch dropped, 7 `Finish` before `HoldAfterTheRun`, 8 the button's console sentences left off, 9 the assistant's left off. Rows 1 to 5 unchanged.
