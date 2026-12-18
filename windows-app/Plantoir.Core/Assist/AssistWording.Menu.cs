@@ -128,8 +128,6 @@ public static partial class AssistWording
     public const string RestoreFromBackupPutsItBack =
         "A copy of the course from just before this change is in its Backups — Course ▸ Restore from Backup… puts it back.";
 
-
-
     /// <summary>
     /// The in-app assistant's change to a section the Section menu is changing
     /// right now: refused before anything is backed up or written. It names

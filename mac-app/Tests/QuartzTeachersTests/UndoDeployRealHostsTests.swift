@@ -84,7 +84,7 @@ final class UndoDeployRealHostsTests: XCTestCase {
     /// Uploads made-up content through the product's launcher (deploy.sh
     /// --one-page). Netlify's upload is a draft, so it is made live by the
     /// same restore Undo uses. Returns the new version's id.
-    func upload(_ marker: String?, course: String, destination: String, site: String) -> String? {
+    func upload(_ marker: String?, course: String, destination: String, site: String) async -> String? {
         guard refuseUnlessAllowed(site, deleting: false) else {
             return nil
         }
@@ -132,7 +132,8 @@ final class UndoDeployRealHostsTests: XCTestCase {
             let waited: Date = Date()
             while !made && Date().timeIntervalSince(waited) < 120 {
                 say("  netlify says: \(netlifyDiagnosis(site: site, deploy: version))")
-                Thread.sleep(forTimeInterval: 2)
+                // A deliberately paced retry while Netlify takes the draft in.
+                try? await Task.sleep(for: .seconds(2))
                 made = host.makeLive(destination: destination, site: site, version: version)
             }
             say("netlify restore of the uploaded draft: \(made) after \(seconds(since: waited)) s more")
@@ -187,6 +188,14 @@ final class UndoDeployRealHostsTests: XCTestCase {
     }
 
     /// Reads the live address until it holds `text`; the seconds it took.
+    /// A wait's seconds as said, or "never".
+    func secondsOrNever(_ seconds: Int?) -> String {
+        if let seconds {
+            return String(seconds)
+        }
+        return "never"
+    }
+
     func waitUntil(_ address: String, shows text: String, limit: Double = 180) async -> Int? {
         let started: Date = Date()
         let configuration: URLSessionConfiguration = URLSessionConfiguration.ephemeral
@@ -279,23 +288,23 @@ final class UndoDeployRealHostsTests: XCTestCase {
                 say("\(destination) put back to the version live before the test: \(back); live now \(liveVersion(destination, site))")
             }
         }
-        guard let versionA = upload(markerA, course: course, destination: destination, site: site) else { return }
-        say("A shows after \(await waitUntil(address, shows: markerA).map(String.init) ?? "never") s")
-        guard let versionB = upload(markerB, course: course, destination: destination, site: site) else { return }
-        say("B shows after \(await waitUntil(address, shows: markerB).map(String.init) ?? "never") s")
+        guard let versionA = await upload(markerA, course: course, destination: destination, site: site) else { return }
+        say("A shows after \(secondsOrNever(await waitUntil(address, shows: markerA))) s")
+        guard let versionB = await upload(markerB, course: course, destination: destination, site: site) else { return }
+        say("B shows after \(secondsOrNever(await waitUntil(address, shows: markerB))) s")
         say("live reads B's version: \(liveVersion(destination, site) == versionB)")
 
         XCTAssertTrue(undoOrRedo("Undo", target: place, site: site, destination: destination, expectLive: versionB, makeLive: versionA))
-        say("Undo: A shows after \(await waitUntil(address, shows: markerA).map(String.init) ?? "never") s")
+        say("Undo: A shows after \(secondsOrNever(await waitUntil(address, shows: markerA))) s")
         let onlyB: (Int, String) = await status(of: address + "only-" + markerB.lowercased() + "/")
         say("Undo: B's own page now answers \(onlyB.0), showing B: \(onlyB.1.contains(markerB))")
 
         XCTAssertTrue(undoOrRedo("Redo", target: place, site: site, destination: destination, expectLive: versionA, makeLive: versionB))
-        say("Redo: B shows after \(await waitUntil(address, shows: markerB).map(String.init) ?? "never") s")
+        say("Redo: B shows after \(secondsOrNever(await waitUntil(address, shows: markerB))) s")
 
         // Step 2: Undo again, then the website changed by a deploy outside the step.
         XCTAssertTrue(undoOrRedo("Undo again", target: place, site: site, destination: destination, expectLive: versionB, makeLive: versionA))
-        guard upload(markerC, course: course, destination: destination, site: site) != nil else { return }
+        guard await upload(markerC, course: course, destination: destination, site: site) != nil else { return }
         let refused: Bool = !undoOrRedo("Redo after an outside deploy", target: place, site: site, destination: destination,
                                         expectLive: versionA, makeLive: versionB)
         say("Redo after an outside deploy was refused: \(refused)")
@@ -380,13 +389,13 @@ final class UndoDeployRealHostsTests: XCTestCase {
         let address: String = liveAddress(destination, name: name)
         say("\(destination) throwaway live before its first deploy: \(liveVersion(destination, site))")
         let markerF: String = "F" + String(UUID().uuidString.prefix(6))
-        guard let versionF = upload(markerF, course: course, destination: destination, site: site) else { return }
-        say("first deploy shows after \(await waitUntil(address, shows: markerF).map(String.init) ?? "never") s")
+        guard let versionF = await upload(markerF, course: course, destination: destination, site: site) else { return }
+        say("first deploy shows after \(secondsOrNever(await waitUntil(address, shows: markerF))) s")
 
         // Undo of a first deploy: the one page stands in (D4c, Round 12 R2).
-        guard let onePage = upload(nil, course: course, destination: destination, site: site) else { return }
+        guard let onePage = await upload(nil, course: course, destination: destination, site: site) else { return }
         say("Undo first deploy: one page \(onePage); live \(liveVersion(destination, site) == onePage ? "is" : "is NOT") the one page")
-        say("Undo: the sentence shows after \(await waitUntil(address, shows: UndoOnePage.sentence).map(String.init) ?? "never") s")
+        say("Undo: the sentence shows after \(secondsOrNever(await waitUntil(address, shows: UndoOnePage.sentence))) s")
         let missing: (Int, String) = await status(of: address + "no-such-page/")
         say("Undo: a missing page answers \(missing.0), with the sentence: \(missing.1.contains(UndoOnePage.sentence))")
         let onlyF: (Int, String) = await status(of: address + "only-" + markerF.lowercased() + "/")
@@ -398,7 +407,7 @@ final class UndoDeployRealHostsTests: XCTestCase {
         }
 
         XCTAssertTrue(undoOrRedo("Redo first deploy", target: place, site: site, destination: destination, expectLive: onePage, makeLive: versionF))
-        say("Redo: F shows after \(await waitUntil(address, shows: markerF).map(String.init) ?? "never") s")
+        say("Redo: F shows after \(secondsOrNever(await waitUntil(address, shows: markerF))) s")
     }
 
     // MARK: - The tests, one per host

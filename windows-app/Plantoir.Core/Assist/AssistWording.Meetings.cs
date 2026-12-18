@@ -79,7 +79,6 @@ public static partial class AssistWording
     public static string MadeRoomForAMeeting(int added, string position) =>
         $"Made room for {added} {S(added, "meeting", "meetings")} at {position}.";
 
-
     public const string MayIAskForYourDatesForAMeeting = "May I ask you for your meeting dates?";
 
     public static string MovedToLaterDaysForAMeeting(int moved) => $"Moved to later meeting days — {moved}:";
