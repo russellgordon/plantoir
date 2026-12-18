@@ -34,6 +34,10 @@ enum PlantoirMain {
             exit(0)
         }
         #endif
+        // Undo's runners, before the app starts: before any Edit menu, the
+        // launch's recovery, the assistant's server or a scheduled deploy
+        // (#899, mac-d).
+        UndoAppStartUp.registerTheAppsMaintainers()
         QuartzTeachersApp.main()
     }
 }
