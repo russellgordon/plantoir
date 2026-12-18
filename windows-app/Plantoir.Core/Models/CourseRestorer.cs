@@ -783,6 +783,7 @@ public static class CourseRestorer
             string folderName = "section" + sectionNumber;
             if (!Directory.Exists(Path.Combine(payload, folderName)))
                 throw new RestoreException($"The copy of {item.CourseCode} does not hold a Section {sectionNumber}.");
+            staging.Record = SectionRecord(item, sectionNumber, RestoreRecord.AssistantRoute);
             hooks.Reached(SwapPoint.Staged);
 
             int notPutBack = 0;
@@ -880,6 +881,7 @@ public static class CourseRestorer
                     throw new RestoreException(OneSectionRestoreWording.FoldersChanged(sectionNumber, item.CourseCode));
             }
             bool websiteRecordDiffers = WebsiteRecordDiffers(sectionNumber, courseDir, payload);
+            staging.Record = SectionRecord(item, sectionNumber, RestoreRecord.MenuRoute);
             hooks.Reached(SwapPoint.Staged);
 
             (int NotPutBack, int NotSaved, int MadeSinceHidden) keys = (0, 0, 0);
@@ -1115,12 +1117,25 @@ public static class CourseRestorer
 
         public RestoreStaging(string coursesDirectory)
         {
+            CoursesDirectory = Path.GetFullPath(coursesDirectory);
             _root = Path.Combine(coursesDirectory, ".internal", "restoring", Guid.NewGuid().ToString("D").ToUpperInvariant());
             _unpacked = Path.Combine(_root, "backup");
             Aside = Path.Combine(_root, "as-it-was");
         }
 
         public string Aside { get; }
+
+        public string CoursesDirectory { get; }
+
+        /// <summary>The section restore's record (#949 S5a), written into staging before the first move.</summary>
+        public RestoreRecord? Record { get; set; }
+
+        public void WriteRecord(string phase)
+        {
+            Record!.Phase = phase;
+            Record.WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow);
+            RestoreRecord.Write(Record, _root);
+        }
 
         /// <summary>True when the aside folder holds the only copy of something and must stay.</summary>
         public bool KeepAside { get; set; }
@@ -1152,6 +1167,8 @@ public static class CourseRestorer
             if (!KeepAside)
             {
                 try { if (Directory.Exists(Aside)) DeleteTree(Aside); } catch { return; }
+                // Nothing is kept in staging: its record goes with it (a kept copy keeps its record for the next reading).
+                try { File.Delete(Path.Combine(_root, RestoreRecord.FileName)); } catch { return; }
             }
             RestoreSwap.RemoveTheStagingFoldersWhenEmpty(_root);
         }
@@ -1181,60 +1198,38 @@ public static class CourseRestorer
     /// are never in the swap.</para>
     /// </summary>
     private static LeftOutFoldersKept SwapSectionInPlace(int sectionNumber, string courseDir, string payload,
-        IReadOnlyList<OneSectionRestore.OutsideFile> outsideFiles, string aside, SectionSwapHooks hooks,
+        IReadOnlyList<OneSectionRestore.OutsideFile> outsideFiles, RestoreStaging staging, SectionSwapHooks hooks,
         Action<string>? keepingWhatWasReplaced = null)
     {
+        string aside = staging.Aside;
         string folderName = "section" + sectionNumber;
         string liveSection = Path.Combine(courseDir, folderName);
-        string backedUpSection = Path.Combine(payload, folderName);
         string asideSection = Path.Combine(aside, folderName);
-        string asideOutside = Path.Combine(aside, "outside");
         Directory.CreateDirectory(liveSection);
         Directory.CreateDirectory(asideSection);
-        Directory.CreateDirectory(asideOutside);
+        Directory.CreateDirectory(Path.Combine(aside, "outside"));
+
+        // Every move planned first (#949 S5a, the mac's u7-6a), and written into the record before the first.
+        List<RestoreSwap.Move> planned = PlanTheSectionsMoves(sectionNumber, courseDir, payload, outsideFiles, aside);
+        int outCount = planned.Count(move => move.Out);
+        staging.Record!.Moves = planned;
+        staging.WriteRecord(RestoreRecord.Swapping);
 
         var done = new List<(string From, string To)>();
         try
         {
-            // Out: the section's own entries, hidden ones included.
-            foreach (var child in new DirectoryInfo(liveSection).EnumerateFileSystemInfos("*", ReferenceLock.Unfiltered).ToList())
+            for (int index = 0; index < planned.Count; index++)
             {
-                string destination = Path.Combine(asideSection, child.Name);
-                hooks.Move(child.FullName, destination);
-                done.Add((child.FullName, destination));
+                if (index == outCount) hooks.Reached(SwapPoint.SetAside);
+                string from = Path.Combine(staging.CoursesDirectory, planned[index].From.Replace('/', Path.DirectorySeparatorChar));
+                string to = Path.Combine(staging.CoursesDirectory, planned[index].To.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                hooks.Move(from, to);
+                done.Add((from, to));
             }
-            // Out: the section's files outside its folder.
-            foreach (var file in outsideFiles)
-            {
-                if (file.Treatment == OneSectionRestore.Treatment.LeftAsItIs) continue;
-                string relative = file.PathFor(sectionNumber);
-                string live = Path.Combine(courseDir, relative);
-                if (!File.Exists(live) && !Directory.Exists(live)) continue;
-                string destination = Path.Combine(asideOutside, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                hooks.Move(live, destination);
-                done.Add((live, destination));
-            }
-            hooks.Reached(SwapPoint.SetAside);
-            // In: the backup's section entries.
-            foreach (var child in new DirectoryInfo(backedUpSection).EnumerateFileSystemInfos("*", ReferenceLock.Unfiltered).ToList())
-            {
-                string destination = Path.Combine(liveSection, child.Name);
-                hooks.Move(child.FullName, destination);
-                done.Add((child.FullName, destination));
-            }
-            // In: the backup's files outside the folder, where it has them.
-            foreach (var file in outsideFiles)
-            {
-                if (file.Treatment != OneSectionRestore.Treatment.FromTheBackup) continue;
-                string relative = file.PathFor(sectionNumber);
-                string backedUp = Path.Combine(payload, relative);
-                if (!File.Exists(backedUp) && !Directory.Exists(backedUp)) continue;
-                string destination = Path.Combine(courseDir, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                hooks.Move(backedUp, destination);
-                done.Add((backedUp, destination));
-            }
+            if (outCount == planned.Count) hooks.Reached(SwapPoint.SetAside);
+            // A failed done write is a failed move: everything goes back.
+            staging.WriteRecord(RestoreRecord.Done);
         }
         catch (Exception error) when (error is not WayBackDidNotFinish)
         {
@@ -1244,7 +1239,12 @@ public static class CourseRestorer
                 try { hooks.Move(done[index].To, done[index].From); }
                 catch { everyFileIsBack = false; }
             }
-            if (!everyFileIsBack) throw new WayBackDidNotFinish();
+            if (!everyFileIsBack)
+            {
+                // Stopped before the set-aside copy is kept, as a whole restore's is.
+                try { staging.WriteRecord(RestoreRecord.Stopped); } catch { }
+                throw new WayBackDidNotFinish();
+            }
             throw new RestoreException(OneSectionRestoreWording.LeftAsItWas(sectionNumber, RestoreSwap.ReasonWithoutStagingPaths(error)));
         }
         LeftOutFoldersKept kept = KeepWhatBackupsLeaveOut(folderName, asideSection, aside, courseDir);
@@ -1288,6 +1288,89 @@ public static class CourseRestorer
     }
 
     /// <summary>The reason a restore refused because the Undo list stayed busy (the mac's <c>RestoreSwap.listBusyReason</c>), in <c>wording.leftAsItWas</c>'s reason slot.</summary>
+    /// <summary>
+    /// A section restore's work after its commit, as its settle finds a <c>done</c> record (#949 S5a; the
+    /// mac's <c>finishASectionAfterItsCommit</c>): the route's per-section keys from the unpacked backup and
+    /// the built site's discard (menu: the website marker kept), both idempotent, then the folders backups
+    /// leave out kept as the restore keeps them, then staging removed; staging and its record are left when
+    /// a kept folder could not move.
+    /// </summary>
+    internal static LeftOutFoldersKept FinishASectionAfterItsCommit(string staging, RestoreRecord record, string courses)
+    {
+        int sectionNumber = record.Section!.Value;
+        string courseDir = Path.Combine(courses, record.Course);
+        bool isTheMenus = record.Route == RestoreRecord.MenuRoute;
+        string unpacked = Path.Combine(staging, "backup");
+        string? payload = null;
+        try { if (Directory.Exists(unpacked)) payload = PayloadIn(unpacked, record.Course); } catch { payload = null; }
+        if (payload is not null && Directory.Exists(courseDir))
+        {
+            if (isTheMenus) RestorePerSectionKeysFromTheMenu(sectionNumber, courseDir, payload);
+            else RestorePerSectionKeys(sectionNumber, courseDir, payload);
+        }
+        if (isTheMenus) DiscardBuiltSiteKeepingItsWebsiteMarker(sectionNumber, record.Course, courses);
+        else CourseArchiver.DiscardBuilds(courses, record.Course, sectionNumber);
+        string folderName = "section" + sectionNumber;
+        string aside = Path.Combine(staging, "as-it-was");
+        string asideSection = Path.Combine(aside, folderName);
+        LeftOutFoldersKept kept = Directory.Exists(asideSection)
+            ? KeepWhatBackupsLeaveOut(folderName, asideSection, aside, courseDir)
+            : LeftOutFoldersKept.Nothing;
+        if (kept.EverythingMoved) RestoreSwap.RemoveStaging(staging);
+        return kept;
+    }
+
+    private static RestoreRecord SectionRecord(BackupItem item, int sectionNumber, string route) => new()
+    {
+        Kind = RestoreRecord.SectionKind,
+        Section = sectionNumber,
+        Route = route,
+        Course = item.CourseCode,
+        Backup = Path.GetFileName(item.FilePath),
+        From = "backups",
+        Phase = RestoreRecord.Swapping,
+        Computer = ThisComputer.Id,
+        Owner = Assist.WorkLease.LeaseBody(withStart: true),
+    };
+
+    /// <summary>
+    /// A section restore's moves, in order, relative to <c>courses</c>: the live section's children out
+    /// (name order), the outside files the restore treats out, the backup's section children in (name
+    /// order), the backup's outside files in (#949 S5a; the mac's <c>swapTheSectionsFiles</c>).
+    /// </summary>
+    private static List<RestoreSwap.Move> PlanTheSectionsMoves(int sectionNumber, string courseDir, string payload,
+        IReadOnlyList<OneSectionRestore.OutsideFile> outsideFiles, string aside)
+    {
+        string courses = Path.GetDirectoryName(Path.GetFullPath(courseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)))!;
+        string Relative(string path) => Path.GetRelativePath(courses, Path.GetFullPath(path)).Replace(Path.DirectorySeparatorChar, '/');
+        string folderName = "section" + sectionNumber;
+        string liveSection = Path.Combine(courseDir, folderName);
+        var moves = new List<RestoreSwap.Move>();
+        foreach (var child in new DirectoryInfo(liveSection).EnumerateFileSystemInfos("*", ReferenceLock.Unfiltered)
+                     .OrderBy(entry => entry.Name, StringComparer.Ordinal))
+            moves.Add(new RestoreSwap.Move(Relative(child.FullName), Relative(Path.Combine(aside, folderName, child.Name)), true));
+        foreach (var file in outsideFiles)
+        {
+            if (file.Treatment == OneSectionRestore.Treatment.LeftAsItIs) continue;
+            string relative = file.PathFor(sectionNumber);
+            string live = Path.Combine(courseDir, relative);
+            if (!File.Exists(live) && !Directory.Exists(live)) continue;
+            moves.Add(new RestoreSwap.Move(Relative(live), Relative(Path.Combine(aside, "outside", relative)), true));
+        }
+        foreach (var child in new DirectoryInfo(Path.Combine(payload, folderName)).EnumerateFileSystemInfos("*", ReferenceLock.Unfiltered)
+                     .OrderBy(entry => entry.Name, StringComparer.Ordinal))
+            moves.Add(new RestoreSwap.Move(Relative(child.FullName), Relative(Path.Combine(liveSection, child.Name)), false));
+        foreach (var file in outsideFiles)
+        {
+            if (file.Treatment != OneSectionRestore.Treatment.FromTheBackup) continue;
+            string relative = file.PathFor(sectionNumber);
+            string backedUp = Path.Combine(payload, relative);
+            if (!File.Exists(backedUp) && !Directory.Exists(backedUp)) continue;
+            moves.Add(new RestoreSwap.Move(Relative(backedUp), Relative(Path.Combine(courseDir, relative)), false));
+        }
+        return moves;
+    }
+
     internal const string ListBusyReason = "another change in Plantoir was still being made";
 
     /// <summary>
@@ -1340,7 +1423,7 @@ public static class CourseRestorer
                 bool moved = false;
                 try
                 {
-                    kept = SwapSectionInPlace(sectionNumber, courseDir, payload, outsideFiles, staging.Aside, hooks, keepingWhatWasReplaced);
+                    kept = SwapSectionInPlace(sectionNumber, courseDir, payload, outsideFiles, staging, hooks, keepingWhatWasReplaced);
                     staging.KeepAside = !kept.EverythingMoved;
                     moved = true;
                     thenInsideTheLock();

@@ -1046,12 +1046,7 @@ internal static class NamedGapLedger
         Owed(UndoReplaceContentsCases, 899, V200, Reason899U5,
              "undo: a section's op naming outside files other than the restore's own list cannot be told, greyed",
              "redo: a section's op naming outside files other than the restore's own list cannot be told, greyed"),
-        // #899 u7-6a (2026-12-13): a one-section restore's record (kind section, section, route); the Windows copy of u7-6a writes it at W9.
-        Owed(RestoreWholeCourseRecoveryCases, 899, V200, Reason899U5,
-             "a section restore's swapping record, its owner gone: put back whole as it was, the section and its files outside the folder (#899 u7-6a)",
-             "a section restore's done record, its owner gone: finished, the section's keys written again from the backup and its built site discarded (#899 u7-6a)",
-             "a section restore's stopped record: its set-aside copy kept as Section N before a restore, never removed (#899 u7-6a)",
-             "another computer's section record, three days old: left, as a whole restore's is (#899 u7-6a)"),
+        // #949 S5a (2026-12-18): the four section recovery rows (#899 u7-6a) are replayed; none is held.
 
         // ---- activityTrail.mustRecord. #514's two events ("preview started
         // at the page last viewed", "preview start page chosen in Settings")
