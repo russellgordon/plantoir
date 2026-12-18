@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.SharedMedia;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Tests;
@@ -200,6 +201,47 @@ public sealed class UndoRestoreFromBackupStepTests : IDisposable
         Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
         Assert.Equal(AsItIsNow, ContentsOfTheCourse());
     }
+
+    /// <summary>
+    /// (6, the review of u7-5a, L1) What a Redo of the restore keeps in
+    /// Backups writes the restore's own <c>course restore kept files</c> line:
+    /// Redo's restore keeps <c>section1/node_modules</c>, which neither zip
+    /// holds (Undo put it back from the leftOut zip).
+    /// </summary>
+    [Fact]
+    public void WhatARedoKeepsInBackupsIsOnTheTrail()
+    {
+        WriteAll(Course, AsItIsNow);
+        WriteAll(Course, new Dictionary<string, string> { ["section1/node_modules/kept.js"] = "kept by the teacher\n" });
+        string zip = MakeTheBackup();
+        UndoForThisProcess list = List();
+        Restore(zip, list);
+        int afterTheRestore = TimesTheTrailSays(KeptFilesWords);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.True(TimesTheTrailSays(KeptFilesWords) > afterTheRestore, TrailText());
+    }
+
+    private const string KeptFilesWords = "a whole-course restore kept files instead of removing them";
+
+    private string TrailText()
+    {
+        string path = Path.Combine(_root, "activity.txt");
+        return File.Exists(path) ? File.ReadAllText(path) : "";
+    }
+
+    private int TimesTheTrailSays(string words)
+    {
+        string text = TrailText();
+        int times = 0;
+        int at = text.IndexOf(words, StringComparison.Ordinal);
+        while (at >= 0)
+        {
+            times += 1;
+            at = text.IndexOf(words, at + words.Length, StringComparison.Ordinal);
+        }
+        return times;
+    }
 }
 
 /// <summary>#949 S4b (the mac's u7-5c, the shelf's dropped): a course arriving from Backups is one createTree held by the backup where it is.</summary>
@@ -280,5 +322,234 @@ public sealed class UndoArrivalFromBackupsStepTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
         Assert.True(File.Exists(Path.Combine(Course, "section1", "index.md")));
         Assert.True(File.Exists(zip));
+    }
+
+    // ---- A small backup's pictures, and a kill at every point (S4b, second writer) ----
+
+    private const string GoneOwner = "2147483000\nPlantoir\n2026-12-01T10:00:00.0000000Z\n2026-12-01T09:59:00.000Z\n";
+    private const string SmallZipName = "ICS3U_backup_2026-11-13_201500_menu-section1_shared-media.zip";
+
+    private static Dictionary<string, string> ContentsOf(string folder)
+    {
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            found[Path.GetRelativePath(folder, file).Replace('\\', '/')] = File.ReadAllText(file);
+        return found;
+    }
+
+    /// <summary>
+    /// (3, done-item 3) A small backup: the step holds its pictures
+    /// (<c>storeHeld</c>), and Redo puts them back from the store before the
+    /// listing check, so the course comes back exactly as it arrived.
+    /// </summary>
+    [Fact]
+    public void RedoOfASmallBackupPutsItsPicturesBack()
+    {
+        Directory.CreateDirectory(Path.Combine(Course, "section1"));
+        Directory.CreateDirectory(Path.Combine(Course, "Media"));
+        File.WriteAllText(Path.Combine(Course, "course_config.json"), "{\n  \"course_code\" : \"ICS3U\",\n  \"section_numbers\" : [1]\n}\n");
+        File.WriteAllText(Path.Combine(Course, "section1", "index.md"), "# Section 1\n");
+        File.WriteAllText(Path.Combine(Course, "Media", "diagram.png"), "the diagram\n");
+        string zip = new SharedMediaStore(Courses).WriteSmallBackup(Course, Code, SmallZipName).ZipPath;
+        Directory.Delete(Course, recursive: true);
+        var list = new UndoForThisProcess(ListFolder, _ => { });
+        CourseRestorer.RestoreWholeCourse(new BackupItem(Code, DateTime.Now, zip), null, Courses, list).GetAwaiter().GetResult();
+        Dictionary<string, string> arrived = ContentsOf(Course);
+        Assert.Equal("the diagram\n", arrived["Media/diagram.png"]);
+        JsonObject begin = Assert.Single(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
+        bool holdsThePictures = false;
+        foreach (JsonNode? op in begin["step"]!["ops"]!.AsArray())
+        {
+            if ((string?)op?["kind"] == UndoOp.StoreHeld) holdsThePictures = true;
+        }
+        Assert.True(holdsThePictures, "the step holds the small backup's pictures");
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(Directory.Exists(Course));
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.Equal(arrived, ContentsOf(Course));
+        Assert.True(File.Exists(zip), "the small backup still in Backups");
+    }
+
+    /// <summary>
+    /// (4, done-items 1 and 4) The step is in flight before the
+    /// <c>swapping</c> record, and the record names it (<c>journalStep</c>).
+    /// A kill at every point of an arrival (each record, the move, after
+    /// <c>done</c>), with the restore's owner and the step's process gone:
+    /// recovery settles the course's unfinished restore first, then judges
+    /// the createTree, and the next reading settles what is left. Either no
+    /// step and no course, or the step on the list and the course as it
+    /// arrived, which Undo takes out; never a staging folder with a record,
+    /// never a step left in flight.
+    /// </summary>
+    [Fact]
+    public void AKilledArrivalIsAllOrNone()
+    {
+        int killPoint = 0;
+        int pointsInTheRestore = 1;
+        bool sawNone = false;
+        bool sawAll = false;
+        while (killPoint < pointsInTheRestore)
+        {
+            StartAgain();
+            string zip = MakeTheBackup();
+            string killed = Path.Combine(_root, "killed");
+            var list = new UndoForThisProcess(ListFolder, _ => { });
+            var step = new UndoRestoreBackupStep(Folder, Code, zip, safetyArchive: null, isSmall: false, list);
+            int pointsSeen = 0;
+            string? begunAs = null;
+            bool inFlightAtTheSwappingRecord = false;
+            bool theRecordNamedTheStepAtTheMove = false;
+            void KillHere()
+            {
+                if (pointsSeen == killPoint)
+                {
+                    CopyWhatCanBeRead(Folder, Path.Combine(killed, "wf"));
+                    if (Directory.Exists(ListFolder)) CopyWhatCanBeRead(ListFolder, Path.Combine(killed, "undo"));
+                }
+                pointsSeen += 1;
+            }
+            RestoreSwap.Hooks hooks = RestoreSwap.Hooks.Real with
+            {
+                Move = (from, to) =>
+                {
+                    theRecordNamedTheStepAtTheMove = begunAs is not null && ARestoreRecordNames(begunAs);
+                    KillHere();
+                    CourseRestorer.MoveEntry(from, to);
+                },
+                Reached = name =>
+                {
+                    if (name == "record " + RestoreRecord.Swapping) inFlightAtTheSwappingRecord = ARestoreStepIsInFlight(list.Journal);
+                    KillHere();
+                },
+                AfterDoneBeforeTheKeep = KillHere,
+                BeginTheStep = (payload, isAnArrival) =>
+                {
+                    begunAs = step.Begin(payload, isAnArrival);
+                    return begunAs;
+                },
+            };
+            RestoreSwap.Restored restored = CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, hooks, step: step);
+            pointsInTheRestore = pointsSeen;
+            Assert.True(inFlightAtTheSwappingRecord, "the step's begin is on the list before the swapping record");
+            Assert.True(theRecordNamedTheStepAtTheMove, "the restore's record carries the step");
+            Dictionary<string, string> arrived = ContentsOf(Course);
+
+            // The process gone: the folder and the list as the kill left them.
+            DeleteIfThere(Folder);
+            DeleteIfThere(ListFolder);
+            CopyWhatCanBeRead(Path.Combine(killed, "wf"), Folder);
+            if (Directory.Exists(Path.Combine(killed, "undo"))) CopyWhatCanBeRead(Path.Combine(killed, "undo"), ListFolder);
+            DeleteIfThere(killed);
+            MakeEveryRestoreRecordsOwnerGone();
+            var afterTheKill = new UndoJournal(ListFolder, TimeProvider.System, process => false,
+                someStep => UndoJournalChecks.FolderIsReachable(someStep, TimeProvider.System), new UndoProcessMemory(), readRetry: TimeSpan.Zero);
+            if (Directory.Exists(ListFolder))
+                afterTheKill.WithLock(writer => { UndoRecovery.Run(writer, afterTheKill, true, false, null, null, null); });
+            // The next reading.
+            RestoreSettle.Settle(Courses);
+
+            Assert.False(AStagingFolderHoldsARecord(), "killed at point " + killPoint + ": a staging folder with a record is left");
+            int made = 0;
+            if (Directory.Exists(ListFolder))
+            {
+                foreach (UndoFoldedStep folded in afterTheKill.Read().Folded.Steps.Values)
+                {
+                    if (folded.Step.ActionKey != "restoreFromBackup") continue;
+                    Assert.False(folded.IsInFlight, "killed at point " + killPoint + ": the step is left in flight");
+                    if (folded.State == UndoStepState.Done) made += 1;
+                }
+            }
+            if (Directory.Exists(Course))
+            {
+                sawAll = true;
+                Assert.Equal(1, made);
+                Assert.Equal(arrived, ContentsOf(Course));
+                Assert.Equal(UndoOutcomeKind.Undone, new UndoForThisProcess(ListFolder, _ => { }).Door().Undo().Kind);
+                Assert.False(Directory.Exists(Course));
+            }
+            else
+            {
+                sawNone = true;
+                Assert.Equal(0, made);
+            }
+            Assert.True(File.Exists(zip), "the backup stays in Backups");
+            Assert.True(restored.MovesMade > 0);
+            killPoint += 1;
+        }
+        Assert.True(sawNone, "a kill before the move leaves no course");
+        Assert.True(sawAll, "a kill after done leaves the course and its step");
+    }
+
+    private static void DeleteIfThere(string folder)
+    {
+        if (Directory.Exists(folder)) CourseRestorer.DeleteTree(folder);
+    }
+
+    private void StartAgain()
+    {
+        DeleteIfThere(Folder);
+        DeleteIfThere(ListFolder);
+        DeleteIfThere(Path.Combine(_root, "src"));
+        DeleteIfThere(Path.Combine(_root, "killed"));
+        Directory.CreateDirectory(Path.Combine(Courses, ".internal"));
+        File.WriteAllText(Path.Combine(Folder, Workspace.MarkerLauncher), "");
+    }
+
+    /// <summary>Copies a folder, leaving out any file held open (the list's lock, held across the swap).</summary>
+    private static void CopyWhatCanBeRead(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (string folder in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, folder)));
+        foreach (string file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        {
+            try { File.Copy(file, Path.Combine(to, Path.GetRelativePath(from, file)), overwrite: true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private IEnumerable<string> StagingFolders()
+    {
+        string restoring = Path.Combine(Courses, ".internal", RestoreSwap.RestoringName);
+        if (!Directory.Exists(restoring)) return [];
+        return Directory.GetDirectories(restoring);
+    }
+
+    private bool ARestoreRecordNames(string journalStep)
+    {
+        foreach (string staging in StagingFolders())
+        {
+            if (RestoreRecord.Read(Path.Combine(staging, RestoreRecord.FileName)) is { } record && record.JournalStep == journalStep) return true;
+        }
+        return false;
+    }
+
+    private bool AStagingFolderHoldsARecord()
+    {
+        foreach (string staging in StagingFolders())
+        {
+            if (File.Exists(Path.Combine(staging, RestoreRecord.FileName))) return true;
+        }
+        return false;
+    }
+
+    private void MakeEveryRestoreRecordsOwnerGone()
+    {
+        foreach (string staging in StagingFolders())
+        {
+            if (RestoreRecord.Read(Path.Combine(staging, RestoreRecord.FileName)) is not { } record) continue;
+            record.Owner = GoneOwner;
+            RestoreRecord.Write(record, staging);
+        }
+    }
+
+    private static bool ARestoreStepIsInFlight(UndoJournal journal)
+    {
+        foreach (UndoFoldedStep folded in journal.Read().Folded.Steps.Values)
+        {
+            if (folded.IsInFlight && folded.Step.ActionKey == "restoreFromBackup") return true;
+        }
+        return false;
     }
 }
