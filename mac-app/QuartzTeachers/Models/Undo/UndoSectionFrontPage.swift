@@ -49,8 +49,8 @@ nonisolated extension UndoMaintainers {
 
     // MARK: - Functions
 
-    /// Registers the app's front-page rule as the `sectionFrontPage` runner,
-    /// for U7 to call with the switch. The runner is async and awaits
+    /// Registers the app's front-page rule as the `sectionFrontPage` runner;
+    /// called once at the app's start (`UndoAppStartUp`). The runner is async and awaits
     /// `UndoSectionFrontPage.rederive` ON THE MAIN ACTOR, where that rule
     /// lives; the list calls it only after its own work, outside its lock
     /// (`undoNewestAndRederive`, `UndoRecovery.recoverAndRederive`), so the
