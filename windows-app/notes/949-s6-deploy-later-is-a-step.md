@@ -119,3 +119,34 @@ Less than 35k of the 80k budget was left after part A's green run. Every `Reason
 ## S6c, the contract replay
 
 Start 06:14 (2026-12-18). Hard stop 07:54. Writer: Fable (Windows writer).
+
+### What the replay compares (the contract's form)
+
+`file-formats.json -> undoJournal.opKinds.external`: a `scheduledDeploy` value is the platform's own ("Windows defines its own value for its own job"), so the mac's `{plist, script}` is never compared byte for byte; the plist is read for the schedule it names (course, section, `PLANTOIR_SCHEDULED_FOR`, now also `PLANTOIR_SCHEDULED_TO`).
+- Target: `scheduledDeploy:` + `TaskScheduling.NameFor(course, section, working folder)`, byte for byte (as Win-29).
+- A before in the mac's form (replace, cancel): laid by `LayTheSchedules` in Windows' `{xml, job}` form, the definition now in Task Scheduler's own form (the stand-in's `Normalises` = `UndoDeployLaterStepTests.AsTaskSchedulerGivesItBack`), and the op's before is that value byte for byte.
+- An after in the mac's form (set, replace): the op's after is byte for byte what Windows' own place reads back just after the action (Task Scheduler's form and the job file), and its job is the recorded one: task name, working folder, course, section, moment, destinations, and the definition carries the job's token (`TheJobIs`).
+- Undo and Redo, each call of each trace: after an Undo what was laid stands byte for byte and a task the step set is gone; after the action and each Redo the task the step set stands byte for byte as read back and the rest is gone (`TheSchedulesAre`, with the schedules the step set).
+- The mac's `{plist, script}` bytes are the only thing skipped, by name (`MacScheduleValueSkipped`), as Win-29.
+
+The actions: the sheet's set (`TaskScheduling.ScheduleDeployAsAStep`, made by `sheet`, the recorded moment and destinations) and the sidebar's cancel (`CancelScheduledDeployAsAStep`, made by `menu`), on the workspace's list and door. The step cases (`UndoStepContractTests.ReplayADeployForLater`, the class now in `SharedActivityState`): "launchd refuses" is the stand-in refusing the task by name; "the Undo comes a day after its moment" is a job laid a day before now and cancelled (the place judges the moment by the computer's clock; no product clock seam was added).
+
+No product change. Ledger: `Reason899U7`'s three steps, 18 traces and five step cases let go; the constant is kept, used by no row (as `Reason899U4d`).
+
+### Must-fail rows (S6c)
+
+20 in all. New: 16 the replay runs no deploy-for-later action, 17 no deployable section laid, 18 the task's program not there, 19 a set's after not kept for the Redo (trace replay), 20 the step cases go the page cases' way. Each `old` found once at the head; none run.
+
+### Runs (S6c)
+
+- s6c-1 to s6c-3: test build errors (a missing using, two name clashes, a record compared with a list in it). s6c-4: no result (the proof file empty; the script's own restart found its label taken), re-run as s6c-5.
+- s6c-5 (b4495391c), 5 classes: 386 of 393, 7 failed: `scheduleDeploy` and action-283 to action-288, the matcher took a set's absent before for the mac's form. Fixed at 69c73c73a.
+- s6c-6 (69c73c73a), the 34 classes of s6f-2 (every replay class touched is among them): 757 passed of 760, 2 failed, both the `AssistWindow.xaml.cs` scans (base, S5c's, left out), 1 skipped. All three steps, all 18 traces and all five step cases replay.
+
+### Questions (S6c)
+
+None.
+
+### Set aside (S6c)
+
+None.
