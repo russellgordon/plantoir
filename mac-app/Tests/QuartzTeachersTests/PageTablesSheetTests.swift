@@ -21,7 +21,14 @@ final class PageTablesSheetTests: XCTestCase {
     /// (07da7b4be, macOS 26.6; the record is the piece's closing comment).
     /// A sheet opens at its fitted size, so these are the sizes a teacher saw.
     static let soyWorstCaseHeight: CGFloat = 606
-    static let soyTwentyClassesHeight: CGFloat = 478
+    /// 478 on dev; 454 since Round 33 number 3 of 2026-12-12-RULINGS-pm
+    /// (2026-12-17) took away the sheet's own Undo and with it the plan's last
+    /// note, "This undo is kept only while Plantoir is open. Quitting ends
+    /// it." (`undoEndsWhenYouQuit`, dropped on both platforms): one line of
+    /// secondary text and its spacing, 24 pt, and nothing else. The worst
+    /// case and the three rows still open at their old heights, measured on
+    /// the Mac B branch's gate.
+    static let soyTwentyClassesHeight: CGFloat = 454
     static let soyFewPagesHeight: CGFloat = 466
     static let planOfTwentyOnePagesHeight: CGFloat = 454
     static let hidePlanOfTwoRowsHeight: CGFloat = 214
