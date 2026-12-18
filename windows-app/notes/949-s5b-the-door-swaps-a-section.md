@@ -48,6 +48,16 @@ Start 04:30; hard stop 05:45. Commit 26c57b7c9. Run `s5b-4` (VM A, the twelve cl
 - Must-fail rows: 3 re-aimed at the wholeOps test, 4 at the kill test; 1's test strengthened; new 8 (leftOut ignored) and 9 (no route on the door's record). 9 rows.
 - S5a review LOW 1: `ActivityTrail.NoteSettled` writes the section's own line (`section restore stopped part way`) when the outcome names a section, else the course line; the settle's keep (`KeepASectionsSetAside`) no longer writes it a second time (`KeepTheSetAsideFiles(..., notesIt: false)`). LOW 2: a settled section `done` returns the left-out folders' `KeptAt`, so both lines are written; S5a's notes corrected. LOW 4: the doc comment moved to `ListBusyReason`. No new words. No test of LOWs 1 and 2 added.
 
+## Fix round (review `vm-tools/briefs/2026-12-18-review-949-s5b.md`)
+
+Start 04:42; hard stop 05:42.
+
+- HIGH 1 fixed: `OutsidePaths` keeps only the `FromTheBackup` entries, in the restore's order (the mac's `outsidePaths`): the five paths, never the discarded links checklist. `TheOutsidePathsAreTheRestoresOwnList` now asserts the list read from `contracts/course-management.json → backups.restoreOneSection.filesOutsideTheSection` (treatment fromTheBackup); new `ARewrittenLinksChecklistLeavesUndoAndRedoOffered` (a checklist rewritten since: Undo offered, then Redo offered after the Undo). Must-fail row 10. (Was the first "Set aside" line.)
+- MEDIUM 1 fixed: `SectionListing` reads the section by `EveryItem`, leaving out only `RestoreSwap.LeftOutNamesMadeAgain` at any depth (no course-top `KeptInPlace` names at the section's top), and lists an outside folder by its folder line and every item in it (`AddListing`, the mac's `addListing`). The section's own folder has no line, as on the mac (the old listing gave it one, so its hash differed from the mac's). New theory `AnEditSinceInsideAFolderGreysUndo` (published-pages folder; `section2/build/`). Must-fail rows 11, 12. The contract has no hash vector for a section listing.
+- LOW 2 fixed (doc comments of `ReadOutside` and `ReadAddOns`).
+- LOW 1 left: a section swap's left-out keep writes no `course restore kept files` line (`CourseRestorer.cs` `SwapASectionForUndo`); more than a line, and in S5c's area.
+- LOW 3 left: no test of the section stopped-part-way line and the settled `done` keep's line; the round trip tested as read only. Owed by S5c.
+
 ## Questions for Russell
 
 - none
@@ -55,4 +65,3 @@ Start 04:30; hard stop 05:45. Commit 26c57b7c9. Run `s5b-4` (VM A, the twelve cl
 ## Set aside
 
 - A small backup zip (pictures in the shared store) as a section's side: no pictures put back by the section swap (the menu's restore does not either). Trail: "undo or redo refused" naming the picture's page.
-- The restore's Discarded outside file (`.publish_state/section<N>.links-checklist.json`) is in the outside list and the live listing but never moved in: a step whose before-side held it would not list as recorded after Undo and greys its Redo. Trail: none beyond the greyed menu item.

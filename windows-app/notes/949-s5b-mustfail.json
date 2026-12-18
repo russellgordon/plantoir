@@ -61,5 +61,26 @@
   "old": "                Route = RestoreRecord.UndoRoute,\n",
   "new": "",
   "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnUndoKilledAtEachMoveIsAllOrNone"
+ },
+ {
+  "name": "10 the discarded checklist in the outside list",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "            if (file.Treatment != OneSectionRestore.Treatment.FromTheBackup) continue;\n",
+  "new": "            if (file.Treatment == OneSectionRestore.Treatment.LeftAsItIs) continue;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.ARewrittenLinksChecklistLeavesUndoAndRedoOffered"
+ },
+ {
+  "name": "11 an outside folder not listed",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "            if (Directory.Exists(full))\n",
+  "new": "            if (false)\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnEditSinceInsideAFolderGreysUndo"
+ },
+ {
+  "name": "12 the course top's kept-in-place names left out at the section's top",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "            if (!HasANameMadeAgain(path)) files.Add((prefix + \"/\" + path, sha));\n",
+  "new": "            if (!HasANameMadeAgain(path) && !RestoreSwap.KeptInPlace.Contains(path.Split('/')[0])) files.Add((prefix + \"/\" + path, sha));\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnEditSinceInsideAFolderGreysUndo"
  }
 ]
