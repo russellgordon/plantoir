@@ -127,7 +127,7 @@ internal static class UndoDeployRecord
     /// Every file under <paramref name="folder"/>, by its path inside it
     /// (<c>/</c> between names), and its SHA-256; null when the folder is not
     /// there or cannot be listed whole (an entry that cannot be read, a file
-    /// that cannot be hashed, a link): never a short list, so a folderDeploy
+    /// that cannot be hashed): never a short list, so a folderDeploy
     /// op never leaves out a file it replaced (review of D2b, LOW 3).
     /// </summary>
     internal static Dictionary<string, string>? FilesAndHashes(string folder)
@@ -138,7 +138,6 @@ internal static class UndoDeployRecord
         {
             foreach (string full in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
             {
-                if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0) return null;
                 if (ShaOf(full) is not { } sha) return null;
                 result[Path.GetRelativePath(folder, full).Replace('\\', '/')] = sha;
             }
