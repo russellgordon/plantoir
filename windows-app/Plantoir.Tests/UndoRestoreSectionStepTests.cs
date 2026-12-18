@@ -48,6 +48,16 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         [SharedPage] = "---\ntitle: Notes\npublishForSection2: false\n---\nShared by every section.\n",
     };
 
+    /// <summary>The contract's five outside paths for ICS3U Section 2 (file-formats.json, replaceContents, u7-6b-1), never the function's own output.</summary>
+    internal static readonly List<string> ContractsOutsidePaths =
+    [
+        "courses/ICS3U/.internal/timetable/section2.json",
+        "courses/ICS3U/.publish_state/section2.published-pages",
+        "courses/ICS3U/.publish_state/section2.links-checklist-answered.json",
+        "courses/ICS3U/.publish_state/section2.later-classes-kept.json",
+        "courses/ICS3U/.publish_state/section2.front-page-not-today.json",
+    ];
+
     // ---- Computed properties -------------------------------------------------------
 
     private string Folder => Path.Combine(_root, "wf");
@@ -148,7 +158,7 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         Assert.Equal("courses/" + Code + "/section2", (string?)op["path"]);
         var outside = new List<string>();
         foreach (JsonNode? path in op["outside"]!.AsArray()) outside.Add((string)path!);
-        Assert.Equal(UndoReplaceContents.OutsidePaths(Code, Section), outside);
+        Assert.Equal(ContractsOutsidePaths, outside);
         // The contract's list is the files brought back from the backup: the links checklist (discarded) is not one.
         Assert.DoesNotContain("courses/" + Code + "/.publish_state/section2.links-checklist.json", outside);
         Assert.Contains("courses/" + Code + "/.publish_state/section2.published-pages", outside);
@@ -200,7 +210,7 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         Restore(zip, list);
         Assert.True(list.Door().JudgeForTheMenu(true).IsEnabled);
         foreach (UndoTrailLine line in _undoTrail)
-            Assert.DoesNotContain("set aside", line.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("set aside", line.Words, StringComparison.Ordinal);
     }
 
     /// <summary>(5) A swap that fails and goes back closes the step failed: nothing to undo.</summary>
@@ -241,5 +251,59 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         Assert.ThrowsAny<Exception>(() => Restore(zip, list));
         Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
         Assert.Equal(AsItIsNow, ContentsOfTheCourse());
+    }
+
+    /// <summary>(7, S5d) What the safety archive leaves out is held only inside the section (the mac's sectionPrefix filter): a course-level node_modules is not.</summary>
+    [Fact]
+    public void OnlyWhatTheArchiveLeavesOutInsideTheSectionIsHeld()
+    {
+        WriteAll(Course, AsItIsNow);
+        WriteAll(Course, new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["node_modules/x/index.js"] = "course-level module",
+            ["section2/node_modules/y/index.js"] = "section module",
+        });
+        string zip = MakeTheBackup(InTheBackup);
+        Restore(zip, List());
+        JsonObject op = Assert.Single(OpsOfKind(TheStep(), UndoOp.ReplaceContents));
+        string leftOut = (string)op["leftOut"]!["zip"]!;
+        using ZipArchive held = ZipFile.OpenRead(Path.Combine(Folder, leftOut.Replace('/', Path.DirectorySeparatorChar)));
+        bool sawTheSections = false;
+        foreach (ZipArchiveEntry entry in held.Entries)
+        {
+            Assert.StartsWith(Code + "/section2/", entry.FullName, StringComparison.Ordinal);
+            if (entry.FullName.EndsWith("y/index.js", StringComparison.Ordinal)) sawTheSections = true;
+        }
+        Assert.True(sawTheSections, "the section's own node_modules is held");
+    }
+
+    /// <summary>(8, S5d) A list that cannot take the step: the restore goes ahead with none, and "undo could not record a step" is written.</summary>
+    [Fact]
+    public void AListThatCannotTakeTheStepWritesCouldNotRecord()
+    {
+        WriteAll(Course, AsItIsNow);
+        string zip = MakeTheBackup(InTheBackup);
+        Directory.CreateDirectory(Path.GetDirectoryName(ListFolder)!);
+        File.WriteAllText(ListFolder, "a file where the list's folder goes");
+        Restore(zip, List());
+        Assert.Equal(InTheBackup["section2/Day 1.md"], File.ReadAllText(Path.Combine(Course, "section2", "Day 1.md")));
+        UndoTrailLine line = Assert.Single(_undoTrail, found => found.Event == ActivityTrail.Event.UndoCouldNotRecordAStep);
+        Assert.Contains("restoreFromBackup", line.Words, StringComparison.Ordinal);
+        Assert.Contains("Nothing was changed.", line.Words, StringComparison.Ordinal);
+    }
+
+    /// <summary>(9, S5d) MenuSectionRestore.Run, as the app runs it, makes the step on the folder's list: Undo puts the section back.</summary>
+    [Fact]
+    public void TheMenusRunMakesTheStep()
+    {
+        WriteAll(Course, AsItIsNow);
+        string zip = MakeTheBackup(InTheBackup);
+        var item = new BackupItem(Code, DateTime.Now, zip);
+        MenuSectionRestore.Result result = MenuSectionRestore.Run(Section, item, TheCourseNow(), OneSectionRestore.ReadFacts(zip), Courses, () => null);
+        Assert.True(result.Finished, result.Message);
+        UndoDoor door = UndoLists.Current.ForWorkingFolder(Folder).Door();
+        Assert.True(door.JudgeForTheMenu(true).IsEnabled, "the restore is a step on the folder's list");
+        Assert.Equal(UndoOutcomeKind.Undone, door.Undo().Kind);
+        Assert.Equal(AsItIsNow["section2/Day 1.md"], File.ReadAllText(Path.Combine(Course, "section2", "Day 1.md")));
     }
 }
