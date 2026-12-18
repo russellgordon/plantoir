@@ -145,7 +145,8 @@ nonisolated enum UndoObsidianHold {
                 ))
             }
             // A removed course's folder is taken out again only by a Redo;
-            // its Undo puts it back (#1092). Remove Course's step alone (`CourseArchiver.removeCourseAction`, main-actor): another
+            // its Undo puts it back (#1092). Remove Course's step alone
+            // (`CourseArchiver.removeCourseAction`, main-actor): another
             // step's removeTree at a course's place is not this question.
             if op.knownKind == .removeTree && direction == .redo
                 && step.action?.key == "removeCourse", let path = op.path {

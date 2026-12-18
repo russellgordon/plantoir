@@ -794,8 +794,10 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: backupsURL.appendingPathComponent(earlier)), earlierData, "byte for byte")
     }
 
-    /// (20) The list's prune of a removal that stands keeps its archive in
-    /// Archived: it is the teacher's.
+    /// (20) Releasing what a standing removal holds keeps its archive in
+    /// Archived: it is the teacher's. Calls the prune's release directly, on
+    /// a step still on the list, which the list's own prune skips; it shows
+    /// that the release never touches an archive listed under Archived.
     func testThePruneOfAStandingRemovalKeepsItsArchive() async throws {
         let course: Course = try makeCourse()
         let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)

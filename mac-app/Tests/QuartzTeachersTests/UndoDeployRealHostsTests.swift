@@ -187,7 +187,6 @@ final class UndoDeployRealHostsTests: XCTestCase {
         return Int(Date().timeIntervalSince(start).rounded())
     }
 
-    /// Reads the live address until it holds `text`; the seconds it took.
     /// A wait's seconds as said, or "never".
     func secondsOrNever(_ seconds: Int?) -> String {
         if let seconds {
@@ -196,6 +195,7 @@ final class UndoDeployRealHostsTests: XCTestCase {
         return "never"
     }
 
+    /// Reads the live address until it holds `text`; the seconds it took.
     func waitUntil(_ address: String, shows text: String, limit: Double = 180) async -> Int? {
         let started: Date = Date()
         let configuration: URLSessionConfiguration = URLSessionConfiguration.ephemeral

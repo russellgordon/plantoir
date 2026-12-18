@@ -75,5 +75,60 @@
     ],
     "mustFail": "testRemovingAScheduledDeploySaysRemoveAndAsksNothing",
     "breaks": "the app still carries Remove Scheduled Deploy's question"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            if answer != Answer.notDeleted {\n                break\n",
+    "replace": "            if true {\n                break\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testAFailedDeletionSaysSoAndKeepWebsiteLeavesIt",
+    "breaks": "a failed deletion says nothing"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            tryingToDelete = await tellNotDeleted(\n",
+    "replace": "            tryingToDelete = false && await tellNotDeleted(\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testTryAgainAsksTheHostAgainUntilItDeletes",
+    "breaks": "Try Again does not ask the host again"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            return \"Cloudflare\"\n",
+    "replace": "            return \"Cloudflare Pages\"\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testTheNotDeletedWordsForBothHostsAreRuled",
+    "breaks": "Cloudflare's words do not follow Netlify's"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/Scripting/ProblemReportBuilder.swift",
+    "find": "        lines.append(\"  · The computer's own record of the crash, if there was one, with your account name taken out.\")\n",
+    "replace": "",
+    "classes": [
+      "ProblemReportTests"
+    ],
+    "mustFail": "testTheNoteNamesTheComputersRecordOfTheCrash",
+    "breaks": "the report's list does not name the crash record"
+  },
+  {
+    "row": 12,
+    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+    "find": "        if !ScheduledDeployCleanup.courseIsOpenInObsidian(course, openVaultPaths: openVaultPaths) {\n            return request\n",
+    "replace": "        if false {\n            return request\n",
+    "classes": [
+      "RemoveCourseAsksAboutObsidianTests"
+    ],
+    "mustFail": "testTheSidebarAsksAboutObsidianOnlyForACourseOpenThere",
+    "breaks": "a course not open in Obsidian is asked the Obsidian question"
   }
 ]

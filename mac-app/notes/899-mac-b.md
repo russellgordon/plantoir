@@ -51,3 +51,29 @@ Mac A review H2, M1, the deploy.py LOW; Mac B items 2 (Round 37 number 11), 3 (#
 - Remove Section of a section whose folder is already gone: its archive stays listed after Undo. Log: "removed section <N>" with no folder taken out.
 - Two removals of one course in the same second share an archive name (an older behaviour, not this piece's). Log: two "removed" lines in one second.
 - A file already in the held place by the archive's name: the removal fails. Log: "Could not remove" with "already exists".
+
+## Done: Round 35 number 1 with Round 37 number 8, and Round 35 number 2 (fifth writer, started 19:05)
+
+- Contract: `undo.wording` gains `undoRollOverNewWebsiteNotDeletedTitle` ("The new website wasn't deleted", no stop, as ruled), `undoRollOverNewWebsiteNotDeletedMessage` (`{host}`, `{section}`), `undoRollOverNewWebsiteTryAgainButton`, and the object `undoRollOverNewWebsiteNotDeletedHost` (Netlify, Cloudflare). Ledger: `Reason899MacBS7c`, Windows' S7c; Try Again not held (Windows already says "Try Again").
+- `UndoNewWebsiteAfterRollOver.afterTheUndo` takes `tellNotDeleted`: after a failed Delete Website the alert, Try Again (default, trailing) asks the host again and a second failure shows the same alert; Keep Website (leading, Escape) ends it, nothing more said. One trail line at the end as before. The menu's alert: `EditUndoCommandsModel.showTheNewWebsiteWasNotDeleted`.
+- One alert for every way the deletion fails (no answer, no token, no Cloudflare account, a 403): the ruled words say "didn't answer". For Russell.
+- Round 35 number 2: the report's list gains "  · The computer's own record of the crash, if there was one, with your account name taken out." after "what kind of Mac this is" (Windows had it from E3d). No contract home: the list is in each app's code.
+- Found and fixed: `UndoSweepFindingsTests.testTheUndoLinesSentencesAreTheContracts` was red since #1092 (its five sentences missing from the test's list; `removeCourseObsidianWhy` is prose and is skipped like `note`).
+- Tests: `UndoNewWebsiteAfterRollOverTests` (`testAFailedDeletionSaysSoAndKeepWebsiteLeavesIt`, `testTryAgainAsksTheHostAgainUntilItDeletes`, `testKeepWebsiteAfterATryAgainStopsAsking`, `testTheNotDeletedWordsForBothHostsAreRuled`; `testADeletionTurnedDownLeavesTheRecord` replaced), `ProblemReportTests.testTheNoteNamesTheComputersRecordOfTheCrash`. Must-fail rows 8 to 11; row 12 for L5.
+- Windows classes to run: `UndoWordingHeldHereTests`, `NamedGapLedgerTests`, `ContractTests`.
+- Not done: the Get Ready sheet's dead undo mode (item C), for tokens.
+
+## Done: the review's LOWs (2026-12-17-review-899-mac-b.md)
+
+- L2: the doc comments of `noteALeftoverNotRepaired` and `waitUntil` are back over their own functions.
+- L4: `ScheduledDeployRequest`'s doc (removing asks nothing, #1091); test 20's comment says it calls the release directly; the long `UndoObsidianHold` comment line wrapped.
+- L5: the sidebar's plain-or-Obsidian choice is `RemovalRequest.askingAboutObsidianIfOpenThere`, tested by `RemoveCourseAsksAboutObsidianTests.testTheSidebarAsksAboutObsidianOnlyForACourseOpenThere`.
+- L3, for Russell: an Undo or Redo refused about one of Plantoir's own files (a stylesheet, a json record) still says nothing, in the menu and the window; its words are his. Likewise a Settings change's plain "Undo" (above).
+- L1, Help changed only where a sentence became untrue (Help build 14 of 14 OK):
+  - `help/pages/schedule-deploy.md`, "Remove a scheduled deploy" step 2. Old: "An alert titled {{control:removeScheduledDeployQuestion}} opens. It says when the deploy was set for. Press {{control:removeScheduledDeployButton}}, or press {{control:removeScheduledDeployCancel}} to keep the deploy." New: "The scheduled deploy is removed. To take this back, choose {{menu:editUndo}}." The three controls stay in `help/controls.json`, now unused (a warning).
+  - `help/pages/rename-remove.md`, "Remove a course" step 3 gains at its end: "If the course is open in Obsidian, the alert asks instead whether to close Obsidian and remove the course."
+  - Listed, not changed: `start-of-year.md` "Undo it" lacks Round 36's deployed-since sentence; `make-room.md`'s "Choose Edit > Undo to take this back." under "The way back is the backup"; `putThemBack` unused; `help/outline.json` and `help/scenes.json` still describe Make Room's dropped sentence.
+- Left as it is (with Russell): the Obsidian question in place of "Remove ICS3U?".
+
+### Set aside
+- None new for these items. A deletion failing for a reason other than no answer shows the same words; log: "offered, not deleted (<why>)".

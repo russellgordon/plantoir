@@ -2461,19 +2461,11 @@ struct SidebarView: View {
     /// number 10): its own question, in place of the plain one, never after
     /// it, so the teacher is asked once.
     func askAboutObsidianInsteadIfTheCourseIsOpenThere(_ course: Course) {
-        guard let request = removalRequest, request.sectionNumber == nil else {
+        guard let request = removalRequest else {
             return
         }
-        let openVaultPaths: [String] = FolderActions.openVaultPathsNow
-        if !ScheduledDeployCleanup.courseIsOpenInObsidian(course, openVaultPaths: openVaultPaths) {
-            return
-        }
-        removalRequest = RemovalRequest(
-            courseCode: request.courseCode,
-            sectionNumber: nil,
-            title: CourseRenamer.obsidianHoldTitle(course: course.displayCode),
-            message: ScheduledDeployCleanup.removeCourseObsidianQuestion,
-            openVaultPaths: openVaultPaths
+        removalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
+            request, course: course, openVaultPaths: FolderActions.openVaultPathsNow
         )
     }
 
@@ -2566,7 +2558,7 @@ struct SidebarView: View {
 
 /// One section's scheduled deploy, as the sidebar's sheet and alert pass it
 /// around. `when` is nil while asking for a time, and carries the agent's own
-/// moment while asking whether to cancel it.
+/// moment when it is removed (#1091: removing it asks nothing first).
 struct ScheduledDeployRequest: Identifiable {
 
     // MARK: - Stored properties
@@ -2607,6 +2599,29 @@ struct RemovalRequest: Identifiable {
             return ScheduledDeployCleanup.removeCourseObsidianButton
         }
         return "Remove"
+    }
+
+    // MARK: - Functions
+
+    /// The question a removal asks (#1092): a whole course open in Obsidian
+    /// is asked the Obsidian question in place of `request`; any other
+    /// removal keeps `request` as it is.
+    static func askingAboutObsidianIfOpenThere(
+        _ request: RemovalRequest, course: Course, openVaultPaths: [String]
+    ) -> RemovalRequest {
+        if request.sectionNumber != nil {
+            return request
+        }
+        if !ScheduledDeployCleanup.courseIsOpenInObsidian(course, openVaultPaths: openVaultPaths) {
+            return request
+        }
+        return RemovalRequest(
+            courseCode: request.courseCode,
+            sectionNumber: nil,
+            title: CourseRenamer.obsidianHoldTitle(course: course.displayCode),
+            message: ScheduledDeployCleanup.removeCourseObsidianQuestion,
+            openVaultPaths: openVaultPaths
+        )
     }
 
     var id: String {
