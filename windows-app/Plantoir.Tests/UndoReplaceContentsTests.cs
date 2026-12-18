@@ -345,7 +345,7 @@ public sealed class UndoReplaceContentsTests : IDisposable
     /// it; before's zip holds the contents before (less what it left out,
     /// which the leftOut zip holds), after's the backup's.
     /// </summary>
-    private UndoOp MakeTheStep(UndoJournal journal, bool withLeftOut = false, bool archiveListsDifferently = false)
+    private UndoOp MakeTheStep(UndoJournal journal, bool withLeftOut = false, bool archiveListsDifferently = false, bool withAnotherPage = false)
     {
         Directory.CreateDirectory(Path.Combine(Courses, ".internal"));
         var before = new Dictionary<string, string>(ContentsBefore);
@@ -371,10 +371,26 @@ public sealed class UndoReplaceContentsTests : IDisposable
         op["blobs"] = new JsonArray(listingBefore.Sha, listingAfter.Sha);
         if (leftOutZip is not null)
             op["leftOut"] = new JsonObject { ["zip"] = LeftOutZip, ["identity"] = ((JsonObject)SideOf(leftOutZip, LeftOutZip, ShaA)["identity"]!).DeepClone() };
+        var ops = new JsonArray(op);
+        var blobs = new List<byte[]> { listingBefore.Bytes, listingAfter.Bytes };
+        if (withAnotherPage)
+        {
+            // A page elsewhere, written by the same step (the door writes its after).
+            byte[] pageBefore = System.Text.Encoding.UTF8.GetBytes(OtherPageBefore);
+            byte[] pageAfter = System.Text.Encoding.UTF8.GetBytes(OtherPageAfter);
+            WriteAll(Folder, new Dictionary<string, string> { [OtherPagePath] = OtherPageBefore });
+            ops.Add(new JsonObject
+            {
+                ["kind"] = UndoOp.WriteFile, ["path"] = OtherPagePath, ["beforeSha"] = UndoCheck.Sha(pageBefore),
+                ["afterSha"] = UndoCheck.Sha(pageAfter), ["blobs"] = new JsonArray(UndoCheck.Sha(pageBefore), UndoCheck.Sha(pageAfter)),
+            });
+            blobs.Add(pageBefore);
+            blobs.Add(pageAfter);
+        }
         UndoOutcome made = new UndoDoor(journal).Perform(new UndoOpsDraft
         {
-            ActionKey = "restoreFromBackup", MadeBy = "menu", WorkingFolder = Folder, Course = Code, Ops = [op],
-            Blobs = [listingBefore.Bytes, listingAfter.Bytes],
+            ActionKey = "restoreFromBackup", MadeBy = "menu", WorkingFolder = Folder, Course = Code, Ops = ops,
+            Blobs = blobs,
         });
         Assert.Equal(UndoOutcomeKind.Applied, made.Kind);
         return Read(op);
@@ -480,5 +496,56 @@ public sealed class UndoReplaceContentsTests : IDisposable
             Assert.Equal(UndoOutcomeKind.Undone, new UndoDoor(Journal()).Undo().Kind);
         }
         Assert.True(op.Readable);
+    }
+
+    private const string OtherPagePath = "courses/MDM4U/notes.md";
+    private const string OtherPageBefore = "notes before\n";
+    private const string OtherPageAfter = "notes as the step left them\n";
+
+    private string OtherPageText() => File.ReadAllText(UndoDoor.FullPath(Folder, OtherPagePath));
+
+    /// <summary>
+    /// (13, S4a's leftover: the mac's two-op test) An Undo of a step that holds
+    /// the replaceContents and one page elsewhere, killed before anything
+    /// moved, between the course and the page, and after both: recovery
+    /// leaves the course and the page both as they were or both as the step
+    /// left them, putting a course's contents back only by the restore the
+    /// other way, and the list says which.
+    /// </summary>
+    [Theory]
+    [InlineData("before the course")]
+    [InlineData("between the course and the page")]
+    [InlineData("after the page")]
+    public void ATwoOpStepKilledAtEachPointIsAllOrNone(string point)
+    {
+        UndoJournal journal = Journal();
+        UndoOp op = MakeTheStep(journal, withAnotherPage: true);
+        var stopping = new UndoSeams { StopsHere = (stop, _) => stop == "afterUndoing" };
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, new UndoDoor(journal, seams: stopping).Undo().Kind);
+        long seq = journal.Read().Folded.Steps.Keys.Max();
+        if (point != "before the course")
+            UndoReplaceContents.Perform(op, backward: true, Folder, $"{journal.ComputerId()}-{seq}");
+        if (point == "after the page")
+            File.WriteAllText(UndoDoor.FullPath(Folder, OtherPagePath), OtherPageBefore);
+
+        UndoJournal afterTheKill = Journal(everyProcessIsGone: true);
+        afterTheKill.WithLock(writer => { UndoRecovery.Run(writer, afterTheKill, true, false, null, null, null); });
+
+        if (point == "after the page")
+        {
+            Assert.Equal(ContentsBefore, ContentsOfTheCourse());
+            Assert.Equal(OtherPageBefore, OtherPageText());
+            Assert.Equal(UndoOutcomeKind.Redone, new UndoDoor(Journal()).Redo().Kind);
+            Assert.Equal(ContentsAfter, ContentsOfTheCourse());
+            Assert.Equal(OtherPageAfter, OtherPageText());
+        }
+        else
+        {
+            Assert.Equal(ContentsAfter, ContentsOfTheCourse());
+            Assert.Equal(OtherPageAfter, OtherPageText());
+            Assert.Equal(UndoOutcomeKind.Undone, new UndoDoor(Journal()).Undo().Kind);
+            Assert.Equal(ContentsBefore, ContentsOfTheCourse());
+            Assert.Equal(OtherPageBefore, OtherPageText());
+        }
     }
 }
