@@ -593,6 +593,11 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
 
     /// Every staging folder a restore has in `courses/.internal/restoring`.
     func restoringFolders() -> [String] {
+        return UndoRestoreFromArchivedStepTests.restoringFolders(in: coursesURL)
+    }
+
+    /// The same, for a hook that may not reach the test itself (#1094).
+    nonisolated static func restoringFolders(in coursesURL: URL) -> [String] {
         let restoring: URL = RestoreSwap.restoringFolder(coursesURL)
         var names: [String] = []
         for name in (try? FileManager.default.contentsOfDirectory(atPath: restoring.path)) ?? [] where !name.hasPrefix(".") {
@@ -623,42 +628,47 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
     func testAKilledUnpackIsSweptAndALiveOneIsNot() async throws {
         let item: ArchivedItem = try await archiveTheCourse()
         let deadOwner: String = try leaseBodyOfAKilledProcess()
-        var seenWhileLive: [String] = []
-        var seenAfterTheKill: [String] = []
-        var stagingWasThere: Bool = false
+        let seenWhileLive: LockedValue<[String]> = LockedValue([])
+        let seenAfterTheKill: LockedValue<[String]> = LockedValue([])
+        let stagingWasThere: LockedValue<Bool> = LockedValue(false)
+        let coursesURL: URL = self.coursesURL
+        // The restore runs on the test's own (main) thread, so the hook does.
         CourseRestorer.whileStaged = { (staging: URL) in
-            stagingWasThere = FileManager.default.fileExists(
-                atPath: staging.appendingPathComponent(RestoreSwap.recordName).path
-            )
-            _ = WholeCourseRestore.settleUnfinishedRestores(in: self.coursesURL)
-            seenWhileLive = self.restoringFolders()
-            // The process that wrote the record is gone, as after a kill.
-            let recordURL: URL = staging.appendingPathComponent(RestoreSwap.recordName)
-            if var record = RestoreSwap.readRecord(at: recordURL) {
-                record.owner = deadOwner
-                try? RestoreSwap.writeRecord(record, to: recordURL, flushes: false)
+            MainActor.assumeIsolated {
+                stagingWasThere.value = FileManager.default.fileExists(
+                    atPath: staging.appendingPathComponent(RestoreSwap.recordName).path
+                )
+                _ = WholeCourseRestore.settleUnfinishedRestores(in: coursesURL)
+                seenWhileLive.value = UndoRestoreFromArchivedStepTests.restoringFolders(in: coursesURL)
+                // The process that wrote the record is gone, as after a kill.
+                let recordURL: URL = staging.appendingPathComponent(RestoreSwap.recordName)
+                if var record = RestoreSwap.readRecord(at: recordURL) {
+                    record.owner = deadOwner
+                    try? RestoreSwap.writeRecord(record, to: recordURL, flushes: false)
+                }
+                _ = WholeCourseRestore.settleUnfinishedRestores(in: coursesURL)
+                seenAfterTheKill.value = UndoRestoreFromArchivedStepTests.restoringFolders(in: coursesURL)
             }
-            _ = WholeCourseRestore.settleUnfinishedRestores(in: self.coursesURL)
-            seenAfterTheKill = self.restoringFolders()
         }
         defer { CourseRestorer.whileStaged = nil }
         _ = try? restore(item)
-        XCTAssertTrue(stagingWasThere, "the staging is in the swept place, with its record")
-        XCTAssertEqual(seenWhileLive.count, 1, "a live restore's staging is never swept")
-        XCTAssertEqual(seenAfterTheKill, [], "a killed restore's staging is swept at the next reading")
+        XCTAssertTrue(stagingWasThere.value, "the staging is in the swept place, with its record")
+        XCTAssertEqual(seenWhileLive.value.count, 1, "a live restore's staging is never swept")
+        XCTAssertEqual(seenAfterTheKill.value, [], "a killed restore's staging is swept at the next reading")
         XCTAssertEqual(stagingFolders(), [], "nothing hidden beside the courses")
     }
 
     /// (16) A section's unpack is staged in the same swept place.
     func testASectionsUnpackIsStagedWhereItIsSwept() async throws {
         let item: ArchivedItem = try await archiveSectionTwo()
-        var seen: [String] = []
+        let seen: LockedValue<[String]> = LockedValue([])
+        let coursesURL: URL = self.coursesURL
         CourseRestorer.whileStaged = { (_: URL) in
-            seen = self.restoringFolders()
+            seen.value = UndoRestoreFromArchivedStepTests.restoringFolders(in: coursesURL)
         }
         defer { CourseRestorer.whileStaged = nil }
         try restore(item)
-        XCTAssertEqual(seen.count, 1, "staged where RestoreSettle sweeps")
+        XCTAssertEqual(seen.value.count, 1, "staged where RestoreSettle sweeps")
         XCTAssertEqual(restoringFolders(), [], "and removed at the end")
         XCTAssertFalse(FileManager.default.fileExists(atPath: RestoreSwap.restoringFolder(coursesURL).path))
     }

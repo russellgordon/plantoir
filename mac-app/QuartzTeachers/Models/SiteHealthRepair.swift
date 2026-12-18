@@ -18,7 +18,17 @@ enum SiteHealthRepair {
 
     /// Called once a press's step is planned and before it is made, so a
     /// test can take a place in that instant (#899 U4d-10a). Nil in the app.
-    nonisolated(unsafe) static var afterThePlan: (() -> Void)?
+    nonisolated static let afterThePlanSeam: LockedValue<(@Sendable () -> Void)?> = LockedValue(nil)
+
+    /// `afterThePlanSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var afterThePlan: (@Sendable () -> Void)? {
+        get {
+            return afterThePlanSeam.value
+        }
+        set {
+            afterThePlanSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 

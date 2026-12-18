@@ -25,24 +25,64 @@ nonisolated enum SharedMediaSweeping {
     #if DEBUG
     /// The sweep started last, so a test can await it. Nothing in the
     /// product reads it.
-    nonisolated(unsafe) static var lastStarted: Task<SharedMediaStore.SweepResult, Never>?
+    nonisolated static let lastStartedSeam: LockedValue<Task<SharedMediaStore.SweepResult, Never>?> = LockedValue(nil)
+
+    /// `lastStartedSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var lastStarted: Task<SharedMediaStore.SweepResult, Never>? {
+        get {
+            return lastStartedSeam.value
+        }
+        set {
+            lastStartedSeam.value = newValue
+        }
+    }
 
     /// How many sweeps have been started, so a test can see one door
     /// starts exactly one. Nothing in the product reads it.
-    nonisolated(unsafe) static var startCount: Int = 0
+    nonisolated static let startCountSeam: LockedValue<Int> = LockedValue(0)
+
+    /// `startCountSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var startCount: Int {
+        get {
+            return startCountSeam.value
+        }
+        set {
+            startCountSeam.value = newValue
+        }
+    }
 
     /// Whether the last sweep ran on the main thread, read by exactly one
     /// test: `@concurrent` can be lost in an edit without anything failing
     /// to compile. Nothing
     /// in the product reads it.
-    nonisolated(unsafe) static var lastRanOnTheMainThread: Bool?
+    nonisolated static let lastRanOnTheMainThreadSeam: LockedValue<Bool?> = LockedValue(nil)
+
+    /// `lastRanOnTheMainThreadSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var lastRanOnTheMainThread: Bool? {
+        get {
+            return lastRanOnTheMainThreadSeam.value
+        }
+        set {
+            lastRanOnTheMainThreadSeam.value = newValue
+        }
+    }
 
     /// Called at the moment a sweep is started, before it runs, so a test
     /// can see that a door starts its sweep only after its removals: the
     /// task runs on the global executor and can race the removal loop, so
     /// a start moved before the loop can still find the zip gone. Nothing
     /// in the product sets it.
-    nonisolated(unsafe) static var whenStarting: ((URL) -> Void)?
+    nonisolated static let whenStartingSeam: LockedValue<(@Sendable (URL) -> Void)?> = LockedValue(nil)
+
+    /// `whenStartingSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var whenStarting: (@Sendable (URL) -> Void)? {
+        get {
+            return whenStartingSeam.value
+        }
+        set {
+            whenStartingSeam.value = newValue
+        }
+    }
     #endif
 
     // MARK: - Functions
@@ -58,7 +98,9 @@ nonisolated enum SharedMediaSweeping {
             return await sweepOffTheMainActor(coursesDirectoryURL: coursesDirectoryURL)
         }
         #if DEBUG
-        startCount += 1
+        startCountSeam.change { (count: inout Int) -> Void in
+            count += 1
+        }
         lastStarted = sweep
         #endif
         return sweep

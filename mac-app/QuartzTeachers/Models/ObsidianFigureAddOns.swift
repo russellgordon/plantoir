@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Synchronization
 
 /// One Obsidian add-on Plantoir carries for a figure fence (#495): which
 /// fence it draws, and the exact files, pinned by size and SHA-256.
@@ -225,7 +226,17 @@ nonisolated enum ObsidianFigureAddOns {
     /// Called once a pass has read everything its step is planned from,
     /// before the step is planned and made, so a test can change the course
     /// in between. Nil in the app.
-    nonisolated(unsafe) static var afterThePassHasRead: (() -> Void)?
+    nonisolated static let afterThePassHasReadSeam: LockedValue<(@Sendable () -> Void)?> = LockedValue(nil)
+
+    /// `afterThePassHasReadSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var afterThePassHasRead: (@Sendable () -> Void)? {
+        get {
+            return afterThePassHasReadSeam.value
+        }
+        set {
+            afterThePassHasReadSeam.value = newValue
+        }
+    }
 
     /// The folder an add-on is written into before it is renamed into place.
     static let partialSuffix: String = ".plantoir-partial"
@@ -238,25 +249,30 @@ nonisolated enum ObsidianFigureAddOns {
 
     /// How many passes are running now, and the most ever seen at once —
     /// the second READ by a test only, which proves passes never overlap
-    /// (plan review S2). Guarded by `passesLock`.
-    private static let passesLock: NSLock = NSLock()
-    nonisolated(unsafe) private static var passesRunning: Int = 0
-    nonisolated(unsafe) private static var mostPassesSeen: Int = 0
+    /// (plan review S2). Both under one lock (#1094).
+    private static let passCounts: Mutex<PassCounts> = Mutex(PassCounts())
 
     /// The most passes ever seen running at once, and a way to start
     /// counting again.
     static var mostPassesAtOnce: Int {
-        passesLock.lock()
-        defer {
-            passesLock.unlock()
+        return passCounts.withLock { (counts: inout PassCounts) -> Int in
+            return counts.mostSeen
         }
-        return mostPassesSeen
     }
 
     static func forgetMostPassesAtOnce() {
-        passesLock.lock()
-        mostPassesSeen = 0
-        passesLock.unlock()
+        passCounts.withLock { (counts: inout PassCounts) -> Void in
+            counts.mostSeen = 0
+        }
+    }
+
+    /// How many passes are running now, and the most ever seen at once.
+    struct PassCounts {
+
+        // MARK: - Stored properties
+
+        var running: Int = 0
+        var mostSeen: Int = 0
     }
 
     // MARK: - Functions
@@ -471,16 +487,16 @@ nonisolated enum ObsidianFigureAddOns {
         if addOns.isEmpty {
             return []
         }
-        ObsidianFigureAddOns.passesLock.lock()
-        ObsidianFigureAddOns.passesRunning += 1
-        if ObsidianFigureAddOns.passesRunning > ObsidianFigureAddOns.mostPassesSeen {
-            ObsidianFigureAddOns.mostPassesSeen = ObsidianFigureAddOns.passesRunning
+        ObsidianFigureAddOns.passCounts.withLock { (counts: inout PassCounts) -> Void in
+            counts.running += 1
+            if counts.running > counts.mostSeen {
+                counts.mostSeen = counts.running
+            }
         }
-        ObsidianFigureAddOns.passesLock.unlock()
         defer {
-            ObsidianFigureAddOns.passesLock.lock()
-            ObsidianFigureAddOns.passesRunning -= 1
-            ObsidianFigureAddOns.passesLock.unlock()
+            ObsidianFigureAddOns.passCounts.withLock { (counts: inout PassCounts) -> Void in
+                counts.running -= 1
+            }
         }
         let fileManager: FileManager = FileManager.default
         let settingsURL: URL = courseURL.appendingPathComponent(ObsidianAddOns.settingsFolderName)

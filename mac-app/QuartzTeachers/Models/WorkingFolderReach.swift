@@ -42,7 +42,17 @@ nonisolated enum WorkingFolderReach {
     /// Replaces the home folder the check compares against — for tests,
     /// which point it at a throwaway `home/` beside a throwaway `outside/`.
     /// Nil in the product.
-    nonisolated(unsafe) static var homeFolderOverride: URL?
+    nonisolated static let homeFolderOverrideSeam: LockedValue<URL?> = LockedValue(nil)
+
+    /// `homeFolderOverrideSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var homeFolderOverride: URL? {
+        get {
+            return homeFolderOverrideSeam.value
+        }
+        set {
+            homeFolderOverrideSeam.value = newValue
+        }
+    }
 
     // MARK: - Computed properties
 

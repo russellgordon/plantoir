@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Synchronization
 import Observation
 
 /// One window with a working folder open, as the menu looks for the front
@@ -589,30 +590,27 @@ final class UndoMenuState {
 }
 
 /// A flag raised from any thread and lowered by the menu (#1071 D7).
-nonisolated final class UndoMenuFlag: @unchecked Sendable {
+nonisolated final class UndoMenuFlag: Sendable {
 
     // MARK: - Stored properties
 
-    private let guardLock: NSLock = NSLock()
-
-    private var raised: Bool = false
+    /// Whether it is raised, under a `Mutex` the compiler checks (#1094).
+    private let raised: Mutex<Bool> = Mutex(false)
 
     // MARK: - Functions
 
     func raise() {
-        guardLock.lock()
-        raised = true
-        guardLock.unlock()
+        raised.withLock { (isRaised: inout Bool) -> Void in
+            isRaised = true
+        }
     }
 
     /// Lowers it; true when it was raised.
     func lower() -> Bool {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return raised.withLock { (isRaised: inout Bool) -> Bool in
+            let was: Bool = isRaised
+            isRaised = false
+            return was
         }
-        let was: Bool = raised
-        raised = false
-        return was
     }
 }

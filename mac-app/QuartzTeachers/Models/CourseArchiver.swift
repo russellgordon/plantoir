@@ -900,7 +900,17 @@ enum CourseArchiver {
     /// `CoursePageCopier.lastPassRanOnTheMainThread` is: `@concurrent` is an
     /// annotation an edit can lose without anything failing to compile.
     /// Nothing in the product reads it.
-    nonisolated(unsafe) static var lastZipRanOnTheMainThread: Bool?
+    nonisolated static let lastZipRanOnTheMainThreadSeam: LockedValue<Bool?> = LockedValue(nil)
+
+    /// `lastZipRanOnTheMainThreadSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var lastZipRanOnTheMainThread: Bool? {
+        get {
+            return lastZipRanOnTheMainThreadSeam.value
+        }
+        set {
+            lastZipRanOnTheMainThreadSeam.value = newValue
+        }
+    }
 
     /// **The one door every zip goes through, and it is off the main actor**
     /// (#351).

@@ -65,7 +65,17 @@ enum SectionAdder {
     /// Called once every page the step is planned from has been read and
     /// before anything is handed to the step, so a test can change a page
     /// in that moment (#899 U4d-2). Nil in the app.
-    nonisolated(unsafe) static var afterThePlanIsRead: (@Sendable () -> Void)?
+    nonisolated static let afterThePlanIsReadSeam: LockedValue<(@Sendable () -> Void)?> = LockedValue(nil)
+
+    /// `afterThePlanIsReadSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var afterThePlanIsRead: (@Sendable () -> Void)? {
+        get {
+            return afterThePlanIsReadSeam.value
+        }
+        set {
+            afterThePlanIsReadSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 

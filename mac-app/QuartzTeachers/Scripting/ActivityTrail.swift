@@ -1825,7 +1825,17 @@ nonisolated enum ActivityTrail {
     // MARK: - Stored properties
 
     /// Where lines go. Replaceable so a test can point it somewhere of its own.
-    nonisolated(unsafe) static var store: ProblemReportStore = ProblemReportStore.standard
+    nonisolated static let storeSeam: LockedValue<ProblemReportStore> = LockedValue(ProblemReportStore.standard)
+
+    /// `storeSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var store: ProblemReportStore {
+        get {
+            return storeSeam.value
+        }
+        set {
+            storeSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 

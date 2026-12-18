@@ -215,8 +215,8 @@ final class UndoRestoreSetAsideRestoreTests: XCTestCase {
         let id: String = try FolderIdentityFile.identifier(forWorkingFolder: fixture.rootURL)
         _ = try beginAStep(writing: ["courses/ICS3U/section1/a.md"], in: UndoWorkingFolder(id: id, pathAtTheTime: fixture.rootURL.path))
         let journal: UndoJournal = UndoJournal(folderURL: listFolder)
-        var keysReached: Bool = false
-        var refusedThere: Bool = false
+        let keysReached: LockedValue<Bool> = LockedValue(false)
+        let refusedThere: LockedValue<Bool> = LockedValue(false)
         let hooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks(
             move: { (source: URL, destination: URL) throws in
                 try FileManager.default.moveItem(at: source, to: destination)
@@ -225,17 +225,17 @@ final class UndoRestoreSetAsideRestoreTests: XCTestCase {
                 if point != .perSectionKeysPutBack {
                     return
                 }
-                keysReached = true
+                keysReached.value = true
                 do {
                     try journal.withLock(waitingAtMost: 0) { (_: UndoJournalWriter) in }
                 } catch UndoJournalError.lockBusy {
-                    refusedThere = true
+                    refusedThere.value = true
                 }
             }
         )
         try CourseRestorer.restoreSection(1, from: try item(fixture), coursesDirectoryURL: fixture.coursesDirectoryURL, hooks: hooks)
-        XCTAssertTrue(keysReached)
-        XCTAssertTrue(refusedThere, "the per-section keys were written outside the list's lock")
+        XCTAssertTrue(keysReached.value)
+        XCTAssertTrue(refusedThere.value, "the per-section keys were written outside the list's lock")
     }
 
     // MARK: - A one-section restore

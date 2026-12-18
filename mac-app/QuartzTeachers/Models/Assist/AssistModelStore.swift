@@ -45,7 +45,17 @@ final class AssistModelStore {
     /// the weights off the machine it was running on — several gigabytes the
     /// developer then re-downloads, having been given no reason to connect it
     /// to a green test run.
-    nonisolated(unsafe) static var directoryOverride: URL?
+    nonisolated static let directoryOverrideSeam: LockedValue<URL?> = LockedValue(nil)
+
+    /// `directoryOverrideSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var directoryOverride: URL? {
+        get {
+            return directoryOverrideSeam.value
+        }
+        set {
+            directoryOverrideSeam.value = newValue
+        }
+    }
 
     /// `~/Library/Application Support/Plantoir/models`.
     ///
@@ -260,7 +270,7 @@ final class AssistModelStore {
 
 /// URLSession calls back on its own queue, so every hop into the store is
 /// bounced to the main actor where the observable state lives.
-private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, Sendable {
 
     // MARK: - Stored properties
 

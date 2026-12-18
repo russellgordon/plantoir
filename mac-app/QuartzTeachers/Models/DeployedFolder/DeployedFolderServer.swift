@@ -672,25 +672,47 @@ actor DeployedFolderServer {
 }
 
 /// Resumes a continuation once, however many times the listener's state
-/// changes. Its state is touched only on the delivery queue.
-nonisolated final class OneAnswer: @unchecked Sendable {
+/// changes. Its state is touched only on the delivery queue, and kept under
+/// a `Mutex` so the compiler checks that (#1094).
+nonisolated final class OneAnswer: Sendable {
 
     // MARK: - Stored properties
 
-    private var given: Bool = false
+    /// Whether an answer was given, and whether it was that it is listening.
+    private struct Given {
+
+        // MARK: - Stored properties
+
+        var isGiven: Bool = false
+
+        var wasReady: Bool = false
+    }
+
+    private let given: Mutex<Given> = Mutex(Given())
+
+    // MARK: - Computed properties
 
     /// Whether the answer given was that it is listening.
-    private(set) var wasReady: Bool = false
+    var wasReady: Bool {
+        return given.withLock { (state: inout Given) -> Bool in
+            return state.wasReady
+        }
+    }
 
     // MARK: - Functions
 
     func give(_ value: Bool, to continuation: CheckedContinuation<Bool, Never>) {
-        if given {
-            return
+        let isFirst: Bool = given.withLock { (state: inout Given) -> Bool in
+            if state.isGiven {
+                return false
+            }
+            state.isGiven = true
+            state.wasReady = value
+            return true
         }
-        given = true
-        wasReady = value
-        continuation.resume(returning: value)
+        if isFirst {
+            continuation.resume(returning: value)
+        }
     }
 }
 

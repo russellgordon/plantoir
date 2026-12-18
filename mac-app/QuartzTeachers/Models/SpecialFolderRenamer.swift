@@ -150,12 +150,32 @@ enum SpecialFolderRenamer {
     /// Tests only: called as the plan is about to read each page, off the
     /// main actor, so a test can hold the plan open on an event (U4b part
     /// seven's review, M1). Nil in the app.
-    nonisolated(unsafe) static var planReadsAPage: (@Sendable (URL) -> Void)?
+    nonisolated static let planReadsAPageSeam: LockedValue<(@Sendable (URL) -> Void)?> = LockedValue(nil)
+
+    /// `planReadsAPageSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var planReadsAPage: (@Sendable (URL) -> Void)? {
+        get {
+            return planReadsAPageSeam.value
+        }
+        set {
+            planReadsAPageSeam.value = newValue
+        }
+    }
 
     /// Tests only: called once the plan's walk, on its own thread, has
     /// ended, however it ended, so a test can tell a cancelled plan has
     /// stopped. Nil in the app.
-    nonisolated(unsafe) static var planHasEnded: (@Sendable () -> Void)?
+    nonisolated static let planHasEndedSeam: LockedValue<(@Sendable () -> Void)?> = LockedValue(nil)
+
+    /// `planHasEndedSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var planHasEnded: (@Sendable () -> Void)? {
+        get {
+            return planHasEndedSeam.value
+        }
+        set {
+            planHasEndedSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 

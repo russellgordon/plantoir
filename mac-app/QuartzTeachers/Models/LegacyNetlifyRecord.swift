@@ -29,7 +29,17 @@ extension DeployCommand {
     /// beside their place and before the rename, as a process that died
     /// there would (the hook may truncate the file, as a death mid-write
     /// leaves it); true stops it. Nil in the app.
-    nonisolated(unsafe) static var bringInDiesAfterWriting: ((URL) -> Bool)?
+    nonisolated static let bringInDiesAfterWritingSeam: LockedValue<(@Sendable (URL) -> Bool)?> = LockedValue(nil)
+
+    /// `bringInDiesAfterWritingSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var bringInDiesAfterWriting: (@Sendable (URL) -> Bool)? {
+        get {
+            return bringInDiesAfterWritingSeam.value
+        }
+        set {
+            bringInDiesAfterWritingSeam.value = newValue
+        }
+    }
 
     // MARK: - Types
 

@@ -84,10 +84,19 @@ nonisolated enum ScheduledPublishNotice {
     /// poster refuses under the suite as well, so a test that forgets cannot
     /// reach the notification centre either way.
     ///
-    /// `nonisolated(unsafe)` for the reason `ActivityTrail.store` is: the run
-    /// launchd fires is `nonisolated` and reads it once, and only tests write it,
-    /// on one thread, before anything reads it.
-    nonisolated(unsafe) static var poster: any NotificationPosting = defaultPoster()
+    /// Under a lock, as `ActivityTrail.store` is (#1094): the run launchd
+    /// fires is `nonisolated` and reads it once, and only tests write it.
+    nonisolated static let posterSeam: LockedValue<any NotificationPosting> = LockedValue(defaultPoster())
+
+    /// `posterSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var poster: any NotificationPosting {
+        get {
+            return posterSeam.value
+        }
+        set {
+            posterSeam.value = newValue
+        }
+    }
 
     /// How long the run waits for macOS before leaving anyway.
     ///

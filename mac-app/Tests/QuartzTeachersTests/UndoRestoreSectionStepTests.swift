@@ -480,16 +480,18 @@ final class UndoRestoreSectionStepTests: XCTestCase {
             defer { try? FileManager.default.removeItem(at: killed) }
             let list: URL = listFolder
             let point: Int = killPoint
-            var seen: Int = 0
-            var recordNamedTheStep: Bool = false
-            var pagesWritten: Int = 0
+            let seen: LockedValue<Int> = LockedValue(0)
+            let recordNamedTheStep: LockedValue<Bool> = LockedValue(false)
+            let pagesWritten: LockedValue<Int> = LockedValue(0)
             let coursesURL: URL = made.fixture.coursesDirectoryURL
-            let killHere: () throws -> Void = { () throws in
-                if seen == point {
+            let killHere: @Sendable () throws -> Void = { () throws in
+                if seen.value == point {
                     try UndoRestoreFromBackupStepTests.copy(workingRoot, to: killed.appendingPathComponent("root"))
                     try UndoRestoreFromBackupStepTests.copy(list, to: killed.appendingPathComponent("list"))
                 }
-                seen += 1
+                seen.change { (count: inout Int) -> Void in
+                    count += 1
+                }
             }
             let hooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks(
                 move: { (source: URL, destination: URL) throws in
@@ -497,7 +499,7 @@ final class UndoRestoreSectionStepTests: XCTestCase {
                     for record in fold?.inFlight ?? [] where record.step.action?.key == "restoreFromBackup" {
                         let stepID: String = "\((try? UndoJournal(folderURL: list).computerID()) ?? "")-\(record.step.seq)"
                         if UndoRestoreFromBackupStepTests.aRestoreRecordNames(stepID, coursesDirectoryURL: coursesURL) {
-                            recordNamedTheStep = true
+                            recordNamedTheStep.value = true
                         }
                     }
                     try killHere()
@@ -508,7 +510,9 @@ final class UndoRestoreSectionStepTests: XCTestCase {
                     case .stepBegun, .committed, .perSectionKeysPutBack:
                         try killHere()
                     case .aSharedPageWritten:
-                        pagesWritten += 1
+                        pagesWritten.change { (count: inout Int) -> Void in
+                            count += 1
+                        }
                         try killHere()
                     case .staged, .setAside:
                         break
@@ -516,9 +520,9 @@ final class UndoRestoreSectionStepTests: XCTestCase {
                 }
             )
             try restore(made, hooks: hooks)
-            momentsSeen = seen
-            pageMoments = pagesWritten
-            XCTAssertTrue(recordNamedTheStep, "the restore's record carries the step")
+            momentsSeen = seen.value
+            pageMoments = pagesWritten.value
+            XCTAssertTrue(recordNamedTheStep.value, "the restore's record carries the step")
 
             let killedRoot: URL = killed.appendingPathComponent("root")
             let killedCourses: URL = killedRoot.appendingPathComponent("courses")
