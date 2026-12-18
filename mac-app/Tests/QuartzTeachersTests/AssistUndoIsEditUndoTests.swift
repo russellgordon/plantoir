@@ -217,7 +217,9 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
     }
 
     /// Edit ▸ Redo greyed (nothing undone yet) moves nothing from the
-    /// window either. MUST FAIL with the redo run though greyed.
+    /// window either, and the window says there is nothing to redo. MUST FAIL
+    /// with the redo run though greyed, or with "redo that" ending in silence
+    /// (must-fail row 9 of 899-mac-a-mustfail.json).
     func testAGreyedRedoMovesNothing() async throws {
         let seen: EditUndoSeen = EditUndoSeen()
         let menu = try await aMenu(named: "redo-greyed", seen: seen)
@@ -225,6 +227,8 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         let answer: EditUndoForTheWindow = await menu.model.chooseFromTheAssistantWindow(.forward, folderPath: menu.folderPath, courseCode: "TST1O")
         XCTAssertEqual(answer, EditUndoForTheWindow.greyed)
         XCTAssertEqual(seen.moves, [])
+        let reply: AssistToolOutcome = AssistToolRunner.outcome(ofTheWindows: answer, direction: .forward)
+        XCTAssertEqual(reply.summary, AssistWording.nothingToRedoInThisWorkingFolder)
     }
 
     // MARK: - Functions: "redo that" and "put it back"
