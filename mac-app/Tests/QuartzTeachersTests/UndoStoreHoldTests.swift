@@ -374,7 +374,7 @@ final class UndoStoreHoldTests: XCTestCase {
 
 /// The fixture Trash, noting at each call whether the step's hold is
 /// already on the disk (#899 U5d, review MEDIUM 1).
-nonisolated final class UndoTrashSeeingTheHold: UndoTrashing, @unchecked Sendable {
+nonisolated final class UndoTrashSeeingTheHold: UndoTrashing, Sendable {
 
     // MARK: - Stored properties
 
@@ -382,7 +382,18 @@ nonisolated final class UndoTrashSeeingTheHold: UndoTrashing, @unchecked Sendabl
 
     let holdPath: String
 
-    var holdWasThere: [Bool] = []
+    private let storedHoldWasThere: UndoSeam<[Bool]> = UndoSeam([])
+
+    // MARK: - Computed properties
+
+    var holdWasThere: [Bool] {
+        get {
+            return storedHoldWasThere.value
+        }
+        set {
+            storedHoldWasThere.value = newValue
+        }
+    }
 
     // MARK: - Initializer
 
@@ -394,7 +405,10 @@ nonisolated final class UndoTrashSeeingTheHold: UndoTrashing, @unchecked Sendabl
     // MARK: - Functions
 
     func moveToTrash(_ url: URL) throws -> URL {
-        holdWasThere.append(FileManager.default.fileExists(atPath: holdPath))
+        let holdIsThere: Bool = FileManager.default.fileExists(atPath: holdPath)
+        storedHoldWasThere.change { (all: inout [Bool]) -> Void in
+            all.append(holdIsThere)
+        }
         return try fixture.moveToTrash(url)
     }
 }

@@ -139,7 +139,7 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         let outcome: AssistToolOutcome = await runner.run(call: SectionVerbs.call("undo_last_change", [:]))
         XCTAssertEqual(seen.moves, [.backward])
         XCTAssertEqual(seen.namedSteps, [UndoJudgedStep.numbered(1)])
-        XCTAssertEqual(outcome.summary, "Undo Add Section")
+        XCTAssertEqual(outcome.summary, "Done: Undo Add Section. To put it back, say “redo that” or choose Edit > Redo.")
         XCTAssertEqual(seen.coursesShown, ["TST1O"], "the course is shown as after the menu's Undo")
     }
 
@@ -166,6 +166,8 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         let answer: EditUndoForTheWindow = await menu.model.chooseFromTheAssistantWindow(.backward, folderPath: menu.folderPath, courseCode: "TST1O")
         XCTAssertEqual(answer, EditUndoForTheWindow.greyed)
         XCTAssertEqual(seen.moves, [])
+        let outcome: AssistToolOutcome = AssistToolRunner.outcome(ofTheWindows: answer, direction: .forward)
+        XCTAssertEqual(outcome.summary, "There is nothing to redo in this working folder right now.")
     }
 
     /// The window's folder's list, not the front window's: another folder in
@@ -192,7 +194,7 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         let outcome: AssistToolOutcome = await runner.run(call: SectionVerbs.call("undo_last_change", [:]))
         XCTAssertEqual(seen.moves, [])
         XCTAssertEqual(seen.saidTitled, [])
-        XCTAssertEqual(outcome.summary, AssistWording.nothingToUndo)
+        XCTAssertEqual(outcome.summary, "There is nothing to undo in this working folder right now. Anything older is in Plantoir's Backups list.")
     }
 
     /// A refusal says in the window the very words the menu says in its
@@ -215,7 +217,9 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
     }
 
     /// Edit ▸ Redo greyed (nothing undone yet) moves nothing from the
-    /// window either. MUST FAIL with the redo run though greyed.
+    /// window either, and the window says there is nothing to redo. MUST FAIL
+    /// with the redo run though greyed, or with "redo that" ending in silence
+    /// (must-fail row 9 of 899-mac-a-mustfail.json).
     func testAGreyedRedoMovesNothing() async throws {
         let seen: EditUndoSeen = EditUndoSeen()
         let menu = try await aMenu(named: "redo-greyed", seen: seen)
@@ -223,6 +227,8 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         let answer: EditUndoForTheWindow = await menu.model.chooseFromTheAssistantWindow(.forward, folderPath: menu.folderPath, courseCode: "TST1O")
         XCTAssertEqual(answer, EditUndoForTheWindow.greyed)
         XCTAssertEqual(seen.moves, [])
+        let reply: AssistToolOutcome = AssistToolRunner.outcome(ofTheWindows: answer, direction: .forward)
+        XCTAssertEqual(reply.summary, AssistWording.nothingToRedoInThisWorkingFolder)
     }
 
     // MARK: - Functions: "redo that" and "put it back"
@@ -235,7 +241,7 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
         await agent.say("Redo that.")
         XCTAssertEqual(directions.seen, [.forward])
         XCTAssertEqual(userMessages(in: agent), 0, "the model was asked")
-        XCTAssertEqual(agent.entries.last?.text, "Redo Add Section")
+        XCTAssertEqual(agent.entries.last?.text, "Done: Redo Add Section. To take it back again, say “undo that” or choose Edit > Undo.")
     }
 
     /// "Put it back" straight after an Undo is Edit ▸ Redo. MUST FAIL with

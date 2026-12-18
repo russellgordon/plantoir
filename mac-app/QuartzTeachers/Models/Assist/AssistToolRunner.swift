@@ -190,7 +190,7 @@ final class AssistToolRunner {
 
     /// How many times this runner has written the teacher's files WITHOUT
     /// adding an undo entry (#531): Make Room for Classes (which records none
-    /// on purpose — `makingRoomCannotBeUndone`), an undo that put some files
+    /// on purpose), an undo that put some files
     /// back but kept its entry because others were in the way, and a publish
     /// or hide that wrote pages and then stopped part way (#412, whose entry
     /// is abandoned on the throw). The Section menu reads it beside the undo
@@ -3062,22 +3062,42 @@ final class AssistToolRunner {
     }
 
     /// What the window shows for Edit ▸ Undo or Redo chosen from it: the
-    /// item's own title when the step moved, the menu's own words when it
-    /// refused (Round 21), and for a greyed item or a move that moved
-    /// nothing, the released "nothing to undo" sentence for an Undo
-    /// (PARKED, u7-16 notes: it speaks of this conversation) and nothing for
-    /// a Redo (PARKED: no ruled words).
+    /// approved reply naming the item's own title when the step moved
+    /// (Round 34 number 1, Round 37 number 2), the menu's own words when it
+    /// refused (Round 21), that Cancel was chosen at the Obsidian question
+    /// (Round 37 number 3), and for a greyed item or a move that moved
+    /// nothing, that there is nothing to undo or redo in this working folder.
     static func outcome(ofTheWindows answer: EditUndoForTheWindow, direction: UndoDirection) -> AssistToolOutcome {
         switch answer {
         case .moved(let title):
-            return AssistToolOutcome.wrote(title, detail: title)
+            var reply: String = AssistWording.editRedoDone(title)
+            if direction == UndoDirection.backward {
+                reply = AssistWording.editUndoDone(title)
+            }
+            return AssistToolOutcome.wrote(reply, detail: reply)
         case .refused(let words):
             return AssistToolOutcome.refused(words.sentence)
+        case .cancelled(let title):
+            // Cancel at the Obsidian question (Round 37 number 3): the
+            // step's own name, the title less its Undo or Redo.
+            if direction == UndoDirection.backward {
+                return AssistToolOutcome.refused(AssistWording.editUndoCancelled(AssistWording.theStep(inTitle: title, verb: "Undo ")))
+            }
+            return AssistToolOutcome.refused(AssistWording.editRedoCancelled(AssistWording.theStep(inTitle: title, verb: "Redo ")))
+        case .refusedWithoutWords:
+            // Refused, still on the list, and no words ruled for why (the
+            // review of Mac A, M1): the window says nothing, as the menu
+            // does, never "nothing to undo"; the model is told the truth.
+            return AssistToolOutcome(
+                summary: "",
+                detail: "Nothing was changed. The change is still on the Edit menu's list.",
+                shouldContinue: false
+            )
         case .greyed, .movedNothing:
             if direction == UndoDirection.backward {
-                return AssistToolOutcome.refused(AssistWording.nothingToUndo)
+                return AssistToolOutcome.refused(AssistWording.nothingToUndoInThisWorkingFolder)
             }
-            return AssistToolOutcome.refused("")
+            return AssistToolOutcome.refused(AssistWording.nothingToRedoInThisWorkingFolder)
         }
     }
 
@@ -4667,19 +4687,6 @@ final class AssistToolRunner {
                 renaming: request.plan.renames.count,
                 noun: request.located.course.configuration.classNoun
             ))
-            // And that the undo will not help (#185). The plan is where a
-            // teacher can still say no, and a duplicate that moves other
-            // classes IS a make-room, so it says what make-room's plan has
-            // always said — gated on the same `movesAnythingElse` that
-            // withholds the undo in `duplicateClass`, so the card warns
-            // exactly when the undo will be refused. The PLAN form, never
-            // `otherClassesMoved`: nothing has moved yet.
-            lines.append("")
-            lines.append(AssistWording.makingRoomCannotBeUndone())
-            cardLines.append("")
-            cardLines.append(AssistWording.makingRoomCannotBeUndone(
-                noun: request.located.course.configuration.classNoun
-            ))
         }
         return AssistToolOutcome.planned(
             "Worked out what duplicating “\(request.sourceTitle)” would do.",
@@ -5829,7 +5836,7 @@ final class AssistToolRunner {
             do {
                 try await step.makeOffTheMainActor()
                 return outcome
-            } catch JournaledStepError.refused(.couldNotWrite(let path), _)
+            } catch JournaledStepError.refused(.couldNotWrite(let path, _), _)
                 where path.hasPrefix(UndoOp.scheduledDeployFamily + ":") && tries <= planned.schedules.count {
                 step.forgetExternal(path)
                 outcome = .couldNotTurnOff
@@ -6288,14 +6295,6 @@ final class AssistToolRunner {
         var lines: [String] = [plan.describe(noun: noun)]
         lines.append("")
         lines.append("The new pages start hidden, so nothing changes on the site until you publish them.")
-        if plan.movesAnythingElse {
-            lines.append("")
-            if fromTheMenu {
-                lines.append(AssistWording.makingRoomCannotBeUndoneFromTheMenu(noun: noun))
-            } else {
-                lines.append(AssistWording.makingRoomCannotBeUndone(noun: noun))
-            }
-        }
         return lines.joined(separator: "\n")
     }
 

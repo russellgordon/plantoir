@@ -273,6 +273,71 @@ enum ScheduledDeployCleanup {
         return Outcome(stopped: stopped, unstopped: unstopped)
     }
 
+    // MARK: - Remove Course with the course open in Obsidian (#1092)
+
+    /// Remove Course's question when Obsidian has the course open (Round 37
+    /// number 10 of 2026-12-12-RULINGS-pm, `contracts/shared-rules.json` →
+    /// `undo.wording.removeCourseObsidianQuestion`), asked in place of the
+    /// plain "Remove …?" question, titled `CourseRenamer.obsidianHoldTitle`.
+    static let removeCourseObsidianQuestion: String =
+        "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\n"
+        + "To ensure that Obsidian does not show you files that have been removed by Plantoir, "
+        + "Obsidian should be closed. Proceed, closing Obsidian for you?"
+
+    /// Its button that closes Obsidian and removes the course; the other is
+    /// Cancel, on Escape (`undo.wording.removeCourseObsidianHoldButton`).
+    static let removeCourseObsidianButton: String = "Close Obsidian and Remove"
+
+    /// Said, titled `EditUndoWording.obsidianDidNotCloseTitle`, when
+    /// Obsidian is still running after Plantoir quit it: nothing was changed
+    /// (`undo.wording.removeCourseObsidianDidNotClose`).
+    static let removeCourseObsidianDidNotClose: String =
+        "Plantoir did not remove this course, because Obsidian is still open. Close Obsidian, then choose Remove Course again."
+
+    /// Whether removing this course takes away a folder Obsidian has open:
+    /// the rename's own test (`FolderActions.openVaultWouldBeStranded`), so
+    /// there is one way of telling "open in Obsidian".
+    static func courseIsOpenInObsidian(_ course: Course, openVaultPaths: [String]) -> Bool {
+        return FolderActions.openVaultWouldBeStranded(
+            byMoving: course.directoryURL.path, openVaultPaths: openVaultPaths
+        )
+    }
+
+    /// The answer "Close Obsidian and Remove": quits Obsidian, and only once
+    /// it has gone removes the course through `removeCourse` (the archive
+    /// is made there, so nothing at all is written before), then opens the
+    /// other vaults again; the rename's and Undo's sequence,
+    /// `WorkspaceModel.closingObsidian`. Obsidian still running: nothing is
+    /// removed, nothing reopened, and the result says so.
+    static func removeCourseClosingObsidian(
+        _ course: Course,
+        coursesDirectoryURL: URL,
+        openVaultPaths: [String],
+        calls: WorkspaceModel.ObsidianCalls = WorkspaceModel.ObsidianCalls.real,
+        runner: LaunchControlRunning = LaunchControl()
+    ) async -> RemovalResult {
+        var removal: RemovalResult? = nil
+        let acted: Bool = await WorkspaceModel.closingObsidian(
+            from: course.directoryURL.path,
+            after: .takenOut,
+            openVaultPaths: openVaultPaths,
+            calls: calls,
+            stopIfStillRunning: true
+        ) {
+            let result: RemovalResult = await removeCourse(course, coursesDirectoryURL: coursesDirectoryURL, runner: runner)
+            removal = result
+            return result.didRemove
+        }
+        if !acted {
+            ActivityTrail.note(
+                .removalBlocked,
+                "\(course.code) · did not remove the course, because Obsidian was still open"
+            )
+            return RemovalResult(stoppedSections: [], didRemove: false, problem: removeCourseObsidianDidNotClose)
+        }
+        return removal ?? RemovalResult(stoppedSections: [], didRemove: false, problem: nil)
+    }
+
     /// Removes a whole course: its scheduled deploys and the folder in one step.
     ///
     /// The ONE function per removal kind that the sidebar calls, so a later
@@ -411,7 +476,7 @@ enum ScheduledDeployCleanup {
     }
 
     static func failedRemoval(courseCode: String, planned: PlannedDeploys, error: Error) -> RemovalResult {
-        if case JournaledStepError.refused(.couldNotWrite(let path), _) = error,
+        if case JournaledStepError.refused(.couldNotWrite(let path, _), _) = error,
            path.hasPrefix(UndoOp.scheduledDeployFamily + ":") {
             var sections: [Int] = []
             for deploy in planned.deploys where deploy.target == path && !sections.contains(deploy.section) {

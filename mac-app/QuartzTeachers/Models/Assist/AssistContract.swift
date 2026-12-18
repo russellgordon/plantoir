@@ -63,6 +63,14 @@ enum AssistContract {
     /// Stands in for a change's own past-tense clause in the undo sentences.
     static let changePlaceholder: String = "{change}"
 
+    /// Stands in for the Edit menu item's own title in the window's replies
+    /// to "undo that" and "redo that" (#1090).
+    static let titlePlaceholder: String = "{title}"
+
+    /// Stands in for the step's own name, the item's title without its Undo
+    /// or Redo, in the window's replies after Cancel (Round 37 number 3).
+    static let stepPlaceholder: String = "{step}"
+
     /// The page a teacher named, in the duplicate sentences.
     static let pagePlaceholder: String = "{page}"
 
@@ -420,6 +428,14 @@ enum AssistContract {
             "couldNotUndo": AssistWording.couldNotUndo(changePlaceholder, leftAlone: 2),
             "undoIsStillAvailable": AssistWording.undoIsStillAvailable,
             "nothingToUndo": AssistWording.nothingToUndo,
+            // The window's "undo that" and "redo that" are Edit > Undo and
+            // Redo (Round 34 number 1, Round 37 numbers 2 and 3; #1090).
+            "editUndoDone": AssistWording.editUndoDone(titlePlaceholder),
+            "editRedoDone": AssistWording.editRedoDone(titlePlaceholder),
+            "nothingToUndoInThisWorkingFolder": AssistWording.nothingToUndoInThisWorkingFolder,
+            "nothingToRedoInThisWorkingFolder": AssistWording.nothingToRedoInThisWorkingFolder,
+            "editUndoCancelled": AssistWording.editUndoCancelled(stepPlaceholder),
+            "editRedoCancelled": AssistWording.editRedoCancelled(stepPlaceholder),
             "startOfYearNeedsItsPlan": AssistWording.startOfYearNeedsItsPlan(course: course, section: section),
             "startOfYearPlanHasChanged": AssistWording.startOfYearPlanHasChanged(
                 course: course, section: section
@@ -571,8 +587,6 @@ enum AssistContract {
             ),
             "movedToLaterDays": AssistWording.movedToLaterDays(count: 3),
             "movedToLaterDaysForAMeeting": AssistWording.movedToLaterDays(count: 3, noun: .meeting),
-            "makingRoomCannotBeUndone": AssistWording.makingRoomCannotBeUndone(),
-            "makingRoomCannotBeUndoneForAMeeting": AssistWording.makingRoomCannotBeUndone(noun: .meeting),
             // Make-room's reply ends with this after `otherClassesMoved`
             // (#185), so the caveat has no inline copy anywhere.
             "lookTheSectionOverBeforePublishing": AssistWording.lookTheSectionOverBeforePublishing,
@@ -810,10 +824,6 @@ enum AssistContract {
             ),
             "courseIsBeingCopiedFromTheMenu": AssistWording.courseIsBeingCopiedFromTheMenu(course: course),
             "restoreFromBackupPutsItBack": AssistWording.restoreFromBackupPutsItBack,
-            "makingRoomCannotBeUndoneFromTheMenu": AssistWording.makingRoomCannotBeUndoneFromTheMenu(),
-            "makingRoomCannotBeUndoneFromTheMenuForAMeeting": AssistWording.makingRoomCannotBeUndoneFromTheMenu(
-                noun: .meeting
-            ),
             "datesToMakeRoom": AssistWording.datesToMakeRoom(),
             "datesToMakeRoomForAMeeting": AssistWording.datesToMakeRoom(noun: .meeting),
             "menuPublishPagesTitle": AssistWording.menuPublishPagesTitle(course: course, section: section),
@@ -1009,6 +1019,10 @@ enum AssistContract {
                         + "\"unpublished Unit 4, Day 23\". Never a bare count — the "
                         + "teacher asked about a class, not about a number of files.",
                 "leftAlone": "how many pages an undo could not put back, here 2",
+                "title": "the Edit menu item's own title for the step, as the menu drew it: "
+                       + "Undo Add Section, Redo Add Section",
+                "step": "the step's own name, the Edit menu item's title without its Undo or Redo: "
+                      + "Rename Course",
                 "moment": "when a deploy already scheduled for the section was set for, "
                         + "written the way the scheduled card writes its own moment "
                         + "(day, date and time in this Mac's own style), e.g. "
@@ -1049,7 +1063,6 @@ enum AssistContract {
     /// tests fail on a class key that is on neither list.
     static let wordingThatStaysClass: [String: String] = [
         "howITeachDraftingBrief": "read only by the model: it is appended to a tool result's detail",
-        "otherClassesMoved": "read only by the model: it is appended to a tool result's detail",
         "openEndedPublishRefused": "written to the model, naming publish_class_on and its onOrAfter and "
             + "before arguments; the model asks again in a narrower way",
         "menuAddClassGreyedRenameHoldsANewUnit": "about a new unit: a club numbers its pages without units",

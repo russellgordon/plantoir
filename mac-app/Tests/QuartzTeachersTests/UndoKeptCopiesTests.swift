@@ -226,14 +226,17 @@ final class UndoKeptCopiesTests: XCTestCase {
     func testTheKeptLineSaysFromTheListWhenThePageCameFromTheList() throws {
         try makeTheStep()
         try removeBlob(UndoKeptCopiesTests.after, andTakesNoNewOne: true)
-        var lines: [String] = []
+        let lines: UndoSeam<[String]> = UndoSeam([])
         let hookBefore = UndoTrailHook.keptWhatItReplacedLine
         UndoTrailHook.keptWhatItReplacedLine = { course, section, isUndo, keptOriginals, keptOfWhatItHoldsNow, putBackFromAKeptOriginal, pagesOfTheStep in
-            lines.append(UndoTrail.keptWhatItReplacedLine(
+            let line: String = UndoTrail.keptWhatItReplacedLine(
                 course: course, section: section, isUndo: isUndo, keptOriginals: keptOriginals,
                 keptOfWhatItHoldsNow: keptOfWhatItHoldsNow, putBackFromAKeptOriginal: putBackFromAKeptOriginal,
                 pagesOfTheStep: pagesOfTheStep
-            ))
+            )
+            lines.change { (all: inout [String]) in
+                all.append(line)
+            }
         }
         defer {
             UndoTrailHook.keptWhatItReplacedLine = hookBefore
@@ -241,8 +244,8 @@ final class UndoKeptCopiesTests: XCTestCase {
 
         XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }), .undone(seq: 1))
 
-        XCTAssertEqual(lines.count, 1)
-        let line: String = lines.first ?? ""
+        XCTAssertEqual(lines.value.count, 1)
+        let line: String = lines.value.first ?? ""
         XCTAssertFalse(line.contains("from what was kept beside it"), line)
         XCTAssertTrue(line.contains("Undo put back “p1.md”, but the list could not keep a copy"), line)
     }
@@ -275,14 +278,17 @@ final class UndoKeptCopiesTests: XCTestCase {
         try removeBlob(UndoKeptCopiesTests.after, andTakesNoNewOne: true)
         try removeBlob(secondBefore, andTakesNoNewOne: false)
         try secondBefore.write(to: second.deletingLastPathComponent().appendingPathComponent(".p2.md.plantoir-undo-1-apply-orig"))
-        var lines: [String] = []
+        let lines: UndoSeam<[String]> = UndoSeam([])
         let hookBefore = UndoTrailHook.keptWhatItReplacedLine
         UndoTrailHook.keptWhatItReplacedLine = { course, section, isUndo, keptOriginals, keptOfWhatItHoldsNow, putBackFromAKeptOriginal, pagesOfTheStep in
-            lines.append(UndoTrail.keptWhatItReplacedLine(
+            let line: String = UndoTrail.keptWhatItReplacedLine(
                 course: course, section: section, isUndo: isUndo, keptOriginals: keptOriginals,
                 keptOfWhatItHoldsNow: keptOfWhatItHoldsNow, putBackFromAKeptOriginal: putBackFromAKeptOriginal,
                 pagesOfTheStep: pagesOfTheStep
-            ))
+            )
+            lines.change { (all: inout [String]) in
+                all.append(line)
+            }
         }
         defer {
             UndoTrailHook.keptWhatItReplacedLine = hookBefore
@@ -291,8 +297,8 @@ final class UndoKeptCopiesTests: XCTestCase {
         XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }), .undone(seq: 1))
 
         XCTAssertEqual(try Data(contentsOf: second), secondBefore, "p2 was put back from its kept original")
-        XCTAssertEqual(lines.count, 1)
-        let line: String = lines.first ?? ""
+        XCTAssertEqual(lines.value.count, 1)
+        let line: String = lines.value.first ?? ""
         XCTAssertFalse(line.contains("from what was kept beside it"), line)
         XCTAssertTrue(line.contains("Undo put back “p1.md”, but the list could not keep a copy"), line)
     }
@@ -354,18 +360,21 @@ final class UndoKeptCopiesTests: XCTestCase {
 
     /// Every 'undo kept what it replaced' line written while `body` runs.
     func keptLines(during body: () -> Void) -> [String] {
-        var lines: [String] = []
+        let lines: UndoSeam<[String]> = UndoSeam([])
         let hookBefore = UndoTrailHook.keptWhatItReplacedLine
         UndoTrailHook.keptWhatItReplacedLine = { course, section, isUndo, keptOriginals, keptOfWhatItHoldsNow, putBackFromAKeptOriginal, pagesOfTheStep in
-            lines.append(UndoTrail.keptWhatItReplacedLine(
+            let line: String = UndoTrail.keptWhatItReplacedLine(
                 course: course, section: section, isUndo: isUndo, keptOriginals: keptOriginals,
                 keptOfWhatItHoldsNow: keptOfWhatItHoldsNow, putBackFromAKeptOriginal: putBackFromAKeptOriginal,
                 pagesOfTheStep: pagesOfTheStep
-            ))
+            )
+            lines.change { (all: inout [String]) in
+                all.append(line)
+            }
         }
         body()
         UndoTrailHook.keptWhatItReplacedLine = hookBefore
-        return lines
+        return lines.value
     }
 
     /// The part-two review of U4b, LOW 4, through the real Undo: section1's

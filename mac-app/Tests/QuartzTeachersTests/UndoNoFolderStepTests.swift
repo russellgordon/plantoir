@@ -23,7 +23,7 @@ final class UndoNoFolderStepTests: XCTestCase {
 
     var store: UserDefaults = UserDefaults.standard
 
-    var previousHook: ((_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)?
+    var previousHook: (@Sendable (_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)?
 
     static let key: String = "aPreferenceForTheNoFolderStep"
 

@@ -1,0 +1,35 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/RealHome.swift",
+    "find": "    static let stateDirectoryFlag: String = \"--state-dir\"\n",
+    "replace": "    nonisolated(unsafe) static var stateDirectoryFlag: String = \"--state-dir\"\n",
+    "classes": [
+      "DataRaceOptOutTripwireTests"
+    ],
+    "mustFail": "testTheProductAddsNoOptOutOfDataRaceChecking",
+    "breaks": "a new nonisolated(unsafe) in a file the table does not list goes unnoticed"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Scripting/OutputBuffer.swift",
+    "find": "nonisolated final class OutputBuffer: Sendable {\n",
+    "replace": "nonisolated final class OutputBuffer: @unchecked Swift.Sendable {\n",
+    "classes": [
+      "DataRaceOptOutTripwireTests"
+    ],
+    "mustFail": "testTheProductAddsNoOptOutOfDataRaceChecking",
+    "breaks": "an @unchecked conformance spelled Swift.Sendable goes unnoticed (review L2)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/RealHome.swift",
+    "find": "    static let stateDirectoryFlag: String = \"--state-dir\"\n",
+    "replace": "    nonisolated( unsafe ) static var stateDirectoryFlag: String = \"--state-dir\"\n",
+    "classes": [
+      "DataRaceOptOutTripwireTests"
+    ],
+    "mustFail": "testTheProductAddsNoOptOutOfDataRaceChecking",
+    "breaks": "nonisolated(unsafe) written with spaces inside the brackets goes unnoticed (review L2)"
+  }
+]

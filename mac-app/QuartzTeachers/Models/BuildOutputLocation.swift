@@ -85,7 +85,17 @@ nonisolated enum BuildOutputLocation {
 
     /// Where builds go. Replaceable so a test can point it somewhere of its
     /// own rather than writing into the teacher's real Application Support.
-    nonisolated(unsafe) static var buildsRootOverride: URL?
+    nonisolated static let buildsRootOverrideSeam: LockedValue<URL?> = LockedValue(nil)
+
+    /// `buildsRootOverrideSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var buildsRootOverride: URL? {
+        get {
+            return buildsRootOverrideSeam.value
+        }
+        set {
+            buildsRootOverrideSeam.value = newValue
+        }
+    }
 
     /// True inside the test bundle — and inside the APP process a UI test is
     /// driving, which is a different process with no XCTest in it at all.

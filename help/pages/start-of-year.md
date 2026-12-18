@@ -64,22 +64,7 @@ From now on, each class you publish needs the pages it uses published with it. {
 
 ## Undo it
 
-Choose {{menu:editUndo}}. The pages go back to how they were.
-
-The finished sheet from the steps above also has an {{control:startOfYearUndo}} button:
-
-1. Press {{control:startOfYearUndo}}. A sheet lists the pages that would go back to how they were.
-2. Press {{control:putThemBack}}. A page that was changed after you got the section ready stays as it is, and the sheet names it.
-
-That button's undo ends at the first of these:
-
-- the section is next deployed, a scheduled deploy included;
-- a page of the section is next published or put into draft;
-- you quit Plantoir.
-
-The sheet says of the last one:
-
-{{say:shared-rules#startOfYear.wording.undoEndsWhenYouQuit}}
+To take this back, choose {{menu:editUndo}}. The pages go back to how they were.
 
 After that, the backup made before the change is the way back. See [Back up a course and restore it](page:backups).
 

@@ -45,13 +45,15 @@ final class SharedMediaSweepDoorTests: XCTestCase {
         let (root, model) = try await openFixture()
         try writeTheSweepRecord(in: root)
         let zipOfA: URL = backupURL(nameOfA, in: root)
-        var aWasThereAtTheStart: [Bool] = []
+        let aWasThereAtTheStart: LockedValue<[Bool]> = LockedValue([])
         SharedMediaSweeping.whenStarting = { (_: URL) in
-            aWasThereAtTheStart.append(FileManager.default.fileExists(atPath: zipOfA.path))
+            aWasThereAtTheStart.change { (all: inout [Bool]) -> Void in
+                all.append(FileManager.default.fileExists(atPath: zipOfA.path))
+            }
         }
         defer { SharedMediaSweeping.whenStarting = nil }
         model.deleteBackup(try item(named: nameOfA, in: model))
-        XCTAssertEqual(aWasThereAtTheStart, [false], "one sweep, started after the zip was gone")
+        XCTAssertEqual(aWasThereAtTheStart.value, [false], "one sweep, started after the zip was gone")
         _ = await SharedMediaSweeping.lastStarted?.value
         try assertOnlyQIsGone(in: root, unlessHeldByTheDeleteStep: true)
         try assertTheOtherBackupsRestoreWhole(in: root)

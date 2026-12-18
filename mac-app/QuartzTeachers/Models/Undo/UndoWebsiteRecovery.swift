@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// #1071 D4a's review, MEDIUM 1: an Undo or Redo Deploy cut off by a crash
 /// or Force Quit after a website was set is finished or set back by the same
@@ -11,27 +12,36 @@ nonisolated enum UndoWebsiteRecovery {
 
     // MARK: - Stored properties
 
-    /// Makes the host recovery reads: set by the app at launch, never under
-    /// the test host (no test reaches a real host); a test sets a fake.
-    nonisolated(unsafe) private static var makeHost: (@Sendable () -> UndoWebsiteHost)?
+    /// What recovery keeps between calls, under one lock: the app sets the
+    /// host at launch and a test sets a fake, while a background settling
+    /// may be reading it.
+    struct State: Sendable {
 
-    /// The lists a background settling is running on, by folder path.
-    nonisolated(unsafe) private static var settling: Set<String> = []
+        // MARK: - Stored properties
 
-    private static let guardLock: NSLock = NSLock()
+        /// Makes the host recovery reads: set by the app at launch, never
+        /// under the test host (no test reaches a real host); a test sets a
+        /// fake.
+        var makeHost: (@Sendable () -> UndoWebsiteHost)? = nil
+
+        /// The lists a background settling is running on, by folder path.
+        var settling: Set<String> = []
+    }
+
+    private static let state: Mutex<State> = Mutex(State())
 
     // MARK: - Functions
 
     static func useHost(_ make: (@Sendable () -> UndoWebsiteHost)?) {
-        guardLock.lock()
-        makeHost = make
-        guardLock.unlock()
+        state.withLock { (recovery: inout State) -> Void in
+            recovery.makeHost = make
+        }
     }
 
     static func host() -> UndoWebsiteHost? {
-        guardLock.lock()
-        let make: (@Sendable () -> UndoWebsiteHost)? = makeHost
-        guardLock.unlock()
+        let make: (@Sendable () -> UndoWebsiteHost)? = state.withLock { (recovery: inout State) -> (@Sendable () -> UndoWebsiteHost)? in
+            return recovery.makeHost
+        }
         guard let make else {
             return nil
         }
@@ -179,13 +189,14 @@ nonisolated enum UndoWebsiteRecovery {
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
     ) {
         let key: String = journal.folderURL.path
-        guardLock.lock()
-        let hasAHost: Bool = makeHost != nil
-        let alreadyRunning: Bool = settling.contains(key)
-        if hasAHost && !alreadyRunning {
-            settling.insert(key)
+        let (hasAHost, alreadyRunning): (Bool, Bool) = state.withLock { (recovery: inout State) -> (Bool, Bool) in
+            let hasAHost: Bool = recovery.makeHost != nil
+            let alreadyRunning: Bool = recovery.settling.contains(key)
+            if hasAHost && !alreadyRunning {
+                recovery.settling.insert(key)
+            }
+            return (hasAHost, alreadyRunning)
         }
-        guardLock.unlock()
         if !hasAHost || alreadyRunning {
             return
         }
@@ -201,24 +212,22 @@ nonisolated enum UndoWebsiteRecovery {
     }
 
     static func finishedSettling(_ key: String) {
-        guardLock.lock()
-        settling.remove(key)
-        guardLock.unlock()
+        state.withLock { (recovery: inout State) -> Void in
+            recovery.settling.remove(key)
+        }
     }
 }
 
 /// A host that notes whether any reading or roll-back met a host that did
 /// not answer (D4a fix's review, MEDIUM A): the background settling then
 /// waits its turn on the refused-swap schedule before asking again.
-nonisolated final class UndoWebsiteAnswerWatcher: UndoWebsiteHost, @unchecked Sendable {
+nonisolated final class UndoWebsiteAnswerWatcher: UndoWebsiteHost, Sendable {
 
     // MARK: - Stored properties
 
     let base: UndoWebsiteHost
 
-    private let guardLock: NSLock = NSLock()
-
-    private var didNotAnswer: Bool = false
+    private let didNotAnswer: Mutex<Bool> = Mutex(false)
 
     // MARK: - Initializer
 
@@ -229,11 +238,9 @@ nonisolated final class UndoWebsiteAnswerWatcher: UndoWebsiteHost, @unchecked Se
     // MARK: - Functions
 
     func metAHostThatDidNotAnswer() -> Bool {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return didNotAnswer.withLock { (didNot: inout Bool) -> Bool in
+            return didNot
         }
-        return didNotAnswer
     }
 
     func live(destination: String, site: String) -> UndoWebsiteLive {
@@ -281,8 +288,8 @@ nonisolated final class UndoWebsiteAnswerWatcher: UndoWebsiteHost, @unchecked Se
     }
 
     private func noteItDidNotAnswer() {
-        guardLock.lock()
-        didNotAnswer = true
-        guardLock.unlock()
+        didNotAnswer.withLock { (didNot: inout Bool) -> Void in
+            didNot = true
+        }
     }
 }

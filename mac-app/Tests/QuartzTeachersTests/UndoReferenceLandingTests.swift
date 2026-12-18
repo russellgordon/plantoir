@@ -29,9 +29,9 @@ final class UndoReferenceLandingTests: XCTestCase {
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
-    static let groupID: String = "g-00000001"
+    nonisolated static let groupID: String = "g-00000001"
 
-    static let otherGroupID: String = "g-00000002"
+    nonisolated static let otherGroupID: String = "g-00000002"
 
     static let transcript: String = "📖 \(ReferenceCreation.pagesInstalledMarker): 1 page"
 

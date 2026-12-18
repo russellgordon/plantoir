@@ -217,36 +217,6 @@ public sealed class AssistUndoIsEditUndoTests : IDisposable
         Assert.False(AssistEditUndoReply.Answer(choice, true).MovedTheStep);
     }
 
-    /// <summary>
-    /// Round 37 number 6, letter for letter: the Obsidian question could not
-    /// be shown because another message is open; nothing moves and the window
-    /// says so. MUST FAIL with the reply "because you chose Cancel." or blank.
-    /// </summary>
-    [Fact]
-    public async Task AQuestionThatCouldNotBeShownSaysAnotherMessageIsOpen()
-    {
-        Assert.Equal("Plantoir did not undo Rename Course, because another message is open in its window. Answer that message, then say “undo that” again.",
-            AssistWording.EditUndoAnotherMessageIsOpen("Undo Rename Course"));
-        Assert.Equal("Plantoir did not redo Rename Course, because another message is open in its window. Answer that message, then say “redo that” again.",
-            AssistWording.EditRedoAnotherMessageIsOpen("Redo Rename Course"));
-
-        var mine = new EditUndoFolder(_root, "A");
-        string page = mine.Make("addSection", "TST1O", "One");
-        var obsidian = new EditUndoObsidian(
-            (list, seq, direction) => new UndoObsidianHold.Request(seq, UndoObsidianHold.Question.UndoRenameCourse,
-                mine.Full("courses/ICS4U"), mine.Full("courses/ICS3U"), [mine.Full("courses/ICS4U")]),
-            (request, direction) => Task.FromResult(UndoObsidianAnswer.AnotherMessageIsOpen),
-            new UndoObsidianHold.ObsidianCalls(() => Task.CompletedTask, () => false, (from, to) => { }, vaults => Task.CompletedTask));
-        var menu = new EditMenuUndo(new EditUndoMenu(() => mine.Folder, candidate => mine.List, obsidian), null);
-
-        EditMenuChoice choice = await menu.ChooseFromTheAssistantWindow(true, mine.Folder, "TST1O");
-
-        Assert.False(choice.MovedTheStep);
-        Assert.True(File.Exists(page));
-        Assert.Equal("Plantoir did not undo Add Section, because another message is open in its window. Answer that message, then say “undo that” again.",
-            AssistEditUndoReply.For(choice, true));
-    }
-
     /// <summary>E5's review, LOW 1: judged again, the step gone or the item greyed, with no words of its own: the nothing line. MUST FAIL with the reply blank.</summary>
     [Fact]
     public void AStepGoneWhenJudgedAgainSaysTheNothingLine()

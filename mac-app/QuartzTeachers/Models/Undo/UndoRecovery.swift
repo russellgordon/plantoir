@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Settles steps whose process died part way (plan 2.4; `undo.rule.recovery`).
 ///
@@ -55,9 +56,7 @@ nonisolated enum UndoRecovery {
 
     /// Closed steps whose staged files this process has already looked for,
     /// by list and step number.
-    nonisolated(unsafe) private static var tidied: Set<String> = []
-
-    private static let tidiedLock: NSLock = NSLock()
+    private static let tidied: Mutex<Set<String>> = Mutex([])
 
     // MARK: - Functions
 
@@ -233,9 +232,9 @@ nonisolated enum UndoRecovery {
                 continue
             }
             let key: String = writer.journal.folderURL.standardizedFileURL.path + "#" + String(seq)
-            tidiedLock.lock()
-            let done: Bool = tidied.contains(key)
-            tidiedLock.unlock()
+            let done: Bool = tidied.withLock { (tidiedKeys: inout Set<String>) -> Bool in
+                return tidiedKeys.contains(key)
+            }
             if done {
                 continue
             }
@@ -253,9 +252,9 @@ nonisolated enum UndoRecovery {
                 // Something held or locked: looked for again at the next lock.
                 continue
             }
-            tidiedLock.lock()
-            tidied.insert(key)
-            tidiedLock.unlock()
+            tidied.withLock { (tidiedKeys: inout Set<String>) -> Void in
+                tidiedKeys.insert(key)
+            }
         }
     }
 
@@ -1543,7 +1542,8 @@ nonisolated enum UndoPruning {
             // A zip a step moved to the held place (#899 u7-2) goes with
             // the step's content, by the same rule.
             if let folder = record.step.workingFolder, let root = resolveRoot(folder) {
-                UndoHeldByZip.releaseZipsInTheHeldPlace(of: record.step, root: root)
+                let neverWhollyMade: Bool = record.phase == .failed || record.phase == .rolledBack || record.phase == .interrupted
+                UndoHeldByZip.releaseZipsInTheHeldPlace(of: record.step, root: root, neverWhollyMade: neverWhollyMade)
             }
         }
     }
@@ -1680,9 +1680,7 @@ nonisolated enum UndoRefusedSwaps {
     // MARK: - Stored properties
 
     /// By step: how many refusals in a row, and when to try next.
-    nonisolated(unsafe) private static var schedule: [String: (refusals: Int, nextTry: Date)] = [:]
-
-    private static let guardLock: NSLock = NSLock()
+    private static let schedule: Mutex<[String: (refusals: Int, nextTry: Date)]> = Mutex([:])
 
     // MARK: - Functions
 
@@ -1695,38 +1693,34 @@ nonisolated enum UndoRefusedSwaps {
     }
 
     static func isDue(_ key: String, now: Date) -> Bool {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return schedule.withLock { (entries: inout [String: (refusals: Int, nextTry: Date)]) -> Bool in
+            guard let entry = entries[key] else {
+                return true
+            }
+            return now >= entry.nextTry
         }
-        guard let entry = schedule[key] else {
-            return true
-        }
-        return now >= entry.nextTry
     }
 
     static func noteARefusal(_ key: String, now: Date) {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        schedule.withLock { (entries: inout [String: (refusals: Int, nextTry: Date)]) -> Void in
+            let refusals: Int = (entries[key]?.refusals ?? 0) + 1
+            var wait: Double = UndoSwitch.refusedSwapFirstRetrySeconds
+            var doubled: Int = 1
+            while doubled < refusals && wait < UndoSwitch.refusedSwapLongestWaitSeconds {
+                wait = wait * 2
+                doubled += 1
+            }
+            if wait > UndoSwitch.refusedSwapLongestWaitSeconds {
+                wait = UndoSwitch.refusedSwapLongestWaitSeconds
+            }
+            entries[key] = (refusals: refusals, nextTry: now.addingTimeInterval(wait))
         }
-        let refusals: Int = (schedule[key]?.refusals ?? 0) + 1
-        var wait: Double = UndoSwitch.refusedSwapFirstRetrySeconds
-        var doubled: Int = 1
-        while doubled < refusals && wait < UndoSwitch.refusedSwapLongestWaitSeconds {
-            wait = wait * 2
-            doubled += 1
-        }
-        if wait > UndoSwitch.refusedSwapLongestWaitSeconds {
-            wait = UndoSwitch.refusedSwapLongestWaitSeconds
-        }
-        schedule[key] = (refusals: refusals, nextTry: now.addingTimeInterval(wait))
     }
 
     static func forget(_ key: String) {
-        guardLock.lock()
-        schedule[key] = nil
-        guardLock.unlock()
+        schedule.withLock { (entries: inout [String: (refusals: Int, nextTry: Date)]) -> Void in
+            entries[key] = nil
+        }
     }
 }
 
@@ -1738,9 +1732,7 @@ nonisolated enum UndoErrorsSaid {
 
     // MARK: - Stored properties
 
-    nonisolated(unsafe) private static var said: Set<String> = []
-
-    private static let saidLock: NSLock = NSLock()
+    private static let said: Mutex<Set<String>> = Mutex([])
 
     /// What every recovery line calls the action.
     static let launchRecovery: String = "launch recovery"
@@ -1750,9 +1742,9 @@ nonisolated enum UndoErrorsSaid {
     /// Writes the line once for `key` in this process: on the step's course
     /// and section when it has one, else with no place.
     static func noteOnce(key: String, line: String, course: String? = nil, section: Int? = nil) {
-        saidLock.lock()
-        let isNew: Bool = said.insert(key).inserted
-        saidLock.unlock()
+        let isNew: Bool = said.withLock { (saidKeys: inout Set<String>) -> Bool in
+            return saidKeys.insert(key).inserted
+        }
         if !isNew {
             return
         }
@@ -1775,8 +1767,8 @@ nonisolated enum UndoErrorsSaid {
 
     /// Only for tests: forgets every line written.
     static func forgetForATest() {
-        saidLock.lock()
-        said = []
-        saidLock.unlock()
+        said.withLock { (saidKeys: inout Set<String>) -> Void in
+            saidKeys = []
+        }
     }
 }

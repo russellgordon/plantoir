@@ -1497,19 +1497,43 @@ extension SharedMediaStoreTests {
 }
 
 /// A clock a test can move.
-final class SharedMediaTestClock: @unchecked Sendable {
+final class SharedMediaTestClock: Sendable {
 
     // MARK: - Stored properties
 
-    var now: Date = Date(timeIntervalSince1970: 1_800_000_000)
+    /// Under a lock the compiler checks (#1094).
+    private let storedNow: LockedValue<Date> = LockedValue(Date(timeIntervalSince1970: 1_800_000_000))
+
+    // MARK: - Computed properties
+
+    var now: Date {
+        get {
+            return storedNow.value
+        }
+        set {
+            storedNow.value = newValue
+        }
+    }
 }
 
 /// Somewhere a hook can leave a result.
-final class SharedMediaTestBox: @unchecked Sendable {
+final class SharedMediaTestBox: Sendable {
 
     // MARK: - Stored properties
 
-    var result: SharedMediaStore.SweepResult?
+    /// Under a lock the compiler checks (#1094).
+    private let storedResult: LockedValue<SharedMediaStore.SweepResult?> = LockedValue(nil)
+
+    // MARK: - Computed properties
+
+    var result: SharedMediaStore.SweepResult? {
+        get {
+            return storedResult.value
+        }
+        set {
+            storedResult.value = newValue
+        }
+    }
 }
 
 /// Building and reading the folders these tests need.

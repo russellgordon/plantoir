@@ -79,6 +79,12 @@ public class ContractTests
         Assert.Equal(wording["undid"]!.ToString(), AssistWording.Undid("{change}"));
         Assert.Equal(wording["undidPartly"]!.ToString(), AssistWording.UndidPartly("{change}", 2));
         Assert.Equal(wording["couldNotUndo"]!.ToString(), AssistWording.CouldNotUndo("{change}", 2));
+        // The assistant window's replies to "undo that" and "redo that" (#1090).
+        Assert.Equal(wording["editUndoDone"]!.ToString(), AssistWording.EditUndoDone("{title}"));
+        Assert.Equal(wording["editRedoDone"]!.ToString(), AssistWording.EditRedoDone("{title}"));
+        // After Cancel at the Obsidian question (Round 37 number 3): {step} is the title less its verb.
+        Assert.Equal(wording["editUndoCancelled"]!.ToString(), AssistWording.EditUndoCancelled("Undo {step}"));
+        Assert.Equal(wording["editRedoCancelled"]!.ToString(), AssistWording.EditRedoCancelled("Redo {step}"));
 
         // Both said straight to a teacher now that "back up this course" and
         // "what does publishing mean?" are fixed phrasings, matched in code.
@@ -165,7 +171,6 @@ public class ContractTests
         Assert.Equal(wording["linkedClassesWereLeftAloneForAMeeting"]!.ToString(),
                      AssistWording.LinkedClassesWereLeftAloneForAMeeting(new[] { "Week 4", "Week 5" }));
         Assert.Equal(wording["madeRoomForAMeeting"]!.ToString(), AssistWording.MadeRoomForAMeeting(1, "Week 5"));
-        Pair("makingRoomCannotBeUndone", AssistWording.MakingRoomCannotBeUndone, AssistWording.MakingRoomCannotBeUndoneForAMeeting);
         Pair("mayIAskForYourDates", AssistWording.MayIAskForYourDates, AssistWording.MayIAskForYourDatesForAMeeting);
         Pair("movedToLaterDays", AssistWording.MovedToLaterDays(3), AssistWording.MovedToLaterDaysForAMeeting(3));
         Pair("movesAndBecomesADraft", AssistWording.MovesAndBecomesADraft("{page}", "2026-12-15"),
@@ -236,8 +241,7 @@ public class ContractTests
         // Round 34 number 2 (#949 E3d): the note is its first sentence alone until the mac's half.
         SaidAsTheContract(wording, "laterClassesKeptNote", AssistWording.LaterClassesKeptNote, heldAndAsked);
         SaidAsTheContract(wording, "laterClassesKeptNoteForAMeeting", AssistWording.LaterClassesKeptNoteForAMeeting, heldAndAsked);
-        // Round 37 number 5: "“Undo that” will not take this back." dropped until the mac's half.
-        SaidAsTheContract(wording, "otherClassesMoved", ClassChangeWording.OtherClassesMoved(null), heldAndAsked);
+        Assert.Equal(wording["otherClassesMoved"]!.ToString(), ClassChangeWording.OtherClassesMoved(null));
         Assert.Equal(wording["openEndedPublishRefused"]!.ToString(), AssistWording.OpenEndedPublishRefused("{day}"));
         Assert.Equal(wording["pagesAChangeCouldNotFinish"]!.ToString(),
                      AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 1, Day 3" }));
@@ -580,14 +584,6 @@ public class ContractTests
     /// </summary>
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {
-        ["EditUndoDone"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
-        ["EditRedoDone"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
-        ["NothingToUndoInThisWorkingFolder"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
-        ["NothingToRedoInThisWorkingFolder"] = "Round 34 number 1 / Round 37 number 2 (#949 E5): the assistant window's reply to \"undo that\" or \"redo that\" as Edit > Undo or Redo; said here first, the mac adds it (#1090)",
-        ["EditUndoCancelled"] = "Round 37 number 3 (#949 E5's review): the assistant window's reply after Cancel at the Obsidian question; said here first, the mac adds it (#1090)",
-        ["EditRedoCancelled"] = "Round 37 number 3 (#949 E5's review): the assistant window's reply after Cancel at the Obsidian question; said here first, the mac adds it (#1090)",
-        ["EditUndoAnotherMessageIsOpen"] = "Round 37 number 6: the assistant window's reply when the Obsidian question could not be shown; said here first, the mac adds it (#1090)",
-        ["EditRedoAnotherMessageIsOpen"] = "Round 37 number 6: the assistant window's reply when the Obsidian question could not be shown; said here first, the mac adds it (#1090)",
         ["DeployedToMultipleDestinations"] =
             "this app's own sentence for a deploy to more than one destination; the mac says " +
             "wording.deployed; the multi-destination sentences are the same on both apps but not generated into the contract",

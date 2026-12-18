@@ -1687,11 +1687,16 @@ final class AssistAgent {
             previousTurnWasAnUndo = tools.theLastUndoMovedAStep
         }
 
-        entries.append(Entry(
-            speaker: .toolResult(name: call.function.name),
-            text: outcome.summary,
-            detail: outcome.teacherDetail
-        ))
+        // An empty line is never shown: an Undo refused with no words of
+        // its own says nothing in the window, as the menu does (the review
+        // of Mac A, M1).
+        if !outcome.summary.isEmpty {
+            entries.append(Entry(
+                speaker: .toolResult(name: call.function.name),
+                text: outcome.summary,
+                detail: outcome.teacherDetail
+            ))
+        }
         messages.append(AssistMessage.toolResult(
             callID: call.id, name: call.function.name, text: outcome.detail
         ))

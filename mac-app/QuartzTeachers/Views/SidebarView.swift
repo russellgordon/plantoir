@@ -29,6 +29,10 @@ struct SidebarView: View {
     /// A failure while archiving, shown as an alert.
     @State var removalProblem: String?
 
+    /// The title of the alert that says `removalProblem` (#1092: Obsidian
+    /// not closing has its own).
+    @State var removalProblemTitle: String = "Could not remove"
+
     /// The footer's height, growing with the system text size so the bar
     /// and the path bar opposite it stay the same height.
     @ScaledMetric(relativeTo: .body) var scaledFooterHeight: CGFloat = WindowChrome.footerHeight
@@ -66,9 +70,6 @@ struct SidebarView: View {
     /// The links checklist opened from the section's menu (#379), so Not Now
     /// is not a one-way door.
     @State var linksChecklistFromTheMenu: LinksChecklistSheetModel?
-
-    /// The scheduled deploy the teacher is being asked about cancelling.
-    @State var cancelScheduleRequest: ScheduledDeployRequest?
 
     /// Bumped whenever a deploy is scheduled or cancelled. The rows read
     /// launchd rather than a stored list, and nothing about a file in
@@ -395,7 +396,7 @@ struct SidebarView: View {
             isPresented: removalRequestIsPresented,
             presenting: removalRequest
         ) { request in
-            Button("Remove", role: .destructive) {
+            Button(request.removeButton, role: .destructive) {
                 Task { await performRemoval(request) }
             }
             Button("Cancel", role: .cancel) {
@@ -575,7 +576,7 @@ struct SidebarView: View {
         } message: {
             Text(workspace.restoreProblem ?? "")
         }
-        .alert("Could not remove", isPresented: removalProblemBinding) {
+        .alert(removalProblemTitle, isPresented: removalProblemBinding) {
             Button("OK") {
                 removalProblem = nil
             }
@@ -629,7 +630,6 @@ struct SidebarView: View {
                     course: request.course,
                     sectionNumber: request.sectionNumber,
                     workspaceURL: workspaceURL,
-                    mode: request.mode,
                     restoreWholeCourse: { (item: BackupItem) async in
                         await workspace.restoreBackup(item)
                     }
@@ -646,28 +646,6 @@ struct SidebarView: View {
                     scheduleGeneration += 1
                 }
             }
-        }
-        .alert(
-            ScheduledDeployRemovalWording.question,
-            isPresented: cancelScheduleRequestIsPresented,
-            presenting: cancelScheduleRequest
-        ) { request in
-            // Cancel leads and answers Escape; Remove trails (#987, Russell
-            // 2026-11-18). Cancel, not "Leave It Scheduled": the teacher
-            // started this, and Alerts says "Always use 'Cancel' to title a
-            // button that cancels the alert's action." Remove, so the two
-            // buttons do not share a verb (until #987 both said cancel). Remove keeps the
-            // destructive role, the only way a SwiftUI alert's action takes
-            // no Return (`AlertKeysTests`); whether these alerts stay red is
-            // open, #1000.
-            Button(ScheduledDeployRemovalWording.cancelButton, role: .cancel) {
-            }
-            .keyboardShortcut(.cancelAction)
-            Button(ScheduledDeployRemovalWording.removeButton, role: .destructive) {
-                cancelScheduledDeploy(request)
-            }
-        } message: { request in
-            Text(cancelMessage(for: request))
         }
         .alert("Could not change the scheduled deploy", isPresented: scheduleProblemBinding) {
             Button("OK") {
@@ -1027,17 +1005,6 @@ struct SidebarView: View {
         )
     }
 
-    var cancelScheduleRequestIsPresented: Binding<Bool> {
-        return Binding(
-            get: { cancelScheduleRequest != nil },
-            set: { isPresented in
-                if !isPresented {
-                    cancelScheduleRequest = nil
-                }
-            }
-        )
-    }
-
     var scheduleProblemBinding: Binding<Bool> {
         return Binding(
             get: { scheduleProblem != nil },
@@ -1123,19 +1090,9 @@ struct SidebarView: View {
         return "Deploying on its own at \(ScheduledDeploy.timeText(when)) on \(ScheduledDeploy.dayText(when)). Right-click to cancel. This Mac must be on and awake."
     }
 
-    /// What cancelling would mean, stated rather than implied.
-    func cancelMessage(for request: ScheduledDeployRequest) -> String {
-        guard let when = request.when else {
-            return ScheduledDeployRemovalWording.messageWithoutTime
-        }
-        return ScheduledDeployRemovalWording.message(
-            courseCode: request.course.displayCode,
-            sectionNumber: request.sectionNumber,
-            time: ScheduledDeploy.timeText(when),
-            day: ScheduledDeploy.dayText(when)
-        )
-    }
-
+    /// Removes the section's scheduled deploy at once, as one Undo step
+    /// (#1091, Russell's Round 37 number 9): no question first, since Edit
+    /// > Undo brings the schedule back.
     func cancelScheduledDeploy(_ request: ScheduledDeployRequest) {
         guard let workspaceURL = workspace.workspaceURL else {
             return
@@ -1284,7 +1241,7 @@ struct SidebarView: View {
         let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
         Button(StartOfYearWording.menuItem, systemImage: "moon.zzz") {
             select(row)
-            startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber, mode: .getReady)
+            startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber)
         }
         .disabled(reason != nil)
         .accessibilityIdentifier("startOfYear-\(course.code)-section\(sectionNumber)")
@@ -1945,11 +1902,11 @@ struct SidebarView: View {
         if let scheduledFor {
             Button(ScheduledDeployRemovalWording.menuItem, systemImage: "clock") {
                 select(row)
-                cancelScheduleRequest = ScheduledDeployRequest(
+                cancelScheduledDeploy(ScheduledDeployRequest(
                     course: course,
                     sectionNumber: sectionNumber,
                     when: scheduledFor
-                )
+                ))
             }
             .accessibilityIdentifier("cancelScheduledDeploy-\(course.code)-section\(sectionNumber)")
         } else if !course.isKeptForReference {
@@ -2375,11 +2332,11 @@ struct SidebarView: View {
         case .cancelScheduledDeploy:
             if let course, let sectionNumber,
                let when = scheduledDeployTime(courseCode: course.code, sectionNumber: sectionNumber, generation: scheduleGeneration) {
-                cancelScheduleRequest = ScheduledDeployRequest(course: course, sectionNumber: sectionNumber, when: when)
+                cancelScheduledDeploy(ScheduledDeployRequest(course: course, sectionNumber: sectionNumber, when: when))
             }
         case .getReadyForTheStartOfTheYear:
             if let course, let sectionNumber {
-                startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber, mode: .getReady)
+                startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber)
             }
         case .publishPagesLinksLeadTo:
             if let course, let sectionNumber {
@@ -2496,6 +2453,19 @@ struct SidebarView: View {
                 )
             }
         }
+        askAboutObsidianInsteadIfTheCourseIsOpenThere(course)
+    }
+
+    /// Remove Course with the course open in Obsidian (#1092, Round 37
+    /// number 10): its own question, in place of the plain one, never after
+    /// it, so the teacher is asked once.
+    func askAboutObsidianInsteadIfTheCourseIsOpenThere(_ course: Course) {
+        guard let request = removalRequest else {
+            return
+        }
+        removalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
+            request, course: course, openVaultPaths: FolderActions.openVaultPathsNow
+        )
     }
 
     /// The confirmation's own sentence, with the scheduled-deploy warning
@@ -2552,6 +2522,12 @@ struct SidebarView: View {
                 from: courseToRemove,
                 coursesDirectoryURL: coursesDirectoryURL
             )
+        } else if let openVaultPaths = request.openVaultPaths {
+            result = await ScheduledDeployCleanup.removeCourseClosingObsidian(
+                courseToRemove,
+                coursesDirectoryURL: coursesDirectoryURL,
+                openVaultPaths: openVaultPaths
+            )
         } else {
             result = await ScheduledDeployCleanup.removeCourse(
                 courseToRemove,
@@ -2560,6 +2536,11 @@ struct SidebarView: View {
         }
 
         if let problem = result.problem {
+            if problem == ScheduledDeployCleanup.removeCourseObsidianDidNotClose {
+                removalProblemTitle = EditUndoWording.obsidianDidNotCloseTitle
+            } else {
+                removalProblemTitle = "Could not remove"
+            }
             removalProblem = problem
         }
         // Redraws the clocks: a deploy turned off on the way out must not
@@ -2576,7 +2557,7 @@ struct SidebarView: View {
 
 /// One section's scheduled deploy, as the sidebar's sheet and alert pass it
 /// around. `when` is nil while asking for a time, and carries the agent's own
-/// moment while asking whether to cancel it.
+/// moment when it is removed (#1091: removing it asks nothing first).
 struct ScheduledDeployRequest: Identifiable {
 
     // MARK: - Stored properties
@@ -2605,7 +2586,42 @@ struct RemovalRequest: Identifiable {
     let title: String
     let message: String
 
+    /// The vaults open when the course was found open in Obsidian (#1092):
+    /// set, the answer closes Obsidian first. Nil for every other removal.
+    var openVaultPaths: [String]? = nil
+
     // MARK: - Computed properties
+
+    /// The destructive button's name.
+    var removeButton: String {
+        if openVaultPaths != nil {
+            return ScheduledDeployCleanup.removeCourseObsidianButton
+        }
+        return "Remove"
+    }
+
+    // MARK: - Functions
+
+    /// The question a removal asks (#1092): a whole course open in Obsidian
+    /// is asked the Obsidian question in place of `request`; any other
+    /// removal keeps `request` as it is.
+    static func askingAboutObsidianIfOpenThere(
+        _ request: RemovalRequest, course: Course, openVaultPaths: [String]
+    ) -> RemovalRequest {
+        if request.sectionNumber != nil {
+            return request
+        }
+        if !ScheduledDeployCleanup.courseIsOpenInObsidian(course, openVaultPaths: openVaultPaths) {
+            return request
+        }
+        return RemovalRequest(
+            courseCode: request.courseCode,
+            sectionNumber: nil,
+            title: CourseRenamer.obsidianHoldTitle(course: course.displayCode),
+            message: ScheduledDeployCleanup.removeCourseObsidianQuestion,
+            openVaultPaths: openVaultPaths
+        )
+    }
 
     var id: String {
         if let sectionNumber {

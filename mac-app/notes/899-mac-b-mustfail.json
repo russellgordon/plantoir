@@ -1,0 +1,156 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/Models/ScheduledDeployCleanup.swift",
+    "find": "            calls: calls,\n            stopIfStillRunning: true\n",
+    "replace": "            calls: calls\n",
+    "classes": [
+      "RemoveCourseAsksAboutObsidianTests"
+    ],
+    "mustFail": "testObsidianStillOpenRemovesNothingWritesNothingAndSaysSo",
+    "breaks": "Remove Course goes on with Obsidian still open"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoObsidianHold.swift",
+    "find": "            if op.knownKind == .removeTree && direction == .redo\n",
+    "replace": "            if op.knownKind == .removeTree && direction == .redo && false\n",
+    "classes": [
+      "RemoveCourseAsksAboutObsidianTests"
+    ],
+    "mustFail": "testRedoRemoveCourseWithTheCourseOpenAsks",
+    "breaks": "Redo Remove Course asks nothing with the course open in Obsidian"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+    "find": "        if !step.move(heldArchiveURL, to: archiveURL) {\n",
+    "replace": "        if false && !step.move(heldArchiveURL, to: archiveURL) {\n",
+    "classes": [
+      "UndoRemoveCourseStepTests"
+    ],
+    "mustFail": "testUndoRemoveCourseTakesItsArchiveOffArchivedAndRedoListsItAgain",
+    "breaks": "the removal's archive is never moved back into Archived by its step"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+    "find": "                        held.append((zip: from, identity: heldBy.identity))\n",
+    "replace": "                        _ = from\n",
+    "classes": [
+      "UndoRemoveCourseStepTests"
+    ],
+    "mustFail": "testWhatIsHeldGoesWhenTheStepLeavesTheList",
+    "breaks": "an undone removal's held archive is never deleted when its step leaves the list"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+    "find": "                        putBack(from, at: heldBy.zip, identity: heldBy.identity, root: root)\n",
+    "replace": "                        _ = from\n",
+    "classes": [
+      "UndoRemoveCourseStepTests"
+    ],
+    "mustFail": "testARolledBackRemovalLeavesNothingHeld",
+    "breaks": "a rolled-back removal's archive stays hidden in the held place"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+    "find": "            try? fileManager.moveItem(at: heldArchiveURL, to: archiveURL)\n",
+    "replace": "            _ = heldArchiveURL\n",
+    "classes": [
+      "UndoRemoveCourseStepTests"
+    ],
+    "mustFail": "testARefusedRemovalLeavesNothingHeld",
+    "breaks": "a removal refused before its step is written leaves its archive hidden"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/ScheduledDeployRemovalWording.swift",
+    "find": "    static let menuItem: String = \"Remove Scheduled Deploy\"\n",
+    "replace": "    static let menuItem: String = \"Remove Scheduled Deploy\"\n    static let question: String = \"Remove the scheduled deploy?\"\n",
+    "classes": [
+      "ScheduledDeployCleanupTests"
+    ],
+    "mustFail": "testRemovingAScheduledDeploySaysRemoveAndAsksNothing",
+    "breaks": "the app still carries Remove Scheduled Deploy's question"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            if answer != Answer.notDeleted {\n                break\n",
+    "replace": "            if true {\n                break\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testAFailedDeletionSaysSoAndKeepWebsiteLeavesIt",
+    "breaks": "a failed deletion says nothing"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            tryingToDelete = await tellNotDeleted(\n",
+    "replace": "            tryingToDelete = false\n            _ = await tellNotDeleted(\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testTryAgainAsksTheHostAgainUntilItDeletes",
+    "breaks": "Try Again does not ask the host again"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+    "find": "            return \"Cloudflare\"\n",
+    "replace": "            return \"Cloudflare Pages\"\n",
+    "classes": [
+      "UndoNewWebsiteAfterRollOverTests"
+    ],
+    "mustFail": "testTheNotDeletedWordsForBothHostsAreRuled",
+    "breaks": "Cloudflare's words do not follow Netlify's"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/Scripting/ProblemReportBuilder.swift",
+    "find": "        lines.append(\"  · The computer's own record of the crash, if there was one, with your account name taken out.\")\n",
+    "replace": "",
+    "classes": [
+      "ProblemReportTests"
+    ],
+    "mustFail": "testTheNoteNamesTheComputersRecordOfTheCrash",
+    "breaks": "the report's list does not name the crash record"
+  },
+  {
+    "row": 12,
+    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+    "find": "        if !ScheduledDeployCleanup.courseIsOpenInObsidian(course, openVaultPaths: openVaultPaths) {\n            return request\n",
+    "replace": "        if false {\n            return request\n",
+    "classes": [
+      "RemoveCourseAsksAboutObsidianTests"
+    ],
+    "mustFail": "testTheSidebarAsksAboutObsidianOnlyForACourseOpenThere",
+    "breaks": "a course not open in Obsidian is asked the Obsidian question"
+  },
+  {
+    "row": 13,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoAppSeams.swift",
+    "find": "            overrideLock.lock()\n            defer {\n                overrideLock.unlock()\n            }\n            return storedFolderOverride\n",
+    "replace": "            return storedFolderOverride\n",
+    "classes": [
+      "UndoListPerFolderTests"
+    ],
+    "mustFail": "testTheListsPlaceIsReadWholeWhileATestChangesIt",
+    "breaks": "the list's place is read unguarded while a test sets it"
+  },
+  {
+    "row": 14,
+    "file": "mac-app/Tests/QuartzTeachersTests/RealHomeTripwireTests.swift",
+    "find": "UndoDeployRealHostsTests.swift | homeDirectoryForCurrentUser\": 1,",
+    "replace": "UndoDeployRealHostsTests.swift | homeDirectoryForCurrentUser\": 2,",
+    "classes": [
+      "RealHomeTripwireTests"
+    ],
+    "mustFail": "testTestsReachTheRealHomeOnlyWhereNamed",
+    "breaks": "the real-hosts test's one allowed reach miscounted"
+  }
+]

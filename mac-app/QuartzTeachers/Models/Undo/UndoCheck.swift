@@ -256,6 +256,9 @@ nonisolated enum UndoCheck {
         var recomputes: [UndoOp] = []
         var wholeTargets: [UndoSwapTarget] = []
         var cannotTellPath: String? = nil
+        // A web host's leg whose version before could not be read (Round 34
+        // number 3).
+        var beforeUnknownTarget: String? = nil
         var leftApart: [String] = []
         let groupStaysApart: Bool = leavesApart && UndoCheck.aWebsiteRecordIsChangedSince(
             ordered, direction: direction, root: root, places: places
@@ -336,6 +339,13 @@ nonisolated enum UndoCheck {
                 case .changedSince:
                     if !inTheWay.contains(target) {
                         inTheWay.append(target)
+                    }
+                    continue
+                case .beforeUnknown:
+                    // Round 34 number 3: refused with its own words after
+                    // any change since is reported.
+                    if beforeUnknownTarget == nil {
+                        beforeUnknownTarget = target
                     }
                     continue
                 case .canUndo, .canRedo:
@@ -550,6 +560,9 @@ nonisolated enum UndoCheck {
 
         if let first = inTheWay.first {
             return .refused(.changedSince(firstPath: first, others: inTheWay.count - 1))
+        }
+        if let beforeUnknownTarget {
+            return .refused(.websiteBeforeUnknown(target: beforeUnknownTarget))
         }
         if let cannotTellPath {
             return .refused(.cannotTellNow(path: cannotTellPath))
@@ -1062,6 +1075,9 @@ nonisolated enum UndoSwap {
         // again, when empty, by a swap that is refused (the review of U3b,
         // LOW 4: a refused step left an empty kept folder behind).
         var foldersMade: [String] = []
+        // Whether the last staging write was turned down for want of room
+        // (Round 33 number 1, #899 Mac A): Edit > Undo then says so.
+        var stagingFoundTheDiskFull: Bool = false
         // U4b2-10: each folder a moved folder's last look left out (one the
         // step's carried edits made, holding nothing of the content), where
         // it is once moved, deepest first: removed, when empty, once every
@@ -1109,6 +1125,7 @@ nonisolated enum UndoSwap {
             if found == 0 {
                 mode = information.st_mode & 0o7777
             }
+            stagingFoundTheDiskFull = false
             do {
                 if !makeTheFolder(for: target.place) {
                     throw UndoJournalError.couldNotStoreContent(errno)
@@ -1129,6 +1146,9 @@ nonisolated enum UndoSwap {
                 // Staging writes a NEW file, which no other program can be
                 // holding, so this is never `fileIsInUse`: the disk is full
                 // or the folder will not take a new file.
+                if case UndoJournalError.couldNotStoreContent(let failure) = error {
+                    stagingFoundTheDiskFull = failure == ENOSPC || failure == EDQUOT
+                }
                 _ = UndoSwap.removeStaged(stagedURL)
                 return nil
             }
@@ -1357,7 +1377,7 @@ nonisolated enum UndoSwap {
                 staged.append(nil)
                 tidy()
                 removeTheFoldersMade()
-                return .refused(.couldNotWrite(path: target.relativePath))
+                return .refused(.couldNotWrite(path: target.relativePath, diskIsFull: stagingFoundTheDiskFull))
             }
             staged.append(stagedURL)
         }
@@ -1386,7 +1406,7 @@ nonisolated enum UndoSwap {
             case .file:
                 if target.stagesAtItsTurn, let replacement = target.replacement {
                     guard let stagedURL = stageAFile(target, at: index, replacement: replacement) else {
-                        return refusedAfterSwapping(.couldNotWrite(path: target.relativePath))
+                        return refusedAfterSwapping(.couldNotWrite(path: target.relativePath, diskIsFull: stagingFoundTheDiskFull))
                     }
                     staged[index] = stagedURL
                 }
@@ -1563,7 +1583,19 @@ nonisolated enum UndoSwap {
                 switch UndoFolderDeploy.verdict(op, direction: direction, root: folderRoot) {
                 case .canMove, .alreadyThere:
                     if let failed = UndoFolderDeploy.move(op, direction: direction, root: folderRoot) {
-                        refusal = .couldNotWrite(path: failed)
+                        // The teacher knows the deploy's folder, not the
+                        // file inside it that failed (Round 33 number 1:
+                        // "Undo Deploy to a folder with a file that could
+                        // not be written uses the first"): the folder is
+                        // named, the file goes on the trail's line.
+                        var place: String = failed
+                        if let destination = op.destination, !destination.isEmpty {
+                            place = destination
+                            if !failed.isEmpty && failed != destination {
+                                UndoFolderDeploy.noteTheFileThatCouldNotBeWritten(failed)
+                            }
+                        }
+                        refusal = .couldNotWrite(path: place)
                     }
                 case .changedSince(let path):
                     refusal = .changedSince(firstPath: path, others: 0)
@@ -2888,7 +2920,7 @@ nonisolated extension UndoJournal {
     private func answerARefusal(_ refusal: UndoRefusal, of seq: Int, direction: UndoDirection) -> Bool {
         let reason: UndoClearing
         switch refusal {
-        case .changedSince:
+        case .changedSince, .websiteBeforeUnknown:
             reason = .changedSince
         case .contentMissing:
             if direction == .backward && !UndoSwitch.undoRefusedForMissingContentClearsTheList {

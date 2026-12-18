@@ -878,6 +878,49 @@ nonisolated enum AssistWording {
         "There is nothing on my undo list — I have not changed any pages in this conversation yet. "
         + "Anything older is in Plantoir's Backups list."
 
+    /// The window's reply after "undo that" moved a step (Round 34 number 1):
+    /// `title` is the Edit menu item's own title ("Undo Add Section").
+    static func editUndoDone(_ title: String) -> String {
+        return "Done: \(title). To put it back, say “redo that” or choose Edit > Redo."
+    }
+
+    /// The window's reply after "redo that" moved a step (Round 37 number 2):
+    /// `title` is the Edit menu item's own title ("Redo Add Section").
+    static func editRedoDone(_ title: String) -> String {
+        return "Done: \(title). To take it back again, say “undo that” or choose Edit > Undo."
+    }
+
+    /// The window's reply after "undo that" when Cancel was chosen at the
+    /// Obsidian question (Round 37 number 3): `step` is the step's own name,
+    /// the item's title without its Undo ("Rename Course").
+    static func editUndoCancelled(_ step: String) -> String {
+        return "Plantoir did not undo \(step), because you chose Cancel."
+    }
+
+    /// The same after "redo that" (Round 37 number 3).
+    static func editRedoCancelled(_ step: String) -> String {
+        return "Plantoir did not redo \(step), because you chose Cancel."
+    }
+
+    /// The step's own name in an Edit menu item's title: "Undo Rename
+    /// Course" less its "Undo " is "Rename Course". A title that does not
+    /// start with the verb is named whole.
+    static func theStep(inTitle title: String, verb: String) -> String {
+        if title.hasPrefix(verb) {
+            return String(title.dropFirst(verb.count))
+        }
+        return title
+    }
+
+    /// "undo that" with nothing to undo in the window's working folder
+    /// (Round 34 number 1).
+    static let nothingToUndoInThisWorkingFolder: String =
+        "There is nothing to undo in this working folder right now. Anything older is in Plantoir's Backups list."
+
+    /// "redo that" with nothing to redo there (Round 34 number 1).
+    static let nothingToRedoInThisWorkingFolder: String =
+        "There is nothing to redo in this working folder right now."
+
     /// Said when a class page is created, because a teacher has to know
     /// whether the way out is "Undo that" or the Finder.
     ///
@@ -955,25 +998,18 @@ nonisolated enum AssistWording {
         return "\(moving) later \(verb) onto a later \(noun.singular) day to make room. \(theirs) not change."
     }
 
-    /// Said after a change that shuffled other classes: the undo list cannot
-    /// take this back, and the backup is what can.
+    /// Said after a change that shuffled other classes: where the copy made
+    /// before it is.
     ///
     /// The REPLY form, said after both changes that shuffle other classes —
-    /// the duplicate and make-room. Its PLAN form is
-    /// `makingRoomCannotBeUndone(noun:)`. There are two on purpose: the plan
-    /// speaks before anything has moved ("move"), the reply after ("moved"),
-    /// and a single tense-neutral sentence would have changed two sentences
-    /// teachers already read (#185; documentation/10-local-ai-assistant.md →
-    /// "The PLAN says it too").
-    ///
-    /// A partial undo — the copy deleted, every later class left renamed and
-    /// re-dated — is worse than no undo at all, so the way back is named
-    /// instead. Windows' `ClassChangeWording.OtherClassesMoved` has a second
-    /// form that names the backup's file; this is the form both apps say, and
-    /// theirs is a platform extra measured against this one.
+    /// the duplicate and make-room. Its plan form went with Round 34
+    /// number 2 (2026-12-17), and its first sentence, "“Undo that” will not
+    /// take this back.", with Round 37 number 5: Edit > Undo takes it back.
+    /// Windows' `ClassChangeWording.OtherClassesMoved` has a second form that
+    /// names the backup's file; this is the form both apps say, and theirs
+    /// is a platform extra measured against this one.
     static let otherClassesMoved: String =
-        "Because other classes moved, “Undo that” will not take this back. The copy made before "
-        + "any of it is in Plantoir's Backups list."
+        "The copy made before any of it is in Plantoir's Backups list."
 
     /// A page that is not "Unit N, Day N" has no next day to become.
     static func notANumberedClassPage(page: String, noun: ClassNoun = .class) -> String {
@@ -1066,15 +1102,6 @@ nonisolated enum AssistWording {
     /// The heading over a plan's list of pages that move to later dates.
     static func movedToLaterDays(count: Int, noun: ClassNoun = .class) -> String {
         return "Moved to later \(noun.singular) days — \(count):"
-    }
-
-    /// The PLAN form of the undo caveat, said on every plan that moves other
-    /// classes — make-room AND a duplicate that makes room (#185), gated on
-    /// the same `ClassInsertionPlan.movesAnythingElse` that withholds the undo.
-    /// Its reply form, after the fact, is `otherClassesMoved`.
-    static func makingRoomCannotBeUndone(noun: ClassNoun = .class) -> String {
-        return "Because other \(noun.plural) move, “Undo that” will not take this back afterwards — "
-             + "the copy made before any of it is in Plantoir's Backups list."
     }
 
     /// The one line a teacher reads when the room has been made.
@@ -2454,12 +2481,6 @@ nonisolated enum AssistWording {
         "A copy of the course from just before this change is in its Backups — Course ▸ Restore "
         + "from Backup… puts it back."
 
-    /// Make Room for Classes…'s plan, when other classes move.
-    static func makingRoomCannotBeUndoneFromTheMenu(noun: ClassNoun = .class) -> String {
-        return "Because other \(noun.plural) move, Section ▸ Undo Last Change will not take this back "
-             + "afterwards — the copy made just before it is in Plantoir's Backups list."
-    }
-
     /// Why Make Room for Classes… opens the class dates first.
     static func datesToMakeRoom(noun: ClassNoun = .class) -> String {
         return "Making room for a \(noun.singular) moves later \(noun.plural) onto the days this "
@@ -2831,8 +2852,7 @@ nonisolated enum AssistWording {
     /// the teacher is told how to take it back — and, since Undo changes the
     /// preview only, that it goes online at the next deploy.
     static func laterClassesKeptNote(noun: ClassNoun = .class) -> String {
-        return "A \(noun.singular) left ticked is not asked about again unless its date changes. "
-             + "Section ▸ Undo Last Change publishes again any you untick; the next deploy sends them out."
+        return "A \(noun.singular) left ticked is not asked about again unless its date changes."
     }
 
     /// One row's day: "Wednesday, 2026-10-14".

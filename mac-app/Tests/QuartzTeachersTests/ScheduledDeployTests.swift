@@ -745,9 +745,12 @@ final class ScheduledDeployTests: XCTestCase {
         let previousTrail: ProblemReportStore = ActivityTrail.store
         ActivityTrail.store = ProblemReportStore(folderURL: trailFolder)
         let launchControl: FakeLaunchControl = FakeLaunchControl()
-        var askedAfterBootOut: [Bool] = []
+        let askedAfterBootOut: LockedValue<[Bool]> = LockedValue([])
         ScheduledDeploy.earlierDeployIsWorkingOverride = { (script: String) -> Bool in
-            askedAfterBootOut.append(!launchControl.bootedOutLabels.isEmpty)
+            let afterBootOut: Bool = !launchControl.bootedOutLabels.isEmpty
+            askedAfterBootOut.change { (all: inout [Bool]) -> Void in
+                all.append(afterBootOut)
+            }
             return true
         }
         addTeardownBlock {
@@ -762,7 +765,7 @@ final class ScheduledDeployTests: XCTestCase {
             workspaceURL: workspaceURL, cloudflareAccountID: "", runner: launchControl
         )
 
-        XCTAssertEqual(askedAfterBootOut, [true], "asked once, after the boot-out")
+        XCTAssertEqual(askedAfterBootOut.value, [true], "asked once, after the boot-out")
         var written: String = ""
         for name in (try? FileManager.default.contentsOfDirectory(atPath: trailFolder.path)) ?? [] {
             written += (try? String(contentsOf: trailFolder.appendingPathComponent(name), encoding: .utf8)) ?? ""

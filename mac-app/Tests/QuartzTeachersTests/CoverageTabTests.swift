@@ -25,8 +25,8 @@ final class CoverageTabTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    nonisolated(unsafe) private var rootURL: URL!
-    nonisolated(unsafe) private var previousStore: ProblemReportStore?
+    private var rootURL: URL!
+    private var previousStore: ProblemReportStore?
 
     // MARK: - Setting up
 

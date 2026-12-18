@@ -515,7 +515,19 @@ nonisolated enum UndoMenuReading {
     static let networkChanged: Notification.Name = Notification.Name("PlantoirUndoNetworkChanged")
 
     /// A test sees, at each computation, whether it ran on the main thread.
-    nonisolated(unsafe) static var computedHook: (@Sendable (_ onTheMainThread: Bool) -> Void)?
+    static let computedHookSeam: UndoSeam<(@Sendable (_ onTheMainThread: Bool) -> Void)?> = UndoSeam(nil)
+
+    // MARK: - Computed properties
+
+    /// `computedHookSeam`'s value, read and written under its lock.
+    static var computedHook: (@Sendable (_ onTheMainThread: Bool) -> Void)? {
+        get {
+            return computedHookSeam.value
+        }
+        set {
+            computedHookSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 

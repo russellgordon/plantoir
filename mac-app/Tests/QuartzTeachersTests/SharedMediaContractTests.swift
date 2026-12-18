@@ -705,16 +705,12 @@ final class SharedMediaContractTests: XCTestCase {
     @MainActor
     static func everySentenceNaming(_ fileName: String) -> [(builder: String, sentence: String)] {
         var sentences: [(builder: String, sentence: String)] = []
-        sentences.append((builder: "StartOfYearWording.undoAvailable",
-                          sentence: StartOfYearWording.undoAvailable(backup: fileName)))
+        sentences.append((builder: "StartOfYearWording.takeThisBack",
+                          sentence: StartOfYearWording.takeThisBack(backup: fileName)))
         sentences.append((builder: "StartOfYearWording.writeFailed",
                           sentence: StartOfYearWording.writeFailed(backup: fileName)))
         sentences.append((builder: "StartOfYearWording.restoreOffer",
                           sentence: StartOfYearWording.restoreOffer(course: "ICS3U", backup: fileName)))
-        sentences.append((builder: "StartOfYearWording.undoLeftSome",
-                          sentence: StartOfYearWording.undoLeftSome(pages: "2 pages", backup: fileName)))
-        sentences.append((builder: "StartOfYearWording.backupHoldsIt",
-                          sentence: StartOfYearWording.backupHoldsIt(backup: fileName)))
         sentences.append((builder: "CopyPageWording.theBackupTaken",
                           sentence: CopyPageWording.theBackupTaken(course: "ICS3U", named: fileName)))
         sentences.append((builder: "AssistWording.thePlaceForTheCopyIsStillTaken",

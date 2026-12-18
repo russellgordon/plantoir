@@ -806,7 +806,7 @@ The side lists' steady ids in `OverflowList.tsx` are no longer the wizard's
 (#1085 F1): the image bakes them and every build applies them to the
 section's copy.
 
-Both are described fully in
+It is described fully in
 [customizations §B](06-quartz-customizations.md#b-patches-applied-at-setup-time-to-the-scaffold).
 
 ## What a course calls a unit, and where its class pages live

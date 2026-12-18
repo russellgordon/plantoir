@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// A stand-in for `llama-server`: it answers whatever the test tells it to.
 ///
@@ -16,7 +17,7 @@ import Foundation
 /// Port collisions are impossible by construction: it binds port 0 and reads
 /// the kernel's answer back with `getsockname`, so a real engine on 8080 or
 /// 8099 cannot clash with it.
-nonisolated final class StubEngine: @unchecked Sendable {
+nonisolated final class StubEngine: Sendable {
 
     // MARK: - Stored properties
 
@@ -26,27 +27,46 @@ nonisolated final class StubEngine: @unchecked Sendable {
     /// The port the kernel gave us.
     let port: Int
 
-    private let lock: NSLock = NSLock()
+    /// What the serving thread and the test share, under one `Mutex` the
+    /// compiler checks (#1094).
+    private struct Shared {
 
-    /// How many whole requests have been read off the wire.
-    private var requestsRead: Int = 0
+        // MARK: - Stored properties
 
-    /// The body of each request, decoded. The whole point of a socket stub is
-    /// that what the app SENT can be read back, rather than inferred.
-    private var bodiesReceived: [[String: Any]] = []
+        /// How many whole requests have been read off the wire.
+        var requestsRead: Int = 0
 
-    /// What to answer with, one entry per lap. Settable so a test can serve a
-    /// reply the real engine would only produce under a cap — and so a test
-    /// about a SECOND lap can say what comes back the second time. The last
-    /// entry answers every request after it.
-    private var replies: [String] = [StubEngine.readyReply]
+        /// Each request as read: its bytes, and where its head ends. Decoded
+        /// when a test reads it, since a decoded body is not `Sendable`. The
+        /// whole point of a socket stub is that what the app SENT can be read
+        /// back, rather than inferred.
+        var requestsReceived: [ReadRequest] = []
 
-    /// Whether the answer goes out as soon as the request arrives.
-    ///
-    /// Off by default, because the warm-up tests exist to assert what is true
-    /// WHILE a request is in flight. A test that only cares about the answer
-    /// turns it on and never has to call `answer()`.
-    private var answersImmediately: Bool = false
+        /// What to answer with, one entry per lap. Settable so a test can
+        /// serve a reply the real engine would only produce under a cap — and
+        /// so a test about a SECOND lap can say what comes back the second
+        /// time. The last entry answers every request after it.
+        var replies: [String] = [StubEngine.readyReply]
+
+        /// Whether the answer goes out as soon as the request arrives.
+        ///
+        /// Off by default, because the warm-up tests exist to assert what is
+        /// true WHILE a request is in flight. A test that only cares about the
+        /// answer turns it on and never has to call `answer()`.
+        var answersImmediately: Bool = false
+    }
+
+    /// One request as it came off the wire.
+    private struct ReadRequest {
+
+        // MARK: - Stored properties
+
+        let bytes: [UInt8]
+
+        let headEndsAt: Int
+    }
+
+    private let shared: Mutex<Shared> = Mutex(Shared())
 
     /// Held until the test says the engine may answer.
     private let permissionToAnswer: DispatchSemaphore = DispatchSemaphore(value: 0)
@@ -63,14 +83,23 @@ nonisolated final class StubEngine: @unchecked Sendable {
 
     /// Every request body the app has sent, oldest first.
     var requestBodies: [[String: Any]] {
-        return lock.withLock { return bodiesReceived }
+        let received: [ReadRequest] = shared.withLock { (state: inout Shared) -> [ReadRequest] in
+            return state.requestsReceived
+        }
+        var bodies: [[String: Any]] = []
+        for request in received {
+            bodies.append(StubEngine.decode(body: request.bytes, after: request.headEndsAt))
+        }
+        return bodies
     }
 
     /// How many requests arrived. A test that expects one asserts on this
     /// rather than discovering a second lap as a hung suite — see
     /// `serveRequests`.
     var requestCount: Int {
-        return lock.withLock { return requestsRead }
+        return shared.withLock { (state: inout Shared) -> Int in
+            return state.requestsRead
+        }
     }
 
     // MARK: - Initializer
@@ -134,9 +163,9 @@ nonisolated final class StubEngine: @unchecked Sendable {
     /// so a test that expects two laps and gets three fails on `requestCount`
     /// rather than hanging.
     func serve(_ json: [String], immediately: Bool = true) {
-        lock.withLock {
-            replies = json
-            answersImmediately = immediately
+        shared.withLock { (state: inout Shared) -> Void in
+            state.replies = json
+            state.answersImmediately = immediately
         }
         if immediately {
             // Signalled up front so the answer cannot race a request that
@@ -193,27 +222,29 @@ nonisolated final class StubEngine: @unchecked Sendable {
             if connection < 0 {
                 return
             }
-            let asked: [String: Any] = readWholeRequest(from: connection)
+            let asked: ReadRequest = readWholeRequest(from: connection)
 
-            let lap: Int = lock.withLock {
-                requestsRead += 1
-                bodiesReceived.append(asked)
-                return requestsRead - 1
+            let lap: Int = shared.withLock { (state: inout Shared) -> Int in
+                state.requestsRead += 1
+                state.requestsReceived.append(asked)
+                return state.requestsRead - 1
             }
 
             _ = permissionToAnswer.wait(timeout: .now() + 20)
-            let answering: Bool = lock.withLock { return answersImmediately }
+            let answering: Bool = shared.withLock { (state: inout Shared) -> Bool in
+                return state.answersImmediately
+            }
             if answering {
                 // Put it back for the next lap, so a loop is served without
                 // the test having to guess how many requests to allow.
                 permissionToAnswer.signal()
             }
 
-            let body: String = lock.withLock {
-                if replies.isEmpty {
+            let body: String = shared.withLock { (state: inout Shared) -> String in
+                if state.replies.isEmpty {
                     return StubEngine.readyReply
                 }
-                return replies[min(lap, replies.count - 1)]
+                return state.replies[min(lap, state.replies.count - 1)]
             }
             let bodyBytes: [UInt8] = Array(body.utf8)
             let head: String = "HTTP/1.1 200 OK\r\n"
@@ -228,7 +259,7 @@ nonisolated final class StubEngine: @unchecked Sendable {
 
     /// Drains the request head and its body, so the client is never left
     /// blocked on a write nobody is reading — and hands back what it read.
-    private func readWholeRequest(from connection: Int32) -> [String: Any] {
+    private func readWholeRequest(from connection: Int32) -> ReadRequest {
         var received: [UInt8] = []
         var buffer: [UInt8] = [UInt8](repeating: 0, count: 16384)
         var headEndsAt: Int = -1
@@ -237,7 +268,7 @@ nonisolated final class StubEngine: @unchecked Sendable {
         while true {
             let count: Int = recv(connection, &buffer, buffer.count, 0)
             if count <= 0 {
-                return StubEngine.decode(body: received, after: headEndsAt)
+                return ReadRequest(bytes: received, headEndsAt: headEndsAt)
             }
             received.append(contentsOf: buffer[0..<count])
 
@@ -249,7 +280,7 @@ nonisolated final class StubEngine: @unchecked Sendable {
             }
             if headEndsAt >= 0 {
                 if bodyLength < 0 || received.count >= headEndsAt + bodyLength {
-                    return StubEngine.decode(body: received, after: headEndsAt)
+                    return ReadRequest(bytes: received, headEndsAt: headEndsAt)
                 }
             }
         }

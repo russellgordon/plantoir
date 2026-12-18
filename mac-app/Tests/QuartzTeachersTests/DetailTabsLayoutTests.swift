@@ -89,7 +89,7 @@ final class DetailTabsLayoutTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    nonisolated(unsafe) private var rootURLs: [URL] = []
+    private var rootURLs: [URL] = []
 
     static let sizes: [NSSize] = [NSSize(width: 1100, height: 720), NSSize(width: 1440, height: 860)]
 

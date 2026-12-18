@@ -88,7 +88,7 @@ If the {{machine}} wakes later than that, Plantoir cancels the deploy, leaves th
 ## Remove a scheduled deploy
 
 1. Select the section and choose {{menu:removeScheduledDeploy}} from the menu bar. The command is also in the menu that opens when you right-click the section.
-2. An alert titled {{control:removeScheduledDeployQuestion}} opens. It says when the deploy was set for. Press {{control:removeScheduledDeployButton}}, or press {{control:removeScheduledDeployCancel}} to keep the deploy.
+2. The scheduled deploy is removed. To take this back, choose {{menu:editUndo}}.
 
 Plantoir also turns a scheduled deploy off when you remove the section or the course, or rename the course. It does the same when you start the section on a new website for a new year. Making a copy of a course to keep for reference leaves the course's own scheduled deploys as they are.
 

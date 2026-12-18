@@ -28,8 +28,7 @@ public class DuplicationWordingTests
         Assert.Equal(Key("theCopyStartsHidden"), ClassChangeWording.TheCopyStartsHidden);
         Assert.Equal(Key("otherClassesWouldMoveAndLinksFollow"), ClassChangeWording.OtherClassesWouldMove(2, 1));
         Assert.Equal(Key("otherClassesWouldMoveKeepingTheirNames"), ClassChangeWording.OtherClassesWouldMove(2, 0));
-        // Round 37 number 5: the first sentence dropped (held as said differently, ContractTests).
-        Assert.Equal("The copy made before any of it is in Plantoir's Backups list.", ClassChangeWording.OtherClassesMoved(null));
+        Assert.Equal(Key("otherClassesMoved"), ClassChangeWording.OtherClassesMoved(null));
         Assert.Equal(Key("notANumberedClassPage"), ClassChangeWording.NotANumberedClassPage("{page}"));
         Assert.Equal(Key("thePlaceForTheCopyIsStillTaken"), ClassChangeWording.ThePlaceForTheCopyIsStillTaken("{copy}", null));
         Assert.Equal(Key("thePlaceForTheCopyIsStillTakenNamingTheBackup"),
@@ -50,9 +49,7 @@ public class DuplicationWordingTests
         Assert.Equal(Key("unitAlreadyPublished"), AssistWording.UnitAlreadyPublished("Unit", 4));
         Assert.Equal(Key("unitAlreadyHidden"), AssistWording.UnitAlreadyHidden("Unit", 4));
         Assert.Equal(Key("lookTheSectionOverBeforePublishing"), AssistWording.LookTheSectionOverBeforePublishing);
-        Assert.Equal(Key("makingRoomCannotBeUndone"), AssistWording.MakingRoomCannotBeUndone);
-        // The plan's key is the one class-planning.json -> duplication.undoRule.planWarns names.
-        Assert.Equal("wording.makingRoomCannotBeUndone",
-            ContractLoader.LoadJson("class-planning.json")["duplication"]!["undoRule"]!["planWarns"]!.ToString());
+        // Round 34 number 2: the plan's warning went, and so did undoRule.planWarns.
+        Assert.Null(ContractLoader.LoadJson("class-planning.json")["duplication"]!["undoRule"]!["planWarns"]);
     }
 }

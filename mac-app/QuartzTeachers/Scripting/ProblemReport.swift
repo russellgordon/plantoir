@@ -231,10 +231,9 @@ nonisolated enum ProblemReportEnvironment {
     printf 'buildx\t%s\t\n' "$line"
     """
 
-    /// Guards `storedHelperDescription`, which the background check writes
-    /// and every record reads, from any thread.
-    private static let measuredHelperLock: NSLock = NSLock()
-    nonisolated(unsafe) private static var storedHelperDescription: String?
+    /// The measured description, which the background check writes and
+    /// every record reads, from any thread: kept under a lock (#1094).
+    private static let storedHelperDescription: LockedValue<String?> = LockedValue(nil)
 
     // MARK: - Computed properties
 
@@ -290,14 +289,10 @@ nonisolated enum ProblemReportEnvironment {
     /// stub's made-up version cannot leak into a later test's record.
     static var measuredHelperDescription: String? {
         get {
-            return measuredHelperLock.withLock {
-                return storedHelperDescription
-            }
+            return storedHelperDescription.value
         }
         set {
-            measuredHelperLock.withLock {
-                storedHelperDescription = newValue
-            }
+            storedHelperDescription.value = newValue
         }
     }
 

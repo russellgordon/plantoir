@@ -104,6 +104,9 @@ public static class RestoreSwap
         /// <summary>A test's look at the moment after <c>done</c>, before the old copy is kept or removed (the mac's <c>keep the old copy</c> step); null in the app.</summary>
         public Action? AfterDoneBeforeTheKeep { get; init; }
 
+        /// <summary>A test's look at the moment the restore has ended and its Undo step is not yet closed (#949 S4b); null in the app.</summary>
+        public Action? BeforeTheStepIsClosed { get; init; }
+
         /// <summary>
         /// Undo's seam (the mac's <c>context.keepingWhatWasReplaced</c>, the
         /// contract's <c>undoSeam</c>): handed the set-aside copy once, in the

@@ -17625,7 +17625,7 @@ title with its folder and its reason, in one table (since #589 — "The pages as
 a table" below); what stays; the links left on pages students will
 see that will lead to hidden pages, grouped by page with a count; the sentence
 that publishing a class by hand after this leaves it with dead links (issue
-#333); and that the undo ends when Plantoir quits. Go is disabled when there is
+#333). Go is disabled when there is
 nothing to do.
 
 **Pages are named by title, never by path (#362, v1.4.1).** Until v1.4.1 the
@@ -17653,9 +17653,7 @@ are compared trimmed, precomposed and case-folded, and NOT with the graph's
 `normalized`, which is for link targets and would make "Input/Output" and
 "Output" one title. The folder comes from the URLs' components compared in one
 Unicode form, not from string-dropping `courses/<CODE>/` off `relativePath`
-(file names are bytes: an NFD working folder would defeat the prefix). The
-undo holds files rather than the graph, so its lists name each file from what
-it says now and decide "shared" within the list (`StartOfYearPageNaming.names`).
+(file names are bytes: an NFD working folder would defeat the prefix).
 Measured over the 39 payloads: the only title more than one page shares is
 `_DUPLICATE ME`, always `publish: false`, so it never reaches a plan — the
 suffix costs nothing on a fresh course. **The plan code is unchanged**: it
@@ -17664,7 +17662,7 @@ the folder layout); the folder always (noise on every line of a 90-page list);
 deciding "shared" within the list shown (misleads when the twin stays); a
 separate rule for the MCP text; a humanised file name (would disagree with the
 reasons' own names, which use `displayTitle`). Pinned by
-`StartOfYearNamingTests` (the undo names, the Unicode and "Input/Output"
+`StartOfYearNamingTests` (the Unicode and "Input/Output"
 comparisons, and a source scan that neither the sheet nor the planner
 interpolates a `relativePath` into a line).
 
@@ -17675,28 +17673,17 @@ action (`CourseArchiver.backUpCourse(for: .beforeAnAction)`, a small backup:
 its file carries `_shared-media`, and the name it is listed by is unchanged) and
 refuse if that fails; stop the preview if one is running and no other program
 holds the course (#156 — then the preview is left up and the result says it
-was not rebuilt); write; hold the undo; write the trail line; start the preview
+was not rebuilt); write, as one step on the Undo list; write the trail line; start the preview
 again. **Why the app refuses without a backup when the assistant's ordinary
 writes do not:** this is the largest single write the app makes, on one press,
-usually weeks before anyone looks at the site, and the undo does not survive a
-quit — the backup is the only way back that does.
+usually weeks before anyone looks at the site, and the backup is the way back
+once Edit > Undo is past it.
 
-**The undo** is offered BESIDE the menu item ("Undo Getting Ready for the
-Start of the Year…"), never in its place, and from the result's own Undo…
-button. It is always a sheet listing what would go back and what changed since
-and will be left. `StartOfYearUndoRegistry` is process-wide, keyed by folder
-(`FolderIdentity`), course and section like `SectionWindowControllers`, so any
-window on the folder offers it. It ends at the section's next deploy
-(`CourseActivity.beginPublish` tells it), at a scheduled deploy (the one set at
-the time reaching its moment, or any whose log shows a run since the change —
-the schedule is re-read when the undo sheet opens), at the next change to the
-section's pages from anywhere (checked when the undo sheet opens), and when
-Plantoir quits. Go and Put Them Back both refuse while this app is deploying the
-course (`deployUnderWay`). A deploy by an outside assistant or `deploy.sh` from
-a terminal is not seen. It
-is offered once: a partial undo is not offered again, and names the backup.
-This undo, the assistant window's "undo that" and an outside assistant's
-`undo_last_change` are three separate stores.
+**The undo** is Edit > Undo (Round 33 number 3, 2026-12-17): Go's write is one
+step on the working folder's Undo list, and the finished sheet says
+`startOfYear.wording.takeThisBack` instead of offering an Undo button. The
+per-section undo sheet ("Put Them Back") and `StartOfYearUndoRegistry` were
+removed from the Mac in #899 (mac-c), once no control reached them.
 
 **After Get Ready, the links checklist (#379).** The first build after Get
 Ready still finds the links Get Ready left pointing at hidden pages (#333's
@@ -17752,8 +17739,7 @@ sortable `Table` — the look #524 gave Publish Pages ("The plan as a table
 - **Under it**, in a second capped area, in the order a teacher must read it
   before Go: `publishingFromNowOn`; the links left pointing at hidden pages
   (said ONLY here, never after Go); the pages with no room for a key; then
-  already in draft, what stays (still a disclosure group) and, last, the
-  undo's limit, which the result and the undo sheet both say again — all in
+  already in draft and, last, what stays (still a disclosure group) — all in
   unchanged words. The cap is a floor of 120 pt that grows by whatever height
   a short table leaves unused (`notesCap(for:)`, pinned by
   `testAShortTableGivesItsRoomToTheNotes`), so a plan of a few rows shows its
@@ -18315,10 +18301,18 @@ labeling a spinning progress indicator"). Tests:
 `LinksChecklistSafetyCopyTests`. Rejected: a new backup occasion for the
 checklist (new words in Backups; Windows' copy here is the menu's since #1079).
 `publish()` begins with `guard stage == .choosing`, so a second press while
-the copy is saved does nothing (not left to timing). The wheel is up only
-while the copy is saved: after the copy, the pages are planned and written
-with no `await`, on the main actor, and the stage turns to `.done` or
-`.problem` before the main actor is free to draw or answer VoiceOver.
+the copy is saved does nothing (not left to timing). After the copy the
+stage is `.writing` (#899 mac-c): the pages' step waits for the Undo list off
+the main actor (`makeOffTheMainActor()`), the ticks, Publish and Not Now stay
+greyed (`isWaitingForThePress`, true in `.savingACopy` and `.writing`), and
+the same small wheel turns, hidden from VoiceOver, as every waiting button's
+is (`GreyedWithASpinnerWhileWaiting`'s rule: no new words). The stage then
+turns to `.done` or `.problem`. Test 7,
+`testPublishWaitsForTheListInSightOnceTheCopyIsSaved`, holds the list and
+sees the stage `.writing` and the sheet greyed while the step waits. The
+press runs through `ButtonWaitsForTheList` (`publishWait`), so a quit waits
+for it as it waits for a Save in hand
+(`testAQuitWaitsForAPublishThatIsWaiting`).
 Windows' wheel is built by #1079 (`LinksChecklistDialog.ShowSavingACopy`,
 `windows-app/notes/1079-checklist-wheel.md`), held for the whole press as
 here, with Windows' copy the Section menu's (`MenuBackup`).
@@ -22034,7 +22028,7 @@ in `windows-app/notes/899-u7-11-no-lock-wait.md`. Also in
 | Re-date Classes | `SectionReDatePlanner.apply` | `reDateClasses` (`rollOver` when it is a rollover's re-date) | each page re-dated, front page as recompute |
 | Class Dates (remember timetable) | `SectionTimetableStore.applyRememberTimetable` | `rememberTimetable` | the section's timetable file |
 | Add curriculum mentions | `AssistCurriculumMentions.apply` | `addCurriculumMentions` | the page |
-| Write How I Teach / start the page from Course Settings | `writeHowITeach` / `HowITeachPage.startOrFind` | `writeHowITeach` / `startHowITeachPage` | the page, `holds: course`, no section |
+| Write How I Teach / start the page from Course Settings | `writeHowITeach` / `HowITeachPage.startOrFindOffTheMainActor` | `writeHowITeach` / `startHowITeachPage` | the page, `holds: course`, no section |
 | Get Ready for the Start of the Year | `StartOfYearPlanner.apply` | `getReadyForTheStartOfTheYear` | every page hidden and every stray per-section key set, front page as recompute |
 | Today's class on the front page / Not Today | `TodaysClassOnTheFrontPage.show` / `NotToday.write` | `showTodaysClassOnTheFrontPage` / `notTodayOnTheFrontPage` | the front page (content) / `section<N>.front-page-not-today.json` |
 | Publish pages links lead to (the links checklist), Not Now | `LinksChecklistPublisher.publish` / `LinksChecklistAnswered.write` | `answerTheLinksChecklist` | the pages, `section<N>.links-checklist-answered.json`, and the later classes it published kept, in ONE step (the front page is not repointed, #379 ruling F1) |
@@ -22050,8 +22044,8 @@ their words.
 
 Every page an action writes is byte for byte what it wrote before U3. Each
 action records the same `AssistChange` in today's history, and Undo Last
-Change, the window's "undo that" and Undo Getting Ready answer exactly as
-before (`UndoActionStepsTests.testTodaysUndoAnswersExactlyAsBefore`; the
+Change and the window's "undo that" answer exactly as before, and Get Ready
+through Edit > Undo (`UndoActionStepsTests.testTodaysUndoAnswersExactlyAsBefore`; the
 whole suite's `AssistToolRunnerTests`, `SectionVerbsTests`,
 `MakeRoomForClassesTests` and `StartOfYearTests` unchanged). The tool
 surface digest and `AssistWording` are unchanged.

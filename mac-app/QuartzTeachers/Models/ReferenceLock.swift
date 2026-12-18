@@ -239,16 +239,25 @@ nonisolated enum ReferenceLock {
     /// Whether the last pass ran on the main thread.
     ///
     /// Written by every pass, from whichever actor is running it, and READ by
-    /// exactly one test — which is the whole arrangement and is why it is
-    /// `nonisolated(unsafe)`: two background walks can write it at once, and
-    /// a `Bool?` torn between two writers is still a `Bool?`. Nothing in the
-    /// product reads it or branches on it.
+    /// exactly one test. Two background walks can write it at once, so it is
+    /// kept under a lock (#1094). Nothing in the product reads it or branches
+    /// on it.
     ///
     /// A seam rather than an assertion, for the reason every other override
     /// here is one: what is worth pinning is a fact about the running
     /// program, and an annotation that silently stops working is what this
     /// feature has already been bitten by once.
-    nonisolated(unsafe) static var lastPassRanOnTheMainThread: Bool?
+    nonisolated static let lastPassRanOnTheMainThreadSeam: LockedValue<Bool?> = LockedValue(nil)
+
+    /// `lastPassRanOnTheMainThreadSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var lastPassRanOnTheMainThread: Bool? {
+        get {
+            return lastPassRanOnTheMainThreadSeam.value
+        }
+        set {
+            lastPassRanOnTheMainThreadSeam.value = newValue
+        }
+    }
 
     /// The same, for a folder rather than a loaded course — what the copier
     /// has in hand as the last step of making one.

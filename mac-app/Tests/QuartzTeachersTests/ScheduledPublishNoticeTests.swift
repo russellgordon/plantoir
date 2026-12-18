@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import XCTest
 @testable import QuartzTeachers
 
@@ -223,16 +224,16 @@ final class ScheduledPublishNoticeTests: XCTestCase {
         fake.neverAnswers = true
         let finished: XCTestExpectation = expectation(description: "the announcement came back")
         let home: URL = self.home
-        let result: ResultBox = ResultBox()
+        let result: LockedValue<ScheduledPublishNotice.Announcement?> = LockedValue(nil)
         Task {
             let announcement: ScheduledPublishNotice.Announcement = await ScheduledPublishNotice.announce(
                 inHomeFolder: home, course: "ICS4U", section: 1, folderID: Self.folderID, workingFolderPath: Self.workingFolderPath, poster: fake, ceiling: .milliseconds(50)
             )
-            result.announcement = announcement
+            result.value = announcement
             finished.fulfill()
         }
         await fulfillment(of: [finished], timeout: 5)
-        XCTAssertEqual(result.announcement, .couldNotBeSent)
+        XCTAssertEqual(result.value, .couldNotBeSent)
         XCTAssertEqual(fake.postsAttempted, 1)
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
         XCTAssertTrue(trail.contains("a notification about a scheduled deploy could not be sent"), trail)
@@ -600,88 +601,152 @@ final class ScheduledPublishNoticeTests: XCTestCase {
     }
 }
 
-/// Holds one answer across a task boundary.
-private nonisolated final class ResultBox: @unchecked Sendable {
-
-    // MARK: - Stored properties
-
-    var announcement: ScheduledPublishNotice.Announcement?
-}
-
 /// Stands in for macOS's notification centre: records what it was asked, and
 /// keeps what is on show by identifier — a post replaces, a withdraw removes.
-nonisolated final class RecordingNotifications: NotificationPosting, @unchecked Sendable {
+/// Everything it holds is under one `Mutex` the compiler checks (#1094).
+nonisolated final class RecordingNotifications: NotificationPosting, Sendable {
 
     // MARK: - Stored properties
 
-    private let lock: NSLock = NSLock()
-    private var current: ScheduledPublishNotice.Permission
-    private var shownByIdentifier: [String: String] = [:]
-    /// What a click on each would open (#306); nil when it names nothing.
-    private var targetsByIdentifier: [String: NotificationClickTarget?] = [:]
-    private var asked: Int = 0
-    private var checks: Int = 0
-    private var attempts: Int = 0
-    /// Continuations a never-answering post or check is parked on. Kept, never
-    /// resumed, and deliberately not cancellable — that is the point.
-    private var parked: [Any] = []
+    /// What it holds, all under `state`'s lock.
+    struct State {
 
-    var postFails: Bool = false
-    var answer: Bool = true
-    var neverAnswers: Bool = false
-    var permissionNeverAnswers: Bool = false
-    var onQuestionAnswered: (@Sendable () -> Void)?
+        // MARK: - Stored properties
+
+        var current: ScheduledPublishNotice.Permission
+        var shownByIdentifier: [String: String] = [:]
+        /// What a click on each would open (#306); nil when it names nothing.
+        var targetsByIdentifier: [String: NotificationClickTarget?] = [:]
+        var asked: Int = 0
+        var checks: Int = 0
+        var attempts: Int = 0
+        /// Continuations a never-answering post or check is parked on. Kept,
+        /// never resumed, and deliberately not cancellable — that is the point.
+        var parked: [CheckedContinuation<Void, Never>] = []
+        var postFails: Bool = false
+        var answer: Bool = true
+        var neverAnswers: Bool = false
+        var permissionNeverAnswers: Bool = false
+        var onQuestionAnswered: (@Sendable () -> Void)? = nil
+    }
+
+    private let state: Mutex<State>
 
     // MARK: - Computed properties
 
+    var postFails: Bool {
+        get {
+            return state.withLock { (held: inout State) -> Bool in
+                return held.postFails
+            }
+        }
+        set {
+            state.withLock { (held: inout State) -> Void in
+                held.postFails = newValue
+            }
+        }
+    }
+
+    var answer: Bool {
+        get {
+            return state.withLock { (held: inout State) -> Bool in
+                return held.answer
+            }
+        }
+        set {
+            state.withLock { (held: inout State) -> Void in
+                held.answer = newValue
+            }
+        }
+    }
+
+    var neverAnswers: Bool {
+        get {
+            return state.withLock { (held: inout State) -> Bool in
+                return held.neverAnswers
+            }
+        }
+        set {
+            state.withLock { (held: inout State) -> Void in
+                held.neverAnswers = newValue
+            }
+        }
+    }
+
+    var permissionNeverAnswers: Bool {
+        get {
+            return state.withLock { (held: inout State) -> Bool in
+                return held.permissionNeverAnswers
+            }
+        }
+        set {
+            state.withLock { (held: inout State) -> Void in
+                held.permissionNeverAnswers = newValue
+            }
+        }
+    }
+
+    var onQuestionAnswered: (@Sendable () -> Void)? {
+        get {
+            return state.withLock { (held: inout State) -> (@Sendable () -> Void)? in
+                return held.onQuestionAnswered
+            }
+        }
+        set {
+            state.withLock { (held: inout State) -> Void in
+                held.onQuestionAnswered = newValue
+            }
+        }
+    }
+
     var shown: [String: String] {
-        lock.lock()
-        defer { lock.unlock() }
-        return shownByIdentifier
+        return state.withLock { (held: inout State) -> [String: String] in
+            return held.shownByIdentifier
+        }
     }
 
     var targets: [String: NotificationClickTarget?] {
-        lock.lock()
-        defer { lock.unlock() }
-        return targetsByIdentifier
+        return state.withLock { (held: inout State) -> [String: NotificationClickTarget?] in
+            return held.targetsByIdentifier
+        }
     }
 
     var questionsAsked: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return asked
+        return state.withLock { (held: inout State) -> Int in
+            return held.asked
+        }
     }
 
     var permissionChecks: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return checks
+        return state.withLock { (held: inout State) -> Int in
+            return held.checks
+        }
     }
 
     var postsAttempted: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return attempts
+        return state.withLock { (held: inout State) -> Int in
+            return held.attempts
+        }
     }
 
     // MARK: - Initializer
 
     init(permission: ScheduledPublishNotice.Permission) {
-        current = permission
+        state = Mutex(State(current: permission))
     }
 
     // MARK: - Functions
 
     func forgetQuestions() {
-        lock.lock()
-        asked = 0
-        lock.unlock()
+        state.withLock { (held: inout State) -> Void in
+            held.asked = 0
+        }
     }
 
     func permission() async -> ScheduledPublishNotice.Permission {
-        let (parks, answerNow): (Bool, ScheduledPublishNotice.Permission) = lock.withLock {
-            checks += 1
-            return (permissionNeverAnswers, current)
+        let (parks, answerNow): (Bool, ScheduledPublishNotice.Permission) = state.withLock { (held: inout State) -> (Bool, ScheduledPublishNotice.Permission) in
+            held.checks += 1
+            return (held.permissionNeverAnswers, held.current)
         }
         if parks {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -692,10 +757,10 @@ nonisolated final class RecordingNotifications: NotificationPosting, @unchecked 
     }
 
     func askPermission() async -> Bool {
-        let (given, tell): (Bool, (@Sendable () -> Void)?) = lock.withLock {
-            asked += 1
-            current = answer ? .allowed : .notAllowed
-            return (answer, onQuestionAnswered)
+        let (given, tell): (Bool, (@Sendable () -> Void)?) = state.withLock { (held: inout State) -> (Bool, (@Sendable () -> Void)?) in
+            held.asked += 1
+            held.current = held.answer ? .allowed : .notAllowed
+            return (held.answer, held.onQuestionAnswered)
         }
         // Told after the answer is back with the caller, so the caller's
         // second trail line is written before a waiting test looks.
@@ -706,9 +771,9 @@ nonisolated final class RecordingNotifications: NotificationPosting, @unchecked 
     }
 
     func post(identifier: String, body: String, target: NotificationClickTarget?) async throws {
-        let (parks, fails): (Bool, Bool) = lock.withLock {
-            attempts += 1
-            return (neverAnswers, postFails)
+        let (parks, fails): (Bool, Bool) = state.withLock { (held: inout State) -> (Bool, Bool) in
+            held.attempts += 1
+            return (held.neverAnswers, held.postFails)
         }
         if parks {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -718,21 +783,21 @@ nonisolated final class RecordingNotifications: NotificationPosting, @unchecked 
         if fails {
             throw SystemNotifications.Refusal.insideTheTestSuite
         }
-        lock.withLock {
-            shownByIdentifier[identifier] = body
-            targetsByIdentifier[identifier] = target
+        state.withLock { (held: inout State) -> Void in
+            held.shownByIdentifier[identifier] = body
+            held.targetsByIdentifier[identifier] = target
         }
     }
 
     func withdraw(identifier: String) {
-        lock.lock()
-        shownByIdentifier[identifier] = nil
-        lock.unlock()
+        state.withLock { (held: inout State) -> Void in
+            held.shownByIdentifier[identifier] = nil
+        }
     }
 
     private func park(_ continuation: CheckedContinuation<Void, Never>) {
-        lock.lock()
-        parked.append(continuation)
-        lock.unlock()
+        state.withLock { (held: inout State) -> Void in
+            held.parked.append(continuation)
+        }
     }
 }

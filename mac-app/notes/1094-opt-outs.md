@@ -1,0 +1,185 @@
+# #1094: no opt-outs of Swift 6 data-race checking (Mac writer, 2026-12-17)
+
+Started 22:58; hard stop 01:30.
+
+## The check
+
+`Tests/QuartzTeachersTests/DataRaceOptOutTripwireTests.swift`, shaped like
+`RealHomeTripwireTests` (and borrowing its `codePart`, so comments are not
+counted). It counts `nonisolated(unsafe)` and `@unchecked Sendable` per file
+and spelling, in `QuartzTeachers/` and in `Tests/`, against an exact table:
+more is red (with what to do instead), fewer is red as stale. A file not in
+the table allows none. Starting table: product 111, tests 60 (occurrences, not
+lines). Must-fail row 1 in `1094-mustfail.json` (proved red: one new
+`nonisolated(unsafe)` in `Models/RealHome.swift`, a file the table does not list).
+
+## The Undo folder
+
+Before: 61 in `Models/Undo/` (49 `nonisolated(unsafe)`, 12 `@unchecked
+Sendable`), 23 in the Undo tests (and helpers they set them through). After:
+5 and 2. Table: product 111 -> 55, tests 60 -> 39.
+
+How:
+
+- `Models/Undo/UndoSeam.swift` (new): a `Sendable` final class around a
+  `Mutex<Value>`, with `value` (get/set) and `change(_:)` (read-then-write
+  under the lock). Each single test seam (`UndoKillPoints.*`,
+  `UndoTrailHook.*`, `UndoFolderDeploy.stopsAt`, `UndoMenuReading.computedHook`,
+  `UndoLock.aWaitBegins`, `JournaledStep.readAheadHook`,
+  `UndoTrashLocation.override`) is a `static let <name>Seam` plus a computed
+  `static var <name>` of the same name, so no call site changed. Closure types
+  became `@Sendable`.
+- Lock-guarded statics and classes: the `NSLock` and its `var`s became one
+  `Mutex<State>` (`UndoFoldCache`, `UndoRecovery.tidied`, `UndoRefusedSwaps`,
+  `UndoErrorsSaid`, `UndoStepsLeftHere`, `UndoWebsiteRecovery`,
+  `UndoWebsiteAnswerWatcher`, `UndoWebsiteReadings`, `UndoStandIns`,
+  `UndoWebsiteSecrets`, `UndoStandInRun`, `UndoDeployNetwork`,
+  `UndoMaintainers`, `UndoTrail.install`, `UndoJournalLocation.folderOverride`).
+- `UndoMoment`'s two `ISO8601DateFormatter`s (not `Sendable` in the SDK): each
+  in a `Mutex`. `UndoJournal`: checked `Sendable` (all `let`s already).
+- `UndoUITestSeam.Once`: `Sendable`, its two values in `UndoSeam`s.
+- `JournaledStep.planning`: kept in the thread's own dictionary. The body of
+  `whilePlanning` runs at once on the calling thread, so its reads see the
+  plan exactly as before; a reader on another thread reads the disk instead
+  of racing on a reference another thread sets and clears.
+- Tests: a `var` a hook sets became `let x: UndoSeam<T>`; helper classes
+  (`LockSeen`, `TrailCatch`, `HeldStep`, `SeenAtTheSeam`, `LinesSaid`,
+  `UndoMainThreadFlag`, `UndoRunnerCalls`, `PlanPageCount`, the counting
+  Trashes, `FakeDeployFacts`, `FakeWebsiteHost`, `LockWatchingWebsiteHost`,
+  `StandInWebsiteHost`, `DeletingWebsiteHost`, `HeldWebsiteHost`,
+  `UndoMemoryPlaces`) hold their state in a `Mutex` or `UndoSeam`. One replay
+  case (`undoWhileAStepBegins`) works out the held step's draft and journal
+  before setting the hook, since the hook may not capture the replay's local
+  `var`s; the undo has changed nothing on the disk by its check.
+
+Stayed, each with a comment beside it:
+
+- `UndoLockRequest`, `UndoWebsiteAnswerBox`, `UndoStandInOutput`
+  (`@unchecked Sendable`): every `var` only under an `NSCondition`, and a
+  thread must block on it, which a `Mutex` cannot do. Same in the tests:
+  `RenameHold`, `EveryPlanHold`.
+- `UndoAppPreferences` (`@unchecked Sendable`): one `let UserDefaults`,
+  documented thread-safe, not marked `Sendable` in the SDK.
+- `UndoScheduledDeployRun.landTheReport`'s `nonisolated(unsafe) let
+  stepToPlan`: hands the caller's own step into `MainActor.assumeIsolated`;
+  its comment already says why; the step cannot be `sending` (the caller
+  uses it after).
+
+Not done (outside this piece): the 50 opt-outs left outside `Models/Undo/`
+and the 37 in tests that are not Undo's.
+
+## Second piece: the rest of the app and the tests (2026-12-17/18)
+
+Branch `issue/1094b-rest-of-app` from ccd616f6d, worktree `wt-1094b`.
+Started 23:52; hard stop 03:00.
+
+### The review's lows
+
+- L1: every read-then-write on a seam (`x.value += 1`, `x.value.append`)
+  now goes through `change { }`, in the five Undo test files and
+  `UndoNoCourseStepTests.TrailCatch` (one `note(line:course:change:)`).
+  `UndoSeam` is now `Models/LockedValue.swift`'s `LockedValue`, since it
+  serves the whole app; `UndoSeam` stays as its other name (a typealias), so
+  no Undo call site changed. Its doc says `value +=` takes the lock twice and
+  `change(_:)` is the way. `UndoUITestSeam.Once` left as the review said.
+- L2: the tripwire counts `@unchecked` alone (it means nothing else) and
+  `nonisolated( unsafe )` with any spaces. The table's names are unchanged.
+  `@preconcurrency` is left out: a question for Russell (below).
+- L3: "6 and 2" is now "5 and 2".
+
+### The app outside `Models/Undo/`: 50 to 4
+
+How, by kind:
+
+- Test seams (a static a test sets and the app reads): `static let <name>Seam:
+  LockedValue<T>` and a computed `static var <name>` of the old name, so no
+  call site changed; closure types became `@Sendable`. `ActivityTrail.store`,
+  `ScheduledPublishNotice.poster`, the folder overrides (`BuildOutputLocation`,
+  `WorkingFolderReach`, `ScheduledDeploy` x2, `ClaudeCodeLauncher`,
+  `AssistModelStore`), `DeployCommand.momentForATest`,
+  `ScheduledDeploy.earlierDeployIsWorkingOverride`, and the hooks of
+  `LegacyNetlifyRecord`, `SectionAdder`, `ReferenceShelfStore`,
+  `SiteHealthRepair`, `UnitWordRenamer`, `CourseRestorer.whileStaged`,
+  `CourseRenamer`, `CoursePageCopier`, `ObsidianFigureAddOns`,
+  `SpecialFolderRenamer` x2; the thread notes `ReferenceLock`,
+  `CourseArchiver`, `CoursePageCopier`; `SharedMediaSweeping`'s four (Debug
+  only; `startCount += 1` through `change`).
+- `NSLock` and `var`s became one `Mutex`: `OutputBuffer`, `HeldChoiceClaim`,
+  `UndoMenuFlag`, `LaunchdRefusalNoting`, `CommandLineState`, `OneAnswer`,
+  `ObsidianFigureAddOns`' pass counts, `ProblemReport`'s measured helper line.
+- Checked `Sendable` (all `let`s already): `ReferenceReplacer.Planned`,
+  `SharedMediaRestore` and its `Source`, `SharedMediaFiles.Folder`,
+  `AssistModelStore`'s download delegate. `SharedMediaLock`'s descriptor is in
+  a `Mutex` (taken and set to -1 under the lock, then unlocked and closed, as
+  before); `SharedMediaRestore.lock` is a `let` (its release does nothing the
+  second time, as `end()` setting it nil did).
+- Main actor: `UnitTestHostWindows.isInstalled` (set and read only in its
+  `@MainActor` install); `ChevronNSButton.mouseDownMonitor` (an `isolated
+  deinit`, as `AppSettings` already has).
+- `ScheduledDeploy`'s `runsFolderLegs` local: a `LockedValue`, filled inside
+  the main-actor reading.
+- `CourseRestorer.SectionSwapHooks`: `Sendable`, its two closures
+  `@Sendable`, so a test's hooks go with a restore run off the main actor.
+
+Stayed, each with its comment beside it:
+
+- `PlantoirDefaults.shared` (`nonisolated(unsafe) static let`): a
+  `UserDefaults`, documented thread-safe, not marked `Sendable` in the SDK
+  (checked: no `NS_SWIFT_SENDABLE` in `NSUserDefaults.h`), set once.
+- `StepHandedOver` (`@unchecked Sendable`): hands a planned `JournaledStep`
+  (a mutable class) to the thread or task that makes it; the caller does not
+  touch it until that ends, and uses it after, so it cannot be `sending`.
+  Making `JournaledStep` itself thread-safe is a rewrite of Undo's core.
+- `UndoMenuState.arrivals` and `ScheduledPublishWatcher`'s observer tokens
+  (`nonisolated(unsafe) let`): `any NSObjectProtocol` is not `Sendable`; the
+  tokens go only back to the notification centre, which is thread-safe.
+  Removing them means a different way of listening, which is a behaviour
+  change.
+
+Real races in the shipped app, of those removed: `ReferenceLock.
+lastPassRanOnTheMainThread`, `CourseArchiver.lastZipRanOnTheMainThread` and
+`CoursePageCopier.lastPassRanOnTheMainThread` are written by every pass in a
+Release build, off the main actor, so two passes at once wrote one unguarded
+`Bool?` together (nothing in the product reads them, so no teacher could see
+it). Every other one was a test-only write, a value already under an
+`NSLock`, a `let`, or main-thread only: no race in the shipped app.
+
+### The tests: 37 to 2
+
+- XCTest classes marked `@MainActor` with `nonisolated(unsafe) private var`
+  set in `setUpWithError`: the vars are plain, and the four with sync set-up
+  use `setUp() async throws` / `tearDown() async throws`, which run on the
+  main actor (as 40-odd classes here already do).
+- Observers registered once (`ActivationHandBack`, `TemporaryFolderSweeper`,
+  `UITestFolders`, `SheetsHungOffScreenStayThere`, `SheetAnimationSuppressor`):
+  `shared` and their state in a `Mutex` or `LockedValue`, and checked
+  `Sendable`. `ActivationHandBack` and `SheetAnimationSuppressor` do not
+  import the app, so they use `Mutex` directly; so does the UI target
+  (`IsolatedLaunch.lastLaunched` and `copiesLaunchedHere`, `UITestFolders`).
+- Boxes (`ChangeCounter`, `NoticeBox`, `RenameNoticeBox`, `ResultBox`) are
+  gone: a `LockedValue` at the test. `ThreadSeen`, `OpenedAddresses`,
+  `LineCollector`, `LockedBox`, `FakeFetch`, `SharedMediaTestClock`,
+  `SharedMediaTestBox`, `RecordingNotifications`, `StubEngine`,
+  `OneSectionFixture.MoveCounter`: state under a `Mutex` or `LockedValue`.
+  `StubEngine` keeps each request's bytes and decodes them when read, since a
+  decoded body (`[String: Any]`) is not `Sendable`.
+- Hooks now `@Sendable` meant a test's captured `var`s became `LockedValue`s
+  (`ScheduledDeployTests`, `SharedMediaSweepDoorTests`,
+  `UndoRestoreFromArchivedStepTests`, `SectionRestoreSettleTests`,
+  `UndoSectionContentsTests`, `UndoRestoreSectionStepTests`,
+  `UndoRestoreSetAsideRestoreTests`); one hook that runs on the test's own
+  thread reads the main actor through `MainActor.assumeIsolated`.
+- `OneSectionFixture.MoveCounter` was a `@MainActor` class whose move hook
+  changed `count` from whatever thread the restore ran on: a race in the
+  tests, now one `change` per move.
+
+Stayed: `RenameHold` and `EveryPlanHold` (`NSCondition`, as the first piece
+said).
+
+Tables: product 55 -> 9, tests 39 -> 2 (37 here plus the first piece's).
+
+### Question for Russell
+
+- `@preconcurrency` (on an import or a conformance) also switches off the
+  check for what it covers. Should the tripwire count it too? Not counted
+  now; #1094 names only the two spellings. The app and tests use it 0 times.

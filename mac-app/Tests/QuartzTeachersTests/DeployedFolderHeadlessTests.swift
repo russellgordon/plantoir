@@ -198,30 +198,27 @@ final class DeployedFolderHeadlessTests: XCTestCase {
 
 /// What the child printed, gathered on the pipe's own queue and read from
 /// the test, so a read never blocks.
-nonisolated final class LineCollector: @unchecked Sendable {
+nonisolated final class LineCollector: Sendable {
 
     // MARK: - Stored properties
 
-    private let lock: NSLock = NSLock()
-    private var data: Data = Data()
+    /// Under a lock the compiler checks (#1094).
+    private let data: LockedValue<Data> = LockedValue(Data())
 
     // MARK: - Functions
 
     func add(_ more: Data) {
-        lock.lock()
-        data.append(more)
-        lock.unlock()
+        data.change { (all: inout Data) -> Void in
+            all.append(more)
+        }
     }
 
     /// The first whole line, or nil until one has arrived.
     func firstLine() -> String? {
-        lock.lock()
-        defer {
-            lock.unlock()
-        }
-        guard let end = data.firstIndex(of: UInt8(ascii: "\n")) else {
+        let gathered: Data = data.value
+        guard let end = gathered.firstIndex(of: UInt8(ascii: "\n")) else {
             return nil
         }
-        return String(decoding: data[data.startIndex..<end], as: UTF8.self)
+        return String(decoding: gathered[gathered.startIndex..<end], as: UTF8.self)
     }
 }

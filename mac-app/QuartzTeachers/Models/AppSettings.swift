@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Observation
 
 /// Settings that belong to the TEACHER rather than to any one course.
@@ -552,40 +553,43 @@ nonisolated struct HeldChoice: Sendable {
 /// Who has a held choice: the step that carries it, or Settings, which
 /// dropped it (#1075). Whichever comes first wins, under one lock, so the
 /// pass and the Settings change never both write the preference.
-nonisolated final class HeldChoiceClaim: @unchecked Sendable {
+nonisolated final class HeldChoiceClaim: Sendable {
 
     // MARK: - Stored properties
 
-    private let lock: NSLock = NSLock()
+    /// Who has the choice so far. Both flags change together under one
+    /// `Mutex`, so the compiler checks every read and write (#1094).
+    private struct Claim {
 
-    private var isDropped: Bool = false
+        // MARK: - Stored properties
 
-    private var isTaken: Bool = false
+        var isDropped: Bool = false
+
+        var isTaken: Bool = false
+    }
+
+    private let claim: Mutex<Claim> = Mutex(Claim())
 
     // MARK: - Functions
 
     /// Settings changed the switch: the choice is no longer to be carried.
     func drop() {
-        lock.lock()
-        defer {
-            lock.unlock()
-        }
-        if !isTaken {
-            isDropped = true
+        claim.withLock { (state: inout Claim) -> Void in
+            if !state.isTaken {
+                state.isDropped = true
+            }
         }
     }
 
     /// The pass is making its step: true if it may carry the choice, false
     /// when Settings dropped it first.
     func takeForTheStep() -> Bool {
-        lock.lock()
-        defer {
-            lock.unlock()
+        return claim.withLock { (state: inout Claim) -> Bool in
+            if state.isDropped {
+                return false
+            }
+            state.isTaken = true
+            return true
         }
-        if isDropped {
-            return false
-        }
-        isTaken = true
-        return true
     }
 }

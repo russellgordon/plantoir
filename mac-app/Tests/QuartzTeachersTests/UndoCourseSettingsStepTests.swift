@@ -254,10 +254,10 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         let course: Course = try course()
         course.configuration.hiddenItems = ["Media"]
         let configURL: URL = course.configFileURL
-        nonisolated(unsafe) var raced: Bool = false
+        let raced: UndoSeam<Bool> = UndoSeam(false)
         UndoKillPoints.hook = { point in
-            if point == .afterBegin && !raced {
-                raced = true
+            if point == .afterBegin && !raced.value {
+                raced.value = true
                 try? UndoCourseSettingsStepTests.changeOnDisk("hidden", to: ["Concepts"], at: configURL)
             }
             return false
@@ -268,7 +268,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         )
 
         UndoKillPoints.hook = nil
-        XCTAssertTrue(raced)
+        XCTAssertTrue(raced.value)
         XCTAssertEqual(try settings(of: course)["hidden"] as? [String], ["Media"])
         XCTAssertEqual(result.replacedChangesFromElsewhere, ["hidden"])
         var applied: Int = 0
@@ -286,10 +286,10 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         let course: Course = try course()
         course.configuration.hiddenItems = ["Media"]
         let configURL: URL = course.configFileURL
-        nonisolated(unsafe) var raced: Bool = false
+        let raced: UndoSeam<Bool> = UndoSeam(false)
         UndoKillPoints.hook = { point in
-            if point == .afterBegin && !raced {
-                raced = true
+            if point == .afterBegin && !raced.value {
+                raced.value = true
                 try? UndoCourseSettingsStepTests.changeOnDisk("expandable", to: ["Tests"], at: configURL)
             }
             return false
@@ -298,7 +298,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         try course.configuration.writeAsOneStep(to: configURL, madeBy: UndoStepMaker.sheet("saveCourseSettings"))
 
         UndoKillPoints.hook = nil
-        XCTAssertTrue(raced)
+        XCTAssertTrue(raced.value)
         XCTAssertEqual(try settings(of: course)["expandable"] as? [String], ["Tests"], "the door kept the other member")
         XCTAssertEqual(course.configuration.expandableItems, ["Tests"])
         XCTAssertEqual(course.configuration.hiddenItems, ["Media"])
@@ -316,11 +316,13 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         let course: Course = try course()
         course.configuration.hiddenItems = ["Media"]
         let configURL: URL = course.configFileURL
-        nonisolated(unsafe) var races: Int = 0
+        let races: UndoSeam<Int> = UndoSeam(0)
         UndoKillPoints.hook = { point in
             if point == .afterBegin {
-                races += 1
-                try? UndoCourseSettingsStepTests.changeOnDisk("hidden", to: ["Race \(races)"], at: configURL)
+                races.change { (count: inout Int) -> Void in
+                    count += 1
+                }
+                try? UndoCourseSettingsStepTests.changeOnDisk("hidden", to: ["Race \(races.value)"], at: configURL)
             }
             return false
         }
@@ -331,7 +333,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         await view.saveNow()
 
         UndoKillPoints.hook = nil
-        XCTAssertEqual(races, 4, "tried four times in all")
+        XCTAssertEqual(races.value, 4, "tried four times in all")
         XCTAssertEqual(session.saveProblem, "Could not save: The file couldn’t be saved.", "names no file (the sweep, LOW A2)")
         XCTAssertEqual(try settings(of: course)["hidden"] as? [String], ["Race 4"], "only the other program's write is on disk")
         XCTAssertTrue(course.configuration.hasUnsavedChanges)

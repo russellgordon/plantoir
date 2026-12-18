@@ -876,22 +876,31 @@ final class OneSectionFixture {
     }
 
     /// Counts moves and fails the ones in `failFrom...failUntil` (1-based).
-    @MainActor
-    final class MoveCounter {
+    /// The count is under a lock, since the restore may move files off the
+    /// main actor (#1094).
+    nonisolated final class MoveCounter: Sendable {
 
         // MARK: - Stored properties
 
         let failFrom: Int
         let failUntil: Int
-        var count: Int = 0
+        private let counted: LockedValue<Int> = LockedValue(0)
 
         // MARK: - Computed properties
+
+        var count: Int {
+            return counted.value
+        }
 
         var hooks: CourseRestorer.SectionSwapHooks {
             return CourseRestorer.SectionSwapHooks(
                 move: { (source: URL, destination: URL) throws in
-                    self.count += 1
-                    if self.count >= self.failFrom && self.count <= self.failUntil {
+                    var moveNumber: Int = 0
+                    self.counted.change { (count: inout Int) -> Void in
+                        count += 1
+                        moveNumber = count
+                    }
+                    if moveNumber >= self.failFrom && moveNumber <= self.failUntil {
                         throw Stop.failedMove
                     }
                     try FileManager.default.moveItem(at: source, to: destination)

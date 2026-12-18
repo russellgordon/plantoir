@@ -177,10 +177,10 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
 
     /// Stops the exchange of the destination's `index.html` once, at `stop`.
     func stopOnce(at stop: UndoFolderDeploy.ExchangeStop) {
-        var stopped: Bool = false
+        let stopped: UndoSeam<Bool> = UndoSeam(false)
         UndoFolderDeploy.stopsAt = { (point: UndoFolderDeploy.ExchangeStop, file: URL) -> Bool in
-            if !stopped && point == stop && file.lastPathComponent == "index.html" {
-                stopped = true
+            if !stopped.value && point == stop && file.lastPathComponent == "index.html" {
+                stopped.value = true
                 return true
             }
             return false
@@ -521,5 +521,29 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
                       "after Undo the held place holds the deploy's files for Redo")
         UndoHeldByZip.releaseZipsInTheHeldPlace(of: step, root: root)
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.path + "/" + keptIn))
+    }
+
+    /// #899 Mac A review, H2 (Round 33 number 1: "Undo Deploy to a folder
+    /// with a file that could not be written uses the first"): a folder
+    /// inside the destination that cannot be written stops the move at a
+    /// file inside it; the refusal names the deploy's folder by its own
+    /// name, the step stays on the list, and the trail names the file.
+    /// MUST FAIL with nothing said (the refusal carrying the file's path
+    /// inside the folder, which is never named).
+    func testAFolderThatCannotBeWrittenNamesTheDeploysFolder() async throws {
+        try await deploy()
+        let lessons: URL = siteFolder.appendingPathComponent("lessons", isDirectory: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: lessons.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: lessons.path)
+        }
+        try await choose(.backward)
+        let name: String = siteFolder.lastPathComponent
+        XCTAssertEqual(said.count, 2, "one alert: \(said)")
+        XCTAssertEqual(said.first ?? "", "Plantoir could not undo Deploy, because “\(name)” could not be changed.")
+        XCTAssertEqual(said.last ?? "", "Wait a moment, then choose Edit > Undo again.")
+        XCTAssertNotNil(try head(), "the step is still on the list")
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(trail.contains("in a folder deploy's folder"), trail)
     }
 }

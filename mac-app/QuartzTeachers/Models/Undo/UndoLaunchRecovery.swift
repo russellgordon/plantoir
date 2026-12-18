@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Recovery at every launch (#899 u7-10, U7c with U7e): when Plantoir
 /// starts, before the Edit menu can offer anything, the list's recovery
@@ -361,9 +362,7 @@ nonisolated enum UndoStepsLeftHere {
 
     // MARK: - Stored properties
 
-    nonisolated(unsafe) private static var keys: Set<String> = []
-
-    private static let lock: NSLock = NSLock()
+    private static let keys: Mutex<Set<String>> = Mutex([])
 
     // MARK: - Functions
 
@@ -373,31 +372,29 @@ nonisolated enum UndoStepsLeftHere {
 
     /// Notes a step this process has just left part way.
     static func note(_ seq: Int, in journal: UndoJournal) {
-        lock.lock()
-        keys.insert(key(seq, in: journal))
-        lock.unlock()
+        let noted: String = key(seq, in: journal)
+        keys.withLock { (heldKeys: inout Set<String>) -> Void in
+            heldKeys.insert(noted)
+        }
     }
 
     /// Whether this process left step `seq` of this list part way.
     static func holds(_ seq: Int, in journal: UndoJournal) -> Bool {
-        lock.lock()
-        defer {
-            lock.unlock()
+        let wanted: String = key(seq, in: journal)
+        return keys.withLock { (heldKeys: inout Set<String>) -> Bool in
+            return heldKeys.contains(wanted)
         }
-        return keys.contains(key(seq, in: journal))
     }
 
     /// Whether this process left any step of this list part way.
     static func holdsAny(in journal: UndoJournal) -> Bool {
         let prefix: String = journal.folderURL.standardizedFileURL.path + "#"
-        lock.lock()
-        defer {
-            lock.unlock()
+        return keys.withLock { (heldKeys: inout Set<String>) -> Bool in
+            for key in heldKeys where key.hasPrefix(prefix) {
+                return true
+            }
+            return false
         }
-        for key in keys where key.hasPrefix(prefix) {
-            return true
-        }
-        return false
     }
 
     /// Inside the lock, after a recovery: forgets every step of this list
@@ -408,15 +405,15 @@ nonisolated enum UndoStepsLeftHere {
         for record in writer.fold.inFlight {
             stillInFlight.insert(key(record.step.seq, in: writer.journal))
         }
-        lock.lock()
-        var kept: Set<String> = []
-        for key in keys {
-            if !key.hasPrefix(prefix) || stillInFlight.contains(key) {
-                kept.insert(key)
+        keys.withLock { (heldKeys: inout Set<String>) -> Void in
+            var kept: Set<String> = []
+            for key in heldKeys {
+                if !key.hasPrefix(prefix) || stillInFlight.contains(key) {
+                    kept.insert(key)
+                }
             }
+            heldKeys = kept
         }
-        keys = kept
-        lock.unlock()
     }
 }
 

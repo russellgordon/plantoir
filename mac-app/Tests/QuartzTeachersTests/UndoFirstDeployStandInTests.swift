@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import QuartzTeachers
 
@@ -5,62 +6,64 @@ import XCTest
 /// version live, and takes a one-page upload, writing down the page's files
 /// as they were when it was handed over. Netlify's upload is a draft;
 /// Cloudflare Pages' is live at once.
-nonisolated final class StandInWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
+nonisolated final class StandInWebsiteHost: UndoWebsiteHost, Sendable {
 
     // MARK: - Stored properties
 
-    private let guardLock: NSLock = NSLock()
+    /// What it holds, under one lock (#1094).
+    struct State: Sendable {
 
-    private var shows: [String: UndoWebsiteLive] = [:]
+        // MARK: - Stored properties
 
-    private var uploads: [[String: String]] = []
+        var shows: [String: UndoWebsiteLive] = [:]
 
-    private var calls: [String] = []
+        var uploads: [[String: String]] = []
 
-    private var made: Int = 0
+        var calls: [String] = []
 
-    /// #1071 D4e: Cloudflare's upload goes live but the launcher's answer
-    /// is lost (it outlived the run, or its line was not read).
-    private var answersNothing: Bool = false
+        var made: Int = 0
 
-    /// #1071 D4e: the versions live that carry the one page's message.
-    private var marked: Set<String> = []
+        /// #1071 D4e: Cloudflare's upload goes live but the launcher's answer
+        /// is lost (it outlived the run, or its line was not read).
+        var answersNothing: Bool = false
+
+        /// #1071 D4e: the versions live that carry the one page's message.
+        var marked: Set<String> = []
+    }
+
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Functions
 
     func show(_ destination: String, _ site: String, _ live: UndoWebsiteLive) {
-        guardLock.lock()
-        shows[destination + "/" + site] = live
-        guardLock.unlock()
+        state.withLock { (guarded: inout State) -> Void in
+            guarded.shows[destination + "/" + site] = live
+        }
     }
 
     func shown(_ destination: String, _ site: String) -> UndoWebsiteLive {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> UndoWebsiteLive in
+            return guarded.shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
         }
-        return shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
     }
 
     /// Each upload's files, by name, with their text.
     func everyUpload() -> [[String: String]] {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> [[String: String]] in
+            return guarded.uploads
         }
-        return uploads
     }
 
     func loseTheAnswer() {
-        guardLock.lock()
-        answersNothing = true
-        guardLock.unlock()
+        state.withLock { (guarded: inout State) -> Void in
+            guarded.answersNothing = true
+        }
     }
 
     func mark(_ version: String) {
-        guardLock.lock()
-        marked.insert(version)
-        guardLock.unlock()
+        state.withLock { (guarded: inout State) -> Void in
+            guarded.marked.insert(version)
+        }
     }
 
     func onePageLive(destination: String, site: String) async -> String? {
@@ -68,41 +71,33 @@ nonisolated final class StandInWebsiteHost: UndoWebsiteHost, @unchecked Sendable
     }
 
     func markedVersionLive(_ destination: String, _ site: String) -> String? {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> String? in
+            guard case .version(let id) = guarded.shows[destination + "/" + site] ?? UndoWebsiteLive.nothing, guarded.marked.contains(id) else {
+                return nil
+            }
+            return id
         }
-        guard case .version(let id) = shows[destination + "/" + site] ?? UndoWebsiteLive.nothing, marked.contains(id) else {
-            return nil
-        }
-        return id
     }
 
     func everyCall() -> [String] {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> [String] in
+            return guarded.calls
         }
-        return calls
     }
 
     func live(destination: String, site: String) -> UndoWebsiteLive {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> UndoWebsiteLive in
+            guarded.calls.append("live \(destination) \(site)")
+            return guarded.shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
         }
-        calls.append("live \(destination) \(site)")
-        return shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
     }
 
     func makeLive(destination: String, site: String, version: String) -> Bool {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> Bool in
+            guarded.calls.append("makeLive \(destination) \(site) \(version)")
+            guarded.shows[destination + "/" + site] = UndoWebsiteLive.version(version)
+            return true
         }
-        calls.append("makeLive \(destination) \(site) \(version)")
-        shows[destination + "/" + site] = UndoWebsiteLive.version(version)
-        return true
     }
 
     func standIn(destination: String, site: String, page: UndoOnePage) -> String? {
@@ -112,22 +107,20 @@ nonisolated final class StandInWebsiteHost: UndoWebsiteHost, @unchecked Sendable
             let data: Data = (try? Data(contentsOf: page.folder.appendingPathComponent(name))) ?? Data()
             files[name] = String(decoding: data, as: UTF8.self)
         }
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
-        }
-        made += 1
-        let version: String = "one-page-\(made)"
-        calls.append("standIn \(destination) \(site) \(version)")
-        uploads.append(files)
-        if destination != "netlify" {
-            shows[destination + "/" + site] = UndoWebsiteLive.version(version)
-            marked.insert(version)
-            if answersNothing {
-                return nil
+        return state.withLock { (guarded: inout State) -> String? in
+            guarded.made += 1
+            let version: String = "one-page-\(guarded.made)"
+            guarded.calls.append("standIn \(destination) \(site) \(version)")
+            guarded.uploads.append(files)
+            if destination != "netlify" {
+                guarded.shows[destination + "/" + site] = UndoWebsiteLive.version(version)
+                guarded.marked.insert(version)
+                if guarded.answersNothing {
+                    return nil
+                }
             }
+            return version
         }
-        return version
     }
 }
 

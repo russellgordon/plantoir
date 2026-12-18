@@ -243,7 +243,7 @@ enum ReferenceReplacer {
 
     /// What `planTheReplacement` made: the held zip of what the backup
     /// leaves out, if any, and the error that stopped the plan, if any.
-    nonisolated struct Planned: @unchecked Sendable {
+    nonisolated struct Planned: Sendable {
 
         // MARK: - Stored properties
 

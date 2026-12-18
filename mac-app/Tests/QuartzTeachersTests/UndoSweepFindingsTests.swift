@@ -22,7 +22,7 @@ final class UndoSweepFindingsTests: XCTestCase {
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
-    var previousHook: ((String, String, Int?, UndoUnrecordedChange, String) -> Void)?
+    var previousHook: (@Sendable (String, String, Int?, UndoUnrecordedChange, String) -> Void)?
 
     // MARK: - Setting up
 
@@ -329,7 +329,9 @@ final class UndoSweepFindingsTests: XCTestCase {
         let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
         let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
         var wording: [String: String] = [:]
-        for (key, value) in try XCTUnwrap(undo["wording"] as? [String: Any]) where key != "note" {
+        // removeCourseObsidianWhy is the contract's prose about the
+        // Obsidian question (#1092), not a sentence the teacher reads.
+        for (key, value) in try XCTUnwrap(undo["wording"] as? [String: Any]) where key != "note" && key != "removeCourseObsidianWhy" {
             wording[key] = value as? String
         }
         let ours: [String: String] = [
@@ -369,6 +371,12 @@ final class UndoSweepFindingsTests: XCTestCase {
             "renameCourseObsidianDidNotCloseTitle": EditUndoWording.obsidianDidNotCloseTitle,
             "undoRenameCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.backward, action: "Rename Course"),
             "redoRenameCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.forward, action: "Rename Course"),
+            // The four steps that wait for Obsidian, by their own names
+            // (Round 33 number 2, #899 Mac A).
+            "undoNewCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.backward, action: "New Course"),
+            "undoInstallExampleCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.backward, action: "Install Example Course"),
+            "undoImportForReferenceObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.backward, action: "Import for Reference"),
+            "undoKeepACopyForReferenceObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(.backward, action: "Keep a Copy for Reference"),
             "editUndoRefusedChangedSince": EditUndoWording.refusedChangedSince(.backward, action: "{action}", page: "{page}"),
             "editRedoRefusedChangedSince": EditUndoWording.refusedChangedSince(.forward, action: "{action}", page: "{page}"),
             "editUndoEarlierChangesGone": EditUndoWording.earlierChangesGone,
@@ -378,6 +386,15 @@ final class UndoSweepFindingsTests: XCTestCase {
                 .replacingOccurrences(of: "your Mac", with: "your {computer}"),
             "editRedoListUnreadable": EditUndoWording.listUnreadable(.forward, action: "{action}")
                 .replacingOccurrences(of: "your Mac", with: "your {computer}"),
+            // An Undo or Redo that cannot go ahead (Round 33 number 1, #899 Mac A).
+            "editUndoCouldNotBeChanged": EditUndoWording.couldNotBeChanged(.backward, action: "{action}", page: "{page}"),
+            "editRedoCouldNotBeChanged": EditUndoWording.couldNotBeChanged(.forward, action: "{action}", page: "{page}"),
+            "editUndoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.backward, action: "{action}"),
+            "editRedoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.forward, action: "{action}"),
+            "editUndoDiskFull": EditUndoWording.diskFull(.backward, action: "{action}")
+                .replacingOccurrences(of: EditUndoWording.diskFullDisk, with: "{disk}"),
+            "editRedoDiskFull": EditUndoWording.diskFull(.forward, action: "{action}")
+                .replacingOccurrences(of: EditUndoWording.diskFullDisk, with: "{disk}"),
             // After Undo of a Roll Over whose new website was deployed since
             // (#899 u7-28, Round 22 number 1).
             "undoRollOverNewWebsiteTitle": UndoNewWebsiteAfterRollOver.title,
@@ -385,6 +402,19 @@ final class UndoSweepFindingsTests: XCTestCase {
                 .replacingOccurrences(of: "Section 0 of", with: "Section {section} of"),
             "undoRollOverNewWebsiteKeepButton": UndoNewWebsiteAfterRollOver.keepButton,
             "undoRollOverNewWebsiteDeleteButton": UndoNewWebsiteAfterRollOver.deleteButton,
+            // Remove Course and its Redo with the course open in Obsidian (#1092).
+            "removeCourseObsidianQuestion": ScheduledDeployCleanup.removeCourseObsidianQuestion,
+            "removeCourseObsidianHoldButton": ScheduledDeployCleanup.removeCourseObsidianButton,
+            "removeCourseObsidianDidNotClose": ScheduledDeployCleanup.removeCourseObsidianDidNotClose,
+            "redoRemoveCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .redoRemoveCourse, openVaultCount: 1),
+            "redoRemoveCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(
+                .forward, action: EditUndoWording.actionName(of: .redoRemoveCourse)
+            ),
+            // When Delete Website fails (Round 35 number 1, Round 37 number 8).
+            "undoRollOverNewWebsiteNotDeletedTitle": UndoNewWebsiteAfterRollOver.notDeletedTitle,
+            "undoRollOverNewWebsiteNotDeletedMessage": UndoNewWebsiteAfterRollOver.notDeletedMessage(hostName: "{host}", section: 0)
+                .replacingOccurrences(of: "Section 0 is", with: "Section {section} is"),
+            "undoRollOverNewWebsiteTryAgainButton": UndoNewWebsiteAfterRollOver.tryAgainButton,
         ]
         XCTAssertEqual(ours, wording)
     }

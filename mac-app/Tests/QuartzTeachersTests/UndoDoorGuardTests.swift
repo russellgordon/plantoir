@@ -304,18 +304,18 @@ final class UndoDoorGuardTests: XCTestCase {
         // Where the page is now: the place the link will take out.
         let movesTo: String = redo ? to : from
         let outside: URL = parent.appendingPathComponent("outside", isDirectory: true)
-        var linked: Bool = false
-        var linkFailure: String? = nil
+        let linked: UndoSeam<Bool> = UndoSeam(false)
+        let linkFailure: UndoSeam<String?> = UndoSeam(nil)
         UndoKillPoints.hook = { reached in
-            if reached == point && !linked {
-                linked = true
+            if reached == point && !linked.value {
+                linked.value = true
                 do {
-                    _ = try self.linkOutside([linkedFolder], root: root)
+                    _ = try UndoDoorGuardTests.link([linkedFolder], root: root, to: outside)
                     // The page went with the folder; it is reached through
                     // the link now.
                     try Data("page\n".utf8).write(to: outside.appendingPathComponent(pageName))
                 } catch {
-                    linkFailure = "\(error)"
+                    linkFailure.value = "\(error)"
                 }
             }
             return false
@@ -328,8 +328,8 @@ final class UndoDoorGuardTests: XCTestCase {
             ? journal.redoNewest(resolveRoot: { _ in root }, places: UndoMemoryPlaces())
             : journal.undoNewest(resolveRoot: { _ in root }, places: UndoMemoryPlaces())
 
-        XCTAssertTrue(linked, "the link was made at \(point)")
-        XCTAssertNil(linkFailure)
+        XCTAssertTrue(linked.value, "the link was made at \(point)")
+        XCTAssertNil(linkFailure.value)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), [pageName], "nothing moved through the link")
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(movesTo).path))
         return outcome
@@ -361,6 +361,12 @@ final class UndoDoorGuardTests: XCTestCase {
     /// outside the working folder, which is answered.
     func linkOutside(_ folders: [String], root: URL) throws -> URL {
         let outside: URL = parent.appendingPathComponent("outside", isDirectory: true)
+        return try UndoDoorGuardTests.link(folders, root: root, to: outside)
+    }
+
+    /// `linkOutside` without the test case, for a kill-point hook that may
+    /// run off the test's thread (#1094).
+    nonisolated static func link(_ folders: [String], root: URL, to outside: URL) throws -> URL {
         try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
         for folder in folders {
             let place: URL = root.appendingPathComponent(folder)

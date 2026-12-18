@@ -21,9 +21,12 @@ import Foundation
 /// year's record goes back in its place, so the section deploys to last
 /// year's website as before the Roll Over.
 ///
-/// **A deletion that fails.** No words are ruled for it (parked): nothing is
-/// said, the record stays, and the trail line says "not deleted" and why
-/// (the kind of error, never a token or an address).
+/// **A deletion that fails** (Round 35 number 1, Round 37 number 8): the
+/// alert says so, naming the host, with Try Again and Keep Website. Try
+/// Again asks the host again, and a second failure shows the same alert;
+/// Keep Website leaves the website and its record and says nothing more.
+/// The trail line says "not deleted" and why (the kind of error, never a
+/// token or an address).
 nonisolated enum UndoNewWebsiteAfterRollOver {
 
     // MARK: - Stored properties
@@ -63,6 +66,12 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
 
     static let deleteButton: String = "Delete Website"
 
+    /// The alert when the deletion failed (Round 35 number 1), letter for
+    /// letter, with no ending stop as ruled.
+    static let notDeletedTitle: String = "The new website wasn't deleted"
+
+    static let tryAgainButton: String = "Try Again"
+
     // MARK: - Functions
 
     /// The words of the question, Round 22 number 1, letter for letter: the
@@ -74,6 +83,26 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         let second: String = "If you delete the new website, links students have saved to it will stop working, "
             + "and Undo can't bring it back."
         return first + "\n\n" + second
+    }
+
+    /// The host as the alert names it: Netlify's words are Russell's, and
+    /// Cloudflare's follow them (Round 37 number 8).
+    static func hostName(destination: String) -> String {
+        if destination == "cloudflare_pages" {
+            return "Cloudflare"
+        }
+        return "Netlify"
+    }
+
+    /// The alert's text for the website's host and section.
+    static func notDeletedMessage(destination: String, section: Int) -> String {
+        return notDeletedMessage(hostName: hostName(destination: destination), section: section)
+    }
+
+    /// The alert's text, Round 35 number 1, with the host named.
+    static func notDeletedMessage(hostName: String, section: Int) -> String {
+        return hostName + " didn't answer, so the website you deployed for Section \(section) is still online. "
+            + "Check your internet connection. To delete it yourself, open " + hostName + " and delete the website there."
     }
 
     /// The new website the step's records name now, after an Undo that left
@@ -144,7 +173,9 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     }
 
     /// The whole question, after the Undo: found, asked, acted on, and one
-    /// trail line. `ask` answers true for Delete Website.
+    /// trail line. `ask` answers true for Delete Website; `tellNotDeleted`
+    /// shows the alert of a deletion that failed and answers true for Try
+    /// Again.
     static func afterTheUndo(
         step: UndoStep,
         leftApart: [String],
@@ -152,6 +183,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         course: String,
         section: Int,
         ask: @MainActor (_ title: String, _ message: String) async -> Bool,
+        tellNotDeleted: @MainActor (_ title: String, _ message: String) async -> Bool,
         host: UndoWebsiteHost
     ) async -> Answer {
         guard let website = newWebsite(step: step, leftApart: leftApart, root: root) else {
@@ -160,10 +192,18 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
         let deleteIt: Bool = await ask(title, message(course: course, section: section))
         var answer: Answer = Answer.kept
         var why: String? = nil
-        if deleteIt {
+        var tryingToDelete: Bool = deleteIt
+        while tryingToDelete {
             let deletion: (answer: Answer, why: String?) = await delete(website, root: root, host: host)
             answer = deletion.answer
             why = deletion.why
+            if answer != Answer.notDeleted {
+                break
+            }
+            // Try Again goes round once more; Keep Website ends it here.
+            tryingToDelete = await tellNotDeleted(
+                notDeletedTitle, notDeletedMessage(destination: website.destination, section: section)
+            )
         }
         note(answer, why: why, course: course, section: section)
         return answer

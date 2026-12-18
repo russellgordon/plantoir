@@ -393,7 +393,9 @@ public sealed class SectionRestoreTests : IDisposable
             "internal static SectionPutBack RestoreSectionSayingWhatWasKept(",
             "internal static OneSectionRestore.Outcome RestoreSectionFromTheMenu(",
             "private sealed class RestoreStaging",
-            "private static void Extract(",
+            // #949 S3: an archived section's unpack and move in (Extract's work) are these two now.
+            "private static void RestoreAsOneStep(",
+            "private static void MakeTheRestore(",
             "internal static string PayloadIn(",
         ];
         foreach (string start in sectionFunctions)

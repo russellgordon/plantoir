@@ -245,7 +245,7 @@ enum TemporaryFolders {
 /// Nothing is written to say what a run made, and nothing is read back.
 ///
 /// Registered from the bundle's principal class (`PlantoirTestBundleSetup`).
-final class TemporaryFolderSweeper: NSObject, XCTestObservation {
+final class TemporaryFolderSweeper: NSObject, XCTestObservation, Sendable {
 
     // MARK: - Nested types
 
@@ -262,8 +262,8 @@ final class TemporaryFolderSweeper: NSObject, XCTestObservation {
 
     // MARK: - Stored properties
 
-    /// The one observer, once registered.
-    nonisolated(unsafe) static var shared: TemporaryFolderSweeper? = nil
+    /// The one observer, once registered, under a lock (#1094).
+    static let sharedSeam: LockedValue<TemporaryFolderSweeper?> = LockedValue(nil)
 
     /// Where this run's resting folder goes, named like the app's own
     /// per-run folders so it is attributable to its process.
@@ -273,13 +273,21 @@ final class TemporaryFolderSweeper: NSObject, XCTestObservation {
             isDirectory: true
         )
 
-    /// Guards `pendingFolders`, which a test may add to from any thread.
-    let lock: NSLock = NSLock()
-
-    /// Folders to remove when the running test finishes.
-    nonisolated(unsafe) var pendingFolders: [URL] = []
+    /// Folders to remove when the running test finishes, under a lock: a
+    /// test may add to them from any thread.
+    let pendingFolders: LockedValue<[URL]> = LockedValue([])
 
     // MARK: - Computed properties
+
+    /// `sharedSeam`'s value.
+    static var shared: TemporaryFolderSweeper? {
+        get {
+            return sharedSeam.value
+        }
+        set {
+            sharedSeam.value = newValue
+        }
+    }
 
     /// Every folder that belongs to this run as a whole.
     static var runFolders: [URL] {
@@ -305,17 +313,18 @@ final class TemporaryFolderSweeper: NSObject, XCTestObservation {
     }
 
     func add(_ folderURL: URL) {
-        lock.lock()
-        pendingFolders.append(folderURL)
-        lock.unlock()
+        pendingFolders.change { (all: inout [URL]) -> Void in
+            all.append(folderURL)
+        }
     }
 
     /// Removes everything added during the test that just finished.
     func removePendingFolders() {
-        lock.lock()
-        let folders: [URL] = pendingFolders
-        pendingFolders = []
-        lock.unlock()
+        var folders: [URL] = []
+        pendingFolders.change { (all: inout [URL]) -> Void in
+            folders = all
+            all = []
+        }
         for folderURL in folders {
             TemporaryFolders.unlockAndRemove(folderURL)
         }

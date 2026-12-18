@@ -1,54 +1,57 @@
+import Synchronization
 import XCTest
 @testable import QuartzTeachers
 
 /// A web host that is never real (#1071 D4a): it says what is live on each
 /// site and makes a version live when asked, and writes down every call and
 /// whether any was made on the main thread.
-nonisolated final class FakeWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
+nonisolated final class FakeWebsiteHost: UndoWebsiteHost, Sendable {
 
     // MARK: - Stored properties
 
-    private let guardLock: NSLock = NSLock()
+    /// What it holds, under one lock (#1094).
+    struct State: Sendable {
 
-    /// What each site shows, by "<destination>/<site>".
-    private var shows: [String: UndoWebsiteLive] = [:]
+        // MARK: - Stored properties
 
-    private var calls: [String] = []
+        /// What each site shows, by "<destination>/<site>".
+        var shows: [String: UndoWebsiteLive] = [:]
 
-    private var calledOnTheMainThread: Bool = false
+        var calls: [String] = []
 
-    /// The destinations whose roll-backs are turned down (an HTTP 4xx).
-    private var refusesRollBacksOn: Set<String> = []
+        var calledOnTheMainThread: Bool = false
+
+        /// The destinations whose roll-backs are turned down (an HTTP 4xx).
+        var refusesRollBacksOn: Set<String> = []
+    }
+
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Functions
 
     func show(_ destination: String, _ site: String, _ live: UndoWebsiteLive) {
-        guardLock.lock()
-        shows[destination + "/" + site] = live
-        guardLock.unlock()
+        state.withLock { (guarded: inout State) -> Void in
+            guarded.shows[destination + "/" + site] = live
+        }
     }
 
     func refuseRollBacks(on destination: String) {
-        guardLock.lock()
-        refusesRollBacksOn.insert(destination)
-        guardLock.unlock()
+        state.withLock { (guarded: inout State) -> Void in
+            guarded.refusesRollBacksOn.insert(destination)
+        }
     }
 
     /// What a site shows, read by the test itself (never counted as a call).
     func shown(_ destination: String, _ site: String) -> UndoWebsiteLive {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> UndoWebsiteLive in
+            return guarded.shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
         }
-        return shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
     }
 
     func everyCall() -> [String] {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> [String] in
+            return guarded.calls
         }
-        return calls
     }
 
     func rollBacks() -> [String] {
@@ -60,42 +63,36 @@ nonisolated final class FakeWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
     }
 
     func anyCallOnTheMainThread() -> Bool {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> Bool in
+            return guarded.calledOnTheMainThread
         }
-        return calledOnTheMainThread
     }
 
     func live(destination: String, site: String) -> UndoWebsiteLive {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> UndoWebsiteLive in
+            if Thread.isMainThread {
+                guarded.calledOnTheMainThread = true
+            }
+            guarded.calls.append("live \(destination) \(site)")
+            return guarded.shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
         }
-        if Thread.isMainThread {
-            calledOnTheMainThread = true
-        }
-        calls.append("live \(destination) \(site)")
-        return shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
     }
 
     func makeLive(destination: String, site: String, version: String) -> Bool {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> Bool in
+            if Thread.isMainThread {
+                guarded.calledOnTheMainThread = true
+            }
+            guarded.calls.append("makeLive \(destination) \(site) \(version)")
+            if guarded.refusesRollBacksOn.contains(destination) {
+                return false
+            }
+            if guarded.shows[destination + "/" + site] == UndoWebsiteLive.notAnswered {
+                return false
+            }
+            guarded.shows[destination + "/" + site] = UndoWebsiteLive.version(version)
+            return true
         }
-        if Thread.isMainThread {
-            calledOnTheMainThread = true
-        }
-        calls.append("makeLive \(destination) \(site) \(version)")
-        if refusesRollBacksOn.contains(destination) {
-            return false
-        }
-        if shows[destination + "/" + site] == UndoWebsiteLive.notAnswered {
-            return false
-        }
-        shows[destination + "/" + site] = UndoWebsiteLive.version(version)
-        return true
     }
 }
 
@@ -416,7 +413,7 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertEqual(said, [
             "Section 1\u{2019}s website could not be put back.",
             "Netlify did not answer, so the website still shows this deploy. Nothing in your course was changed."
-                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy Section 1 again."
+                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy again."
         ])
         XCTAssertEqual(courseFiles(), filesBefore, "the course is byte for byte as before")
         XCTAssertEqual(try head()?.step.seq, deployed.step.seq, "the step is still the head; the list is kept")
@@ -434,7 +431,7 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertEqual(said, [
             "Section 1\u{2019}s website could not be put back.",
             "Cloudflare did not answer, so the website still shows this deploy. Nothing in your course was changed."
-                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy Section 1 again."
+                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy again."
         ])
         XCTAssertEqual(courseFiles(), filesBefore)
         XCTAssertEqual(try head()?.step.seq, deployed.step.seq)
@@ -455,12 +452,35 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertEqual(try head()?.step.seq, deployed.step.seq)
     }
 
-    /// (7) The version before the deploy was not known: the first alert,
-    /// no roll-back.
-    func testAnUnknownBeforeIsRefusedAsChangedSince() async throws {
+    /// (7) The version before the deploy was not known, the website still
+    /// showing this deploy: Round 34 number 3's message, under the host
+    /// alert's title (Round 37 number 15), no Next line, no roll-back, the
+    /// list cleared. MUST FAIL with the unknown before judged changedSince.
+    func testAnUnknownBeforeSaysItCouldNotTellWhatTheWebsiteShowed() async throws {
         try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"unknown\""))
         try await deploy(to: [netlify])
         host.show("netlify", "3f1c", netlifyVersion("6751b2"))
+        let filesBefore: [String: Data] = courseFiles()
+        try await choose(.backward)
+        XCTAssertEqual(host.rollBacks(), [])
+        XCTAssertEqual(said, [
+            "Section 1\u{2019}s website could not be put back.",
+            "Plantoir could not tell what the website showed before this deploy, so it changed nothing."
+        ])
+        XCTAssertEqual(said, [
+            words("undoNotAnsweredTitle", host: "Netlify"),
+            words("undoBeforeUnknownMessage", host: "Netlify")
+        ])
+        XCTAssertEqual(courseFiles(), filesBefore, "nothing in the course changed")
+        XCTAssertNil(try head(), "a refusal clears the list")
+    }
+
+    /// (7b) The version before unknown and a later deploy live: the first
+    /// alert, as any change since.
+    func testAnUnknownBeforeWithALaterDeployLiveIsChangedSince() async throws {
+        try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"unknown\""))
+        try await deploy(to: [netlify])
+        host.show("netlify", "3f1c", netlifyVersion("67later"))
         try await choose(.backward)
         XCTAssertEqual(host.rollBacks(), [])
         XCTAssertEqual(said.first, "Section 1\u{2019}s website was changed after this deploy.")
@@ -495,7 +515,7 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertEqual(said, [
             "Section 1\u{2019}s website could not be put back.",
             "Cloudflare did not answer, so the website still shows this deploy. Nothing in your course was changed."
-                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy Section 1 again."
+                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Undo Deploy again."
         ], "the alert names the leg not put back")
         XCTAssertEqual(courseFiles(), filesBefore)
         XCTAssertEqual(try head()?.step.seq, deployed.step.seq)
@@ -548,7 +568,7 @@ final class UndoDeployWebHostTests: XCTestCase {
         XCTAssertEqual(said, [
             "Section 1\u{2019}s website could not be brought back to this deploy.",
             "Netlify did not answer, so the website still shows what it showed before. Nothing in your course was changed."
-                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Redo Deploy Section 1 again."
+                + "\n\n" + "Check that you are connected to the internet, then choose Edit \u{25B8} Redo Deploy again."
         ])
         XCTAssertNotNil(try redoCandidate(), "the Redo is still offered")
     }
@@ -759,7 +779,7 @@ final class UndoDeployWebHostTests: XCTestCase {
 
 /// A host that, at each reading, tries the list's lock from its own
 /// thread and notes whether it was held (MEDIUM 2).
-nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
+nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, Sendable {
 
     // MARK: - Stored properties
 
@@ -767,10 +787,16 @@ nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, @unchecked Sen
 
     let list: UndoJournal
 
-    private let guardLock: NSLock = NSLock()
+    /// What it holds, under one lock (#1094).
+    struct State: Sendable {
 
-    /// One entry per reading: true when the list's lock was held then.
-    private var lockedAtEachReading: [Bool] = []
+        // MARK: - Stored properties
+
+        /// One entry per reading: true when the list's lock was held then.
+        var lockedAtEachReading: [Bool] = []
+    }
+
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Initializer
 
@@ -782,11 +808,9 @@ nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, @unchecked Sen
     // MARK: - Functions
 
     func readings() -> [Bool] {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> [Bool] in
+            return guarded.lockedAtEachReading
         }
-        return lockedAtEachReading
     }
 
     func live(destination: String, site: String) -> UndoWebsiteLive {
@@ -798,9 +822,9 @@ nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, @unchecked Sen
         } catch {
             held = true
         }
-        guardLock.lock()
-        lockedAtEachReading.append(held)
-        guardLock.unlock()
+        state.withLock { (guarded: inout State) -> Void in
+            guarded.lockedAtEachReading.append(held)
+        }
         return base.live(destination: destination, site: site)
     }
 

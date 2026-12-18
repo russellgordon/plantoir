@@ -243,7 +243,17 @@ enum SheetsHungOffScreenStayThere {
     // MARK: - Stored properties
 
     /// Whether the replacement is in place.
-    nonisolated(unsafe) static var isInstalled: Bool = false
+    nonisolated static let isInstalledSeam: LockedValue<Bool> = LockedValue(false)
+
+    /// `isInstalledSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var isInstalled: Bool {
+        get {
+            return isInstalledSeam.value
+        }
+        set {
+            isInstalledSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 

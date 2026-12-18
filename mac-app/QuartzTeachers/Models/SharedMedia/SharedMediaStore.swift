@@ -2,6 +2,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import os
+import Synchronization
 
 /// The working folder's shared store of Media files, which lets a backup
 /// Plantoir makes on its own keep each picture ONCE (#785).
@@ -1675,14 +1676,14 @@ nonisolated struct SharedMediaStore: Sendable {
 /// A restore of a small backup's Media under way: it holds the store's
 /// shared lock from `SharedMediaStore.beginRestore` until `end()`, so no
 /// sweep can take a file between being found and being copied.
-nonisolated final class SharedMediaRestore: @unchecked Sendable {
+nonisolated final class SharedMediaRestore: Sendable {
 
     // MARK: - Types
 
     /// Where one file's bytes come from: a store folder by path (its names
     /// are hexadecimal), or the course's current Media through its open
     /// parent folder.
-    struct Source: @unchecked Sendable {
+    struct Source: Sendable {
 
         // MARK: - Stored properties
 
@@ -1715,7 +1716,9 @@ nonisolated final class SharedMediaRestore: @unchecked Sendable {
 
     private let sources: [String: Source]
     private let takenFromTheCourse: Set<String>
-    private var lock: SharedMediaLock?
+    /// Held until `end()` or the last reference goes; its own release is
+    /// under its lock and does nothing the second time (#1094).
+    private let lock: SharedMediaLock
 
     // MARK: - Computed properties
 
@@ -1747,7 +1750,7 @@ nonisolated final class SharedMediaRestore: @unchecked Sendable {
     }
 
     deinit {
-        lock?.release()
+        lock.release()
     }
 
     // MARK: - Functions
@@ -1857,8 +1860,7 @@ nonisolated final class SharedMediaRestore: @unchecked Sendable {
     /// Lets go of the lock. Called when the restore is over, whatever
     /// happened; dropping the last reference does the same.
     func end() {
-        lock?.release()
-        lock = nil
+        lock.release()
     }
 }
 
@@ -1884,16 +1886,18 @@ nonisolated final class SharedMediaRestore: @unchecked Sendable {
 /// bounded wait (`UndoLock.take(waitingAtMost:)`). Break either (an
 /// exclusive taker that waits, or a list wait with no bound) and the two
 /// orders can deadlock.
-nonisolated final class SharedMediaLock: @unchecked Sendable {
+nonisolated final class SharedMediaLock: Sendable {
 
     // MARK: - Stored properties
 
-    private var descriptor: Int32
+    /// The open file the lock is held by, or -1 once let go: under a
+    /// `Mutex`, so a release from two threads closes it once (#1094).
+    private let descriptor: Mutex<Int32>
 
     // MARK: - Initializer
 
     private init(descriptor: Int32) {
-        self.descriptor = descriptor
+        self.descriptor = Mutex(descriptor)
     }
 
     deinit {
@@ -1957,11 +1961,15 @@ nonisolated final class SharedMediaLock: @unchecked Sendable {
     }
 
     func release() {
-        if descriptor < 0 {
+        let held: Int32 = descriptor.withLock { (stored: inout Int32) -> Int32 in
+            let was: Int32 = stored
+            stored = -1
+            return was
+        }
+        if held < 0 {
             return
         }
-        flock(descriptor, LOCK_UN)
-        close(descriptor)
-        descriptor = -1
+        flock(held, LOCK_UN)
+        close(held)
     }
 }

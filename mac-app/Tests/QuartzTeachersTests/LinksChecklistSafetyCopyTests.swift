@@ -314,6 +314,110 @@ final class LinksChecklistSafetyCopyTests: XCTestCase {
         XCTAssertEqual(copiesAskedFor, 1)
     }
 
+    /// 7. After the copy, while another change holds the Undo list, the
+    /// pages' step waits off the main actor (#899 mac-c): the window
+    /// answers, the sheet is still greyed (`.writing`), and once the list
+    /// is let go the pages are published in one step. MUST FAIL with the
+    /// step made on the main actor (`step.make()`): the probe cannot run
+    /// until the wait is over.
+    func testPublishWaitsForTheListInSightOnceTheCopyIsSaved() async throws {
+        let laid: Press = try lay()
+        try FileManager.default.createDirectory(at: laid.undoList, withIntermediateDirectories: true)
+        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+            course: laid.made.course, sectionNumber: 1, workspaceURL: laid.made.root,
+            offer: laid.offer, answered: nil, occasion: .afterAPreview
+        )
+        for row in model.rows {
+            model.binding(for: row).wrappedValue = laid.ticked.contains(row.place)
+        }
+        let holder: UndoLock = try UndoLock.take(
+            at: UndoJournal(folderURL: laid.undoList).lockFileURL, waitingAtMost: 1
+        )
+        let waiting: XCTestExpectation = expectation(description: "the step is waiting for the lock")
+        waiting.assertForOverFulfill = false
+        UndoLock.aWaitBegins = {
+            waiting.fulfill()
+        }
+        defer {
+            UndoLock.aWaitBegins = nil
+        }
+        let pressing: Task<Void, Never> = Task { @MainActor in
+            await model.publish()
+        }
+        await fulfillment(of: [waiting], timeout: 10)
+        let seen: SheetWaitsInSightTests.SheetSeen = SheetWaitsInSightTests.SheetSeen()
+        let probe: XCTestExpectation = expectation(description: "the window answers while the step waits")
+        Task { @MainActor in
+            seen.lines.append("stage \(model.stage), greyed \(model.isWaitingForThePress)")
+            probe.fulfill()
+        }
+        await fulfillment(of: [probe], timeout: 10)
+        holder.release()
+        await pressing.value
+        XCTAssertEqual(seen.lines, ["stage writing, greyed true"])
+        guard case .done = model.stage else {
+            return XCTFail("Publish did not publish: \(model.stage)")
+        }
+        XCTAssertFalse(model.isWaitingForThePress)
+        XCTAssertEqual(try stepsOnTheList(laid), 1, "the pages are published in one step")
+    }
+
+    /// 8. A quit while Publish waits for the list waits for it, as a Save
+    /// in hand is waited for (#899 mac-c, the review's LOW 4): the quit
+    /// decides to wait, and its wait ends only once the pages are
+    /// published. MUST FAIL with Publish run outside `ButtonWaitsForTheList`.
+    func testAQuitWaitsForAPublishThatIsWaiting() async throws {
+        let laid: Press = try lay()
+        try FileManager.default.createDirectory(at: laid.undoList, withIntermediateDirectories: true)
+        addTeardownBlock { @MainActor in
+            FolderRenameRun.quitIsGoingAhead = false
+        }
+        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+            course: laid.made.course, sectionNumber: 1, workspaceURL: laid.made.root,
+            offer: laid.offer, answered: nil, occasion: .afterAPreview
+        )
+        for row in model.rows {
+            model.binding(for: row).wrappedValue = laid.ticked.contains(row.place)
+        }
+        let holder: UndoLock = try UndoLock.take(
+            at: UndoJournal(folderURL: laid.undoList).lockFileURL, waitingAtMost: 1
+        )
+        let waiting: XCTestExpectation = expectation(description: "the step is waiting for the lock")
+        waiting.assertForOverFulfill = false
+        UndoLock.aWaitBegins = {
+            waiting.fulfill()
+        }
+        defer {
+            UndoLock.aWaitBegins = nil
+        }
+        let pressing: Task<Void, Never> = Task { @MainActor in
+            await model.publish()
+        }
+        await fulfillment(of: [waiting], timeout: 10)
+
+        XCTAssertTrue(AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans(), "the quit does not wait for the Publish")
+        let quit: Task<Bool, Never> = Task { @MainActor in
+            await AppDelegate.waitForWorkUnderWay()
+            if case .done = model.stage {
+                return true
+            }
+            return false
+        }
+        // The quit's wait reached before the lock is let go: a bound on
+        // turns, not a time. Without the wait, the quit reads the stage now.
+        var turns: Int = 0
+        while turns < 200 {
+            await Task.yield()
+            turns += 1
+        }
+        holder.release()
+        let publishedAtTheQuit: Bool = await quit.value
+        await pressing.value
+        XCTAssertTrue(publishedAtTheQuit, "the quit went on before the pages were published")
+        XCTAssertFalse(ButtonWaitsForTheList.anyPressIsWaiting)
+        XCTAssertEqual(try stepsOnTheList(laid), 1, "the pages are published in one step")
+    }
+
     /// 5. The drawing: Not Now and Publish greyed while the copy is saved,
     /// and the wheel beside them speaks `LinksChecklistWording.wheel` (read
     /// as source, as `AccessibilityNamesTests` reads a view).
@@ -322,9 +426,9 @@ final class LinksChecklistSafetyCopyTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("QuartzTeachers/Views/Section/LinksChecklistSheet.swift")
         let view: String = try String(contentsOf: url, encoding: .utf8)
-        let notNow: String = ".keyboardShortcut(.cancelAction)\n                .disabled(model.isSavingACopy)"
+        let notNow: String = ".keyboardShortcut(.cancelAction)\n                .disabled(model.isWaitingForThePress)"
         XCTAssertTrue(view.contains(notNow), "Not Now is not greyed while the copy is saved")
-        XCTAssertTrue(view.contains(".defaultButton(isEnabled: !model.shownTicked.isEmpty && !model.isSavingACopy)"),
+        XCTAssertTrue(view.contains(".defaultButton(isEnabled: !model.shownTicked.isEmpty && !model.isWaitingForThePress)"),
                       "Publish is not greyed while the copy is saved")
         XCTAssertTrue(view.contains(".accessibilityLabel(Text(LinksChecklistWording.wheel))"),
                       "the wheel does not speak its name")

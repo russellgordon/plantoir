@@ -1,27 +1,35 @@
 import AppKit
+import Synchronization
 import XCTest
 @testable import QuartzTeachers
 
 /// A web host whose FIRST reading of the live version is held, after it is
 /// read, until the test lets it go: a late answer, made without a clock.
-nonisolated final class HeldWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
+nonisolated final class HeldWebsiteHost: UndoWebsiteHost, Sendable {
 
     // MARK: - Stored properties
 
     let base: FakeWebsiteHost
 
-    private let guardLock: NSLock = NSLock()
+    /// The hold as it stands, under one lock (#1094): the reading parks on
+    /// one task while the test waits and releases on another.
+    struct State: Sendable {
 
-    private var heldOnce: Bool = false
+        // MARK: - Stored properties
 
-    private var released: Bool = false
+        var heldOnce: Bool = false
 
-    private var waiting: CheckedContinuation<Void, Never>? = nil
+        var released: Bool = false
 
-    /// Whether the held reading has been read and is waiting.
-    private var holding: Bool = false
+        var waiting: CheckedContinuation<Void, Never>? = nil
 
-    private var waitingForTheHold: CheckedContinuation<Void, Never>? = nil
+        /// Whether the held reading has been read and is waiting.
+        var holding: Bool = false
+
+        var waitingForTheHold: CheckedContinuation<Void, Never>? = nil
+    }
+
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Initializer
 
@@ -53,53 +61,55 @@ nonisolated final class HeldWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
     /// knows what it read before it changes the website.
     func untilHeld() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            guardLock.lock()
-            if holding {
-                guardLock.unlock()
-                continuation.resume()
-                return
+            let isHolding: Bool = state.withLock { (held: inout State) -> Bool in
+                if held.holding {
+                    return true
+                }
+                held.waitingForTheHold = continuation
+                return false
             }
-            waitingForTheHold = continuation
-            guardLock.unlock()
+            if isHolding {
+                continuation.resume()
+            }
         }
     }
 
     /// Lets the held reading answer.
     func release() {
-        guardLock.lock()
-        released = true
-        let parked: CheckedContinuation<Void, Never>? = waiting
-        waiting = nil
-        guardLock.unlock()
+        let parked: CheckedContinuation<Void, Never>? = state.withLock { (held: inout State) -> CheckedContinuation<Void, Never>? in
+            held.released = true
+            let parked: CheckedContinuation<Void, Never>? = held.waiting
+            held.waiting = nil
+            return parked
+        }
         parked?.resume()
     }
 
     private func takeTheHold() -> Bool {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (held: inout State) -> Bool in
+            if held.heldOnce {
+                return false
+            }
+            held.heldOnce = true
+            return true
         }
-        if heldOnce {
-            return false
-        }
-        heldOnce = true
-        return true
     }
 
     private func park(_ continuation: CheckedContinuation<Void, Never>) {
-        guardLock.lock()
-        holding = true
-        let watcher: CheckedContinuation<Void, Never>? = waitingForTheHold
-        waitingForTheHold = nil
-        if released {
-            guardLock.unlock()
-            watcher?.resume()
-            continuation.resume()
-            return
+        let (watcher, isReleased): (CheckedContinuation<Void, Never>?, Bool) = state.withLock { (held: inout State) -> (CheckedContinuation<Void, Never>?, Bool) in
+            held.holding = true
+            let watcher: CheckedContinuation<Void, Never>? = held.waitingForTheHold
+            held.waitingForTheHold = nil
+            if held.released {
+                return (watcher, true)
+            }
+            held.waiting = continuation
+            return (watcher, false)
         }
-        waiting = continuation
-        guardLock.unlock()
         watcher?.resume()
+        if isReleased {
+            continuation.resume()
+        }
     }
 }
 

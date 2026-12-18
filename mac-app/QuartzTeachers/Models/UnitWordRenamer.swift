@@ -58,7 +58,17 @@ nonisolated enum UnitWordRenamer {
     /// and before anything is handed to the step, the moment between a
     /// write planned from the bytes read (`plannedFrom:`) and one that reads
     /// its before when it is planned.
-    nonisolated(unsafe) static var afterThePlanIsRead: (() -> Void)?
+    nonisolated static let afterThePlanIsReadSeam: LockedValue<(@Sendable () -> Void)?> = LockedValue(nil)
+
+    /// `afterThePlanIsReadSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var afterThePlanIsRead: (@Sendable () -> Void)? {
+        get {
+            return afterThePlanIsReadSeam.value
+        }
+        set {
+            afterThePlanIsReadSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 

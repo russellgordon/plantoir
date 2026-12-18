@@ -177,11 +177,11 @@ nonisolated enum StartOfYearWording {
 
     /// Every builder here that names a backup's file names it as
     /// `BackupItem.nameAsShown` gives it (785b-5a-2).
-    static func undoAvailable(backup fileName: String) -> String {
+    /// Under the result (Round 33 number 3, 2026-12-17): Edit > Undo takes
+    /// Get Ready back, then the backup. The sheet has no Undo button.
+    static func takeThisBack(backup fileName: String) -> String {
         let backup: String = BackupItem.nameAsShown(fileName)
-        return "You can undo this from this section's menu until the section is next deployed, until "
-             + "any of its pages is next published or put into draft, or until you quit Plantoir. "
-             + "After that, the backup “\(backup)” is the way back."
+        return "To take this back, choose Edit > Undo. After that, the backup “\(backup)” is the way back."
     }
 
     static let changedSinceShown: String =
@@ -229,50 +229,4 @@ nonisolated enum StartOfYearWording {
         return "\(course) Section \(section) has no numbered \(noun) yet, so there is no first \(noun) "
              + "to keep. Nothing was changed."
     }
-
-    // MARK: - Undoing it
-
-    static func undoTitle(course: String, section: String) -> String {
-        return "Undo Getting \(course) Section \(section) Ready?"
-    }
-
-    static func undoIntro(pages: String) -> String {
-        return "Going back to how they were before you got this section ready for the start of the "
-             + "year: \(pages). Nothing changes for students until you deploy."
-    }
-
-    static func undoSkipped(pages: String) -> String {
-        return "Changed after that, so staying as they are: \(pages)."
-    }
-
-    static let undoButton: String = "Put Them Back"
-
-    static func undone(pages: String) -> String {
-        return "Put back as they were: \(pages)."
-    }
-
-    static func undoLeftSome(pages: String, backup fileName: String) -> String {
-        let backup: String = BackupItem.nameAsShown(fileName)
-        return "Left as they are, because they changed after the section was got ready: \(pages). "
-             + "The backup “\(backup)” holds them as they were."
-    }
-
-    static let undoButtonAfterward: String = "Undo…"
-
-    static let undoHasEnded: String =
-        "This can no longer be undone here: the section has been deployed, or its pages have "
-      + "changed, since."
-
-    static func backupHoldsIt(backup fileName: String) -> String {
-        let backup: String = BackupItem.nameAsShown(fileName)
-        return "The backup “\(backup)” holds the course as it was before."
-    }
-
-    /// The undo sheet, and its result, when every page is already as it was
-    /// before the change and none was changed since (#555): nothing to put
-    /// back and nothing left alone, so "0 pages" would read as a fault.
-    static let undoAllAlreadyBack: String = "Everything is already as it was before this change."
-
-    static let undoEndsWhenYouQuit: String =
-        "This undo is kept only while Plantoir is open. Quitting ends it."
 }

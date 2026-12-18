@@ -1,0 +1,200 @@
+[
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "                return couldNotGoAhead(refusal, direction, action: action)",
+    "replace": "                return nil",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAPageInUseSaysItCouldNotBeChanged",
+    "breaks": "a refusal other than a change since ends in silence"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            if diskIsFull {\n                return diskFullParts(direction, action: action)\n            }\n",
+    "replace": "",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAFullDiskSaysThisMacsDiskIsFull",
+    "breaks": "a full disk says could not be changed"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        if isTheCourseSettings(path) {\n            return settingsCouldNotBeChangedParts(direction, action: action)\n        }\n",
+    "replace": "",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testTheCourseSettingsAreNamedAsThisCoursesSettings",
+    "breaks": "the settings file is not named as this course's settings"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            if part.hasPrefix(\".\") {\n                return false\n            }\n",
+    "replace": "",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAFileOfPlantoirsOwnIsNeverNamed",
+    "breaks": "a hidden file is named"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "    static let diskFullDisk: String = \"this Mac's disk\"",
+    "replace": "    static let diskFullDisk: String = \"your Mac's disk\"",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAFullDiskSaysThisMacsDiskIsFull",
+    "breaks": "the Mac says your Mac's disk, not the approved this Mac's disk"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                    stagingFoundTheDiskFull = failure == ENOSPC || failure == EDQUOT",
+    "replace": "                    stagingFoundTheDiskFull = false",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAFullDiskDuringTheStagingWriteIsReportedAsAFullDisk",
+    "breaks": "a full disk during the staging write is reported as could not be changed"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/StartOfYear/StartOfYearWording.swift",
+    "find": "        return \"To take this back, choose Edit > Undo. After that, the backup “\\(backup)” is the way back.\"",
+    "replace": "        return \"You can undo this from this section's menu. After that, the backup “\\(backup)” is the way back.\"",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testGetReadysFinishedSheetPointsAtEditUndo",
+    "breaks": "Get Ready's finished sheet does not point at Edit > Undo"
+  },
+  {
+    "row": 8,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "            return AssistToolOutcome.wrote(reply, detail: reply)",
+    "replace": "            return AssistToolOutcome.wrote(title, detail: title)",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testTheToolUndoesAStepTheMenuMade",
+    "breaks": "the window's reply to \"undo that\" is the bare item title, not Round 34's sentence"
+  },
+  {
+    "row": 9,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "            return AssistToolOutcome.refused(AssistWording.nothingToRedoInThisWorkingFolder)",
+    "replace": "            return AssistToolOutcome.refused(\"\")",
+    "classes": [
+      "AssistUndoIsEditUndoTests"
+    ],
+    "mustFail": "testAGreyedRedoMovesNothing",
+    "breaks": "\"redo that\" with nothing to redo ends in silence"
+  },
+  {
+    "row": 10,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "        lines.append(\"The new pages start hidden, so nothing changes on the site until you publish them.\")\n",
+    "replace": "        lines.append(\"The new pages start hidden, so nothing changes on the site until you publish them.\")\n        lines.append(\"Because other classes move, “Undo that” will not take this back afterwards.\")\n",
+    "classes": [
+      "MakeRoomForClassesTests"
+    ],
+    "mustFail": "testThePlanWritesNothingAndDoesNotSayUndoWillNotHelp",
+    "breaks": "Make Room's plan says again that Undo will not take it back"
+  },
+  {
+    "row": 11,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployStep.swift",
+    "find": "then choose Edit ▸ Undo Deploy again.\"",
+    "replace": "then choose Edit ▸ Undo Deploy Section {number} again.\"",
+    "classes": [
+      "UndoWebsiteOpFormatTests"
+    ],
+    "mustFail": "testTheWordsAreRussellsLetterForLetter",
+    "breaks": "Undo Deploy's host alert names the old menu item"
+  },
+  {
+    "row": 12,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "                return EditUndoForTheWindow.cancelled(title: title)\n",
+    "replace": "                return EditUndoForTheWindow.movedNothing\n",
+    "classes": [
+      "EditUndoCommandsTests"
+    ],
+    "mustFail": "testCancelAtTheObsidianQuestionIsSaidInTheWindowOnly",
+    "breaks": "Cancel at the Obsidian question after \"undo that\" says there is nothing to undo"
+  },
+  {
+    "row": 13,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift",
+    "find": "        \"The copy made before any of it is in Plantoir's Backups list.\"",
+    "replace": "        \"Because other classes moved, “Undo that” will not take this back. The copy made before any of it is in Plantoir's Backups list.\"",
+    "classes": [
+      "AssistContractTests"
+    ],
+    "mustFail": "testTheCommittedWordingIsWhatTheAppSays",
+    "breaks": "the dropped sentence after other classes move comes back"
+  },
+  {
+    "row": 14,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployStep.swift",
+    "find": "            if before == .string(unknownBefore) {\n                return .beforeUnknown\n            }\n",
+    "replace": "            if before == .string(unknownBefore) {\n                return .changedSince\n            }\n",
+    "classes": [
+      "UndoWebsiteOpFormatTests"
+    ],
+    "mustFail": "testTheContractReplaysThroughSwiftsReaders",
+    "breaks": "an unknown before is answered as a change since again"
+  },
+  {
+    "row": 15,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "            alert = UndoDeployStep.Alert.beforeUnknown\n",
+    "replace": "            alert = UndoDeployStep.Alert.hostDidNotAnswer\n",
+    "classes": [
+      "UndoDeployWebHostTests"
+    ],
+    "mustFail": "testAnUnknownBeforeSaysItCouldNotTellWhatTheWebsiteShowed",
+    "breaks": "the refusal shows the host-did-not-answer message"
+  },
+  {
+    "row": 16,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                            place = destination\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testAFolderThatCannotBeWrittenNamesTheDeploysFolder",
+    "breaks": "Undo Deploy to a folder that cannot be written names the file inside it, not the deploy's folder (H2)"
+  },
+  {
+    "row": 17,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        let fileExtension: String = URL(fileURLWithPath: String(last)).pathExtension.lowercased()\n",
+    "replace": "        if last.contains(\".\") && !last.lowercased().hasSuffix(\".md\") {\n            return false\n        }\n        let fileExtension: String = URL(fileURLWithPath: String(last)).pathExtension.lowercased()\n",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAnyFileOfTheTeachersIsNamedAsTheFinderShowsIt",
+    "breaks": "a teacher's picture or video is not named: nothing is said (M1)"
+  },
+  {
+    "row": 18,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "        case .refusedWithoutWords:\n",
+    "replace": "        case .refusedWithoutWords:\n            if direction == UndoDirection.backward {\n                return AssistToolOutcome.refused(AssistWording.nothingToUndoInThisWorkingFolder)\n            }\n",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testTheWindowNeverSaysNothingToUndoForAStepStillOnTheList",
+    "breaks": "the window says there is nothing to undo while the refused step is still on the list (M1)"
+  }
+]

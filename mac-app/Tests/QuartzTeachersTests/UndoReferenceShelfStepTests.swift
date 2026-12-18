@@ -183,7 +183,7 @@ final class UndoReferenceShelfStepTests: XCTestCase {
     /// Whether this process could take the shelf's lock right now: false
     /// while anybody (this process included, through another open folder)
     /// holds it.
-    static func shelfLockIsFree(in root: URL) -> Bool {
+    nonisolated static func shelfLockIsFree(in root: URL) -> Bool {
         let internalURL: URL = root.appendingPathComponent("courses/.internal")
         let folder: Int32 = open(internalURL.path, O_RDONLY | O_CLOEXEC)
         if folder < 0 {
@@ -199,14 +199,35 @@ final class UndoReferenceShelfStepTests: XCTestCase {
         return true
     }
 
-    /// What the door's begin hook saw.
-    final class LockSeen {
+    /// What the door's begin hook saw. The hook may run off the test's
+    /// thread, so the two values are kept under a lock (#1094).
+    final class LockSeen: Sendable {
 
         // MARK: - Stored properties
 
-        var begins: Int = 0
+        private let storedBegins: UndoSeam<Int> = UndoSeam(0)
 
-        var heldAtEveryBegin: Bool = true
+        private let storedHeldAtEveryBegin: UndoSeam<Bool> = UndoSeam(true)
+
+        // MARK: - Computed properties
+
+        var begins: Int {
+            get {
+                return storedBegins.value
+            }
+            set {
+                storedBegins.value = newValue
+            }
+        }
+
+        var heldAtEveryBegin: Bool {
+            get {
+                return storedHeldAtEveryBegin.value
+            }
+            set {
+                storedHeldAtEveryBegin.value = newValue
+            }
+        }
     }
 
     // MARK: - Each change is one step

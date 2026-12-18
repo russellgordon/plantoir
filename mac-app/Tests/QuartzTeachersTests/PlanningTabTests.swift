@@ -10,18 +10,18 @@ final class PlanningTabTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    /// Set up and torn down by XCTest outside the main actor.
-    nonisolated(unsafe) private var folder: URL!
+    /// Set up and torn down on the main actor, as the class is (#1094).
+    private var folder: URL!
 
     // MARK: - Functions
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("plantoir-planning-tab-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         try? FileManager.default.removeItem(at: folder)
     }
 

@@ -32,13 +32,15 @@ final class SectionRestoreSettleTests: XCTestCase {
         let prepared: (fixture: OneSectionFixture, item: BackupItem) = try await preparedFixture()
         let fixture: OneSectionFixture = prepared.fixture
         defer { fixture.tearDown() }
-        var recordAtTheFirstMove: RestoreSwap.Record? = nil
-        var moves: Int = 0
+        let recordAtTheFirstMove: LockedValue<RestoreSwap.Record?> = LockedValue(nil)
+        let moves: LockedValue<Int> = LockedValue(0)
         let hooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks(
             move: { (source: URL, destination: URL) throws in
-                moves += 1
-                if moves == 1 {
-                    recordAtTheFirstMove = SectionRestoreSettleTests.onlyRecord(in: fixture.coursesDirectoryURL)
+                moves.change { (count: inout Int) -> Void in
+                    count += 1
+                }
+                if moves.value == 1 {
+                    recordAtTheFirstMove.value = SectionRestoreSettleTests.onlyRecord(in: fixture.coursesDirectoryURL)
                 }
                 try FileManager.default.moveItem(at: source, to: destination)
             },
@@ -48,7 +50,7 @@ final class SectionRestoreSettleTests: XCTestCase {
         _ = try CourseRestorer.restoreSectionFromTheMenu(
             2, from: prepared.item, coursesDirectoryURL: fixture.coursesDirectoryURL, hooks: hooks
         )
-        let record: RestoreSwap.Record = try XCTUnwrap(recordAtTheFirstMove, "a record is there at the first move")
+        let record: RestoreSwap.Record = try XCTUnwrap(recordAtTheFirstMove.value, "a record is there at the first move")
         XCTAssertEqual(record.kind, "section")
         XCTAssertEqual(record.section, 2)
         XCTAssertEqual(record.course, "ICS3U")
@@ -62,7 +64,7 @@ final class SectionRestoreSettleTests: XCTestCase {
             namesAnOutsideFile = true
         }
         XCTAssertTrue(namesAnOutsideFile, "the files outside the section are in the record")
-        XCTAssertEqual(moves, movesInTheSwap)
+        XCTAssertEqual(moves.value, movesInTheSwap)
         XCTAssertEqual(fixture.leftInRestoring(), 0, "a restore that finished leaves no record")
     }
 
@@ -72,13 +74,15 @@ final class SectionRestoreSettleTests: XCTestCase {
         let prepared: (fixture: OneSectionFixture, item: BackupItem) = try await preparedFixture()
         let fixture: OneSectionFixture = prepared.fixture
         defer { fixture.tearDown() }
-        var recordAtTheFirstMove: RestoreSwap.Record? = nil
-        var moves: Int = 0
+        let recordAtTheFirstMove: LockedValue<RestoreSwap.Record?> = LockedValue(nil)
+        let moves: LockedValue<Int> = LockedValue(0)
         let hooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks(
             move: { (source: URL, destination: URL) throws in
-                moves += 1
-                if moves == 1 {
-                    recordAtTheFirstMove = SectionRestoreSettleTests.onlyRecord(in: fixture.coursesDirectoryURL)
+                moves.change { (count: inout Int) -> Void in
+                    count += 1
+                }
+                if moves.value == 1 {
+                    recordAtTheFirstMove.value = SectionRestoreSettleTests.onlyRecord(in: fixture.coursesDirectoryURL)
                 }
                 try FileManager.default.moveItem(at: source, to: destination)
             },
@@ -88,7 +92,7 @@ final class SectionRestoreSettleTests: XCTestCase {
         _ = try CourseRestorer.restoreSection(
             2, from: prepared.item, coursesDirectoryURL: fixture.coursesDirectoryURL, hooks: hooks
         )
-        let record: RestoreSwap.Record = try XCTUnwrap(recordAtTheFirstMove, "a record is there at the first move")
+        let record: RestoreSwap.Record = try XCTUnwrap(recordAtTheFirstMove.value, "a record is there at the first move")
         XCTAssertEqual(record.kind, "section")
         XCTAssertEqual(record.section, 2)
         XCTAssertEqual(record.phase, RestoreSwap.Phase.swapping)
@@ -262,11 +266,13 @@ final class SectionRestoreSettleTests: XCTestCase {
             .appendingPathComponent("section-restore-killed-\(UUID().uuidString)")
         let copied: URL = copyRoot.appendingPathComponent("courses")
         try FileManager.default.createDirectory(at: copyRoot, withIntermediateDirectories: true)
-        var moves: Int = 0
+        let moves: LockedValue<Int> = LockedValue(0)
         let hooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks(
             move: { (source: URL, destination: URL) throws in
-                moves += 1
-                if moves == killAt {
+                moves.change { (count: inout Int) -> Void in
+                    count += 1
+                }
+                if moves.value == killAt {
                     try FileManager.default.copyItem(at: fixture.coursesDirectoryURL, to: copied)
                     throw OneSectionFixture.Stop.here
                 }
@@ -327,14 +333,14 @@ final class SectionRestoreSettleTests: XCTestCase {
     }
 
     /// The one record under `courses/.internal/restoring/`, or nil.
-    static func onlyRecord(in coursesDirectoryURL: URL) -> RestoreSwap.Record? {
+    nonisolated static func onlyRecord(in coursesDirectoryURL: URL) -> RestoreSwap.Record? {
         guard let url = onlyRecordURL(in: coursesDirectoryURL) else {
             return nil
         }
         return RestoreSwap.readRecord(at: url)
     }
 
-    static func onlyRecordURL(in coursesDirectoryURL: URL) -> URL? {
+    nonisolated static func onlyRecordURL(in coursesDirectoryURL: URL) -> URL? {
         let restoring: URL = RestoreSwap.restoringFolder(coursesDirectoryURL)
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: restoring.path) else {
             return nil

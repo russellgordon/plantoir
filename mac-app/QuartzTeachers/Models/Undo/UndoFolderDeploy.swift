@@ -73,10 +73,22 @@ nonisolated enum UndoFolderDeploy {
 
     /// Answers true to stop the exchange of this destination file at that
     /// point. Set only by tests.
-    nonisolated(unsafe) static var stopsAt: ((ExchangeStop, URL) -> Bool)?
+    static let stopsAtSeam: UndoSeam<(@Sendable (ExchangeStop, URL) -> Bool)?> = UndoSeam(nil)
 
     /// The start of a temporary copy's name, beside the place it goes to.
     static let copyPrefix: String = ".plantoir-exchange-"
+
+    // MARK: - Computed properties
+
+    /// `stopsAtSeam`'s value, read and written under its lock.
+    static var stopsAt: (@Sendable (ExchangeStop, URL) -> Bool)? {
+        get {
+            return stopsAtSeam.value
+        }
+        set {
+            stopsAtSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 
@@ -433,6 +445,19 @@ nonisolated enum UndoFolderDeploy {
             step: "finishing a folder deploy's move that was cut off (\(files) file\(files == 1 ? "" : "s"))",
             about: UndoDeployOffer.deployActionKey, errorKind: nil,
             next: "The folder was set right; nothing was lost."
+        )
+        ActivityTrail.note(.actionMetAnError, line)
+    }
+
+    /// One trail line naming the file inside the deploy's folder that could
+    /// not be written; the refusal itself names the folder (#899 Mac A
+    /// review, H2).
+    static func noteTheFileThatCouldNotBeWritten(_ path: String) {
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: JournaledStep.recordingAChange,
+            step: "could not write \(path) in a folder deploy's folder",
+            about: UndoDeployOffer.deployActionKey, errorKind: nil,
+            next: "Every file moved was moved back."
         )
         ActivityTrail.note(.actionMetAnError, line)
     }

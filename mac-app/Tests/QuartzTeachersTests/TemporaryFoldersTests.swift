@@ -189,20 +189,21 @@ final class TemporaryFoldersTests: XCTestCase {
     /// helper's blocks.
     func testTheTrailStoreIsPutBackBeforeItsFolderGoes() throws {
         let storeBefore: URL = ActivityTrail.store.folderURL
-        nonisolated(unsafe) var trailFolderURL: URL? = nil
+        let trailFolderSeen: LockedValue<URL?> = LockedValue(nil)
         addTeardownBlock {
             XCTAssertEqual(
                 ActivityTrail.store.folderURL, storeBefore,
                 "the store should point where it did before the test"
             )
-            if let trailFolderURL {
+            if let trailFolderURL = trailFolderSeen.value {
                 XCTAssertFalse(
                     FileManager.default.fileExists(atPath: trailFolderURL.path),
                     "the throwaway trail should be gone"
                 )
             }
         }
-        trailFolderURL = useThrowawayTrail(prefix: "temp-helper-trail")
+        let trailFolderURL: URL? = useThrowawayTrail(prefix: "temp-helper-trail")
+        trailFolderSeen.value = trailFolderURL
 
         ActivityTrail.note(.workingFolderOpened, "a line written by TemporaryFoldersTests")
 

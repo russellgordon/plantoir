@@ -331,9 +331,9 @@ final class ClassPlanningContractTests: XCTestCase {
         // What is SAID either side of the gate, by the contract's own names
         // (#185): the plan warns exactly when the undo will be withheld, and
         // the reply says the way back, or that the page can be taken back.
-        let planWarns: String = try ClassPlanningContractTests.wordingKey(
-            try XCTUnwrap(undoRule["planWarns"] as? String, "undoRule has no 'planWarns'")
-        )
+        // Round 34 number 2 (2026-12-17): the plan no longer warns; the
+        // contract has no planWarns.
+        XCTAssertNil(undoRule["planWarns"], "undoRule still has 'planWarns'")
         let replySaysWhenWithheld: String = try ClassPlanningContractTests.wordingKey(
             try XCTUnwrap(undoRule["replySaysWhenWithheld"] as? String)
         )
@@ -405,32 +405,10 @@ final class ClassPlanningContractTests: XCTestCase {
                 ["course": "ICS3U", "section": 1, "duplicate": source]
             )
             XCTAssertTrue(planned.isPlan, "\(name): the plan came back as \(planned.detail)")
-            var cardWarningKey: String = planWarns
-            if made.course.configuration.classNoun == .meeting {
-                cardWarningKey = planWarns + "ForAMeeting"
-            }
-            let cardWarning: String = try XCTUnwrap(wording[cardWarningKey], cardWarningKey)
-            let modelWarning: String = try XCTUnwrap(wording[planWarns], planWarns)
-            if undoOffered {
-                XCTAssertFalse(
-                    planned.forTheCard.contains(cardWarning),
-                    "\(name): nothing else moves, so the card must not say the undo will not help"
-                )
-                XCTAssertFalse(
-                    planned.detail.contains(modelWarning),
-                    "\(name): nothing else moves, so the plan must not say the undo will not help"
-                )
-            } else {
-                XCTAssertTrue(
-                    planned.forTheCard.contains(cardWarning),
-                    "\(name): the undo will be withheld, so the card must say so before Go — "
-                    + planned.forTheCard
-                )
-                XCTAssertTrue(
-                    planned.detail.contains(modelWarning),
-                    "\(name): the undo will be withheld, so the plan must say so — \(planned.detail)"
-                )
-            }
+            XCTAssertFalse(
+                planned.forTheCard.contains("will not take this back"),
+                "\(name): the plan must not say the undo will not help (Round 34 number 2)"
+            )
 
             let said: String = await run(
                 made.runner, "add_next_class",

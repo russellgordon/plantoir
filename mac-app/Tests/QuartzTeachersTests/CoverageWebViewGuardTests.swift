@@ -28,18 +28,18 @@ final class CoverageWebViewGuardTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    nonisolated(unsafe) private var root: URL!
+    private var root: URL!
 
     static let fixturesFolder: URL = URL(fileURLWithPath: "/Users/Shared/plantoir-coverage-guard-tests", isDirectory: true)
 
     // MARK: - Functions
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         root = CoverageWebViewGuardTests.fixturesFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         try? FileManager.default.removeItem(at: root)
         let shared: URL = root.deletingLastPathComponent()
         let left: [String] = (try? FileManager.default.contentsOfDirectory(atPath: shared.path)) ?? []

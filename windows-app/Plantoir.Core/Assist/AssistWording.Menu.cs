@@ -128,14 +128,6 @@ public static partial class AssistWording
     public const string RestoreFromBackupPutsItBack =
         "A copy of the course from just before this change is in its Backups — Course ▸ Restore from Backup… puts it back.";
 
-    /// <summary>Make Room for Classes…'s plan, when other classes move.</summary>
-    public const string MakingRoomCannotBeUndoneFromTheMenu =
-        "Because other classes move, Section ▸ Undo Last Change will not take this back afterwards — the copy made just before it is in Plantoir's Backups list.";
-
-    /// <summary>The same, in a club.</summary>
-    public const string MakingRoomCannotBeUndoneFromTheMenuForAMeeting =
-        "Because other meetings move, Section ▸ Undo Last Change will not take this back afterwards — the copy made just before it is in Plantoir's Backups list.";
-
     /// <summary>
     /// The in-app assistant's change to a section the Section menu is changing
     /// right now: refused before anything is backed up or written. It names
