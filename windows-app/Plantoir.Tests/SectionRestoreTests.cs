@@ -239,8 +239,7 @@ public sealed class SectionRestoreTests : IDisposable
     {
         var said = new StringBuilder()
             .Append(AssistSectionRestore.BannerTitle(1)).Append(AssistSectionRestore.BannerDetail())
-            .Append(AssistSectionRestore.ConfirmationTitle("ICS3U", 1))
-            .Append(AssistSectionRestore.ConfirmationMessage("ICS3U", 1))
+            .Append(AssistSectionRestore.ButtonTitle(1))
             .Append(AssistSectionRestore.DoneMessage("ICS3U", 1))
             .Append(AssistSectionRestore.NothingToRestore).Append(AssistSectionRestore.NoWorkingFolder)
             .ToString().ToLowerInvariant();

@@ -43,10 +43,7 @@ public static class AssistSectionRestore
     private static string WorkingFolderOf(string coursesDirectory) =>
         Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
 
-    /// <summary>
-    /// "Restore Section 2", no ellipsis: it acts at once with no question
-    /// first, and Edit ▸ Undo takes it back (#949 S5d, the mac's M6, Round 27 number 1).
-    /// </summary>
+    /// <summary>No ellipsis: it acts at once with no question first, and Edit ▸ Undo takes it back (#949 S5d, Round 27 number 1).</summary>
     public static string ButtonTitle(int sectionNumber) => $"Restore Section {sectionNumber}";
     public static string BannerTitle(int sectionNumber) => $"This conversation has changed Section {sectionNumber}.";
     public static string BannerDetail() => "A copy from before it started is saved.";
