@@ -38,3 +38,16 @@ Branch `issue/949-d2c-deploy-build-in-its-step` from D2a's head 060028107. Tests
 ## Questions for Russell
 
 - None.
+
+## Runs
+
+- d2c-1 (93ab3a568): did not compile (the test named the wrong class for its course helper).
+- d2c-2 (b81c27f2a): 4 of UndoDeployPreflightTests failed: the test's report line was not the build's (`{"sha256": ...}`).
+- d2c-3 (4a07c8638): 1 failed, the order test read only `writeFile` ops.
+- d2c-4 (f154152bd): 159 passed of 160, 0 failed, 1 skipped. Classes: UndoDeployPreflightTests, PreviewReportFileTests, PreviewCommandTests, UndoDeployStepRecordTests, UndoWriterScanTests, UndoPreviewReportStepTests, PreviewHeldActivityLinesTests, StopQuestionsContractTests, BuiltBeforeDeployingTrailTests, NamedGapLedgerTests, ContractTests, MultiDestinationDeployRunnerTests, AssistTests.
+
+## Unproven
+
+- The runner's and the assistant's wiring is proved by source-reading tests (2 and 8), not by a run: the held line through `ScriptRunner` (`HoldsForADeploy`) and the button's console sentences after the step are not driven by a test. Row 1 and row 4 catch only the source.
+- The must-fail rows are not run (the clerk's).
+- No kill test (above).
