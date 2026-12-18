@@ -37,3 +37,8 @@ HIG, Alerts, read live 2026-12-18 (alerts.json): the title is "complete and spec
 ## Questions for Russell (fix round)
 1. On Windows, when Windows refuses an Undo for lack of permission and no program has the file open, or for a reason Plantoir cannot tell, what should Undo say? (Candidates: the Mac's "Plantoir could not undo Save Course Settings. Choose Edit > Undo again.", or a Windows form of the read-only sentence.)
 2. On Windows, when OneDrive or another program is using one of the teacher's own pages, Undo still says "“Unit 1, Day 1” could not be changed. Wait a moment, …". Should it name the program, as Round 37 number 7 and Round 38 number 1 suggest?
+
+## Where the fix round stands (wind-down, 2026-12-18)
+- Done in code at f276cc2e0: MEDIUM 1, MEDIUM 2, LOW 1, LOW 2. LOW 3 half done (naming rules tested; no behavioural test through EditUndoMenu.Choose). LOW 4 parked as a question.
+- Unproven: f276cc2e0 not yet shown to compile; run r38f-1 (VM A) was going at wind-down, result in `vm-tools/runs/r38f-1.proof.txt`. The SharingViolation flag at the UndoSwap sites has no test of its own.
+- Must-fail rows: 7, 8, 9 changed; 10 to 13 added (vm-tools 51f2d04); rows 1 to 6 unchanged. None run.
