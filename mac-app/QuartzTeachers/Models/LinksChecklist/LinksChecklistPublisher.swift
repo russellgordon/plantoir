@@ -468,13 +468,17 @@ enum LinksChecklistPublisher {
     }
 
     /// Press Publish: check, plan, write, and say so on the trail.
+    /// `whenTheCopyIsSaved` is called once the safety copy is saved, before
+    /// the step waits for the Undo list (#899 mac-c): the sheet's wheel goes
+    /// on turning, unspoken, while it waits.
     static func publish(
         offer: LinksChecklistOffer,
         ticked: Set<String>,
         course: Course,
         sectionNumber: Int,
         workspaceURL: URL,
-        shownComingWith: Set<String>
+        shownComingWith: Set<String>,
+        whenTheCopyIsSaved: @MainActor () -> Void = {}
     ) async -> Result {
         // A Rename folder holding the course is asked first (#1065).
         if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
@@ -510,6 +514,7 @@ enum LinksChecklistPublisher {
         } catch {
             return .refused(nothingWasChanged(sentence(forAFailedCopy: error)))
         }
+        whenTheCopyIsSaved()
         // ONE step through the door (#899, U3): the pages, the answer, and
         // the later classes it published kept, all or none. The front page
         // is not repointed for the checklist (#379, ruling F1).
@@ -533,8 +538,11 @@ enum LinksChecklistPublisher {
             // A page the plan needs could not be read: nothing was written.
             return .refused(AssistToolRefusal.unreadablePage(offer.course).message)
         }
+        // Made off the main actor (#899 mac-c, as u7-11b's sheets): while
+        // another change holds the Undo list the window keeps answering, the
+        // sheet open with Publish and Not Now greyed.
         do {
-            try step.make()
+            try await step.makeOffTheMainActor()
         } catch {
             return .refused(sentence(forRefused: error, of: step, graph: graph, offer: offer, in: course))
         }

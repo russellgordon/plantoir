@@ -15,6 +15,9 @@ final class LinksChecklistSheetModel: Identifiable {
         /// Publish was pressed and the safety copy is being saved (#912
         /// pm-8): Publish and Not Now are greyed, a small wheel turns.
         case savingACopy
+        /// The copy is saved and the pages wait for the Undo list (#899
+        /// mac-c): still greyed, the wheel still turning, no new words.
+        case writing
         case done(LinksChecklistPublisher.Outcome)
         case problem(String)
     }
@@ -77,6 +80,12 @@ final class LinksChecklistSheetModel: Identifiable {
     /// are greyed while it is (#912 pm-8).
     var isSavingACopy: Bool {
         return stage == .savingACopy
+    }
+
+    /// Whether Publish's press is under way, the copy or the pages: the
+    /// ticks, Publish and Not Now are greyed throughout (#899 mac-c).
+    var isWaitingForThePress: Bool {
+        return stage == .savingACopy || stage == .writing
     }
 
     var id: String {
@@ -306,10 +315,9 @@ final class LinksChecklistSheetModel: Identifiable {
     }
 
     /// Press Publish. Only from the choosing stage: a second press while
-    /// the copy is saved does nothing (the pm-8 review, LOW 2). The stage
-    /// stays `.savingACopy` while the pages are written too, which is never
-    /// seen or spoken: after the copy nothing in the press awaits, so the
-    /// stage turns to `.done` or `.problem` before the main actor can draw.
+    /// the copy is saved or the pages wait does nothing (the pm-8 review,
+    /// LOW 2). Once the copy is saved the stage is `.writing` while the
+    /// pages' step waits for the Undo list off the main actor (#899 mac-c).
     func publish() async {
         guard stage == .choosing else {
             return
@@ -321,7 +329,10 @@ final class LinksChecklistSheetModel: Identifiable {
                 firstClassPlace: offer.firstClassPlace, rows: rows
             ),
             ticked: ticked, course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL,
-            shownComingWith: Set(comingWith.keys)
+            shownComingWith: Set(comingWith.keys),
+            whenTheCopyIsSaved: { () -> Void in
+                self.stage = .writing
+            }
         )
         switch result {
         case .published(let outcome):
@@ -400,7 +411,7 @@ struct LinksChecklistSheet: View {
     @ViewBuilder
     var content: some View {
         switch model.stage {
-        case .choosing, .savingACopy:
+        case .choosing, .savingACopy, .writing:
             Text(LinksChecklistWording.intro)
                 .fixedSize(horizontal: false, vertical: true)
             CappedScrollArea(cap: LinksChecklistSheet.tallestList) {
@@ -411,7 +422,7 @@ struct LinksChecklistSheet: View {
                 }
             }
             // The ticks were taken when Publish was pressed.
-            .disabled(model.isSavingACopy)
+            .disabled(model.isWaitingForThePress)
             if !model.classRows.isEmpty {
                 Text(LinksChecklistWording.frontPageStaysPut)
                     .foregroundStyle(.secondary)
@@ -470,7 +481,7 @@ struct LinksChecklistSheet: View {
         HStack {
             Spacer()
             switch model.stage {
-            case .choosing, .savingACopy:
+            case .choosing, .savingACopy, .writing:
                 // A small wheel beside the buttons while the safety copy is
                 // saved (#912 pm-8; HIG, Progress indicators: a spinner "next
                 // to a specific control, such as a button"; "Avoid labeling a
@@ -480,13 +491,21 @@ struct LinksChecklistSheet: View {
                         .controlSize(.small)
                         .accessibilityLabel(Text(LinksChecklistWording.wheel))
                         .accessibilityIdentifier("linksChecklistSavingACopy")
+                } else if model.stage == .writing {
+                    // The same wheel while the pages wait for the Undo list
+                    // (#899 mac-c), unspoken as every waiting button's is
+                    // (`GreyedWithASpinnerWhileWaiting`): no new words.
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("waitingForTheListSpinner")
                 }
                 Button(LinksChecklistWording.notNow, role: .cancel) {
                     model.notNow()
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
-                .disabled(model.isSavingACopy)
+                .disabled(model.isWaitingForThePress)
                 .accessibilityIdentifier("linksChecklistNotNow")
                 Button(model.publishButtonTitle) {
                     Task { @MainActor in
@@ -494,7 +513,7 @@ struct LinksChecklistSheet: View {
                         onPublished()
                     }
                 }
-                .defaultButton(isEnabled: !model.shownTicked.isEmpty && !model.isSavingACopy)
+                .defaultButton(isEnabled: !model.shownTicked.isEmpty && !model.isWaitingForThePress)
                 .accessibilityIdentifier("linksChecklistPublish")
             case .done, .problem:
                 Button("Done") {
