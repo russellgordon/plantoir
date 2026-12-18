@@ -46,3 +46,14 @@ The test runs the lifted block through `powershell.exe` (5.1), and also through 
 ## Questions for Russell
 
 - none.
+
+## Fix round (review `2026-12-18-review-1071-d1a.md`: MEDIUM 1, LOW 1 to 3)
+
+Started 08:26; hard stop 09:26. Tests first: 890344cec. Fix: 140bddb6e.
+
+- MEDIUM 1, fixed: the two folder walks are in their own try. If a walk fails (a subfolder that cannot be listed, a path too long for 5.1, a folder taken away during the walk), nothing is kept, `kept` is null, `added` is `[]`, and robocopy copies as it did before D1a, with or without the flag. Test: `AFolderThatCannotBeReadStillDeploysWithKeptNullAndNothingAdded` (a stand-in `Get-FolderEntries` that throws, defined after the lifted block; with and without the flag).
+- LOW 1, fixed: every test runs the block under `$ErrorActionPreference = 'Stop'`, as deploy.ps1's line 3 does.
+- LOW 2, fixed: `KeepingThatFailsPartWayLeavesKeptNullAndTheDeployGoesAhead` puts a read-only file where one kept file would go, so keeping stops part way. Files kept before the stop stay in the place (set aside, above).
+- LOW 3, fixed: a relative `--keep-replaced-in` is resolved by `Resolve-PublishFolder`, as `--to-folder` is. A partly written place (`C:` alone, `\x`) gives nothing kept and `kept` null.
+- Must-fail: row 7 added (the catch rethrows). Row 1's `old` moved with the edit (`if ($keepIn)` is now `if ($keepIn -and $compared)`) and was fixed to match. Rows 2 to 6 are unchanged. All 7 finds occur exactly once at 140bddb6e.
+- Run `d1af-1` (VM A, 140bddb6e, the eleven classes): 147 passed of 148, 0 failed, 1 skipped (the same skip as d1a-1; this class now has 8 tests).
