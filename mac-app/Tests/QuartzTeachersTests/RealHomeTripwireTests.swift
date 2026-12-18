@@ -136,7 +136,7 @@ final class RealHomeTripwireTests: XCTestCase {
         // PLANTOIR_REAL_HOSTS=1 and never part of the suite: it publishes the
         // throwaway course in its own working folder on this Mac, which the
         // launcher's real credentials and container must reach.
-        "QuartzTeachersTests/UndoDeployRealHostsTests.swift | \"/Users/russellgordon/": 1,
+        "QuartzTeachersTests/UndoDeployRealHostsTests.swift | homeDirectoryForCurrentUser": 1,
     ]
 
     // MARK: - The product asks only the seam

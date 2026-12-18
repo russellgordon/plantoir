@@ -141,5 +141,16 @@
     ],
     "mustFail": "testTheListsPlaceIsReadWholeWhileATestChangesIt",
     "breaks": "the list's place is read unguarded while a test sets it"
+  },
+  {
+    "row": 14,
+    "file": "mac-app/Tests/QuartzTeachersTests/RealHomeTripwireTests.swift",
+    "find": "UndoDeployRealHostsTests.swift | homeDirectoryForCurrentUser\": 1,",
+    "replace": "UndoDeployRealHostsTests.swift | homeDirectoryForCurrentUser\": 2,",
+    "classes": [
+      "RealHomeTripwireTests"
+    ],
+    "mustFail": "testTestsReachTheRealHomeOnlyWhereNamed",
+    "breaks": "the real-hosts test's one allowed reach miscounted"
   }
 ]

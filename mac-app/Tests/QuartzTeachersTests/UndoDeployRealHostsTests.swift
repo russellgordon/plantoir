@@ -19,7 +19,10 @@ final class UndoDeployRealHostsTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    static let workingFolder: URL = URL(fileURLWithPath: "/Users/russellgordon/plantoir/wt-1071-real-work")
+    /// The working folder this run publishes from, named by whoever opts in
+    /// (PLANTOIR_REAL_HOSTS_FOLDER), so no account's home is written here.
+    static let workingFolder: URL = URL(
+        fileURLWithPath: ProcessInfo.processInfo.environment["PLANTOIR_REAL_HOSTS_FOLDER"] ?? "/var/empty/no-real-hosts-folder")
 
     static let testCourse: String = "PLTUNDO"
 
@@ -48,7 +51,9 @@ final class UndoDeployRealHostsTests: XCTestCase {
         // The container sees only this folder's real builds folder, so the
         // page is made there, as the app makes it (the suite's own builds
         // root is a temporary folder the container cannot see).
-        BuildOutputLocation.buildsRootOverride = URL(fileURLWithPath: "/Users/russellgordon")
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["PLANTOIR_REAL_HOSTS_FOLDER"] != nil,
+                          "Real hosts: name the working folder (PLANTOIR_REAL_HOSTS_FOLDER).")
+        BuildOutputLocation.buildsRootOverride = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Plantoir/builds", isDirectory: true)
     }
 
