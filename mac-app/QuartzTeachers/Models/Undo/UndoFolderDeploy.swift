@@ -73,10 +73,22 @@ nonisolated enum UndoFolderDeploy {
 
     /// Answers true to stop the exchange of this destination file at that
     /// point. Set only by tests.
-    nonisolated(unsafe) static var stopsAt: ((ExchangeStop, URL) -> Bool)?
+    static let stopsAtSeam: UndoSeam<(@Sendable (ExchangeStop, URL) -> Bool)?> = UndoSeam(nil)
 
     /// The start of a temporary copy's name, beside the place it goes to.
     static let copyPrefix: String = ".plantoir-exchange-"
+
+    // MARK: - Computed properties
+
+    /// `stopsAtSeam`'s value, read and written under its lock.
+    static var stopsAt: (@Sendable (ExchangeStop, URL) -> Bool)? {
+        get {
+            return stopsAtSeam.value
+        }
+        set {
+            stopsAtSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 

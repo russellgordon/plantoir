@@ -177,10 +177,10 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
 
     /// Stops the exchange of the destination's `index.html` once, at `stop`.
     func stopOnce(at stop: UndoFolderDeploy.ExchangeStop) {
-        var stopped: Bool = false
+        let stopped: UndoSeam<Bool> = UndoSeam(false)
         UndoFolderDeploy.stopsAt = { (point: UndoFolderDeploy.ExchangeStop, file: URL) -> Bool in
-            if !stopped && point == stop && file.lastPathComponent == "index.html" {
-                stopped = true
+            if !stopped.value && point == stop && file.lastPathComponent == "index.html" {
+                stopped.value = true
                 return true
             }
             return false

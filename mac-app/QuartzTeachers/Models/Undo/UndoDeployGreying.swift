@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Network
 import Security
 
@@ -191,32 +192,37 @@ nonisolated enum UndoDeployTokens {
 /// last said (never a ping, never a timed wait). Started at its first
 /// reading; until the system's first answer it cannot tell (nil). Each
 /// change is posted as a refresh point of the Edit menu.
-nonisolated final class UndoDeployNetwork: @unchecked Sendable {
+nonisolated final class UndoDeployNetwork: Sendable {
 
     // MARK: - Stored properties
 
     static let shared: UndoDeployNetwork = UndoDeployNetwork()
 
-    private let guardLock: NSLock = NSLock()
+    /// The last answer and the watch, under one lock: the menu reads from
+    /// any thread while the watch records.
+    struct State: Sendable {
 
-    private var connected: Bool? = nil
+        // MARK: - Stored properties
 
-    private var watching: Task<Void, Never>? = nil
+        var connected: Bool? = nil
+
+        var watching: Task<Void, Never>? = nil
+    }
+
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Functions
 
     /// The last answer, read at once; starts the watch the first time.
     func isConnected() -> Bool? {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
-        }
-        if watching == nil {
-            watching = Task.detached { [weak self] in
-                await self?.watch()
+        return state.withLock { (network: inout State) -> Bool? in
+            if network.watching == nil {
+                network.watching = Task.detached { [weak self] in
+                    await self?.watch()
+                }
             }
+            return network.connected
         }
-        return connected
     }
 
     /// Connected only when the path is satisfied, offline only when it is
@@ -237,13 +243,11 @@ nonisolated final class UndoDeployNetwork: @unchecked Sendable {
 
     /// Keeps the system's answer; true when it changed.
     private func record(_ now: Bool?) -> Bool {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (network: inout State) -> Bool in
+            let changed: Bool = network.connected != now
+            network.connected = now
+            return changed
         }
-        let changed: Bool = connected != now
-        connected = now
-        return changed
     }
 
     /// Follows the system's answers for as long as the app runs.

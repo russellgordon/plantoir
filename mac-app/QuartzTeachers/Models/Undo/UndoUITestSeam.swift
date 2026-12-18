@@ -23,13 +23,35 @@ nonisolated enum UndoUITestSeam {
     /// per line, instead of bringing Finder to the front.
     static let showInFinderFlag: String = "--ui-test-record-show-in-finder"
 
-    /// Whether the race has been run once: it is never run again.
-    final class Once: @unchecked Sendable {
+    /// Whether the race has been run once: it is never run again. Read and
+    /// written from kill-point hooks, so kept under a lock (#1094).
+    final class Once: Sendable {
 
         // MARK: - Stored properties
 
-        var racedIndex: Int? = nil
-        var done: Bool = false
+        private let storedRacedIndex: UndoSeam<Int?> = UndoSeam(nil)
+
+        private let storedDone: UndoSeam<Bool> = UndoSeam(false)
+
+        // MARK: - Computed properties
+
+        var racedIndex: Int? {
+            get {
+                return storedRacedIndex.value
+            }
+            set {
+                storedRacedIndex.value = newValue
+            }
+        }
+
+        var done: Bool {
+            get {
+                return storedDone.value
+            }
+            set {
+                storedDone.value = newValue
+            }
+        }
     }
 
     // MARK: - Functions

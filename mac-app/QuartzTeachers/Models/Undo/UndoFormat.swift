@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 // The journal's lines, steps and ops, as `contracts/file-formats.json` →
 // `undoJournal` describes them (#899, U1).
@@ -1616,25 +1617,32 @@ nonisolated enum UndoMoment {
 
     // MARK: - Stored properties
 
-    /// Formatters are safe to share between threads (Apple's Data Formatting
-    /// Guide); these are made once and never changed.
-    nonisolated(unsafe) private static let writing: ISO8601DateFormatter = {
+    /// Made once and never changed. `ISO8601DateFormatter` is not marked
+    /// `Sendable`, so each is used under its own lock (#1094); the journal's
+    /// own form is read without a formatter (`quickDate`), so these are rare.
+    private static let writing: Mutex<ISO8601DateFormatter> = Mutex(UndoMoment.makeTheWritingFormatter())
+
+    private static let readingWithFractions: Mutex<ISO8601DateFormatter> = Mutex(UndoMoment.makeTheFractionsFormatter())
+
+    // MARK: - Functions
+
+    static func makeTheWritingFormatter() -> ISO8601DateFormatter {
         let formatter: ISO8601DateFormatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         formatter.timeZone = TimeZone(identifier: "UTC")
         return formatter
-    }()
+    }
 
-    nonisolated(unsafe) private static let readingWithFractions: ISO8601DateFormatter = {
+    static func makeTheFractionsFormatter() -> ISO8601DateFormatter {
         let formatter: ISO8601DateFormatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter
-    }()
-
-    // MARK: - Functions
+    }
 
     static func text(_ moment: Date) -> String {
-        return writing.string(from: moment)
+        return writing.withLock { (formatter: inout ISO8601DateFormatter) -> String in
+            return formatter.string(from: moment)
+        }
     }
 
     /// A moment as the journal writes it, or any ISO 8601 moment with an
@@ -1643,10 +1651,15 @@ nonisolated enum UndoMoment {
         if let quick = UndoMoment.quickDate(text) {
             return quick
         }
-        if let plain = writing.date(from: text) {
+        let plain: Date? = writing.withLock { (formatter: inout ISO8601DateFormatter) -> Date? in
+            return formatter.date(from: text)
+        }
+        if let plain {
             return plain
         }
-        return readingWithFractions.date(from: text)
+        return readingWithFractions.withLock { (formatter: inout ISO8601DateFormatter) -> Date? in
+            return formatter.date(from: text)
+        }
     }
 
     /// `2026-11-13T21:04:05Z` exactly, read without a formatter; nil for any
