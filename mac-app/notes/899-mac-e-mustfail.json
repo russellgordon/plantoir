@@ -2,41 +2,41 @@
  {
   "row": 1,
   "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-  "find": "            if isInUse {\n                return inUseParts(",
-  "replace": "            if isInUse && false {\n                return inUseParts(",
+  "find": "        case .fileIsInUse:\n            return couldNotTellWhyParts(direction, action: action)",
+  "replace": "        case .fileIsInUse:\n            return nil",
   "classes": [
    "TheWordsApprovedOn1217Tests"
   ],
-  "mustFail": "testAFileOfPlantoirsOwnInUseSaysAnotherProgramIsUsingIt",
-  "breaks": "a file of Plantoir's own in use says nothing again"
+  "mustFail": "testAFileOfPlantoirsOwnThatCouldNotBeChangedSaysThePlainFallback",
+  "breaks": "a file of Plantoir's own that could not be changed says nothing again"
  },
  {
   "row": 2,
   "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-  "find": "        if isInsideAVaultOpenInObsidian(path, workingFolderPath: workingFolderPath, openVaultPaths: openVaultPaths) {",
-  "replace": "        if isInsideAVaultOpenInObsidian(path, workingFolderPath: workingFolderPath, openVaultPaths: []) {",
+  "find": "            title: \"Plantoir could not \\(verb(direction)) \\(action).\",\n            message: \"Choose Edit > \\(item) again.\"",
+  "replace": "            title: \"Plantoir could not \\(verb(direction)) \\(action), because Obsidian is using one of this course's files.\",\n            message: \"Close Obsidian, then choose Edit > \\(item) again.\"",
   "classes": [
    "TheWordsApprovedOn1217Tests"
   ],
-  "mustFail": "testAFileInsideAVaultOpenInObsidianNamesObsidian",
-  "breaks": "Obsidian is never named, always another program"
+  "mustFail": "testAFileInsideAVaultOpenInObsidianSaysThePlainFallback",
+  "breaks": "the Mac names Obsidian, a program it cannot know"
  },
  {
   "row": 3,
   "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-  "find": "            guard case .refused(.fileIsInUse(let path), _) = outcome else {\n                return nil\n            }",
-  "replace": "            guard case .refused(.fileIsInUse(let path), _) = outcome, path.isEmpty else {\n                return nil\n            }",
+  "find": "            return wordsForAFileNotTheTeachers(refusal, direction, action: settingsChangeAction)",
+  "replace": "            return nil",
   "classes": [
    "TheWordsApprovedOn1217Tests"
   ],
-  "mustFail": "testAPlainUndoInUseSaysThisChange",
-  "breaks": "a Settings change's plain Undo in use says nothing"
+  "mustFail": "testAPlainUndoThatCouldNotBeMadeSaysThisChange",
+  "breaks": "a Settings change's plain Undo says nothing"
  },
  {
   "row": 4,
   "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
-  "find": "        if isRoomOrPermission(failure) {\n            return .couldNotWrite(path: path, diskIsFull: failure == ENOSPC || failure == EDQUOT)",
-  "replace": "        if isRoomOrPermission(failure) && false {\n            return .couldNotWrite(path: path, diskIsFull: failure == ENOSPC || failure == EDQUOT)",
+  "find": "            if failure == EPERM {\n                problem = .locked\n            } else if failure == EACCES || failure == EROFS {\n                problem = .readOnly\n            }",
+  "replace": "            if failure == EPERM {\n                problem = .notTold\n            } else if failure == EACCES || failure == EROFS {\n                problem = .readOnly\n            }",
   "classes": [
    "TheWordsApprovedOn1217Tests"
   ],
@@ -79,12 +79,45 @@
  {
   "row": 8,
   "file": "mac-app/Tests/QuartzTeachersTests/DataRaceOptOutTripwireTests.swift",
-  "find": "        \"@preconcurrency\": #\"@preconcurrency\\b\"#,\n",
+  "find": "        \"@preconcurrency\",\n",
   "replace": "",
   "classes": [
    "DataRaceOptOutTripwireTests"
   ],
   "mustFail": "testAnOptOutIsCountedInCodeAndNotInAComment",
-  "breaks": "@preconcurrency is no longer counted"
+  "breaks": "@preconcurrency is no longer one of the counted spellings"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "            let number: Int32 = errorNumber(of: error)\n",
+  "replace": "            let number: Int32 = 0\n",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testALockedFileThatCannotBeDeletedIsNeverCalledInUse",
+  "breaks": "a locked file Undo must delete is called in use by another program"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            case .locked:\n                return fileLockedParts(direction, action: action)",
+  "replace": "            case .locked:\n                return nil",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testALockedFileSaysItIsLocked",
+  "breaks": "a file locked in the Finder says nothing"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            case .readOnly:\n                return fileReadOnlyParts(direction, action: action)",
+  "replace": "            case .readOnly:\n                return fileLockedParts(direction, action: action)",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAReadOnlyFileSaysItIsReadOnly",
+  "breaks": "a read-only file is called locked"
  }
 ]

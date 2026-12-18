@@ -1614,7 +1614,7 @@ nonisolated final class JournaledStep {
         switch refusal {
         case .changedSince(let firstPath, _):
             path = firstPath
-        case .fileIsInUse(let named), .cannotTellNow(let named), .couldNotWrite(let named, _), .contentMissing(let named):
+        case .fileIsInUse(let named), .cannotTellNow(let named), .couldNotWrite(let named, _, _), .contentMissing(let named):
             path = named
         case .websiteBeforeUnknown:
             path = ""
