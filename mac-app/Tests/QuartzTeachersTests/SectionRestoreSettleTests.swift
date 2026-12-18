@@ -96,7 +96,7 @@ final class SectionRestoreSettleTests: XCTestCase {
         XCTAssertEqual(record.kind, "section")
         XCTAssertEqual(record.section, 2)
         XCTAssertEqual(record.phase, RestoreSwap.Phase.swapping)
-        XCTAssertEqual(record.moves.count, 8, "the window's swap moves.value the section folder's files alone")
+        XCTAssertEqual(record.moves.count, 8, "the window's swap moves the section folder's files alone")
         XCTAssertEqual(fixture.leftInRestoring(), 0)
     }
 

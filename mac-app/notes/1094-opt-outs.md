@@ -65,7 +65,7 @@ Stayed, each with a comment beside it:
   its comment already says why; the step cannot be `sending` (the caller
   uses it after).
 
-Not done (outside this piece): the 49 opt-outs left outside `Models/Undo/`
+Not done (outside this piece): the 50 opt-outs left outside `Models/Undo/`
 and the 37 in tests that are not Undo's.
 
 ## Second piece: the rest of the app and the tests (2026-12-17/18)
@@ -87,7 +87,7 @@ Started 23:52; hard stop 03:00.
   `@preconcurrency` is left out: a question for Russell (below).
 - L3: "6 and 2" is now "5 and 2".
 
-### The app outside `Models/Undo/`: 49 to 4
+### The app outside `Models/Undo/`: 50 to 4
 
 How, by kind:
 
@@ -176,7 +176,7 @@ it). Every other one was a test-only write, a value already under an
 Stayed: `RenameHold` and `EveryPlanHold` (`NSCondition`, as the first piece
 said).
 
-Tables: product 55 -> 9, tests 39 -> 2 (36 here plus the first piece's).
+Tables: product 55 -> 9, tests 39 -> 2 (37 here plus the first piece's).
 
 ### Question for Russell
 

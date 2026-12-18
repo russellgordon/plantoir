@@ -19,7 +19,6 @@ import Synchronization
 /// `seam.value += 1` or `seam.value.append(x)` is NOT atomic: two threads
 /// doing it at once can lose one change. Any read-then-write goes through
 /// `change(_:)`, which holds the lock for the whole of it.
-
 nonisolated final class LockedValue<Value: Sendable>: Sendable {
 
     // MARK: - Stored properties

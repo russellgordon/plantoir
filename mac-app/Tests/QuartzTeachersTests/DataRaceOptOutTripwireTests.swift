@@ -37,6 +37,11 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
         "@unchecked Sendable": #"@unchecked\b"#,
     ]
 
+    /// The expression for each name in `optOutSpellings`, compiled once
+    /// (a scan reads about 400,000 lines). A pattern that does not compile is
+    /// left out, and `optOutCount` then fails the test by name.
+    static let optOutExpressions: [String: NSRegularExpression] = compiledOptOutExpressions()
+
     /// What to do instead, said in every failure.
     static let whatToDoInstead: String =
         "Do not opt out of Swift 6 data-race checking. Instead, first that fits: "
@@ -115,12 +120,23 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
 
     // MARK: - Functions
 
+    /// Compiles the pattern of every spelling, once.
+    static func compiledOptOutExpressions() -> [String: NSRegularExpression] {
+        var expressions: [String: NSRegularExpression] = [:]
+        for spelling in optOutSpellings {
+            let pattern: String = optOutPatterns[spelling] ?? NSRegularExpression.escapedPattern(for: spelling)
+            if let expression = try? NSRegularExpression(pattern: pattern) {
+                expressions[spelling] = expression
+            }
+        }
+        return expressions
+    }
+
     /// How many times `spelling` stands in the CODE of one line.
     static func optOutCount(of spelling: String, inLine line: String) -> Int {
         let code: String = RealHomeTripwireTests.codePart(of: line)
-        let pattern: String = optOutPatterns[spelling] ?? NSRegularExpression.escapedPattern(for: spelling)
-        guard let expression = try? NSRegularExpression(pattern: pattern) else {
-            XCTFail("The tripwire's pattern for \(spelling) does not compile: \(pattern)")
+        guard let expression: NSRegularExpression = optOutExpressions[spelling] else {
+            XCTFail("The tripwire has no compiled pattern for \(spelling).")
             return 0
         }
         let wholeLine: NSRange = NSRange(code.startIndex..<code.endIndex, in: code)
