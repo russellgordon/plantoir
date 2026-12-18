@@ -289,28 +289,22 @@ final class UndoLaunchRecoveryTests: XCTestCase {
 }
 
 /// The trail lines a test heard, from whichever thread recovery said them on.
-final class LinesSaid: @unchecked Sendable {
+final class LinesSaid: Sendable {
 
     // MARK: - Stored properties
 
-    private let lock: NSLock = NSLock()
-
-    private var heard: [String] = []
+    private let heard: UndoSeam<[String]> = UndoSeam([])
 
     // MARK: - Functions
 
     func add(_ line: String) {
-        lock.lock()
-        heard.append(line)
-        lock.unlock()
+        heard.change { (all: inout [String]) -> Void in
+            all.append(line)
+        }
     }
 
     func lines() -> [String] {
-        lock.lock()
-        defer {
-            lock.unlock()
-        }
-        return heard
+        return heard.value
     }
 }
 

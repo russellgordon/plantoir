@@ -1,26 +1,33 @@
+import Synchronization
 import XCTest
 @testable import QuartzTeachers
 
 /// A host that deletes only when told to, and counts what it was asked: no
 /// test reaches a real host, the Keychain or the network.
-nonisolated final class DeletingWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
+nonisolated final class DeletingWebsiteHost: UndoWebsiteHost, Sendable {
 
     // MARK: - Stored properties
 
-    private let guardLock: NSLock = NSLock()
+    /// What it was asked and how many failures are left, under one lock
+    /// (#1094).
+    struct State: Sendable {
 
-    private var deletions: [String] = []
+        // MARK: - Stored properties
+
+        var deletions: [String] = []
+
+        var failuresLeft: Int
+    }
+
+    private let state: Mutex<State>
 
     let deletes: Bool
-
-    /// How many times the host fails before it answers `deletes`.
-    private var failuresLeft: Int
 
     // MARK: - Initializer
 
     init(deletes: Bool, failsFirst: Int = 0) {
         self.deletes = deletes
-        self.failuresLeft = failsFirst
+        self.state = Mutex(State(failuresLeft: failsFirst))
     }
 
     // MARK: - Functions
@@ -34,10 +41,10 @@ nonisolated final class DeletingWebsiteHost: UndoWebsiteHost, @unchecked Sendabl
     }
 
     func deleteSite(destination: String, site: String) async -> Bool {
-        let failsThisTime: Bool = guardLock.withLock { () -> Bool in
-            deletions.append(destination + "/" + site)
-            if failuresLeft > 0 {
-                failuresLeft -= 1
+        let failsThisTime: Bool = state.withLock { (guarded: inout State) -> Bool in
+            guarded.deletions.append(destination + "/" + site)
+            if guarded.failuresLeft > 0 {
+                guarded.failuresLeft -= 1
                 return true
             }
             return false
@@ -49,10 +56,9 @@ nonisolated final class DeletingWebsiteHost: UndoWebsiteHost, @unchecked Sendabl
     }
 
     func asked() -> [String] {
-        guardLock.lock()
-        let copy: [String] = deletions
-        guardLock.unlock()
-        return copy
+        return state.withLock { (guarded: inout State) -> [String] in
+            return guarded.deletions
+        }
     }
 }
 

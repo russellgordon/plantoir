@@ -294,13 +294,24 @@ nonisolated struct UndoFixtureTrash: UndoTrashing {
 }
 
 /// The fixture Trash, counting its calls.
-nonisolated final class UndoCountingTrash: UndoTrashing, @unchecked Sendable {
+nonisolated final class UndoCountingTrash: UndoTrashing, Sendable {
 
     // MARK: - Stored properties
 
     let fixture: UndoFixtureTrash
 
-    var calls: [URL] = []
+    private let storedCalls: UndoSeam<[URL]> = UndoSeam([])
+
+    // MARK: - Computed properties
+
+    var calls: [URL] {
+        get {
+            return storedCalls.value
+        }
+        set {
+            storedCalls.value = newValue
+        }
+    }
 
     // MARK: - Initializer
 
@@ -311,7 +322,9 @@ nonisolated final class UndoCountingTrash: UndoTrashing, @unchecked Sendable {
     // MARK: - Functions
 
     func moveToTrash(_ url: URL) throws -> URL {
-        calls.append(url)
+        storedCalls.change { (all: inout [URL]) -> Void in
+            all.append(url)
+        }
         return try fixture.moveToTrash(url)
     }
 }

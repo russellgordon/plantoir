@@ -431,7 +431,23 @@ nonisolated final class JournaledStep {
     /// several times in one step (a whole unit published class by class)
     /// sees what it planned a moment ago, as it saw what it had written
     /// before U3. Nil otherwise; on the main actor, where the actions run.
-    nonisolated(unsafe) static var planning: JournaledStep?
+    ///
+    /// Kept per thread (#1094): `whilePlanning` runs its body at once on the
+    /// thread that called it, so the reads that should see the plan are on
+    /// that thread. A reader on another thread (`AssistSectionGraph` is not
+    /// tied to the main actor) reads the disk, rather than racing to read a
+    /// step another thread is setting and clearing.
+    static var planning: JournaledStep? {
+        get {
+            return Thread.current.threadDictionary[JournaledStep.planningKey] as? JournaledStep
+        }
+        set {
+            Thread.current.threadDictionary[JournaledStep.planningKey] = newValue
+        }
+    }
+
+    /// Where `planning` is kept in a thread's own dictionary.
+    static let planningKey: String = "PlantoirJournaledStepBeingPlanned"
 
     /// Runs `body` with this step as the one being planned.
     func whilePlanning<Result>(_ body: () throws -> Result) rethrows -> Result {

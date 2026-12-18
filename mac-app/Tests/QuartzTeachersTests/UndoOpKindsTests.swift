@@ -942,57 +942,43 @@ final class UndoOpKindsTests: XCTestCase {
 }
 
 /// Whether a hook saw the main thread, safe to set from any thread.
-final class UndoMainThreadFlag: @unchecked Sendable {
+final class UndoMainThreadFlag: Sendable {
 
     // MARK: - Stored properties
 
-    private var seen: Bool? = nil
-
-    private let guardLock: NSLock = NSLock()
+    private let seen: UndoSeam<Bool?> = UndoSeam(nil)
 
     // MARK: - Computed properties
 
     var value: Bool? {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
-        }
-        return seen
+        return seen.value
     }
 
     // MARK: - Functions
 
     func record(_ onMain: Bool) {
-        guardLock.lock()
-        seen = onMain
-        guardLock.unlock()
+        seen.value = onMain
     }
 }
 
 /// What a test runner was called with, from whichever actor it runs on.
-final class UndoRunnerCalls: @unchecked Sendable {
+final class UndoRunnerCalls: Sendable {
 
     // MARK: - Stored properties
 
-    private let guardLock: NSLock = NSLock()
-
-    private var notedPaths: [String] = []
+    private let notedPaths: UndoSeam<[String]> = UndoSeam([])
 
     // MARK: - Computed properties
 
     var paths: [String] {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
-        }
-        return notedPaths
+        return notedPaths.value
     }
 
     // MARK: - Functions
 
     func note(_ path: String) {
-        guardLock.lock()
-        notedPaths.append(path)
-        guardLock.unlock()
+        notedPaths.change { (all: inout [String]) -> Void in
+            all.append(path)
+        }
     }
 }

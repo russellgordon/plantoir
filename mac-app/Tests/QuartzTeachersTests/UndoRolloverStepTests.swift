@@ -1275,15 +1275,15 @@ final class UndoRolloverStepTests: XCTestCase {
         }
         let launchd: FakeLaunchControl = FakeLaunchControl()
         launchd.bootstrapFailure = "Bootstrap failed: 5: Input/output error"
-        nonisolated(unsafe) var bootstrapped: Bool = false
+        let bootstrapped: UndoSeam<Bool> = UndoSeam(false)
         launchd.onBootstrap = { _ in
             try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: agents.path)
-            bootstrapped = true
+            bootstrapped.value = true
         }
-        nonisolated(unsafe) var failedAfterIt: Bool = false
+        let failedAfterIt: UndoSeam<Bool> = UndoSeam(false)
         UndoKillPoints.fileInUseAtSwap = { _ in
-            if bootstrapped && !failedAfterIt {
-                failedAfterIt = true
+            if bootstrapped.value && !failedAfterIt.value {
+                failedAfterIt.value = true
                 return true
             }
             return false
@@ -1291,7 +1291,7 @@ final class UndoRolloverStepTests: XCTestCase {
         let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: launchd))
         let outcome: UndoOutcome = journal().undoNewest(resolveRoot: { _ in made.root }, places: places)
         UndoKillPoints.fileInUseAtSwap = nil
-        XCTAssertTrue(failedAfterIt, "the schedule is not the swap's last target; the test needs one after it")
+        XCTAssertTrue(failedAfterIt.value, "the schedule is not the swap's last target; the test needs one after it")
         guard case .refused = outcome else {
             return XCTFail("\(outcome)")
         }

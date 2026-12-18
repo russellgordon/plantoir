@@ -59,9 +59,7 @@ nonisolated enum UndoContractReplay {
 
     /// Every re-derivation the replay's runner was asked for, as
     /// "<path>#<section>", in order.
-    nonisolated(unsafe) static var rederived: [String] = []
-
-    static let rederivedLock: NSLock = NSLock()
+    static let rederived: UndoSeam<[String]> = UndoSeam([])
 
     /// Registers a runner for `sectionFrontPage` that records each call and
     /// writes nothing, so the cases prove WHEN a re-derivation runs; the
@@ -76,18 +74,18 @@ nonisolated enum UndoContractReplay {
     }
 
     static func recordARederivation(_ op: UndoOp) {
-        rederivedLock.lock()
-        rederived.append((op.path ?? "") + "#" + String(op.section ?? 0))
-        rederivedLock.unlock()
+        let rederivation: String = (op.path ?? "") + "#" + String(op.section ?? 0)
+        rederived.change { (all: inout [String]) -> Void in
+            all.append(rederivation)
+        }
     }
 
     static func takeTheRederived() -> [String] {
-        rederivedLock.lock()
-        defer {
-            rederivedLock.unlock()
+        var taken: [String] = []
+        rederived.change { (all: inout [String]) -> Void in
+            taken = all
+            all = []
         }
-        let taken: [String] = rederived
-        rederived = []
         return taken
     }
 
@@ -488,19 +486,21 @@ nonisolated enum UndoContractReplay {
         if current["cannotBeRead"] as? Bool == true {
             // Unreadable just now: no permission (`cannotBeRead`).
             _ = chmod(url.path, 0)
-            madeUnreadable.append(url)
+            madeUnreadable.change { (all: inout [URL]) -> Void in
+                all.append(url)
+            }
         }
     }
 
     /// Places a case made unreadable, given their permissions back once
     /// the case is checked, so the scratch folder can be removed.
-    nonisolated(unsafe) static var madeUnreadable: [URL] = []
+    static let madeUnreadable: UndoSeam<[URL]> = UndoSeam([])
 
     static func giveBackPermissions() {
-        for url in madeUnreadable {
+        for url in madeUnreadable.value {
             _ = chmod(url.path, 0o755)
         }
-        madeUnreadable = []
+        madeUnreadable.value = []
     }
 
     /// A case's `listing` (or `tree`) as the listing this version makes.

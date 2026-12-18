@@ -2028,6 +2028,12 @@ final class UndoRenameFolderStepTests: XCTestCase {
 /// Holds a rename's swap at its first page until the main actor opens it,
 /// and records whether it was reached on the main thread (then it does not
 /// hold, so a swap on the main actor fails the test rather than hanging it).
+///
+/// Stays `@unchecked Sendable` (#1094): every stored `var` is written only
+/// while `condition` is locked (a test reads `wasOnTheMainThread` only after
+/// waiting for `reached`, which is fulfilled after the write), and a held
+/// plan must block on the condition until the test opens it, which a
+/// `Mutex` cannot do.
 final class RenameHold: @unchecked Sendable {
 
     // MARK: - Stored properties
@@ -2255,6 +2261,10 @@ enum RenameSheetButtons {
 /// Holds EVERY plan at its first page until the test opens it, as reads
 /// stuck on a dead volume would hold them (U4b2-8). Each arrival fulfils
 /// the expectation the test named for it, and is counted.
+///
+/// Stays `@unchecked Sendable` (#1094): every stored `var` is read and
+/// written only while `condition` is locked, and a held plan must block on
+/// the condition until the test opens it, which a `Mutex` cannot do.
 final class EveryPlanHold: @unchecked Sendable {
 
     // MARK: - Stored properties
@@ -2324,28 +2334,23 @@ enum ThreadCount {
 }
 
 /// Counts the pages a plan has begun to read, from any thread.
-final class PlanPageCount: @unchecked Sendable {
+final class PlanPageCount: Sendable {
 
     // MARK: - Stored properties
 
-    let lock: NSLock = NSLock()
-
-    var pages: Int = 0
+    private let pages: UndoSeam<Int> = UndoSeam(0)
 
     // MARK: - Computed properties
 
     var count: Int {
-        lock.lock()
-        let counted: Int = pages
-        lock.unlock()
-        return counted
+        return pages.value
     }
 
     // MARK: - Functions
 
     func add() {
-        lock.lock()
-        pages += 1
-        lock.unlock()
+        pages.change { (counted: inout Int) -> Void in
+            counted += 1
+        }
     }
 }

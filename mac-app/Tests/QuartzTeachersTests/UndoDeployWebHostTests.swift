@@ -1,54 +1,57 @@
+import Synchronization
 import XCTest
 @testable import QuartzTeachers
 
 /// A web host that is never real (#1071 D4a): it says what is live on each
 /// site and makes a version live when asked, and writes down every call and
 /// whether any was made on the main thread.
-nonisolated final class FakeWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
+nonisolated final class FakeWebsiteHost: UndoWebsiteHost, Sendable {
 
     // MARK: - Stored properties
 
-    private let guardLock: NSLock = NSLock()
+    /// What it holds, under one lock (#1094).
+    struct State: Sendable {
 
-    /// What each site shows, by "<destination>/<site>".
-    private var shows: [String: UndoWebsiteLive] = [:]
+        // MARK: - Stored properties
 
-    private var calls: [String] = []
+        /// What each site shows, by "<destination>/<site>".
+        var shows: [String: UndoWebsiteLive] = [:]
 
-    private var calledOnTheMainThread: Bool = false
+        var calls: [String] = []
 
-    /// The destinations whose roll-backs are turned down (an HTTP 4xx).
-    private var refusesRollBacksOn: Set<String> = []
+        var calledOnTheMainThread: Bool = false
+
+        /// The destinations whose roll-backs are turned down (an HTTP 4xx).
+        var refusesRollBacksOn: Set<String> = []
+    }
+
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Functions
 
     func show(_ destination: String, _ site: String, _ live: UndoWebsiteLive) {
-        guardLock.lock()
-        shows[destination + "/" + site] = live
-        guardLock.unlock()
+        state.withLock { (guarded: inout State) -> Void in
+            guarded.shows[destination + "/" + site] = live
+        }
     }
 
     func refuseRollBacks(on destination: String) {
-        guardLock.lock()
-        refusesRollBacksOn.insert(destination)
-        guardLock.unlock()
+        state.withLock { (guarded: inout State) -> Void in
+            guarded.refusesRollBacksOn.insert(destination)
+        }
     }
 
     /// What a site shows, read by the test itself (never counted as a call).
     func shown(_ destination: String, _ site: String) -> UndoWebsiteLive {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> UndoWebsiteLive in
+            return guarded.shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
         }
-        return shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
     }
 
     func everyCall() -> [String] {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> [String] in
+            return guarded.calls
         }
-        return calls
     }
 
     func rollBacks() -> [String] {
@@ -60,42 +63,36 @@ nonisolated final class FakeWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
     }
 
     func anyCallOnTheMainThread() -> Bool {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> Bool in
+            return guarded.calledOnTheMainThread
         }
-        return calledOnTheMainThread
     }
 
     func live(destination: String, site: String) -> UndoWebsiteLive {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> UndoWebsiteLive in
+            if Thread.isMainThread {
+                guarded.calledOnTheMainThread = true
+            }
+            guarded.calls.append("live \(destination) \(site)")
+            return guarded.shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
         }
-        if Thread.isMainThread {
-            calledOnTheMainThread = true
-        }
-        calls.append("live \(destination) \(site)")
-        return shows[destination + "/" + site] ?? UndoWebsiteLive.nothing
     }
 
     func makeLive(destination: String, site: String, version: String) -> Bool {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> Bool in
+            if Thread.isMainThread {
+                guarded.calledOnTheMainThread = true
+            }
+            guarded.calls.append("makeLive \(destination) \(site) \(version)")
+            if guarded.refusesRollBacksOn.contains(destination) {
+                return false
+            }
+            if guarded.shows[destination + "/" + site] == UndoWebsiteLive.notAnswered {
+                return false
+            }
+            guarded.shows[destination + "/" + site] = UndoWebsiteLive.version(version)
+            return true
         }
-        if Thread.isMainThread {
-            calledOnTheMainThread = true
-        }
-        calls.append("makeLive \(destination) \(site) \(version)")
-        if refusesRollBacksOn.contains(destination) {
-            return false
-        }
-        if shows[destination + "/" + site] == UndoWebsiteLive.notAnswered {
-            return false
-        }
-        shows[destination + "/" + site] = UndoWebsiteLive.version(version)
-        return true
     }
 }
 
@@ -782,7 +779,7 @@ final class UndoDeployWebHostTests: XCTestCase {
 
 /// A host that, at each reading, tries the list's lock from its own
 /// thread and notes whether it was held (MEDIUM 2).
-nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, @unchecked Sendable {
+nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, Sendable {
 
     // MARK: - Stored properties
 
@@ -790,10 +787,16 @@ nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, @unchecked Sen
 
     let list: UndoJournal
 
-    private let guardLock: NSLock = NSLock()
+    /// What it holds, under one lock (#1094).
+    struct State: Sendable {
 
-    /// One entry per reading: true when the list's lock was held then.
-    private var lockedAtEachReading: [Bool] = []
+        // MARK: - Stored properties
+
+        /// One entry per reading: true when the list's lock was held then.
+        var lockedAtEachReading: [Bool] = []
+    }
+
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Initializer
 
@@ -805,11 +808,9 @@ nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, @unchecked Sen
     // MARK: - Functions
 
     func readings() -> [Bool] {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (guarded: inout State) -> [Bool] in
+            return guarded.lockedAtEachReading
         }
-        return lockedAtEachReading
     }
 
     func live(destination: String, site: String) -> UndoWebsiteLive {
@@ -821,9 +822,9 @@ nonisolated final class LockWatchingWebsiteHost: UndoWebsiteHost, @unchecked Sen
         } catch {
             held = true
         }
-        guardLock.lock()
-        lockedAtEachReading.append(held)
-        guardLock.unlock()
+        state.withLock { (guarded: inout State) -> Void in
+            guarded.lockedAtEachReading.append(held)
+        }
         return base.live(destination: destination, site: site)
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 @testable import QuartzTeachers
 
 /// The stack cases' calls that make steps of the kinds U2 defines (#899):
@@ -799,44 +800,75 @@ nonisolated enum UndoContractKinds {
 
 /// An external place in memory, for the cases: one dictionary, safe to read
 /// and write from any thread.
-nonisolated final class UndoMemoryPlaces: UndoExternalPlaces, @unchecked Sendable {
+nonisolated final class UndoMemoryPlaces: UndoExternalPlaces, Sendable {
 
     // MARK: - Stored properties
 
-    private var values: [String: UndoJSON] = [:]
+    /// Everything it holds, under one lock (#1094).
+    struct State: Sendable {
 
-    private let guardLock: NSLock = NSLock()
+        // MARK: - Stored properties
+
+        var values: [String: UndoJSON] = [:]
+
+        var refusesSchedules: Bool = false
+
+        var schedulesStartAtTheNextLogin: Bool = false
+    }
+
+    private let state: Mutex<State> = Mutex(State())
+
+    // MARK: - Computed properties
 
     /// Whether every write to a deploy set for later fails, as a launchd
     /// refusal does (`theScheduleCannotBeSetNow`).
-    var refusesSchedules: Bool = false
+    var refusesSchedules: Bool {
+        get {
+            return state.withLock { (places: inout State) -> Bool in
+                return places.refusesSchedules
+            }
+        }
+        set {
+            state.withLock { (places: inout State) -> Void in
+                places.refusesSchedules = newValue
+            }
+        }
+    }
 
     /// Whether every write that SETS a deploy for later answers that it
     /// starts at the next login (`theScheduleStartsOnlyAtTheNextLogin`).
-    var schedulesStartAtTheNextLogin: Bool = false
+    var schedulesStartAtTheNextLogin: Bool {
+        get {
+            return state.withLock { (places: inout State) -> Bool in
+                return places.schedulesStartAtTheNextLogin
+            }
+        }
+        set {
+            state.withLock { (places: inout State) -> Void in
+                places.schedulesStartAtTheNextLogin = newValue
+            }
+        }
+    }
 
     // MARK: - Functions
 
     func read(_ target: String) -> UndoExternalReading {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (places: inout State) -> UndoExternalReading in
+            guard let value = places.values[target] else {
+                return .notSet
+            }
+            return .value(value)
         }
-        guard let value = values[target] else {
-            return .notSet
-        }
-        return .value(value)
     }
 
     func write(_ target: String, _ value: UndoJSON?) -> Bool {
-        guardLock.lock()
-        if refusesSchedules && target.hasPrefix(UndoOp.scheduledDeployFamily + ":") {
-            guardLock.unlock()
-            return false
+        return state.withLock { (places: inout State) -> Bool in
+            if places.refusesSchedules && target.hasPrefix(UndoOp.scheduledDeployFamily + ":") {
+                return false
+            }
+            places.values[target] = value
+            return true
         }
-        values[target] = value
-        guardLock.unlock()
-        return true
     }
 
     func writeSaying(_ target: String, _ value: UndoJSON?) -> UndoExternalWrite {
