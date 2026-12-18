@@ -188,15 +188,24 @@ internal sealed record UndoOp
     /// what is there now, on its own, never folded into another op's file
     /// (<c>opKinds.wholeOps</c>).
     /// </summary>
-    internal bool IsWhole => Readable && Kind is Move or CreateTree or RemoveTree or External or Trash or ReplaceContents or FolderDeploy;
+    internal bool IsWhole => Readable && Kind is Move or MoveApart or SetAside or CreateTree or RemoveTree or External or Trash or ReplaceContents or FolderDeploy;
 
     /// <summary>
     /// An op that stands apart from its step (contract <c>opKinds.external</c>;
     /// the mac's <c>UndoOp.standsApart</c>): a <c>scheduledDeploy:</c> op. An
     /// Undo or a Redo that cannot set it leaves it as it is and names it (#899 Win-28).
     /// </summary>
-    internal bool StandsApart => Kind == External && Target is { } target
+    internal bool StandsApart => Kind is MoveApart or SetAside
+                                 || Kind == External && Target is { } target
                                  && target.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal);
+
+    /// <summary>
+    /// A move, a <c>moveApart</c> or a <c>setAside</c>: one shape, judged,
+    /// made, undone and redone alike (<c>opKinds.moveApart</c>,
+    /// <c>opKinds.setAside</c>; #949 S7a). Only an Undo or a Redo tells them
+    /// apart (<see cref="StandsApart"/>, and the group rule in <c>UndoCheck.Plan</c>).
+    /// </summary>
+    internal bool IsAMove => Kind is Move or MoveApart or SetAside;
 
     /// <summary>
     /// A capitalisation-only rename (the mac's <c>UndoOp.isCaseOnlyMove</c>,
@@ -233,6 +242,12 @@ internal sealed record UndoOp
     internal const string ReplaceText = "replaceText";
     internal const string EditJson = "editJSON";
     internal const string Move = "move";
+
+    /// <summary>A website record a rollover moves aside: a move that stands apart, with the step's other records as a group (U3b; #949 S7a).</summary>
+    internal const string MoveApart = "moveApart";
+
+    /// <summary>A leftover no deploy reads, set aside: a move that stands apart on its own (U3b; #949 S7a).</summary>
+    internal const string SetAside = "setAside";
     internal const string CreateTree = "createTree";
     internal const string RemoveTree = "removeTree";
     internal const string External = "external";
@@ -248,7 +263,7 @@ internal sealed record UndoOp
     /// <summary>The kinds this version reads (U1's three, U2's six, U5a's <c>trash</c>, #899 W9a, and U5d's <c>storeHeld</c>, W9b); every other kind is one it does not know.</summary>
     internal static readonly IReadOnlySet<string> KindsThisVersionKnows = new HashSet<string>(StringComparer.Ordinal)
     {
-        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, CreateTree, RemoveTree, External, Trash, StoreHeld, ReplaceContents, FolderDeploy,
+        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, MoveApart, SetAside, CreateTree, RemoveTree, External, Trash, StoreHeld, ReplaceContents, FolderDeploy,
     };
 
     /// <summary>
@@ -1015,7 +1030,7 @@ internal static class UndoFormat
         // the item itself is what moves" (opKinds.move). Named as one, the
         // door's vetting refused every folder move as not readable, as the
         // mac's JournaledWrite.vet did until U4b (#899 W8-2).
-        if (listingSha is not null && kind != UndoOp.Move) blobs.Add(listingSha);
+        if (listingSha is not null && kind is not (UndoOp.Move or UndoOp.MoveApart or UndoOp.SetAside)) blobs.Add(listingSha);
 
         var op = new UndoOp
         {
@@ -1076,7 +1091,7 @@ internal static class UndoFormat
         if (op.Sha is not null && !IsBlobName(op.Sha)) return false;
         switch (op.Kind)
         {
-            case UndoOp.Move:
+            case UndoOp.Move or UndoOp.MoveApart or UndoOp.SetAside:
                 // No path: from and to follow path's rules, differ, and neither
                 // holds the other, but for a capitalisation-only rename (U4b;
                 // W8-5); exactly one of a file's sha and a folder's listingSha

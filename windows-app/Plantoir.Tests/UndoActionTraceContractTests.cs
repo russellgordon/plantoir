@@ -67,11 +67,11 @@ public sealed class UndoActionTraceContractTests
     /// </summary>
     internal static string? WhatThisReplayDoesNotMake(JsonElement recorded, bool byTheWindowsAction)
     {
-        // A file's own move is made only by the unit-word rename's Windows
-        // action (#899 Win-17); every other recorded move (the rollover's,
-        // W7c) stops here by name.
-        bool movesByTheRename = byTheWindowsAction && recorded.GetProperty("name").GetString() == "renameUnitWord";
-        if (recorded.TryGetProperty("moves", out _) && !movesByTheRename) return "moves";
+        // A file's own move, a moveApart among them (#949 S7a), is made only
+        // by its step's Windows action (the unit-word rename's, #899 Win-17;
+        // the rollover's once S7b converts it): a recorded move no Windows
+        // action makes stops here by name.
+        if (recorded.TryGetProperty("moves", out _) && !byTheWindowsAction) return "moves";
         // A step with folderMoves, members or trees is made only by its
         // Windows action (#899 W8-11 to 13, W8b-16; W8-11 to 13 review 1,
         // LOW 4): the recorded-step draft writes whole files, moves no folder
@@ -105,7 +105,7 @@ public sealed class UndoActionTraceContractTests
             string stepName = recorded.GetProperty("name").GetString()!;
             if (recorded.TryGetProperty("moves", out _))
             {
-                if (stepName != "renameUnitWord") Assert.Equal("moves", WhatThisReplayDoesNotMake(recorded, byTheWindowsAction: true));
+                Assert.Equal("moves", WhatThisReplayDoesNotMake(recorded, byTheWindowsAction: false));
                 continue;
             }
             if (!recorded.TryGetProperty("folderMoves", out _)) continue;
@@ -168,7 +168,6 @@ public sealed class UndoActionTraceContractTests
         {
             foreach (JsonElement moved in layFileMoves.EnumerateArray())
             {
-                if (moved.TryGetProperty("standsApart", out JsonElement apart) && apart.ValueKind == JsonValueKind.True) continue;
                 string from = moved.GetProperty("from").GetString()!;
                 string to = moved.GetProperty("to").GetString()!;
                 movedTo.Add(to);
@@ -315,8 +314,8 @@ public sealed class UndoActionTraceContractTests
                     {
                         foreach (JsonElement moved in madeFileMoves.EnumerateArray())
                         {
-                            if (moved.TryGetProperty("standsApart", out JsonElement apart) && apart.ValueKind == JsonValueKind.True) continue;
-                            recordedFileMoves.Add(moved.GetProperty("from").GetString() + " -> " + moved.GetProperty("to").GetString()
+                            bool apart = moved.TryGetProperty("standsApart", out JsonElement standsApart) && standsApart.ValueKind == JsonValueKind.True;
+                            recordedFileMoves.Add((apart ? UndoOp.MoveApart : UndoOp.Move) + " " + moved.GetProperty("from").GetString() + " -> " + moved.GetProperty("to").GetString()
                                                   + " " + UndoCheck.Sha(Bytes(moved.GetProperty("content"))!));
                         }
                     }
@@ -546,8 +545,9 @@ public sealed class UndoActionTraceContractTests
         {
             foreach (JsonNode? op in ops)
             {
-                if ((string?)op!["kind"] != UndoOp.Move || op["sha"] is null) continue;
-                moves.Add((string)op["from"]! + " -> " + (string)op["to"]! + " " + (string)op["sha"]!);
+                string? kind = (string?)op!["kind"];
+                if (kind is not (UndoOp.Move or UndoOp.MoveApart) || op["sha"] is null) continue;
+                moves.Add(kind + " " + (string)op["from"]! + " -> " + (string)op["to"]! + " " + (string)op["sha"]!);
             }
         }
         return moves;
