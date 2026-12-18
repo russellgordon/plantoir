@@ -120,24 +120,11 @@ public sealed class UndoListPerFolderTests : IDisposable
         UndoLists lists = Lists();
         Publish(lists, FolderA, "A one\n");
         Publish(lists, FolderB, "B one\n");
-        using var held = new ManualResetEventSlim();
-        using var release = new ManualResetEventSlim();
-        Task holder = Task.Run(() => lists.ForWorkingFolder(FolderA).Journal.WithLock(_ =>
+        using (new UndoLockHolder(lists.ForWorkingFolder(FolderA).Journal))
         {
-            held.Set();
-            release.Wait(TimeSpan.FromSeconds(30));
-        }));
-        try
-        {
-            Assert.True(held.Wait(TimeSpan.FromSeconds(30)));
             Publish(lists, FolderB, "B two\n");
             Assert.Equal("B two\n", File.ReadAllText(UndoDoor.FullPath(FolderB, Day1)));
             Assert.Equal(2, Begins(lists.ForWorkingFolder(FolderB).Folder).Count);
-        }
-        finally
-        {
-            release.Set();
-            holder.Wait(TimeSpan.FromSeconds(30));
         }
     }
 

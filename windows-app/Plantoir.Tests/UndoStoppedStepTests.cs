@@ -418,14 +418,14 @@ public sealed partial class UndoStoppedStepTests : IDisposable
     {
         UndoForThisProcess list = List();
         Course course = CourseIn2026(list);
-        AnotherHolder? holder = null;
+        UndoLockHolder? holder = null;
         UndoSeams stop = StopTheSwapPartWay(StoppedWith.TheNewValue);
         var seams = new UndoSeams
         {
             BetweenKeepingAndRenaming = stop.BetweenKeepingAndRenaming,
             PutBackFailsAt = index =>
             {
-                holder ??= new AnotherHolder(new UndoJournal(ListFolder, TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
+                holder ??= new UndoLockHolder(new UndoJournal(ListFolder, TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
                                                              _ => true, memory: new UndoProcessMemory()));
                 return true;
             },
@@ -586,24 +586,4 @@ public sealed partial class UndoStoppedStepTests : IDisposable
         }
     }
 
-    /// <summary>Another process holding the list's lock until disposed.</summary>
-    private sealed class AnotherHolder : IDisposable
-    {
-        private readonly ManualResetEventSlim _taken = new();
-        private readonly ManualResetEventSlim _release = new();
-        private readonly Thread _thread;
-
-        internal AnotherHolder(UndoJournal journal)
-        {
-            _thread = new Thread(() => journal.WithLock(_ => { _taken.Set(); _release.Wait(); })) { IsBackground = true };
-            _thread.Start();
-            Assert.True(_taken.Wait(TimeSpan.FromSeconds(30)), "the other holder never got the lock");
-        }
-
-        public void Dispose()
-        {
-            _release.Set();
-            _thread.Join();
-        }
-    }
 }
