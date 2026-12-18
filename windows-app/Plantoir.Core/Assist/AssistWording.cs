@@ -561,14 +561,6 @@ public static partial class AssistWording
     public static string EditRedoCancelled(string title) =>
         $"Plantoir did not redo {TheStepIn(title, "Redo ")}, because you chose Cancel.";
 
-    /// <summary>Round 37 number 6: the Obsidian question could not be shown, because another message is open; <paramref name="title"/> is "Undo Rename Course".</summary>
-    public static string EditUndoAnotherMessageIsOpen(string title) =>
-        $"Plantoir did not undo {TheStepIn(title, "Undo ")}, because another message is open in its window. Answer that message, then say “undo that” again.";
-
-    /// <summary>Round 37 number 6: the same after "redo that" ("Redo Rename Course").</summary>
-    public static string EditRedoAnotherMessageIsOpen(string title) =>
-        $"Plantoir did not redo {TheStepIn(title, "Redo ")}, because another message is open in its window. Answer that message, then say “redo that” again.";
-
     private static string TheStepIn(string title, string verb) =>
         title.StartsWith(verb, StringComparison.Ordinal) ? title[verb.Length..] : title;
 

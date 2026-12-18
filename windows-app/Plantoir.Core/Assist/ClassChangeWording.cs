@@ -80,8 +80,8 @@ public static partial class ClassChangeWording
     /// before it is.
     ///
     /// <para>Round 37 number 5: "“Undo that” will not take this back." is
-    /// dropped, so this is the contract's <c>otherClassesMoved</c> less its
-    /// first sentence (held in the ledger until the mac's half). Naming the
+    /// dropped, so with no backup named this is the contract's
+    /// <c>otherClassesMoved</c> letter for letter. Naming the
     /// FILE is a Windows extra, because a teacher looking at a list of five is
     /// better off with the name.</para>
     /// </summary>
