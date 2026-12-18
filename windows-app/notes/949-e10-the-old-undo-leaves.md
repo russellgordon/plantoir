@@ -58,3 +58,36 @@ e10-2 at faf2e50a2: FolderRenameGreysTests, SubjectMenuLayoutTests, 25 of 25.
 ## E10b
 
 Started 06:04 (2026-12-18); hard stop 07:44. On the same branch from 2fe00a1ea.
+Tests first 354a40141 (`StartOfYearTests.GetReadyHasNoUndoOfItsOwn`); code 3021a1e92; pins e60f86265.
+
+### Done
+
+1. Get Ready's own undo: `StartOfYearSessionUndo.cs` (whole), `StartOfYearDialog.UndoAsync` and the `Remember` at Go, the deploy's `End` (`SectionDetailView.xaml.cs`), `AssistWorkspace.WhatAnUndoWouldDo` and `AssistWorkspace.UndoStartOfYear` (only the sheet used them), the nine `StartOfYearWording` undo constants and their `ByKey` rows. What used them: only the undo sheet, which nothing opened since E10. Kept: `NoteStartOfYearUndone` and `NoteIfItUndidAStartOfYear` (the outside assistants' `undo_last_change` of Get Ready still writes the trail line; its `TheApp` arm "from the app's undo sheet" is now unreachable but is the trail contract's wording, left for the director).
+2. Contract: removed `startOfYear.wording` `undoTitle`, `undoIntro`, `undoSkipped`, `undoAllAlreadyBack`, `undoButton`, `undone`, `undoLeftSome`, `undoHasEnded`, `backupHoldsIt`, and `startOfYear.undo.app`. Grep before removing: each was read only by Windows' `ByKey`, the Mac's `saidOnlyByWindows` (removed, with the list and its loop; the wording test now compares the Mac's own keys with the contract's), `help/controls.json` `putThemBack` (its `say` named `undoButton`; used by no page; removed, help's 152 tests pass), `contracts/README.md` (a stale "RED on undoAllAlreadyBack" clause, dropped) and `documentation/12-windows-app.md` (two passages, now saying Edit ▸ Undo). `undoAvailable` and `undoEndsWhenYouQuit`: not in the contract and no ledger row (`TheWordsDroppedOn1217Tests` counts 0 `StartOfYearWordingNotSaidHere` rows); only a comment in `website/build.py` and one in the Mac's `PageTablesSheetTests.swift` name them, left. Kept: `startOfYear.undo.whole`, `.mcp`, `.separate` (`separate` still says "The app's undo", stale prose left for the director, no new words).
+3. The menu server's last-change place: `AssistWorkspace.LastChangeKey`, `NoteWhereTheLastChangeWasMade`, `LastChangePlace` and its per-entry map; `AssistToolAnswer.CarriesLastChange` and `LastChange`; `PlantoirTools.AfterCall` no longer takes course and section (its two callers and `Program.cs`'s `Text`/`Number` helpers with it). `ChangesToUndoKey` and `ChangedKey` stay (read by `SectionVerbs`' trail line). `SectionMenuServerTests.TheLastChangeIsPlaced` deleted; `TheMenusServerNoLongerSaysWhereTheLastChangeWasMade` added. The outside assistants' `undo_last_change` untouched. Stale comments fixed: `AssistAgent.cs`, `AssistWorkspace.cs`, `AssistWorkspace.StartOfYear.cs` (two), `McpClient.cs`, `SectionVerbs.cs`, `UndoHistory.cs`, `SectionVerbsTests` summary, an orphaned summary in `ClubNounTests`.
+4. `MenuCopyUndoEntries`' five rows replayed: `AddClassContractTests.TheMenusCopyIsTheContracts` gives the menu workspace its own list and checks `expectUndoEntries` as that many applied `duplicateAsTheNextClass` steps, none on the old list (`UndoHistory`), and Edit ▸ Undo of the step leaves the disk as before; `MenuCopyUndoEntries`, `Reason899MenuCopy` and the five rows left the ledger.
+
+### Tests deleted or changed, and why
+
+- `StartOfYearTests`: `UndoPutsBackWhatWasWrittenAndLeavesWhatChangedSince`, `AScheduledDeployEndsTheAppsUndo`, `ACancelledScheduledDeployDoesNotEndTheAppsUndo` (the sheet's put-back and session record).
+- `UndoFilesContractTests.TheStartOfYearUndoSortsPagesByTheSameVerdict` (the sheet's preview).
+- `QuestionDialogScanTests.UndoGettingReadyIsGreyedWhenNothingWouldGoBack` (the sheet's button); its count for `StartOfYearDialog.cs` 2 to 1. `DialogTitleScanTests` census for `StartOfYearDialog.cs` 2 to 1.
+- `FolderRenameRefusalTests`: the two `GetReadysUndo` rows, its `InlineData`, the constant and `GetReadysUndoAsksTheRenameAgainAfterTheSheetsAnswer`.
+- `UndoStartOfYearStepTests.UndoGettingReadyAfterASuccessAnswersAsBefore` became `EditUndoAfterTheSheetsGoPutsEveryPageBack` (through `list.Door().Undo()`, byte for byte, as the Mac's Mac C re-pointed its twin).
+- `SubjectMenuLayoutTests.TheFinishedGetReadySheetHasNoUndoButton` also checks no `SecondaryButtonText` (row 4 now inserts a literal, since `UndoButton` no longer compiles).
+
+### Must-fail rows
+
+Rows 6 to 10 added (5); row 4 changed to a literal. Not run by the writer.
+
+### Mac side
+
+`mac-app/Tests/QuartzTeachersTests/StartOfYearTests.swift` changed; unproven here (no Xcode run by this writer): the Mac's full run is owed, with the contract change.
+
+### Questions for Russell
+
+None.
+
+### Set aside
+
+None.
