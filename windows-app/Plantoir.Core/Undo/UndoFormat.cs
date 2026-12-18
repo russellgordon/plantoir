@@ -120,6 +120,9 @@ internal sealed record UndoOp
     /// <summary><c>replaceContents</c>: the add-ons made again in the contents put back.</summary>
     internal IReadOnlyList<string>? ContentsAddOns { get; init; }
 
+    /// <summary><c>replaceContents</c> at a section's folder: the section's files outside its folder that a restore brings back (#949 S5b, the mac's u7-6b-1).</summary>
+    internal IReadOnlyList<string>? ContentsOutside { get; init; }
+
     /// <summary><c>external</c>: what outside every working folder it changed (<c>preference:&lt;name&gt;</c>).</summary>
     internal string? Target { get; init; }
 
@@ -140,6 +143,10 @@ internal sealed record UndoOp
             if (Path is not null) yield return Path;
             if (From is not null) yield return From;
             if (To is not null) yield return To;
+            if (ContentsOutside is not null)
+            {
+                foreach (string outside in ContentsOutside) yield return outside;
+            }
         }
     }
 
@@ -905,11 +912,18 @@ internal static class UndoFormat
             contentsAddOns = kind == UndoOp.ReplaceContents ? ReadAddOns(contentsAddOnsElement) : null;
             if (contentsAddOns is null) readable = false;
         }
+        // replaceContents' outside (#949 S5b): read on that kind alone.
+        List<string>? contentsOutside = null;
+        if (element.TryGetProperty("outside", out JsonElement contentsOutsideElement))
+        {
+            contentsOutside = kind == UndoOp.ReplaceContents ? ReadOutside(contentsOutsideElement) : null;
+            if (contentsOutside is null) readable = false;
+        }
         if (kind == UndoOp.ReplaceContents)
         {
             foreach (JsonProperty property in element.EnumerateObject())
             {
-                if (property.Name is not ("kind" or "path" or "before" or "after" or "leftOut" or "addOns" or "blobs")) readable = false;
+                if (property.Name is not ("kind" or "path" or "before" or "after" or "leftOut" or "addOns" or "outside" or "blobs")) readable = false;
             }
         }
 
@@ -970,6 +984,7 @@ internal static class UndoFormat
             ContentsAfter = contentsAfter,
             ContentsLeftOut = contentsLeftOut,
             ContentsAddOns = contentsAddOns,
+            ContentsOutside = contentsOutside,
             Store = store,
             ListName = listName,
             Blobs = blobs.Distinct(StringComparer.Ordinal).ToList(),
@@ -1039,9 +1054,10 @@ internal static class UndoFormat
                 if (op.ValueBefore is null && op.ValueAfter is null) return false;
                 return !UndoJson.Same(op.ValueBefore, op.ValueAfter);
             case UndoOp.ReplaceContents:
-                // A course's own folder exactly (a section's, with outside, is
-                // S5b's); blobs exactly the two listings (#949 S4a).
-                if (!UndoReplaceContents.IsACourseFolder(op.Path!)) return false;
+                // A course's own folder with no outside, or a section's own
+                // folder with its outside files (#949 S5b); blobs exactly the
+                // two listings (#949 S4a).
+                if (!UndoReplaceContents.HasItsShape(op.Path!, op.ContentsOutside)) return false;
                 if (op.ContentsBefore is not { } beforeSide || op.ContentsAfter is not { } afterSide || listedBlobs is null) return false;
                 var sides = new HashSet<string>(StringComparer.Ordinal) { beforeSide.ListingSha, afterSide.ListingSha };
                 return sides.SetEquals(listedBlobs) && listedBlobs.Count == sides.Count;
@@ -1128,6 +1144,19 @@ internal static class UndoFormat
     }
 
     /// <summary>An <c>addOns</c> list, one plain name each, or null.</summary>
+    private static List<string>? ReadOutside(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Array) return null;
+        var outside = new List<string>();
+        foreach (JsonElement path in element.EnumerateArray())
+        {
+            if (path.ValueKind != JsonValueKind.String || path.GetString() is not { Length: > 0 } named
+                || !UndoHeldByZip.IsAPlainRelativePath(named)) return null;
+            outside.Add(named);
+        }
+        return outside;
+    }
+
     private static List<string>? ReadAddOns(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Array) return null;

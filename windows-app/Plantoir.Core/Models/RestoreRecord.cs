@@ -30,6 +30,8 @@ public sealed class RestoreRecord
     /// <summary>The routes of a one-section restore (file-formats.json → restoreRecord.fields.route).</summary>
     public const string MenuRoute = "menu";
     public const string AssistantRoute = "assistant";
+    /// <summary>The door's own swap of a section, for Undo or Redo (#949 S5b, the mac's u7-6b-1): no per-section keys, no built site discarded.</summary>
+    public const string UndoRoute = "undo";
 
     [JsonPropertyName("version")] public int Version { get; set; } = 1;
     [JsonPropertyName("kind")] public string Kind { get; set; } = "course";

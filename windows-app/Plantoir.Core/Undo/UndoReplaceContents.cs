@@ -32,6 +32,95 @@ internal static class UndoReplaceContents
         return parts.Length == 2 && parts[0] == "courses" && parts[1].Length > 0;
     }
 
+    /// <summary>A section's own folder, <c>courses/&lt;CODE&gt;/section&lt;N&gt;</c>: its number, or null (#949 S5b, the mac's <c>sectionNumber(ofPlace:)</c>).</summary>
+    internal static int? SectionNumber(string path)
+    {
+        string[] parts = path.Split('/');
+        if (parts.Length != 3 || parts[0] != "courses" || parts[1].Length == 0 || !parts[2].StartsWith("section", StringComparison.Ordinal)) return null;
+        string digits = parts[2]["section".Length..];
+        if (digits.Length == 0 || digits.Length > 4 || digits[0] == '0' || !digits.All(char.IsAsciiDigit)) return null;
+        return int.Parse(digits, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>The course the path names, its second part (the mac's <c>courseCode(ofPlace:)</c>).</summary>
+    internal static string CourseCode(string path) => path.Split('/')[1];
+
+    /// <summary>
+    /// The op's place and outside, as the contract allows: a course's own
+    /// folder with no outside, or a section's own folder with outside paths,
+    /// each inside the same course, none inside the section's folder, none twice.
+    /// </summary>
+    internal static bool HasItsShape(string path, IReadOnlyList<string>? outside)
+    {
+        if (IsACourseFolder(path)) return outside is null;
+        if (SectionNumber(path) is null || outside is not { Count: > 0 }) return false;
+        string course = "courses/" + CourseCode(path) + "/";
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string named in outside)
+        {
+            if (!named.StartsWith(course, StringComparison.Ordinal) || named.StartsWith(path + "/", StringComparison.Ordinal)) return false;
+            if (!seen.Add(named)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>The restore's own list of a section's outside files, as paths from the working folder (<see cref="CourseRestorer.ReplacedByASectionRestore"/> less the section's folder).</summary>
+    internal static List<string> OutsidePaths(string courseCode, int section)
+    {
+        List<string> replaced = CourseRestorer.ReplacedByASectionRestore(section, courseCode, OneSectionRestore.FilesOutsideTheSection);
+        replaced.RemoveAt(0);
+        return replaced;
+    }
+
+    /// <summary>
+    /// A section's listing in <paramref name="courseFolder"/>: the section's
+    /// folder and its items by the course-folder rule (less what a restore
+    /// makes again), relative to the course, then each outside file there.
+    /// Null when the section cannot be read.
+    /// </summary>
+    internal static UndoTreeListing? SectionListing(string courseFolder, int section)
+    {
+        string folderName = "section" + section;
+        if (UndoTreeReading.Read(Path.Combine(courseFolder, folderName), UndoListingRule.CourseFolder) is not UndoTreeReading.Tree tree) return null;
+        var folders = new List<string> { folderName };
+        foreach (string folder in tree.Listing.Folders)
+        {
+            if (IsListed(folder)) folders.Add(folderName + "/" + folder);
+        }
+        var files = new List<(string Path, string Sha)>();
+        foreach ((string path, string sha) in tree.Listing.Files)
+        {
+            if (IsListed(path)) files.Add((folderName + "/" + path, sha));
+        }
+        string course = Path.GetFileName(Path.TrimEndingDirectorySeparator(courseFolder));
+        string prefix = "courses/" + course + "/";
+        foreach (string outside in OutsidePaths(course, section))
+        {
+            string relative = outside[prefix.Length..];
+            string full = UndoTreeReading.Under(courseFolder, relative);
+            if (!File.Exists(full)) continue;
+            try { files.Add((relative, UndoCheck.Sha(File.ReadAllBytes(full)))); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        }
+        return new UndoTreeListing(folders, files);
+    }
+
+    /// <summary>The listing of the op's place in the course folder: a section's, or the course's.</summary>
+    private static string? ListingShaOf(UndoOp op, string root)
+    {
+        string coursePath = "courses/" + CourseCode(op.Path!);
+        if (SectionNumber(op.Path!) is int section)
+        {
+            if (!OutsideIsTheRestoresOwn(op, section)) return null;
+            return SectionListing(UndoDoor.FullPath(root, coursePath), section)?.Sha;
+        }
+        return ListingSha(UndoDoor.FullPath(root, coursePath));
+    }
+
+    /// <summary>A section's op names exactly the restore's own outside list; any other cannot be told (the two cannotTell rows).</summary>
+    private static bool OutsideIsTheRestoresOwn(UndoOp op, int section) =>
+        op.ContentsOutside is { } outside && outside.SequenceEqual(OutsidePaths(CourseCode(op.Path!), section), StringComparer.Ordinal);
+
     /// <summary>
     /// The judgement (<c>undo.replaceContentsCasesHow</c>): undo when the
     /// course lists as after and before's zip (and leftOut's) is that very
@@ -94,9 +183,9 @@ internal static class UndoReplaceContents
         if (!op.Readable || op.Kind != UndoOp.ReplaceContents || op.Path is not { } path
             || op.ContentsBefore is not { } before || op.ContentsAfter is not { } after) return false;
         string courses = Path.Combine(root, "courses");
-        string code = path.Split('/')[1];
+        string code = CourseCode(path);
         bool unsettled = RestoreSettle.UnsettledRecord(courses, code, null) is not null;
-        string? now = ListingSha(UndoDoor.FullPath(root, path));
+        string? now = ListingShaOf(op, root);
         ListingNow listing = now is null ? ListingNow.CannotTell
             : now == after.ListingSha ? ListingNow.After
             : now == before.ListingSha ? ListingNow.Before
@@ -112,7 +201,7 @@ internal static class UndoReplaceContents
     {
         if (!op.Readable || op.Path is not { } path || op.ContentsBefore is not { } before || op.ContentsAfter is not { } after)
             return UndoOpState.NotReadable;
-        string? now = ListingSha(UndoDoor.FullPath(root, path));
+        string? now = ListingShaOf(op, root);
         if (now is null) return UndoOpState.CannotTell;
         if (now == after.ListingSha) return UndoOpState.After;
         if (now == before.ListingSha) return UndoOpState.Before;
@@ -162,9 +251,21 @@ internal static class UndoReplaceContents
             throw new RestoreSwap.Failure.Unreadable("the step cannot be read");
         UndoContentsSide side = backward ? before : after;
         UndoContentsSide other = backward ? after : before;
-        string code = path.Split('/')[1];
+        string code = CourseCode(path);
         string courses = Path.Combine(root, "courses");
         string zip = UndoDoor.FullPath(root, side.Zip);
+        if (SectionNumber(path) is int section)
+        {
+            // A section's op: the one-section swap, route undo (#949 S5b).
+            string? leftOutZip = backward && op.ContentsLeftOut is { } heldOut ? UndoDoor.FullPath(root, heldOut.Zip) : null;
+            IReadOnlyList<string> sectionAddOns = backward ? op.ContentsAddOns ?? [] : [];
+            CourseRestorer.SwapASectionForUndo(section, zip, code, courses, journalStep, payload =>
+            {
+                Prepare(payload, side, leftOutZip, sectionAddOns);
+                if (SectionListing(payload, section)?.Sha != side.ListingSha) throw new RestoreSwap.Failure.Unreadable(ContentsDifferReason);
+            });
+            return;
+        }
         string? archive = UndoHeldByZip.IdentityAnswer(root, other.Zip, other.Identity) == UndoHeldByAnswer.Available
             ? UndoDoor.FullPath(root, other.Zip) : null;
         string? leftOut = backward && op.ContentsLeftOut is { } held ? UndoDoor.FullPath(root, held.Zip) : null;
@@ -248,7 +349,7 @@ internal static class UndoReplaceContents
         {
             bool restoresTheCourse = op.Kind == ReplaceContentsKind || (isAnArrival && op.Kind == UndoOp.CreateTree);
             if (!restoresTheCourse || op.Path is not { } path) continue;
-            RestoreSettle.Settle(courses, DateTime.UtcNow, new RestoreSettle.Seams { HeldList = writer, HeldListTrail = trail }, path.Split('/')[1]);
+            RestoreSettle.Settle(courses, DateTime.UtcNow, new RestoreSettle.Seams { HeldList = writer, HeldListTrail = trail }, CourseCode(path));
         }
     }
 

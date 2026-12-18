@@ -1148,8 +1148,11 @@ public static class CourseRestorer
         /// path would land outside the folder refuses the whole backup. Only the
         /// section is swapped in, so no picture reaches the course.
         /// </summary>
-        public string Unpack(BackupItem item, SectionSwapHooks hooks) =>
-            RestoreSwap.UnpackBesideTheCourses(item.FilePath, item.CourseCode, _unpacked, hooks.UnpackedAnEntry,
+        public string Unpack(BackupItem item, SectionSwapHooks hooks) => Unpack(item.FilePath, item.CourseCode, hooks);
+
+        /// <summary>A zip of the course unpacked into this staging (the door's side, #949 S5b).</summary>
+        public string Unpack(string zipPath, string courseCode, SectionSwapHooks hooks) =>
+            RestoreSwap.UnpackBesideTheCourses(zipPath, courseCode, _unpacked, hooks.UnpackedAnEntry,
                 picturesReachTheCourse: false);
 
         /// <summary>
@@ -1301,16 +1304,21 @@ public static class CourseRestorer
         int sectionNumber = record.Section!.Value;
         string courseDir = Path.Combine(courses, record.Course);
         bool isTheMenus = record.Route == RestoreRecord.MenuRoute;
-        string unpacked = Path.Combine(staging, "backup");
-        string? payload = null;
-        try { if (Directory.Exists(unpacked)) payload = PayloadIn(unpacked, record.Course); } catch { payload = null; }
-        if (payload is not null && Directory.Exists(courseDir))
+        // The door's swap (route undo, #949 S5b): its step holds the shared
+        // pages' lines, so no keys are written and no built site discarded.
+        if (record.Route != RestoreRecord.UndoRoute)
         {
-            if (isTheMenus) RestorePerSectionKeysFromTheMenu(sectionNumber, courseDir, payload);
-            else RestorePerSectionKeys(sectionNumber, courseDir, payload);
+            string unpacked = Path.Combine(staging, "backup");
+            string? payload = null;
+            try { if (Directory.Exists(unpacked)) payload = PayloadIn(unpacked, record.Course); } catch { payload = null; }
+            if (payload is not null && Directory.Exists(courseDir))
+            {
+                if (isTheMenus) RestorePerSectionKeysFromTheMenu(sectionNumber, courseDir, payload);
+                else RestorePerSectionKeys(sectionNumber, courseDir, payload);
+            }
+            if (isTheMenus) DiscardBuiltSiteKeepingItsWebsiteMarker(sectionNumber, record.Course, courses);
+            else CourseArchiver.DiscardBuilds(courses, record.Course, sectionNumber);
         }
-        if (isTheMenus) DiscardBuiltSiteKeepingItsWebsiteMarker(sectionNumber, record.Course, courses);
-        else CourseArchiver.DiscardBuilds(courses, record.Course, sectionNumber);
         string folderName = "section" + sectionNumber;
         string aside = Path.Combine(staging, "as-it-was");
         string asideSection = Path.Combine(aside, folderName);
@@ -1370,6 +1378,61 @@ public static class CourseRestorer
             moves.Add(new RestoreSwap.Move(Relative(backedUp), Relative(Path.Combine(courseDir, relative)), false));
         }
         return moves;
+    }
+
+    /// <summary>
+    /// The door's one-section swap for Undo and Redo (#949 S5b, the mac's
+    /// <c>swapASectionForUndo</c>): <paramref name="zipPath"/> unpacked into
+    /// staging, <paramref name="prepareAndCheck"/> run on the payload before
+    /// any move (it throws to move nothing), then the same planned moves and
+    /// record as Restore Section N, route <c>undo</c>, <c>journalStep</c> the
+    /// step's id, and nothing after the commit (no keys, no built site
+    /// discarded). Takes no lock of its own: the door holds the list's lock.
+    /// A way back that did not finish keeps the set-aside copy and throws
+    /// <see cref="RestoreSwap.Failure.StoppedPartWay"/>.
+    /// </summary>
+    internal static void SwapASectionForUndo(int sectionNumber, string zipPath, string courseCode, string coursesDirectory,
+        string journalStep, Action<string> prepareAndCheck, SectionSwapHooks? hooks = null)
+    {
+        hooks ??= SectionSwapHooks.Real;
+        string courseDir = Path.Combine(coursesDirectory, courseCode);
+        var staging = new RestoreStaging(coursesDirectory);
+        try
+        {
+            string payload = staging.Unpack(zipPath, courseCode, hooks);
+            if (!Directory.Exists(Path.Combine(payload, "section" + sectionNumber)))
+                throw new RestoreSwap.Failure.Unreadable(SectionMissingFromBackup(courseCode, sectionNumber));
+            prepareAndCheck(payload);
+            staging.Record = new RestoreRecord
+            {
+                Kind = RestoreRecord.SectionKind,
+                Section = sectionNumber,
+                Route = RestoreRecord.UndoRoute,
+                Course = courseCode,
+                Backup = Path.GetFileName(zipPath),
+                From = "backups",
+                Phase = RestoreRecord.Swapping,
+                Computer = ThisComputer.Id,
+                Owner = Assist.WorkLease.LeaseBody(withStart: true),
+                JournalStep = journalStep,
+            };
+            hooks.Reached(SwapPoint.Staged);
+            try
+            {
+                LeftOutFoldersKept kept = SwapSectionInPlace(sectionNumber, courseDir, payload, OneSectionRestore.FilesOutsideTheSection, staging, hooks);
+                staging.KeepAside = !kept.EverythingMoved;
+            }
+            catch (WayBackDidNotFinish)
+            {
+                var kept = KeepTheSetAsideFiles(staging.Aside, sectionNumber, courseCode, coursesDirectory);
+                staging.KeepAside = kept.IsStillInStaging;
+                throw new RestoreSwap.Failure.StoppedPartWay(kept.PathToSay ?? "", kept.PathToSay is not null);
+            }
+        }
+        finally
+        {
+            staging.Finish();
+        }
     }
 
     internal const string ListBusyReason = "another change in Plantoir was still being made";
