@@ -367,7 +367,7 @@ public sealed class UndoFormatTests
     /// </summary>
     [Theory]
     [InlineData("courses/TST1O", "")]
-    [InlineData("courses/TST1O/section2", ",\"outside\":[\".internal/timetable/section2.json\",\".publish_state/section2.published-pages\",\".publish_state/section2.links-checklist-answered.json\",\".publish_state/section2.later-classes-kept.json\",\".publish_state/section2.front-page-not-today.json\"]")]
+    [InlineData("courses/TST1O/section2", ",\"outside\":[\"courses/TST1O/.internal/timetable/section2.json\",\"courses/TST1O/.publish_state/section2.published-pages\"]")]
     public void AReplaceContentsWhoseTwoSidesListTheSameReadsAsReadable(string path, string outside)
     {
         string listing = new('a', 64);
