@@ -49,6 +49,14 @@ internal sealed class FakeScheduler : IDisposable
     public HashSet<string> RefusesToDelete { get; } = new(StringComparer.OrdinalIgnoreCase);
     public bool CreatingFails { get; set; }
 
+    /// <summary>
+    /// What Task Scheduler makes of a definition it registers (#949 S6b,
+    /// measured on VM A 2026-12-18: elements reordered and re-indented, its
+    /// own <c>RegistrationInfo</c> naming the task, defaults dropped), given the
+    /// task's name and the text registered; null keeps the text as written.
+    /// </summary>
+    public Func<string, string, string>? Normalises { get; set; }
+
     public string Directory { get; }
 
     public FakeScheduler(string root)
@@ -108,7 +116,7 @@ internal sealed class FakeScheduler : IDisposable
             JobAtCreate.Add(File.Exists(job) ? File.ReadAllText(job) : null);
             if (CreatingFails) return (1, "ERROR: Access is denied.");
             Tasks[name] = "10/1/2026 6:30:00 AM";
-            if (definition is not null) Definitions[name] = definition;
+            if (definition is not null) Definitions[name] = Normalises is { } normalise ? normalise(name, definition) : definition;
             return (0, "SUCCESS");
         }
         if (arguments.Contains("/Delete"))

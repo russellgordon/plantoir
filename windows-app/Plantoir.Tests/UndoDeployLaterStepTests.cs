@@ -249,4 +249,40 @@ public sealed class UndoDeployLaterStepTests : IDisposable
         Assert.Contains("TaskScheduling.Cancel(new TaskScheduling.ScheduledTask(", source);
         Assert.DoesNotContain("AsAStep(", source);
     }
+
+    /// <summary>
+    /// Task Scheduler's own form of a definition (#949 S6b), as VM A gave it
+    /// back on 2026-12-18: its RegistrationInfo naming the task first, the
+    /// rest re-laid. A fixed point: what it gives back, registered again, is
+    /// given back unchanged.
+    /// </summary>
+    private static string AsTaskSchedulerGivesItBack(string name, string written)
+    {
+        string body = System.Text.RegularExpressions.Regex.Replace(written, "\r\n  <RegistrationInfo>.*?</RegistrationInfo>", "",
+            System.Text.RegularExpressions.RegexOptions.Singleline);
+        int open = body.IndexOf("<Task ", StringComparison.Ordinal);
+        int close = body.IndexOf('>', open) + 1;
+        return body[..close] + "\r\n  <RegistrationInfo><URI>\\" + name + "</URI></RegistrationInfo>" + body[close..];
+    }
+
+    /// <summary>9. Task Scheduler gives back its own form of the definition: Undo of a set, and Redo, still go ahead (not changed since).</summary>
+    [Fact]
+    public void ASetThatTaskSchedulerRewritesIsStillUndoneAndRedone()
+    {
+        _scheduler.Normalises = AsTaskSchedulerGivesItBack;
+        UndoForThisProcess list = List();
+
+        Assert.Null(Set(list, Ahead(2)));
+        Assert.True(IsSet());
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(IsSet());
+        Assert.False(File.Exists(JobFile));
+
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.True(IsSet());
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(IsSet());
+        Assert.Empty(_scheduler.Tasks);   // nothing else left registered along the way
+    }
 }
