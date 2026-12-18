@@ -72,7 +72,8 @@ public sealed record EditUndoTextBox(bool CanUndo, bool CanRedo, Action Undo, Ac
 /// thread at the refresh points; the last answer is shown until the next is
 /// ready, so the menu never waits. A choice moves exactly the step it named.
 /// </summary>
-internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string?, UndoForThisProcess> listFor, EditUndoObsidian? obsidian = null)
+internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string?, UndoForThisProcess> listFor, EditUndoObsidian? obsidian = null,
+                                    IProgramUsingAFile? programs = null)
 {
     // ---- Stored properties ---------------------------------------------------------
 
@@ -111,7 +112,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian);
 
     /// <summary>#949 E5: the same lists and Obsidian half, judged for one folder (the assistant window's), whatever is in front.</summary>
-    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian);
+    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs);
 
     /// <summary>
     /// A refresh point (a change to the list made here, a window activated or
@@ -301,13 +302,35 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         // available and nothing to undo, and the ruled words where a reason
         // has them; each other reason says nothing. The list and the files are
         // as they were.
+        FileHolders? holders = await WhoHolds(outcome.Outcome, folder);
         if (EditUndoWording.Reason(outcome.Outcome) is { } reason)
         {
+            if (holders is { OnlyPlantoir: true }) reason += EditUndoWording.OnlyPlantoirHeldIt;
             trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, reason, outcome.Outcome.ClearedTheList));
         }
-        EditUndoSaid? toSay = EditUndoWording.WhatToSay(outcome.Outcome, backward, judged);
+        EditUndoSaid? toSay = EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, holders);
         await Refresh();
         return new EditUndoChoice(outcome.Outcome, null, folder) { Said = toSay };
+    }
+
+    /// <summary>
+    /// Round 38 number 1: who Windows says holds the file a refusal named,
+    /// asked off the UI thread just after the refusal; null when not asked
+    /// (no file to ask about, no folder), none when the look-up fails.
+    /// </summary>
+    private async Task<FileHolders?> WhoHolds(UndoOutcome outcome, string? folder)
+    {
+        if (EditUndoWording.FileToAskAbout(outcome) is not { } relative || folder is null) return null;
+        string fullPath = Path.IsPathRooted(relative) ? relative : Path.Combine(folder, relative.Replace('/', Path.DirectorySeparatorChar));
+        IProgramUsingAFile lookUp = programs ?? ProgramUsingAFileByRestartManager.ForTheApp;
+        try
+        {
+            return await Task.Run(() => lookUp.WhoHolds(fullPath));
+        }
+        catch (Exception)
+        {
+            return FileHolders.NoneOrCannotTell;
+        }
     }
 
     /// <summary>A move's outcome, with the step's pages read just before it (#949 E6), returned together (E6's review, LOW 2: no field to race on).</summary>

@@ -2463,8 +2463,15 @@ struct SidebarView: View {
         guard let request = removalRequest else {
             return
         }
+        var scheduledDeployWarning: String? = nil
+        if let workspaceURL = workspace.workspaceURL {
+            scheduledDeployWarning = ScheduledDeployCleanup.warningForConfirmation(
+                courseCode: course.code, sectionNumber: nil, inWorkingFolder: workspaceURL
+            )
+        }
         removalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
-            request, course: course, openVaultPaths: FolderActions.openVaultPathsNow
+            request, course: course, openVaultPaths: FolderActions.openVaultPathsNow,
+            scheduledDeployWarning: scheduledDeployWarning
         )
     }
 
@@ -2604,9 +2611,11 @@ struct RemovalRequest: Identifiable {
 
     /// The question a removal asks (#1092): a whole course open in Obsidian
     /// is asked the Obsidian question in place of `request`; any other
-    /// removal keeps `request` as it is.
+    /// removal keeps `request` as it is. With a deploy set for later
+    /// (`scheduledDeployWarning`, the plain question's own sentence, nil
+    /// for none) the question says it too (Round 38 number 2).
     static func askingAboutObsidianIfOpenThere(
-        _ request: RemovalRequest, course: Course, openVaultPaths: [String]
+        _ request: RemovalRequest, course: Course, openVaultPaths: [String], scheduledDeployWarning: String? = nil
     ) -> RemovalRequest {
         if request.sectionNumber != nil {
             return request
@@ -2618,9 +2627,18 @@ struct RemovalRequest: Identifiable {
             courseCode: request.courseCode,
             sectionNumber: nil,
             title: CourseRenamer.obsidianHoldTitle(course: course.displayCode),
-            message: ScheduledDeployCleanup.removeCourseObsidianQuestion,
+            message: obsidianQuestion(scheduledDeployWarning: scheduledDeployWarning),
             openVaultPaths: openVaultPaths
         )
+    }
+
+    /// Remove Course's Obsidian question, with the scheduled-deploy
+    /// sentence when there is one.
+    static func obsidianQuestion(scheduledDeployWarning: String?) -> String {
+        guard let scheduledDeployWarning else {
+            return ScheduledDeployCleanup.removeCourseObsidianQuestion
+        }
+        return ScheduledDeployCleanup.removeCourseObsidianQuestion(scheduledDeployWarning: scheduledDeployWarning)
     }
 
     var id: String {

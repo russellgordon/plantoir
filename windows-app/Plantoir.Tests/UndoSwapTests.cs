@@ -74,7 +74,7 @@ public sealed class UndoSwapTests : IDisposable
             result = UndoSwap.Swap([Target("courses/A/a.md", Old, New), Target("courses/A/b.md", Old, New)], "1-undo", _root);
         }
         var refused = Assert.IsType<UndoSwapResult.Refused>(result);
-        Assert.Equal(new UndoRefusal(UndoRefusalKind.FileIsInUse, "courses/A/b.md"), refused.Refusal);
+        Assert.Equal(new UndoRefusal(UndoRefusalKind.FileIsInUse, "courses/A/b.md") { SharingViolation = true }, refused.Refusal);
         Assert.Equal(Old, File.ReadAllBytes(first));
         Assert.Equal(Old, File.ReadAllBytes(second));
         Assert.Empty(StagedLeft());
@@ -153,7 +153,7 @@ public sealed class UndoSwapTests : IDisposable
             result = UndoSwap.Swap([Target("courses/A/a.md", Old, New), Target("courses/A/b.md", Old, New)], "1-undo", _root, seams);
         }
         var refused = Assert.IsType<UndoSwapResult.Refused>(result);
-        Assert.Equal(new UndoRefusal(UndoRefusalKind.FileIsInUse, "courses/A/b.md"), refused.Refusal);
+        Assert.Equal(new UndoRefusal(UndoRefusalKind.FileIsInUse, "courses/A/b.md") { AccessDenied = true }, refused.Refusal);
         Assert.Equal(Old, File.ReadAllBytes(first));
         Assert.Empty(StagedLeft());
         // With nothing held the fallback swaps.

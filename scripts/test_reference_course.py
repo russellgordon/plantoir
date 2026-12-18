@@ -507,6 +507,10 @@ class DeployPyRefusesFirst(unittest.TestCase):
         environment["PLANTOIR_COURSES_DIR"] = str(courses)
         environment["PLANTOIR_CONTRACTS_DIR"] = str(REPOSITORY_ROOT / "contracts")
         environment["PYTHONDONTWRITEBYTECODE"] = "1"
+        # As deploy.ps1 and deploy.sh start it: on Windows a pipe is not UTF-8
+        # unless Python is told, and the refusal opens with a cross mark (#1102).
+        environment["PYTHONUTF8"] = "1"
+        environment["PYTHONIOENCODING"] = "utf-8"
         return subprocess.run(
             [sys.executable, str(REPOSITORY_ROOT / "scripts" / "deploy.py"),
              "--course", folder_name, "--section", "1", "--non-interactive"],

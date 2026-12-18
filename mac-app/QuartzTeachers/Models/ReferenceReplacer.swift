@@ -676,12 +676,11 @@ enum ReferenceReplacer {
             // listings (a hash of every file), off the main actor as Remove
             // Course reads them; the course counts as being copied for the
             // whole act (above), so Quit waits for it (#351).
-            let handed: StepHandedOver = StepHandedOver(step: step)
             let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
             let planned: ReferenceReplacer.Planned = await Task.detached(priority: .userInitiated) {
                 return ReferenceReplacer.planTheReplacement(
                     of: oldURL, heldBy: backupURL, folderName: folderName, withStagedAt: stagingURL,
-                    workingFolderURL: workingFolderURL, into: handed.step
+                    workingFolderURL: workingFolderURL, into: step
                 )
             }.value
             heldZip = planned.heldZip

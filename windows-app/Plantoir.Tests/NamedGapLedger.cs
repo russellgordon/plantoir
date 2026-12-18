@@ -597,7 +597,6 @@ internal static class NamedGapLedger
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
     private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
-    private const string Reason899NoNextLoginOnWindows = "Task Scheduler has no next-login state; a refusal is left apart and named (#949 S7a): the mac's startsAtTheNextLogin is launchd's state, a job file loaded but not started, and TaskScheduling.RegisterExactly either registers a task or refuses it, so Windows never makes this case and never says undoScheduleStartsAtTheNextLogin; held here until the director rules how a row that is not real on Windows is let go for good";
     private const string Reason899W28Rollover = "the mac's U3b for #899: the step is the rollover (rollOverTurningOffASchedule), whose site markers are the op kind moveApart, which Windows' replay makes only with W7c; the scheduled publish left apart at Undo and Redo is built on Windows by Win-28";
     private const string Reason899W7U3b = "the mac's U3b for #899 (2026-11-20): the rollover as one step, whose site markers are the op kind moveApart (judged as move, but an Undo or Redo that finds it changed since leaves it and goes on with the rest: Russell's ruling of 2026-11-19 on Q3, #959), and a step's moveApart ops move as a group, all left apart when any one is changed since (the director's decision of 2026-11-20); a leftover no deploy reads is the op kind setAside, judged as move and standing apart ON ITS OWN, never one of that group, and a deploy set for later put back whose job will start only at the next login is named in startsAtTheNextLogin with its own sentence, undoScheduleStartsAtTheNextLogin (U3b's fix round three, 2026-11-20; which record a deploy reads is undo.netlifyRecordCases, which W7 runs as well); Windows' W7 for #899 builds it (documentation 12, the W7 row); until it lands this app's reader takes moveApart for a kind it does not know, which the contract makes a barrier that is never acted on and never a reason to clear, so nothing it reads is guessed at";
     // the Windows copy of U4c
@@ -766,10 +765,8 @@ internal static class NamedGapLedger
         // built them (2026-11-20).
         // #949 S7a built moveApart and setAside (UndoMoveApartTests): U3b's six
         // checkCases and eleven of its stackCases went from here on 2026-12-18.
-        // The one about the next login is held under its Windows reason.
-        Owed(UndoStackCases, 899, V200, Reason899NoNextLoginOnWindows,
-             "U3b: a deploy set for later put back at Undo whose job the computer will not start now, and which cannot be taken away again, starts at the next login: named as such, never as left apart and never as simply back (the re-review of U3b's fixes, LOW 2); the rest is taken back"),
-        Owed(AssistWordingKeys, 899, V200, Reason899NoNextLoginOnWindows, "undoScheduleStartsAtTheNextLogin"),
+        // The one about the next login, and its sentence undoScheduleStartsAtTheNextLogin, are MAC ONLY (#1105):
+        // UndoStackContractTests.MacOnlyCases and ContractTests.SaidOnlyOnTheMac, never owed here.
         // Win-28 (#899) builds the stand-apart rule for a scheduled publish at
         // Undo and Redo (UndoLeftApartTests); this row's step is the
         // rollover, whose marker ops are moveApart, which the replay does not
@@ -941,7 +938,10 @@ internal static class NamedGapLedger
         Owed(UndoWordingHeldHere, 1092, V200, Reason1092MacB,
              "removeCourseObsidianQuestion", "redoRemoveCourseObsidianQuestion",
              "removeCourseObsidianHoldButton", "removeCourseObsidianDidNotClose",
-             "redoRemoveCourseObsidianDidNotClose", "removeCourseObsidianWhy"),
+             "redoRemoveCourseObsidianDidNotClose", "removeCourseObsidianWhy",
+             // Round 38 number 2 (2026-12-18): the same question with the scheduled deploys' sentence; built with it.
+             "removeCourseObsidianQuestionWithScheduledDeploys"),
+        // #899 Mac E (2026-12-18, Round 38 numbers 8 and 9): six MAC ONLY sentences, never owed here: UndoWordingHeldHereTests.SaidOnlyOnTheMac.
         // #1091 Mac B (2026-12-17, Round 37 number 9): Remove Scheduled Deploy no longer asks first on the Mac (shared-rules.json -> scheduledDeployCancellation.removingOne.rule, prose only); Windows dropped its question with #949 S6b (RemovalQuestionsContractTests now reads only menuItem); the other words of the question (question, message, messageWithoutTime, removeButton, cancelButton) stay in the contract, said by neither app, until the Mac's own issue takes them out of shared-rules.json.
         // #949 Mac B (2026-12-17, Round 37 number 11): an undone Remove Course or Remove Section takes its archive off Archived into the held place, Redo lists it again (shared-rules.json -> scheduledDeployCancellation.order, file-formats.json -> opKinds.removeTree, the Round 37 sentences, prose only, no new key or case); Windows builds it as E3g.
         // #899 Mac B (2026-12-17, Round 35 number 1, Round 37 number 8): the alert when the new website could not be deleted; Windows' S7c. Its Try Again button (undoRollOverNewWebsiteTryAgainButton) is not held: "Try Again" is already said here (RestoreWholeCourseWording).

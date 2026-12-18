@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import OSLog
+import Synchronization
 
 /// Runs one of the toolchain's shell scripts and streams its output.
 ///
@@ -253,6 +254,11 @@ class ScriptRunner {
     /// How often buffered output reaches the interface.
     nonisolated private static let flushInterval: TimeInterval = 0.15
 
+    /// A test's hook, run on the reading thread before each read of the
+    /// script's output, so a test can hold the reader back past the
+    /// script's exit (#1099). Nil, and so nothing, outside a test.
+    nonisolated static let beforeEachOutputReadForTests: Mutex<(@Sendable () -> Void)?> = Mutex(nil)
+
     // MARK: - Computed properties
 
     /// True when the last run finished with exit code 0.
@@ -490,17 +496,20 @@ class ScriptRunner {
         newProcess.standardOutput = newTerminal.slaveHandle
         newProcess.standardError = newTerminal.slaveHandle
 
-        newTerminal.masterHandle.readabilityHandler = { handle in
-            let data: Data = handle.availableData
-            if data.isEmpty {
-                return
-            }
-            let text: String = String(decoding: data, as: UTF8.self)
+        // The run finishes only after its output has been read to the end
+        // of what the script wrote (#1099): the exit reads what is left,
+        // in order with the reader, before the finish is queued. See
+        // `PseudoTerminalReader`.
+        let reader: PseudoTerminalReader = PseudoTerminalReader(handle: newTerminal.masterHandle)
+        reader.start(delivering: { text in
             self.bufferOutput(text)
-        }
+        })
 
         newProcess.terminationHandler = { finishedProcess in
             let exitCode: Int32 = finishedProcess.terminationStatus
+            reader.readToTheEnd(delivering: { text in
+                self.bufferOutput(text)
+            })
             Task { @MainActor in
                 self.finishRun(exitCode: exitCode)
             }
@@ -682,6 +691,14 @@ class ScriptRunner {
             return milestones.count
         }
         return reachedMilestoneCount
+    }
+
+    /// Runs the test's hook, if a test set one.
+    nonisolated static func runTheReadHookForTests() {
+        let hook: (@Sendable () -> Void)? = beforeEachOutputReadForTests.withLock { storedHook in
+            return storedHook
+        }
+        hook?()
     }
 
     /// Takes a chunk from the reading queue and schedules a flush.

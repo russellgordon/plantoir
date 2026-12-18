@@ -395,7 +395,7 @@ final class ObsidianNeverClosedUnaskedTests: XCTestCase {
         addTeardownBlock {
             ActivityTrail.store = previous
         }
-        let settings: AppSettings = AppSettings(defaults: TestDefaults.make())
+        let settings: AppSettings = AppSettings(store: TestDefaults.makeStore())
         settings.obsidianFigureAddOns = .no
         let log: Log = Log()
         let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())

@@ -360,4 +360,57 @@ public sealed class UndoDeployLaterStepTests : IDisposable
         Assert.Contains("ERROR: Access is denied.", trail);
         _scheduler.Tasks.Remove(left);
     }
+
+    /// <summary>
+    /// 12. Round 38 number 5 (2026-12-18): Task Scheduler turning the removal
+    /// down says "Windows would not remove the scheduled task: …"; the task stays.
+    /// </summary>
+    [Fact]
+    public void ARemovalTaskSchedulerRefusesSaysWindowsWouldNotRemoveIt()
+    {
+        UndoForThisProcess list = List();
+        Assert.Null(Set(list, Ahead(2)));
+        _scheduler.RefusesToDelete.Add(TaskName);
+
+        string? problem = TaskScheduling.CancelScheduledDeployAsAStep(Folder, "ICS3U", 1,
+            Step(list, "menu", "cancelScheduledDeploy"), out bool byTaskScheduler);
+
+        Assert.NotNull(problem);
+        Assert.True(byTaskScheduler, "Task Scheduler's refusal was not told as Task Scheduler's: " + problem);
+        Assert.Equal("Windows would not remove the scheduled task: " + problem, TaskScheduling.RemovalRefusedSentence(problem!, byTaskScheduler));
+        Assert.True(IsSet());
+        _scheduler.RefusesToDelete.Remove(TaskName);
+    }
+
+    /// <summary>
+    /// 13. Round 38 number 5: a removal Plantoir's own Undo list turns down
+    /// (here its list cannot be written) opens with the Mac's words, "The
+    /// scheduled deploy could not be removed: …", never blaming Windows.
+    /// </summary>
+    [Fact]
+    public void ARemovalTheUndoListRefusesSaysTheMacsWords()
+    {
+        Assert.Null(Set(List(), Ahead(2)));
+        string blocked = Path.Combine(_root, "blocked");
+        File.WriteAllText(blocked, "not a folder");
+        var unwritable = new UndoForThisProcess(Path.Combine(blocked, "undo"), _undoTrail.Add);
+
+        string? problem = TaskScheduling.CancelScheduledDeployAsAStep(Folder, "ICS3U", 1,
+            Step(unwritable, "menu", "cancelScheduledDeploy"), out bool byTaskScheduler);
+
+        Assert.NotNull(problem);
+        Assert.False(byTaskScheduler, "the Undo list's refusal was told as Task Scheduler's: " + problem);
+        string said = TaskScheduling.RemovalRefusedSentence(problem!, byTaskScheduler);
+        Assert.StartsWith("The scheduled deploy could not be removed: ", said);
+        Assert.DoesNotContain("Windows would not remove", said);
+    }
+
+    /// <summary>14. The sidebar's alert says each refusal in its own words (source text).</summary>
+    [Fact]
+    public void TheSidebarSaysWhoseRefusalItWas()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        Assert.Contains("TaskScheduling.RemovalRefusedSentence(problem, byTaskScheduler)", source);
+        Assert.DoesNotContain("$\"Windows would not remove the scheduled task: {problem}\"", source);
+    }
 }

@@ -65,27 +65,6 @@ public sealed class UndoOneModeTests : IDisposable
         Assert.Empty(staged);
     }
 
-    /// <summary>Holds the list's lock from another process's journal (its own memory) until disposed.</summary>
-    private sealed class AnotherHolder : IDisposable
-    {
-        private readonly ManualResetEventSlim _taken = new();
-        private readonly ManualResetEventSlim _release = new();
-        private readonly Thread _thread;
-
-        internal AnotherHolder(UndoJournal journal)
-        {
-            _thread = new Thread(() => journal.WithLock(_ => { _taken.Set(); _release.Wait(); })) { IsBackground = true };
-            _thread.Start();
-            Assert.True(_taken.Wait(TimeSpan.FromSeconds(30)), "the other holder never got the lock");
-        }
-
-        public void Dispose()
-        {
-            _release.Set();
-            _thread.Join();
-        }
-    }
-
     /// <summary>
     /// MUST FAIL row 1 (the plain write restored in the door's begin failure):
     /// every way the list can fail at the begin refuses the change, and the
@@ -122,7 +101,7 @@ public sealed class UndoOneModeTests : IDisposable
     {
         Write(APage, Old);
         UndoOutcome outcome;
-        using (new AnotherHolder(Journal(memory: new UndoProcessMemory())))
+        using (new UndoLockHolder(Journal(memory: new UndoProcessMemory())))
         {
             outcome = Door(Journal()).Perform(Draft((APage, Old, New)));
         }
@@ -136,12 +115,12 @@ public sealed class UndoOneModeTests : IDisposable
     public void AClosingThatFindsTheLockBusyLeavesTheChangeAsItIs()
     {
         Write(APage, Old);
-        AnotherHolder? holder = null;
+        UndoLockHolder? holder = null;
         UndoDoor door = Door(Journal(), new UndoSeams
         {
             StopsHere = (point, _) =>
             {
-                if (point == "beforeApplied") holder = new AnotherHolder(Journal(memory: new UndoProcessMemory()));
+                if (point == "beforeApplied") holder = new UndoLockHolder(Journal(memory: new UndoProcessMemory()));
                 return false;
             },
         });

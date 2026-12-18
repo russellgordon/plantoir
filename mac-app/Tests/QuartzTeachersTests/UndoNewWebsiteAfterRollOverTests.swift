@@ -270,7 +270,7 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         let answer = await ask(made, undone, delete: true, host: host, asked: &asked, tryAgainTimes: 0, told: &told)
         XCTAssertEqual(answer, .notDeleted)
         XCTAssertEqual(told, [
-            "The new website wasn't deleted",
+            "The new website wasn't deleted.",
             "Netlify didn't answer, so the website you deployed for Section 1 is still online. "
                 + "Check your internet connection. To delete it yourself, open Netlify and delete the website there.",
         ], "said once, then Keep Website says nothing more")
@@ -320,7 +320,7 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
     /// Cloudflare's words follow Netlify's (Round 37 number 8), and both
     /// are the contract's. MUST FAIL on any changed word.
     func testTheNotDeletedWordsForBothHostsAreRuled() throws {
-        XCTAssertEqual(UndoNewWebsiteAfterRollOver.notDeletedTitle, "The new website wasn't deleted")
+        XCTAssertEqual(UndoNewWebsiteAfterRollOver.notDeletedTitle, "The new website wasn't deleted.")
         XCTAssertEqual(
             UndoNewWebsiteAfterRollOver.notDeletedMessage(destination: "netlify", section: 2),
             "Netlify didn't answer, so the website you deployed for Section 2 is still online. "

@@ -523,8 +523,15 @@ public class ContractTests
         var here = keys.Where(key => WordingMember(key) is not null).ToList();
         var deferred = NamedGapLedger.GapsIn(NamedGapLedger.AssistWordingKeys, keys, here);
 
+        // #1105: a sentence said only on the Mac is in the contract, has no member here, and is not owed.
+        foreach (string macOnly in SaidOnlyOnTheMac)
+        {
+            Assert.True(keys.Contains(macOnly), $"{macOnly} is held as said only on the Mac, and assist-wording.json no longer has it: take it out of SaidOnlyOnTheMac.");
+            Assert.True(WordingMember(macOnly) is null, $"{macOnly} is said only on the Mac, and AssistWording has a member for it.");
+            Assert.False(deferred.Contains(macOnly), $"{macOnly} is Mac only and also owed in NamedGapLedger: delete the ledger's entry.");
+        }
         var unresolved = keys
-            .Where(key => WordingMember(key) is null && !deferred.Contains(key))
+            .Where(key => WordingMember(key) is null && !deferred.Contains(key) && Array.IndexOf(SaidOnlyOnTheMac, key) < 0)
             .ToList();
         Assert.True(unresolved.Count == 0,
             "assist-wording.json names sentences with no member of the same name on AssistWording or " +
@@ -582,6 +589,13 @@ public class ContractTests
     /// Sentences AssistWording carries that the contract deliberately does not,
     /// each with its reason. Mend-checked both ways by the test above.
     /// </summary>
+    /// <summary>
+    /// #1105: assist-wording.json sentences that are never said on Windows (one
+    /// mechanism with SharedMediaWordingContractTests.MacOnlyKeys): not owed,
+    /// so not in NamedGapLedger. Task Scheduler has no next-login state (#949 S7a).
+    /// </summary>
+    internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin"];
+
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {
         ["DeployedToMultipleDestinations"] =

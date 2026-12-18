@@ -8,8 +8,9 @@ import Foundation
 /// from the pages as they now stand, whatever else changed it since.
 ///
 /// On the main actor, as `SectionIndexPointer` is. The list registers it
-/// through `UndoMaintainers` (U7 registers it with the switch; the tests
-/// register it now).
+/// through `UndoMaintainers`: the app at the process's start
+/// (`UndoAppStartUp`, from `PlantoirMain.main`), skipped under the test
+/// host, where each test registers it or a stand-in.
 enum UndoSectionFrontPage {
 
     // MARK: - Functions
@@ -49,8 +50,8 @@ nonisolated extension UndoMaintainers {
 
     // MARK: - Functions
 
-    /// Registers the app's front-page rule as the `sectionFrontPage` runner,
-    /// for U7 to call with the switch. The runner is async and awaits
+    /// Registers the app's front-page rule as the `sectionFrontPage` runner;
+    /// called once at the app's start (`UndoAppStartUp`). The runner is async and awaits
     /// `UndoSectionFrontPage.rederive` ON THE MAIN ACTOR, where that rule
     /// lives; the list calls it only after its own work, outside its lock
     /// (`undoNewestAndRederive`, `UndoRecovery.recoverAndRederive`), so the

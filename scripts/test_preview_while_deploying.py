@@ -46,6 +46,23 @@ TABLE_START = "# >>> PROCESS TABLE BLOCK >>>"
 TABLE_END = "# <<< PROCESS TABLE BLOCK <<<"
 BASH = "/bin/bash" if Path("/bin/bash").exists() else "bash"
 THIS_RUNS_PARENT = 4999
+# Every made-up process number is moved above any number a real process can
+# have (a Mac's highest is 99,999; Linux's can be raised to 4,194,304) before
+# the pretend programs list it (#1106). The guard compares the table with its
+# own $$, and FAKE_PS_FOR_THE_REAL_LAUNCHER lists the real ancestors of the
+# run: once in a while the bash running a case really was process 700, the
+# case's deploy then read as this run itself, and the guard let it through.
+# Cases and contracts keep their short numbers; pretend_pid gives the one
+# the table shows.
+PRETEND_PID_BASE = 10_000_000
+
+
+def pretend_pid(pid: int) -> int:
+    """The number the pretend table lists for a case's process `pid`. 0 and 1
+    (no parent, launchd) mean the same in a real table, so they stay."""
+    if int(pid) <= 1:
+        return int(pid)
+    return PRETEND_PID_BASE + int(pid)
 
 
 def the_rule() -> dict:
@@ -122,10 +139,10 @@ fi
 cat "$FAKE/table"
 # A table that answers but does not list this run (#378 review N6, #388).
 if [ -f "$FAKE/omits_this_run" ]; then exit 0; fi
-printf '%s %s %s\n' "$THIS_RUN" "4999" "/bin/bash ./preview.sh $PREVIEWED"
-printf '%s %s %s\n' "4999" "1" "$(cat "$FAKE/parent_args")"
+printf '%s %s %s\n' "$THIS_RUN" "THIS_RUNS_PARENT_PID" "/bin/bash ./preview.sh $PREVIEWED"
+printf '%s %s %s\n' "THIS_RUNS_PARENT_PID" "1" "$(cat "$FAKE/parent_args")"
 exit 0
-"""
+""".replace("THIS_RUNS_PARENT_PID", str(pretend_pid(THIS_RUNS_PARENT)))
 
 # `lsof -a -p PID -d cwd -Fn`: the working directory written for that pid,
 # or nothing (and exit 1) when there is none — as lsof does for a process it
@@ -175,7 +192,7 @@ class PretendMac:
     def lay_out(self, case: dict) -> None:
         rows = []
         for pid, parent, args in case.get("processes", []):
-            rows.append(f"{pid} {parent} {self.fill(args)}")
+            rows.append(f"{pretend_pid(pid)} {pretend_pid(parent)} {self.fill(args)}")
         (self.fake / "table").write_text("".join(row + "\n" for row in rows), encoding="utf-8")
         (self.fake / "parent_args").write_text(self.fill(case.get("parentArgs", "-bash")), encoding="utf-8")
         if case.get("psFails"):
@@ -186,14 +203,14 @@ class PretendMac:
         # about it (#737): lsof answers nothing, and neither does `ps -p`.
         (self.fake / "gone").mkdir(exist_ok=True)
         for pid in case.get("endedAfterTheTableWasRead", []):
-            (self.fake / "gone" / str(pid)).write_text("", encoding="utf-8")
+            (self.fake / "gone" / str(pretend_pid(pid))).write_text("", encoding="utf-8")
         # A process another account runs (#729 review, L-a1): lsof cannot say
         # where it works, and `ps -p` names another uid.
         for pid in case.get("otherAccount", []):
-            (self.fake / "uid" / str(pid)).write_text(str(os.getuid() + 7777), encoding="utf-8")
+            (self.fake / "uid" / str(pretend_pid(pid))).write_text(str(os.getuid() + 7777), encoding="utf-8")
         for pid, where in case.get("cwd", {}).items():
             path = self.here_path if where == "here" else self.elsewhere_path
-            (self.fake / "cwd" / str(pid)).write_text(path, encoding="utf-8")
+            (self.fake / "cwd" / str(pretend_pid(pid))).write_text(path, encoding="utf-8")
 
     def refuse(self, course: str, section: str) -> subprocess.CompletedProcess:
         """Runs the real guard as preview.sh's serving run would, for course/section."""
@@ -233,6 +250,34 @@ def the_launcher_sentence(course: str, section: str) -> list:
     for line in the_rule()["sentences"]["launcher"]:
         lines.append(line.replace("{course}", course).replace("{section}", section))
     return lines
+
+
+@unittest.skipUnless(HAS_BASH, "needs a bash that can run a program")
+class TheMadeUpNumbers(unittest.TestCase):
+    """#1106: no number in the pretend table can be a real process's, so the
+    run's own $$ (or a real ancestor) never stands in for a case's process."""
+
+    def test_the_pretend_table_lists_no_real_process_number(self):
+        with tempfile.TemporaryDirectory() as folder:
+            mac = PretendMac(Path(folder))
+            mac.lay_out({"processes": [[700, 1, "/bin/bash ./deploy.sh ICS4U 2"], [701, THIS_RUNS_PARENT, "x"]],
+                         "cwd": {"700": "here"}, "endedAfterTheTableWasRead": [701], "otherAccount": [700]})
+            environment = dict(os.environ, FAKE=str(mac.fake), THIS_RUN="12345", PREVIEWED="ICS4U 2")
+            listed = subprocess.run([BASH, str(mac.bin / "ps"), "-Ao", "pid=,ppid=,args="], env=environment,
+                                    capture_output=True, text=True, timeout=30).stdout
+            numbers = []
+            for line in listed.splitlines():
+                fields = line.split()
+                numbers.append(fields[0])
+                numbers.append(fields[1])
+            self.assertIn(str(pretend_pid(700)), numbers)
+            for number in numbers:
+                if number in ("1", "12345"):
+                    continue
+                self.assertGreater(int(number), 4_194_304, listed)
+            for kind in ("cwd", "gone", "uid"):
+                for entry in (mac.fake / kind).iterdir():
+                    self.assertGreater(int(entry.name), 4_194_304, kind)
 
 
 @unittest.skipUnless(HAS_BASH, "needs a bash that can run a program")
@@ -354,10 +399,12 @@ class TheLabelCodeCases(unittest.TestCase):
                     for record in records:
                         self.assertEqual(len(record), 7, record)
                         found[record[0]] = record
-                    self.assertEqual(found["801"][2], "scheduled")
-                    self.assertEqual(found["801"][5], folder_id(mac.here_path))
-                    self.assertEqual(found["801"][6], "1", "the label for section 2 is this place's")
-                    self.assertEqual(found["802"][6], "-", "the label for section 3 is not")
+                    first = str(pretend_pid(801))
+                    second = str(pretend_pid(802))
+                    self.assertEqual(found[first][2], "scheduled")
+                    self.assertEqual(found[first][5], folder_id(mac.here_path))
+                    self.assertEqual(found[first][6], "1", "the label for section 2 is this place's")
+                    self.assertEqual(found[second][6], "-", "the label for section 3 is not")
 
 
 # A pretend `ps` for running the real preview.sh: the case's rows, then this

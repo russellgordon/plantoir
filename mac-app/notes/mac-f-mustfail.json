@@ -1,0 +1,75 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Scripting/ScriptRunner.swift",
+  "find": "            reader.readToTheEnd(delivering: { text in\n                self.bufferOutput(text)\n            })\n",
+  "replace": "",
+  "classes": [
+   "ScriptRunnerLastLineTests"
+  ],
+  "mustFail": [
+   "testTheMarkerIsCollectedWhenTheReaderIsHeldBackPastTheExit",
+   "testTheLastSentenceReachesTheConsoleWhenTheReaderIsHeldBack"
+  ],
+  "breaks": "the exit queues the finish without reading what the script wrote last, so a deploy whose last line is its marker is recorded without its website op"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Scripting/PseudoTerminal.swift",
+  "find": "            while true {\n                let count: Int",
+  "replace": "            while false {\n                let count: Int",
+  "classes": [
+   "ScriptRunnerLastLineTests"
+  ],
+  "mustFail": [
+   "testTheMarkerIsCollectedWhenTheReaderIsHeldBackPastTheExit",
+   "testTheLastSentenceReachesTheConsoleWhenTheReaderIsHeldBack"
+  ],
+  "breaks": "the last read stops the handler but reads nothing, so output still waiting at the exit is dropped"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployRecord.swift",
+  "find": "        let sectionFolderPath: String = DeployedFolderOffer.sectionFolderPath(\n            setting: destinationPath.trimmingCharacters(in: .whitespaces),\n            workingFolderPath: root.path,\n            sectionNumber: section\n        )",
+  "replace": "        let sectionFolderPath: String = destinationPath.trimmingCharacters(in: .whitespaces)",
+  "classes": [
+   "UndoDeployRealFolderLegTests",
+   "UndoDeployFolderAndFirstTests",
+   "UndoDeployStepTests",
+   "UndoScheduledDeployRunStepTests"
+  ],
+  "mustFail": [
+   "testEveryRecordedPathIsARealFileInTheRecordedDestination",
+   "testUndoAndRedoOfARealFolderDeploy",
+   "testUndoPutsTheFolderBackAsItWas",
+   "testAFolderLegOfTheRunIsRecordedAsAnAppDeploysIs"
+  ],
+  "breaks": "the step names the chosen folder, one level above where deploy.sh copied: nothing is hashed and Undo leaves the deploy's pages"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+  "find": "        for index in legs.indices where legs[index].destination.type != \"local_folder\" {\n            legOrder.append(index)\n        }\n        for index in legs.indices where legs[index].destination.type == \"local_folder\" {\n            legOrder.append(index)\n        }",
+  "replace": "        for index in legs.indices {\n            legOrder.append(index)\n        }",
+  "classes": [
+   "UndoDeployStepTests"
+  ],
+  "mustFail": [
+   "testAFolderLegListedFirstStillRecordsTheWebsiteOpFirst"
+  ],
+  "breaks": "a folder leg listed before a web leg records its op before the website op, against the contract's step order"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeployRun.swift",
+  "find": "        for leg in replaced where leg.destination != \"local_folder\" {\n            UndoDeployRecord.recordTheWebsite(into: step, courseCode: courseCode, section: section, replaced: leg)\n        }\n        for leg in replaced where leg.destination == \"local_folder\" {\n            // #1071 D6b: the run's wrapper named a held folder for the\n            // leg, so its op is the one an app deploy's leg records.\n            if let kept = leg.kept, let destinationPath = folderLegs[kept], let op = UndoDeployRecord.folderOp(\n                destinationPath: destinationPath, section: section,\n                keptPlace: URL(fileURLWithPath: kept, isDirectory: true),\n                root: workingFolder, replaced: leg\n            ) {\n                step.recordAlreadyMade(op)\n                recordedKeptPlaces.insert(kept)\n            } else {\n                noteAFolderLegNotRecorded(courseCode: courseCode, section: section)\n            }\n        }\n",
+  "replace": "        for leg in replaced where leg.destination == \"local_folder\" {\n            // #1071 D6b: the run's wrapper named a held folder for the\n            // leg, so its op is the one an app deploy's leg records.\n            if let kept = leg.kept, let destinationPath = folderLegs[kept], let op = UndoDeployRecord.folderOp(\n                destinationPath: destinationPath, section: section,\n                keptPlace: URL(fileURLWithPath: kept, isDirectory: true),\n                root: workingFolder, replaced: leg\n            ) {\n                step.recordAlreadyMade(op)\n                recordedKeptPlaces.insert(kept)\n            } else {\n                noteAFolderLegNotRecorded(courseCode: courseCode, section: section)\n            }\n        }\n        for leg in replaced where leg.destination != \"local_folder\" {\n            UndoDeployRecord.recordTheWebsite(into: step, courseCode: courseCode, section: section, replaced: leg)\n        }\n",
+  "classes": [
+   "UndoScheduledDeployRunStepTests"
+  ],
+  "mustFail": [
+   "testAFolderLegThatRanFirstStillRecordsTheWebsiteOpFirst"
+  ],
+  "breaks": "a scheduled run whose folder leg ran first records the folder op before the website op, against the contract's step order"
+ }
+]

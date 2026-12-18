@@ -113,7 +113,7 @@ final class AssistUndoIsEditUndoTests: XCTestCase {
             sectionNumber: 1,
             client: AssistModelClient(baseURL: URL(string: "http://127.0.0.1:1")!),
             tools: made.runner,
-            planMode: AssistPlanMode(tier: .small, settings: AppSettings(defaults: UserDefaults()))
+            planMode: AssistPlanMode(tier: .small, settings: AppSettings(store: TestDefaults.makeStore()))
         )
     }
 

@@ -530,7 +530,17 @@ class MultiDestinationDeployRunner {
         let step: JournaledStep = JournaledStep(
             course: course, section: sectionNumber, maker: maker.making(UndoDeployOffer.deployActionKey)
         )
-        for index in legs.indices where legs[index].succeeded {
+        // The website ops first, then the folders' (shared-rules.json ->
+        // undo.deployStep.step), whatever order the legs are listed in
+        // (#1098): every web-host leg, then every folder leg.
+        var legOrder: [Int] = []
+        for index in legs.indices where legs[index].destination.type != "local_folder" {
+            legOrder.append(index)
+        }
+        for index in legs.indices where legs[index].destination.type == "local_folder" {
+            legOrder.append(index)
+        }
+        for index in legOrder where legs[index].succeeded {
             let leg: Leg = legs[index]
             var replaced: UndoDeployRecord.Replaced?
             if let line = leg.runner.deployReplacedLines.last {
@@ -544,7 +554,8 @@ class MultiDestinationDeployRunner {
             }
             if leg.destination.type == "local_folder" {
                 if let keptPlace = keptPlaces[index], let op = UndoDeployRecord.folderOp(
-                    destinationPath: leg.destination.path, keptPlace: keptPlace, root: workingFolder, replaced: replaced
+                    destinationPath: leg.destination.path, section: sectionNumber,
+                    keptPlace: keptPlace, root: workingFolder, replaced: replaced
                 ) {
                     step.recordAlreadyMade(op)
                     recordedKeptPlaces.insert(keptPlace)

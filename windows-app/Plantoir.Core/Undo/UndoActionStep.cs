@@ -183,6 +183,8 @@ internal sealed class UndoActionStep
 
     /// <summary>Each value outside every working folder the step sets (<see cref="SetExternal"/>), in the order planned (#899 Win-26).</summary>
     private readonly List<(string Target, UndoJson? Before, UndoJson? After)> _externals = [];
+    private readonly List<JsonObject> _alreadyMade = [];
+    private readonly List<byte[]> _alreadyMadeBlobs = [];
 
     /// <summary>Made by <see cref="WithNoWorkingFolder"/>: only external ops, never a path (#899 Win-31).</summary>
     private bool _hasNoWorkingFolderByDesign;
@@ -302,7 +304,7 @@ internal sealed class UndoActionStep
     {
         get
         {
-            if (_trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0 || _externals.Count > 0) return true;
+            if (_trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0 || _externals.Count > 0 || _alreadyMade.Count > 0) return true;
             foreach (string path in _order)
             {
                 if (!Same(_before[path], _after[path])) return true;
@@ -534,6 +536,22 @@ internal sealed class UndoActionStep
     /// step's one swap, after its files and folders, all or none.
     /// </summary>
     internal void SetExternal(string target, UndoJson? before, UndoJson? after) => _externals.Add((target, before, after));
+
+    /// <summary>
+    /// Records one op whose change the action has ALREADY made, outside the
+    /// door (#1071 D2a; the mac's <c>JournaledStep.recordAlreadyMade</c>): a
+    /// deploy's website version, a fragment deploy.py wrote. Written in the
+    /// step's begin before every planned op and vetted as they are, never
+    /// planned forward; <paramref name="blobs"/> are the contents it names.
+    /// </summary>
+    internal void RecordAlreadyMade(JsonObject op, IReadOnlyList<byte[]>? blobs = null)
+    {
+        _alreadyMade.Add(op);
+        if (blobs is not null) _alreadyMadeBlobs.AddRange(blobs);
+    }
+
+    /// <summary>How many ops already made the step records.</summary>
+    internal int AlreadyMadeCount => _alreadyMade.Count;
 
     /// <summary>Takes a planned external op out of the step (the mac's <c>forgetExternal</c>): one the place refused at the make, so the rest can be made without it.</summary>
     internal void ForgetExternal(string target)
@@ -863,7 +881,8 @@ internal sealed class UndoActionStep
                 ["path"] = RelativeOf(full)!, ["section"] = section,
             });
         }
-        if (_members.Count > 0 || _trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0 || _externals.Count > 0)
+        if (_members.Count > 0 || _trees.Count > 0 || _folderMoves.Count > 0 || _fileMoves.Count > 0 || _externals.Count > 0
+            || _alreadyMade.Count > 0)
         {
             MakeAsOps(changes, recomputes);
             return;
@@ -966,7 +985,8 @@ internal sealed class UndoActionStep
             Class = "A",
             Holds = _holds,
             Ops = ops,
-            Blobs = blobs,
+            OpsAlreadyMade = AlreadyMadeOps(),
+            Blobs = WithTheAlreadyMadeBlobs(blobs),
             BlobFiles = blobFiles,
             TakenIn = takenIn,
         };
@@ -977,6 +997,22 @@ internal sealed class UndoActionStep
         if (outcome.Kind == UndoOutcomeKind.CouldNotRecordTheStep)
             throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), "the list of changes could not be written");
         Answer(outcome, keptBefore);
+    }
+
+    /// <summary>The ops already made, as the begin writes them.</summary>
+    private JsonArray AlreadyMadeOps()
+    {
+        var ops = new JsonArray();
+        foreach (JsonObject op in _alreadyMade) ops.Add(op.DeepClone());
+        return ops;
+    }
+
+    /// <summary>The planned ops' blobs, then those of the ops already made.</summary>
+    private List<byte[]> WithTheAlreadyMadeBlobs(List<byte[]> blobs)
+    {
+        var all = new List<byte[]>(blobs);
+        all.AddRange(_alreadyMadeBlobs);
+        return all;
     }
 
     /// <summary>
@@ -1218,6 +1254,12 @@ internal sealed class UndoActionStep
     /// </summary>
     private (string From, string To)? MovePaths(string fromFull, string toFull) =>
         RelativeOf(fromFull) is { } from && RelativeOf(toFull) is { } to ? (from, to) : null;
+
+    /// <summary>A file's path inside the step's working folder, or null when it is not inside it.</summary>
+    internal string? RelativePathOf(string fullPath) => RelativeOf(fullPath);
+
+    /// <summary>The step's working folder (null: made with none); a folder leg's kept folder is in its held place (#1071 D2b).</summary>
+    internal string? WorkingFolderPath => _root;
 
     private string? RelativeOf(string fullPath)
     {

@@ -205,8 +205,8 @@ enum CourseRenamer {
     /// Planned and made off the main actor (#899 pm-5), so the window never
     /// freezes while a course with many pages is judged and moved: the
     /// folder's listing and the scheduled publishes are planned, and the
-    /// step made, in a detached task, the step handed over whole as
-    /// `SpecialFolderRenamer.make` hands it (pm-4 lets launchd's schedules
+    /// step made, in a detached task, the step (`Sendable`, #1094) handed
+    /// over as `SpecialFolderRenamer.make` hands it (pm-4 lets launchd's schedules
     /// be written from any thread). What touches `Course`, an `@Observable`
     /// model of the main actor, is read before and finished after, on the
     /// main actor. From the first claim to the answer the course is claimed
@@ -268,14 +268,13 @@ enum CourseRenamer {
             maker: UndoStepMaker(madeBy: "menu", action: renameCourseAction), holds: "course"
         )
         step.places = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: runner))
-        let handed: StepHandedOver = StepHandedOver(step: step)
 
         // The folder's move, judged by its listing, off the main actor. A
         // folder whose content cannot be read cannot be judged as a pair, so
         // nothing is planned and nothing is changed.
         let sourceURL: URL = course.directoryURL
         let moveIsPlanned: Bool = await Task.detached(priority: .userInitiated) {
-            return handed.step.moveFolder(sourceURL, to: destinationURL)
+            return step.moveFolder(sourceURL, to: destinationURL)
         }.value
         if !moveIsPlanned {
             let refusal: UndoRefusal = .cannotTellNow(path: sourceURL.path)
@@ -314,13 +313,13 @@ enum CourseRenamer {
             owned.append(OwnedSchedule(label: agent.label, section: agent.sectionNumber))
         }
         let schedules: PlannedSchedules = await Task.detached(priority: .userInitiated) {
-            return CourseRenamer.planScheduledPublishesOff(owned, into: handed.step)
+            return CourseRenamer.planScheduledPublishesOff(owned, into: step)
         }.value
 
         stepIsPlanned?()
         let plannedCount: Int = schedules.planned.count
         let made: MadeStep = await Task.detached(priority: .userInitiated) {
-            return CourseRenamer.make(handed.step, lettingGoOfUpTo: plannedCount)
+            return CourseRenamer.make(step, lettingGoOfUpTo: plannedCount)
         }.value
         let notTurnedOff: [String]
         switch made {
@@ -375,7 +374,7 @@ enum CourseRenamer {
             do {
                 try step.make()
                 return .made(schedulesNotLetGo: notTurnedOff)
-            } catch JournaledStepError.refused(.couldNotWrite(let path, _), _)
+            } catch JournaledStepError.refused(.couldNotWrite(let path, _, _), _)
                 where path.hasPrefix(UndoOp.scheduledDeployFamily + ":") && tries <= plannedCount {
                 step.forgetExternal(path)
                 notTurnedOff.append(path)

@@ -227,6 +227,33 @@ final class RemoveCourseAsksAboutObsidianTests: XCTestCase {
         )
     }
 
+    /// Round 38 number 2: with a scheduled deploy, the Obsidian question
+    /// also says it is turned off, the plain question's own sentence, in a
+    /// paragraph above "Proceed, closing Obsidian for you?". Without one it
+    /// is as before. MUST FAIL with the sentence left out.
+    func testTheObsidianQuestionSaysTheScheduledDeploysAreTurnedOff() throws {
+        try prepare()
+        let course: Course = try makeCourse()
+        let warning: String = ScheduledDeployCleanup.warningForRemovingACourse(courseCode: course.code, sections: [1, 2])
+        let plain: RemovalRequest = RemovalRequest(
+            courseCode: course.code, sectionNumber: nil, title: "Remove ICS3U?", message: "The plain question.\n\n" + warning
+        )
+        let open: RemovalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
+            plain, course: course, openVaultPaths: [course.directoryURL.path], scheduledDeployWarning: warning
+        )
+        XCTAssertEqual(
+            open.message,
+            "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\n"
+            + "To ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed.\n\n"
+            + warning + "\n\n"
+            + "Proceed, closing Obsidian for you?"
+        )
+        let noDeploy: RemovalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
+            plain, course: course, openVaultPaths: [course.directoryURL.path], scheduledDeployWarning: nil
+        )
+        XCTAssertEqual(noDeploy.message, ScheduledDeployCleanup.removeCourseObsidianQuestion)
+    }
+
     // MARK: - 3. The words are the contract's
 
     func testTheWordsAreTheContracts() throws {
@@ -234,6 +261,10 @@ final class RemoveCourseAsksAboutObsidianTests: XCTestCase {
         let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
         let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
         XCTAssertEqual(ScheduledDeployCleanup.removeCourseObsidianQuestion, wording["removeCourseObsidianQuestion"] as? String)
+        XCTAssertEqual(
+            ScheduledDeployCleanup.removeCourseObsidianQuestion(scheduledDeployWarning: "{scheduledDeploys}"),
+            wording["removeCourseObsidianQuestionWithScheduledDeploys"] as? String
+        )
         XCTAssertEqual(ScheduledDeployCleanup.removeCourseObsidianButton, wording["removeCourseObsidianHoldButton"] as? String)
         XCTAssertEqual(ScheduledDeployCleanup.removeCourseObsidianDidNotClose, wording["removeCourseObsidianDidNotClose"] as? String)
         XCTAssertEqual(EditUndoWording.obsidianDidNotCloseTitle, wording["renameCourseObsidianDidNotCloseTitle"] as? String)

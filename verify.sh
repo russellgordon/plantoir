@@ -295,6 +295,97 @@ fi
 # sets the same variable.
 export PYTHONDONTWRITEBYTECODE=1
 
+# -------------------- 0.6. Some checks run four at a time (#1095) --------------------
+# The scripts/test_*.py files named in pooled_tests_named below are run
+# VERIFY_JOBS at a time (4 unless set) before anything else in this step, and
+# each one's output and exit status are kept in a folder of their own. Each
+# check's own line further down then replays its kept output into its log and
+# returns its kept status, so every PASS, FAIL and SKIP line is printed in the
+# same place, in the same order, with the same words as when they ran one
+# after another. VERIFY_JOBS=1 runs nothing early and every check in its own
+# place, as before.
+#
+# Only files that need nothing shared are listed: a file that binds a port,
+# reads or fakes the process table, runs or talks to a container, runs a
+# launcher (deploy.sh, preview.sh, setup.sh), uses a fixed /tmp path, writes
+# into a course folder, sends signals or waits on a clock stays out of the
+# list and runs on its own in its place. A file not listed, a new one
+# included, runs one at a time. Nothing else runs while the pool does, so
+# the checks that stay in sequence never share the machine with it. The
+# reasons are in mac-app/notes/1095-verify-in-parallel.md.
+#
+# The pool is started through run_check, so a signal to this run ends it and
+# every check it has started (run_test_pool passes the signal on).
+VERIFY_JOBS="${VERIFY_JOBS:-4}"
+case "$VERIFY_JOBS" in
+  '' | *[!0-9]* | 0)
+    echo "❌ VERIFY_JOBS is how many checks run at a time: a whole number, 1 or more (it is \"$VERIFY_JOBS\")."
+    exit 1
+    ;;
+esac
+pooled_tests_named="test_helper_bootstrap.py test_starting_content_prompts.py test_graded_folders_new_course.py test_phet.py test_fetch_obsidian_addons.py test_assessment_kit.py test_install_link_readers.py test_quartz_analytics_off.py test_quartz_additions_wiring.py test_preflight_exclusions.py test_overall_backlinks.py test_course_names.py test_club_start.py test_build_reads_settings_once.py test_unit_plan_template.py test_tool_surface_digest.py test_task_box_contrast.py test_social_card_fonts.py test_sidebar_page_marker.py test_setup_curriculum_folders.py test_section_fingerprint.py test_publishable_site.py test_print_settings.py test_netlify_paths.py test_netlify_badge.py test_markdown_code.py test_machine_line_length.py test_how_i_teach.py test_graded_folders_rerun.py test_folder_titles.py test_folder_page_toc.py test_explorer_scroll.py test_deploy_netlify_headers.py test_custom_domains.py test_coverage_maps.py test_contracts.py test_config_write_race.py test_code_lines_style.py test_class_pages.py test_backup_leaves_plantoir_addons.py"
+# The same for files the discovery at the end of this step finds.
+pooled_tests_discovered="test_handout_starters.py test_setup_school_terms.py test_build_keeps_a_readonly_hidden_page_hidden.py test_netlify_record_a_deploy_reads.py"
+_pool_dir=""
+
+# One pooled check: run from scripts/ as the others are, its output and
+# status kept under the name of its file, then its slot given back.
+run_one_pooled_test() {
+  local results="$1" name="$2" status=0 child=""
+  trap 'kill -TERM "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; exit 143' TERM HUP
+  (cd scripts && exec python3 "$name" 3>&-) >"$results/$name.out" 2>&1 &
+  child=$!
+  wait "$child" || status=$?
+  printf '%s\n' "$status" >"$results/$name.status"
+  printf '.' >&3
+}
+
+# Runs the files named after the folder, VERIFY_JOBS at a time, and returns
+# when all have ended. The slots are VERIFY_JOBS characters in a pipe: a
+# check takes one before it starts and gives it back when it ends, so the
+# next one starts as soon as any one ends (bash 3.2 has no `wait -n`).
+run_test_pool() {
+  local results="$1"
+  shift
+  mkfifo "$results/.slots"
+  exec 3<>"$results/.slots"
+  rm -f "$results/.slots"
+  local slot=0
+  while [ "$slot" -lt "$VERIFY_JOBS" ]; do
+    printf '.' >&3
+    slot=$((slot + 1))
+  done
+  local workers="" name slot_taken
+  trap 'for worker in $workers; do kill -TERM "$worker" 2>/dev/null || true; done; wait; exit 143' TERM HUP
+  for name in "$@"; do
+    read -r -n 1 -u 3 slot_taken
+    run_one_pooled_test "$results" "$name" &
+    workers="$workers $!"
+  done
+  wait
+  exec 3>&-
+}
+
+# `replay_or_run python3 <file>`: a pooled file's kept output and status, or,
+# for any other file, the command itself, run now.
+replay_or_run() {
+  local name="${2:-}"
+  if [ -n "$_pool_dir" ] && [ -f "$_pool_dir/$name.status" ]; then
+    cat "$_pool_dir/$name.out"
+    return "$(cat "$_pool_dir/$name.status")"
+  fi
+  "$@"
+}
+
+if [ "$VERIFY_JOBS" -gt 1 ]; then
+  _pool_dir="$(mktemp -d -t plantoir-verify-pool)"
+  # shellcheck disable=SC2086
+  set -- $pooled_tests_named
+  echo "   scripts/test_*.py: $# checks run $VERIFY_JOBS at a time first; each one's line is in its place below (#1095)"
+  run_check run_test_pool "$_pool_dir" "$@" || true
+  set --
+fi
+
 if (cd scripts && python3 "$(ran_by_name test_site_health.py)") >/tmp/verify_site_health_test.log 2>&1; then
   pass "site_health.py: the checks, and the words they say (scripts/test_site_health.py)"
 else
@@ -302,7 +393,7 @@ else
   cat /tmp/verify_site_health_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_machine_line_length.py)") >/tmp/verify_machine_line_length_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_machine_line_length.py)") >/tmp/verify_machine_line_length_test.log 2>&1; then
   pass "every machine line the shared Python prints is at most maxCharacters long, and a shortened one says its true count (scripts/test_machine_line_length.py, #666)"
 else
   fail "every machine line the shared Python prints is at most maxCharacters long (scripts/test_machine_line_length.py, #666)"
@@ -398,7 +489,7 @@ else
   cat /tmp/verify_getting_ready_turn_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_section_fingerprint.py)") >/tmp/verify_section_fingerprint_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_section_fingerprint.py)") >/tmp/verify_section_fingerprint_test.log 2>&1; then
   pass "section_fingerprint.py: the \"— Edited\" fingerprint's rule 2 leaves How I Teach out, and the default stays rule 1 until Windows moves (scripts/test_section_fingerprint.py, #330)"
 else
   fail "section_fingerprint.py: the \"— Edited\" fingerprint's rule 2 leaves How I Teach out, and the default stays rule 1 until Windows moves (scripts/test_section_fingerprint.py, #330)"
@@ -419,28 +510,28 @@ else
   cat /tmp/verify_toolchain_bytecode_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_starting_content_prompts.py)") >/tmp/verify_starting_content_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_starting_content_prompts.py)") >/tmp/verify_starting_content_test.log 2>&1; then
   pass "setup_course.py: what a teacher who declined the ready-made pages is told, and what lands in the course (scripts/test_starting_content_prompts.py)"
 else
   fail "setup_course.py: what a teacher who declined the ready-made pages is told, and what lands in the course (scripts/test_starting_content_prompts.py)"
   cat /tmp/verify_starting_content_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_install_link_readers.py)") >/tmp/verify_install_link_readers_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_install_link_readers.py)") >/tmp/verify_install_link_readers_test.log 2>&1; then
   pass "setup_course.py and the coverage map: every link shape the contract names is read by the installer's and the map's link readers (scripts/test_install_link_readers.py)"
 else
   fail "setup_course.py and the coverage map: every link shape the contract names is read by the installer's and the map's link readers (scripts/test_install_link_readers.py)"
   cat /tmp/verify_install_link_readers_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_markdown_code.py)") >/tmp/verify_markdown_code_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_markdown_code.py)") >/tmp/verify_markdown_code_test.log 2>&1; then
   pass "markdown_code.py: a link written inside code is not a link, for the build's and the installer's readers and the coverage map (scripts/test_markdown_code.py, #313)"
 else
   fail "markdown_code.py: a link written inside code is not a link, for the build's and the installer's readers and the coverage map (scripts/test_markdown_code.py, #313)"
   cat /tmp/verify_markdown_code_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_graded_folders_rerun.py)") >/tmp/verify_graded_rerun_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_graded_folders_rerun.py)") >/tmp/verify_graded_rerun_test.log 2>&1; then
   pass "setup_course.py: a re-run writes a saved marks pool back as it was (scripts/test_graded_folders_rerun.py)"
 else
   fail "setup_course.py: a re-run writes a saved marks pool back as it was (scripts/test_graded_folders_rerun.py)"
@@ -454,7 +545,7 @@ else
   cat /tmp/verify_deploy_sh_destination_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_fetch_obsidian_addons.py)") >/tmp/verify_fetch_obsidian_addons_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_fetch_obsidian_addons.py)") >/tmp/verify_fetch_obsidian_addons_test.log 2>&1; then
   pass "mac-app/Vendor/fetch-obsidian-addons.sh reads every pin out of the real contract, the escaped NULs #780 keeps in it included (scripts/test_fetch_obsidian_addons.py, #864)"
 else
   fail "mac-app/Vendor/fetch-obsidian-addons.sh reads every pin out of the real contract (scripts/test_fetch_obsidian_addons.py, #864)"
@@ -468,14 +559,14 @@ else
   cat /tmp/verify_setup_deploy_target_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_graded_folders_new_course.py)") >/tmp/verify_graded_new_course_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_graded_folders_new_course.py)") >/tmp/verify_graded_new_course_test.log 2>&1; then
   pass "setup_course.py: a new course is written its marks pool, as both apps write it (scripts/test_graded_folders_new_course.py)"
 else
   fail "setup_course.py: a new course is written its marks pool, as both apps write it (scripts/test_graded_folders_new_course.py)"
   cat /tmp/verify_graded_new_course_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_folder_titles.py)") >/tmp/verify_folder_titles_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_folder_titles.py)") >/tmp/verify_folder_titles_test.log 2>&1; then
   pass "setup_course.py: a folder's index page names it in a title YAML reads back, by the titleQuoting rule (scripts/test_folder_titles.py, #506)"
 else
   fail "setup_course.py: a folder's index page names it in a title YAML reads back, by the titleQuoting rule (scripts/test_folder_titles.py, #506)"
@@ -489,27 +580,27 @@ else
   cat /tmp/verify_course_code_rule_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_contracts.py)") >/tmp/verify_contracts_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_contracts.py)") >/tmp/verify_contracts_test.log 2>&1; then
   pass "contracts.py: the scripts can read the Plantoir contract (scripts/test_contracts.py)"
 else
   fail "contracts.py: the scripts can read the Plantoir contract (scripts/test_contracts.py)"
   cat /tmp/verify_contracts_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_deploy_netlify_headers.py)") >/tmp/verify_deploy_headers_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_deploy_netlify_headers.py)") >/tmp/verify_deploy_headers_test.log 2>&1; then
   pass "deploy.py: Netlify ad-badge suppression (scripts/test_deploy_netlify_headers.py)"
 else
   fail "deploy.py: Netlify ad-badge suppression (scripts/test_deploy_netlify_headers.py)"
   cat /tmp/verify_deploy_headers_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_quartz_analytics_off.py)") >/tmp/verify_analytics_off_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_quartz_analytics_off.py)") >/tmp/verify_analytics_off_test.log 2>&1; then
   pass "build_site.py: Quartz's own page-view counter, which nobody set up, is switched off in every build (#594, scripts/test_quartz_analytics_off.py)"
 else
   fail "build_site.py: Quartz's own page-view counter is not switched off (scripts/test_quartz_analytics_off.py, #594)"
   cat /tmp/verify_analytics_off_test.log
 fi
-if (cd scripts && python3 "$(ran_by_name test_netlify_badge.py)") >/tmp/verify_netlify_badge_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_netlify_badge.py)") >/tmp/verify_netlify_badge_test.log 2>&1; then
   pass "netlify_badge.py: shared ad-badge suppression module, and the hosts a page's scripts import code from allowed - Mermaid from cdnjs, never a fetch target (#594, scripts/test_netlify_badge.py)"
 else
   fail "netlify_badge.py: shared ad-badge suppression module (scripts/test_netlify_badge.py)"
@@ -551,7 +642,7 @@ else
   cat /tmp/verify_deploy_cloudflare_project_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_backup_leaves_plantoir_addons.py)") >/tmp/verify_backup_addons_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_backup_leaves_plantoir_addons.py)") >/tmp/verify_backup_addons_test.log 2>&1; then
   pass "the setup wizard's backup leaves Plantoir's Obsidian add-ons out and keeps the teacher's own (scripts/test_backup_leaves_plantoir_addons.py, #495)"
 else
   fail "the setup wizard's backup leaves Plantoir's Obsidian add-ons out and keeps the teacher's own (scripts/test_backup_leaves_plantoir_addons.py, #495)"
@@ -568,7 +659,7 @@ fi
 # The teacher's How I Teach page is never on the website (#209): the name
 # rule against the contract's nameCases, discovery, preflight, the lists the
 # copy loops read and the final sweep. The real build is checked further down.
-if (cd scripts && python3 "$(ran_by_name test_how_i_teach.py)") >/tmp/verify_how_i_teach_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_how_i_teach.py)") >/tmp/verify_how_i_teach_test.log 2>&1; then
   pass "the How I Teach page is never listed, copied or left in a site's pages (scripts/test_how_i_teach.py)"
 else
   fail "the How I Teach page is never listed, copied or left in a site's pages (scripts/test_how_i_teach.py)"
@@ -577,7 +668,7 @@ fi
 
 # What the LOCAL model is shown has not moved a byte (#209's plan review):
 # the full digest of toolSchemas.local, made by research/ai-assist/toolhash.py.
-if (cd scripts && python3 "$(ran_by_name test_tool_surface_digest.py)") >/tmp/verify_tool_digest_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_tool_surface_digest.py)") >/tmp/verify_tool_digest_test.log 2>&1; then
   pass "the local assistant's thirteen tools are the ones routing was measured against (scripts/test_tool_surface_digest.py)"
 else
   fail "the local assistant's thirteen tools are the ones routing was measured against (scripts/test_tool_surface_digest.py)"
@@ -650,14 +741,14 @@ else
   cat /tmp/verify_colour_scheme_names_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_sidebar_page_marker.py)") >/tmp/verify_sidebar_page_marker_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_sidebar_page_marker.py)") >/tmp/verify_sidebar_page_marker_test.log 2>&1; then
   pass "the sidebar's page dot: at least 3:1 on the sidebar in every colour scheme, light and dark, and no rule on a link, its hover or the current page (scripts/test_sidebar_page_marker.py, #515)"
 else
   fail "the sidebar's page dot: too faint in a colour scheme, a rule on the sidebar's links, or not carried to the site (scripts/test_sidebar_page_marker.py, #515)"
   cat /tmp/verify_sidebar_page_marker_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_explorer_scroll.py)") >/tmp/verify_explorer_scroll_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_explorer_scroll.py)") >/tmp/verify_explorer_scroll_test.log 2>&1; then
   pass "the sidebar scrolls only itself when a page opens: Quartz's scrollIntoView replaced on every build, once, skipping an entry in a closed folder (scripts/test_explorer_scroll.py, #611)"
 else
   fail "the sidebar may still move the page as it opens: the build patch did not apply, applied twice, or explorer.inline.ts changed shape (scripts/test_explorer_scroll.py, #611)"
@@ -678,7 +769,7 @@ else
   cat /tmp/verify_page_list_order_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_code_lines_style.py)") >/tmp/verify_code_lines_style_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_code_lines_style.py)") >/tmp/verify_code_lines_style_test.log 2>&1; then
   pass "every code block's line numbers: one gutter style with its hairline for static and runnable blocks, no ligatures in code, the editor's colour categories the contract's, and a handout's wrapped line hung under its code (scripts/test_code_lines_style.py, #585)"
 else
   fail "every code block's line numbers or the editor's colours are not as the contract and each other say (scripts/test_code_lines_style.py, #585)"
@@ -730,7 +821,7 @@ fi
 # the query, the fragment, data-slug, <guid> and every script alone; the bytes
 # uploaded are the bytes the manifest names; the router and link previews
 # follow only on a marked page. Reads the contract; stdlib only.
-if (cd scripts && python3 "$(ran_by_name test_netlify_paths.py)") >/tmp/verify_netlify_paths_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_netlify_paths.py)") >/tmp/verify_netlify_paths_test.log 2>&1; then
   pass "page addresses on Netlify: every netlifyPageAddresses case, page links lower-cased in memory and nothing else moved (data-slug, the feed's guid, scripts and the CSP's hashes kept, alias pages still found by fetchCanonical), the bytes uploaded are the bytes the manifest names, public/ never written, and the router's edit made once (scripts/test_netlify_paths.py, #628)"
 else
   fail "page addresses on Netlify: the netlifyPageAddresses rule does not hold (scripts/test_netlify_paths.py, #628)"
@@ -820,7 +911,7 @@ else
   fail "Node's punycode deprecation is not silenced for every node the build starts, or more than it is silenced (scripts/test_node_warnings.py, #640)"
   cat /tmp/verify_node_warnings_test.log
 fi
-if (cd scripts && python3 "$(ran_by_name test_quartz_additions_wiring.py)") >/tmp/verify_quartz_wiring_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_quartz_additions_wiring.py)") >/tmp/verify_quartz_wiring_test.log 2>&1; then
   pass "Plantoir's additions are wired into a section's Quartz copy once, in the right places, and a second build changes nothing (scripts/test_quartz_additions_wiring.py, #455)"
 else
   fail "Plantoir's additions are wired into a section's Quartz copy once, in the right places, and a second build changes nothing (scripts/test_quartz_additions_wiring.py, #455)"
@@ -830,7 +921,7 @@ fi
 # Task boxes students tick (#519): the box's edge, its tick and a ticked
 # item's words stand out in every colour scheme, light and dark, and the dark
 # theme's paper ink on white. Stdlib only.
-if (cd scripts && python3 "$(ran_by_name test_task_box_contrast.py)") >/tmp/verify_task_box_contrast_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_task_box_contrast.py)") >/tmp/verify_task_box_contrast_test.log 2>&1; then
   pass "task boxes: the edge and the tick at least 3:1, a ticked item's words at least 4.5:1, in every colour scheme, light and dark, with no fill, and the dark theme's paper ink (scripts/test_task_box_contrast.py, #519)"
 else
   fail "task boxes: a colour too faint in a colour scheme, a fill on a ticked box, or no paper ink for the dark theme (scripts/test_task_box_contrast.py, #519)"
@@ -860,7 +951,7 @@ else
   cat /tmp/verify_my_progress_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_unit_plan_template.py)") >/tmp/verify_unit_plan_template_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_unit_plan_template.py)") >/tmp/verify_unit_plan_template_test.log 2>&1; then
   pass "unit plans: the template's two stylesheets are the example's blocks plus the one --ok edit, every shipped class keeps its rule, the fonts are the pinned bytes, and every page is noindex with every link resolving (scripts/test_unit_plan_template.py, #707)"
 else
   fail "unit plans: the template's stylesheets, fonts and pages (scripts/test_unit_plan_template.py, #707)"
@@ -871,7 +962,7 @@ fi
 # own check_kit.py, the worked example and its marks template, the example
 # checks (OK, and a changed answer named), the Marking Guide's points and its
 # teacher-decides sentence, and no firearms context in any example. Stdlib only.
-if (cd scripts && python3 "$(ran_by_name test_assessment_kit.py)") >/tmp/verify_assessment_kit_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_assessment_kit.py)") >/tmp/verify_assessment_kit_test.log 2>&1; then
   pass "test authoring: every kit-format contract case through check_kit.py, the worked example, its marks template, its checks and its Marking Guide (scripts/test_assessment_kit.py, #751)"
 else
   fail "test authoring: the kit format and the skill's templates (scripts/test_assessment_kit.py, #751)"
@@ -913,7 +1004,7 @@ else
   cat /tmp/verify_held_skills_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_print_settings.py)") >/tmp/verify_print_settings_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_print_settings.py)") >/tmp/verify_print_settings_test.log 2>&1; then
   pass "printable pages: the corners, page labels and words a printed page carries (scripts/test_print_settings.py, #454)"
 else
   fail "printable pages: the corners, page labels and words a printed page carries (scripts/test_print_settings.py, #454)"
@@ -949,7 +1040,7 @@ fi
 # in (keptDownloads): every phetFences and keptDownloads case, against a PhET
 # of the test's own (never phet.colorado.edu), the stop and where it stands
 # in the build, and the folder problem. Stdlib only.
-if (cd scripts && python3 "$(ran_by_name test_phet.py)") >/tmp/verify_phet_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_phet.py)") >/tmp/verify_phet_test.log 2>&1; then
   pass "PhET simulations and kept downloads: the fences, settings, names, languages, the address that always starts yotta=false&allowLinks=false, the kept folder and its checks, prune, marker and stop lines, the build stopping before Quartz when a simulation cannot be downloaded, the site's files and the folder problem - $(grep '^Ran ' /tmp/verify_phet_test.log) (scripts/test_phet.py, #674)"
 else
   fail "PhET simulations or kept downloads (scripts/test_phet.py, #674)"
@@ -997,7 +1088,7 @@ fi
 # (Windows' PythonToolchainTests runs it on the runtime's). The card's half
 # runs again inside the image, against the baked script and contract, after
 # the image is built.
-if (cd scripts && python3 "$(ran_by_name test_social_card_fonts.py)") >/tmp/verify_social_card_fonts_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_social_card_fonts.py)") >/tmp/verify_social_card_fonts_test.log 2>&1; then
   pass "the social sharing card opens only the fonts Plantoir offers (scripts/test_social_card_fonts.py, #766)"
 else
   fail "the social sharing card opens only the fonts Plantoir offers (scripts/test_social_card_fonts.py, #766)"
@@ -1021,7 +1112,7 @@ fi
 # #780): every contract case, and the three readers (the landing title, the
 # sharing card, setup_course's saved name). Pure stdlib apart from the card,
 # which skips without Pillow.
-if (cd scripts && python3 "$(ran_by_name test_course_names.py)") >/tmp/verify_course_names_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_course_names.py)") >/tmp/verify_course_names_test.log 2>&1; then
   pass "a course's name is cleaned of control characters where it is read (scripts/test_course_names.py, #780)"
 else
   fail "a course's name is cleaned of control characters where it is read (scripts/test_course_names.py, #780)"
@@ -1032,7 +1123,7 @@ fi
 # contracts/file-formats.json -> customDomainReading against
 # custom_domains.for_destination. Pure stdlib; build_site's use of it runs
 # against the real image further down (test_build_site_domain_resolution.py).
-if (cd scripts && python3 "$(ran_by_name test_custom_domains.py)") >/tmp/verify_custom_domains_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_custom_domains.py)") >/tmp/verify_custom_domains_test.log 2>&1; then
   pass "a section's custom domain is read as the contract says, a folder never has one and a wrong type is none (scripts/test_custom_domains.py, #904)"
 else
   fail "a section's custom domain is read as the contract says, a folder never has one and a wrong type is none (scripts/test_custom_domains.py, #904)"
@@ -1142,14 +1233,14 @@ fi
 # copied out of the Mac app or downloaded and checked, the install stamp, and
 # the website builder created from the app's starting disk. Stand-ins for the
 # network and the programs; real shasum, cp -c, xattr and bash 3.2.
-if (cd scripts && python3 "$(ran_by_name test_helper_bootstrap.py)") >/tmp/verify_helper_bootstrap_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_helper_bootstrap.py)") >/tmp/verify_helper_bootstrap_test.log 2>&1; then
   pass "the launchers install the helper programs from inside the app, or download and check them, and create the website builder from the app's starting disk (scripts/test_helper_bootstrap.py)"
 else
   fail "the launchers install the helper programs from inside the app, or download and check them, and create the website builder from the app's starting disk (scripts/test_helper_bootstrap.py)"
   cat /tmp/verify_helper_bootstrap_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_preflight_exclusions.py)") >/tmp/verify_preflight_exclusions_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_preflight_exclusions.py)") >/tmp/verify_preflight_exclusions_test.log 2>&1; then
   pass "build_site.py: preflight excluded_items discovery skipping & index.md notes (scripts/test_preflight_exclusions.py)"
 else
   fail "build_site.py: preflight excluded_items discovery skipping & index.md notes (scripts/test_preflight_exclusions.py)"
@@ -1157,7 +1248,7 @@ else
 fi
 
 # Issue #128: one coverage map per curriculum folder, and what setup records.
-if (cd scripts && python3 "$(ran_by_name test_coverage_maps.py)") >/tmp/verify_coverage_maps_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_coverage_maps.py)") >/tmp/verify_coverage_maps_test.log 2>&1; then
   pass "build_site.py: one curriculum coverage map per curriculum folder, the code rule, and single-map output unchanged (scripts/test_coverage_maps.py)"
 else
   fail "build_site.py: one curriculum coverage map per curriculum folder, the code rule, and single-map output unchanged (scripts/test_coverage_maps.py)"
@@ -1165,7 +1256,7 @@ else
 fi
 
 # Issue #505: an overall expectation's backlinks gather its specific expectations'.
-if (cd scripts && python3 "$(ran_by_name test_overall_backlinks.py)") >/tmp/verify_overall_backlinks_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_overall_backlinks.py)") >/tmp/verify_overall_backlinks_test.log 2>&1; then
   pass "build_site.py: an overall expectation's page lists the pages of its specific expectations, once each (scripts/test_overall_backlinks.py)"
 else
   fail "build_site.py: an overall expectation's page lists the pages of its specific expectations, once each (scripts/test_overall_backlinks.py)"
@@ -1174,14 +1265,14 @@ fi
 
 # Issue #520: folder pages (a curriculum folder's index among them) get the
 # table of contents, wired through wire_quartz_additions.
-if (cd scripts && python3 "$(ran_by_name test_folder_page_toc.py)") >/tmp/verify_folder_page_toc_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_folder_page_toc.py)") >/tmp/verify_folder_page_toc_test.log 2>&1; then
   pass "build_site.py: folder pages get the table of contents, once, and the page layout keeps its own (scripts/test_folder_page_toc.py)"
 else
   fail "build_site.py: folder pages get the table of contents, once, and the page layout keeps its own (scripts/test_folder_page_toc.py)"
   sed 's/^/     /' /tmp/verify_folder_page_toc_test.log | tail -40
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_setup_curriculum_folders.py)") >/tmp/verify_setup_curriculum_folders_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_setup_curriculum_folders.py)") >/tmp/verify_setup_curriculum_folders_test.log 2>&1; then
   pass "setup_course.py: curriculum_folders written for a new course, and a re-run keeps a recorded folder (scripts/test_setup_curriculum_folders.py)"
 else
   fail "setup_course.py: curriculum_folders written for a new course, and a re-run keeps a recorded folder (scripts/test_setup_curriculum_folders.py)"
@@ -1216,21 +1307,21 @@ else
   cat /tmp/verify_preview_build_detection_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_publishable_site.py)") >/tmp/verify_publishable_site_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_publishable_site.py)") >/tmp/verify_publishable_site_test.log 2>&1; then
   pass "build_site.py: a build with no front page produces no site, and clears the last one (scripts/test_publishable_site.py)"
 else
   fail "build_site.py: a build with no front page produces no site, and clears the last one (scripts/test_publishable_site.py)"
   cat /tmp/verify_publishable_site_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_class_pages.py)") >/tmp/verify_class_pages_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_class_pages.py)") >/tmp/verify_class_pages_test.log 2>&1; then
   pass "class_pages.py: what a course calls a unit, and what the build counts as a class page (scripts/test_class_pages.py)"
 else
   fail "class_pages.py: what a course calls a unit, and what the build counts as a class page (scripts/test_class_pages.py)"
   cat /tmp/verify_class_pages_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_club_start.py)") >/tmp/verify_club_start_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_club_start.py)") >/tmp/verify_club_start_test.log 2>&1; then
   pass "setup_course.py: a club starts with its front page heading and a published first page, and keeps its recorded class folder (scripts/test_club_start.py)"
 else
   fail "setup_course.py: a club starts with its front page heading and a published first page, and keeps its recorded class folder (scripts/test_club_start.py)"
@@ -1277,14 +1368,14 @@ else
   cat /tmp/verify_stop_quietly_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_config_write_race.py)") >/tmp/verify_config_race_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_config_write_race.py)") >/tmp/verify_config_race_test.log 2>&1; then
   pass "a build and a rename writing course_config.json cannot erase each other (scripts/test_config_write_race.py)"
 else
   fail "a build and a rename writing course_config.json cannot erase each other (scripts/test_config_write_race.py)"
   cat /tmp/verify_config_race_test.log
 fi
 
-if (cd scripts && python3 "$(ran_by_name test_build_reads_settings_once.py)") >/tmp/verify_settings_once_test.log 2>&1; then
+if (cd scripts && replay_or_run python3 "$(ran_by_name test_build_reads_settings_once.py)") >/tmp/verify_settings_once_test.log 2>&1; then
   pass "one build reads course_config.json once, so a Save mid-build cannot mix settings (scripts/test_build_reads_settings_once.py)"
 else
   fail "one build reads course_config.json once, so a Save mid-build cannot mix settings (scripts/test_build_reads_settings_once.py)"
@@ -1421,6 +1512,25 @@ not_run_on_this_mac=""
 _named_so_far="$(sort -u "$_ran_by_name_list")"
 _found_by_discovery=0
 _run_by_name_count=0
+# The listed files this discovery will run go through the pool first, as in
+# step 0.6 (#1095), with the same rules for what may be listed.
+if [ "$VERIFY_JOBS" -gt 1 ]; then
+  _pool_these=""
+  for _pooled_name in $pooled_tests_discovered; do
+    [ -f "scripts/$_pooled_name" ] || continue
+    case " $not_run_on_this_mac $tests_run_by_name_later " in
+      *" $_pooled_name "*) continue ;;
+    esac
+    if grep -qxF "$_pooled_name" <<<"$_named_so_far"; then
+      continue
+    fi
+    _pool_these="$_pool_these $_pooled_name"
+  done
+  if [ -n "$_pool_these" ]; then
+    # shellcheck disable=SC2086
+    run_check run_test_pool "$_pool_dir" $_pool_these || true
+  fi
+fi
 for _discovered_test in scripts/test_*.py; do
   _discovered_name="$(basename "$_discovered_test")"
   case " $not_run_on_this_mac " in
@@ -1438,7 +1548,7 @@ for _discovered_test in scripts/test_*.py; do
   esac
   _found_by_discovery=$((_found_by_discovery + 1))
   _discovered_log="/tmp/verify_discovered_${_discovered_name%.py}.log"
-  if (cd scripts && python3 "$_discovered_name") >"$_discovered_log" 2>&1; then
+  if (cd scripts && replay_or_run python3 "$_discovered_name") >"$_discovered_log" 2>&1; then
     pass "scripts/$_discovered_name, found by the discovery of every scripts/test_*.py (#1052)"
   else
     fail "scripts/$_discovered_name, found by the discovery of every scripts/test_*.py (#1052)"
@@ -1451,6 +1561,10 @@ for _discovered_test in scripts/test_*.py; do
 done
 echo "   scripts/test_*.py: $_run_by_name_count run by name in this script, $_found_by_discovery found and run by the discovery (#1052)"
 printf '%s\n' "--discovery--" >>"$_ran_by_name_list"
+if [ -n "$_pool_dir" ]; then
+  rm -rf "$_pool_dir"
+  _pool_dir=""
+fi
 
 # Nothing may have left bytecode behind. PYTHONDONTWRITEBYTECODE above stops
 # the runs in THIS script, but `patches/`, `scripts/`, `support/` and
@@ -3083,7 +3197,15 @@ else:
     "$SWIFT_GATE_TAG" python3 /opt/plantoir-swift/compile.py "$SWIFT_GATE_DIR/jobs" "$SWIFT_GATE_DIR/out" \
     >/tmp/verify_swift_compile.log 2>&1
   SWIFT_COMPILE_SECONDS=$(( $(date +%s) - SWIFT_COMPILE_STARTED ))
-  if run_check node browser-checks/wasi_run.mjs swift-gate "$SWIFT_GATE_DIR/out" >/tmp/verify_swift_gate.log 2>&1; then
+  # At most 5 minutes (#1095): a gate step that stalled once for 40 minutes,
+  # with no processor time, now ends as a failure that says so. perl's alarm
+  # ends node with SIGALRM, exit 142.
+  swift_gate_status=0
+  run_check perl -e 'alarm shift; exec @ARGV or exit 127' 300 node browser-checks/wasi_run.mjs swift-gate "$SWIFT_GATE_DIR/out" </dev/null >/tmp/verify_swift_gate.log 2>&1 || swift_gate_status=$?
+  if [ "$swift_gate_status" -eq 142 ]; then
+    fail "the Swift gate stopped answering for 5 minutes (#1095)"
+    cat /tmp/verify_swift_compile.log /tmp/verify_swift_gate.log
+  elif [ "$swift_gate_status" -eq 0 ]; then
     pass "the Swift gate: all $(ls swift-gate/*.swift | wc -l | tr -d ' ') fragments compiled in ${SWIFT_COMPILE_SECONDS} s with the library swift-gate/expected.json names, ran through the site's WASI shim as expected, traps kept their Fatal error line, input echoed after its prompt, and the G5 must-fail failed (browser-checks/wasi_run.mjs, #493)"
   else
     fail "the Swift gate: a fragment did not compile, chose the wrong library, printed the wrong thing or lost its Fatal error line (browser-checks/wasi_run.mjs, #493)"

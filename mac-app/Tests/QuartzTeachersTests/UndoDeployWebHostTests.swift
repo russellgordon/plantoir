@@ -368,6 +368,13 @@ final class UndoDeployWebHostTests: XCTestCase {
     func testRedoDeployMakesTheDeploysVersionLiveAgain() async throws {
         try tell("netlify", line: UndoDeployWebHostTests.netlifyLine(before: "\"6750a1\""))
         try await deploy(to: [netlify])
+        // #1099: the deploy's step holds its website op before the Undo.
+        let deployed: UndoStepRecord = try XCTUnwrap(try head())
+        var websiteTargets: [String] = []
+        for op in deployed.step.ops where op.knownKind == .external {
+            websiteTargets.append(op.target ?? "")
+        }
+        XCTAssertEqual(websiteTargets.count, 1, "the step holds the website op")
         let fragmentBytes: Data = try Data(contentsOf: netlifyFragment)
         host.show("netlify", "3f1c", netlifyVersion("6751b2"))
         try await choose(.backward)

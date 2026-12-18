@@ -65,6 +65,52 @@ internal static class EditUndoWording
     /// <summary>Windows' words for <c>{disk}</c> (<c>undo.wording.diskFullDisk.windows</c>; the Mac says "this Mac's disk", Round 33 number 1).</summary>
     internal const string DiskFullDisk = "your PC's disk";
 
+    // Round 38 number 1 of 2026-12-12-RULINGS-pm (2026-12-18), WINDOWS ONLY by
+    // number 8: a file of the course that another program holds open.
+
+    /// <summary><c>undo.wording.editUndoInUseByAProgram</c>: Windows names the one program holding the file.</summary>
+    internal const string UndoInUseByAProgram = "Plantoir could not undo {action}, because {program} is using one of this course's files. Close {program}, then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoInUseByAProgram</c>.</summary>
+    internal const string RedoInUseByAProgram = "Plantoir could not redo {action}, because {program} is using one of this course's files. Close {program}, then choose Edit > Redo again.";
+
+    /// <summary><c>undo.wording.editUndoInUseByAnotherProgram</c>: no one program known.</summary>
+    internal const string UndoInUseByAnotherProgram = "Plantoir could not undo {action}, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoInUseByAnotherProgram</c>.</summary>
+    internal const string RedoInUseByAnotherProgram = "Plantoir could not redo {action}, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.";
+
+    // Round 39 numbers 1 and 2 (2026-12-18), Windows: a teacher's own page in
+    // use names the page; no permission says read-only with File Explorer; a
+    // cause Windows cannot tell says the plain fallback.
+
+    /// <summary><c>undo.wording.editUndoPageInUseByAProgram</c>.</summary>
+    internal const string UndoPageInUseByAProgram = "Plantoir could not undo {action}, because {program} is using “{page}”. Close {program}, then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoPageInUseByAProgram</c>.</summary>
+    internal const string RedoPageInUseByAProgram = "Plantoir could not redo {action}, because {program} is using “{page}”. Close {program}, then choose Edit > Redo again.";
+
+    /// <summary><c>undo.wording.editUndoPageInUseByAnotherProgram</c>.</summary>
+    internal const string UndoPageInUseByAnotherProgram = "Plantoir could not undo {action}, because another program is using “{page}”. Close any program that has it open, then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoPageInUseByAnotherProgram</c>.</summary>
+    internal const string RedoPageInUseByAnotherProgram = "Plantoir could not redo {action}, because another program is using “{page}”. Close any program that has it open, then choose Edit > Redo again.";
+
+    /// <summary><c>undo.wording.editUndoFileReadOnlyOnWindows</c>.</summary>
+    internal const string UndoFileReadOnly = "Plantoir could not undo {action}, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoFileReadOnlyOnWindows</c>.</summary>
+    internal const string RedoFileReadOnly = "Plantoir could not redo {action}, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Redo again.";
+
+    /// <summary><c>undo.wording.editUndoCouldNotTellWhy</c>: the plain fallback, on both platforms since Round 39 number 1.</summary>
+    internal const string UndoCouldNotTellWhy = "Plantoir could not undo {action}. Choose Edit > Undo again.";
+
+    /// <summary><c>undo.wording.editRedoCouldNotTellWhy</c>.</summary>
+    internal const string RedoCouldNotTellWhy = "Plantoir could not redo {action}. Choose Edit > Redo again.";
+
+    /// <summary><c>undo.wording.inUseSettingsChangeAction.words</c>: a Settings change's plain item, in place of an action's name.</summary>
+    internal const string SettingsChangeAction = "this change";
+
     /// <summary>The trail's reason when the step the item named is no longer the newest.</summary>
     internal const string ReasonNotTheNamedStep = "the step it named was no longer the newest";
 
@@ -78,20 +124,21 @@ internal static class EditUndoWording
     /// its first ". " BEFORE anything is put in, so a page named "Unit 1.
     /// Introduction" is never cut (the mac's u7-25 review, MEDIUM 1).
     /// </summary>
-    internal static EditUndoSaid Parts(string template, string action, string? page = null, string? course = null)
+    internal static EditUndoSaid Parts(string template, string action, string? page = null, string? course = null, string? program = null)
     {
         int end = template.IndexOf(". ", StringComparison.Ordinal);
         string title = template.Substring(0, end + 1);
         string message = template.Substring(end + 2);
-        return new EditUndoSaid(Fill(title, action, page, course), Fill(message, action, page, course)) { TitleIsTheFirstSentence = true };
+        return new EditUndoSaid(Fill(title, action, page, course, program), Fill(message, action, page, course, program)) { TitleIsTheFirstSentence = true };
     }
 
-    /// <summary>The placeholders put in: the action, the page, the course, and this app's word for the computer.</summary>
-    private static string Fill(string text, string action, string? page, string? course)
+    /// <summary>The placeholders put in: the action, the page, the course, the program, and this app's word for the computer.</summary>
+    private static string Fill(string text, string action, string? page, string? course, string? program)
     {
         string filled = text.Replace("{action}", action, StringComparison.Ordinal);
         if (page is not null) filled = filled.Replace("{page}", page, StringComparison.Ordinal);
         if (course is not null) filled = filled.Replace("{course}", course, StringComparison.Ordinal);
+        if (program is not null) filled = filled.Replace("{program}", program, StringComparison.Ordinal);
         filled = filled.Replace("{disk}", DiskFullDisk, StringComparison.Ordinal);
         return filled.Replace("{computer}", MachineWord.Name, StringComparison.Ordinal);
     }
@@ -112,9 +159,23 @@ internal static class EditUndoWording
     /// ruled words (<see cref="CouldNotGoAhead"/>), a plain item (a Settings change), a busy course not known, a
     /// step no longer the one named.
     /// </summary>
-    internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged)
+    /// <remarks>
+    /// <paramref name="holders"/> is what Windows says holds the file
+    /// (<see cref="FileToAskAbout"/>, <see cref="IProgramUsingAFile"/>; null:
+    /// not asked). An in-use sentence is said only when the file was shown to
+    /// be in use (<see cref="ShownInUse"/>); one name: the program by name,
+    /// else "another program" (Round 38 number 1). Every other refusal says
+    /// what it said before.
+    /// </remarks>
+    internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged, FileHolders? holders = null)
     {
         if (outcome.NotTheNamedStep) return null;
+        if (ShownInUse(outcome, holders))
+        {
+            string? program = holders is { Kind: FileHoldersKind.OneName } named ? named.Name : null;
+            return InUse(backward, judged.Name ?? SettingsChangeAction, program, outcome.Refusal!.Path!);
+        }
+        if (NotShownInUseOrWrite(outcome) is { } said) return said(backward, judged.Name ?? SettingsChangeAction);
         if (judged.Name is not { } action) return null;
         switch (outcome.Kind)
         {
@@ -154,6 +215,76 @@ internal static class EditUndoWording
         // names it. Its own name is a question for Russell (PARKED).
         if (!IsATeachersPageOrFolder(refusal.Path)) return null;
         return Parts(backward ? UndoCouldNotBeChanged : RedoCouldNotBeChanged, action, page: PageName(refusal.Path));
+    }
+
+    /// <summary>
+    /// Round 38 number 1: the file to ask Windows about, when the refusal is a
+    /// file of the course in use that is not one of the teacher's own pages or
+    /// folders (those keep Round 33's "“{page}” could not be changed"); null
+    /// otherwise, and for an in-use refusal that names no file.
+    /// </summary>
+    internal static string? FileToAskAbout(UndoOutcome outcome)
+    {
+        if (outcome.NotTheNamedStep || outcome.Kind != UndoOutcomeKind.Refused) return null;
+        if (outcome.Refusal is not { Kind: UndoRefusalKind.FileIsInUse, Path: { Length: > 0 } path }) return null;
+        // Round 39 number 2: a teacher's own page is asked about too.
+        return path;
+    }
+
+    /// <summary>
+    /// The review of Round 38 Windows, MEDIUM 1: a file asked about is said to
+    /// be in use only when Windows said sharing or lock violation, or the
+    /// Restart Manager found a holder other than Plantoir; never when only
+    /// Plantoir held it (LOW 2: what was said before, and the trail says so).
+    /// Access denied with no holder, a path gone, a device not ready: not in
+    /// use (Round 39 number 1's read-only sentence or plain fallback, or for a
+    /// teacher's page Round 33's).
+    /// </summary>
+    internal static bool ShownInUse(UndoOutcome outcome, FileHolders? holders)
+    {
+        if (FileToAskAbout(outcome) is null) return false;
+        if (holders is { OnlyPlantoir: true }) return false;
+        if (holders is { AnotherHolderFound: true }) return true;
+        return outcome.Refusal!.SharingViolation;
+    }
+
+    /// <summary>The trail's words added when only Plantoir held the file when asked (LOW 2).</summary>
+    internal const string OnlyPlantoirHeldIt = " (only Plantoir held it when asked)";
+
+    /// <summary>
+    /// The in-use sentence: the program by name when Windows named one, else
+    /// "another program"; a teacher's own page or folder by its name (Round 39
+    /// number 2), any other file as "one of this course's files" (Round 38).
+    /// </summary>
+    private static EditUndoSaid InUse(bool backward, string action, string? program, string path)
+    {
+        bool named = !string.IsNullOrWhiteSpace(program);
+        if (IsATeachersPageOrFolder(path))
+        {
+            string page = PageName(path);
+            if (named) return Parts(backward ? UndoPageInUseByAProgram : RedoPageInUseByAProgram, action, page: page, program: program);
+            return Parts(backward ? UndoPageInUseByAnotherProgram : RedoPageInUseByAnotherProgram, action, page: page);
+        }
+        if (named) return Parts(backward ? UndoInUseByAProgram : RedoInUseByAProgram, action, program: program);
+        return Parts(backward ? UndoInUseByAnotherProgram : RedoInUseByAnotherProgram, action);
+    }
+
+    /// <summary>
+    /// Round 39 number 1, a file that is not one of the teacher's own and was
+    /// not shown in use: access denied (no permission), or a write refused for
+    /// permission, says the read-only sentence with File Explorer; any other
+    /// cause Windows cannot tell says the plain fallback. A full disk keeps its
+    /// own sentence; a teacher's own page keeps Round 33's; null otherwise.
+    /// </summary>
+    private static Func<bool, string, EditUndoSaid>? NotShownInUseOrWrite(UndoOutcome outcome)
+    {
+        if (outcome.Kind != UndoOutcomeKind.Refused) return null;
+        if (outcome.Refusal is not { Path: { Length: > 0 } path } refusal || IsATeachersPageOrFolder(path)) return null;
+        Func<bool, string, EditUndoSaid> readOnly = (backward, action) => Parts(backward ? UndoFileReadOnly : RedoFileReadOnly, action);
+        Func<bool, string, EditUndoSaid> fallback = (backward, action) => Parts(backward ? UndoCouldNotTellWhy : RedoCouldNotTellWhy, action);
+        if (refusal.Kind == UndoRefusalKind.FileIsInUse) return refusal.AccessDenied && !refusal.SharingViolation ? readOnly : fallback;
+        if (refusal.Kind == UndoRefusalKind.CouldNotWrite && !refusal.DiskIsFull) return refusal.EveryKeptNameTaken ? fallback : readOnly;
+        return null;
     }
 
     /// <summary>

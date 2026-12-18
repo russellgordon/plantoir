@@ -461,14 +461,11 @@ final class UndoMenuState {
                 }
                 tokens.append(token)
             }
-            // `nonisolated(unsafe)` for the tokens alone: they are handed
-            // straight back to the notification centre, which is
-            // thread-safe, and touched nowhere else.
-            nonisolated(unsafe) let observers: [any NSObjectProtocol] = tokens
+            // The tokens go behind a lock, so the end of the stream may
+            // remove them from any thread (#1094).
+            let observers: NotificationTokens = NotificationTokens(tokens)
             continuation.onTermination = { _ in
-                for observer in observers {
-                    NotificationCenter.default.removeObserver(observer)
-                }
+                observers.removeAll()
             }
         }
     }

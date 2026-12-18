@@ -18930,6 +18930,24 @@ allowance is the old-name migration's read of `ca.russellgordon.QuartzTeachers`,
 which is skipped under a state folder so a fresh run never imports the
 teacher's old preferences into it.
 
+**Off the main actor, a store is named, never shared (#1094 P2).**
+`UserDefaults` is not `Sendable` in the SDK, so `PlantoirDefaults.shared` is
+`@MainActor` (the windows, `@AppStorage`, `AppSettings`). Code on another
+thread (Undo, Redo and recovery, through `UndoAppPreferences`; a scheduled
+deploy's run) holds a `PreferenceStore` (`.theApps` or a test's
+`.suite(name:)`) and resolves it at each use with
+`PlantoirDefaults.defaultsOffTheMainActor(_:)`: `UserDefaults.standard` with
+no state folder (the very object `shared` is, so a teacher's run is as
+before), a new instance of the state folder's path suite with one (the same
+storage). `AppSettings` therefore follows `didChangeNotification` from every
+store (`object: nil`): a write through another instance of its suite is
+posted under that instance (measured), and `followTheStore` reads only its own
+store and changes only what differs. `@AppStorage` needed nothing: KVO
+crosses instances (measured). Rejected: a `Mutex<UserDefaults>` (`@AppStorage`
+needs the instance itself), a new instance at each read of `shared` (breaks
+every `===` guard), and hopping Undo's write to the main actor (Undo's thread
+holds the list's lock, which the main actor may be waiting for).
+
 **Refused under the flag**, each with a pure predicate the unit suite pins:
 `launchctl` (`LaunchControl.mayReachLaunchd` — a plist written under a state
 folder and handed to the real launchd would fire a real publish at a real
@@ -21531,8 +21549,13 @@ app uses, `undoNewestAndRederive`, `redoNewestAndRederive`,
 check, the swaps, the closing line) synchronously and then, with the lock
 released, AWAIT each runner on its own actor. The main actor is never
 blocked while the lock is held and the lock never waits for the main
-actor. U7 calls `UndoMaintainers.registerTheAppsFrontPage()` with the
-switch. Recovery re-derives every step it settles, whichever way
+actor. The app registers its runners once, at the process's start
+(`UndoAppStartUp.registerTheAppsMaintainers()`, called from
+`PlantoirMain.main` before `QuartzTeachersApp.main()`), so before any Edit
+menu, the launch's recovery, the assistant's server or a scheduled deploy;
+it registers nothing under the test host, where each test registers the
+runner or a stand-in (#899, mac-d: until 2026-12-18 nothing in the app
+registered it, so these steps were greyed in Edit > Undo). Recovery re-derives every step it settles, whichever way
 (re-deriving is idempotent), and a step that keeps a file true by a rule is
 settled ONLY by a recovery that re-derives: a recovery run inside another
 write's lock (U1's door, `undoNewest` alone) leaves it in flight, and the
@@ -21553,8 +21576,13 @@ which costs nothing when nothing is stale.
 **Conditions U7 must meet before the switch (left by U2b's reviews):**
 
 - **Register the app's front-page runner at launch, before any recovery.**
-  No app code calls `UndoMaintainers.registerTheAppsFrontPage()` today;
-  only the tests do. While none is registered, a step a dead process left
+  Met (#899, mac-d): `UndoAppStartUp`, from `PlantoirMain.main`;
+  `UndoAppStartUpTests` proves the app's start calls it, that every
+  maintainer this version knows gets a runner, that the real runner keeps
+  the front page true through Undo and Redo, and that a dead front-page step
+  is settled by `recoverAndRederive` with the front page right afterwards
+  (`testADeadFrontPageStepIsSettledByRecoveryAndTheFrontPageIsRight`).
+  Before it, while none was registered, a step a dead process left
   holding a `recompute` is never settled, so the plain doors refuse
   ("another change is under way") on that course for as long as the step
   waits, which, with no runner, is for ever (the fourth review of U2b,
