@@ -501,7 +501,11 @@ public static class CourseRestorer
     /// is now archived first and left in place, then <see cref="RestoreBackup"/>,
     /// then the trail line, once it has happened. Throws as they do.
     /// </summary>
-    public static async Task<RestoreSwap.Restored> RestoreWholeCourse(BackupItem item, Course? current, string coursesDirectory)
+    public static Task<RestoreSwap.Restored> RestoreWholeCourse(BackupItem item, Course? current, string coursesDirectory) =>
+        RestoreWholeCourse(item, current, coursesDirectory, undo: null);
+
+    /// <summary>The same, on <paramref name="undo"/>'s list (a test's), or the working folder's own when null (#949 S4b).</summary>
+    internal static async Task<RestoreSwap.Restored> RestoreWholeCourse(BackupItem item, Course? current, string coursesDirectory, UndoForThisProcess? undo)
     {
         // The course held for the whole run, given back however it ends
         // (#899 W8b-19a1, the mac's restoreBackup: take first, then work): a
@@ -566,14 +570,17 @@ public static class CourseRestorer
         RefuseIfAnyApplies(workingFolder, item.CourseCode, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.AfterTheArchive, backupFileName);
         // The third, immediately before the swapping record (sequence 13), with this restore's own staging folder,
         // whose record is written by then and is not counted; refused there, the staging goes and nothing moved.
+        // #949 S4b: the restore is ONE step, begun after the third ask and before the swapping record.
+        var step = new UndoRestoreBackupStep(workingFolder, item.CourseCode, item.FilePath, archivedFirst, item.IsSmall, undo);
         var hooks = RestoreSwap.Hooks.Real with
         {
             BeforeTheSwap = staging => RefuseIfAnyApplies(workingFolder, item.CourseCode, staging, lease.Claim,
                 WholeCourseRestoreTrail.AskedWhen.BeforeTheSwap, backupFileName),
+            BeginTheStep = (payload, isAnArrival) => BeginTheRestoresStep(step, payload, isAnArrival, item.CourseCode),
         };
         // RestoreBackup's one call, told whether the course was archived first and when, so a stop says where it is.
         var restored = RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, hooks,
-            archivedFirst: archivedFirst, archiveBegan: archiveBegan);
+            archivedFirst: archivedFirst, archiveBegan: archiveBegan, step: step);
         ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup,
             RestoredTrailLine(item, archivedFirst, coursesDirectory));
         return restored;
@@ -586,7 +593,8 @@ public static class CourseRestorer
     /// Restore Course and the Archived whole course all come through here.
     /// </summary>
     internal static RestoreSwap.Restored RestoreWholeCourseFrom(string zipPath, string courseCode, string coursesDirectory, RestoreSwap.Hooks hooks,
-        string? archivedFirst = null, bool fromArchived = false, DateTime? archiveBegan = null, Func<UndoListForARestore>? theList = null)
+        string? archivedFirst = null, bool fromArchived = false, DateTime? archiveBegan = null, Func<UndoListForARestore>? theList = null,
+        UndoRestoreBackupStep? step = null)
     {
         bool archived = archivedFirst is not null;
         string backupFileName = Path.GetFileName(zipPath);
@@ -598,12 +606,15 @@ public static class CourseRestorer
         hooks = hooks with
         {
             HoldingTheListAcrossTheSwap = swap =>
-                UndoRestoreSetAside.SwapHoldingTheList(["courses/" + courseCode], workingFolderRoot, courseCode, list, swap),
+                UndoRestoreSetAside.SwapHoldingTheList(["courses/" + courseCode], workingFolderRoot, courseCode, list, swap,
+                    ownStep: () => step?.Seq),
         };
         RestoreSwap.Restored restored;
         try { restored = RestoreSwap.Restore(zipPath, courseCode, coursesDirectory, hooks, archivedFirst, fromArchived, archiveBegan); }
         catch (RestoreSwap.Failure failure)
         {
+            // #949 S4b: the step closed as the restore ended (stopped part way: interrupted; otherwise failed).
+            step?.Close(failure);
             // The one place the engine's failure is said, so its line goes here, once (873-7b).
             WholeCourseRestoreTrail.NoteTheEngineFailure(failure, courseCode, backupFileName);
             // Read from the course after the way back: a mix never has its settings (sequence step 17).
@@ -615,6 +626,7 @@ public static class CourseRestorer
             // A refusal was noted where it was asked; the unpack's unreadable archive is the backup that could not be
             // read; a small backup none of whose pictures could be found is the pictures' phrase, any other problem of
             // theirs "it could not finish" (the mac's noteLeftAsItWas(_ error:), #912 W8a).
+            step?.Close(error);
             object? kind = error.Data[WholeCourseRestoreTrail.Kind];
             if (kind is not WholeCourseRestoreTrail.Refusal)
             {
@@ -629,8 +641,27 @@ public static class CourseRestorer
             }
             throw;
         }
+        step?.Close(null);
         WholeCourseRestoreTrail.NoteWhatWasKept(restored, courseCode);
         return restored;
+    }
+
+    /// <summary>
+    /// The restore's step begun (#949 S4b); a list held by another change
+    /// refuses it with nothing moved, said as Restore Course's own sentence
+    /// with Round 18's trail line (Win-36), as Restore from Archive does.
+    /// </summary>
+    private static string? BeginTheRestoresStep(UndoRestoreBackupStep step, string payload, bool isAnArrival, string courseCode)
+    {
+        try { return step.Begin(payload, isAnArrival); }
+        catch (UndoStepAnotherChangeException another)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
+                RefusedForAnotherChange.RestoreCourseTrailLine(courseCode, another.ListIsBusy), courseCode, 0);
+            var refused = new RestoreException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreCourse(courseCode, another.ListIsBusy)));
+            refused.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Refusal;
+            throw refused;
+        }
     }
 
     /// <summary>

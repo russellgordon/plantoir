@@ -1,0 +1,186 @@
+using System.Text.Json.Nodes;
+using Plantoir.Core.Models;
+
+namespace Plantoir.Core.Undo;
+
+/// <summary>
+/// #949 S4b (the mac's <c>UndoRestoreBackupStep</c>, u7-5b and u7-5c):
+/// Restore from Backup of a whole course is ONE step, <c>restoreFromBackup</c>,
+/// <c>madeBy: menu</c>, <c>holds: course</c>, no section, begun once the
+/// backup is unpacked, checked, its pictures in and the third refusal asked,
+/// before the record goes <c>swapping</c> (which names it), and closed after
+/// the swap. Over a course that is there: one <c>replaceContents</c> at
+/// <c>courses/&lt;CODE&gt;</c> (before: the safety archive, with what it leaves
+/// out held; after: the backup). As an arrival: one <c>createTree</c> held by
+/// the backup where it is in Backups (never moved). Plus <c>storeHeld</c> for
+/// a small backup's pictures. No reference shelf on Windows (#823).
+/// </summary>
+internal sealed class UndoRestoreBackupStep
+{
+    // MARK: - Stored properties
+
+    private readonly string _root;
+    private readonly string _code;
+    private readonly string _backup;
+    private readonly string? _archive;
+    private readonly bool _isSmall;
+    private readonly UndoForThisProcess? _undo;
+    private UndoDoor? _door;
+    private long? _seq;
+    private string? _leftOutZip;
+
+    // MARK: - Computed properties
+
+    /// <summary>The step's number once begun, else null.</summary>
+    internal long? Seq => _seq;
+
+    private string Place => "courses/" + _code;
+
+    // MARK: - Initializer
+
+    internal UndoRestoreBackupStep(string workingFolder, string courseCode, string backupZip, string? safetyArchive, bool isSmall, UndoForThisProcess? undo)
+    {
+        _root = Path.GetFullPath(workingFolder);
+        _code = courseCode;
+        _backup = Path.GetFullPath(backupZip);
+        _archive = safetyArchive is null ? null : Path.GetFullPath(safetyArchive);
+        _isSmall = isSmall;
+        _undo = undo;
+    }
+
+    // MARK: - Functions
+
+    /// <summary>
+    /// The begin (<see cref="RestoreSwap.Hooks.BeginTheStep"/>): the step's
+    /// <c>&lt;computer id&gt;-&lt;seq&gt;</c>, or null when no step is made (a
+    /// course folder there with no safety archive: set aside). A list that
+    /// cannot take it refuses the restore with nothing moved.
+    /// </summary>
+    internal string? Begin(string payload, bool isAnArrival)
+    {
+        if (!isAnArrival && _archive is null) return null;
+        string courseFolder = Path.Combine(_root, "courses", _code);
+        JsonObject op;
+        var blobs = new List<byte[]>();
+        if (isAnArrival)
+        {
+            if (UndoTreeReading.Read(payload, UndoListingRules.ForPlace(Place)) is not UndoTreeReading.Tree tree)
+                throw Refused(new UndoRefusal(UndoRefusalKind.CannotTellNow, _code));
+            blobs.Add(tree.Listing.Bytes);
+            op = new JsonObject
+            {
+                ["kind"] = UndoOp.CreateTree, ["path"] = Place, ["listingSha"] = tree.Listing.Sha,
+                ["blobs"] = new JsonArray(tree.Listing.Sha),
+                // The backup where it is: no move of it, so it stays in Backups both ways.
+                ["heldBy"] = new JsonObject
+                {
+                    ["zip"] = CourseArchiver.RelativeTo(_root, _backup), ["identity"] = CourseArchiver.IdentityOf(_backup),
+                    ["inZip"] = Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)),
+                },
+            };
+        }
+        else
+        {
+            UndoTreeListing? listingBefore = UndoReplaceContents.Listing(courseFolder);
+            UndoTreeListing? listingAfter = UndoReplaceContents.Listing(payload);
+            if (listingBefore is null || listingAfter is null)
+                throw Refused(new UndoRefusal(UndoRefusalKind.CannotTellNow, _code));
+            blobs.Add(listingBefore.Bytes);
+            blobs.Add(listingAfter.Bytes);
+            op = new JsonObject
+            {
+                ["kind"] = UndoOp.ReplaceContents, ["path"] = Place,
+                ["before"] = Side(_archive!, Path.GetFileName(Path.TrimEndingDirectorySeparator(courseFolder)), listingBefore.Sha),
+                ["after"] = Side(_backup, Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)), listingAfter.Sha),
+                ["blobs"] = new JsonArray(listingBefore.Sha, listingAfter.Sha),
+            };
+            CourseArchiver.HeldBeside held = CourseArchiver.HoldWhatTheArchiveLeavesOut(courseFolder, _archive!, _root);
+            _leftOutZip = held.Zip;
+            if (held.Zip is not null)
+                op["leftOut"] = new JsonObject { ["zip"] = CourseArchiver.RelativeTo(_root, held.Zip), ["identity"] = CourseArchiver.IdentityOf(held.Zip) };
+            if (held.AddOns.Count > 0)
+            {
+                var ids = new JsonArray();
+                foreach (string id in held.AddOns) ids.Add(id);
+                op["addOns"] = ids;
+            }
+        }
+        var draft = new UndoOpsDraft
+        {
+            ActionKey = "restoreFromBackup",
+            MadeBy = "menu",
+            WorkingFolder = _root,
+            Course = _code,
+            Class = "A",
+            Holds = "course",
+            Ops = [op],
+            Blobs = blobs,
+            PicturesToHold = PicturesToHold(),
+        };
+        UndoOutcome begun;
+        try
+        {
+            _door = _undo?.Door() ?? UndoLists.Current.ForWorkingFolder(_root).Door();
+            begun = _door.BeginOnly(draft);
+        }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        {
+            begun = new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
+        }
+        if (begun.Kind == UndoOutcomeKind.Applied)
+        {
+            _seq = begun.Seq;
+            return $"{_door.Journal.ComputerId()}-{_seq}";
+        }
+        LetGoOfTheLeftOutZip();
+        if (begun.Kind == UndoOutcomeKind.AnotherChangeIsUnderWay) throw new UndoStepAnotherChangeException(begun.ListIsBusy);
+        throw Refused(begun.Refusal ?? new UndoRefusal(UndoRefusalKind.CouldNotWrite));
+    }
+
+    /// <summary>The close after the restore: <c>applied</c>, or how it stopped.</summary>
+    internal void Close(Exception? error)
+    {
+        if (_seq is not long seq || _door is null) return;
+        if (error is null)
+        {
+            _door.CloseBegun(seq, "applied");
+            return;
+        }
+        if (error is RestoreSwap.Failure.StoppedPartWay)
+        {
+            _door.CloseBegun(seq, "interrupted", "begin", UndoRestoreSetAside.Reason, [Place]);
+            return;
+        }
+        _door.CloseBegun(seq, "failed", "begin", "actionStopped");
+        LetGoOfTheLeftOutZip();
+    }
+
+    private JsonObject Side(string zip, string inZip, string listingSha) => new()
+    {
+        ["zip"] = CourseArchiver.RelativeTo(_root, zip), ["identity"] = CourseArchiver.IdentityOf(zip),
+        ["inZip"] = inZip, ["listingSha"] = listingSha,
+    };
+
+    /// <summary>A small backup's pictures, held in the store while the step is on the list (as Delete Backup's).</summary>
+    private HashSet<string> PicturesToHold()
+    {
+        var pictures = new HashSet<string>(StringComparer.Ordinal);
+        if (!_isSmall) return pictures;
+        try
+        {
+            var list = new SharedMediaStore(Path.Combine(_root, "courses")).ListOfBackupNamed(Path.GetFileName(_backup), _backup);
+            pictures.UnionWith(list.Checksums);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SharedMediaProblem) { }
+        return pictures;
+    }
+
+    private void LetGoOfTheLeftOutZip()
+    {
+        if (_leftOutZip is null) return;
+        try { File.Delete(_leftOutZip); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        _leftOutZip = null;
+    }
+
+    private static UndoStepRefusedException Refused(UndoRefusal refusal) => new(refusal, "the list of changes could not take the step");
+}

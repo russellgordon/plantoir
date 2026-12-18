@@ -222,6 +222,9 @@ internal sealed partial class UndoDoor
 
     /// <summary>A test's seams (a put-back that fails, a kill point), carried onto an outside assistant's list of its own (#949 W1).</summary>
     internal UndoSeams? Seams => _seams;
+
+    /// <summary>The list this door writes (#949 S4b: the step id a restore record names).</summary>
+    internal UndoJournal Journal => _journal;
     private readonly IUndoMaintainers? _maintainers;
     private readonly JsonObject _process;
     private readonly TimeSpan _finishWait;
@@ -342,6 +345,63 @@ internal sealed partial class UndoDoor
     /// </summary>
     internal UndoOutcome Perform(UndoOpsDraft draft)
     {
+        UndoOutcome begun = BeginOps(draft, out UndoStep? step, out string root);
+        if (begun.Kind != UndoOutcomeKind.Applied) return begun;
+        long seq = begun.Seq!.Value;
+        if (Stops("afterBegin")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
+        UndoCheck.PlanResult plan;
+        try
+        {
+            plan = UndoCheck.Plan(step!.Ops, backward: false, relative => UndoCurrent.Read(FullPath(root, relative)), _journal.Blob,
+                                  whole: new UndoWholeReads(root, _places), takingIn: draft.TakenIn,
+                                  blobIsHeld: name => File.Exists(_journal.BlobPath(name)));
+        }
+        catch (UndoListUnreadableException)
+        {
+            Finish(seq, "failed", "begin", "refused");
+            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
+        }
+        if (plan is not UndoCheck.PlanResult.Ready ready)
+        {
+            Finish(seq, "failed", "begin", "refused");
+            return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: RefusalOf(plan));
+        }
+        return MakeTheStep(seq, TargetsOf(ready, root), root, step.Ops, alreadyAskedAfterBegin: true);
+    }
+
+    /// <summary>
+    /// #949 S4b (the mac's <c>JournaledWrite.beginOps</c>): a step whose
+    /// change its action makes itself (Restore from Backup's swap), read back,
+    /// checked and begun exactly as <see cref="Perform(UndoOpsDraft)"/> begins
+    /// one, nothing changed. <see cref="UndoOutcomeKind.Applied"/> with the
+    /// step's number when begun; any other outcome is a refusal with nothing
+    /// written. The action closes it with <see cref="CloseBegun"/>.
+    /// </summary>
+    internal UndoOutcome BeginOnly(UndoOpsDraft draft) => BeginOps(draft, out _, out _);
+
+    /// <summary>
+    /// The close of a step begun by <see cref="BeginOnly"/>: <c>applied</c>;
+    /// <c>failed</c>/<c>begin</c>/<c>actionStopped</c> when the action left
+    /// everything as it was; <c>interrupted</c>/<c>begin</c>/<paramref name="reason"/>
+    /// naming <paramref name="paths"/> when it stopped part way.
+    /// </summary>
+    internal void CloseBegun(long seq, string name, string? phase = null, string? reason = null, IReadOnlyList<string>? paths = null)
+    {
+        if (paths is null)
+        {
+            Finish(seq, name, phase, reason);
+            return;
+        }
+        JsonObject line = UndoRecovery.Interrupted(seq, phase ?? "begin", reason ?? "", paths);
+        try { _journal.WriteClosingOrKeep(line, _finishWait, thenInTheSameHold: RecoverThenPrune); }
+        catch (Exception error) when (IsAFailureOfTheList(error)) { Abandon(seq, WorkingStateOf(name, phase)); }
+    }
+
+    /// <summary>The checks and the begin of <see cref="Perform(UndoOpsDraft)"/>; Applied carries the step's number.</summary>
+    private UndoOutcome BeginOps(UndoOpsDraft draft, out UndoStep? begunStep, out string root)
+    {
+        begunStep = null;
+        root = draft.WorkingFolder ?? "";
         JsonObject header = Header(draft.ActionKey, draft.ActionArguments, draft.MadeBy, draft.Course, draft.Section, draft.Class, draft.Holds);
         bool hasAContentOp = false;
         foreach (JsonNode? op in draft.Ops)
@@ -418,7 +478,6 @@ internal sealed partial class UndoDoor
         }
         catch (UndoListUnreadableException) { return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep); }
 
-        string root = draft.WorkingFolder ?? "";
         // #949 S1: a folder held by a zip is taken out only while that very zip
         // can put it back (identity, never opened); a step that puts one in
         // place takes in a folder its maker unzipped (TakenIn, S3 and S4b).
@@ -456,25 +515,8 @@ internal sealed partial class UndoDoor
             // written.
             return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
         }
-        if (Stops("afterBegin")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
-        UndoCheck.PlanResult plan;
-        try
-        {
-            plan = UndoCheck.Plan(step.Ops, backward: false, relative => UndoCurrent.Read(FullPath(root, relative)), _journal.Blob,
-                                  whole: new UndoWholeReads(root, _places), takingIn: draft.TakenIn,
-                                  blobIsHeld: name => File.Exists(_journal.BlobPath(name)));
-        }
-        catch (UndoListUnreadableException)
-        {
-            Finish(seq, "failed", "begin", "refused");
-            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
-        }
-        if (plan is not UndoCheck.PlanResult.Ready ready)
-        {
-            Finish(seq, "failed", "begin", "refused");
-            return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: RefusalOf(plan));
-        }
-        return MakeTheStep(seq, TargetsOf(ready, root), root, step.Ops, alreadyAskedAfterBegin: true);
+        begunStep = step;
+        return new UndoOutcome(UndoOutcomeKind.Applied, Seq: seq);
     }
 
     /// <summary>

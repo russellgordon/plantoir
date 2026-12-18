@@ -88,6 +88,16 @@ public static class RestoreSwap
         /// </summary>
         public Action<string>? CheckPayload { get; init; }
 
+        /// <summary>
+        /// #949 S4b (the mac's <c>context.journalStepAtTheSwap</c>): Restore
+        /// from Backup's one step, begun once the payload is unpacked, checked,
+        /// its pictures in and the third refusal asked, given the unpacked
+        /// course and whether this is an arrival, before the <c>swapping</c>
+        /// record, which carries what it returns (the step, or null for none).
+        /// A throw refuses the restore: the staging goes and nothing has moved.
+        /// </summary>
+        public Func<string, bool, string?>? BeginTheStep { get; init; }
+
         /// <summary>A test's look at the unpack, after each entry of the backup is written (its count); null in the app.</summary>
         public Action<int>? UnpackedAnEntry { get; init; }
 
@@ -570,6 +580,7 @@ public static class RestoreSwap
                 // round-three review: decided by the door a moment earlier, a folder made in that gap had its one page
                 // removed). No archive and a course folder that is there: the copy is kept whole (keptFolders).
                 bool isAnArrival = !Directory.Exists(course);
+                if (hooks.BeginTheStep is { } beginTheStep) record.JournalStep = beginTheStep(payload, isAnArrival) ?? record.JournalStep;
                 if (archivedFirst is null && !isAnArrival) record.KeepsWhatWasReplaced = true;
                 if (isAnArrival)
                 {

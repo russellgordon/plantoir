@@ -66,7 +66,7 @@ internal static class UndoRestoreSetAside
     /// <param name="theList">The list to hold, asked for only when the folder has an identifier.</param>
     /// <returns>The numbers of the steps it set aside.</returns>
     internal static IReadOnlyList<long> SwapHoldingTheList(IReadOnlyList<string> replacedPlaces, string workingFolderRoot, string course,
-                                                           Func<UndoListForARestore> theList, Func<bool> swap)
+                                                           Func<UndoListForARestore> theList, Func<bool> swap, Func<long?>? ownStep = null)
     {
         FolderIdentityFile.Answer identity =
             new FolderIdentityFile(Path.Combine(workingFolderRoot, "courses", ".internal", "folder-id"), TimeProvider.System).Read();
@@ -89,7 +89,7 @@ internal static class UndoRestoreSetAside
             {
                 swapRan = true;
                 replacedFiles = swap();
-                if (replacedFiles) setAside = SetAsideSteps(replacedPlaces, workingFolder, writer, list.Trail);
+                if (replacedFiles) setAside = SetAsideSteps(replacedPlaces, workingFolder, writer, list.Trail, ownStep?.Invoke());
             }, wait: list.FinishWait);
         }
         catch (UndoJournalException error) when (error.Failure == UndoJournalFailure.LockBusy && !swapRan)

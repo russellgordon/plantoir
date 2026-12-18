@@ -500,7 +500,7 @@ public static class CourseArchiver
     public sealed class RemovalRefusedForAnotherChange(string message) : Exception(message);
 
     /// <summary>What a removal holds beside its archive: the left-out zip (null when nothing is left out) and the add-ons named, never held.</summary>
-    private sealed record HeldBeside(string? Zip, List<string> AddOns);
+    internal sealed record HeldBeside(string? Zip, List<string> AddOns);
 
     /// <summary>Called while the left-out zip is being written (a test looks at what is under way); nothing in the product sets it.</summary>
     [ThreadStatic] internal static Action? WhileTheLeftOutZipIsWritten;
@@ -515,7 +515,7 @@ public static class CourseArchiver
     /// is left out. A link is never followed (#1055). A zip that cannot be
     /// written fails the removal as the archive's own does, and is deleted.
     /// </summary>
-    private static HeldBeside HoldWhatTheArchiveLeavesOut(string folderPath, string archivePath, string workingFolder)
+    internal static HeldBeside HoldWhatTheArchiveLeavesOut(string folderPath, string archivePath, string workingFolder)
     {
         string rootName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folderPath));
         var addOns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
