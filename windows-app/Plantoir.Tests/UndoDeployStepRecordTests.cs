@@ -15,6 +15,8 @@ namespace Plantoir.Tests;
 /// (<c>shared-rules.json</c> → <c>undo.deployStep</c>). A fake launcher
 /// prints the <c>PLANTOIR_DEPLOY_REPLACED:</c> lines; no test reaches a host.
 /// </summary>
+// Process-wide: the activity trail's path (SharedActivityState, CLAUDE.md "Tests").
+[Collection(SharedActivityState.Name)]
 public sealed class UndoDeployStepRecordTests : IDisposable
 {
     private readonly string _folder = RunOwnedTempFolders.Create("plantoir-d2a-");
@@ -228,7 +230,23 @@ public sealed class UndoDeployStepRecordTests : IDisposable
         Assert.Equal("deploySection", step.Step.ActionKey);
         Assert.Equal(ContractTarget("ICS3U", 1, "netlify"), Assert.Single(ExternalOps(step)).Target);
         Assert.Contains("courses/ICS3U/.publish_state/section1.json", WrittenPaths(step));
+        // The trail says the stamp was written, in the Deploy button's words (the mac's noteWhatWentOut).
+        Assert.Contains("recorded ICS3U-S1's pages as deployed to Netlify", TrailText(), StringComparison.Ordinal);
     }
+
+    /// <summary>The stamp's two trail lines, one function for both loops: recorded, or deployed and not noted down.</summary>
+    [Fact]
+    public void TheStampsTrailLineIsTheButtonsWords()
+    {
+        MultiDestinationDeployRunner.NoteWhatWentOut("ICS3U", 1, ["Netlify", "Cloudflare Pages"], recorded: true);
+        MultiDestinationDeployRunner.NoteWhatWentOut("ICS3U", 1, ["Netlify"], recorded: false);
+        string trail = TrailText();
+        Assert.Contains("recorded ICS3U-S1's pages as deployed to Netlify and Cloudflare Pages", trail, StringComparison.Ordinal);
+        Assert.Contains("deployed ICS3U-S1 to Netlify, but could not note it down — the window will still say Edited", trail,
+                        StringComparison.Ordinal);
+    }
+
+    private string TrailText() => File.Exists(_trail) ? File.ReadAllText(_trail) : "";
 
     /// <summary>(7) An outside assistant's deploy makes no step and writes no stamp, as before (Round 27).</summary>
     [Fact]
@@ -236,6 +254,9 @@ public sealed class UndoDeployStepRecordTests : IDisposable
     {
         UndoForThisProcess list = List();
         await Workspace(new PrintingLauncher(), list, AssistSurface.Outside).Deploy("ICS3U", 1);
+        // This assert alone cannot fail: an outside assistant's steps go to a
+        // list of their own, never to this one. The stamp's assert below is
+        // the one that fails if the outside deploy is recorded.
         Assert.Empty(Steps(list));
         Assert.False(File.Exists(SectionPublishState.StampPath(CourseDirectory, 1)));
     }
@@ -263,6 +284,33 @@ public sealed class UndoDeployStepRecordTests : IDisposable
         Assert.True(steps[0].Step.Seq < steps[1].Step.Seq);
     }
 
+    /// <summary>
+    /// (14) The app ends during the upload (review LOW 1 (a)): nothing after
+    /// the upload runs, so no begin is on the list, the stamp is unchanged and
+    /// the fragment deploy.py wrote stays. The list makes no claim about the
+    /// deploy, as for one typed in a terminal.
+    /// </summary>
+    [Fact]
+    public async Task AnAppEndedDuringTheUploadLeavesNothingOnTheList()
+    {
+        UndoForThisProcess list = List();
+        string fragment = Path.Combine(FragmentFolder, "during.json");
+        var launcher = new PrintingLauncher
+        {
+            WhileDeploying = () =>
+            {
+                Directory.CreateDirectory(FragmentFolder);
+                File.WriteAllText(fragment, "{\"pages\":[]}");
+                throw new InvalidOperationException("the app ended here");
+            },
+        };
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Workspace(launcher, list, AssistSurface.LocalWindow).Deploy("ICS3U", 1));
+        Assert.Empty(list.Journal.Read().Folded.Steps);
+        Assert.False(File.Exists(SectionPublishState.StampPath(CourseDirectory, 1)));
+        Assert.True(File.Exists(fragment));
+    }
+
     // ---- The Deploy button's runner -----------------------------------------------
 
     /// <summary>
@@ -281,6 +329,110 @@ public sealed class UndoDeployStepRecordTests : IDisposable
         Assert.True(loop > 0 && call > finallyAfterLoop && finallyAfterLoop > loop);
         Assert.Contains("Undo.UndoDeployRecord.RecordTheDeploysStep(", source, StringComparison.Ordinal);
         Assert.Contains("leg.Runner.DeployReplacedLines", source, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// (12) The Deploy button's run itself (review MEDIUM 3): a fake
+    /// deploy.ps1 prints the line; RunAsync makes ONE deploySection step with
+    /// the contract's website op and the stamp, and says so on the trail. A
+    /// step the teacher makes while the upload runs sits BELOW the deploy's:
+    /// the list's lock is taken only after the upload.
+    /// </summary>
+    [Fact]
+    public async Task TheDeployButtonsRunIsOneStepBelowWhatWasMadeDuringTheUpload()
+    {
+        File.WriteAllText(Path.Combine(_folder, DeployCommand.ScriptName), $"Write-Output '{NetlifyLine}'\r\nexit 0\r\n");
+        Course? course = null;
+        foreach (Course found in Workspace.DiscoverCourses(_folder))
+        {
+            if (found.Code == "ICS3U") course = found;
+        }
+        Assert.NotNull(course);
+        var lists = new UndoLists(Path.Combine(_folder, "lists"), null);
+        string page = Path.Combine(CourseDirectory, "section1", "All Classes", "Day 1.md");
+        using var context = new SingleThreadContext();
+        var run = new MultiDestinationDeployRunner(context) { UndoListsOfATest = lists };
+        bool hooked = false;
+        bool madeDuringTheUpload = false;
+        run.PropertyChanged += (_, changed) =>
+        {
+            if (hooked || changed.PropertyName != nameof(MultiDestinationDeployRunner.IsRunning) || !run.IsRunning) return;
+            hooked = true;
+            ScriptRunner first = run.Legs[0].Runner;
+            first.PropertyChanged += (_, firstChanged) =>
+            {
+                // The upload has started, on the window's thread: the teacher saves a page.
+                if (madeDuringTheUpload || firstChanged.PropertyName != nameof(ScriptRunner.IsRunning) || !first.IsRunning) return;
+                madeDuringTheUpload = true;
+                var edit = new UndoActionStep(new UndoStepMaker("sheet", "savePage"), _folder, "ICS3U", 1, lists: lists);
+                edit.Write(page, "---\npublish: true\n---\nEdited during the upload.\n");
+                edit.Make();
+            };
+        };
+        await RunOn(context, () => run.RunAsync(course!, 1, [new CourseConfiguration.DeployDestination("netlify", "")], "", _folder,
+                                                buildReason: null));
+
+        Assert.True(madeDuringTheUpload, "the upload never started");
+        Assert.True(run.CurrentOutcome.AllSucceeded);
+        List<UndoFoldedStep> steps = Steps(lists.ForWorkingFolder(_folder));
+        Assert.Equal(2, steps.Count);
+        Assert.Equal("savePage", steps[0].Step.ActionKey);
+        UndoFoldedStep deploy = steps[1];
+        Assert.Equal("deploySection", deploy.Step.ActionKey);
+        Assert.True(steps[0].Step.Seq < deploy.Step.Seq);
+        Assert.Equal(ContractTarget("ICS3U", 1, "netlify"), Assert.Single(ExternalOps(deploy)).Target);
+        Assert.Contains("courses/ICS3U/.publish_state/section1.json", WrittenPaths(deploy));
+        Assert.Contains("recorded ICS3U-S1's pages as deployed to Netlify", TrailText(), StringComparison.Ordinal);
+    }
+
+    /// <summary>(13) The runner keeps the deploy's line for its step, and out of the console.</summary>
+    [Fact]
+    public void TheRunnerKeepsTheLineForTheStepAndOutOfTheConsole()
+    {
+        var runner = new ScriptRunner();
+        runner.ReceiveOutput("Uploading\r\n" + NetlifyLine + "\r\nDone\r\n");
+        Assert.Equal([NetlifyLine], runner.DeployReplacedLines);
+        Assert.DoesNotContain("PLANTOIR_DEPLOY_REPLACED:", runner.Transcript.DisplayText, StringComparison.Ordinal);
+        Assert.Contains("Done", runner.Transcript.DisplayText, StringComparison.Ordinal);
+    }
+
+    /// <summary>Runs <see cref="MultiDestinationDeployRunner.RunAsync"/> on a one-thread context, as the window's thread runs it.</summary>
+    private static async Task RunOn(SingleThreadContext context, Func<Task> run)
+    {
+        var finished = new TaskCompletionSource();
+        context.Post(async _ =>
+        {
+            try { await run(); finished.SetResult(); }
+            catch (Exception error) { finished.SetException(error); }
+        }, null);
+        await finished.Task.WaitAsync(TimeSpan.FromMinutes(2));
+    }
+
+    /// <summary>One thread, one queue (StopQuestionsContractTests' own): the window's thread to RunAsync.</summary>
+    private sealed class SingleThreadContext : SynchronizationContext, IDisposable
+    {
+        private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = new();
+
+        public SingleThreadContext()
+        {
+            var thread = new Thread(() =>
+            {
+                SetSynchronizationContext(this);
+                foreach (var (callback, state) in _queue.GetConsumingEnumerable()) callback(state);
+            }) { IsBackground = true };
+            thread.Start();
+        }
+
+        public override void Post(SendOrPostCallback d, object? state) => _queue.Add((d, state));
+
+        public override void Send(SendOrPostCallback d, object? state)
+        {
+            using var done = new ManualResetEventSlim();
+            _queue.Add((_ => { try { d(state); } finally { done.Set(); } }, null));
+            done.Wait();
+        }
+
+        public void Dispose() => _queue.CompleteAdding();
     }
 
     /// <summary>
