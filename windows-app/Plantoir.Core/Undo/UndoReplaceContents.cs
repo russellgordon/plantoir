@@ -243,9 +243,10 @@ internal static class UndoReplaceContents
     /// move the staged contents get the leftOut zip and the add-ons (Undo
     /// only), their pictures, and only then must list as the side. The
     /// record names the step (<paramref name="journalStep"/>). No new safety
-    /// archive is made. Throws what the restore throws.
+    /// archive is made. Throws what the restore throws. A section's op goes by the one-section swap, with <paramref name="sectionHooks"/> (a test's kill points).
     /// </summary>
-    internal static void Perform(UndoOp op, bool backward, string root, string journalStep, RestoreSwap.Hooks? hooks = null)
+    internal static void Perform(UndoOp op, bool backward, string root, string journalStep, RestoreSwap.Hooks? hooks = null,
+        CourseRestorer.SectionSwapHooks? sectionHooks = null)
     {
         if (op.Path is not { } path || op.ContentsBefore is not { } before || op.ContentsAfter is not { } after)
             throw new RestoreSwap.Failure.Unreadable("the step cannot be read");
@@ -263,7 +264,7 @@ internal static class UndoReplaceContents
             {
                 Prepare(payload, side, leftOutZip, sectionAddOns);
                 if (SectionListing(payload, section)?.Sha != side.ListingSha) throw new RestoreSwap.Failure.Unreadable(ContentsDifferReason);
-            });
+            }, sectionHooks);
             return;
         }
         string? archive = UndoHeldByZip.IdentityAnswer(root, other.Zip, other.Identity) == UndoHeldByAnswer.Available

@@ -1545,7 +1545,9 @@ public static class ActivityTrail
     public static void NoteSettled(RestoreSettle.Settled outcome)
     {
         Note(Event.UnfinishedRestoreSettled, UnfinishedRestoreSettledLine(outcome));
-        if (outcome.Says == RestoreSettleRule.Saying.StoppedPartWay && outcome.KeptAt is { } stoppedKeptAt)
+        if (outcome.Says == RestoreSettleRule.Saying.StoppedPartWay && outcome.KeptAt is { } sectionKeptAt && outcome.Section is { } section)
+            Note(Event.SectionRestoreStoppedPartWay, SectionRestoreStoppedPartWayLine(sectionKeptAt), outcome.Course ?? "", section);   // a one-section restore's own line (the mac's u7-6a)
+        else if (outcome.Says == RestoreSettleRule.Saying.StoppedPartWay && outcome.KeptAt is { } stoppedKeptAt)
             Note(Event.CourseRestoreStoppedPartWay, CourseRestoreStoppedPartWayLine(stoppedKeptAt, atTheNextReading: true), outcome.Course ?? "", 0);
         if (outcome.Action == RestoreSettleRule.Action.Finish && outcome.KeptAt is { } keptAt)
         {

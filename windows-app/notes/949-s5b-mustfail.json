@@ -18,14 +18,14 @@
   "file": "windows-app/Plantoir.Core/Undo/UndoFormat.cs",
   "old": "            if (ContentsOutside is not null)\n            {\n                foreach (string outside in ContentsOutside) yield return outside;\n            }\n",
   "new": "",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoFormatTests"
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.TheSectionAndItsOutsideFilesStandAloneInTheStep"
  },
  {
   "name": "4 the door's record does not name its step",
   "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
   "old": "                JournalStep = journalStep,\n            };\n            hooks.Reached(SwapPoint.Staged);",
   "new": "            };\n            hooks.Reached(SwapPoint.Staged);",
-  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests"
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnUndoKilledAtEachMoveIsAllOrNone"
  },
  {
   "name": "5 the outside files are not in the section's listing: an outside file changed since does not grey",
@@ -47,5 +47,19 @@
   "old": "            if (!OutsideIsTheRestoresOwn(op, section)) return null;\n",
   "new": "",
   "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnOutsideListOtherThanTheRestoresCannotBeTold"
+ },
+ {
+  "name": "8 Undo of a section op ignores its leftOut zip: the left-out folder is not put back",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "string? leftOutZip = backward && op.ContentsLeftOut is { } heldOut ? UndoDoor.FullPath(root, heldOut.Zip) : null;",
+  "new": "string? leftOutZip = null;",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.UndoAndRedoSwapTheSectionExactly"
+ },
+ {
+  "name": "9 the door's swap record names no route",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                Route = RestoreRecord.UndoRoute,\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnUndoKilledAtEachMoveIsAllOrNone"
  }
 ]

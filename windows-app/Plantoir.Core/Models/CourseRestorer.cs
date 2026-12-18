@@ -1059,6 +1059,8 @@ public static class CourseRestorer
         SetAside,
         /// <summary>The shared pages' per-section keys are written (the mac's <c>perSectionKeysPutBack</c>), inside the list's lock.</summary>
         PerSectionKeysPutBack,
+        /// <summary>Every move is made and the record says <c>done</c>; nothing after the commit has run (the mac's <c>committed</c>).</summary>
+        Committed,
     }
 
     /// <summary>
@@ -1251,6 +1253,7 @@ public static class CourseRestorer
             }
             throw new RestoreException(OneSectionRestoreWording.LeftAsItWas(sectionNumber, RestoreSwap.ReasonWithoutStagingPaths(error)));
         }
+        hooks.Reached(SwapPoint.Committed);
         LeftOutFoldersKept kept = KeepWhatBackupsLeaveOut(folderName, asideSection, aside, courseDir);
         keepingWhatWasReplaced?.Invoke(aside);
         return kept;
@@ -1291,7 +1294,6 @@ public static class CourseRestorer
         return new LeftOutFoldersKept(kept.KeptAt, kept.EverythingMoved, insideTheSection);
     }
 
-    /// <summary>The reason a restore refused because the Undo list stayed busy (the mac's <c>RestoreSwap.listBusyReason</c>), in <c>wording.leftAsItWas</c>'s reason slot.</summary>
     /// <summary>
     /// A section restore's work after its commit, as its settle finds a <c>done</c> record (#949 S5a; the
     /// mac's <c>finishASectionAfterItsCommit</c>): the route's per-section keys from the unpacked backup and
@@ -1435,6 +1437,7 @@ public static class CourseRestorer
         }
     }
 
+    /// <summary>The reason a restore refused because the Undo list stayed busy (the mac's <c>RestoreSwap.listBusyReason</c>), in <c>wording.leftAsItWas</c>'s reason slot.</summary>
     internal const string ListBusyReason = "another change in Plantoir was still being made";
 
     /// <summary>
@@ -1535,7 +1538,8 @@ public static class CourseRestorer
     /// and that path is what is said. Writes <c>section restore stopped part
     /// way</c>: the course, the section and the path, never a page.
     /// </summary>
-    internal static SetAsideFiles KeepTheSetAsideFiles(string aside, int sectionNumber, string courseCode, string coursesDirectory)
+    internal static SetAsideFiles KeepTheSetAsideFiles(string aside, int sectionNumber, string courseCode, string coursesDirectory,
+        bool notesIt = true)
     {
         string trimmed = coursesDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string workingFolder = Path.GetDirectoryName(trimmed) ?? trimmed;
@@ -1555,8 +1559,10 @@ public static class CourseRestorer
             kept = aside;
         }
         string keptAt = Path.GetRelativePath(workingFolder, kept);
-        ActivityTrail.Note(ActivityTrail.Event.SectionRestoreStoppedPartWay,
-            ActivityTrail.SectionRestoreStoppedPartWayLine(keptAt), courseCode, sectionNumber);
+        // A settle's keep is noted by the settle's own lines (ActivityTrail.NoteSettled), once.
+        if (notesIt)
+            ActivityTrail.Note(ActivityTrail.Event.SectionRestoreStoppedPartWay,
+                ActivityTrail.SectionRestoreStoppedPartWayLine(keptAt), courseCode, sectionNumber);
         return new SetAsideFiles(keptAt, HoldsAFileATeacherWouldOpen(kept), string.Equals(kept, aside, StringComparison.OrdinalIgnoreCase));
     }
 

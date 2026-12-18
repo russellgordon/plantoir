@@ -604,8 +604,9 @@ public static class RestoreSettle
             case RestoreSettleRule.Action.Finish when record is not null && IsASections(record):
             {
                 // Nothing is set aside for a section (set aside: see the notes of #949 S5a).
-                CourseRestorer.FinishASectionAfterItsCommit(staging, record, courses);
-                return new Settled(record.Course, record.From, action, null, null, false, null, SettingsAreBack(Path.Combine(courses, record.Course)));
+                var keptLeftOut = CourseRestorer.FinishASectionAfterItsCommit(staging, record, courses);
+                return new Settled(record.Course, record.From, action, null, keptLeftOut.KeptAt, keptLeftOut.KeptAt is not null, null,
+                    SettingsAreBack(Path.Combine(courses, record.Course)));
             }
 
             case RestoreSettleRule.Action.Finish when record is not null:
@@ -931,7 +932,7 @@ public static class RestoreSettle
             RestoreSwap.RemoveStaging(staging);
             return new Settled(record.Course, record.From, action, says, null, false, null, SettingsAreBack(course));
         }
-        var kept = CourseRestorer.KeepTheSetAsideFiles(aside, record.Section!.Value, record.Course, courses);
+        var kept = CourseRestorer.KeepTheSetAsideFiles(aside, record.Section!.Value, record.Course, courses, notesIt: false);
         if (!kept.IsStillInStaging) RestoreSwap.RemoveStaging(staging);
         return new Settled(record.Course, record.From, action, says, kept.Path, kept.HoldsSomethingToOpen, null, SettingsAreBack(course));
     }

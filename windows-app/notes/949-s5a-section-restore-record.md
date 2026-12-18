@@ -58,6 +58,6 @@ Started 04:12; hard stop 05:12.
 ## Set aside
 
 - Killed after `done`, before the swap's set-aside of Undo steps in flight: the settle finishes the section but sets aside nothing. Trail: the settle's line for the course ("restore" settle line) only.
-- A settle that keeps left-out folders (`.git`, `node_modules` inside the section) says nothing to the teacher; the left-out keep's trail line is written.
+- A settle that keeps left-out folders (`.git`, `node_modules` inside the section) says nothing to the teacher; the left-out keep's trail lines are written (corrected by S5b's second writer: as S5a left it the settle returned no `KeptAt`, so neither line was written; the S5a review, LOW 2).
 - A section restore does not hold the course; a whole restore started meanwhile sees the section's record and refuses as another restore under way. Trail: the restore's refusal line.
 - A `done` record kept because a left-out folder could not move is finished at the next launch: the section's keys are written again from the backup if `backup/` is still there (the live restore removes `backup/`, so in practice the keys are not rewritten). Trail: none beyond the settle; says nothing.
