@@ -133,33 +133,19 @@ public sealed partial class AssistWorkspace
         return found.OrderBy(row => row.Unit).ThenBy(row => row.Day).ToList();
     }
 
-    // ---- Where the last change was made (#489) ----------------------------
-
-    /// <summary>
-    /// The <c>_meta</c> key carrying where the change at the top of this
-    /// server's undo list was made, as <c>CODE/N</c>, or JSON null when the
-    /// list is empty. Sent by the Section menu's server after every call, so
-    /// the window can grey Undo Last Change everywhere but the section the last
-    /// menu change was made to (<c>subjectMenus</c> → <c>lastChangeIsHere</c>)
-    /// without a tool of its own to ask. <see cref="UndoHistory.Entry"/>
-    /// carries files, not a section, which is why the place is recorded per
-    /// entry here rather than derived from paths (a shared page's flag lives
-    /// in a file no section owns).
-    /// </summary>
-    public const string LastChangeKey = "plantoir.app/lastChange";
+    // ---- What the menu's server tells the window after a call (#489) ----
 
     /// <summary>
     /// The <c>_meta</c> key carrying how many changes this server's undo list
     /// holds after the call — so the window's trail line can say whether a menu
-    /// item "carried out" a change or "changed nothing", and whether Undo Last
-    /// Change "took the last change back", without parsing a sentence. Sent
-    /// beside <see cref="LastChangeKey"/>, by the menu's server only.
+    /// item "carried out" a change or "changed nothing" without parsing a
+    /// sentence. Sent by the menu's server only.
     /// </summary>
     public const string ChangesToUndoKey = "plantoir.app/changesToUndo";
 
     /// <summary>
     /// The <c>_meta</c> key saying whether the call CHANGED anything — sent by
-    /// the menu's server only, beside <see cref="LastChangeKey"/>, so the
+    /// the menu's server only, beside <see cref="ChangesToUndoKey"/>, so the
     /// window's "ran from a menu" line says "carried out" or "changed nothing"
     /// from a fact the server knows rather than from the undo list's depth.
     /// </summary>
@@ -296,28 +282,7 @@ public sealed partial class AssistWorkspace
         return changed;
     }
 
-    private readonly Dictionary<UndoHistory.Entry, string> _placeOfEntry = new(ReferenceEqualityComparer.Instance);
-
-    /// <summary>
-    /// After a call: the top undo entry, if it is new, was made by this call
-    /// to <paramref name="courseCode"/> Section <paramref name="section"/>.
-    /// </summary>
-    public void NoteWhereTheLastChangeWasMade(UndoHistory.Entry? before, string? courseCode, int? section)
-    {
-        if (History?.Entries is not { Count: > 0 } entries) return;
-        var top = entries[^1];
-        if (ReferenceEquals(top, before) || _placeOfEntry.ContainsKey(top)) return;
-        if (courseCode is null || section is null) return;
-        string code = courseCode;
-        try { code = Course(courseCode).Code; } catch (AssistRefusal) { }
-        _placeOfEntry[top] = $"{code}/{section}";
-    }
-
     /// <summary>The top undo entry now, to compare after a call.</summary>
     public UndoHistory.Entry? TopOfTheUndoList =>
         History?.Entries is { Count: > 0 } entries ? entries[^1] : null;
-
-    /// <summary>Where the change at the top of the undo list was made, as <c>CODE/N</c>; null when there is none.</summary>
-    public string? LastChangePlace =>
-        TopOfTheUndoList is { } top && _placeOfEntry.TryGetValue(top, out var place) ? place : null;
 }

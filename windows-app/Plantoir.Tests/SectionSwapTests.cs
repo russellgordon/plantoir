@@ -175,6 +175,9 @@ public sealed class SectionSwapTests : IDisposable
         private readonly List<FileStream> _handles = new();
         private string? _heldAt;
 
+        /// <summary>The held file, relative to the section's folder.</summary>
+        public string? HeldFileInTheSection { get; private set; }
+
         public CourseRestorer.SectionSwapHooks Hooks => new()
         {
             Move = (source, destination) =>
@@ -185,11 +188,20 @@ public sealed class SectionSwapTests : IDisposable
                     Dispose();
                     throw;
                 }
+                // The moves go in ordinal name order (the mac's), so an empty
+                // folder can come first: it holds nothing to hold, so the first
+                // entry moved that holds a file is the one held.
                 if (_heldAt is null)
                 {
-                    _heldAt = destination;
-                    string file = File.Exists(destination) ? destination : Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories).First();
-                    _handles.Add(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read));
+                    string? file = File.Exists(destination) ? destination : Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories).FirstOrDefault();
+                    if (file is not null)
+                    {
+                        _heldAt = destination;
+                        HeldFileInTheSection = File.Exists(destination)
+                            ? Path.GetFileName(source)
+                            : Path.Combine(Path.GetFileName(source), Path.GetRelativePath(destination, file));
+                        _handles.Add(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read));
+                    }
                 }
             },
             Reached = _ => { },
@@ -209,19 +221,22 @@ public sealed class SectionSwapTests : IDisposable
         var originals = SectionSwapFixture.FilesOf(SectionSwapFixture.Snapshot(_fixture.Section2));
 
         string message;
+        string? heldFile;
         using (Hold(Path.Combine(_fixture.Section2, "zz notes", "held.md")))
         using (var held = new FirstMoveHeld(releaseAfterTheWayBack: true))
         {
             var error = Assert.Throws<AssistSectionRestore.StoppedPartWay>(() =>
                 AssistSectionRestore.Restore(backup.FilePath, "ICS3U", 2, _fixture.CoursesDir, held.Hooks));
             message = error.Message;
+            heldFile = held.HeldFileInTheSection;
         }
 
         string kept = Assert.Single(_fixture.KeptFoldersInBackups());
         string keptAt = Path.GetRelativePath(_fixture.Folder, kept);
         Assert.Equal(OneSectionRestoreWording.StoppedPartWay(2, keptAt), message);
         Assert.Empty(_fixture.OriginalsMissing(originals, new[] { kept }));
-        Assert.True(File.Exists(Path.Combine(kept, "section2", "a.md")), "the file the way back could not move is kept");
+        Assert.NotNull(heldFile);
+        Assert.True(File.Exists(Path.Combine(kept, "section2", heldFile!)), "the file the way back could not move is kept");
         Assert.Contains("section restore stopped part way", _fixture.Trail());
         Assert.Contains(ActivityTrail.SectionRestoreStoppedPartWayLine(keptAt), _fixture.Trail());
         Assert.False(Directory.Exists(_fixture.RestoringDir), "nothing is left in courses\\.internal\\restoring once the files are kept");

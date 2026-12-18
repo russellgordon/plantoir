@@ -204,21 +204,26 @@ internal static class PreviewReportStep
         return Land(report, course, maker, undo, door);
     }
 
-    /// <summary>Lands <paramref name="report"/> as ONE step, or nothing at all.</summary>
-    internal static PreviewReportLanding Land(Report report, Course course, UndoStepMaker maker,
-                                              UndoForThisProcess? undo = null, UndoDoor? door = null)
-    {
-        if (report.Members.Count == 0 && report.Pages.Count == 0) return PreviewReportLanding.Nothing;
+    /// <summary>The files a report changes, each read once (#1071 D2c): the bytes compared and the bytes planned.</summary>
+    internal sealed record ComparedReads(IReadOnlyList<(string FullPath, byte[] Read, byte[] Planned)> Pages, byte[]? SettingsRead);
 
-        // Every file read once, and compared on those very bytes.
+    /// <summary>
+    /// Every file <paramref name="report"/> changes, read once and compared
+    /// on those very bytes with what the build read; null when one changed
+    /// since, cannot be read, or the report changes nothing. Shared by a
+    /// preview's step and a deploy's (#1071 D2c, the mac's comparedReads).
+    /// </summary>
+    internal static ComparedReads? CompareReads(Report report, Course course)
+    {
+        if (report.Members.Count == 0 && report.Pages.Count == 0) return null;
         var pageReads = new List<(string FullPath, byte[] Read, byte[] Planned)>();
         foreach (Page page in report.Pages)
         {
             string fullPath = Path.Combine(course.DirectoryPath, page.Path.Replace('/', Path.DirectorySeparatorChar));
             byte[]? read = ReadOnce(fullPath);
-            if (read is null || !string.Equals(Sha256Hex(read), page.ReadSha, StringComparison.Ordinal)) return PreviewReportLanding.Nothing;
+            if (read is null || !string.Equals(Sha256Hex(read), page.ReadSha, StringComparison.Ordinal)) return null;
             byte[]? spliced = page.SplicedInto(read);
-            if (spliced is null) return PreviewReportLanding.Nothing;
+            if (spliced is null) return null;
             pageReads.Add((fullPath, read, spliced));
         }
         byte[]? settingsRead = null;
@@ -226,28 +231,55 @@ internal static class PreviewReportStep
         {
             settingsRead = ReadOnce(CourseConfiguration.FileALinkLeadsTo(course.ConfigFilePath));
             if (settingsRead is null || report.ConfigReadSha is null
-                || !string.Equals(Sha256Hex(settingsRead), report.ConfigReadSha, StringComparison.Ordinal)) return PreviewReportLanding.Nothing;
+                || !string.Equals(Sha256Hex(settingsRead), report.ConfigReadSha, StringComparison.Ordinal)) return null;
         }
+        return new ComparedReads(pageReads, settingsRead);
+    }
 
-        AfterTheReadsAreCompared?.Invoke();
-
+    /// <summary>The settings as the report leaves them: its members over the values read.</summary>
+    internal static Func<JObject, JObject> SettingsChangeOf(Report report)
+    {
         IReadOnlyList<MemberChange> members = report.Members;
-        JObject Change(JObject values)
+        return values =>
         {
             var changed = (JObject)values.DeepClone();
             foreach (MemberChange member in members) changed[member.Key] = member.After.DeepClone();
             return changed;
-        }
+        };
+    }
+
+    /// <summary>
+    /// Plans <paramref name="report"/>'s writes into <paramref name="step"/>
+    /// from <paramref name="reads"/>; the caller makes the step and then
+    /// calls <c>FinishRecord</c> with the answer. Throws as
+    /// <c>PlanRecordOnDisk</c> does, before it plans anything.
+    /// </summary>
+    internal static CourseConfiguration.PlannedRecord? Plan(Report report, ComparedReads reads, Course course, UndoActionStep step)
+    {
+        CourseConfiguration.PlannedRecord? planned = null;
+        if (reads.SettingsRead is not null)
+            planned = course.Configuration.PlanRecordOnDisk(SettingsChangeOf(report), course.ConfigFilePath, reads.SettingsRead, step);
+        foreach ((string fullPath, byte[] read, byte[] plannedBytes) in reads.Pages)
+            step.WriteBytes(fullPath, plannedBytes, plannedFrom: read);
+        return planned;
+    }
+
+    /// <summary>Lands <paramref name="report"/> as ONE step, or nothing at all.</summary>
+    internal static PreviewReportLanding Land(Report report, Course course, UndoStepMaker maker,
+                                              UndoForThisProcess? undo = null, UndoDoor? door = null)
+    {
+        // Every file read once, and compared on those very bytes.
+        ComparedReads? reads = CompareReads(report, course);
+        if (reads is null) return PreviewReportLanding.Nothing;
+
+        AfterTheReadsAreCompared?.Invoke();
 
         var step = new UndoActionStep(maker, HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath), course.Code,
             section: null, holds: "course", undo: undo, door: door);
         CourseConfiguration.PlannedRecord? planned = null;
         try
         {
-            if (settingsRead is not null)
-                planned = course.Configuration.PlanRecordOnDisk(Change, course.ConfigFilePath, settingsRead, step);
-            foreach ((string fullPath, byte[] read, byte[] plannedBytes) in pageReads)
-                step.WriteBytes(fullPath, plannedBytes, plannedFrom: read);
+            planned = Plan(report, reads, course, step);
             step.Make();
         }
         catch (UndoStepStoppedByATestException)
@@ -265,7 +297,7 @@ internal static class PreviewReportStep
             // the course refused. The next preview reports it again.
             return PreviewReportLanding.Nothing;
         }
-        if (planned is not null) course.Configuration.FinishRecord(planned, Change, course.ConfigFilePath);
+        if (planned is not null) course.Configuration.FinishRecord(planned, SettingsChangeOf(report), course.ConfigFilePath);
         return new PreviewReportLanding(report.Console, null);
     }
 

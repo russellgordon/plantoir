@@ -260,49 +260,34 @@ public partial class StartOfYearTests : IDisposable
                 Assert.True(StartOfYearWording.ByKey[key] == value!.ToString(), $"startOfYear.wording.{key} differs");
     }
 
-    /// <summary>An undo puts back what the write wrote and leaves a file changed since, and says so on the trail.</summary>
+    /// <summary>
+    /// #949 E10b (the Mac's "Mac C"): Get Ready has no undo of its own any
+    /// more. Edit ▸ Undo takes it back (Round 33 number 3): no session record,
+    /// no undo sheet, none of its nine sentences, and no <c>startOfYear.undo.app</c>.
+    /// </summary>
     [Fact]
-    public void UndoPutsBackWhatWasWrittenAndLeavesWhatChangedSince()
+    public void GetReadyHasNoUndoOfItsOwn()
     {
-        var c = StartOfYearRule["cases"]!.AsArray().First(x => x!["name"]!.ToString() == "the plain year")!;
-        var paths = LayOut(c);
-        var before = paths.ToDictionary(p => p.Key, p => File.ReadAllText(p.Value));
-        var workspace = Workspace();
-        var outcome = workspace.PrepareForStartOfYear(Code, 1, PlanCodeIn(workspace.PlanStartOfYear(Code, 1).Text),
-            StartOfYearAskedFrom.TheApp, new BackupOccasion.BeforeAnAction());
-        Assert.True(outcome.Changed);
-        File.AppendAllText(paths["Joule"], "\nchanged since\n");
+        string windowsApp = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+        Assert.False(File.Exists(Path.Combine(windowsApp, "Plantoir.Core", "Assist", "StartOfYearSessionUndo.cs")));
+        string dialog = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
+        Assert.DoesNotContain("UndoAsync(", dialog);
+        Assert.DoesNotContain("StartOfYearSessionUndo", dialog);
+        Assert.DoesNotContain("startOfYearUndoDialog", dialog);
+        string deploy = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "SectionDetailView.xaml.cs"));
+        Assert.DoesNotContain("StartOfYearSessionUndo", deploy);
+        Assert.Null(typeof(AssistWorkspace).GetMethod("WhatAnUndoWouldDo"));
+        Assert.Null(typeof(AssistWorkspace).GetMethod("UndoStartOfYear"));
 
-        var (putBack, left) = AssistWorkspace.UndoStartOfYear(outcome.Written);
-        Assert.Contains(paths["Joule"], left);
-        Assert.Equal(before["Watt"], File.ReadAllText(paths["Watt"]));
-        Assert.Equal(before["Unit 1, Day 2"], File.ReadAllText(paths["Unit 1, Day 2"]));
-        Assert.True(putBack.Count >= 2);
-    }
-
-    /// <summary>A scheduled deploy since the act ends the app's undo (startOfYear.undo.app).</summary>
-    [Fact]
-    public void AScheduledDeployEndsTheAppsUndo()
-    {
-        var acted = new DateTime(2026, 9, 1, 15, 0, 0);
-        var entry = new StartOfYearSessionUndo.Entry(new Dictionary<string, (string, string)>(), "b.zip", "code",
-            acted, ScheduledAtTheTime: acted.AddHours(15));
-        var moment = acted.AddHours(15);
-        Assert.False(StartOfYearSessionUndo.EndedByAScheduledDeploy(entry, acted.AddHours(1), null, scheduledNow: moment));
-        Assert.True(StartOfYearSessionUndo.EndedByAScheduledDeploy(entry, acted.AddHours(16), null, scheduledNow: moment));
-        var unscheduled = entry with { ScheduledAtTheTime = null };
-        Assert.False(StartOfYearSessionUndo.EndedByAScheduledDeploy(unscheduled, acted.AddDays(2), acted.AddHours(-1), null));
-        Assert.True(StartOfYearSessionUndo.EndedByAScheduledDeploy(unscheduled, acted.AddDays(2), acted.AddHours(3), null));
-    }
-
-    /// <summary>Ruling 2: a scheduled deploy the teacher CANCELLED ends nothing when its moment passes.</summary>
-    [Fact]
-    public void ACancelledScheduledDeployDoesNotEndTheAppsUndo()
-    {
-        var acted = new DateTime(2026, 9, 1, 15, 0, 0);
-        var entry = new StartOfYearSessionUndo.Entry(new Dictionary<string, (string, string)>(), "b.zip", "code",
-            acted, ScheduledAtTheTime: acted.AddHours(15));
-        Assert.False(StartOfYearSessionUndo.EndedByAScheduledDeploy(entry, acted.AddHours(16), lastScheduledRun: null, scheduledNow: null));
+        string[] gone = ["undoTitle", "undoIntro", "undoSkipped", "undoAllAlreadyBack", "undoButton",
+                         "undone", "undoLeftSome", "undoHasEnded", "backupHoldsIt"];
+        var wording = StartOfYearRule["wording"]!.AsObject();
+        foreach (string key in gone)
+        {
+            Assert.False(StartOfYearWording.ByKey.ContainsKey(key), $"StartOfYearWording still says {key}");
+            Assert.False(wording.ContainsKey(key), $"startOfYear.wording still carries {key}");
+        }
+        Assert.False(StartOfYearRule["undo"]!.AsObject().ContainsKey("app"), "startOfYear.undo.app is still in the contract");
     }
 
     // ---- check_section's groups -------------------------------------------

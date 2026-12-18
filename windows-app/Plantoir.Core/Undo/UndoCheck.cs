@@ -301,6 +301,12 @@ internal static class UndoCheck
             }
             case UndoOp.Trash:
                 return TrashPairState(UndoTreeReading.Under(root, op.Path!), op.ResultingPath!, op.Identity!);
+            case UndoOp.External when UndoDeployStep.IsWebsiteTarget(op.Target!):
+            case UndoOp.FolderDeploy:
+                // No place reads a website or a deploy's folder yet (#1071 D1b;
+                // the mac's D2): cannot tell, so an Undo of one is refused,
+                // never guessed (D4a and D4b perform them).
+                return UndoOpState.CannotTell;
             case UndoOp.External:
             {
                 UndoExternalReading found = places.Read(op.Target!);

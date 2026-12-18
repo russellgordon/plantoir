@@ -309,6 +309,9 @@ public class ReferenceRefusalTests : IDisposable
     {
         Assert.Equal("keptForReference", ScheduledDeploy.RefusalOf(Kept, 1, "")!.Key);
         string task = _scheduler.AddNew(_folder, "ICS3U-2025", 1);
+        // The cancel is one step since #949 S6, and reads the task's definition
+        // first, as Task Scheduler always gives one: its program must be there.
+        _scheduler.Definitions[task] = "<Task><Actions><Exec><Command>" + Environment.ProcessPath + "</Command></Exec></Actions></Task>";
         var tools = new PlantoirTools(new AssistWorkspace(_folder, new FakeLauncher()));
         tools.CancelScheduledDeploy("ICS3U-2025", 1);
         Assert.Contains(task, _scheduler.Deleted);

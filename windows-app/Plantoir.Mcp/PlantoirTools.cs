@@ -543,9 +543,15 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             var scheduledCourse = workspace.Course(plan.CourseCode);
             DateTime? replaced = TaskScheduling.MomentItWouldReplace(
                 workspace.FolderPath, plan.CourseCode, plan.SectionNumber, moment, DateTime.Now);
-            if (TaskScheduling.Schedule(workspace.FolderPath, plan.CourseCode, plan.SectionNumber, moment,
-                                        scheduledCourse.Configuration.AllDeployDestinations) is { } problem)
-                throw new AssistRefusal($"Nothing was scheduled. {problem}");
+            // One step through the door (#949 S6, ruling 23), made by this surface.
+            string? problem;
+            try
+            {
+                problem = workspace.ScheduleDeployAsAStep(plan.CourseCode, plan.SectionNumber, moment,
+                                                          scheduledCourse.Configuration.AllDeployDestinations);
+            }
+            catch (DeployLaterRefusedForAnotherChangeException another) { throw new AssistRefusal(another.Message); }
+            if (problem is not null) throw new AssistRefusal($"Nothing was scheduled. {problem}");
 
             // The caution about the computer being awake is on the card the
             // teacher agreed to, before this ran. Repeating it afterwards is
@@ -572,12 +578,16 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             // THIS working folder's deploy of the section (#309), found by the
             // folder its task names — another folder's ICS3U is not ours.
-            if (TaskScheduling.For(workspace.FolderPath, found.Code, number) is not { } scheduled)
+            if (TaskScheduling.For(workspace.FolderPath, found.Code, number) is null)
                 return Answering($"There is no deploy scheduled for {found.Code} Section {number}.",
                                  $"There is no deploy scheduled for {found.Code} Section {number}, " +
                                  "so there was nothing to call off.");
 
-            return TaskScheduling.Cancel(scheduled) is { } problem
+            // One step through the door (#949 S6, ruling 23), made by this surface.
+            string? problem;
+            try { problem = workspace.CancelScheduledDeployAsAStep(found.Code, number); }
+            catch (DeployLaterRefusedForAnotherChangeException another) { throw new AssistRefusal(another.Message); }
+            return problem is not null
                 ? Answering($"That could not be cancelled: {problem}")
                 : Answering($"Cancelled the scheduled deploy for {found.Code} Section {number}.");
         });
@@ -2009,11 +2019,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                  "a hurry.")]
     public CallToolResult UndoLastChange()
     {
-        // The Section menu's undo speaks in its own voice (#489): nobody said
-        // "undo that", and its way out is Section ▸ Undo Last Change.
-        bool menu = workspace.SpeaksFromTheMenu;
-        string nothingToUndo = menu ? workspace.NothingToUndoFromTheMenu() : AssistWording.NothingToUndo;
-        string stillAvailable = menu ? AssistWording.UndoIsStillAvailableFromTheMenu : AssistWording.UndoIsStillAvailable;
+        // The outside assistants' undo alone (#949 E10): the Section menu has
+        // no Undo of its own, Edit ▸ Undo is the app's.
+        string nothingToUndo = AssistWording.NothingToUndo;
+        string stillAvailable = AssistWording.UndoIsStillAvailable;
         if (workspace.History is not { } history)
             return Answering(nothingToUndo);
 
@@ -2034,8 +2043,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // exactly like one when the count is zero.
         if (result.Answer == UndoAnswer.CouldNotUndo)
         {
-            string refusal = (menu ? AssistWording.CouldNotUndoFromTheMenu(result.Description, result.Skipped.Count)
-                                   : AssistWording.CouldNotUndo(result.Description, result.Skipped.Count)) +
+            string refusal = AssistWording.CouldNotUndo(result.Description, result.Skipped.Count) +
                              "\n\n" + Listing(result.Skipped) +
                              "\n\n" + stillAvailable;
             return Answering(refusal);
@@ -2046,9 +2054,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // identically — see contracts/assist-wording.json. Every file back,
         // even when this press found them all already back, is "undid".
         string summary = result.Answer == UndoAnswer.Undid
-            ? (menu ? AssistWording.UndidFromTheMenu(result.Description) : AssistWording.Undid(result.Description))
-            : (menu ? AssistWording.UndidPartlyFromTheMenu(result.Description, result.Skipped.Count)
-                    : AssistWording.UndidPartly(result.Description, result.Skipped.Count));
+            ? AssistWording.Undid(result.Description)
+            : AssistWording.UndidPartly(result.Description, result.Skipped.Count);
 
         var detail = new StringBuilder(summary);
         if (result.Skipped.Count > 0)
@@ -2309,25 +2316,18 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     // ---- Shared ----------------------------------------------------------
 
     /// <summary>
-    /// After every call, in the request filter every client meets: where the
-    /// change at the top of the undo list was made, recorded per undo entry
-    /// from the call's own course and section, and — on the Section menu's
-    /// server only (#489) — sent in <c>_meta</c> as
-    /// <see cref="AssistWorkspace.LastChangeKey"/> and
-    /// <see cref="AssistWorkspace.ChangesToUndoKey"/>, so the window greys Undo
-    /// Last Change everywhere but the section the last change was made to —
-    /// and <see cref="AssistWorkspace.ChangedKey"/>, whether this call changed
-    /// anything at all.
+    /// After every call, in the request filter every client meets: on the
+    /// Section menu's server only (#489), sent in <c>_meta</c> as
+    /// <see cref="AssistWorkspace.ChangesToUndoKey"/>, how many changes the
+    /// server's list holds, and <see cref="AssistWorkspace.ChangedKey"/>,
+    /// whether this call changed anything at all, for the window's trail line.
     /// </summary>
-    public static CallToolResult AfterCall(AssistWorkspace workspace, UndoHistory.Entry? topBefore,
-                                           string? course, int? section, CallToolResult result)
+    public static CallToolResult AfterCall(AssistWorkspace workspace, UndoHistory.Entry? topBefore, CallToolResult result)
     {
         // Read for every client, so the no-undo-entry note never outlives its call.
         bool changed = workspace.TakeWhetherTheCallChangedAnything(topBefore);
-        workspace.NoteWhereTheLastChangeWasMade(topBefore, course, section);
         if (!workspace.SpeaksFromTheMenu) return result;
         result.Meta ??= new JsonObject();
-        result.Meta[AssistWorkspace.LastChangeKey] = workspace.LastChangePlace;
         result.Meta[AssistWorkspace.ChangesToUndoKey] = workspace.History?.Entries.Count ?? 0;
         result.Meta[AssistWorkspace.ChangedKey] = changed;
         return result;

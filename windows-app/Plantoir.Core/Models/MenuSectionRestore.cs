@@ -1,4 +1,5 @@
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -53,7 +54,9 @@ public static class MenuSectionRestore
             archive = CourseArchiver.SafetyCopyBeforeRestoring(course!, coursesDirectory);
             if (busyRefusal() is { } busyAfter) return new Result(refusedTitle, busyAfter, false, archive);
 
-            var outcome = CourseRestorer.RestoreSectionFromTheMenu(sectionNumber, item, coursesDirectory);
+            // #949 S5c: the archive just made is the step's before, so the restore is one Undo step.
+            var outcome = CourseRestorer.RestoreSectionFromTheMenu(sectionNumber, item, coursesDirectory,
+                UndoListForARestore.OfThisProcess(coursesDirectory), safetyArchive: archive);
             ActivityTrail.Note(ActivityTrail.Event.SectionRestored,
                 ActivityTrail.RestoredOneSectionFromTheMenuLine(Path.GetFileName(item.FilePath), Path.GetFileName(archive),
                     outcome.PagesMadeSinceHidden, outcome.PagesNotSaved),

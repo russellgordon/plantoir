@@ -39,9 +39,8 @@ public static class SubjectMenuLayout
     private static Entry I(Item item) => new Entry.OfItem(item);
 
     /// <summary>
-    /// Section ▸, group by group; a separator goes between groups. The two
-    /// Undo items stay here, last in the publishing group, until the mac's
-    /// #899 U7 (Windows' W11b) folds them into Edit ▸ Undo. Change Deploy
+    /// Section ▸, group by group; a separator goes between groups. The menu
+    /// has no Undo of its own: Edit ▸ Undo is the only one (#949 E10). Change Deploy
     /// Time… (#525) will go between Schedule Deploy… and Remove Scheduled
     /// Deploy (<c>subjectMenus.layout.reservedPlaces</c>).
     /// </summary>
@@ -51,7 +50,6 @@ public static class SubjectMenuLayout
         new[]
         {
             I(Item.PublishClassForADate), I(Item.PublishPages), I(Item.HidePages), I(Item.PublishPagesLinksLeadTo),
-            I(Item.UndoLastChange), I(Item.UndoGettingReady),
         },
         new[] { I(Item.Deploy), I(Item.ScheduleDeploy), I(Item.CancelScheduledDeploy) },
         new Entry[] { new Entry.OfSubmenu(Submenu.SectionReviseWith) },
@@ -154,8 +152,6 @@ public static class SubjectMenuLayout
         Item.PublishPages => "Publish Pages…",
         Item.HidePages => "Hide Pages…",
         Item.PublishPagesLinksLeadTo => LinksChecklistWording.MenuItem,
-        Item.UndoLastChange => "Undo Last Change",
-        Item.UndoGettingReady => StartOfYearWording.UndoMenuItem,
         Item.Deploy => "Deploy…",
         Item.ScheduleDeploy => "Schedule Deploy…",
         Item.CancelScheduledDeploy => ScheduledDeployRemovalWording.MenuItem,
@@ -210,8 +206,6 @@ public static class SubjectMenuLayout
             Item.PublishPages => "PublishPages",
             Item.HidePages => "HidePages",
             Item.PublishPagesLinksLeadTo => "PublishPagesLinksLeadTo",
-            Item.UndoLastChange => "UndoLastChange",
-            Item.UndoGettingReady => "UndoGettingReady",
             Item.Deploy => "Deploy",
             Item.ScheduleDeploy => "ScheduleDeploy",
             Item.CancelScheduledDeploy => "CancelScheduledDeploy",

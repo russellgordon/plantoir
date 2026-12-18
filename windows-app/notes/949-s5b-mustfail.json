@@ -1,0 +1,86 @@
+[
+ {
+  "name": "1 a settle of the door's done record writes the section's keys",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "        if (record.Route != RestoreRecord.UndoRoute)\n        {\n            string unpacked",
+  "new": "        if (true)\n        {\n            string unpacked",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.ASettleOfTheDoorsDoneRecordWritesNoKeys"
+ },
+ {
+  "name": "2 a section's op with no outside files reads",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "        if (SectionNumber(path) is null || outside is not { Count: > 0 }) return false;",
+  "new": "        if (SectionNumber(path) is null) return false;\n        if (outside is null) return true;",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.EverySectionShapeCaseReadsAsTheContractSays"
+ },
+ {
+  "name": "3 the outside files are not named by the op: other ops may share them",
+  "file": "windows-app/Plantoir.Core/Undo/UndoFormat.cs",
+  "old": "            if (ContentsOutside is not null)\n            {\n                foreach (string outside in ContentsOutside) yield return outside;\n            }\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.TheSectionAndItsOutsideFilesStandAloneInTheStep"
+ },
+ {
+  "name": "4 the door's record does not name its step",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                JournalStep = journalStep,\n            };\n            hooks.Reached(SwapPoint.Staged);",
+  "new": "            };\n            hooks.Reached(SwapPoint.Staged);",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnUndoKilledAtEachMoveIsAllOrNone"
+ },
+ {
+  "name": "5 the outside files are not in the section's listing: an outside file changed since does not grey",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "            if (!File.Exists(full)) continue;\n            try {",
+  "new": "            if (true) continue;\n            try {",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnEditSinceGreysUndo"
+ },
+ {
+  "name": "6 the course is the path's last part, so a section op's course is section2",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "    internal static string CourseCode(string path) => path.Split('/')[1];",
+  "new": "    internal static string CourseCode(string path) => path.Split('/')[^1];",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.UndoAndRedoSwapTheSectionExactly"
+ },
+ {
+  "name": "7 an outside other than the restore's list judged as available",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "            if (!OutsideIsTheRestoresOwn(op, section)) return null;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnOutsideListOtherThanTheRestoresCannotBeTold"
+ },
+ {
+  "name": "8 Undo of a section op ignores its leftOut zip: the left-out folder is not put back",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "string? leftOutZip = backward && op.ContentsLeftOut is { } heldOut ? UndoDoor.FullPath(root, heldOut.Zip) : null;",
+  "new": "string? leftOutZip = null;",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.UndoAndRedoSwapTheSectionExactly"
+ },
+ {
+  "name": "9 the door's swap record names no route",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                Route = RestoreRecord.UndoRoute,\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnUndoKilledAtEachMoveIsAllOrNone"
+ },
+ {
+  "name": "10 the discarded checklist in the outside list",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "            if (file.Treatment != OneSectionRestore.Treatment.FromTheBackup) continue;\n",
+  "new": "            if (file.Treatment == OneSectionRestore.Treatment.LeftAsItIs) continue;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.ARewrittenLinksChecklistLeavesUndoAndRedoOffered"
+ },
+ {
+  "name": "11 an outside folder not listed",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "            if (Directory.Exists(full))\n",
+  "new": "            if (false)\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnEditSinceInsideAFolderGreysUndo"
+ },
+ {
+  "name": "12 the course top's kept-in-place names left out at the section's top",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "            if (!HasANameMadeAgain(path)) files.Add((prefix + \"/\" + path, sha));\n",
+  "new": "            if (!HasANameMadeAgain(path) && !RestoreSwap.KeptInPlace.Contains(path.Split('/')[0])) files.Add((prefix + \"/\" + path, sha));\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoSectionContentsTests.AnEditSinceInsideAFolderGreysUndo"
+ }
+]

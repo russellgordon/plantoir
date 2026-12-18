@@ -5,7 +5,7 @@ namespace Plantoir.Core.Assist;
 /// <summary>
 /// The Section menu's sentences (#489, the mac's #457 batch B): the
 /// assistant's functions reached from Section ▸ Publish Pages…, Hide Pages…,
-/// Publish Class for a Date…, Rebuild Preview, Undo Last Change, Add Next
+/// Publish Class for a Date…, Rebuild Preview, Add Next
 /// Class, Re-date Classes… and Make Room for Classes… — the same tool code,
 /// called with a call built in code and never through a model
 /// (<see cref="AssistSurface.Menu"/>).
@@ -39,39 +39,6 @@ public static partial class AssistWording
     /// <summary>The same, for several pages: three named, then how many more.</summary>
     public static string PagesAChangeCouldNotFinishFromTheMenuNamingSeveral(IReadOnlyList<string> pages) =>
         $"{NamedFew(pages)} could not be finished, so look them over in Obsidian before they go on your website.";
-
-    /// <summary>Undo Last Change worked.</summary>
-    public static string UndidFromTheMenu(string whatHappened) =>
-        $"Undone. Earlier, you {whatHappened}; that is put back now.";
-
-    /// <summary>Undo Last Change put back some files and left the rest, edited since, alone.</summary>
-    public static string UndidPartlyFromTheMenu(string whatHappened, int leftAlone)
-    {
-        string pages = leftAlone == 1 ? "one page was" : $"{leftAlone} pages were";
-        return $"Earlier, you {whatHappened}. Everything that could be put back is put back — but {pages} left alone, because they have been edited since.";
-    }
-
-    /// <summary>Undo Last Change put nothing back: every file has been edited since.</summary>
-    public static string CouldNotUndoFromTheMenu(string whatHappened, int leftAlone)
-    {
-        string pages = leftAlone == 1 ? "that page has" : $"those {leftAlone} pages have";
-        return $"Earlier, you {whatHappened} — but nothing was undone, because {pages} been edited since. Putting the old copy back would throw away that newer work.";
-    }
-
-    /// <summary>After a partial or refused undo: the change is still the last one.</summary>
-    public const string UndoIsStillAvailableFromTheMenu =
-        "That change is still the last one, so Section ▸ Undo Last Change can take it back once you have dealt with the pages left alone.";
-
-    /// <summary>
-    /// Undo Last Change with nothing to undo — greyed in the menu, so this is
-    /// said only when the change went away between drawing the menu and the click.
-    /// </summary>
-    /// <remarks>It names the menus as the selected section's course titles them (#1027): "the Section or Meetings menu" in a club, the contract's <c>nothingToUndoFromTheMeetingsMenu</c>. The window sends the course in the call's <c>_meta</c> (<see cref="AssistWorkspace.CourseMetaKey"/>).</remarks>
-    public static string NothingToUndoFromTheMenu(Plantoir.Core.Models.ClassNoun noun) =>
-        $"Nothing has been changed from the {Plantoir.Core.Models.SubjectMenuLayout.EitherMenu(noun)} menu in this window yet, so there is nothing to undo. Anything older is in Plantoir's Backups list.";
-
-    /// <summary>The same, in a club: "the Section or Meetings menu" (the contract's <c>nothingToUndoFromTheMeetingsMenu</c>, #1027).</summary>
-    public static string NothingToUndoFromTheMeetingsMenu => NothingToUndoFromTheMenu(Plantoir.Core.Models.ClassNoun.Meeting);
 
     /// <summary>The section changed while its copy was being saved, so the plan no longer fits.</summary>
     public static string ChangedWhileSavingACopyFromTheMenu(string course, string section) =>
@@ -200,9 +167,8 @@ public static partial class AssistWording
 
     public const string MenuWorking = "Working…";
 
-    /// <summary>Titles for the answer to Rebuild Preview, Undo Last Change and Add Next Class, which ask nothing first.</summary>
+    /// <summary>Titles for the answer to Rebuild Preview and Add Next Class, which ask nothing first.</summary>
     public const string MenuRebuildPreviewTitle = "Rebuild preview";
-    public const string MenuUndoLastChangeTitle = "Undo last change";
     public const string MenuAddNextClassTitle = "Add next class";
     public const string MenuAddNextClassTitleForAMeeting = "Add next meeting";
 

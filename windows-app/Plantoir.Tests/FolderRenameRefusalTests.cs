@@ -56,9 +56,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
         // W8b-19a4c (the same ruling): the Links checklist offer before the
         // dialog (nothing offered or noted) and again after the answer
         // (EachDeployQuestionHasItsOwnRenameQuestionJustBeforeIt); Get
-        // Ready's Go before the deploy check and the write; Get Ready's Undo
-        // before the deploy check and again after the sheet's answer
-        // (GetReadysUndoAsksTheRenameAgainAfterTheSheetsAnswer).
+        // Ready's Go before the deploy check and the write.
         (LinksFile, LinksOffer, One, "CourseActivity.IsPublishing("),
         (LinksFile, LinksOffer, One, "AssistWorkspace.NoteOffered("),
         (LinksFile, LinksOffer, One, "await show("),
@@ -68,8 +66,6 @@ public sealed class FolderRenameRefusalTests : IDisposable
         (LinksFile, LinksPress, One, ".PublishAndRemember("),
         (GetReadyFile, GetReadysGo, One, "CourseActivity.IsPublishing("),
         (GetReadyFile, GetReadysGo, One, "workspace.PrepareForStartOfYear("),
-        (GetReadyFile, GetReadysUndo, One, "CourseActivity.IsPublishing("),
-        (GetReadyFile, GetReadysUndo, One, "AssistWorkspace.UndoStartOfYear("),
     ];
 
     private const string LinksFile = "Plantoir/Views/LinksChecklistDialog.cs";
@@ -77,7 +73,6 @@ public sealed class FolderRenameRefusalTests : IDisposable
     private const string LinksPress = "private static async Task<string> PressPublish(";
     private const string GetReadyFile = "Plantoir/Views/StartOfYearDialog.cs";
     private const string GetReadysGo = "private static string? Go(";
-    private const string GetReadysUndo = "public static async Task<string?> UndoAsync(";
 
     /// <summary>
     /// Methods that ask whether a course is busy (or reach a preview or a
@@ -368,13 +363,12 @@ public sealed class FolderRenameRefusalTests : IDisposable
         Assert.Matches(@"when " + System.Text.RegularExpressions.Regex.Escape(One) + @"folder, item\.CourseCode\) is \{ \} renaming =>\s*\(CourseRestorer\.BusyTitle\(item\.CourseCode\), renaming\),\s*$", renameArm);
     }
 
-    // 6. W8b-19a4c: the Links checklist offer, Get Ready's Go and Undo.
+    // 6. W8b-19a4c: the Links checklist offer and Get Ready's Go.
 
     [Theory]
     [InlineData(LinksFile, LinksOffer)]
     [InlineData(LinksFile, LinksPress)]
     [InlineData(GetReadyFile, GetReadysGo)]
-    [InlineData(GetReadyFile, GetReadysUndo)]
     public void EachDeployQuestionHasItsOwnRenameQuestionJustBeforeIt(string file, string method)
     {
         // Every place the act asks whether a deploy is under way, the rename
@@ -391,21 +385,6 @@ public sealed class FolderRenameRefusalTests : IDisposable
             previous = deploy + 1;
             deploy = body.IndexOf("CourseActivity.IsPublishing(", previous, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public void GetReadysUndoAsksTheRenameAgainAfterTheSheetsAnswer()
-    {
-        // A rename may have begun in another window while the sheet was up:
-        // asked again between the answer and the put-back, and a refusal
-        // ends nothing (the session undo stays).
-        string body = MethodBody(File.ReadAllText(Path.Combine(WindowsApp, GetReadyFile)), GetReadysUndo, GetReadyFile);
-        int answered = body.IndexOf("await show(", StringComparison.Ordinal);
-        int putBack = body.IndexOf("AssistWorkspace.UndoStartOfYear(", StringComparison.Ordinal);
-        Assert.True(answered >= 0 && putBack > answered, "the undo sheet's answer or put-back moved: update this test");
-        int askedAgain = body.IndexOf(One, answered, StringComparison.Ordinal);
-        Assert.True(askedAgain > answered && askedAgain < putBack, "Undo does not ask the rename again between the sheet's answer and the put-back");
-        Assert.DoesNotContain("StartOfYearSessionUndo.End(", body.Substring(askedAgain, putBack - askedAgain));
     }
 
     [Fact]

@@ -49,6 +49,20 @@ internal sealed class FakeScheduler : IDisposable
     public HashSet<string> RefusesToDelete { get; } = new(StringComparer.OrdinalIgnoreCase);
     public bool CreatingFails { get; set; }
 
+    /// <summary>Tasks whose registration is refused, by name (#949 S6 fix round: the reading accepted, the real task's registration refused).</summary>
+    public HashSet<string> RefusesToCreate { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Removal refused for every task whose name starts so (#949 S6 fix round: a reading task, whose name holds a fresh guid, that will not go).</summary>
+    public string? RefusesToDeleteStartingWith { get; set; }
+
+    /// <summary>
+    /// What Task Scheduler makes of a definition it registers (#949 S6b,
+    /// measured on VM A 2026-12-18: elements reordered and re-indented, its
+    /// own <c>RegistrationInfo</c> naming the task, defaults dropped), given the
+    /// task's name and the text registered; null keeps the text as written.
+    /// </summary>
+    public Func<string, string, string>? Normalises { get; set; }
+
     public string Directory { get; }
 
     public FakeScheduler(string root)
@@ -106,14 +120,15 @@ internal sealed class FakeScheduler : IDisposable
             }
             string job = TaskScheduling.JobPath(name);
             JobAtCreate.Add(File.Exists(job) ? File.ReadAllText(job) : null);
-            if (CreatingFails) return (1, "ERROR: Access is denied.");
+            if (CreatingFails || RefusesToCreate.Contains(name)) return (1, "ERROR: Access is denied.");
             Tasks[name] = "10/1/2026 6:30:00 AM";
-            if (definition is not null) Definitions[name] = definition;
+            if (definition is not null) Definitions[name] = Normalises is { } normalise ? normalise(name, definition) : definition;
             return (0, "SUCCESS");
         }
         if (arguments.Contains("/Delete"))
         {
-            if (DeletingFails || RefusesToDelete.Contains(name)) return (1, "ERROR: Access is denied.");
+            if (DeletingFails || RefusesToDelete.Contains(name)
+                || (RefusesToDeleteStartingWith is { } start && name.StartsWith(start, StringComparison.Ordinal))) return (1, "ERROR: Access is denied.");
             Deleted.Add(name);
             Definitions.Remove(name);
             return Tasks.Remove(name) ? (0, "SUCCESS") : (1, "ERROR: The system cannot find the file specified.");

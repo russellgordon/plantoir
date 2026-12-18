@@ -578,16 +578,6 @@ internal sealed class SectionVerbDialog
         return words;
     }
 
-    /// <summary>Undo Last Change: no plan; the dialog shows working, then what was done.</summary>
-    public static Task RunAtOnce(XamlRoot root, SectionVerbs verbs, Course course, int section, Item item,
-                                 JsonObject call, string title)
-    {
-        var view = new SectionVerbDialog(root, verbs, course, section, item, title);
-        var showing = view.Show();
-        _ = view.RunChange(call);
-        return showing;
-    }
-
     /// <summary>A sentence and OK, under the item's title — Rebuild Preview's refusal.</summary>
     public static Task ShowAnswer(XamlRoot root, SectionVerbs verbs, Course course, int section, Item item,
                                   string title, string sentence)

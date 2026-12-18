@@ -238,8 +238,7 @@ public sealed partial class AssistWorkspace
             }
             // Into the step in the order of their places in the working
             // folder (Relative, forward slashes), as the mac's planWrites sorts
-            // its paths; the sheet's lists and Undo Getting Ready keep the
-            // plan's order (written).
+            // its paths; the sheet's lists keep the plan's order (written).
             var places = new List<string>(written.Keys);
             places.Sort((one, other) => string.CompareOrdinal(Relative(one), Relative(other)));
             foreach (string full in places)
@@ -279,7 +278,7 @@ public sealed partial class AssistWorkspace
                 StoppedPartWay = new StartOfYearStoppedPartWay(section, course.Code, backupItem, partWay.KeptOriginals.Count),
             };
         }
-        // The front page as the rule left it, for Undo Getting Ready.
+        // The front page as the rule left it, among what was written.
         string? frontAfter = null;
         try { if (File.Exists(index)) frontAfter = File.ReadAllText(index); } catch { }
         if (frontBefore is not null && frontAfter is not null && frontAfter != frontBefore)
@@ -376,45 +375,4 @@ public sealed partial class AssistWorkspace
             $"{leftAsTheyAre} left as they are because they had changed since", course, section);
     }
 
-    /// <summary>
-    /// What an undo of a start-of-year write WOULD do, asked before the
-    /// teacher agrees: the pages it would put back and the ones it would leave
-    /// because they changed since — sorted by the undo's own rule,
-    /// <see cref="UndoVerdict.Of"/> (#564, the mac's <c>whatAnUndoWouldDo</c>),
-    /// so the sheet cannot call a page "left alone" that the undo then treats
-    /// as already back. A page already as it was is in neither list.
-    /// </summary>
-    public static (IReadOnlyList<string> PutBack, IReadOnlyList<string> LeftAsTheyAre) WhatAnUndoWouldDo(
-        IReadOnlyDictionary<string, (string Before, string After)> written)
-    {
-        var putBack = new List<string>();
-        var left = new List<string>();
-        foreach (var (path, (before, after)) in written)
-        {
-            var verdict = UndoVerdict.Of(path, new UndoHistory.FileState(before, after));
-            if (verdict == UndoVerdict.Kind.PutBack) putBack.Add(path);
-            else if (verdict == UndoVerdict.Kind.LeftAlone) left.Add(path);
-        }
-        return (putBack, left);
-    }
-
-    /// <summary>
-    /// Put back what a start-of-year write changed, by the same verdict: a
-    /// file still holding exactly what was written goes back to what it held
-    /// before; a file already back is left as it is and not counted; a file
-    /// changed since — or one that could not be written — is left and named.
-    /// </summary>
-    public static (IReadOnlyList<string> PutBack, IReadOnlyList<string> LeftAsTheyAre) UndoStartOfYear(
-        IReadOnlyDictionary<string, (string Before, string After)> written)
-    {
-        // Through today's undo, as the mac's StartOfYearPreparation.undo
-        // records the held change on a fresh AssistChangeHistory and undoes
-        // it (#899 W7b2-5): the same verdict, and no writer of its own here.
-        var files = new Dictionary<string, UndoHistory.FileState>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (path, (before, after)) in written) files[path] = new UndoHistory.FileState(before, after);
-        var history = new UndoHistory();
-        history.Remember(new UndoHistory.Entry("got ready for the start of the year", DateTime.Now, files));
-        UndoResult result = history.Undo();
-        return (result.Restored, result.Skipped);
-    }
 }

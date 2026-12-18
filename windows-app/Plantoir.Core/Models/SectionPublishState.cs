@@ -380,6 +380,23 @@ public static class SectionPublishState
     /// publish that otherwise succeeded; the window simply keeps saying
     /// " — Edited" and that failure is logged to the activity trail instead.
     /// </summary>
+    /// <summary>
+    /// The stamp's bytes as <see cref="RecordPublish"/> writes them (#1071
+    /// D2a, the mac's <c>stampBytes</c>): a deploy's step plans them through
+    /// the door rather than writing them itself.
+    /// </summary>
+    public static byte[] StampBytes(string fingerprint, IReadOnlyList<string> destinations, DateTime? at = null, int rule = CurrentRule)
+    {
+        var stamp = new Stamp
+        {
+            Fingerprint = fingerprint,
+            PublishedAt = (at ?? DateTime.UtcNow),
+            Destinations = destinations.ToList(),
+            FingerprintRule = rule,
+        };
+        return System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(stamp, WriteOptions));
+    }
+
     public static bool RecordPublish(
         string courseDirectory, int sectionNumber, string fingerprint,
         IReadOnlyList<string> destinations, DateTime? at = null, int rule = CurrentRule)
@@ -388,14 +405,7 @@ public static class SectionPublishState
         {
             string dir = Path.Combine(courseDirectory, ".publish_state");
             Directory.CreateDirectory(dir);
-            var stamp = new Stamp
-            {
-                Fingerprint = fingerprint,
-                PublishedAt = (at ?? DateTime.UtcNow),
-                Destinations = destinations.ToList(),
-                FingerprintRule = rule,
-            };
-            string json = JsonSerializer.Serialize(stamp, WriteOptions);
+            string json = System.Text.Encoding.UTF8.GetString(StampBytes(fingerprint, destinations, at, rule));
             string finalPath = StampPath(courseDirectory, sectionNumber);
             string tempPath = finalPath + ".tmp";
             File.WriteAllText(tempPath, json);

@@ -94,6 +94,8 @@ internal static class UndoHeldByZip
         foreach (UndoOp op in step.Ops)
         {
             if (op.HeldBy is not null || op.Kind == UndoOp.ReplaceContents) return true;
+            // #1071 D2b: a deploy's folder leg keeps what it replaced in a folder of its own in the held place.
+            if (op.Kind == UndoOp.FolderDeploy && op.KeptIn is not null) return true;
         }
         return false;
     }
@@ -349,6 +351,16 @@ internal static class UndoHeldByZip
         foreach (UndoOp op in step.Ops)
         {
             UndoReplaceContents.ReleaseZipsInTheHeldPlace(op, root, namedOnTheList);
+            // A deploy's folder leg keeps what it replaced in a folder of its
+            // own in the held place (#1071 D2b, the mac's D3a), made by
+            // deploy.ps1 --keep-replaced-in for that step alone: it goes with it.
+            if (op.Kind == UndoOp.FolderDeploy && op.KeptIn is { } keptIn && IsInTheHeldPlace(keptIn))
+            {
+                string keptPath = UndoDoor.FullPath(root, keptIn);
+                try { if (Directory.Exists(keptPath)) Directory.Delete(keptPath, recursive: true); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                continue;
+            }
             if (op.HeldBy is not { } heldBy) continue;
             var held = new List<(string Zip, UndoTrashIdentity Identity)> { (heldBy.Zip, heldBy.Identity) };
             if (heldBy.LeftOut is { } leftOut) held.Add((leftOut.Zip, leftOut.Identity));

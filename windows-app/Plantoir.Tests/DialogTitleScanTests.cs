@@ -40,7 +40,7 @@ public class DialogTitleScanTests
         ["Views/AboutDialog.cs"] = 1,
         ["Views/AddSectionDialog.cs"] = 1,
         ["Views/AssistantSettingsPane.cs"] = 1,   // #987, D22: the question before a downloaded assistant is removed
-        ["Views/AssistWindow.xaml.cs"] = 2,
+        ["Views/AssistWindow.xaml.cs"] = 1,   // #949 S5d: Restore Section N asks no question now; the download offer stays
         ["Views/CopyAPageDialog.cs"] = 1,
         ["Views/CourseSettingsView.xaml.cs"] = 3,   // +1 with #899 W8b-19a2: Preview Again's "Cannot Preview Yet" while a Rename folder holds the course
         ["Views/FolderProblemsDialog.cs"] = 2,
@@ -54,9 +54,9 @@ public class DialogTitleScanTests
         ["Views/SectionVerbDialog.cs"] = 1,
         ["Views/SidebarPane.Reference.cs"] = 6,
         ["Views/SettingPutBackAlert.cs"] = 1,   // #899 W8c-1b: the one Put It Back alert of Set School Year, Save and a one-file Rename folder
-        ["Views/SidebarPane.xaml.cs"] = 17,   // +1 with #899 Win-38: Delete Backup of a backup OneDrive keeps online only, Round 22 number 4's question (no title, the message its content, Delete and Cancel); -1 with #899 W9e: Delete Archive's confirmation gone, its no-Recycle-Bin question the one helper Delete Backup's callers share (TheTeacherChoseDeleteForGood); -1 with #899 W9d: Delete Backup's two confirmations gone, its no-Recycle-Bin question (title the contract's, the message its content) in; +1 with #873 R5w: AskToTryAgainAfterAHeldFile, "a file open elsewhere" with Try Again and Cancel, its title a plain string, its message the content (no explanation under the title)
+        ["Views/SidebarPane.xaml.cs"] = 16,   // -1 with #949 S6b: Remove Scheduled Deploy asks nothing first (Round 37 number 9); +1 with #899 Win-38: Delete Backup of a backup OneDrive keeps online only, Round 22 number 4's question (no title, the message its content, Delete and Cancel); -1 with #899 W9e: Delete Archive's confirmation gone, its no-Recycle-Bin question the one helper Delete Backup's callers share (TheTeacherChoseDeleteForGood); -1 with #899 W9d: Delete Backup's two confirmations gone, its no-Recycle-Bin question (title the contract's, the message its content) in; +1 with #873 R5w: AskToTryAgainAfterAHeldFile, "a file open elsewhere" with Try Again and Cancel, its title a plain string, its message the content (no explanation under the title)
         ["Views/SpecialFoldersHelpDialog.cs"] = 1,
-        ["Views/StartOfYearDialog.cs"] = 2,
+        ["Views/StartOfYearDialog.cs"] = 1,   // -1 with #949 E10b: Get Ready's undo sheet gone
         ["Views/TaskProgressView.xaml.cs"] = 3,   // +1 with #1009: "Stop the deploy?"
     };
 

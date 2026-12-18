@@ -61,7 +61,6 @@ public sealed class FolderRenameGreysTests : IDisposable
             Row = row,
             StructuralHold = CourseActivity.StructuralHoldOn(row, _folder, "ICS3U"),
             FolderRenameUnderWay = CourseActivity.FolderRenameUnderWayOn(row, _folder, "ICS3U"),
-            HasStartOfYearUndo = true,
             HasLinksOffer = true,
         });
 
@@ -257,14 +256,13 @@ public sealed class FolderRenameGreysTests : IDisposable
     }
 
     [Fact]
-    public void GetReadyItsUndoLinksAndCopyAPageAreGreyedWhileAClaimHoldsAndLiveWhenItEnds()
+    public void GetReadyLinksAndCopyAPageAreGreyedWhileAClaimHoldsAndLiveWhenItEnds()
     {
         var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
         Assert.DoesNotContain(Item.CopyAPage, EnabledWithUndoAndLinksOn(Row.Course));
         var section = EnabledWithUndoAndLinksOn(Row.Section);
         Assert.DoesNotContain(Item.CopyAPage, section);
         Assert.DoesNotContain(Item.GetReadyForTheStartOfTheYear, section);
-        Assert.DoesNotContain(Item.UndoGettingReady, section);
         Assert.DoesNotContain(Item.PublishPagesLinksLeadTo, section);
 
         claim!.Dispose();
@@ -272,7 +270,6 @@ public sealed class FolderRenameGreysTests : IDisposable
         section = EnabledWithUndoAndLinksOn(Row.Section);
         Assert.Contains(Item.CopyAPage, section);
         Assert.Contains(Item.GetReadyForTheStartOfTheYear, section);
-        Assert.Contains(Item.UndoGettingReady, section);
         Assert.Contains(Item.PublishPagesLinksLeadTo, section);
     }
 
@@ -359,14 +356,14 @@ public sealed class FolderRenameGreysTests : IDisposable
 
     /// <summary>
     /// #1067 W3 (review, MEDIUM 1): a section's right-click menu puts the
-    /// links checklist, Get Ready and its Undo in the one group, and the
+    /// links checklist and Get Ready in the one group (Get Ready's own Undo left the menu, #949 E10), and the
     /// group's Opening greys every item in it on the one decision. The UI
-    /// test's course has no links offer and no held undo, so it sees only Get
-    /// Ready; this pins the other two. A guard: green at W3's head; its
+    /// test's course has no links offer, so it sees only Get
+    /// Ready; this pins the other. A guard: green at W3's head; its
     /// must-fail rows drop each of the two from the group.
     /// </summary>
     [Fact]
-    public void TheSectionMenuGreysTheLinksChecklistGetReadyAndItsUndoOnOneDecision()
+    public void TheSectionMenuGreysTheLinksChecklistAndGetReadyOnOneDecision()
     {
         string sidebar = Squeezed(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")));
         int groupStart = sidebar.IndexOf("var startOfYearGroup = new List<MenuFlyoutItem>();", StringComparison.Ordinal);
@@ -377,7 +374,7 @@ public sealed class FolderRenameGreysTests : IDisposable
 
         Assert.Contains("startOfYearGroup.Add(linksItem);", sectionMenu);
         Assert.Contains("startOfYearGroup.Add(getReadyItem);", sectionMenu);
-        Assert.Contains("startOfYearGroup.Add(undoItem);", sectionMenu);
+        Assert.DoesNotContain("undoItem", sectionMenu);
 
         int opening = sectionMenu.IndexOf("ReadsAgainWhileOpen(menu, () =>", StringComparison.Ordinal);
         Assert.True(opening >= 0, "the section menu no longer reads the group when it opens");

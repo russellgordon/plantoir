@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Undo;
 
 namespace Plantoir.Tests;
@@ -14,6 +16,7 @@ namespace Plantoir.Tests;
 /// rename is refused 32), opened just before that swap; a staging write that
 /// fails is the door's seam (a real full volume needs an administrator).
 /// </summary>
+[Collection(SharedActivityState.Name)]   // the deploy-for-later cases set FakeScheduler's process-wide statics (#949 S6c)
 public sealed class UndoStepContractTests : IDisposable
 {
     private static readonly HashSet<string> KeysChecked = new(StringComparer.Ordinal)
@@ -37,6 +40,125 @@ public sealed class UndoStepContractTests : IDisposable
     {
         foreach (JsonProperty key in stepCase.EnumerateObject())
             Assert.True(KeysChecked.Contains(key.Name), "a key this replay does not check: " + key.Name);
+    }
+
+    /// <summary>The keys a deploy-for-later case holds, each checked by <see cref="ReplayADeployForLater"/>.</summary>
+    private static readonly HashSet<string> DeployForLaterKeys = new(StringComparer.Ordinal)
+    {
+        "name", "step", "undo", "jobAfterUndo", "leftApart", "undoAt", "launchd", "why",
+    };
+
+    /// <summary>
+    /// A deploy-for-later case (#949 S6c, the mac's u7-9): the REAL Windows
+    /// set and cancel (the sheet's and the sidebar's), ICS3U section 1, on
+    /// the stand-in Task Scheduler giving back its own form of a definition,
+    /// never the real one; then one Undo, and the job after it. "launchd
+    /// refuses" is Task Scheduler refusing the task. A moment that has passed
+    /// by the Undo is a job laid a day before now, then cancelled: the place
+    /// judges the moment against the computer's own clock.
+    /// </summary>
+    private void ReplayADeployForLater(JsonElement stepCase)
+    {
+        foreach (JsonProperty key in stepCase.EnumerateObject())
+            Assert.True(DeployForLaterKeys.Contains(key.Name), "a key this replay does not check: " + key.Name);
+        string kind = stepCase.GetProperty("step").GetString()!;
+        bool afterTheMoment = stepCase.TryGetProperty("undoAt", out JsonElement undoAt) && undoAt.GetString() == "afterTheMoment";
+        if (stepCase.TryGetProperty("undoAt", out _)) Assert.True(afterTheMoment, "an undoAt this replay does not know");
+        bool refused = stepCase.TryGetProperty("launchd", out JsonElement launchd) && launchd.GetString() == "refusesAtMake";
+        if (stepCase.TryGetProperty("launchd", out _)) Assert.True(refused, "a launchd this replay does not know");
+        bool leftApart = stepCase.TryGetProperty("leftApart", out JsonElement apart) && apart.GetBoolean();
+
+        string folder = Path.Combine(_root, "wf");
+        string listFolder = Path.Combine(_root, "state", "undo");
+        using var scheduler = new FakeScheduler(_root);
+        scheduler.Normalises = UndoDeployLaterStepTests.AsTaskSchedulerGivesItBack;
+        string program = Path.Combine(_root, "Plantoir.exe");
+        File.WriteAllBytes(program, []);
+        TaskScheduling.RunnerExecutableForTests = program;
+        TaskScheduling.ForgetTheList();
+        WindowsActionsOnTheMacFixture.Lay(folder, WindowsActionsOnTheMacFixture.Recorded("scheduleDeploy"));
+        var list = new UndoForThisProcess(listFolder, null);
+        string taskName = TaskScheduling.NameFor("ICS3U", 1, folder);
+        string target = UndoScheduledDeployPlaces.Family + taskName;
+        DateTime Ahead(int days) => DateTime.Now.Date.AddDays(days).AddHours(6).AddMinutes(30);
+        string? Set(DateTime when) => TaskScheduling.ScheduleDeployAsAStep(folder, "ICS3U", 1, when, [],
+            new UndoActionStep(new UndoStepMaker("sheet", "scheduleDeploy"), folder, "ICS3U", 1, undo: list));
+        string? Cancel() => TaskScheduling.CancelScheduledDeployAsAStep(folder, "ICS3U", 1,
+            new UndoActionStep(new UndoStepMaker("menu", "cancelScheduledDeploy"), folder, "ICS3U", 1, undo: list));
+        string? Held()
+        {
+            UndoExternalReading reading = new UndoScheduledDeployPlaces().Read(target);
+            Assert.False(reading.CannotTell, $"{target} cannot be told");
+            return reading.Value?.Spelled();
+        }
+
+        string? before = null;
+        if (kind == "scheduleDeploy")
+        {
+            if (refused) scheduler.RefusesToCreate.Add(taskName);
+            string? problem = Set(Ahead(3));
+            Assert.True(refused == (problem is not null), problem ?? "set");
+        }
+        else if (kind == "scheduleDeployReplacing")
+        {
+            Assert.Null(Set(Ahead(3)));
+            before = Held();
+            Assert.Null(Set(Ahead(5)));
+        }
+        else
+        {
+            if (afterTheMoment)
+            {
+                string laid = scheduler.AddNew(folder, "ICS3U", 1, DateTimeOffset.Now.AddDays(-1));
+                scheduler.Definitions[laid] = UndoDeployLaterStepTests.AsTaskSchedulerGivesItBack(laid,
+                    TaskScheduling.TaskXml(program, laid, DateTime.Now.AddDays(-1)));
+                TaskScheduling.ForgetTheList();
+            }
+            else
+            {
+                Assert.Null(Set(Ahead(3)));
+            }
+            before = Held();
+            Assert.NotNull(before);
+            Assert.Null(Cancel());
+            Assert.Null(Held());
+        }
+
+        List<JsonObject> steps = WindowsActionsOnTheMacFixture.AppliedBegins(listFolder);
+        if (refused)
+        {
+            Assert.Empty(steps);
+        }
+        else
+        {
+            JsonObject step = steps[^1]["step"]!.AsObject();
+            Assert.Equal(kind == "cancelScheduledDeploy" ? "cancelScheduledDeploy" : "scheduleDeploy", (string?)step["action"]!["key"]);
+            JsonObject op = Assert.Single(step["ops"]!.AsArray())!.AsObject();
+            Assert.Equal(UndoOp.External, (string?)op["kind"]);
+            Assert.Equal(target, (string?)op["target"]);
+            // A replace's op goes from the earlier job, never from not set.
+            Assert.Equal(kind != "scheduleDeploy", op["before"] is not null);
+            Assert.Equal(kind != "cancelScheduledDeploy", op["after"] is not null);
+        }
+
+        UndoOutcome outcome = list.Door().Undo();
+        Assert.Equal(stepCase.GetProperty("undo").GetString(), outcome.Word);
+        if (leftApart) Assert.Equal(new[] { target }, outcome.LeftApart);
+        else Assert.Empty(outcome.LeftApart);
+
+        string jobAfterUndo = stepCase.GetProperty("jobAfterUndo").GetString()!;
+        if (jobAfterUndo == "notSet")
+        {
+            Assert.Null(Held());
+            Assert.False(File.Exists(TaskScheduling.JobPath(taskName)), "the job file is left");
+            Assert.Empty(scheduler.Tasks);
+        }
+        else
+        {
+            Assert.True(jobAfterUndo is "set" or "earlier", "a jobAfterUndo this replay does not know: " + jobAfterUndo);
+            // Byte for byte as it stood before the step.
+            Assert.Equal(before, Held());
+        }
     }
 
     public static IEnumerable<object[]> Cases() =>
@@ -63,6 +185,14 @@ public sealed class UndoStepContractTests : IDisposable
         }
         // #949 S1: Back Up Now's row is replayed by UndoBackUpNowIsNotAStepTests.
         if (stepCase.TryGetProperty("step", out JsonElement passedOver) && passedOver.GetString() == "backUpNow") return;
+        // #949 S6c: a deploy for later set, set again or cancelled, through
+        // Windows' own step on the stand-in Task Scheduler.
+        if (passedOver.ValueKind == JsonValueKind.String
+            && passedOver.GetString() is "scheduleDeploy" or "scheduleDeployReplacing" or "cancelScheduledDeploy")
+        {
+            ReplayADeployForLater(stepCase);
+            return;
+        }
         CheckTheKeys(stepCase);
 
         string folder = Path.Combine(_root, "wf");

@@ -102,16 +102,6 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     /// <summary>What <see cref="PlanTableKey"/> carried, or null — the dialog then shows the text card.</summary>
     public PlanTable? PlanTable { get; init; }
 
-    /// <summary>
-    /// Whether the answer said where the last change was made
-    /// (<see cref="AssistWorkspace.LastChangeKey"/>) — sent by the Section
-    /// menu's server only (#489). False means "not told", never "nothing to undo".
-    /// </summary>
-    public bool CarriesLastChange { get; init; }
-
-    /// <summary>Where the change at the top of the server's undo list was made, <c>CODE/N</c>; null for none (when <see cref="CarriesLastChange"/>).</summary>
-    public string? LastChange { get; init; }
-
     /// <summary>How many changes the server's undo list holds after the call (<see cref="AssistWorkspace.ChangesToUndoKey"/>); null when not told.</summary>
     public int? ChangesToUndo { get; init; }
 
@@ -143,17 +133,15 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
         bool noPage = meta?[NoPageFoundKey]?.GetValue<bool>() == true;
         var nextClass = AssistNextClassReading.FromJson(meta?[NextClassKey]);
         var planTable = Assist.PlanTable.FromJson(meta?[PlanTableKey]);
-        bool carriesLastChange = meta is JsonObject carrying && carrying.ContainsKey(AssistWorkspace.LastChangeKey);
-        string? lastChange = carriesLastChange ? meta?[AssistWorkspace.LastChangeKey]?.GetValue<string>() : null;
         int? changesToUndo = meta?[AssistWorkspace.ChangesToUndoKey]?.GetValue<int>();
         bool? changed = meta?[AssistWorkspace.ChangedKey]?.GetValue<bool>();
         return string.IsNullOrWhiteSpace(summary)
             ? Same(detail) with { IsPlan = isPlan, ConversationBackupPath = backup, NoPageFound = noPage, NextClass = nextClass,
                                   PlanTable = planTable,
-                                  CarriesLastChange = carriesLastChange, LastChange = lastChange, ChangesToUndo = changesToUndo,
+                                  ChangesToUndo = changesToUndo,
                                   Changed = changed }
             : new AssistToolAnswer(summary, detail, isPlan, backup, noPage)
-              { NextClass = nextClass, PlanTable = planTable, CarriesLastChange = carriesLastChange, LastChange = lastChange, ChangesToUndo = changesToUndo,
+              { NextClass = nextClass, PlanTable = planTable, ChangesToUndo = changesToUndo,
                 Changed = changed };
     }
 }

@@ -134,7 +134,7 @@ public sealed class UndoReplaceContentsTests : IDisposable
         foreach (JsonNode? row in cases) names.Add(row!["name"]!.ToString());
         NamedGapLedger.StillNamed(NamedGapLedger.UndoReplaceContentsCases, names);
         IReadOnlyCollection<string> held = NamedGapLedger.KeysHeldIn(NamedGapLedger.UndoReplaceContentsCases);
-        Assert.Equal(2, held.Count);
+        Assert.Empty(held);   // #949 S5b: the two cannotTell rows are replayed too
         int replayed = 0;
         foreach (JsonNode? node in cases)
         {
@@ -161,7 +161,7 @@ public sealed class UndoReplaceContentsTests : IDisposable
             if (offered) Assert.Equal(backward ? "undo" : "redo", expect);
             replayed++;
         }
-        Assert.Equal(15, replayed);
+        Assert.Equal(cases.Count, replayed);
     }
 
     private static UndoHeldByAnswer ZipNow(string written) => written switch

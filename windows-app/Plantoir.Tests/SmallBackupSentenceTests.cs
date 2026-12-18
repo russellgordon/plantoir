@@ -60,8 +60,6 @@ public sealed class SmallBackupSentenceTests : IDisposable
             ("AssistSectionRestore.UnreadableBackup", AssistSectionRestore.UnreadableBackup(fileName)),
             ("StartOfYearWording.TakeThisBack", Fill(StartOfYearWording.TakeThisBack)),
             ("StartOfYearWording.WriteFailed", Fill(StartOfYearWording.WriteFailed)),
-            ("StartOfYearWording.UndoLeftSome", Fill(StartOfYearWording.UndoLeftSome)),
-            ("StartOfYearWording.BackupHoldsIt", Fill(StartOfYearWording.BackupHoldsIt)),
             ("StartOfYearWording.RestoreOffer", Fill(StartOfYearWording.RestoreOffer)),
             ("ClassChangeWording.OtherClassesMoved", ClassChangeWording.OtherClassesMoved(path)),
             ("ClassChangeWording.ThePlaceForTheCopyIsStillTaken",

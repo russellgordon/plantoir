@@ -965,9 +965,7 @@ public class AssistScenarioTests : IDisposable
             return returned switch
             {
                 // What plantoir-mcp's request filter adds after every call (#489).
-                CallToolResult result => Answer(PlantoirTools.AfterCall(_workspace, topBefore,
-                    arguments["course"]?.GetValue<string>(),
-                    arguments["section"] is JsonValue number && number.TryGetValue<int>(out int n) ? n : null, result)),
+                CallToolResult result => Answer(PlantoirTools.AfterCall(_workspace, topBefore, result)),
                 string said => AssistToolAnswer.Same(said),
                 null => throw new InvalidOperationException(
                     $"{name} answered with nothing this runner can read."),

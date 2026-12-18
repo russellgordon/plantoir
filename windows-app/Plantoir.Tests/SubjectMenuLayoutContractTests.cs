@@ -156,8 +156,6 @@ public class SubjectMenuLayoutContractTests
         }
         Assert.Equal("Section or Classes", SubjectMenuLayout.EitherMenu(ClassNoun.Class));
         Assert.Equal("Section or Meetings", SubjectMenuLayout.EitherMenu(ClassNoun.Meeting));
-        Assert.Contains("the Section or Classes menu", AssistWording.NothingToUndoFromTheMenu(ClassNoun.Class));
-        Assert.Contains("the Section or Meetings menu", AssistWording.NothingToUndoFromTheMenu(ClassNoun.Meeting));
         Assert.Contains("the Section or Classes menu", AssistWording.SectionIsChangingFromTheMenu("ICS3U", "1", ClassNoun.Class));
         Assert.Contains("the Section or Meetings menu", AssistWording.SectionIsChangingFromTheMenu("CODING", "1", ClassNoun.Meeting));
     }

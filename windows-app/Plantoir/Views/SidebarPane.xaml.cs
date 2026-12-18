@@ -1278,7 +1278,7 @@ public sealed partial class SidebarPane : UserControl
             menu.Items.Add(MenuItem($"Change Deploy Time ({when:h:mm tt})…", Glyphs.Clock,
                                      Selecting(row, () => AskWhenToDeploy(course, number, existing: when))));
             menu.Items.Add(MenuItem(ScheduledDeployRemovalWording.MenuItem, Glyphs.Remove,
-                                     Selecting(row, () => ConfirmCancelScheduledDeploy(course, number, when))));
+                                     Selecting(row, () => RemoveScheduledDeploy(course, number))));
         }
         else
         {
@@ -1293,20 +1293,12 @@ public sealed partial class SidebarPane : UserControl
         // links checklist.
         var startOfYearGroup = new List<MenuFlyoutItem>();
 
-        // Get Ready for the Start of the Year (#355, mac #96), and its undo
-        // BESIDE it — never in its place — while one is held for this section.
+        // Get Ready for the Start of the Year (#355, mac #96); Edit ▸ Undo
+        // takes it back (#949 E10).
         var getReadyItem = MenuItem(Plantoir.Core.Assist.StartOfYearWording.MenuItem, "\uE787",
                                     Selecting(row, () => _ = OpenStartOfYear(course, number)));
         menu.Items.Add(getReadyItem);
         startOfYearGroup.Add(getReadyItem);
-        if (Workspace.WorkspacePath is { } undoIn
-            && Plantoir.Core.Assist.StartOfYearSessionUndo.For(undoIn, course.Code, number) is not null)
-        {
-            var undoItem = MenuItem(Plantoir.Core.Assist.StartOfYearWording.UndoMenuItem, "\uE7A7",
-                                    Selecting(row, () => _ = UndoStartOfYear(course, number)));
-            menu.Items.Add(undoItem);
-            startOfYearGroup.Add(undoItem);
-        }
         // The links checklist on demand (#392, linksChecklist.offeredWhen.onDemand):
         // whenever an offer exists, so Not Now is not a one-way door.
         if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, number) is not null)
@@ -1502,8 +1494,15 @@ public sealed partial class SidebarPane : UserControl
                 course.Code, number);
         // Where it goes and the Account ID are read when it RUNS (#347); the
         // destinations handed over here are only what the teacher was told.
-        if (TaskScheduling.Schedule(folder, course.Code, number, when,
-                                    course.Configuration.AllDeployDestinations) is { } failure)
+        // One step through the door (#949 S6, ruling 23), made by the sheet.
+        string? failure;
+        try
+        {
+            failure = TaskScheduling.ScheduleDeployAsAStep(folder, course.Code, number, when,
+                                                           course.Configuration.AllDeployDestinations, madeBy: "sheet");
+        }
+        catch (DeployLaterRefusedForAnotherChangeException another) { failure = another.Message; }
+        if (failure is not null)
         {
             await ShowError("That couldn't be scheduled", failure);
             return;
@@ -1512,42 +1511,31 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// Call off a scheduled deploy, after saying plainly what that means.
-    ///
-    /// Cancelling is safe and reversible — the teacher can schedule another —
-    /// but it is still worth confirming, because the failure it prevents is
-    /// silent: a teacher who cancels by accident finds out by walking into
-    /// class to a site that never went up.
+    /// Take away a section's scheduled deploy, with no question first
+    /// (Round 37 number 9, Russell 2026-12-17): it is one step on the Undo
+    /// list, so Edit > Undo sets it again. Apple's HIG, Alerts: "Avoid
+    /// displaying alerts for common, undoable actions, even when they're
+    /// destructive."
     /// </summary>
-    private async void ConfirmCancelScheduledDeploy(Course course, int number, DateTime when)
+    private async void RemoveScheduledDeploy(Course course, int number)
     {
-        // Which folder this confirmation belongs to, taken BEFORE it goes up.
-        string? askedIn = Workspace.WorkspacePath;
-        // scheduledDeployCancellation.removingOne (#987): Cancel answers
-        // Escape, and neither button is the default, so Enter does nothing.
-        // Apple's HIG, Alerts: "Note that you don't want to make a Cancel
-        // button the default button."
-        var dialog = new ContentDialog
-        {
-            Title = ScheduledDeployRemovalWording.Question,
-            Content = ScheduledDeployRemovalWording.Message(course.Code, number, $"{when:h:mm tt}", $"{when:dddd d MMMM}"),
-            PrimaryButtonText = ScheduledDeployRemovalWording.RemoveButton,
-            CloseButtonText = ScheduledDeployRemovalWording.CancelButton,
-        };
-        DialogButtons.AskWithNoDefault(dialog);   // the focus starts on Cancel, so Enter is never Remove (#979)
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-
         if (Workspace.WorkspacePath is not { } cancelIn
-            || TaskScheduling.For(cancelIn, course.Code, number) is not { } scheduled)
+            || TaskScheduling.For(cancelIn, course.Code, number) is null)
         {
             Refresh();   // gone already — the clock goes with it
             return;
         }
-        if (TaskScheduling.Cancel(scheduled) is { } problem)
+        // One step through the door (#949 S6, ruling 23), made by the menu.
+        string? problem;
+        try
         {
-            await ShowError("That couldn't be cancelled",
-                $"Windows would not remove the scheduled task: {problem}");
+            problem = TaskScheduling.CancelScheduledDeployAsAStep(cancelIn, course.Code, number, madeBy: "menu");
+            if (problem is not null) problem = $"Windows would not remove the scheduled task: {problem}";
+        }
+        catch (DeployLaterRefusedForAnotherChangeException another) { problem = another.Message; }
+        if (problem is not null)
+        {
+            await ShowError("That couldn't be cancelled", problem);
             return;
         }
         // Redraw so the clock goes with it.
@@ -2515,15 +2503,6 @@ public sealed partial class SidebarPane : UserControl
                                           ?? new List<int>(),
             IsPreviewing: section => PreviewsOfTheCourse().Any(lease => lease.SectionNumber == section),
             StartPreview: section => App.WindowFor(folder)?.ShowPreviewFor(courseCode, section));
-    }
-
-    /// <summary>"Undo Getting Ready for the Start of the Year…".</summary>
-    private async Task UndoStartOfYear(Course course, int section)
-    {
-        if (Workspace.WorkspacePath is not { } folder) return;
-        string? said = await StartOfYearDialog.UndoAsync(folder, course, section, ShowDialogSafelyAsync,
-                                                         () => TheFolderMovedUnderThisConfirmation(folder));
-        await SayAfterStartOfYear(said);
     }
 
     private async Task SayAfterStartOfYear(string? said)

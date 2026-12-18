@@ -182,6 +182,9 @@ public static class RestoreSettle
         /// #873 R2w). Read by the sentence only.
         /// </summary>
         public string? KeptUnderCourse { get; init; }
+
+        /// <summary>The section a one-section restore's record names (#949 S5a); null for a whole restore.</summary>
+        public int? Section { get; init; }
     }
 
     // MARK: - Functions
@@ -426,6 +429,9 @@ public static class RestoreSettle
                 if (settled.NewcomersKeptAt is { } newcomers)
                     said += " " + RestoreWholeCourseWording.NewcomersKept(course, newcomers);
                 return said;
+            case RestoreSettleRule.Saying.StoppedPartWay when settled.Section is { } section:
+                // The section's own sentence (backups.restoreOneSection.wording.stoppedPartWay, #949 S5a).
+                return CourseRestorer.StoppedPartWaySentence(section, settled.HoldsSomethingToOpen ? settled.KeptAt : null, archived: false);
             case RestoreSettleRule.Saying.StoppedPartWay:
                 // As 1b's joins give it (RestoreWholeCourseWording.Problem).
                 string stopped = settled.HoldsSomethingToOpen && settled.KeptAt is { } keptAt
@@ -573,6 +579,16 @@ public static class RestoreSettle
 
     private static Settled? Act(Claim claim, RestoreRecord? record, RestoreSettleRule.Facts facts, string courses, DateTime nowUtc, Seams seams)
     {
+        // A one-section restore's record (#949 S5a) is decided by the same rule; its outcome names its section.
+        Settled? settled = ActOn(claim, record, facts, courses, nowUtc, seams);
+        if (settled is null || record?.Section is not { } section || record.Kind != RestoreRecord.SectionKind) return settled;
+        return settled with { Section = section };
+    }
+
+    private static bool IsASections(RestoreRecord record) => record.Kind == RestoreRecord.SectionKind && record.Section is not null;
+
+    private static Settled? ActOn(Claim claim, RestoreRecord? record, RestoreSettleRule.Facts facts, string courses, DateTime nowUtc, Seams seams)
+    {
         string staging = claim.Folder;
         var (action, says) = RestoreSettleRule.Decide(facts);
         string stamp = DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture);
@@ -585,8 +601,19 @@ public static class RestoreSettle
             case RestoreSettleRule.Action.PutBack when record is not null:
                 return PutBack(claim, record, courses, nowUtc, stamp, seams);
 
+            case RestoreSettleRule.Action.Finish when record is not null && IsASections(record):
+            {
+                // Nothing is set aside for a section (set aside: see the notes of #949 S5a).
+                var keptLeftOut = CourseRestorer.FinishASectionAfterItsCommit(staging, record, courses);
+                return new Settled(record.Course, record.From, action, null, keptLeftOut.KeptAt, keptLeftOut.KeptAt is not null, null,
+                    SettingsAreBack(Path.Combine(courses, record.Course)));
+            }
+
             case RestoreSettleRule.Action.Finish when record is not null:
                 return Finish(staging, record, courses, seams);
+
+            case RestoreSettleRule.Action.Keep when record is not null && facts.WrittenHere && IsASections(record):
+                return KeepASectionsSetAside(staging, record, action, says, courses);
 
             case RestoreSettleRule.Action.Keep when record is not null && facts.WrittenHere:
             {
@@ -880,9 +907,34 @@ public static class RestoreSettle
             try { RestoreRecord.WriteTo(record, claim.Record); } catch { }
         }
         seams.JustBeforeTheBlockedKeep?.Invoke(staging);
+        if (IsASections(record))
+        {
+            var keptSection = KeepASectionsSetAside(staging, record, RestoreSettleRule.Action.Keep, RestoreSettleRule.Saying.StoppedPartWay, courses);
+            return keptSection;
+        }
         var kept = RestoreSwap.KeepTheSetAside(staging, record.Course, courses, stamp, mayRemoveWhatIsLeft: everyWrittenFileIsOut);
         return new Settled(record.Course, record.From, RestoreSettleRule.Action.Keep,
             RestoreSettleRule.Saying.StoppedPartWay, kept.Path, kept.HoldsSomethingToOpen, null, SettingsAreBack(course));
+    }
+
+    /// <summary>
+    /// A section restore's set-aside copy kept as <c>courses\_backups\&lt;CODE&gt;\Section N before a restore
+    /// &lt;stamp&gt;</c>, with its trail line (#949 S5a, the restore's own keep); staging and its record go once
+    /// nothing is left in it, and stay when the copy could not move.
+    /// </summary>
+    private static Settled KeepASectionsSetAside(string staging, RestoreRecord record, RestoreSettleRule.Action action,
+        RestoreSettleRule.Saying? says, string courses)
+    {
+        string course = Path.Combine(courses, record.Course);
+        string aside = Path.Combine(staging, RestoreSwap.AsideName);
+        if (!Directory.Exists(aside))
+        {
+            RestoreSwap.RemoveStaging(staging);
+            return new Settled(record.Course, record.From, action, says, null, false, null, SettingsAreBack(course));
+        }
+        var kept = CourseRestorer.KeepTheSetAsideFiles(aside, record.Section!.Value, record.Course, courses, notesIt: false);
+        if (!kept.IsStillInStaging) RestoreSwap.RemoveStaging(staging);
+        return new Settled(record.Course, record.From, action, says, kept.Path, kept.HoldsSomethingToOpen, null, SettingsAreBack(course));
     }
 
     // MARK: - Functions: facts

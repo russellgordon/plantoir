@@ -307,12 +307,6 @@ public sealed class ClubNounTests : IDisposable
     }
 
     /// <summary>
-    /// Undo Last Change's nothing-to-undo from the menu on a club's section
-    /// names the Section or Meetings menu: the window sends the section's
-    /// course in the call's <c>_meta</c> (#1027). MUST FAIL with the sentence
-    /// read in the ordinary noun.
-    /// </summary>
-    /// <summary>
     /// #1027's review, low 5: the window's <c>_meta</c> keys are read as text
     /// or not at all. A number or an object under either key reads as absent
     /// (the Section menu, the class form) rather than throwing before the call
@@ -331,18 +325,6 @@ public sealed class ClubNounTests : IDisposable
         Assert.Null(AssistWorkspace.MetaText(null, AssistWorkspace.CourseMetaKey));
         Assert.Null(AssistWorkspace.MetaText(new JsonObject(), AssistWorkspace.CourseMetaKey));
         Assert.Equal("ICS3U", AssistWorkspace.MetaText(new JsonObject { [AssistWorkspace.CourseMetaKey] = "ICS3U" }, AssistWorkspace.CourseMetaKey));
-    }
-
-    [Fact]
-    public void NothingToUndoOnAClubsSectionNamesTheMeetingsMenu()
-    {
-        Club("meeting");
-        var workspace = _workspace!;
-        workspace.MenuCourseOfTheCall = "ICS3U";
-        Assert.Equal(AssistWording.NothingToUndoFromTheMenu(ClassNoun.Meeting), workspace.NothingToUndoFromTheMenu());
-        Assert.Contains("the Section or Meetings menu", workspace.NothingToUndoFromTheMenu());
-        workspace.MenuCourseOfTheCall = null;
-        Assert.Equal(AssistWording.NothingToUndoFromTheMenu(ClassNoun.Class), workspace.NothingToUndoFromTheMenu());
     }
 
     /// <summary>

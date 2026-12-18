@@ -40,6 +40,13 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         public bool Succeeded { get; internal set; }
 
         /// <summary>
+        /// A folder leg's own folder in the held place, where deploy.ps1
+        /// keeps what it replaces (#1071 D2b); null for a web leg. Set on the
+        /// window's thread before the leg runs, read there after the last leg.
+        /// </summary>
+        internal string? KeptPlace { get; set; }
+
+        /// <summary>
         /// True only when this leg's SHARED build step failed (attempted on
         /// the first leg only, and only when the site was stale) — kept
         /// distinct from a DEPLOY failure so the teacher hears "could not be
@@ -351,6 +358,13 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
             publishedFingerprint = SectionPublishState.Fingerprint(course.DirectoryPath, sectionNumber, excluded);
         }
         catch { /* a fingerprinting failure must never stop the deploy itself */ }
+        // The fragments' names before anything runs (#1071 D2a): those the
+        // run makes are recorded in its step.
+        var fragmentsBefore = Undo.UndoDeployRecord.FragmentNames(course.DirectoryPath, sectionNumber);
+        // The build's report (#1071 D2c, the mac's heldPreflightReport): the
+        // build writes nothing itself; its report is held, and planned last
+        // into the deploy's one step. Named only when a build runs.
+        PreflightReport? deployPreflight = null;
 
         try
         {
@@ -386,9 +400,11 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                     if (WasCancelled) break;
                     // A DEPLOY's build leg: --for-deploy, so another program's
                     // launcher reads it as a deploy (#828, mac #729).
+                    deployPreflight = PreflightReport.ForADeploy(workingDirectory, course);
                     runner.Run("preview.ps1",
-                        PreviewCommand.BuildOnlyArguments(workingDirectory, course.Code, sectionNumber, forADeploy: true, nonInteractive: false),
-                        workingDirectory);
+                        PreviewCommand.BuildOnlyArguments(workingDirectory, course.Code, sectionNumber, forADeploy: true, nonInteractive: false,
+                                                          reportFile: deployPreflight.FilePath),
+                        workingDirectory, preflightReport: deployPreflight);
                     if (runner.LaunchProblem is not null)
                     {
                         leg.IsFinished = true;
@@ -437,7 +453,12 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                     runner.Milestones = DeployOnlyMilestones(destination.Type);
                 }
 
-                var arguments = DeployCommand.Arguments(course.Code, sectionNumber, destination, cloudflareAccountID);
+                // A folder leg keeps what it replaces in a folder of its own in
+                // the held place (#1071 D2b, the mac's newKeptPlace); its step
+                // names it, or it is removed once the run is over.
+                if (destination.Type == "local_folder") leg.KeptPlace = Undo.UndoDeployRecord.NewKeptPlace(workingDirectory);
+                var arguments = DeployCommand.Arguments(course.Code, sectionNumber, destination, cloudflareAccountID,
+                                                        keepReplacedIn: leg.KeptPlace);
                 // The same check before the deploy's Run (#1009's fourth review).
                 if (WasCancelled) break;
                 runner.Run(DeployCommand.ScriptName, arguments, workingDirectory, keepTranscript: buildsFirst);
@@ -472,7 +493,8 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
             // the run would read as going on for as long as the app runs.
             try
             {
-                RecordWhatWentOut(course, sectionNumber, publishedFingerprint);
+                deployPreflight?.Finish();
+                RecordTheDeploysStep(course, sectionNumber, publishedFingerprint, workingDirectory, fragmentsBefore, deployPreflight);
             }
             finally
             {
@@ -498,6 +520,65 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// The lists a deploy's step goes to (#1071 D2a): this process's; a
+    /// test's own in a test, so no test reaches the teacher's list.
+    /// </summary>
+    internal Undo.UndoLists? UndoListsOfATest { get; set; }
+
+    /// <summary>
+    /// After the last leg (#1071 D2a, the mac's <c>recordTheDeploysStep</c>):
+    /// the deploy as ONE <c>deploySection</c> step on the list of the
+    /// section's own working folder, through the one function the assistant
+    /// window's loop calls too (<see cref="Undo.UndoDeployRecord.RecordTheDeploysStep"/>).
+    /// The list's lock is taken only here, after the uploads. When no step is
+    /// made, or the door changed nothing, the stamp is written as before.
+    /// </summary>
+    private void RecordTheDeploysStep(Course course, int sectionNumber, string? fingerprint, string workingFolder,
+                                      IReadOnlySet<string> fragmentsBefore, PreflightReport? deployPreflight = null)
+    {
+        (PreviewReportStep.Report? heldReport, IReadOnlyList<string> heldTrailLines) =
+            deployPreflight?.TakeHeld() ?? (null, Array.Empty<string>());
+        var legs = new List<Undo.UndoDeployLeg>();
+        foreach (var leg in Legs)
+        {
+            legs.Add(new Undo.UndoDeployLeg(leg.Destination.Type, DeployCommand.DestinationDescription(leg.Destination),
+                                            leg.Succeeded, Undo.UndoDeployRecord.LastLineIn(leg.Runner.DeployReplacedLines),
+                                            leg.KeptPlace,
+                                            leg.Destination.Type == "local_folder"
+                                                ? DeployedFolderOffer.SectionFolder(leg.Destination.Path, workingFolder, sectionNumber)
+                                                : null));
+        }
+        var step = new Undo.UndoActionStep(new Undo.UndoStepMaker("sheet", Undo.UndoDeployOffer.DeployActionKey),
+                                           workingFolder, course.Code, sectionNumber, lists: UndoListsOfATest);
+        Undo.UndoDeployStepAnswer answer = Undo.UndoDeployRecord.RecordTheDeploysStep(
+            step, course.Code, course.DirectoryPath, sectionNumber, legs, fragmentsBefore, fingerprint,
+            heldReport, course, out bool reportLanded);
+        if (reportLanded) ShowWhatTheBuildFound(heldReport!, heldTrailLines);
+        switch (answer)
+        {
+            case Undo.UndoDeployStepAnswer.Made:
+                if (fingerprint is not null && CurrentOutcome.AllSucceeded) NoteWhatWentOut(course, sectionNumber, recorded: true);
+                break;
+            case Undo.UndoDeployStepAnswer.LeftPartWay:
+                break;
+            default:
+                RecordWhatWentOut(course, sectionNumber, fingerprint);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Once the build's report landed in the deploy's step (#1071 D2c): its
+    /// held trail lines, whole and in order, and its console sentences on
+    /// the first leg's console. Dropped silently otherwise.
+    /// </summary>
+    private void ShowWhatTheBuildFound(PreviewReportStep.Report report, IReadOnlyList<string> heldTrailLines)
+    {
+        foreach (string line in heldTrailLines) BuildMachineLines.Record(line);
+        if (report.Console.Count > 0 && Legs.Count > 0) Legs[0].Runner.Transcript.AppendFinishedLines(report.Console);
+    }
+
+    /// <summary>
     /// Stamps <c>.publish_state/section&lt;N&gt;.json</c> and notes it on the
     /// activity trail — but only when EVERY configured destination
     /// succeeded. A course publishing to two hosts, one of which failed, has
@@ -511,22 +592,39 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         if (!CurrentOutcome.AllSucceeded) return;
 
         var destinationTypes = new List<string>();
-        var destinationNames = new List<string>();
         foreach (var leg in Legs)
         {
-            if (!leg.Succeeded) continue;
-            destinationTypes.Add(leg.Destination.Type);
-            destinationNames.Add(DeployCommand.DestinationDescription(leg.Destination));
+            if (leg.Succeeded) destinationTypes.Add(leg.Destination.Type);
         }
 
         bool recorded = SectionPublishState.RecordPublish(
             course.DirectoryPath, sectionNumber, fingerprint, destinationTypes);
+        NoteWhatWentOut(course, sectionNumber, recorded);
+    }
 
+    /// <summary>The trail's line for the stamp, for this run's legs that succeeded.</summary>
+    private void NoteWhatWentOut(Course course, int sectionNumber, bool recorded)
+    {
+        var destinationNames = new List<string>();
+        foreach (var leg in Legs)
+        {
+            if (leg.Succeeded) destinationNames.Add(DeployCommand.DestinationDescription(leg.Destination));
+        }
+        NoteWhatWentOut(course.Code, sectionNumber, destinationNames, recorded);
+    }
+
+    /// <summary>
+    /// The trail's line for the stamp: recorded, or deployed and not noted
+    /// down (the mac's <c>noteWhatWentOut</c>). The one sentence for both
+    /// loops, the Deploy button's and the assistant window's (#1071 D2a).
+    /// </summary>
+    internal static void NoteWhatWentOut(string courseCode, int sectionNumber, IReadOnlyList<string> destinationNames, bool recorded)
+    {
         string joined = JoinedWithAnd(destinationNames);
         string sentence = recorded
-            ? $"recorded {course.Code}-S{sectionNumber}'s pages as deployed to {joined}"
-            : $"deployed {course.Code}-S{sectionNumber} to {joined}, but could not note it down — the window will still say Edited";
-        ActivityTrail.Note(ActivityTrail.Event.SectionContentMarkedPublished, sentence, course.Code, sectionNumber);
+            ? $"recorded {courseCode}-S{sectionNumber}'s pages as deployed to {joined}"
+            : $"deployed {courseCode}-S{sectionNumber} to {joined}, but could not note it down — the window will still say Edited";
+        ActivityTrail.Note(ActivityTrail.Event.SectionContentMarkedPublished, sentence, courseCode, sectionNumber);
     }
 
     // ---- Turning an outcome into words ------------------------------------

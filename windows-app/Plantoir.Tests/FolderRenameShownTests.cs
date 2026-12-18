@@ -201,7 +201,7 @@ public sealed class FolderRenameShownTests : IDisposable
         string source = WindowsSource(parts);
         foreach (string neighbour in new[]
                  {
-                     "/// <summary>The ellipsis is the promise that a question comes next.</summary>\n    public static string ButtonTitle(",
+                     "/// <summary>No ellipsis: it acts at once with no question first, and Edit ▸ Undo takes it back (#949 S5d, Round 27 number 1).</summary>\n    public static string ButtonTitle(",
                      "/// <summary>Alt went down or up in this view's window (#514): only the button's title can change.</summary>\n    internal void RefreshPreviewTitle()",
                  })
         {

@@ -76,7 +76,6 @@ public static class SubjectMenuRules
         ScheduleDeploy,
         CancelScheduledDeploy,
         GetReadyForTheStartOfTheYear,
-        UndoGettingReady,
         PublishPagesLinksLeadTo,
         SectionReviseWithClaude,
         SectionReviseWithCodex,
@@ -90,7 +89,6 @@ public static class SubjectMenuRules
         HidePages,
         PublishClassForADate,
         RebuildPreview,
-        UndoLastChange,
         /// <summary>
         /// Classes ▸ Add Class… (#927, the mac's #897 piece A): ONE item whose
         /// dialog asks how the class is added (<see cref="AddClassWay"/>). It
@@ -137,12 +135,10 @@ public static class SubjectMenuRules
         public bool Copying { get; init; }
         /// <summary>A deploy of the course is running.</summary>
         public bool Deploying { get; init; }
-        /// <summary>A Rename folder holds the selected course, or the selected section's course (#1067): Get Ready, its Undo, Publish Pages That Links Lead To and Copy a Page wait for it.</summary>
+        /// <summary>A Rename folder holds the selected course, or the selected section's course (#1067): Get Ready, Publish Pages That Links Lead To and Copy a Page wait for it.</summary>
         public bool FolderRenameUnderWay { get; init; }
         /// <summary>The selected section has a deploy scheduled.</summary>
         public bool HasSchedule { get; init; }
-        /// <summary>The selected section holds a start-of-the-year undo (#96).</summary>
-        public bool HasStartOfYearUndo { get; init; }
         /// <summary>The selected section's last build left a links checklist (#379).</summary>
         public bool HasLinksOffer { get; init; }
         /// <summary>Which Revise targets are greyed for a reason (#458).</summary>
@@ -160,8 +156,6 @@ public static class SubjectMenuRules
         public bool PreviewIsShowing { get; init; }
         /// <summary>A preview of the selected section is running, building or showing.</summary>
         public bool PreviewIsRunning { get; init; }
-        /// <summary>The last change the Section menu made in this window was made in the selected section.</summary>
-        public bool LastChangeIsHere { get; init; }
         /// <summary>One of the assistant's functions is running on the selected section.</summary>
         public bool VerbIsRunning { get; init; }
         /// <summary>The selected section's deployed folder can be opened in the browser (<c>deployedFolderInBrowser.offeredCases</c> says offered, #889).</summary>
@@ -282,12 +276,11 @@ public static class SubjectMenuRules
             // on #457's implementation review).
             if (isLive && !situation.HasSchedule) enabled.Add(Item.ScheduleDeploy);
             if (isLive && situation.HasSchedule) enabled.Add(Item.CancelScheduledDeploy);
-            // Get Ready, its Undo and the links checklist wait for a deploy
+            // Get Ready and the links checklist wait for a deploy
             // and for a Rename folder of the course (#1067).
             if (isLive && !situation.Deploying && !situation.FolderRenameUnderWay)
             {
                 enabled.Add(Item.GetReadyForTheStartOfTheYear);
-                if (situation.HasStartOfYearUndo) enabled.Add(Item.UndoGettingReady);
                 if (situation.HasLinksOffer) enabled.Add(Item.PublishPagesLinksLeadTo);
             }
             if (isLive)
@@ -313,7 +306,6 @@ public static class SubjectMenuRules
                 enabled.Add(Item.RollOverToANewYear);
                 enabled.Add(Item.MakeRoomForClasses);
                 enabled.Add(Item.ClassDates);
-                if (situation.LastChangeIsHere) enabled.Add(Item.UndoLastChange);
             }
             if (situation.PreviewIsRunning && situation.PreviewButtonEnabled && !situation.VerbIsRunning)
                 enabled.Add(Item.RebuildPreview);

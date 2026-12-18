@@ -12,7 +12,7 @@ namespace Plantoir.Tests;
 /// <summary>
 /// The Section menu's runner for one window (#489, the mac's
 /// <c>SectionVerbsTests</c>): the calls it builds in code, the one runner entry
-/// they go through, Undo Last Change's place, the trail's "ran from a menu"
+/// they go through, the trail's "ran from a menu"
 /// lines, and the claim the in-app assistant meets.
 /// </summary>
 [Collection(SharedActivityState.Name)]
@@ -93,10 +93,9 @@ public class SectionVerbsTests : IDisposable
     }
 
     [Fact]
-    public async Task APublish_IsCarriedOut_PlacedForUndo_AndUndoTakesItBack()
+    public async Task APublish_IsCarriedOut_AndWritesOneTrailLine()
     {
         await using var verbs = Verbs(out _);
-        Assert.False(verbs.LastChangeIsIn("ICS3U", 1));
 
         var plan = await verbs.Perform(SectionVerbs.PublishPages("ICS3U", 1, new[] { "section1/All Classes/Unit 1, Day 1" }, plan: true),
                                        "Section ▸ Publish Pages…", "ICS3U", 1, SubjectMenuLayout.Menu.Section, "1 page ticked");
@@ -106,17 +105,9 @@ public class SectionVerbsTests : IDisposable
         await verbs.Perform(SectionVerbs.PublishPages("ICS3U", 1, new[] { "section1/All Classes/Unit 1, Day 1" }, plan: false),
                             "Section ▸ Publish Pages…", "ICS3U", 1, SubjectMenuLayout.Menu.Section, "1 page ticked");
         Assert.Contains("publish: true", File.ReadAllText(Page("Unit 1, Day 1")));
-        Assert.True(verbs.LastChangeIsIn("ICS3U", 1));
-        Assert.False(verbs.LastChangeIsIn("ICS3U", 2));
-
-        var undone = await verbs.Perform(SectionVerbs.UndoLastChange(), "Section ▸ Undo Last Change", "ICS3U", 1, SubjectMenuLayout.Menu.Section);
-        Assert.StartsWith("Undone. Earlier, you ", undone.Summary);
-        Assert.Contains("publish: false", File.ReadAllText(Page("Unit 1, Day 1")));
-        Assert.False(verbs.LastChangeIsIn("ICS3U", 1));
 
         string trail = File.ReadAllText(_trail);
         Assert.Contains("ICS3U/1 · Section ▸ Publish Pages… — carried out, 1 page ticked", trail);
-        Assert.Contains("ICS3U/1 · Section ▸ Undo Last Change — took the last change back", trail);
         // A plan writes no line: only a change, or a cancel, does.
         Assert.Equal(1, trail.Split('\n').Count(line => line.Contains("Section ▸ Publish Pages…")));
         Assert.DoesNotContain("Unit 1, Day 1", trail.Split('\n').Where(line => line.Contains("Section ▸")).Aggregate("", string.Concat));
@@ -132,7 +123,6 @@ public class SectionVerbsTests : IDisposable
                             "Section ▸ Publish Pages…", "ICS3U", 1, SubjectMenuLayout.Menu.Section, "1 page ticked");
 
         Assert.Contains("ICS3U/1 · Section ▸ Publish Pages… — changed nothing, 1 page ticked", File.ReadAllText(_trail));
-        Assert.False(verbs.LastChangeIsIn("ICS3U", 1));
     }
 
     /// <summary>
@@ -197,15 +187,6 @@ public class SectionVerbsTests : IDisposable
         // Not told: the depth, as before.
         Assert.Equal("changed nothing", SectionVerbs.Ending("publish_pages", AssistToolAnswer.Same("x"), 2, 2, "ICS3U", 1));
 
-        // Undo (#550, the mac's #531): the entry came off — the depth went
-        // down, at any depth — is a whole undo; a change noted with the depth
-        // unmoved is a partial one; anything else changed nothing. Never the
-        // sentence: the partial one contains "is put back" too.
-        Assert.Equal("took the last change back", SectionVerbs.Ending("undo_last_change", changed, 20, 19, "ICS3U", 1));
-        Assert.Equal("took part of the last change back", SectionVerbs.Ending("undo_last_change", changed, 20, 20, "ICS3U", 1));
-        Assert.Equal("changed nothing", SectionVerbs.Ending("undo_last_change", unchanged, 20, 20, "ICS3U", 1));
-        var soundsWhole = AssistToolAnswer.Same("Undone. “Unit 1, Day 1” is put back.") with { Changed = false };
-        Assert.Equal("changed nothing", SectionVerbs.Ending("undo_last_change", soundsWhole, 3, 3, "ICS3U", 1));
     }
 
     // ---- Writes with no new undo entry (#550, the mac's #531) -------------------
@@ -222,68 +203,6 @@ public class SectionVerbsTests : IDisposable
 
     private static readonly string[] BothPages =
         { "section1/All Classes/Unit 1, Day 1", "section1/All Classes/Unit 1, Day 2" };
-
-    /// <summary>
-    /// An undo that put some files back and kept its entry, because another
-    /// had been edited since: "took part of the last change back" — it read
-    /// "took the last change back" while the ending searched the sentence for
-    /// "is put back". Pressed again once the edited page is set back to what
-    /// the change left, the undo puts that page back, finds the first ALREADY
-    /// back, and takes the change off the list (#564, the mac's #555, option 2:
-    /// until then the first page read as edited and the entry never came off).
-    /// A third press has nothing left to undo.
-    /// </summary>
-    [Fact]
-    public async Task APartialUndo_TookPartOfTheLastChangeBack()
-    {
-        var history = new UndoHistory();
-        await using var verbs = Verbs(out _, history);
-        await verbs.Perform(SectionVerbs.PublishPages("ICS3U", 1, BothPages, plan: false),
-                            "Section ▸ Publish Pages…", "ICS3U", 1, SubjectMenuLayout.Menu.Section, "2 pages ticked");
-        string published = File.ReadAllText(Page("Unit 1, Day 2"));
-        File.WriteAllText(Page("Unit 1, Day 2"), published + "Edited since.\n");
-
-        await verbs.Perform(SectionVerbs.UndoLastChange(), "Section ▸ Undo Last Change", "ICS3U", 1, SubjectMenuLayout.Menu.Section);
-
-        Assert.Contains("publish: false", File.ReadAllText(Page("Unit 1, Day 1")));
-        Assert.Single(history.Entries);
-        Assert.Contains("ICS3U/1 · Section ▸ Undo Last Change — took part of the last change back", File.ReadAllText(_trail));
-        Assert.DoesNotContain("— took the last change back", File.ReadAllText(_trail));
-
-        File.WriteAllText(Page("Unit 1, Day 2"), published);
-        var second = await verbs.Perform(SectionVerbs.UndoLastChange(), "Section ▸ Undo Last Change", "ICS3U", 1, SubjectMenuLayout.Menu.Section);
-
-        Assert.Contains("publish: false", File.ReadAllText(Page("Unit 1, Day 2")));
-        Assert.Contains("publish: false", File.ReadAllText(Page("Unit 1, Day 1")));
-        Assert.Empty(history.Entries);
-        Assert.Contains("ICS3U/1 · Section ▸ Undo Last Change — took the last change back", File.ReadAllText(_trail));
-
-        var third = await verbs.Perform(SectionVerbs.UndoLastChange(), "Section ▸ Undo Last Change", "ICS3U", 1, SubjectMenuLayout.Menu.Section);
-        Assert.Equal(AssistWording.NothingToUndoFromTheMenu(ClassNoun.Class), third.Summary);
-        Assert.Contains("ICS3U/1 · Section ▸ Undo Last Change — changed nothing", File.ReadAllText(_trail));
-        Assert.NotEqual(third.Summary, second.Summary);
-    }
-
-    /// <summary>
-    /// #564's second press row: the page is STILL edited, so the press writes
-    /// nothing new — the existing couldNotUndo, the change kept, "changed nothing".
-    /// </summary>
-    [Fact]
-    public async Task ARepeatUndoWhileThePageIsStillEdited_ChangesNothing()
-    {
-        var history = new UndoHistory();
-        await using var verbs = Verbs(out _, history);
-        await verbs.Perform(SectionVerbs.PublishPages("ICS3U", 1, BothPages, plan: false),
-                            "Section ▸ Publish Pages…", "ICS3U", 1, SubjectMenuLayout.Menu.Section, "2 pages ticked");
-        File.AppendAllText(Page("Unit 1, Day 2"), "Edited since.\n");
-        await verbs.Perform(SectionVerbs.UndoLastChange(), "Section ▸ Undo Last Change", "ICS3U", 1, SubjectMenuLayout.Menu.Section);
-
-        var again = await verbs.Perform(SectionVerbs.UndoLastChange(), "Section ▸ Undo Last Change", "ICS3U", 1, SubjectMenuLayout.Menu.Section);
-
-        Assert.Single(history.Entries);
-        Assert.StartsWith(AssistWording.CouldNotUndoFromTheMenu(history.Entries[0].Description, 1), again.Summary);
-        Assert.Contains("ICS3U/1 · Section ▸ Undo Last Change — changed nothing", File.ReadAllText(_trail));
-    }
 
     /// <summary>
     /// A publish that wrote one page and stopped at the next: the recording is
@@ -532,38 +451,6 @@ public class SectionVerbsTests : IDisposable
         var plain = await agent.Say("rebuild the preview", CancellationToken.None);
         Assert.Contains(plain, line => line.Text == refusal);
         Assert.DoesNotContain(plain, line => line.Text.Contains("is opening", StringComparison.Ordinal));
-    }
-
-    /// <summary>
-    /// #564 item 6: an undo that WRITES nothing — every page already back —
-    /// still puts back the preview it stopped, as any whole undo does, and
-    /// answers "undid" with the change off the list.
-    /// </summary>
-    [Fact]
-    public async Task AnUndoThatFindsEveryPageAlreadyBack_StillRestartsThePreviewItStopped()
-    {
-        var history = new UndoHistory();
-        var tools = new AssistScenarioTests.RealTools(new AssistWorkspace(_folder, new FakeLauncher(), undo: history) { Surface = AssistSurface.Menu });
-        int stopped = 0, shown = 0;
-        var runner = new AssistToolRunner(tools, "ICS3U", 1, AssistSurface.Menu)
-        { CourseNoun = Plantoir.Core.Models.ClassNoun.Class,
-            PreviewIsShowing = () => true,
-            StopPreviewInApp = () => stopped++,
-            ShowPreviewInApp = () => shown++,
-        };
-        string before = File.ReadAllText(Page("Unit 1, Day 1"));
-        await runner.Run(SectionVerbs.PublishPages("ICS3U", 1, new[] { "Unit 1, Day 1" }, plan: false), default);
-        Assert.Single(history.Entries);
-        File.WriteAllText(Page("Unit 1, Day 1"), before);   // the teacher put it back by hand
-        (stopped, shown) = (0, 0);
-        string description = history.Entries[0].Description;
-
-        var (answer, _) = await runner.Run(SectionVerbs.UndoLastChange(), default);
-
-        Assert.Equal(AssistWording.UndidFromTheMenu(description), answer.Summary);
-        Assert.Empty(history.Entries);
-        Assert.Equal(before, File.ReadAllText(Page("Unit 1, Day 1")));
-        Assert.Equal((1, 1), (stopped, shown));
     }
 
     private sealed class NoModel : IChatModel

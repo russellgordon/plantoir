@@ -71,10 +71,9 @@ public sealed class UndoFilesContractTests : IDisposable
 
     /// <summary>
     /// Every <c>presses</c> row, pressed through the REAL tool —
-    /// <c>PlantoirTools.UndoLastChange</c>, as the Section menu's server runs
-    /// it — with the counts, the change left on the list, the sentence the
-    /// teacher reads and the menu's trail ending (read by
-    /// <see cref="SectionVerbs.Ending"/> from what the server answered).
+    /// <c>PlantoirTools.UndoLastChange</c>, as an outside assistant runs it
+    /// (the Section menu has no undo of its own, #949 E10) — with the counts,
+    /// the change left on the list and the sentence the teacher reads.
     /// </summary>
     [Fact]
     public async Task EveryPressRowEndsAsTheContractSays()
@@ -99,7 +98,7 @@ public sealed class UndoFilesContractTests : IDisposable
             var entry = Change(files);
             history.Remember(entry);
             var tools = new AssistScenarioTests.RealTools(
-                new AssistWorkspace(folder, new FakeLauncher(), undo: history) { Surface = AssistSurface.Menu });
+                new AssistWorkspace(folder, new FakeLauncher(), undo: history));
 
             int index = 0;
             foreach (var step in row["steps"]!.AsArray())
@@ -139,20 +138,14 @@ public sealed class UndoFilesContractTests : IDisposable
                 string description = entry.Description;
                 switch (sentence)
                 {
-                    case "undid": Assert.Equal(AssistWording.UndidFromTheMenu(description), answer.Summary); break;
-                    case "undidPartly": Assert.Equal(AssistWording.UndidPartlyFromTheMenu(description, leftAlone), answer.Summary); break;
-                    case "couldNotUndo": Assert.StartsWith(AssistWording.CouldNotUndoFromTheMenu(description, leftAlone), answer.Summary); break;
-                    case "nothingToUndo": Assert.Equal(AssistWording.NothingToUndoFromTheMenu(Plantoir.Core.Models.ClassNoun.Class), answer.Summary); break;
+                    case "undid": Assert.Equal(AssistWording.Undid(description), answer.Summary); break;
+                    case "undidPartly": Assert.Equal(AssistWording.UndidPartly(description, leftAlone), answer.Summary); break;
+                    case "couldNotUndo": Assert.StartsWith(AssistWording.CouldNotUndo(description, leftAlone), answer.Summary); break;
+                    case "nothingToUndo": Assert.Equal(AssistWording.NothingToUndo, answer.Summary); break;
                     default: Assert.Fail($"{label}: unknown sentence {sentence}"); break;
                 }
 
-                Assert.True(answer.ChangesToUndo == history.Entries.Count, $"{label}: the server's depth");
-                Assert.True(answer.Changed is not null, $"{label}: the menu's server says whether it changed anything");
-                // The trail ending left the contract with the mac's menu undo
-                // (u7-27); this app still writes it, held by name.
-                var fieldsHeld = NamedGapLedger.StillHereAfterTheContractWithdrewIt(
-                    NamedGapLedger.UndoPressFieldsStillHere, step.AsObject().Select(pair => pair.Key), new[] { "expectEnding" });
-                Assert.Contains("expectEnding", fieldsHeld);
+                Assert.True(step["expectEnding"] is null, $"{label}: expectEnding left the contract with the menu's undo (u7-27)");
             }
         }
     }
@@ -179,39 +172,6 @@ public sealed class UndoFilesContractTests : IDisposable
         File.WriteAllBytes(path, new byte[] { 0xEF, 0xBB, 0xBF, 0xFF, 0xFE });
         Assert.Equal(UndoVerdict.Kind.LeftAlone,
                      UndoVerdict.Of(path, new UndoHistory.FileState(null, "the page as the change left it")));
-    }
-
-    /// <summary>
-    /// The start-of-year undo sheet sorts pages by the undo's own verdict
-    /// before the teacher agrees, and the undo agrees with it: a page already
-    /// back is in neither list and is not counted as put back.
-    /// </summary>
-    [Fact]
-    public void TheStartOfYearUndoSortsPagesByTheSameVerdict()
-    {
-        string folder = MakeFolder();
-        string untouched = Path.Combine(folder, "a.md"), back = Path.Combine(folder, "b.md"), edited = Path.Combine(folder, "c.md");
-        File.WriteAllText(untouched, "after a");
-        File.WriteAllText(back, "before b");
-        File.WriteAllText(edited, "after c, edited since");
-        var written = new Dictionary<string, (string Before, string After)>
-        {
-            [untouched] = ("before a", "after a"), [back] = ("before b", "after b"), [edited] = ("before c", "after c"),
-        };
-
-        var (wouldPutBack, wouldLeave) = AssistWorkspace.WhatAnUndoWouldDo(written);
-        Assert.Equal(new[] { untouched }, wouldPutBack);
-        Assert.Equal(new[] { edited }, wouldLeave);
-
-        var (putBack, left) = AssistWorkspace.UndoStartOfYear(written);
-        Assert.Equal(wouldPutBack, putBack);
-        Assert.Equal(wouldLeave, left);
-        Assert.Equal("before a", File.ReadAllText(untouched));
-        Assert.Equal("before b", File.ReadAllText(back));
-        Assert.Equal("after c, edited since", File.ReadAllText(edited));
-
-        File.WriteAllText(edited, "before c");
-        Assert.Equal((0, 0), (AssistWorkspace.WhatAnUndoWouldDo(written).PutBack.Count, AssistWorkspace.WhatAnUndoWouldDo(written).LeftAsTheyAre.Count));
     }
 
     private static UndoHistory.Entry Change(Dictionary<string, UndoHistory.FileState> files) =>
