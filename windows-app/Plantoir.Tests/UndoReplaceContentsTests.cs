@@ -161,7 +161,7 @@ public sealed class UndoReplaceContentsTests : IDisposable
             if (offered) Assert.Equal(backward ? "undo" : "redo", expect);
             replayed++;
         }
-        Assert.Equal(15, replayed);
+        Assert.Equal(cases.Count, replayed);
     }
 
     private static UndoHeldByAnswer ZipNow(string written) => written switch
