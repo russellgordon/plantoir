@@ -202,7 +202,7 @@ public sealed class UndoDeleteArchiveStepTests : IDisposable
         UndoJournal journal = Journal();
         ArchiveDeleter.Outcome busy;
         using (new UndoLockHolder(new UndoJournal(Path.Combine(_root, "undo"), TimeProvider.System, UndoJournalChecks.ProcessIsAlive,
-                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero)))
+                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System), memory: new UndoProcessMemory())))
         {
             busy = Delete(journal, new UndoStandInRecycleBin(BinFolder));
         }
