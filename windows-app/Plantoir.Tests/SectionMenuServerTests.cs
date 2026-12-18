@@ -148,22 +148,15 @@ public class SectionMenuServerTests : IDisposable
     }
 
     [Fact]
-    public async Task UndoSpeaksFromTheMenu_AndTheLastChangeIsPlaced()
+    public async Task TheLastChangeIsPlaced()
     {
         var workspace = Menu();
         var tools = new PlantoirTools(workspace);
-
-        Assert.Equal(AssistWording.NothingToUndoFromTheMenu(ClassNoun.Class), tools.UndoLastChange().Summary());
 
         var before = workspace.TopOfTheUndoList;
         await tools.PublishPages("ICS3U", 1, NoProgress, default, new[] { "section1/All Classes/Unit 1, Day 2" }, preview: false);
         workspace.NoteWhereTheLastChangeWasMade(before, "ics3u", 1);
         Assert.Equal("ICS3U/1", workspace.LastChangePlace);
-
-        string undone = tools.UndoLastChange().Summary();
-        Assert.StartsWith("Undone. Earlier, you ", undone);
-        Assert.Contains("publish: false", Read(1, "All Classes", "Unit 1, Day 2"));
-        Assert.Null(workspace.LastChangePlace);
     }
 
     [Fact]

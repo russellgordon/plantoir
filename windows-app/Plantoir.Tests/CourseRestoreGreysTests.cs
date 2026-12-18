@@ -87,7 +87,6 @@ public sealed class CourseRestoreGreysTests : IDisposable
             Row = row,
             StructuralHold = CourseActivity.StructuralHoldOn(row, Folder, code),
             FolderRenameUnderWay = CourseActivity.FolderRenameUnderWayOn(row, Folder, code),
-            HasStartOfYearUndo = true,
             HasLinksOffer = true,
         });
 
@@ -101,7 +100,6 @@ public sealed class CourseRestoreGreysTests : IDisposable
         (Row.Section, Item.AddSection),
         (Row.Section, Item.CopyAPage),
         (Row.Section, Item.GetReadyForTheStartOfTheYear),
-        (Row.Section, Item.UndoGettingReady),
         (Row.Section, Item.PublishPagesLinksLeadTo),
         (Row.Backup, Item.RestoreFromBackup),
         (Row.Archived, Item.RestoreFromArchive),

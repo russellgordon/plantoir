@@ -3566,10 +3566,6 @@ public sealed partial class AssistWorkspace
     public static string? MetaText(System.Text.Json.Nodes.JsonObject? meta, string key) =>
         meta?[key] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
-    /// <summary>Undo Last Change's nothing-to-undo from the menu, naming the menus as the selected section's course's menu bar does (#1027).</summary>
-    public string NothingToUndoFromTheMenu() =>
-        AssistWording.NothingToUndoFromTheMenu(MenuCourseOfTheCall is { } code ? NounForCourse(code) : ClassNoun.Class);
-
     /// <summary>The menu named by a <c>_meta</c> value, or Section.</summary>
     public static SubjectMenuLayout.Menu MenuNamed(string? contractName) =>
         Enum.GetValues<SubjectMenuLayout.Menu>().FirstOrDefault(menu => SubjectMenuLayout.ContractName(menu) == contractName);

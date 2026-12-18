@@ -69,8 +69,6 @@ public sealed class UndoNothingStartsWhileUndoingTests : IDisposable
             DeployButtonEnabled = true,
             PreviewIsRunning = true,
             SettingsMaySave = true,
-            HasStartOfYearUndo = true,
-            LastChangeIsHere = true,
         };
         bool theSectionIsUndone = row == Row.Section && CourseActivity.SectionIsBeingUndone(_folder, Code, section);
         return SubjectMenuRules.Enabled(SubjectMenuRules.WhileUndoing(situation,
@@ -80,7 +78,7 @@ public sealed class UndoNothingStartsWhileUndoingTests : IDisposable
     private static readonly Item[] SectionItems =
     {
         Item.Preview, Item.Deploy, Item.RebuildPreview, Item.PublishPages, Item.HidePages, Item.AddClass,
-        Item.GetReadyForTheStartOfTheYear, Item.UndoGettingReady, Item.UndoLastChange, Item.RemoveSection,
+        Item.GetReadyForTheStartOfTheYear, Item.RemoveSection,
         Item.SectionReviseWithClaude, Item.SectionReviseWithCodex, Item.SectionReviseWithLocalAssistant,
     };
 

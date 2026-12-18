@@ -333,18 +333,6 @@ public sealed class ClubNounTests : IDisposable
         Assert.Equal("ICS3U", AssistWorkspace.MetaText(new JsonObject { [AssistWorkspace.CourseMetaKey] = "ICS3U" }, AssistWorkspace.CourseMetaKey));
     }
 
-    [Fact]
-    public void NothingToUndoOnAClubsSectionNamesTheMeetingsMenu()
-    {
-        Club("meeting");
-        var workspace = _workspace!;
-        workspace.MenuCourseOfTheCall = "ICS3U";
-        Assert.Equal(AssistWording.NothingToUndoFromTheMenu(ClassNoun.Meeting), workspace.NothingToUndoFromTheMenu());
-        Assert.Contains("the Section or Meetings menu", workspace.NothingToUndoFromTheMenu());
-        workspace.MenuCourseOfTheCall = null;
-        Assert.Equal(AssistWording.NothingToUndoFromTheMenu(ClassNoun.Class), workspace.NothingToUndoFromTheMenu());
-    }
-
     /// <summary>
     /// #1027's review, MEDIUM 1: Meetings ▸ Meeting Dates… opens the Class
     /// Dates dialog, and in a club what it says itself is the contract's

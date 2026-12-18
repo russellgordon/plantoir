@@ -15,7 +15,7 @@ namespace Plantoir;
 /// <summary>
 /// The assistant's functions from the Section menu (#489, the mac's #457
 /// batch B): Publish Pages…, Hide Pages…, Publish Class for a Date…, Rebuild
-/// Preview, Undo Last Change · Add Class…, Re-date Classes…, Make Room for
+/// Preview · Add Class…, Re-date Classes…, Make Room for
 /// Classes…, Class Dates…. Each runs the TOOL's own code through
 /// <see cref="AssistToolRunner"/> on the Menu surface, with a call built in
 /// code — never through a model, so a teacher who declined the assistant's
@@ -24,8 +24,8 @@ namespace Plantoir;
 /// <remarks>
 /// <para><b>One runner per window</b> (<see cref="SectionVerbs"/>), made the
 /// first time an item is used, with its own <c>plantoir-mcp</c> behind it
-/// (<see cref="McpClient.StartForTheMenu"/>): Undo Last Change takes back the
-/// last change made from the menu in THIS window. Opening another folder in
+/// (<see cref="McpClient.StartForTheMenu"/>); Edit ▸ Undo takes a change back
+/// (#949 E10: the Section menu has no Undo of its own). Opening another folder in
 /// the window, or closing it, stops that server and its undo list goes with
 /// it — the mac's ruling (Russell's decision 4).</para>
 ///
@@ -105,7 +105,7 @@ public sealed partial class MainWindow
     /// The hide the question about classes dated after the next class makes at
     /// Deploy (#475) of the classes the teacher UNTICKED (#726): Hide Pages…'s
     /// OWN call, through this window's runner —
-    /// a copy of the course first, Section ▸ Undo Last Change takes it back,
+    /// a copy of the course first, Edit ▸ Undo takes it back,
     /// and pages only those classes link to are hidden with them — with no
     /// preview stopped or started either side, since the deploy builds the
     /// site straight after. Null when the window has no folder.
@@ -125,9 +125,6 @@ public sealed partial class MainWindow
         ApplyMenuEnablement();
         return answer;
     }
-
-    /// <summary>Whether Undo Last Change applies to this section here (<c>lastChangeIsHere</c>).</summary>
-    private bool LastMenuChangeIsIn(string code, int section) => _verbs?.LastChangeIsIn(code, section) == true;
 
     /// <summary>
     /// Whether one of the functions, or the assistant's window, is changing
@@ -187,10 +184,6 @@ public sealed partial class MainWindow
                     if (rebuilt.Summary != AssistWording.PreviewIsRebuilding(code, number.ToString()) && !rebuilt.ShownInTheWindow)
                         await SectionVerbDialog.ShowAnswer(root, verbs, course, number, item,
                                                            AssistWording.MenuRebuildPreviewTitle, rebuilt.Summary);
-                    break;
-                case Item.UndoLastChange:
-                    await SectionVerbDialog.RunAtOnce(root, verbs, course, number, item, SectionVerbs.UndoLastChange(),
-                                                      AssistWording.MenuUndoLastChangeTitle);
                     break;
                 case Item.AddClass:
                     // #927: how the class is added, then (for a copy) which

@@ -61,7 +61,6 @@ public sealed class FolderRenameGreysTests : IDisposable
             Row = row,
             StructuralHold = CourseActivity.StructuralHoldOn(row, _folder, "ICS3U"),
             FolderRenameUnderWay = CourseActivity.FolderRenameUnderWayOn(row, _folder, "ICS3U"),
-            HasStartOfYearUndo = true,
             HasLinksOffer = true,
         });
 
@@ -257,14 +256,13 @@ public sealed class FolderRenameGreysTests : IDisposable
     }
 
     [Fact]
-    public void GetReadyItsUndoLinksAndCopyAPageAreGreyedWhileAClaimHoldsAndLiveWhenItEnds()
+    public void GetReadyLinksAndCopyAPageAreGreyedWhileAClaimHoldsAndLiveWhenItEnds()
     {
         var claim = CourseActivity.BeginFolderRename(_folder, "ICS3U");
         Assert.DoesNotContain(Item.CopyAPage, EnabledWithUndoAndLinksOn(Row.Course));
         var section = EnabledWithUndoAndLinksOn(Row.Section);
         Assert.DoesNotContain(Item.CopyAPage, section);
         Assert.DoesNotContain(Item.GetReadyForTheStartOfTheYear, section);
-        Assert.DoesNotContain(Item.UndoGettingReady, section);
         Assert.DoesNotContain(Item.PublishPagesLinksLeadTo, section);
 
         claim!.Dispose();
@@ -272,7 +270,6 @@ public sealed class FolderRenameGreysTests : IDisposable
         section = EnabledWithUndoAndLinksOn(Row.Section);
         Assert.Contains(Item.CopyAPage, section);
         Assert.Contains(Item.GetReadyForTheStartOfTheYear, section);
-        Assert.Contains(Item.UndoGettingReady, section);
         Assert.Contains(Item.PublishPagesLinksLeadTo, section);
     }
 

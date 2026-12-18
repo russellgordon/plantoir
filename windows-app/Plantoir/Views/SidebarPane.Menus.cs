@@ -383,9 +383,6 @@ public sealed partial class SidebarPane
             case Item.GetReadyForTheStartOfTheYear:
                 if (section is int readyIn) _ = OpenStartOfYear(course, readyIn);
                 return true;
-            case Item.UndoGettingReady:
-                if (section is int undoIn) _ = UndoStartOfYear(course, undoIn);
-                return true;
             case Item.PublishPagesLinksLeadTo:
                 if (section is int linksIn) _ = OpenLinksChecklist(course, linksIn);
                 return true;

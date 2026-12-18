@@ -221,7 +221,6 @@ public sealed class StartOfYearPlan
 public static class StartOfYearWording
 {
     public const string MenuItem = "Get Ready for the Start of the Year…";
-    public const string UndoMenuItem = "Undo Getting Ready for the Start of the Year…";
     public const string SheetTitle = "Get {course} Section {section} Ready for the Start of the Year";
     public const string Intro = "Every {noun} after “{first}” goes into draft, with the pages students won't need until a later {noun}, and the pages nothing students can still see links to. Students keep “{first}”, the pages it links to, your Key Links and the pages they list. Nothing changes for students until you deploy.";
     public const string ClassesHeading = "Going into draft: {classes}";
@@ -285,7 +284,7 @@ public static class StartOfYearWording
     /// <summary>Every constant above, by the contract's key, for the pin.</summary>
     public static IReadOnlyDictionary<string, string> ByKey { get; } = new Dictionary<string, string>
     {
-        ["menuItem"] = MenuItem, ["undoMenuItem"] = UndoMenuItem, ["sheetTitle"] = SheetTitle, ["intro"] = Intro,
+        ["menuItem"] = MenuItem, ["sheetTitle"] = SheetTitle, ["intro"] = Intro,
         ["classesHeading"] = ClassesHeading, ["pagesHeading"] = PagesHeading, ["staysHeading"] = StaysHeading,
         ["alreadyInDraft"] = AlreadyInDraft, ["reasonLaterClass"] = ReasonLaterClass, ["reasonFirstUsedIn"] = ReasonFirstUsedIn,
         ["reasonOnlyHiddenPagesLink"] = ReasonOnlyHiddenPagesLink, ["reasonOnlyAFolderLists"] = ReasonOnlyAFolderLists,

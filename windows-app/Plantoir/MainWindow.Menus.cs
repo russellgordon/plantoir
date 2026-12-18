@@ -272,7 +272,7 @@ public sealed partial class MainWindow
                 _sectionObsidianKey = Key(VirtualKey.O, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, "Ctrl+Shift+O")!.Value.Make(this, Item.SectionOpenInObsidian);
                 return;
             default:
-                // No key on the rest. Undo Last Change in particular: Ctrl+Z
+                // No key on the rest. Ctrl+Z
                 // belongs to Edit ▸ Undo (#949 E1b), which leaves a focused
                 // text box its own undo.
                 Add(into, LayoutTitle(item, ClassNoun.Class), id, item);
@@ -436,7 +436,7 @@ public sealed partial class MainWindow
             case Item.Forward: detail?.PreviewGoForward(); return;
             case Item.ReloadPage: detail?.PreviewReload(); return;
             case Item.PublishPages or Item.HidePages or Item.PublishClassForADate or Item.RebuildPreview
-                or Item.UndoLastChange or Item.AddClass or Item.ReDateClasses or Item.MakeRoomForClasses
+                or Item.AddClass or Item.ReDateClasses or Item.MakeRoomForClasses
                 or Item.ClassDates or Item.RollOverToANewYear:
                 _ = RunSectionVerb(item);
                 return;
@@ -536,13 +536,11 @@ public sealed partial class MainWindow
             Copying = copying,
             Deploying = folder is not null && course is not null && CourseActivity.IsPublishing(folder, course.Code),
             // #1067: a Rename folder of the course or section row's course
-            // greys Get Ready, its Undo, the links checklist and Copy a Page;
+            // greys Get Ready, the links checklist and Copy a Page;
             // FolderRenameChanged re-applies the menus when it begins or ends.
             FolderRenameUnderWay = folder is not null && course is not null
                                    && CourseActivity.FolderRenameUnderWayOn(row, folder, course.Code),
             HasSchedule = course is not null && sectionNumber is int scheduled && Sidebar.ScheduledDeployShownFor(course.Code, scheduled) is not null,
-            HasStartOfYearUndo = folder is not null && course is not null && sectionNumber is int undoIn
-                                 && StartOfYearSessionUndo.For(folder, course.Code, undoIn) is not null,
             HasLinksOffer = course is not null && sectionNumber is int linksIn && LinksChecklistShowing.Offer(course, linksIn) is not null,
             // Windows' hold (#468): ANY assistant on the course greys all
             // three — the context menus' rule, kept so the two cannot disagree.
@@ -556,9 +554,8 @@ public sealed partial class MainWindow
             DeployButtonEnabled = detail?.DeployButtonIsEnabled == true,
             PreviewIsShowing = detail?.HasPreview == true,
             PreviewIsRunning = detail?.PreviewIsRunning == true,
-            // #489: where this window's last menu change was made, and whether
-            // the menu (any window's) or the assistant is changing the section.
-            LastChangeIsHere = course is not null && sectionNumber is int changedIn && LastMenuChangeIsIn(course.Code, changedIn),
+            // #489: whether the menu (any window's) or the assistant is
+            // changing the section.
             VerbIsRunning = folder is not null && course is not null && sectionNumber is int runningIn
                             && AVerbIsRunningOn(folder, course.Code, runningIn),
             // #889: read now, from the saved settings and the disk (offeredWhen:
