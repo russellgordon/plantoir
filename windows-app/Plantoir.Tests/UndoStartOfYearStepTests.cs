@@ -202,11 +202,15 @@ public sealed class UndoStartOfYearStepTests : IDisposable
         // Every page the act wrote, byte for byte. The front page is the
         // step's recompute (re-derived by sectionFrontPage from the pages as
         // they are now), not a file the step puts back, so it is not compared
-        // with the fixture's hand-laid copy here.
+        // with the fixture's hand-laid copy here (which embeds Day 1): the
+        // rule's own answer is checked instead, the newest visible class,
+        // Unit 1, Day 2, shown again by the Undo (the Mac's
+        // UndoOpKindsTests.testTheFrontPageIsRederivedByTheAppsOwnRule).
         var now = PagesNow();
         before.Remove("index");
         now.Remove("index");
         AssertSamePages(before, now);
+        Assert.Contains("![[Unit 1, Day 2]]", File.ReadAllText(FrontPage), StringComparison.Ordinal);
     }
 
     /// <summary>

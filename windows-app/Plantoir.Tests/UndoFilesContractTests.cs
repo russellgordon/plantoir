@@ -138,8 +138,8 @@ public sealed class UndoFilesContractTests : IDisposable
                 string description = entry.Description;
                 switch (sentence)
                 {
-                    case "undid": Assert.StartsWith(AssistWording.Undid(description), answer.Summary); break;
-                    case "undidPartly": Assert.StartsWith(AssistWording.UndidPartly(description, leftAlone), answer.Summary); break;
+                    case "undid": Assert.Equal(AssistWording.Undid(description), answer.Summary); break;
+                    case "undidPartly": Assert.Equal(AssistWording.UndidPartly(description, leftAlone), answer.Summary); break;
                     case "couldNotUndo": Assert.StartsWith(AssistWording.CouldNotUndo(description, leftAlone), answer.Summary); break;
                     case "nothingToUndo": Assert.Equal(AssistWording.NothingToUndo, answer.Summary); break;
                     default: Assert.Fail($"{label}: unknown sentence {sentence}"); break;
