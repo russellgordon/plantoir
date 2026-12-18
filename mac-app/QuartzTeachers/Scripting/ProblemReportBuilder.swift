@@ -175,6 +175,8 @@ nonisolated struct ProblemReportBuilder {
         lines.append("  · the NAMES of your pages — your website builder lists each one as it")
         lines.append("    works, so they appear in what it printed")
         lines.append("  · which version of Plantoir you are using, and what kind of Mac this is")
+        // Round 35 number 2 of 2026-12-12-RULINGS-pm (2026-12-17), letter for letter.
+        lines.append("  · The computer's own record of the crash, if there was one, with your account name taken out.")
         if assistantPrompts == .included {
             lines.append("  · what you typed to the local AI assistant, because you asked for it")
             lines.append("    to be included")

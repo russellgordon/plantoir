@@ -329,7 +329,9 @@ final class UndoSweepFindingsTests: XCTestCase {
         let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
         let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
         var wording: [String: String] = [:]
-        for (key, value) in try XCTUnwrap(undo["wording"] as? [String: Any]) where key != "note" {
+        // removeCourseObsidianWhy is the contract's prose about the
+        // Obsidian question (#1092), not a sentence the teacher reads.
+        for (key, value) in try XCTUnwrap(undo["wording"] as? [String: Any]) where key != "note" && key != "removeCourseObsidianWhy" {
             wording[key] = value as? String
         }
         let ours: [String: String] = [
@@ -400,6 +402,19 @@ final class UndoSweepFindingsTests: XCTestCase {
                 .replacingOccurrences(of: "Section 0 of", with: "Section {section} of"),
             "undoRollOverNewWebsiteKeepButton": UndoNewWebsiteAfterRollOver.keepButton,
             "undoRollOverNewWebsiteDeleteButton": UndoNewWebsiteAfterRollOver.deleteButton,
+            // Remove Course and its Redo with the course open in Obsidian (#1092).
+            "removeCourseObsidianQuestion": ScheduledDeployCleanup.removeCourseObsidianQuestion,
+            "removeCourseObsidianHoldButton": ScheduledDeployCleanup.removeCourseObsidianButton,
+            "removeCourseObsidianDidNotClose": ScheduledDeployCleanup.removeCourseObsidianDidNotClose,
+            "redoRemoveCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .redoRemoveCourse, openVaultCount: 1),
+            "redoRemoveCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(
+                .forward, action: EditUndoWording.actionName(of: .redoRemoveCourse)
+            ),
+            // When Delete Website fails (Round 35 number 1, Round 37 number 8).
+            "undoRollOverNewWebsiteNotDeletedTitle": UndoNewWebsiteAfterRollOver.notDeletedTitle,
+            "undoRollOverNewWebsiteNotDeletedMessage": UndoNewWebsiteAfterRollOver.notDeletedMessage(hostName: "{host}", section: 0)
+                .replacingOccurrences(of: "Section 0 is", with: "Section {section} is"),
+            "undoRollOverNewWebsiteTryAgainButton": UndoNewWebsiteAfterRollOver.tryAgainButton,
         ]
         XCTAssertEqual(ours, wording)
     }

@@ -787,6 +787,27 @@ final class ProblemReportTests: XCTestCase {
         XCTAssertTrue(noteWithPrompts.contains("because you asked for it"), noteWithPrompts)
     }
 
+    /// The report's own list names the Mac's record of a crash (Round 35
+    /// number 2), letter for letter, under IN THIS REPORT, whatever was
+    /// asked about the assistant. MUST FAIL with the line missing.
+    func testTheNoteNamesTheComputersRecordOfTheCrash() {
+        let builder: ProblemReportBuilder = ProblemReportBuilder(
+            store: ProblemReportStore(folderURL: folderURL)
+        )
+        let line: String = "  · The computer's own record of the crash, if there was one, with your account name taken out.\n"
+        let kinds: [ProblemReportBuilder.AssistantPrompts] = [.none, .included, .excluded]
+        for kind in kinds {
+            let note: String = builder.about(
+                recordCount: 2,
+                assistantPrompts: kind,
+                now: Date(timeIntervalSince1970: 1_786_000_000),
+                timeZone: utc
+            )
+            let inThisReport: String = note.components(separatedBy: "NOT IN THIS REPORT")[0]
+            XCTAssertTrue(inThisReport.contains("what kind of Mac this is\n" + line), note)
+        }
+    }
+
     /// A teacher who has never used the local AI assistant is told nothing
     /// about it — not even that it was left out. Promising that something was
     /// withheld invites them to wonder what else the app thinks they did.

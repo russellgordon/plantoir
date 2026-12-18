@@ -301,6 +301,10 @@ final class EditUndoCommandsModel {
     /// for Delete Website; and the host that deletes it.
     @ObservationIgnored let askAboutTheNewWebsite: @MainActor (_ title: String, _ message: String) async -> Bool
 
+    /// The alert when that website could not be deleted (Round 35 number
+    /// 1), answering true for Try Again.
+    @ObservationIgnored let tellTheNewWebsiteWasNotDeleted: @MainActor (_ title: String, _ message: String) async -> Bool
+
     @ObservationIgnored let newWebsiteHost: @MainActor () async -> UndoWebsiteHost
 
     @ObservationIgnored private var listening: Task<Void, Never>?
@@ -354,6 +358,9 @@ final class EditUndoCommandsModel {
         askAboutTheNewWebsite: @escaping @MainActor (_ title: String, _ message: String) async -> Bool = { (_: String, _: String) async -> Bool in
             return false
         },
+        tellTheNewWebsiteWasNotDeleted: @escaping @MainActor (_ title: String, _ message: String) async -> Bool = { (_: String, _: String) async -> Bool in
+            return false
+        },
         newWebsiteHost: @escaping @MainActor () async -> UndoWebsiteHost = { () async -> UndoWebsiteHost in
             return UndoNoWebsiteHost()
         }
@@ -373,6 +380,7 @@ final class EditUndoCommandsModel {
         self.windowChosenIn = windowChosenIn
         self.showSection = showSection
         self.askAboutTheNewWebsite = askAboutTheNewWebsite
+        self.tellTheNewWebsiteWasNotDeleted = tellTheNewWebsiteWasNotDeleted
         self.newWebsiteHost = newWebsiteHost
     }
 
@@ -471,6 +479,9 @@ final class EditUndoCommandsModel {
             },
             askAboutTheNewWebsite: { (title: String, message: String) async -> Bool in
                 return EditUndoCommandsModel.showTheNewWebsiteQuestion(title: title, message: message)
+            },
+            tellTheNewWebsiteWasNotDeleted: { (title: String, message: String) async -> Bool in
+                return EditUndoCommandsModel.showTheNewWebsiteWasNotDeleted(title: title, message: message)
             },
             newWebsiteHost: { () async -> UndoWebsiteHost in
                 return UndoWebsiteHostOverHTTPS(cloudflareAccountID: AppSettings.shared.cloudflareAccountID)
@@ -913,7 +924,7 @@ final class EditUndoCommandsModel {
         let host: UndoWebsiteHost = await newWebsiteHost()
         _ = await UndoNewWebsiteAfterRollOver.afterTheUndo(
             step: step, leftApart: leftApart, root: root, course: course, section: section,
-            ask: askAboutTheNewWebsite, host: host
+            ask: askAboutTheNewWebsite, tellNotDeleted: tellTheNewWebsiteWasNotDeleted, host: host
         )
     }
 
@@ -930,6 +941,21 @@ final class EditUndoCommandsModel {
         let keepButton: NSButton = alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.keepButton)
         deleteButton.hasDestructiveAction = true
         deleteButton.keyEquivalent = ""
+        keepButton.keyEquivalent = "\u{1b}"
+        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+    }
+
+    /// The alert when the new website could not be deleted (Round 35 number
+    /// 1, Round 37 number 8). Apple's "Alerts": "place the button people are
+    /// most likely to choose on the trailing side", the default there; the
+    /// way out on the leading side, answering Escape. Neither is
+    /// destructive: Keep Website changes nothing. True only for Try Again.
+    static func showTheNewWebsiteWasNotDeleted(title: String, message: String) -> Bool {
+        let alert: NSAlert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.tryAgainButton)
+        let keepButton: NSButton = alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.keepButton)
         keepButton.keyEquivalent = "\u{1b}"
         return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
     }

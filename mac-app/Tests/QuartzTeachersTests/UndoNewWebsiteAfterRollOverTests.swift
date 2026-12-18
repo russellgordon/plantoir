@@ -13,10 +13,14 @@ nonisolated final class DeletingWebsiteHost: UndoWebsiteHost, @unchecked Sendabl
 
     let deletes: Bool
 
+    /// How many times the host fails before it answers `deletes`.
+    private var failuresLeft: Int
+
     // MARK: - Initializer
 
-    init(deletes: Bool) {
+    init(deletes: Bool, failsFirst: Int = 0) {
         self.deletes = deletes
+        self.failuresLeft = failsFirst
     }
 
     // MARK: - Functions
@@ -30,8 +34,16 @@ nonisolated final class DeletingWebsiteHost: UndoWebsiteHost, @unchecked Sendabl
     }
 
     func deleteSite(destination: String, site: String) async -> Bool {
-        guardLock.withLock {
+        let failsThisTime: Bool = guardLock.withLock { () -> Bool in
             deletions.append(destination + "/" + site)
+            if failuresLeft > 0 {
+                failuresLeft -= 1
+                return true
+            }
+            return false
+        }
+        if failsThisTime {
+            return false
         }
         return deletes
     }
@@ -147,7 +159,21 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         _ made: AssistFixture.Made, _ undone: (step: UndoStep, leftApart: [String]),
         delete: Bool, host: DeletingWebsiteHost, asked: inout [String]
     ) async -> UndoNewWebsiteAfterRollOver.Answer {
+        var told: [String] = []
+        return await ask(made, undone, delete: delete, host: host, asked: &asked, tryAgainTimes: 0, told: &told)
+    }
+
+    /// The question, then the alert each time the deletion fails, answered
+    /// Try Again `tryAgainTimes` times and then Keep Website; `told` holds
+    /// each alert's title and text, in order.
+    func ask(
+        _ made: AssistFixture.Made, _ undone: (step: UndoStep, leftApart: [String]),
+        delete: Bool, host: DeletingWebsiteHost, asked: inout [String],
+        tryAgainTimes: Int, told: inout [String]
+    ) async -> UndoNewWebsiteAfterRollOver.Answer {
         var words: [String] = []
+        var alerts: [String] = []
+        var triesLeft: Int = tryAgainTimes
         let answer: UndoNewWebsiteAfterRollOver.Answer = await UndoNewWebsiteAfterRollOver.afterTheUndo(
             step: undone.step, leftApart: undone.leftApart, root: made.root, course: "ICS3U", section: 1,
             ask: { (title: String, message: String) async -> Bool in
@@ -155,9 +181,19 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
                 words.append(message)
                 return delete
             },
+            tellNotDeleted: { (title: String, message: String) async -> Bool in
+                alerts.append(title)
+                alerts.append(message)
+                if triesLeft > 0 {
+                    triesLeft -= 1
+                    return true
+                }
+                return false
+            },
             host: host
         )
         asked = words
+        told = alerts
         return answer
     }
 
@@ -215,16 +251,83 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         XCTAssertEqual(UndoNewWebsiteAfterRollOver.deleteButton, "Delete Website")
     }
 
-    /// A deletion the host turns down: the record stays, nothing is said,
-    /// the trail says not deleted.
-    func testADeletionTurnedDownLeavesTheRecord() async throws {
+    /// A deletion that fails says so, once, in Russell's words (Round 35
+    /// number 1); Keep Website then leaves the website and its record and
+    /// says nothing more. MUST FAIL with nothing said.
+    func testAFailedDeletionSaysSoAndKeepWebsiteLeavesIt() async throws {
         let made: AssistFixture.Made = try await rolledOver()
         try deploySince(made)
         let undone = try undoTheRollOver(made)
+        let host: DeletingWebsiteHost = DeletingWebsiteHost(deletes: false)
         var asked: [String] = []
-        let answer = await ask(made, undone, delete: true, host: DeletingWebsiteHost(deletes: false), asked: &asked)
+        var told: [String] = []
+        let answer = await ask(made, undone, delete: true, host: host, asked: &asked, tryAgainTimes: 0, told: &told)
         XCTAssertEqual(answer, .notDeleted)
+        XCTAssertEqual(told, [
+            "The new website wasn't deleted",
+            "Netlify didn't answer, so the website you deployed for Section 1 is still online. "
+                + "Check your internet connection. To delete it yourself, open Netlify and delete the website there.",
+        ], "said once, then Keep Website says nothing more")
+        XCTAssertEqual(host.asked(), ["netlify/this-year"], "Keep Website asks the host nothing more")
         XCTAssertEqual(text(UndoNewWebsiteAfterRollOverTests.markerPath, made), UndoNewWebsiteAfterRollOverTests.thisYear)
+    }
+
+    /// Try Again really asks the host again, and a second failure shows the
+    /// same alert; once the host deletes it, last year's record is back and
+    /// nothing more is said. MUST FAIL if Try Again does not ask again.
+    func testTryAgainAsksTheHostAgainUntilItDeletes() async throws {
+        let made: AssistFixture.Made = try await rolledOver()
+        try deploySince(made)
+        let undone = try undoTheRollOver(made)
+        let host: DeletingWebsiteHost = DeletingWebsiteHost(deletes: true, failsFirst: 2)
+        var asked: [String] = []
+        var told: [String] = []
+        let answer = await ask(made, undone, delete: true, host: host, asked: &asked, tryAgainTimes: 5, told: &told)
+        XCTAssertEqual(answer, .deleted)
+        XCTAssertEqual(host.asked(), ["netlify/this-year", "netlify/this-year", "netlify/this-year"])
+        XCTAssertEqual(told.count, 4, "the alert twice, once per failure")
+        XCTAssertEqual(told[0], told[2], "a second failure shows the same alert")
+        XCTAssertEqual(told[1], told[3], "a second failure shows the same alert")
+        XCTAssertEqual(text(UndoNewWebsiteAfterRollOverTests.markerPath, made), UndoNewWebsiteAfterRollOverTests.lastYear)
+    }
+
+    /// Keep Website after a Try Again that failed: the host is asked twice,
+    /// the record stays. MUST FAIL if Keep Website asks the host again.
+    func testKeepWebsiteAfterATryAgainStopsAsking() async throws {
+        let made: AssistFixture.Made = try await rolledOver()
+        try deploySince(made)
+        let undone = try undoTheRollOver(made)
+        let host: DeletingWebsiteHost = DeletingWebsiteHost(deletes: false)
+        var asked: [String] = []
+        var told: [String] = []
+        let answer = await ask(made, undone, delete: true, host: host, asked: &asked, tryAgainTimes: 1, told: &told)
+        XCTAssertEqual(answer, .notDeleted)
+        XCTAssertEqual(host.asked().count, 2)
+        XCTAssertEqual(told.count, 4)
+        XCTAssertEqual(text(UndoNewWebsiteAfterRollOverTests.markerPath, made), UndoNewWebsiteAfterRollOverTests.thisYear)
+    }
+
+    /// Cloudflare's words follow Netlify's (Round 37 number 8), and both
+    /// are the contract's. MUST FAIL on any changed word.
+    func testTheNotDeletedWordsForBothHostsAreRuled() throws {
+        XCTAssertEqual(UndoNewWebsiteAfterRollOver.notDeletedTitle, "The new website wasn't deleted")
+        XCTAssertEqual(
+            UndoNewWebsiteAfterRollOver.notDeletedMessage(destination: "netlify", section: 2),
+            "Netlify didn't answer, so the website you deployed for Section 2 is still online. "
+                + "Check your internet connection. To delete it yourself, open Netlify and delete the website there."
+        )
+        XCTAssertEqual(
+            UndoNewWebsiteAfterRollOver.notDeletedMessage(destination: "cloudflare_pages", section: 2),
+            "Cloudflare didn't answer, so the website you deployed for Section 2 is still online. "
+                + "Check your internet connection. To delete it yourself, open Cloudflare and delete the website there."
+        )
+        XCTAssertEqual(UndoNewWebsiteAfterRollOver.tryAgainButton, "Try Again")
+        let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
+        let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
+        let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        let hosts: [String: Any] = try XCTUnwrap(wording["undoRollOverNewWebsiteNotDeletedHost"] as? [String: Any])
+        XCTAssertEqual(hosts["netlify"] as? String, UndoNewWebsiteAfterRollOver.hostName(destination: "netlify"))
+        XCTAssertEqual(hosts["cloudflare_pages"] as? String, UndoNewWebsiteAfterRollOver.hostName(destination: "cloudflare_pages"))
     }
 
     /// "Offered, not deleted" says why on the support log (#899 u7-11b-3,
@@ -321,6 +424,9 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
                 whileAsking = list.undoNewest(resolveRoot: { (_: UndoWorkingFolder) -> URL? in
                     return made.root
                 })
+                return false
+            },
+            tellNotDeleted: { (_: String, _: String) async -> Bool in
                 return false
             },
             host: DeletingWebsiteHost(deletes: true)
