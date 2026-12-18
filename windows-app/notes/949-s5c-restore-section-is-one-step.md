@@ -51,3 +51,45 @@ Token budget passed 60k before the assistant half started, so per the brief the 
 - `s5c-2` at 3f1b96dd1 (S5b's 4e193af50 merged in; 15 classes, the 14 plus UndoReplaceContentsSectionShapeTests): 195 of 197, 1 failed, 1 skipped. The one failure is `SectionSwapTests.AWayBackThatDoesNotFinishKeepsTheSetAsideFilesBesideTheBackupsAndSaysWhere` ("the file the way back could not move is kept"), the assistant route, which this piece does not change.
 - `s5c-3` at 94de0ed46 (S5b's old head, without this piece), SectionSwapTests: the same test fails the same way (13 of 14). Explained and unrelated: it predates S5c.
 - Not run: ContractTests, AssistTests, AssistSectionRestoreTests (the assistant half), OneSectionRestoreTests (does not exist on Windows).
+
+## S5d: the assistant half and the menu's leftovers
+
+Start 04:53; hard stop 06:53. Branch as above, from f4f894577. S5b head held: 4e193af50 (`origin/issue/949-s5b-the-door-swaps-a-section` has not moved past it).
+
+### Interface guidance (read 2026-12-18)
+
+- Microsoft, "Command Buttons" (learn.microsoft.com/windows/win32/uxguide/ctrl-command-buttons, updated 2025-03-11), read live: "End the label with an ellipsis if the command requires additional information to execute." and "Use an ellipsis only when additional information is required to perform the action."
+- Apple HIG "Buttons": the live page did not render to the reader (script-built); as the Mac's M6 quoted it read live on 2026-12-16: "Append a trailing ellipsis to the title when a push button opens another window, view, or app." The button now opens nothing, so no ellipsis on either platform.
+
+### As built
+
+- Job 1, `SectionSwapTests.AWayBackThatDoesNotFinish…`: a test fault, as S5a's: the moves go in ordinal name order, so `All Classes` (holding a file) moves before `a.md`, and the test asserted `a.md` was the file kept. `FirstMoveHeld` now holds the first moved entry that has a file and says which (`HeldFileInTheSection`); the test asserts that file is kept.
+- `UndoRestoreSectionStep.ForTheAssistantWindow` (key `restoreSectionInTheAssistant`, "Undo Restore Section"; madeBy menu, holds section): no safety archive; both sides are zips the step makes in the held place (`<CODE>-section<N>-before|after-<id>.zip`), inZip the course's code, each holding the section's folder and every outside path that is there, every item (no leftOut, no add-ons); the after side laid out in the restore's own staging folder (`RestoreStaging.Folder\undo-after`) and removed again. The list's prune already releases a replaceContents' main zips in the held place (S1); a step not made or failed deletes them at once.
+- `CourseRestorer.RestoreSectionSayingWhatWasKept(…, asOneStep, undo)`: pages planned before the swap (`PlanPerSectionKeysForTheAssistant`, the old walk and text), the step begun after every refusal, the unpack and `.staged`, refusals as the menu's (another change -> Restore Section's sentence and trail line; a list that cannot take it -> the restore goes ahead with none), record `journalStep`, swap with `ownStep`, `WritePlannedKeys` in the lock, close by outcome. INTERIM-OK: the window always passes `asOneStep: true` (the public `AssistSectionRestore.RestoreSayingWhatWasKept`); the internal test overloads without it make no step, as the menu's call with no archive.
+- The window: the dialog, `ConfirmationTitle`, `ConfirmationMessage`, `GoAheadTitle` gone; the button reads `ButtonTitle` "Restore Section 2" and acts at once; `AssistSectionRestore.CheckBeforeRestoring` runs the refusals on the window's thread, the restore runs off it (`Task.Run`), the button greyed (`_isRestoring`) while it runs. Done line ends "To take this back, choose Edit > Undo." after the pages sentence when there is one (`EditUndoTakesItBack`).
+- `restoreSectionPutsItBack` said as the contract says (no ellipsis); ledger row and `Reason899M6` let go.
+- `UndoMenuAssistantWindows`: E5 built it (`MainWindow.EditMenu.cs` `UndoFromTheAssistantWindow`); nothing here. Hand-over line: written already (949-w5); nothing here.
+- Job 3: `leftOut` filtered to `section<N>/` (`HoldWhatTheArchiveLeavesOut(…, insideOnly:)`); "undo could not record a step" (nothing changed) written by the step for any begin refused but another change under way, both routes; `MenuSectionRestore.Run` tested with its step.
+- Scan: `UndoRestoreSectionStep.cs` 1 -> 9 (door); `CourseRestorer.cs`, `RestoreRecord.cs`, `RestoreSettle.cs`, `RestoreSwap.cs` from `waitsFor: W9` to `notAStep` (the Mac's kind for each; the brief said `door` for CourseRestorer, but it is not the door, and the Mac lists it `notAStep`); `W9` constant removed. `AssistSectionRestore.cs` writes nothing: no entry.
+
+### Tests (S5d)
+
+`AssistRestoreSectionStepTests` (new, 8, the Mac's 8 in kind but the two window ones: off the main thread and the assistant in front, which no unit test reaches on Windows; plus could-not-record and the contract's sentence). `UndoRestoreSectionStepTests` +3: leftOut inside the section only, could-not-record, `MenuSectionRestore.Run` makes the step; outside expected as the contract's five literally. Tests first 8e8714e97 (red by build).
+
+### Must-fail rows
+
+17 in `949-s5c-mustfail.json` (S5c's 9, rows 5 and 9 re-anchored to be unique, plus 8 for S5d), each `old` found once at the S5d head. Not run.
+
+### Not done (S5d)
+
+- No kill test of the step (killed at each point, all or none after recovery), either route.
+- The settle (`isTheMenus`) still the old walk, as S5c left it.
+- No look in the VM at the window (the brief's one look): owed to the clerk.
+
+### Questions (S5d)
+
+- none
+
+### Set aside (S5d)
+
+- The three above stand. Plus: a restore whose list cannot take the step still says "To take this back, choose Edit > Undo." in the chat (as the Mac's), though there is then nothing to undo. Reached only by a list that cannot be written. Trail: "undo could not record a step".
