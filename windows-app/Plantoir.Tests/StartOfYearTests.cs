@@ -280,6 +280,36 @@ public partial class StartOfYearTests : IDisposable
         Assert.True(putBack.Count >= 2);
     }
 
+    /// <summary>
+    /// #949 E10b (the Mac's "Mac C"): Get Ready has no undo of its own any
+    /// more. Edit ▸ Undo takes it back (Round 33 number 3): no session record,
+    /// no undo sheet, none of its nine sentences, and no <c>startOfYear.undo.app</c>.
+    /// </summary>
+    [Fact]
+    public void GetReadyHasNoUndoOfItsOwn()
+    {
+        string windowsApp = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+        Assert.False(File.Exists(Path.Combine(windowsApp, "Plantoir.Core", "Assist", "StartOfYearSessionUndo.cs")));
+        string dialog = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
+        Assert.DoesNotContain("UndoAsync(", dialog);
+        Assert.DoesNotContain("StartOfYearSessionUndo", dialog);
+        Assert.DoesNotContain("startOfYearUndoDialog", dialog);
+        string deploy = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "SectionDetailView.xaml.cs"));
+        Assert.DoesNotContain("StartOfYearSessionUndo", deploy);
+        Assert.Null(typeof(AssistWorkspace).GetMethod("WhatAnUndoWouldDo"));
+        Assert.Null(typeof(AssistWorkspace).GetMethod("UndoStartOfYear"));
+
+        string[] gone = ["undoTitle", "undoIntro", "undoSkipped", "undoAllAlreadyBack", "undoButton",
+                         "undone", "undoLeftSome", "undoHasEnded", "backupHoldsIt"];
+        var wording = StartOfYearRule["wording"]!.AsObject();
+        foreach (string key in gone)
+        {
+            Assert.False(StartOfYearWording.ByKey.ContainsKey(key), $"StartOfYearWording still says {key}");
+            Assert.False(wording.ContainsKey(key), $"startOfYear.wording still carries {key}");
+        }
+        Assert.False(StartOfYearRule["undo"]!.AsObject().ContainsKey("app"), "startOfYear.undo.app is still in the contract");
+    }
+
     /// <summary>A scheduled deploy since the act ends the app's undo (startOfYear.undo.app).</summary>
     [Fact]
     public void AScheduledDeployEndsTheAppsUndo()

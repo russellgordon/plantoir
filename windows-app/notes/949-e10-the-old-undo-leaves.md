@@ -54,3 +54,7 @@ None.
 None.
 
 e10-2 at faf2e50a2: FolderRenameGreysTests, SubjectMenuLayoutTests, 25 of 25.
+
+## E10b
+
+Started 06:04 (2026-12-18); hard stop 07:44. On the same branch from 2fe00a1ea.
