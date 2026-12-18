@@ -53,3 +53,19 @@ None (rows file in `vm-tools`).
 - The app ended between the folder leg and its step: an unnamed `deploy-` folder stays in the held place for good. Shown by the deploy's `PLANTOIR_DEPLOY_REPLACED:` line in the trail with no deploySection step after it.
 - A kept folder that cannot be removed (a file in it open elsewhere): left as it is. Shown by "removing a deploy's kept folder" … "The folder is left as it was."
 - A file in the kept folder that cannot be read for its SHA-256: left out of `keptFiles`. No line shows it (the op's `keptFiles`).
+
+## Fix round (review 2026-12-18-review-1071-d2b.md)
+
+Start: 08:46. Hard stop: 10:01. Tests first: 1351c27b3. Fixes: 181d8a1b4.
+
+- MEDIUM 1: the assistant window's loop (`AssistWorkspace.Deploy`) gives a folder leg `NewKeptPlace(_folder)` when `!IsOutside`, passes `keepReplacedIn`, and builds the `UndoDeployLeg` with `KeptPlace` and the section folder. An outside assistant passes no flag. Tests (9) `TheAssistantWindowsFolderLegIsAFolderDeployOp` and (10) `AnOutsideAssistantsFolderLegKeepsNothing`, through the loop with a fake launcher. Row 8.
+- LOW 1: two passes in `RecordTheDeploysStep`: every website op (leg order), then every folderDeploy op, then the fragments, as `undo.deployStep.step` says. Test (12) `TheWebsiteOpComesBeforeTheFolderOp`. No row: the order is two loops, not one line.
+- LOW 2: not this writer's (a question for Russell, both platforms).
+- LOW 3: `FilesAndHashes` returns null when the kept folder is missing or cannot be listed whole (an entry that throws, a file that cannot be hashed, a link). `FolderOpOf` then returns null: no op, the kept folder removed, and the trail line in the existing words for a leg that could not be recorded ("reading what the deploy replaced" … "Edit ▸ Undo does not take back the deploy to <destination>."). Test (11) `AKeptFolderThatCannotBeReadWholeRecordsNoOp` (a kept file held open with no sharing). Row 9.
+- LOW 4: test (8)'s fake writes the deployed page into `<--to-folder>\section1`; it asserts the op's destination is the section folder, fully qualified, and `written` holds the deployed page's SHA-256. Row 7.
+- Rows 1 to 6: each `old` is still found once.
+
+## For the Mac
+
+- LOW 1 is the Mac's too: `MultiDestinationDeployRunner.recordTheDeploysStep` records ops in leg order in one loop, so [folder, Netlify] puts `folderDeploy` before the website op. `undo.deployStep.step` says the website ops come first. The fix is the same two passes.
+- LOW 4: the review's "For the director" says the Mac's runner records the wrong destination. See the review.
