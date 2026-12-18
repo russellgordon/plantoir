@@ -93,3 +93,10 @@ Start 04:53; hard stop 06:53. Branch as above, from f4f894577. S5b head held: 4e
 ### Set aside (S5d)
 
 - The three above stand. Plus: a restore whose list cannot take the step still says "To take this back, choose Edit > Undo." in the chat (as the Mac's), though there is then nothing to undo. Reached only by a list that cannot be written. Trail: "undo could not record a step".
+
+### Runs (S5d, VM A)
+
+- `s5d-1` at fb7664382: did not build (`SectionRestoreTests` named the question's words). Fixed.
+- `s5d-2` at d66835388 (10 classes): 104 of 111, 6 failed: five test faults (a backup named so `BackupItem.From` does not read it; the done-line pages test; the menu's Run test), fixed.
+- `s5d-3` at 40a54c52a (22 classes): 290 of 292, 1 failed (the menu's Run test used a teacher's backup: "not made for Section 2"), fixed.
+- `s5d-4` at 7394e86e9 (S5b's 0e1e22cc4 merged in; the same 22 classes): 291 of 292, 0 failed, 1 skipped. Classes: UndoRestoreSectionStepTests, UndoSectionContentsTests, MenuSectionRestoreTests, MenuSectionRestoreClickTests, SectionSwapTests, SectionRestoreTests, UndoRestoreSetAsideSectionTests, UndoWriterScanTests, NamedGapLedgerTests, OneSectionRestoreContractTests, RestoreRefusesADifferentCourseTests, UndoReplaceContentsSectionShapeTests, ARefusedCopyTests, UnitWordRenameRefusesAtTheClickTests, AssistantRefusesDuringARenameTests, PictureNamesWindowsAllowsTests, ContractTests, AssistTests, AssistRestoreSectionStepTests, FolderRenameShownTests, UndoHeldByZipTests, UndoRemoveCourseStepTests. (`AssistSectionRestoreTests` does not exist.)
