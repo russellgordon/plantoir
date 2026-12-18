@@ -1,0 +1,55 @@
+# #1071 D2b (Windows): a folder leg's step holds what it replaced
+
+Started 08:18 on 2026-12-18; hard stop 09:33 (75 minutes). Branch `issue/949-d2b-folder-leg-in-its-step`, base 682762435 (D1a's head, on D2c, D2a, D1b; S1's held place and prune present). Tests first: 66d24f98e. Piece: 1d4860c29.
+
+## Premise check
+
+- S1: `UndoHeldByZip.HeldPlace`, `IsInTheHeldPlace`, `NamesHeldZips`, `ReleaseZipsInTheHeldPlace` present. D1a: `deploy.ps1 --keep-replaced-in` and the line's `kept` present. Both at the base.
+
+## What landed
+
+- `DeployCommand.Arguments(…, keepReplacedIn:)`: a folder leg appends `--keep-replaced-in <dir>` after `--to-folder <folder>`; a web leg never does (the mac's `arguments(keepReplacedIn:)`).
+- `UndoDeployRecord.NewKeptPlace(workingFolder)`: `<working folder>\courses\_backups\.plantoir-undo-held\deploy-<guid>`; deploy.ps1 makes it. The Deploy button's runner sets it on each folder leg (`Leg.KeptPlace`, set and read on the window's thread) before the leg runs.
+- `UndoDeployRecord.FolderOpOf`: from the leg's line, one `folderDeploy` op (`UndoDeployStep.FolderDeployOp`): `destination` the section folder deploy.ps1 copied into (`DeployedFolderOffer.SectionFolder`, absolute), `section`, `keptIn` the held place's relative name, `keptFiles` every file in the kept folder with its SHA-256, `written` the destination's SHA-256 of every kept path and added file that is there, `added` the line's list. Null (no op, a "reading what the deploy replaced" trail line) when `kept` is null or names any other folder than this leg's.
+- `RecordTheDeploysStep`: records the op as already made; every leg's kept folder no recorded op names is removed (`RemoveKeptPlaces`, the mac's `removeKeptPlaces`): no leg succeeded, no step, made, the door refused (all removed), left part way (the recorded ones stay with the step). Only a `deploy-` folder directly in `.plantoir-undo-held` is ever removed.
+- The prune: `NamesHeldZips` is true for a `folderDeploy` op with `keptIn`; `ReleaseZipsInTheHeldPlace` deletes its `keptIn` folder when it is in the held place (the mac's `UndoHeldByZip` D3a branch).
+- `UndoWriterScanTests`: `UndoHeldByZip.cs` 7 → 8 (the mac's 10 → 11); `UndoDeployRecord.cs` added, 1. The runner's entry is NOT touched.
+- Thread safety: no new shared state; `KeptPlace` is a per-leg property confined to the window's thread, as the leg's other marks are.
+
+## Interface
+
+Nothing a person sees changed: no window, menu or alert. The trail's step words are the mac's, letter for letter ("reading what the deploy replaced"; "removing a deploy's kept folder", "The folder is left as it was."). No HIG or Microsoft guidance applied.
+
+## Tests: `UndoDeployFolderLegStepTests` (SharedActivityState collection)
+
+1 a new kept place directly in the held place; 2 the flag on a folder leg only; 3 a folder leg is one readable `folderDeploy` op with its kept folder (shape by `FolderShapeIsKnown`, the contract's checker); 4 `kept` null: no op, no folder; 5 a failed leg: no step, no folder; 6 the prune removes the kept folder; 7 the step names something the journal's prune releases; 8 behavioural: `RunAsync` with a fake deploy.ps1 that reads the flag, keeps the old page there and prints the line; the op's `keptIn` is a real folder in the held place holding it. Destinations are a temporary folder the test makes outside the working folder; no host.
+
+Kill test (all or none after recovery): NOT written. The kept folder is made by deploy.ps1 before the step begins, so a kill before the step is made leaves an unnamed `deploy-` folder in the held place; nothing removes it (see Set aside).
+
+## Runs
+
+- `d2b-1` (VM A, 1d4860c29): UndoDeployFolderLegStepTests, UndoDeployStepRecordTests, UndoDeployPreflightTests, UndoHeldByZipTests, NamedGapLedgerTests, UndoWriterScanTests, ContractTests, StopQuestionsContractTests, DeployFolderLegSaysWhatItReplacedTests, UndoDeployStepTests, HeadlessCloudflareDeployTests, ScheduledPublishOutcomeTests, DeployedFolderOfferTests. 183 passed of 184, 0 failed, 1 skipped (the proof prints no per-class detail).
+- `d2b-2` (VM A, 1d4860c29, the new class alone): 8 passed of 8.
+
+## Must-fail rows
+
+`vm-tools/guest/1071-d2b-mustfail.json`, 6 rows (each `old` found once at 1d4860c29): 1 the kept folder outside the held place; 2 not pruned; 2b the journal's prune never reaches the step; 3 an op recorded for `kept` null; 4 the folder left behind for `kept` null; 5 the button's leg passes no flag. Clerk: `--red 66d24f98e --red-classes UndoDeployFolderLegStepTests` (at that commit the class does not compile).
+
+## Not done
+
+- The assistant window's deploy loop (`AssistWorkspace`) and the scheduled deploy (`TaskScheduling`) pass no flag: their folder legs record no op (as before). The mac's scheduled deploy passes it (D6 on Windows).
+- Putting the folder back: D4a.
+
+## Files changed outside windows-app/
+
+None (rows file in `vm-tools`).
+
+## Questions for Russell
+
+- None.
+
+## Set aside (Round 30: the line that would show each)
+
+- The app ended between the folder leg and its step: an unnamed `deploy-` folder stays in the held place for good. Shown by the deploy's `PLANTOIR_DEPLOY_REPLACED:` line in the trail with no deploySection step after it.
+- A kept folder that cannot be removed (a file in it open elsewhere): left as it is. Shown by "removing a deploy's kept folder" … "The folder is left as it was."
+- A file in the kept folder that cannot be read for its SHA-256: left out of `keptFiles`. No line shows it (the op's `keptFiles`).
