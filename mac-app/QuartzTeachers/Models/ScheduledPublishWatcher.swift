@@ -237,10 +237,7 @@ final class ScheduledPublishWatcher {
     /// activation straight afterwards is not lost.
     nonisolated static func appComingBackToTheFront() -> AsyncStream<Void> {
         return AsyncStream<Void>(bufferingPolicy: .bufferingNewest(1)) { continuation in
-            // `nonisolated(unsafe)` for the token alone: it is handed straight
-            // back to the notification centre, which is thread-safe, and it is
-            // touched nowhere else.
-            nonisolated(unsafe) let token: any NSObjectProtocol =
+            let token: any NSObjectProtocol =
                 NotificationCenter.default.addObserver(
                     forName: NSApplication.didBecomeActiveNotification,
                     object: nil,
@@ -248,8 +245,11 @@ final class ScheduledPublishWatcher {
                 ) { _ in
                     continuation.yield(())
                 }
+            // The token goes behind a lock, so the end of the stream may
+            // remove it from any thread (#1094).
+            let observers: NotificationTokens = NotificationTokens([token])
             continuation.onTermination = { _ in
-                NotificationCenter.default.removeObserver(token)
+                observers.removeAll()
             }
         }
     }

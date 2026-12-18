@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// The list's one exclusive lock: `flock(LOCK_EX)` on `undo/.lock`.
 ///
@@ -104,24 +105,28 @@ nonisolated final class UndoLock {
 
 /// One blocking request for the lock, answered on a condition.
 ///
-/// Stays `@unchecked Sendable` (#1094): every stored `var` is read and
-/// written only while `condition` is locked, and the caller must block on
-/// the condition until the request is granted or abandoned, which a `Mutex`
-/// cannot do.
-nonisolated final class UndoLockRequest: @unchecked Sendable {
+/// Checked `Sendable` (#1094): the caller must block until the request is
+/// granted or abandoned, so `condition` does the waiting and signalling,
+/// and the request's state sits in `state`, a `Mutex` taken only while
+/// `condition` is locked and never held across a wait. The order is always
+/// condition, then mutex, so the two cannot deadlock.
+nonisolated final class UndoLockRequest: Sendable {
 
     // MARK: - Stored properties
+
+    /// What the request's thread and the caller's thread hand each other.
+    struct State: Sendable {
+        var granted: Bool = false
+        var abandoned: Bool = false
+        /// The blocking request came back, granted or not.
+        var finished: Bool = false
+    }
 
     private let descriptor: Int32
 
     private let condition: NSCondition = NSCondition()
 
-    private var granted: Bool = false
-
-    private var abandoned: Bool = false
-
-    /// The blocking request came back, granted or not.
-    private var finished: Bool = false
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Initializer
 
@@ -138,7 +143,15 @@ nonisolated final class UndoLockRequest: @unchecked Sendable {
             result = flock(descriptor, LOCK_EX)
         }
         condition.lock()
-        if abandoned {
+        let callerHasGone: Bool = state.withLock { (request: inout State) -> Bool in
+            if request.abandoned {
+                return true
+            }
+            request.granted = result == 0
+            request.finished = true
+            return false
+        }
+        if callerHasGone {
             // The caller has gone: let the lock go at once, and the file.
             condition.unlock()
             if result == 0 {
@@ -147,8 +160,6 @@ nonisolated final class UndoLockRequest: @unchecked Sendable {
             close(descriptor)
             return
         }
-        granted = result == 0
-        finished = true
         condition.signal()
         condition.unlock()
     }
@@ -157,23 +168,36 @@ nonisolated final class UndoLockRequest: @unchecked Sendable {
     /// abandons the request; the request's thread then owns the descriptor.
     func waitForGrant(until deadline: Date) -> Bool {
         condition.lock()
-        while !finished {
+        while !hasFinished() {
             if !condition.wait(until: deadline) {
                 break
             }
         }
-        if granted {
+        let answer: State = state.withLock { (request: inout State) -> State in
+            if !request.granted && !request.finished {
+                request.abandoned = true
+            }
+            return request
+        }
+        if answer.granted {
             condition.unlock()
             return true
         }
-        if finished {
+        if answer.finished {
             // The kernel refused outright: the descriptor is still ours.
             condition.unlock()
             close(descriptor)
             return false
         }
-        abandoned = true
         condition.unlock()
         return false
+    }
+
+    /// Whether the request's thread has answered. Called only while
+    /// `condition` is locked.
+    private func hasFinished() -> Bool {
+        return state.withLock { (request: inout State) -> Bool in
+            return request.finished
+        }
     }
 }

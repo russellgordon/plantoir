@@ -4,9 +4,9 @@ import XCTest
 /// The tripwire for issue #1094: no new opt-out of Swift 6's data-race check.
 ///
 /// The Mac app builds in Swift 6 mode, so the compiler proves that shared
-/// state is not read on one thread while another changes it. Two spellings
-/// switch that proof off at the place they stand: `nonisolated(unsafe)` and
-/// `@unchecked Sendable`. On 2026-12-17 one of them
+/// state is not read on one thread while another changes it. Three spellings
+/// switch that proof off at the place they stand: `nonisolated(unsafe)`,
+/// `@unchecked Sendable` and `@preconcurrency`. On 2026-12-17 one of them
 /// (`UndoJournalLocation.folderOverride`) crashed the suite twice, because a
 /// test wrote it on the main actor while the Undo menu read it off it.
 ///
@@ -54,24 +54,18 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
         + "If one truly cannot be avoided, ask Russell before writing it (#1094)."
 
     /// Opt-outs the PRODUCT still has, by file (path under `QuartzTeachers/`)
-    /// and spelling, with how many: the counts of 2026-12-17, to be lowered
-    /// as #1094 removes them. Never raise one.
+    /// and spelling, with how many: the counts after #1094 P1 (2026-12-18), to
+    /// be lowered as #1094 removes them. Never raise one.
     static let productAllowances: [String: Int] = [
         "Models/PlantoirDefaults.swift | nonisolated(unsafe)": 1,
-        "Models/ScheduledPublishWatcher.swift | nonisolated(unsafe)": 1,
         "Models/SpecialFolderRenamer.swift | @unchecked Sendable": 1,
-        "Models/Undo/UndoLock.swift | @unchecked Sendable": 1,
         "Models/Undo/UndoOpKinds.swift | @unchecked Sendable": 1,
         "Models/Undo/UndoScheduledDeployRun.swift | nonisolated(unsafe)": 1,
-        "Models/Undo/UndoWebsiteHost.swift | @unchecked Sendable": 2,
-        "Models/UndoMenuState.swift | nonisolated(unsafe)": 1,
     ]
 
     /// Opt-outs the TESTS still have, by file (path under `Tests/`) and
-    /// spelling. Never raise one.
-    static let testAllowances: [String: Int] = [
-        "QuartzTeachersTests/UndoRenameFolderStepTests.swift | @unchecked Sendable": 2,
-    ]
+    /// spelling: none since #1094 P1. Never add one.
+    static let testAllowances: [String: Int] = [:]
 
     // MARK: - The product adds no opt-out
 
@@ -95,7 +89,7 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
         let testsFolder: URL = RealHomeTripwireTests.testsFolderURL()
         let testFiles: [URL] = ActivityTrailWiringTests.swiftFiles(under: testsFolder)
         XCTAssertGreaterThan(testFiles.count, 50, "The scan found no test source at \(testsFolder.path), so it checked nothing.")
-        // This file spells both opt-outs as the text it looks for, so it is
+        // This file spells every opt-out as the text it looks for, so it is
         // the one file the scan cannot read.
         try DataRaceOptOutTripwireTests.assertOptOuts(
             in: testFiles,

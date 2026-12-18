@@ -1,5 +1,6 @@
 import XCTest
 import AppKit
+import Synchronization
 import SwiftUI
 @testable import QuartzTeachers
 
@@ -2031,35 +2032,48 @@ final class UndoRenameFolderStepTests: XCTestCase {
 /// and records whether it was reached on the main thread (then it does not
 /// hold, so a swap on the main actor fails the test rather than hanging it).
 ///
-/// Stays `@unchecked Sendable` (#1094): every stored `var` is written only
-/// while `condition` is locked (a test reads `wasOnTheMainThread` only after
-/// waiting for `reached`, which is fulfilled after the write), and a held
-/// plan must block on the condition until the test opens it, which a
-/// `Mutex` cannot do.
-final class RenameHold: @unchecked Sendable {
+/// Checked `Sendable` (#1094): a held plan must block until the test opens
+/// it, so `condition` does the waiting and signalling, and the hold's state
+/// sits in `state`, a `Mutex` taken only while `condition` is locked and
+/// never held across a wait.
+final class RenameHold: Sendable {
 
     // MARK: - Stored properties
+
+    /// What the held thread and the test hand each other.
+    struct State: Sendable {
+        var hasArrived: Bool = false
+        var isOpen: Bool = false
+        var wasOnTheMainThread: Bool? = nil
+        var arrivals: Int = 0
+    }
 
     let reached: XCTestExpectation
 
     let condition: NSCondition = NSCondition()
 
-    var hasArrived: Bool = false
-
-    var isOpen: Bool = false
-
-    var wasOnTheMainThread: Bool? = nil
-
-    var arrivals: Int = 0
+    let state: Mutex<State> = Mutex(State())
 
     // MARK: - Computed properties
 
     /// How many pages the plan has begun to read, held or not.
     var arrivedCount: Int {
         condition.lock()
-        let counted: Int = arrivals
+        let counted: Int = state.withLock { (hold: inout State) -> Int in
+            return hold.arrivals
+        }
         condition.unlock()
         return counted
+    }
+
+    /// Whether the first page was reached on the main thread (nil: not yet).
+    var wasOnTheMainThread: Bool? {
+        condition.lock()
+        let onMain: Bool? = state.withLock { (hold: inout State) -> Bool? in
+            return hold.wasOnTheMainThread
+        }
+        condition.unlock()
+        return onMain
     }
 
     // MARK: - Initializer
@@ -2071,22 +2085,27 @@ final class RenameHold: @unchecked Sendable {
     // MARK: - Functions
 
     func arrive() {
+        let onMain: Bool = Thread.isMainThread
         condition.lock()
-        arrivals += 1
-        if hasArrived {
-            condition.unlock()
+        let isFirst: Bool = state.withLock { (hold: inout State) -> Bool in
+            hold.arrivals += 1
+            if hold.hasArrived {
+                return false
+            }
+            hold.hasArrived = true
+            hold.wasOnTheMainThread = onMain
+            return true
+        }
+        condition.unlock()
+        if !isFirst {
             return
         }
-        hasArrived = true
-        let onMain: Bool = Thread.isMainThread
-        wasOnTheMainThread = onMain
-        condition.unlock()
         reached.fulfill()
         if onMain {
             return
         }
         condition.lock()
-        while !isOpen {
+        while !isOpenNow() {
             condition.wait()
         }
         condition.unlock()
@@ -2094,9 +2113,19 @@ final class RenameHold: @unchecked Sendable {
 
     func open() {
         condition.lock()
-        isOpen = true
+        state.withLock { (hold: inout State) -> Void in
+            hold.isOpen = true
+        }
         condition.broadcast()
         condition.unlock()
+    }
+
+    /// Whether the test has opened the hold. Called only while `condition`
+    /// is locked.
+    private func isOpenNow() -> Bool {
+        return state.withLock { (hold: inout State) -> Bool in
+            return hold.isOpen
+        }
     }
 }
 
@@ -2264,26 +2293,32 @@ enum RenameSheetButtons {
 /// stuck on a dead volume would hold them (U4b2-8). Each arrival fulfils
 /// the expectation the test named for it, and is counted.
 ///
-/// Stays `@unchecked Sendable` (#1094): every stored `var` is read and
-/// written only while `condition` is locked, and a held plan must block on
-/// the condition until the test opens it, which a `Mutex` cannot do.
-final class EveryPlanHold: @unchecked Sendable {
+/// Checked `Sendable` (#1094): a held plan must block until the test opens
+/// it, so `condition` does the waiting and signalling, and the hold's state
+/// sits in `state`, a `Mutex` taken only while `condition` is locked and
+/// never held across a wait.
+final class EveryPlanHold: Sendable {
 
     // MARK: - Stored properties
 
+    /// What the held threads and the test hand each other.
+    struct State: Sendable {
+        var waitingFor: XCTestExpectation? = nil
+        var arrived: Int = 0
+        var isOpen: Bool = false
+    }
+
     let condition: NSCondition = NSCondition()
 
-    var waitingFor: XCTestExpectation? = nil
-
-    var arrived: Int = 0
-
-    var isOpen: Bool = false
+    let state: Mutex<State> = Mutex(State())
 
     // MARK: - Computed properties
 
     var arrivals: Int {
         condition.lock()
-        let counted: Int = arrived
+        let counted: Int = state.withLock { (hold: inout State) -> Int in
+            return hold.arrived
+        }
         condition.unlock()
         return counted
     }
@@ -2293,19 +2328,24 @@ final class EveryPlanHold: @unchecked Sendable {
     /// The expectation the next plan to arrive fulfils.
     func nextArrival(fulfils expectation: XCTestExpectation) {
         condition.lock()
-        waitingFor = expectation
+        state.withLock { (hold: inout State) -> Void in
+            hold.waitingFor = expectation
+        }
         condition.unlock()
     }
 
     func arrive() {
         condition.lock()
-        arrived += 1
-        let reached: XCTestExpectation? = waitingFor
-        waitingFor = nil
+        let reached: XCTestExpectation? = state.withLock { (hold: inout State) -> XCTestExpectation? in
+            hold.arrived += 1
+            let named: XCTestExpectation? = hold.waitingFor
+            hold.waitingFor = nil
+            return named
+        }
         condition.unlock()
         reached?.fulfill()
         condition.lock()
-        while !isOpen {
+        while !isOpenNow() {
             condition.wait()
         }
         condition.unlock()
@@ -2313,9 +2353,19 @@ final class EveryPlanHold: @unchecked Sendable {
 
     func open() {
         condition.lock()
-        isOpen = true
+        state.withLock { (hold: inout State) -> Void in
+            hold.isOpen = true
+        }
         condition.broadcast()
         condition.unlock()
+    }
+
+    /// Whether the test has opened the hold. Called only while `condition`
+    /// is locked.
+    private func isOpenNow() -> Bool {
+        return state.withLock { (hold: inout State) -> Bool in
+            return hold.isOpen
+        }
     }
 }
 

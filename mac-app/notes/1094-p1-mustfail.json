@@ -1,0 +1,46 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/RealHome.swift",
+  "find": "import Foundation\n\n/// The ONE place Plantoir asks macOS where the home folder is",
+  "replace": "@preconcurrency import Foundation\n\n/// The ONE place Plantoir asks macOS where the home folder is",
+  "classes": [
+   "DataRaceOptOutTripwireTests"
+  ],
+  "mustFail": "testTheProductAddsNoOptOutOfDataRaceChecking",
+  "breaks": "a new @preconcurrency in the product goes unnoticed"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoWebsiteHost.swift",
+  "find": "            answer.status = status\n            answer.data = data\n",
+  "replace": "            answer.status = nil\n            answer.data = data\n",
+  "classes": [
+   "ConditionBoxesTests"
+  ],
+  "mustFail": "testAnAnswerFinishedBeforeTheWaitIsHandedOn",
+  "breaks": "the host's answer is lost on its way across threads, so a roll-back reads every answer as the host not reached"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoLock.swift",
+  "find": "            condition.unlock()\n            if result == 0 {\n                flock(descriptor, LOCK_UN)\n            }\n            close(descriptor)\n            return\n",
+  "replace": "            condition.unlock()\n            return\n",
+  "classes": [
+   "ConditionBoxesTests"
+  ],
+  "mustFail": "testAnAbandonedLockRequestLetsTheLockGoAndClosesItsFile",
+  "breaks": "an abandoned request granted late keeps the list's lock for ever, so every later Undo waits it out and is refused"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/NotificationTokens.swift",
+  "find": "            for token in registered {\n                NotificationCenter.default.removeObserver(token)\n            }\n            registered = []\n",
+  "replace": "            _ = registered\n",
+  "classes": [
+   "ConditionBoxesTests"
+  ],
+  "mustFail": "testRemovingTheTokensStopsTheirObservers",
+  "breaks": "a stopped watcher or Undo menu leaves its observers registered, still refreshing after it has gone"
+ }
+]
