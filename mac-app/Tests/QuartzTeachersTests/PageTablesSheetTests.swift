@@ -25,11 +25,11 @@ final class PageTablesSheetTests: XCTestCase {
     /// (2026-12-17) took away the sheet's own Undo and with it the plan's last
     /// note, "This undo is kept only while Plantoir is open. Quitting ends
     /// it." (`undoEndsWhenYouQuit`, dropped on both platforms): one line of
-    /// secondary text and its spacing, 24 pt, and nothing else. The worst
-    /// case and the three rows still open at their old heights, measured on
-    /// the Mac B branch's gate.
+    /// secondary text and its spacing, 24 pt, and nothing else. The three
+    /// rows lose the same line (466 to 442); the worst case's notes are
+    /// already at their cap, so it still opens at 606.
     static let soyTwentyClassesHeight: CGFloat = 454
-    static let soyFewPagesHeight: CGFloat = 466
+    static let soyFewPagesHeight: CGFloat = 442
     static let planOfTwentyOnePagesHeight: CGFloat = 454
     static let hidePlanOfTwoRowsHeight: CGFloat = 214
     static let finishedTextHeight: CGFloat = 124
