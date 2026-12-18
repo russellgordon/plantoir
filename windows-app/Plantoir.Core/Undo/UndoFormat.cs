@@ -15,6 +15,13 @@ internal enum UndoEvent
     /// <c>paths</c> join the step's files set aside.
     /// </summary>
     FilesReplacedByARestore,
+
+    /// <summary>
+    /// A deploy set for later has run (#1071 D1b, the mac's D2;
+    /// <c>events.scheduleRan</c>): its <c>job</c> takes a done Schedule Deploy
+    /// step that set that job off the list, nothing shown.
+    /// </summary>
+    ScheduleRan,
 }
 
 /// <summary>What a <c>failed</c>, <c>rolledBack</c> or <c>interrupted</c> line ended.</summary>
@@ -126,6 +133,24 @@ internal sealed record UndoOp
     /// <summary><c>external</c>: what outside every working folder it changed (<c>preference:&lt;name&gt;</c>).</summary>
     internal string? Target { get; init; }
 
+    /// <summary><c>external</c>, family <c>website</c>, Netlify alone (#1071 D1b): the earlier version's creation time, as written.</summary>
+    internal string? BeforeCreated { get; init; }
+
+    /// <summary><c>folderDeploy</c> (#1071 D1b): the folder the deploy copied the website into, an absolute path.</summary>
+    internal string? Destination { get; init; }
+
+    /// <summary><c>folderDeploy</c>: where the files the deploy replaced or removed are kept, one folder directly in the held place.</summary>
+    internal string? KeptIn { get; init; }
+
+    /// <summary><c>folderDeploy</c>: every file kept in <see cref="KeptIn"/>, by its path in the destination, with its SHA-256.</summary>
+    internal IReadOnlyDictionary<string, string>? KeptFiles { get; init; }
+
+    /// <summary><c>folderDeploy</c>: every file the deploy wrote, by its path in the destination, with its SHA-256.</summary>
+    internal IReadOnlyDictionary<string, string>? Written { get; init; }
+
+    /// <summary><c>folderDeploy</c>: what the deploy added, files then folders deepest first.</summary>
+    internal IReadOnlyList<string>? Added { get; init; }
+
     /// <summary><c>storeHeld</c>: the 785 store's folder, relative to the working folder (#899 W9b).</summary>
     internal string? Store { get; init; }
 
@@ -163,7 +188,7 @@ internal sealed record UndoOp
     /// what is there now, on its own, never folded into another op's file
     /// (<c>opKinds.wholeOps</c>).
     /// </summary>
-    internal bool IsWhole => Readable && Kind is Move or CreateTree or RemoveTree or External or Trash or ReplaceContents;
+    internal bool IsWhole => Readable && Kind is Move or CreateTree or RemoveTree or External or Trash or ReplaceContents or FolderDeploy;
 
     /// <summary>
     /// An op that stands apart from its step (contract <c>opKinds.external</c>;
@@ -217,10 +242,13 @@ internal sealed record UndoOp
     /// <summary>A course folder's contents replaced in place, the folder never moved (#949 S4a, the mac's u7-5a; <c>opKinds.replaceContents</c>).</summary>
     internal const string ReplaceContents = "replaceContents";
 
+    /// <summary>A deploy's folder leg, outside every working folder (#1071 D1b, the mac's D2; <c>opKinds.folderDeploy</c>).</summary>
+    internal const string FolderDeploy = "folderDeploy";
+
     /// <summary>The kinds this version reads (U1's three, U2's six, U5a's <c>trash</c>, #899 W9a, and U5d's <c>storeHeld</c>, W9b); every other kind is one it does not know.</summary>
     internal static readonly IReadOnlySet<string> KindsThisVersionKnows = new HashSet<string>(StringComparer.Ordinal)
     {
-        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, CreateTree, RemoveTree, External, Trash, StoreHeld, ReplaceContents,
+        WriteFile, EditLine, Recompute, ReplaceText, EditJson, Move, CreateTree, RemoveTree, External, Trash, StoreHeld, ReplaceContents, FolderDeploy,
     };
 
     /// <summary>
@@ -239,7 +267,7 @@ internal sealed record UndoOp
     }
 
     /// <summary>The <c>external</c> families this version reads and writes, by the part before the first colon.</summary>
-    internal static readonly IReadOnlySet<string> ExternalFamiliesThisVersionKnows = new HashSet<string>(StringComparer.Ordinal) { "preference", "scheduledDeploy" };
+    internal static readonly IReadOnlySet<string> ExternalFamiliesThisVersionKnows = new HashSet<string>(StringComparer.Ordinal) { "preference", "scheduledDeploy", UndoDeployStep.Family };
 
     /// <summary>The one maintainer U1 defines (<c>opKinds.recompute</c>).</summary>
     internal const string SectionFrontPage = "sectionFrontPage";
@@ -489,6 +517,9 @@ internal sealed record UndoLine
     /// <summary>A <c>filesReplacedByARestore</c> line's <c>paths</c>: the files a restore replaced (empty on every other line).</summary>
     internal IReadOnlyList<string> Paths { get; init; } = [];
 
+    /// <summary>A <c>scheduleRan</c> line's <c>job</c> (#1071 D1b); null when it has none, and the line is then ignored by the fold.</summary>
+    internal string? Job { get; init; }
+
     /// <summary>For an unreadable line: the blob names its text holds.</summary>
     internal IReadOnlyList<string> BlobNamesInText { get; init; } = [];
 
@@ -545,6 +576,7 @@ internal static class UndoFormat
         ["cleared"] = UndoEvent.Cleared,
         ["note"] = UndoEvent.Note,
         ["filesReplacedByARestore"] = UndoEvent.FilesReplacedByARestore,
+        ["scheduleRan"] = UndoEvent.ScheduleRan,
     };
 
     private static readonly IReadOnlyDictionary<string, UndoPhase> Phases = new Dictionary<string, UndoPhase>(StringComparer.Ordinal)
@@ -655,6 +687,13 @@ internal static class UndoFormat
                 }
             }
 
+            // A scheduleRan line's job (#1071 D1b): a line with none is still
+            // read, and the fold ignores it (events.scheduleRan).
+            string? job = kind == UndoEvent.ScheduleRan
+                          && root.TryGetProperty("job", out JsonElement jobElement) && jobElement.ValueKind == JsonValueKind.String
+                ? jobElement.GetString()
+                : null;
+
             return new UndoLine
             {
                 Readable = true,
@@ -667,6 +706,7 @@ internal static class UndoFormat
                 Reason = reason,
                 MovedFrom = movedFrom,
                 Paths = paths,
+                Job = job,
                 Segment = segment,
                 Place = place,
             };
@@ -927,6 +967,30 @@ internal static class UndoFormat
             }
         }
 
+        // beforeCreated (#1071 D1b) on an external op alone; the folder
+        // deploy's keys on a folderDeploy alone, each of its shape.
+        string? beforeCreated = null;
+        if (element.TryGetProperty("beforeCreated", out _))
+        {
+            if (kind != UndoOp.External || !OptionalString(element, "beforeCreated", out beforeCreated) || beforeCreated is null) readable = false;
+        }
+        string? destination = null, keptIn = null;
+        Dictionary<string, string>? keptFiles = null, written = null;
+        List<string>? added = null;
+        foreach (string folderKey in new[] { "destination", "keptIn", "keptFiles", "written", "added" })
+        {
+            if (element.TryGetProperty(folderKey, out _) && kind != UndoOp.FolderDeploy) readable = false;
+        }
+        if (kind == UndoOp.FolderDeploy)
+        {
+            if (!OptionalString(element, "destination", out destination)) readable = false;
+            if (!OptionalString(element, "keptIn", out keptIn)) readable = false;
+            keptFiles = ReadShaTable(element, "keptFiles");
+            written = ReadShaTable(element, "written");
+            added = element.TryGetProperty("added", out JsonElement addedElement) ? ReadStrings(addedElement) : null;
+            if (!okSection || keptFiles is null || written is null || added is null) readable = false;
+        }
+
         switch (kind)
         {
             case UndoOp.EditLine:
@@ -987,6 +1051,12 @@ internal static class UndoFormat
             ContentsOutside = contentsOutside,
             Store = store,
             ListName = listName,
+            BeforeCreated = beforeCreated,
+            Destination = destination,
+            KeptIn = keptIn,
+            KeptFiles = keptFiles,
+            Written = written,
+            Added = added,
             Blobs = blobs.Distinct(StringComparer.Ordinal).ToList(),
         };
         return readable && ShapeIsKnown(op, listedBlobs) ? op : op with { Readable = false };
@@ -1031,6 +1101,8 @@ internal static class UndoFormat
                 if (op.Path is not null || listedBlobs is not null || op.Blobs.Count > 0) return false;
                 if (!string.Equals(op.Store, Plantoir.Core.SharedMedia.SharedMediaNames.StoreRelativePath, StringComparison.Ordinal)) return false;
                 return op.ListName is { } heldList && UndoOp.HoldStepIdIn(heldList) is not null;
+            case UndoOp.FolderDeploy:
+                return listedBlobs is null && UndoDeployStep.FolderShapeIsKnown(op);
             case UndoOp.External:
             {
                 if (op.Path is not null || op.Target is not { } target) return false;
@@ -1038,6 +1110,8 @@ internal static class UndoFormat
                 if (colon < 0) return false;
                 string family = target[..colon];
                 if (target.Length == colon + 1 || !UndoOp.ExternalFamiliesThisVersionKnows.Contains(family)) return false;
+                if (family == UndoDeployStep.Family) return UndoDeployStep.ShapeIsKnown(op);
+                if (op.BeforeCreated is not null) return false;
                 return op.ValueBefore is not null || op.ValueAfter is not null;
             }
         }
@@ -1075,6 +1149,32 @@ internal static class UndoFormat
     /// plain relative path, inZip empty or one, leftOut a zip in the held place,
     /// each addOns id without a slash, no other key.
     /// </summary>
+    /// <summary>A folder deploy's <c>{path: SHA-256}</c> table, or null when it is not an object of strings or names a path twice.</summary>
+    private static Dictionary<string, string>? ReadShaTable(JsonElement element, string name)
+    {
+        if (!element.TryGetProperty(name, out JsonElement table) || table.ValueKind != JsonValueKind.Object || HasDuplicateKeys(table)) return null;
+        var read = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (JsonProperty entry in table.EnumerateObject())
+        {
+            if (entry.Value.ValueKind != JsonValueKind.String) return null;
+            read[entry.Name] = entry.Value.GetString()!;
+        }
+        return read;
+    }
+
+    /// <summary>A list of strings, or null when it is not one.</summary>
+    private static List<string>? ReadStrings(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Array) return null;
+        var read = new List<string>();
+        foreach (JsonElement item in element.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String) return null;
+            read.Add(item.GetString()!);
+        }
+        return read;
+    }
+
     private static UndoHeldBy? ReadHeldBy(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Object || HasDuplicateKeys(element)) return null;

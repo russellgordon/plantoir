@@ -4,6 +4,9 @@ namespace Plantoir.Core.Undo;
 internal enum UndoStepState
 {
     Begun, Done, Failed, RolledBack, Interrupted, Undoing, Undone, Redoing, Dropped, Pruned, Cleared,
+
+    /// <summary>A Schedule Deploy step whose deploy has run (#1071 D1b, a <c>scheduleRan</c> line): off the list, nothing shown, nothing above or below it moved.</summary>
+    RanOut,
 }
 
 /// <summary>One step as the fold leaves it.</summary>
@@ -177,6 +180,7 @@ internal static class UndoFold
             "(still in flight, marked) then cleared when its work ends in done or undone (undo.rule.clearing)"),
         new("anything", "note", "(no move: passed over)"),
         new("in flight (begun, undoing, redoing)", "filesReplacedByARestore", "(no move: its paths join the step's files set aside)"),
+        new("done, holding an external op that sets scheduledDeploy:<job>", "scheduleRan (with that job)", "ranOut (off the list, nothing shown)"),
         new("anything else", "any other event", "(ignored)"),
     ];
 
@@ -275,6 +279,15 @@ internal static class UndoFold
             {
                 if (!target.SetAsidePaths.Contains(path, StringComparer.Ordinal)) target.SetAsidePaths.Add(path);
             }
+            return;
+        }
+
+        if (line.Event == UndoEvent.ScheduleRan)
+        {
+            // Only a done step that set that very job leaves the list; any
+            // other is ignored, as an event that does not follow (#1071 D1b).
+            if (target.State == UndoStepState.Done && line.Job is { } job && UndoDeployStep.SetsTheScheduledDeploy(target.Step, job))
+                target.State = UndoStepState.RanOut;
             return;
         }
 

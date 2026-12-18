@@ -622,7 +622,6 @@ internal static class NamedGapLedger
     // the Windows copy of U5
     // the Windows copy of U7
     private const string Reason1071D4c = "the mac's #1071 D4c (2026-12-17): deploy.sh takes --one-page <folder> (launcherFlags.deployExtras), Plantoir's own way to upload the one page an Undo of a section's first deploy stands in for the class site; deploy.ps1 parses it with Windows' copy of #1071 (with Reason899U7's Undo copy)";
-    private const string Reason1071D2 = "the mac's #1071 D2 (2026-12-17): the Undo list's format holds a deploy (shared-rules.json -> undo.deployStep): the external family website, the op kind folderDeploy, the scheduleRan line that takes a Schedule Deploy step off the list when its deploy runs (fold row done -> ranOut), the website check and greyed rows and the deploySection step shapes; Windows reads none of it until its copy of #1071 (with Reason899U7's Undo copy)";
     private const string Reason899U7_21 = "the mac's u7-21 for #899 (2026-12-17): Section > Undo Last Change and Section > Undo Getting Ready for the Start of the Year leave the Section menu and the row's context menu, because Edit > Undo takes back a change made from any menu, Get Ready among them (the shape of 2026-11-13); the contract's subjectMenus drops both items, their place in the layout and the situation keys lastChangeIsHere and hasStartOfYearUndo, and startOfYear.wording drops undoMenuItem; Windows takes them out in its own copy of u7-21, once its Edit > Undo is built, so each is held here as still present";
     private const string Reason899MacBS7c = "the mac's Mac B for #899 (2026-12-17, Round 35 number 1 with Round 37 number 8): when Delete Website fails after an Undo of Roll Over to a New Year, the alert undoRollOverNewWebsiteNotDeletedTitle with undoRollOverNewWebsiteNotDeletedMessage ({host} from undoRollOverNewWebsiteNotDeletedHost: Netlify or Cloudflare), buttons Try Again (default, asks the host again; a second failure shows the same alert) and Keep Website (Escape; nothing more said). Windows builds it as S7c; until then none of these is said here";
     private const string Reason1092MacB = "the mac's Mac B for #1092 (2026-12-17, Round 37 number 10): Remove Course, and Redo Remove Course, ask before a course open in Obsidian is taken away (the rename's test of open), in place of Remove Course's own question; titled undoObsidianHoldTitle, buttons removeCourseObsidianHoldButton (Redo: undoObsidianHoldRedoButton) and Cancel; on yes Obsidian is quit before anything is written, the archive included; still running: removeCourseObsidianDidNotClose or redoRemoveCourseObsidianDidNotClose, titled renameCourseObsidianDidNotCloseTitle, nothing changed. Windows builds it as S6 (UndoObsidianHold's Redo of a removeCourse step's removeTree, and its sidebar's Remove Course); until then none of these is said here";
@@ -993,9 +992,7 @@ internal static class NamedGapLedger
 
         // #899 u7-2 (2026-12-13): a folder held by a zip; every row runs on Windows since #949 S1 (UndoHeldByZipTests).
         // #899 u7-6b-1 (2026-12-13): a section's replaceContents; every row is replayed on Windows since #949 S5b (UndoReplaceContentsSectionShapeTests, UndoSectionContentsTests).
-        // #1071 D2 (2026-12-17): the scheduleRan line's fold row (a Schedule Deploy step leaves the list when its deploy runs); Windows' copy of #1071 D6 folds it.
-        Owed(UndoFoldMoves, 1071, V200, Reason1071D2,
-             "done, holding an external op that sets scheduledDeploy:<job> --scheduleRan (with that job)--> ranOut (off the list, nothing shown)"),
+        // #1071 D2 (2026-12-17): the scheduleRan line's fold row is folded on Windows since #1071 D1b (UndoDeployStepTests): none is held.
         // #1092 Mac B (2026-12-17): Remove Course and its Redo ask about Obsidian; Windows' S6.
         Owed(UndoWordingHeldHere, 1092, V200, Reason1092MacB,
              "removeCourseObsidianQuestion", "redoRemoveCourseObsidianQuestion",
@@ -1012,8 +1009,8 @@ internal static class NamedGapLedger
              "undoRollOverNewWebsiteTitle", "undoRollOverNewWebsiteMessage",
              "undoRollOverNewWebsiteKeepButton", "undoRollOverNewWebsiteDeleteButton"),
         // #1071 D4d: undo.stoodInCases is read by no Windows replay yet; held whole (Reason1071D4d: the mac's #1071 D4d, 2026-12-17: stoodIn on the undoing and undone lines of an Undo of a first deploy; Windows' copy of #1071 folds it).
-        // #1071 D2: undo.websiteCheckCases, undo.websiteReachCases and undo.deployStepCases are read by no Windows replay yet; held whole under Reason1071D2.
-        // #1071 D2: the external family website and the op kind folderDeploy are unknown to Windows' reader (an unreadable op, a barrier) until its copy of #1071.
+        // #1071 D2: undo.websiteCheckCases and undo.deployStepCases are replayed on Windows since #1071 D1b (UndoDeployStepTests); undo.websiteReachCases is read by no Windows replay yet (Windows' copy of #1071 D5).
+        // #1071 D2: the external family website and the op kind folderDeploy are read by Windows since #1071 D1b; no place answers for either yet, so an Undo of one is cannot tell.
         // #949 E8 (2026-12-17): Windows reads Open Recent by u7-18's rule; the bookmark row alone cannot be met (paths, not bookmarks).
         Owed(UndoReachCases, 949, V200, Reason949E8,
              "a folder moved after it was last opened is found through its entry's bookmark"),
