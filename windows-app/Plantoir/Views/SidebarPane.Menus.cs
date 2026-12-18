@@ -376,8 +376,8 @@ public sealed partial class SidebarPane
                 return true;
             case Item.CancelScheduledDeploy:
                 if (section is int cancelling && folder is not null
-                    && Plantoir.Core.Assist.TaskScheduling.NextRun(folder, course.Code, cancelling) is { } when)
-                    ConfirmCancelScheduledDeploy(course, cancelling, when);
+                    && Plantoir.Core.Assist.TaskScheduling.NextRun(folder, course.Code, cancelling) is not null)
+                    RemoveScheduledDeploy(course, cancelling);
                 else Refresh();   // gone already: the clock goes, and the menu with it
                 return true;
             case Item.GetReadyForTheStartOfTheYear:

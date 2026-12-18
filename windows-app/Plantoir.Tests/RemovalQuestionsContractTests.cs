@@ -5,9 +5,10 @@ using Plantoir.Core.Models;
 namespace Plantoir.Tests;
 
 /// <summary>
-/// #987: the two removal questions say the contract's words, and neither puts
-/// up a default button. Removing a scheduled deploy is
-/// <c>scheduledDeployCancellation.removingOne</c>; removing a downloaded
+/// #987: the removal questions say the contract's words, and none puts up a
+/// default button. Removing a scheduled deploy
+/// (<c>scheduledDeployCancellation.removingOne</c>) asks nothing since #949
+/// S6b (Round 37 number 9), only its menu item's words are said; removing a downloaded
 /// assistant is <c>assistantModelChoice.removal</c> (asksFirst, words). The
 /// dialogs are WinUI, so the source that puts each one up is what is asserted
 /// on, the way <see cref="DefaultButtonScanTests"/> does. The mac pins the
@@ -32,31 +33,22 @@ public class RemovalQuestionsContractTests
     }
 
     [Fact]
-    public void RemovingAScheduledDeploy_SaysTheContractsWords()
+    public void RemovingAScheduledDeploy_SaysTheContractsMenuItem()
     {
         var words = SharedRules["scheduledDeployCancellation"]!["removingOne"]!["words"]!;
         Assert.Equal(words["menuItem"]!.ToString(), ScheduledDeployRemovalWording.MenuItem);
-        Assert.Equal(words["question"]!.ToString(), ScheduledDeployRemovalWording.Question);
-        Assert.Equal(words["cancelButton"]!.ToString(), ScheduledDeployRemovalWording.CancelButton);
-        Assert.Equal(words["removeButton"]!.ToString(), ScheduledDeployRemovalWording.RemoveButton);
-        Assert.Equal(words["messageWithoutTime"]!.ToString(), ScheduledDeployRemovalWording.MessageWithoutTime);
-        string expected = words["message"]!.ToString()
-            .Replace("{course}", "ICS3U").Replace("{section}", "2")
-            .Replace("{time}", "6:30 AM").Replace("{day}", "Monday 23 November");
-        Assert.Equal(expected, ScheduledDeployRemovalWording.Message("ICS3U", 2, "6:30 AM", "Monday 23 November"));
-        Assert.DoesNotContain("automatically", ScheduledDeployRemovalWording.Message("ICS3U", 2, "6:30 AM", "Monday 23 November"));
     }
 
+    /// <summary>Round 37 number 9 (#949 S6b): Remove Scheduled Deploy asks nothing first; it is one Undo step.</summary>
     [Fact]
-    public void RemovingAScheduledDeploy_PutsUpNoDefaultButton()
+    public void RemovingAScheduledDeploy_AsksNothingFirst()
     {
         string sidebar = Source("Views", "SidebarPane.xaml.cs");
-        string question = Between(sidebar, "private async void ConfirmCancelScheduledDeploy(", "ShowDialogSafelyAsync(dialog)");
-        Assert.Contains("Title = ScheduledDeployRemovalWording.Question,", question);
-        Assert.Contains("Content = ScheduledDeployRemovalWording.Message(", question);
-        Assert.Contains("PrimaryButtonText = ScheduledDeployRemovalWording.RemoveButton,", question);
-        Assert.Contains("CloseButtonText = ScheduledDeployRemovalWording.CancelButton,", question);
-        Assert.Contains("DialogButtons.AskWithNoDefault(dialog);", question);   // no default, the focus on Cancel (#979)
+        string removal = Between(sidebar, "private async void RemoveScheduledDeploy(", "    /// <summary>");
+        Assert.DoesNotContain("ContentDialog", removal);
+        Assert.DoesNotContain("ShowDialogSafelyAsync(", removal);
+        Assert.Contains("CancelScheduledDeployAsAStep(", removal);
+        Assert.DoesNotContain("ConfirmCancelScheduledDeploy", sidebar);
         // Both doors to it say the command's words.
         Assert.Contains("MenuItem(ScheduledDeployRemovalWording.MenuItem,", sidebar);
         // The menu bar draws Section ▸ from SubjectMenuLayout since #990: the item's words are its title

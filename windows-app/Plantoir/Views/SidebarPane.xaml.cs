@@ -1278,7 +1278,7 @@ public sealed partial class SidebarPane : UserControl
             menu.Items.Add(MenuItem($"Change Deploy Time ({when:h:mm tt})…", Glyphs.Clock,
                                      Selecting(row, () => AskWhenToDeploy(course, number, existing: when))));
             menu.Items.Add(MenuItem(ScheduledDeployRemovalWording.MenuItem, Glyphs.Remove,
-                                     Selecting(row, () => ConfirmCancelScheduledDeploy(course, number, when))));
+                                     Selecting(row, () => RemoveScheduledDeploy(course, number))));
         }
         else
         {
@@ -1519,32 +1519,14 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// Call off a scheduled deploy, after saying plainly what that means.
-    ///
-    /// Cancelling is safe and reversible — the teacher can schedule another —
-    /// but it is still worth confirming, because the failure it prevents is
-    /// silent: a teacher who cancels by accident finds out by walking into
-    /// class to a site that never went up.
+    /// Take away a section's scheduled deploy, with no question first
+    /// (Round 37 number 9, Russell 2026-12-17): it is one step on the Undo
+    /// list, so Edit > Undo sets it again. Apple's HIG, Alerts: "Avoid
+    /// displaying alerts for common, undoable actions, even when they're
+    /// destructive."
     /// </summary>
-    private async void ConfirmCancelScheduledDeploy(Course course, int number, DateTime when)
+    private async void RemoveScheduledDeploy(Course course, int number)
     {
-        // Which folder this confirmation belongs to, taken BEFORE it goes up.
-        string? askedIn = Workspace.WorkspacePath;
-        // scheduledDeployCancellation.removingOne (#987): Cancel answers
-        // Escape, and neither button is the default, so Enter does nothing.
-        // Apple's HIG, Alerts: "Note that you don't want to make a Cancel
-        // button the default button."
-        var dialog = new ContentDialog
-        {
-            Title = ScheduledDeployRemovalWording.Question,
-            Content = ScheduledDeployRemovalWording.Message(course.Code, number, $"{when:h:mm tt}", $"{when:dddd d MMMM}"),
-            PrimaryButtonText = ScheduledDeployRemovalWording.RemoveButton,
-            CloseButtonText = ScheduledDeployRemovalWording.CancelButton,
-        };
-        DialogButtons.AskWithNoDefault(dialog);   // the focus starts on Cancel, so Enter is never Remove (#979)
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-
         if (Workspace.WorkspacePath is not { } cancelIn
             || TaskScheduling.For(cancelIn, course.Code, number) is null)
         {
