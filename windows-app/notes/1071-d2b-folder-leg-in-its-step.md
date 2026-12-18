@@ -69,3 +69,10 @@ Start: 08:46. Hard stop: 10:01. Tests first: 1351c27b3. Fixes: 181d8a1b4.
 
 - LOW 1 is the Mac's too: `MultiDestinationDeployRunner.recordTheDeploysStep` records ops in leg order in one loop, so [folder, Netlify] puts `folderDeploy` before the website op. `undo.deployStep.step` says the website ops come first. The fix is the same two passes.
 - LOW 4: the review's "For the director" says the Mac's runner records the wrong destination. See the review.
+
+### Fix-round runs
+
+- `d2bf-1` (VM A, 181d8a1b4): no result (the proof file was empty, with no CLASSES line). Not retried under that label.
+- `d2bf-2` (VM A, 181d8a1b4, the same 13 classes as `d2b-1`): 187 passed of 188, 0 failed, 1 skipped. That is 4 more than `d2b-1`: the 4 new tests (9 to 12).
+
+Unproven: test (11) relies on Windows refusing to read a file held open with `FileShare.None`. It passed on VM A.
