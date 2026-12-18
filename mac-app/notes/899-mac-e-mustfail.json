@@ -24,7 +24,7 @@
  {
   "row": 3,
   "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
-  "find": "            return wordsForAFileNotTheTeachers(refusal, direction, action: settingsChangeAction)",
+  "find": "            return wordsForAFileNotTheTeachers(refusal, direction, action: settingsChangeAction, isAPlainItem: true)",
   "replace": "            return nil",
   "classes": [
    "TheWordsApprovedOn1217Tests"
@@ -119,5 +119,16 @@
   ],
   "mustFail": "testAReadOnlyFileSaysItIsReadOnly",
   "breaks": "a read-only file is called locked"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "                    stagingFailure = failure\n",
+  "replace": "                    stagingFailure = 0\n",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAReadOnlyFolderDuringTheStagingWriteIsReportedAsReadOnly",
+  "breaks": "a read-only folder at the staging write is not told, so it is not called read-only"
  }
 ]

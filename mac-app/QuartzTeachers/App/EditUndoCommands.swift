@@ -1264,11 +1264,23 @@ nonisolated enum EditUndoWording {
 
     /// What the Mac says for a file that is not one of the teacher's own
     /// (or a Settings change's plain item): locked or read-only when the
-    /// system said so, the plain fallback when the cause cannot be told, and
-    /// nothing for the other refusals (their words are Russell's to give).
-    static func wordsForAFileNotTheTeachers(_ refusal: UndoRefusal, _ direction: UndoDirection, action: String) -> EditUndoMessage? {
+    /// system said so, the plain fallback when the cause cannot be told
+    /// (Round 38 number 8: a write not told why, a file that could not be
+    /// read just now, the re-review of Mac E), and nothing for the other
+    /// refusals (their words are Russell's to give). A Settings change's
+    /// plain item (`isAPlainItem`) writes only this Mac's preferences: a
+    /// write not told why or a read not possible now still says nothing
+    /// there, as `testASettingsChangeSaysNothing` holds.
+    static func wordsForAFileNotTheTeachers(
+        _ refusal: UndoRefusal, _ direction: UndoDirection, action: String, isAPlainItem: Bool = false
+    ) -> EditUndoMessage? {
         switch refusal {
         case .fileIsInUse:
+            return couldNotTellWhyParts(direction, action: action)
+        case .cannotTellNow:
+            if isAPlainItem {
+                return nil
+            }
             return couldNotTellWhyParts(direction, action: action)
         case .couldNotWrite(_, let diskIsFull, let problem):
             if diskIsFull {
@@ -1280,7 +1292,10 @@ nonisolated enum EditUndoWording {
             case .readOnly:
                 return fileReadOnlyParts(direction, action: action)
             case .notTold:
-                return nil
+                if isAPlainItem {
+                    return nil
+                }
+                return couldNotTellWhyParts(direction, action: action)
             }
         default:
             return nil
@@ -1459,7 +1474,7 @@ nonisolated enum EditUndoWording {
             guard case .refused(let refusal, _) = outcome else {
                 return nil
             }
-            return wordsForAFileNotTheTeachers(refusal, direction, action: settingsChangeAction)
+            return wordsForAFileNotTheTeachers(refusal, direction, action: settingsChangeAction, isAPlainItem: true)
         }
         switch outcome {
         case .refused(let refusal, let clearedTheList):

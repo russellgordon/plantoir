@@ -74,7 +74,7 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
 
     /// Through `UndoCheck`: a staging write that fails as a full disk does
     /// (ENOSPC) is refused as `couldNotWrite` with `diskIsFull`, and says
-    /// the disk is full. MUST FAIL with `stagingFoundTheDiskFull` never set.
+    /// the disk is full. MUST FAIL with `stagingFailure` never set.
     func testAFullDiskDuringTheStagingWriteIsReportedAsAFullDisk() throws {
         let parent: URL = FileManager.default.temporaryDirectory
             .appendingPathComponent("words-1217-\(UUID().uuidString)", isDirectory: true)
@@ -102,6 +102,52 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         )
     }
 
+    /// Through `UndoCheck`: a staging write turned down because the page's
+    /// folder is read-only (EACCES) is refused as `couldNotWrite` with
+    /// `.readOnly`, so a file of Plantoir's own says the read-only sentence
+    /// (the re-review of Mac E, MEDIUM 1). MUST FAIL with the staging
+    /// write's error number dropped.
+    func testAReadOnlyFolderDuringTheStagingWriteIsReportedAsReadOnly() throws {
+        let parent: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("words-1217-\(UUID().uuidString)", isDirectory: true)
+        let path: String = "courses/TST1O/Section 1/Classes/Page 1.md"
+        let place: (root: URL, journalFolder: URL) = try UndoContractReplay.scratch(under: parent, named: "read-only")
+        let folder: URL = place.root.appendingPathComponent("courses/TST1O/Section 1/Classes")
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+            try? FileManager.default.removeItem(at: parent)
+        }
+        try UndoContractReplay.write("---\ntitle: Page 1\npublish: false\n---\nBody.\n", to: path, in: place.root)
+        let journal: UndoJournal = UndoJournal(folderURL: place.journalFolder)
+        let stepChanges: [UndoFileChange] = UndoContractReplay.changes(setting: [(path: path, key: "publish", line: "publish: true")], in: place.root)
+        _ = JournaledWrite.perform(UndoContractReplay.draft(changes: stepChanges, root: place.root, action: "publishPages"), in: journal)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        let outcome: UndoOutcome = journal.undoNewest(resolveRoot: { _ in place.root })
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        guard case .refused(.couldNotWrite(let refusedPath, let diskIsFull, let problem), _) = outcome else {
+            return XCTFail("not refused as couldNotWrite: \(outcome)")
+        }
+        XCTAssertEqual(refusedPath, path)
+        XCTAssertFalse(diskIsFull)
+        XCTAssertEqual(problem, .readOnly)
+        XCTAssertEqual(
+            said(.couldNotWrite(path: "courses/TST1O/.publish_state/state.json", problem: problem), .backward),
+            "Plantoir could not undo Publish Pages, because one of this course's files is read-only. Change its permissions in the Finder, then choose Edit > Undo again."
+        )
+    }
+
+    /// A file of Plantoir's own that could not be read just now says the
+    /// plain fallback, until a "still downloading" sentence is ruled (the
+    /// re-review of Mac E, LOW 1); one whose kept copy is gone still says
+    /// nothing, since trying again cannot help. MUST FAIL with nothing said.
+    func testAFileOfPlantoirsOwnThatCannotBeReadNowSaysThePlainFallback() throws {
+        XCTAssertEqual(
+            said(.cannotTellNow(path: "courses/ICS3U/Section 1/site.css"), .backward),
+            try contractWords("editUndoCouldNotTellWhy", action: "Publish Pages")
+        )
+        XCTAssertNil(said(.contentMissing(path: "courses/ICS3U/Section 1/site.css"), .backward))
+    }
+
     /// The course's settings are "this course's settings", never their
     /// file name. MUST FAIL with "course_config" said.
     func testTheCourseSettingsAreNamedAsThisCoursesSettings() {
@@ -111,12 +157,14 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         )
     }
 
-    /// A file Plantoir keeps for itself is never named: nothing is said
-    /// (its words are Russell's to give), and the trail line names it.
+    /// A file Plantoir keeps for itself is never named: a write whose cause
+    /// the Mac was not told says the plain fallback (Round 38 number 8),
+    /// and the trail line names the file.
     func testAFileOfPlantoirsOwnIsNeverNamed() {
-        XCTAssertNil(said(.couldNotWrite(path: "courses/ICS3U/.publish_state"), .backward))
-        XCTAssertNil(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward))
-        XCTAssertNil(said(.couldNotWrite(path: "preference:deployTokenExpiry"), .backward))
+        let fallback: String = "Plantoir could not undo Publish Pages. Choose Edit > Undo again."
+        XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/.publish_state"), .backward), fallback)
+        XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward), fallback)
+        XCTAssertEqual(said(.couldNotWrite(path: "preference:deployTokenExpiry"), .backward), fallback)
         XCTAssertNil(said(.notReadable, .backward))
         XCTAssertEqual(
             EditUndoWording.reason(of: UndoOutcome.refused(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), clearedTheList: false)),
@@ -268,9 +316,9 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         )
         let teachersPage: String? = said(UndoSwap.refusal(forAFailedChangeOf: "courses/ICS3U/Lesson 3.md", failure: EACCES), .backward)
         XCTAssertFalse((teachersPage ?? "").contains("read-only"), "a teacher's page keeps Round 33's sentence")
-        // A write that failed for room or permission, not told which, says
-        // nothing, as before: it is neither sentence.
-        XCTAssertNil(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward))
+        // A write that failed for a cause the Mac was not told says the
+        // plain fallback (Round 38 number 8): it is neither sentence.
+        XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward), try contractWords("editUndoCouldNotTellWhy", action: "Publish Pages"))
     }
 
     /// A file that is plainly not held by another program (locked, read
@@ -283,7 +331,7 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a.css", failure: EROFS), .couldNotWrite(path: "a.css", problem: .readOnly))
         XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a.css", failure: ENOSPC), .couldNotWrite(path: "a.css", diskIsFull: true))
         XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a.css", failure: EBUSY), .fileIsInUse(path: "a.css"))
-        XCTAssertNil(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward))
+        XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward), "Plantoir could not undo Publish Pages. Choose Edit > Undo again.")
     }
 
     /// A file Undo must delete that is locked in the Finder is not called
