@@ -1,35 +1,35 @@
 [
- {
-  "row": 1,
-  "file": "mac-app/QuartzTeachers/App/PlantoirMain.swift",
-  "find": "        UndoAppStartUp.registerTheAppsMaintainers()\n        QuartzTeachersApp.main()",
-  "replace": "        QuartzTeachersApp.main()",
-  "classes": [
-   "UndoAppStartUpTests"
-  ],
-  "mustFail": "testThePlantoirStartCallsTheUndoStartUpBeforeTheApp",
-  "breaks": "the app's start no longer registers Undo's runners: front-page steps greyed in Edit > Undo and held open by recovery"
- },
- {
-  "row": 2,
-  "file": "mac-app/QuartzTeachers/Models/Undo/UndoAppStartUp.swift",
-  "find": "                UndoMaintainers.registerTheAppsFrontPage()\n",
-  "replace": "",
-  "classes": [
-   "UndoAppStartUpTests"
-  ],
-  "mustFail": "testTheAppsStartUpRegistersEveryMaintainerThisVersionKnows",
-  "breaks": "the start-up function registers no front-page runner (the fault as it stood)"
- },
- {
-  "row": 3,
-  "file": "mac-app/QuartzTeachers/App/PlantoirMain.swift",
-  "find": "        UndoAppStartUp.registerTheAppsMaintainers()\n        QuartzTeachersApp.main()",
-  "replace": "        QuartzTeachersApp.main()\n        UndoAppStartUp.registerTheAppsMaintainers()",
-  "classes": [
-   "UndoAppStartUpTests"
-  ],
-  "mustFail": "testThePlantoirStartCallsTheUndoStartUpBeforeTheApp",
-  "breaks": "the registration comes after the app starts (never reached: App.main does not return), so the menu and recovery find no runner"
- }
+  {
+    "row": 1,
+    "file": "mac-app/QuartzTeachers/App/PlantoirMain.swift",
+    "find": "        UndoAppStartUp.registerTheAppsMaintainers()\n        QuartzTeachersApp.main()",
+    "replace": "        QuartzTeachersApp.main()",
+    "classes": [
+      "UndoAppStartUpTests"
+    ],
+    "mustFail": "testThePlantoirStartCallsTheUndoStartUpBeforeTheApp",
+    "breaks": "the app's start no longer registers Undo's runners: front-page steps greyed in Edit > Undo and held open by recovery"
+  },
+  {
+    "row": 2,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoAppStartUp.swift",
+    "find": "                UndoMaintainers.registerTheAppsFrontPage()\n",
+    "replace": "                break\n",
+    "classes": [
+      "UndoAppStartUpTests"
+    ],
+    "mustFail": "testTheAppsStartUpRegistersEveryMaintainerThisVersionKnows",
+    "breaks": "the start-up function registers no front-page runner (the fault as it stood)"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/App/PlantoirMain.swift",
+    "find": "        UndoAppStartUp.registerTheAppsMaintainers()\n        QuartzTeachersApp.main()",
+    "replace": "        QuartzTeachersApp.main()\n        UndoAppStartUp.registerTheAppsMaintainers()",
+    "classes": [
+      "UndoAppStartUpTests"
+    ],
+    "mustFail": "testThePlantoirStartCallsTheUndoStartUpBeforeTheApp",
+    "breaks": "the registration comes after the app starts (never reached: App.main does not return), so the menu and recovery find no runner"
+  }
 ]
