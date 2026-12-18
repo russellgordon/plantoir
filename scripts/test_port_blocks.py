@@ -31,6 +31,7 @@ Pure stdlib. Run with:
     python3 scripts/test_port_blocks.py
 """
 
+import concurrent.futures
 import json
 import launcher_test_trail  # noqa: E402  every launcher run here keeps its trail in a temp folder (#738)
 import os
@@ -137,6 +138,15 @@ exit 0
 
 FAKE_DOCKER = r"""#!/bin/bash
 echo "docker $*" >> "$FAKE/calls"
+# The id of the workspace named, or with that id, from $FAKE/ids ("name id"
+# a line), read by the shell itself: asked on every look (#1108).
+the_id_of() {
+  local name ident rest
+  [ -f "$FAKE/ids" ] || return 0
+  while read -r name ident rest; do
+    if [ "$name" = "$1" ] || [ "$ident" = "$1" ]; then echo "$ident"; return 0; fi
+  done < "$FAKE/ids"
+}
 case "$1" in
   context)
     cat "$FAKE/context" 2>/dev/null || echo "colima"
@@ -152,13 +162,13 @@ case "$1" in
     case "$template" in
       "{{.Id}}")
         # $FAKE/ids holds "name id" for every workspace that exists.
-        line=$(awk -v x="$4" '$1 == x || $2 == x { print $2; exit }' "$FAKE/ids" 2>/dev/null)
+        line=$(the_id_of "$4")
         if [ -z "$line" ]; then echo "Error: No such object: $4" >&2; exit 1; fi
         echo "$line"; exit 0 ;;
       "{{.State.Running}} {{.State.Pid}}")
-        line=$(awk -v x="$4" '$1 == x || $2 == x { print $2; exit }' "$FAKE/ids" 2>/dev/null)
+        line=$(the_id_of "$4")
         if [ -z "$line" ]; then echo "Error: No such object: $4" >&2; exit 1; fi
-        cat "$FAKE/state" 2>/dev/null || echo "true 100"
+        if [ -f "$FAKE/state" ]; then echo "$(< "$FAKE/state")"; else echo "true 100"; fi
         exit 0 ;;
       "{{range \$p, \$b := .HostConfig.PortBindings}}{{range \$b}}[{{.HostIp}}]{{end}}{{end}}")
         # $FAKE/host_addresses is what the workspace's bindings read as (#684).
@@ -173,7 +183,8 @@ case "$1" in
     exit 0 ;;
   top)
     # The Nth look answers from $FAKE/top_N; the last one given repeats.
-    n=$(cat "$FAKE/tops" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$FAKE/tops"
+    n=0; if [ -f "$FAKE/tops" ]; then read -r n < "$FAKE/tops" || true; fi
+    n=$((n + 1)); echo "$n" > "$FAKE/tops"
     if [ -f "$FAKE/top_fails" ]; then echo "Error: container is not running" >&2; exit 1; fi
     while [ "$n" -gt 1 ] && [ ! -f "$FAKE/top_$n" ]; do n=$((n - 1)); done
     echo "UID PID PPID C STIME TTY TIME CMD"
@@ -223,13 +234,37 @@ if [ -f "$FAKE/ps_empty" ]; then exit 0; fi
 # from inside $( … ) is asked by a subshell of a subshell), as a real process
 # table would list them — the run itself included, which the block checks
 # for before it believes the table.
-p="$PPID"; words="$(cat "$FAKE/ps_self" 2>/dev/null || echo "/bin/bash (this run)")"
-while [ -n "$p" ] && [ "$p" -gt 1 ]; do
-  pp="$(/bin/ps -o ppid= -p "$p" | tr -d ' ')"
-  echo "$p $pp $words"
-  words="/bin/bash (a shell between)"
-  p="$pp"
-done
+#
+# The real table is read ONCE and the line of parents walked in awk: asking
+# `ps -p` for each parent in turn started two programs per step, all the way
+# up to launchd, on every look a ten-minute wait makes (#1108). The lines
+# written are the same: one per process from the asker up, the first with the
+# asker's words and every one after it "a shell between". `sh` says first
+# whose child it is, so this works the same as a program of its own and as
+# the shell function PretendMac.run makes of it (bash 3.2 has no $BASHPID).
+if [ -f "$FAKE/ps_self" ]; then self_words="$FAKE/ps_self"; else self_words=""; fi
+# Only the run's own process group is read (every shell between the asker
+# and the run is in it) and, from $FAKE/above_the_run, the line of parents
+# above the run, read once by PretendMac: those live as long as the test.
+/bin/sh -c 'echo "$PPID"; exec /bin/ps -o pid=,ppid= -g "$FAKE_GROUP"' | awk -v self_words="$self_words" '
+  NR == 1 { me = $1; next }
+  { parent[$1] = $2 }
+  END {
+    words = "/bin/bash (this run)"
+    if (self_words != "") {
+      words = ""; lines = 0
+      while ((getline line < self_words) > 0) { lines++; held[lines] = line }
+      while (lines > 0 && held[lines] == "") lines--
+      for (k = 1; k <= lines; k++) words = words (k > 1 ? "\n" : "") held[k]
+    }
+    p = parent[me]
+    while (p != "" && p > 1) {
+      pp = (p in parent) ? parent[p] : ""
+      print p " " pp " " words
+      words = "/bin/bash (a shell between)"
+      p = pp
+    }
+  }' - "$FAKE/above_the_run"
 cat "$FAKE/ps" 2>/dev/null
 exit 0
 """
@@ -247,6 +282,33 @@ FAKE_CURL = r"""#!/bin/bash
 echo "curl $*" >> "$FAKE/calls"
 exit 52
 """
+
+
+def the_parents_above_this_test() -> str:
+    """"pid parent" for this test process and every process above it, up to
+    launchd: the part of the line of parents the pretend ps does not read
+    from the run's own process group. Read once (#1108): these processes
+    outlive every run a test makes."""
+    if THE_PARENTS_ABOVE_THIS_TEST:
+        return THE_PARENTS_ABOVE_THIS_TEST[0]
+    table = subprocess.run(["/bin/ps", "-Ao", "pid=,ppid="], capture_output=True, text=True).stdout
+    parent_of = {}
+    for row in table.splitlines():
+        words = row.split()
+        if len(words) == 2:
+            parent_of[words[0]] = words[1]
+    lines = []
+    pid = str(os.getpid())
+    while pid in parent_of and int(pid) > 1:
+        lines.append(pid + " " + parent_of[pid])
+        pid = parent_of[pid]
+    text = "".join(line + "\n" for line in lines)
+    THE_PARENTS_ABOVE_THIS_TEST.append(text)
+    return text
+
+
+# Filled once, by the_parents_above_this_test.
+THE_PARENTS_ABOVE_THIS_TEST = []
 
 
 class PretendMac:
@@ -269,6 +331,7 @@ class PretendMac:
             path = self.bin / name
             path.write_text(body, encoding="utf-8")
             path.chmod(path.stat().st_mode | stat.S_IEXEC)
+        (self.fake / "above_the_run").write_text(the_parents_above_this_test(), encoding="utf-8")
         self.own_ports = []
         self.others_ports = []
         self.other_rows = []
@@ -341,6 +404,24 @@ class PretendMac:
         path = self.home / "Library" / "Logs" / "Plantoir" / "activity.txt"
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
+    def the_pretend_programs_as_functions(self) -> str:
+        """Each pretend program in bin/, also as a shell function of the same
+        name, so the launcher's code reaches it without starting a new bash
+        each time (#1108: a ten-minute wait is 300 looks, and on a Mac that
+        scans every program it starts each start cost several milliseconds).
+        The body is the program's own text, run in a subshell with the run's
+        `set -euo pipefail` switched off, as it is for a program of its own;
+        so `exit` ends only the call. The files stay in bin/ too, for anything
+        that reaches a program by path. Read at run time, so a test that
+        rewrites a program in bin/ is answered by what it wrote."""
+        definitions = []
+        for path in sorted(self.bin.iterdir()):
+            body_lines = path.read_text(encoding="utf-8").splitlines()
+            if body_lines and body_lines[0].startswith("#!"):
+                body_lines = body_lines[1:]
+            definitions.append(path.name + "() (\nset +euo pipefail\n" + "\n".join(body_lines) + "\n)")
+        return "\n".join(definitions)
+
     def run(self, launcher: str, action: str, serving: bool = False,
             docker_host: str = None, colima_home: str = None) -> subprocess.CompletedProcess:
         """`serving` sets WORKSPACE_WILL_SERVE the way preview.sh does for a
@@ -351,6 +432,7 @@ class PretendMac:
             if line.startswith("WORKSPACE_TRAIL_PLACE="):
                 place = line
         program = "\n".join([
+            self.the_pretend_programs_as_functions(),
             "set -euo pipefail",
             'WORKSPACE_WILL_SERVE="' + ("yes" if serving else "") + '"',
             'COURSE="ICS4U"; SECTION="2"; COURSE_CODE="ICS4U"; SECTION_NUM="2"',
@@ -374,6 +456,8 @@ class PretendMac:
             # /usr/sbin (where the real lsof and netstat live) is deliberately
             # absent, so neither real program can leak in.
             "PATH": str(self.bin) + ":/usr/bin:/bin",
+            # The pretend ps reads this group, the run's own (#1108).
+            "FAKE_GROUP": str(os.getpgrp()),
         }
         if docker_host is not None:
             environment["DOCKER_HOST"] = docker_host
@@ -1551,6 +1635,22 @@ class TheRemake(unittest.TestCase):
             result, calls = pretend.run(launcher, f'remake_the_workspace {because}; echo "CARRIED ON"')
             return result, calls
 
+    def remake_each(self, runs: list) -> list:
+        """Every (launcher, looks, setup) in `runs` remade, side by side, each
+        in its own pretend Mac; the answers in the same order. A ten-minute
+        wait is 300 looks of the launcher's real code whatever the machine,
+        so the runs are made at once, not fewer of them (#1108); each is
+        still checked on its own, under its own subTest."""
+        workers = max(1, min(len(runs), os.cpu_count() or 1, 8))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            pending = []
+            for launcher, looks, setup in runs:
+                pending.append(pool.submit(self.remake, launcher, looks, setup))
+            answers = []
+            for future in pending:
+                answers.append(future.result())
+        return answers
+
     def said(self, result: subprocess.CompletedProcess) -> list:
         return result.stdout.decode("utf-8").splitlines()
 
@@ -1562,10 +1662,17 @@ class TheRemake(unittest.TestCase):
         rules = in_use_rules()
         sentences = rules["sentences"]
         prefix = in_use_trail_entry()["marker"]["prefix"]
+        runs = []
         for case in rules["sequences"]["cases"]:
             for launcher in LAUNCHERS:
+                runs.append((launcher, case["looks"], None))
+        answers = self.remake_each(runs)
+        replayed = 0
+        for case in rules["sequences"]["cases"]:
+            for launcher in LAUNCHERS:
+                result, calls = answers[replayed]
+                replayed += 1
                 with self.subTest(case=case["name"], launcher=launcher):
-                    result, calls = self.remake(launcher, case["looks"])
                     said = self.said(result)
                     waited = case["waited"]
                     self.assertEqual(len(sleeps(calls)), waited // rules["waiting"]["lookEverySeconds"], calls)
@@ -1624,6 +1731,9 @@ class TheRemake(unittest.TestCase):
                                       .replace("{doing}", doing_words("publish", "ICS4U/2")), said)
                         self.assertIn(refusal[1], said)
                         self.assertEqual(markers, [f"{prefix} work {waited} {place_of(launcher)} publish:ICS4U/2 terminal"])
+        # Every sequence the contract lists, under every launcher (#1108).
+        self.assertEqual(replayed, len(rules["sequences"]["cases"]) * len(LAUNCHERS))
+        self.assertEqual(replayed, len(answers))
 
     def test_a_publish_set_for_later_is_never_ended(self):
         """MF-4 (#378): launchd's runner is still running, so its publish is
@@ -1636,9 +1746,14 @@ class TheRemake(unittest.TestCase):
         def scheduled(pretend: AWorkspaceInUse) -> None:
             pretend.launchers([[6101, 1, runner]])
 
+        runs = []
         for launcher in LAUNCHERS:
+            runs.append((launcher, ["other work"], scheduled))
+        answers = self.remake_each(runs)
+        for index in range(len(LAUNCHERS)):
+            launcher = LAUNCHERS[index]
+            result, calls = answers[index]
             with self.subTest(launcher=launcher):
-                result, calls = self.remake(launcher, ["other work"], scheduled)
                 self.assertEqual(result.returncode, in_use_rules()["sentences"]["exitCode"], output_of(result))
                 self.assert_nothing_was_touched(calls, result)
                 self.assertIn(in_use_rules()["sentences"]["whenWorkDidNotFinish"][0]
