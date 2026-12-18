@@ -1726,13 +1726,32 @@ public sealed partial class AssistWorkspace
         }
         catch { /* a fingerprinting failure must never stop the deploy itself */ }
         var fragmentsBefore = UndoDeployRecord.FragmentNames(course.DirectoryPath, section);
+        PreflightReport? deployPreflight = null;
         if (buildReason is not null)
         {
             progress?.Report($"Building Section {section} of {course.Code}…");
             // A DEPLOY's build leg: --for-deploy (#828, mac #729).
-            var ran = await _launcher.Run("preview",
-                                          PreviewCommand.BuildOnlyArguments(_folder, course.Code, section, forADeploy: true, nonInteractive: true),
+            // The in-app assistant's build writes nothing itself (#1071 D2c):
+            // its report is held and planned last into the deploy's step. An
+            // outside assistant's deploy makes no step (Round 27), so its
+            // build passes no report and writes as before.
+            deployPreflight = IsOutside ? null : PreflightReport.ForADeploy(_folder, course);
+            LaunchOutcome ran;
+            try
+            {
+                ran = await _launcher.Run("preview",
+                                          PreviewCommand.BuildOnlyArguments(_folder, course.Code, section, forADeploy: true, nonInteractive: true,
+                                                                            reportFile: deployPreflight?.FilePath),
                                           _folder, progress, cancellation);
+            }
+            catch
+            {
+                deployPreflight?.Finish();
+                throw;
+            }
+            // Held before the file is finished: Hold reads it once.
+            deployPreflight?.HoldAfterTheRun(ran.PreflightChangesLine, ran.HeldStepTrailLines);
+            deployPreflight?.Finish();
             if (ran.NeededAnAnswer)
                 // The build leg's question is the deploy's, not a destination's:
                 // no destination was reached (the #132 lesson - keep the legs apart).
@@ -1814,9 +1833,18 @@ public sealed partial class AssistWorkspace
         // deploy makes no step and stamps nothing, as before (Round 27).
         if (!IsOutside)
         {
+            (PreviewReportStep.Report? heldReport, IReadOnlyList<string> heldTrailLines) =
+                deployPreflight?.TakeHeld() ?? (null, Array.Empty<string>());
             UndoDeployStepAnswer answer = UndoDeployRecord.RecordTheDeploysStep(
                 NewUndoStep(UndoDeployOffer.DeployActionKey, course.Code, section), course.Code, course.DirectoryPath,
-                section, stepLegs, fragmentsBefore, publishedFingerprint);
+                section, stepLegs, fragmentsBefore, publishedFingerprint, heldReport, course, out bool reportLanded);
+            // The build's held lines and sentences, only once its report
+            // landed in the step (#1071 D2c); dropped silently otherwise.
+            if (reportLanded)
+            {
+                foreach (string line in heldTrailLines) BuildMachineLines.Record(line);
+                foreach (string sentence in heldReport!.Console) progress?.Report(sentence);
+            }
             bool everyLegSucceeded = stepLegs.All(leg => leg.Succeeded);
             bool stampPlanned = publishedFingerprint is not null && everyLegSucceeded;
             // The trail says what became of the stamp, in the Deploy button's

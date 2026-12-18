@@ -354,6 +354,10 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         // The fragments' names before anything runs (#1071 D2a): those the
         // run makes are recorded in its step.
         var fragmentsBefore = Undo.UndoDeployRecord.FragmentNames(course.DirectoryPath, sectionNumber);
+        // The build's report (#1071 D2c, the mac's heldPreflightReport): the
+        // build writes nothing itself; its report is held, and planned last
+        // into the deploy's one step. Named only when a build runs.
+        PreflightReport? deployPreflight = null;
 
         try
         {
@@ -389,9 +393,11 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                     if (WasCancelled) break;
                     // A DEPLOY's build leg: --for-deploy, so another program's
                     // launcher reads it as a deploy (#828, mac #729).
+                    deployPreflight = PreflightReport.ForADeploy(workingDirectory, course);
                     runner.Run("preview.ps1",
-                        PreviewCommand.BuildOnlyArguments(workingDirectory, course.Code, sectionNumber, forADeploy: true, nonInteractive: false),
-                        workingDirectory);
+                        PreviewCommand.BuildOnlyArguments(workingDirectory, course.Code, sectionNumber, forADeploy: true, nonInteractive: false,
+                                                          reportFile: deployPreflight.FilePath),
+                        workingDirectory, preflightReport: deployPreflight);
                     if (runner.LaunchProblem is not null)
                     {
                         leg.IsFinished = true;
@@ -475,7 +481,8 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
             // the run would read as going on for as long as the app runs.
             try
             {
-                RecordTheDeploysStep(course, sectionNumber, publishedFingerprint, workingDirectory, fragmentsBefore);
+                deployPreflight?.Finish();
+                RecordTheDeploysStep(course, sectionNumber, publishedFingerprint, workingDirectory, fragmentsBefore, deployPreflight);
             }
             finally
             {
@@ -515,8 +522,10 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     /// made, or the door changed nothing, the stamp is written as before.
     /// </summary>
     private void RecordTheDeploysStep(Course course, int sectionNumber, string? fingerprint, string workingFolder,
-                                      IReadOnlySet<string> fragmentsBefore)
+                                      IReadOnlySet<string> fragmentsBefore, PreflightReport? deployPreflight = null)
     {
+        (PreviewReportStep.Report? heldReport, IReadOnlyList<string> heldTrailLines) =
+            deployPreflight?.TakeHeld() ?? (null, Array.Empty<string>());
         var legs = new List<Undo.UndoDeployLeg>();
         foreach (var leg in Legs)
         {
@@ -526,7 +535,9 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         var step = new Undo.UndoActionStep(new Undo.UndoStepMaker("sheet", Undo.UndoDeployOffer.DeployActionKey),
                                            workingFolder, course.Code, sectionNumber, lists: UndoListsOfATest);
         Undo.UndoDeployStepAnswer answer = Undo.UndoDeployRecord.RecordTheDeploysStep(
-            step, course.Code, course.DirectoryPath, sectionNumber, legs, fragmentsBefore, fingerprint);
+            step, course.Code, course.DirectoryPath, sectionNumber, legs, fragmentsBefore, fingerprint,
+            heldReport, course, out bool reportLanded);
+        if (reportLanded) ShowWhatTheBuildFound(heldReport!, heldTrailLines);
         switch (answer)
         {
             case Undo.UndoDeployStepAnswer.Made:
@@ -538,6 +549,17 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                 RecordWhatWentOut(course, sectionNumber, fingerprint);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Once the build's report landed in the deploy's step (#1071 D2c): its
+    /// held trail lines, whole and in order, and its console sentences on
+    /// the first leg's console. Dropped silently otherwise.
+    /// </summary>
+    private void ShowWhatTheBuildFound(PreviewReportStep.Report report, IReadOnlyList<string> heldTrailLines)
+    {
+        foreach (string line in heldTrailLines) BuildMachineLines.Record(line);
+        if (report.Console.Count > 0 && Legs.Count > 0) Legs[0].Runner.Transcript.AppendFinishedLines(report.Console);
     }
 
     /// <summary>

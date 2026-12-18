@@ -129,8 +129,32 @@ internal static class UndoDeployRecord
     internal static UndoDeployStepAnswer RecordTheDeploysStep(
         UndoActionStep step, string courseCode, string courseDirectory, int section,
         IReadOnlyList<UndoDeployLeg> legs, IReadOnlySet<string> fragmentsBefore, string? fingerprint,
+        Action<string>? trail = null) =>
+        RecordTheDeploysStep(step, courseCode, courseDirectory, section, legs, fragmentsBefore, fingerprint,
+                             heldReport: null, course: null, out _, trail);
+
+    /// <summary>The trail's step words when the build's report is dropped from the deploy's step (#1071 D2c, the mac's noteTheReportWasDropped).</summary>
+    internal const string RecordingWhatTheBuildFound = "recording the folders and folder notes the build found";
+
+    /// <summary>What comes next when the build's report is dropped (the mac's words).</summary>
+    internal const string TheReportWasDroppedNext = "A page or the settings changed during the upload; the next build finds them again.";
+
+    /// <summary>
+    /// As above, with the report of the build before the deploy
+    /// (<paramref name="heldReport"/>, #1071 D2c): planned LAST into the same
+    /// one step, compared on the bytes the plan is built from. A page or the
+    /// settings changed since the build: the report's part is dropped (one
+    /// <c>action met an error</c> line) and the deploy is still a step. No
+    /// leg succeeded: nothing lands. <paramref name="reportLanded"/> is true
+    /// only when the step was made with the report's part in it.
+    /// </summary>
+    internal static UndoDeployStepAnswer RecordTheDeploysStep(
+        UndoActionStep step, string courseCode, string courseDirectory, int section,
+        IReadOnlyList<UndoDeployLeg> legs, IReadOnlySet<string> fragmentsBefore, string? fingerprint,
+        PreviewReportStep.Report? heldReport, Course? course, out bool reportLanded,
         Action<string>? trail = null)
     {
+        reportLanded = false;
         Action<string> note = trail ?? (words => ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, words, courseCode, section));
         bool anySucceeded = false;
         bool allSucceeded = legs.Count > 0;
@@ -193,11 +217,39 @@ internal static class UndoDeployRecord
             step.WriteBytes(stampPath, stamp);
             stampPlanned = true;
         }
-        if (step.AlreadyMadeCount == 0 && !stampPlanned) return UndoDeployStepAnswer.NoStep;
+        // The build's report, last, through the same door (#1071 D2c).
+        CourseConfiguration.PlannedRecord? plannedSettings = null;
+        bool reportPlanned = false;
+        bool reportChangesSomething = heldReport is not null && course is not null
+                                      && !(heldReport.Members.Count == 0 && heldReport.Pages.Count == 0);
+        if (reportChangesSomething && PreviewReportStep.CompareReads(heldReport!, course!) is { } reads)
+        {
+            try
+            {
+                plannedSettings = PreviewReportStep.Plan(heldReport!, reads, course!, step);
+                reportPlanned = true;
+            }
+            catch (Exception error) when (error is InvalidDataException or Newtonsoft.Json.JsonException or IOException)
+            {
+                // The settings did not read as JSON: PlanRecordOnDisk throws before it plans.
+            }
+        }
+        if (reportChangesSomething && !reportPlanned)
+        {
+            note(ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, RecordingWhatTheBuildFound,
+                 UndoDeployOffer.DeployActionKey, null, TheReportWasDroppedNext));
+        }
+        if (step.AlreadyMadeCount == 0 && !stampPlanned && !reportPlanned) return UndoDeployStepAnswer.NoStep;
 
         try
         {
             step.Make();
+            if (reportPlanned)
+            {
+                if (plannedSettings is not null)
+                    course!.Configuration.FinishRecord(plannedSettings, PreviewReportStep.SettingsChangeOf(heldReport!), course.ConfigFilePath);
+                reportLanded = true;
+            }
             return UndoDeployStepAnswer.Made;
         }
         catch (Exception error) when (error is IOException or InvalidOperationException)

@@ -46,14 +46,28 @@ public sealed class PreflightReport
     private bool _wasHanded;
     private bool _isFinished;
 
+    /// <summary>Guards the held report and its held trail lines (#1071 D2c): the build's output and the deploy's ending may be on different threads.</summary>
+    private readonly object _heldGate = new();
+    private PreviewReportStep.Report? _heldReport;
+    private readonly List<string> _heldTrailLines = new();
+
+    /// <summary>
+    /// True for a deploy's build (#1071 D2c): its line is held, never landed
+    /// on its own; the deploy's one step plans it last
+    /// (<see cref="TakeHeld"/>).
+    /// </summary>
+    public bool HoldsForADeploy { get; }
+
     /// <summary>The file the build writes its whole report to.</summary>
     public string FilePath { get; }
 
     // ---- Initializer -----------------------------------------------------------------
 
-    private PreflightReport(string filePath, Course course, UndoStepMaker maker, UndoForThisProcess? undo, UndoDoor? door)
+    private PreflightReport(string filePath, Course course, UndoStepMaker maker, UndoForThisProcess? undo, UndoDoor? door,
+                            bool holdsForADeploy = false)
     {
         FilePath = filePath;
+        HoldsForADeploy = holdsForADeploy;
         _course = course;
         _maker = maker;
         _undo = undo;
@@ -72,15 +86,77 @@ public sealed class PreflightReport
         InBuildsFolder(BuildOutputLocation.BuildsRootFor(workingFolder), course,
                        new UndoStepMaker(madeBy, PreviewReportStep.ActionKey), undo: null, door: null);
 
+    /// <summary>
+    /// A new report for the build before a deploy of <paramref name="course"/>
+    /// from the window (#1071 D2c): held, and planned last into the deploy's
+    /// one step. Never for an outside assistant's deploy (Round 27).
+    /// </summary>
+    public static PreflightReport ForADeploy(string workingFolder, Course course) =>
+        InBuildsFolder(BuildOutputLocation.BuildsRootFor(workingFolder), course,
+                       new UndoStepMaker("sheet", Undo.UndoDeployOffer.DeployActionKey), undo: null, door: null,
+                       holdsForADeploy: true);
+
     /// <summary>A new report in <paramref name="buildsRoot"/>: the leftovers swept, then a new name taken and counted as in use.</summary>
     internal static PreflightReport InBuildsFolder(string buildsRoot, Course course, UndoStepMaker maker,
-                                                   UndoForThisProcess? undo, UndoDoor? door)
+                                                   UndoForThisProcess? undo, UndoDoor? door, bool holdsForADeploy = false)
     {
         BuildOutputLocation.DiscardLeftoverReportFiles(buildsRoot, NamesInUse());
         string name = FilePrefix + Guid.NewGuid().ToString("D") + ".json";
         lock (NamesGate) NamesNamedNow.Add(name);
-        return new PreflightReport(Path.Combine(buildsRoot, name), course, maker, undo, door);
+        return new PreflightReport(Path.Combine(buildsRoot, name), course, maker, undo, door, holdsForADeploy);
     }
+
+    /// <summary>
+    /// A deploy's build line (#1071 D2c), ONCE: the file is read once,
+    /// checked against the line's SHA-256 and removed; the report is held
+    /// for the deploy's step. Nothing is written here.
+    /// </summary>
+    internal void Hold(string line)
+    {
+        if (_wasHanded || _isFinished) return;
+        _wasHanded = true;
+        string? sha = PreviewReportStep.Sha256InLine(line.Trim());
+        byte[]? bytes = ReadOnce(FilePath);
+        RemoveTheFile();
+        if (sha is null || bytes is null) return;
+        if (!string.Equals(PreviewReportStep.Sha256Hex(bytes), sha, StringComparison.Ordinal)) return;
+        PreviewReportStep.Report? report = PreviewReportStep.ReportIn(bytes);
+        lock (_heldGate) _heldReport = report;
+    }
+
+    /// <summary>
+    /// For a deploy's build through <c>plantoir-mcp</c>'s launcher (the
+    /// in-app assistant): the line the run printed, if any, held; the run's
+    /// held trail lines kept with it.
+    /// </summary>
+    internal void HoldAfterTheRun(string? line, IReadOnlyList<string>? heldTrailLines)
+    {
+        if (line is not null) Hold(line);
+        if (heldTrailLines is null) return;
+        foreach (string heldLine in heldTrailLines) HoldTrailLine(heldLine);
+    }
+
+    /// <summary>A trail line the build printed that waits for the deploy's step (the dated pages, the front page's quotes).</summary>
+    internal void HoldTrailLine(string line)
+    {
+        lock (_heldGate) _heldTrailLines.Add(line);
+    }
+
+    /// <summary>The held report and its trail lines, taken ONCE: a second take answers nothing.</summary>
+    internal (PreviewReportStep.Report? Report, IReadOnlyList<string> TrailLines) TakeHeld()
+    {
+        lock (_heldGate)
+        {
+            PreviewReportStep.Report? report = _heldReport;
+            string[] lines = _heldTrailLines.ToArray();
+            _heldReport = null;
+            _heldTrailLines.Clear();
+            return (report, lines);
+        }
+    }
+
+    /// <summary>The course the report is about.</summary>
+    internal Course Course => _course;
 
     /// <summary>The file names of the reports a run in this process still names.</summary>
     public static IReadOnlyList<string> NamesInUse()

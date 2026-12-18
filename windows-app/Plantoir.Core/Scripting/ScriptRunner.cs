@@ -933,6 +933,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // It writes the trail lines itself; what the window keeps is here.
         if (_preflightReport is { } report && PreflightReport.IsTheLine(line))
         {
+            // A deploy's build (#1071 D2c): held for the deploy's step,
+            // never landed on its own and never shown here.
+            if (report.HoldsForADeploy) { report.Hold(line); return; }
             HandThePreflightReport(report, line);
             return;
         }
@@ -940,8 +943,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // front page's quotes are in that step: their trail lines wait for it
         // (#899 Win-20) and are written by HandThePreflightReport. Every
         // other run records them at once, as before.
-        if (_preflightReport is not null && BuildMachineLines.IsAStepsTrailLine(line))
+        if (_preflightReport is { } holding && BuildMachineLines.IsAStepsTrailLine(line))
         {
+            if (holding.HoldsForADeploy) { holding.HoldTrailLine(line); return; }
             _heldStepTrailLines.Add(line);
             return;
         }
