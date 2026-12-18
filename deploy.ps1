@@ -1162,8 +1162,18 @@ function Get-FolderEntries([string]$root) {
 # (when given) every file the copy replaces or removes, and making there
 # every folder it removes. Returns the copy's exit code and the line.
 function Copy-SiteToFolder([string]$source, [string]$target, [string]$keepIn) {
-  $inTarget = Get-FolderEntries $target
-  $inSource = Get-FolderEntries $source
+  # A folder that cannot be read (a subfolder the account may not list, a path
+  # too long for Windows PowerShell 5.1, a folder taken away during the walk)
+  # keeps nothing and lists nothing: robocopy still copies, as before D1a.
+  $compared = $true
+  try {
+    $inTarget = Get-FolderEntries $target
+    $inSource = Get-FolderEntries $source
+  } catch {
+    $compared = $false
+    $inTarget = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::OrdinalIgnoreCase)
+    $inSource = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::OrdinalIgnoreCase)
+  }
   $addedFiles = New-Object 'System.Collections.Generic.List[string]'
   $addedFolders = New-Object 'System.Collections.Generic.List[string]'
   foreach ($entry in $inSource.Values) {
@@ -1175,7 +1185,7 @@ function Copy-SiteToFolder([string]$source, [string]$target, [string]$keepIn) {
   $foldersByDepth = @($addedFolders | Sort-Object -Property @{ Expression = { $_.Split('/').Count }; Descending = $true }, @{ Expression = { $_ }; Descending = $false })
 
   $kept = $null
-  if ($keepIn) {
+  if ($keepIn -and $compared) {
     try {
       $null = [IO.Directory]::CreateDirectory($keepIn)
       foreach ($entry in $inTarget.Values) {
@@ -1322,7 +1332,9 @@ if ($TO_FOLDER -and -not $RESET_TOKEN) {
   # /MIR mirrors (copies changes, deletes removals); robocopy exit codes
   # below 8 all mean success. Copy-SiteToFolder (above) keeps first what the
   # copy replaces or removes, when --keep-replaced-in names a place (#1071 D1a).
-  if ($KEEP_REPLACED_IN -and -not [IO.Path]::IsPathRooted($KEEP_REPLACED_IN)) { $KEEP_REPLACED_IN = Join-Path $ScriptDir $KEEP_REPLACED_IN }
+  # Resolved as --to-folder is (above); a partly written place keeps nothing.
+  if ($KEEP_REPLACED_IN) { $KEEP_REPLACED_IN = Resolve-PublishFolder $KEEP_REPLACED_IN $ScriptDir }
+  if (-not $KEEP_REPLACED_IN) { $KEEP_REPLACED_IN = '' }
   $folderCopy = Copy-SiteToFolder $PUBLIC_DIR_HOST $targetDir $KEEP_REPLACED_IN
   if ($folderCopy.Exit -ge 8) {
     # deploy.sh's own words for the same failure (#304), so the app's one
