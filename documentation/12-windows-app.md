@@ -8450,7 +8450,7 @@ when they land.
 |---|---|
 | File | Open Working Folder… (Ctrl+O), Open Recent ▸, New Window (Ctrl+N), New Course… (Ctrl+Shift+N) · Import Courses for Reference…, Restore from Archive…, Reload Courses (Ctrl+Shift+R) · Settings… (a window of its own since #491 — "The Settings window, Plantoir Help and the Account ID's refusals" below), Check for Updates… (only while the updater has a feed) |
 | Course | Add Section…, Copy a Page from This Course… (Ctrl+Shift+K since #990) · Save Course Settings (Ctrl+S), Revert Course Settings · Rename (F2; its grey reason line under it went with #990), Set School Year…, Keep a Copy for Reference… · Back Up Now, Restore from Backup… · Revise With ▸, Open in Obsidian (Ctrl+Shift+O), Show in File Explorer, Open in Terminal · Delete Backup…, Delete Archive…, Remove Course… |
-| Section | Since #990 (grouping A, drawn from `subjectMenus.layout`; "Section and Classes, drawn from the contract (#990)" below): Preview / Stop Preview (Ctrl+Shift+P), and since #514 its second item Preview at Last Viewed / Preview (no key; absent while a preview runs — "Preview at Last Viewed on Windows" below), Rebuild Preview (Ctrl+Shift+B), Open in Browser · Publish Class for a Date…, Publish Pages…, Hide Pages…, Publish Pages That Links Lead To…, Undo Last Change, Undo Getting Ready for the Start of the Year… · Deploy… (Ctrl+Shift+D), Schedule Deploy…, Remove Scheduled Deploy (Cancel Scheduled Deploy… until #987; no ellipsis since #990) · Revise With ▸ · Open in Obsidian (Ctrl+Shift+O when a section is selected), Show in File Explorer, Open in Terminal · Remove Section (no ellipsis since #990) |
+| Section | Since #990 (grouping A, drawn from `subjectMenus.layout`; "Section and Classes, drawn from the contract (#990)" below): Preview / Stop Preview (Ctrl+Shift+P), and since #514 its second item Preview at Last Viewed / Preview (no key; absent while a preview runs — "Preview at Last Viewed on Windows" below), Rebuild Preview (Ctrl+Shift+B), Open in Browser · Publish Class for a Date…, Publish Pages…, Hide Pages…, Publish Pages That Links Lead To… (Undo Last Change and Undo Getting Ready for the Start of the Year… gone in #949 E10/E10b: Edit ▸ Undo is the only Undo) · Deploy… (Ctrl+Shift+D), Schedule Deploy…, Remove Scheduled Deploy (Cancel Scheduled Deploy… until #987; no ellipsis since #990) · Revise With ▸ · Open in Obsidian (Ctrl+Shift+O when a section is selected), Show in File Explorer, Open in Terminal · Remove Section (no ellipsis since #990) |
 | Classes | Since #990: Add Class… (#927) · Class Dates…, Re-date Classes…, Make Room for Classes… · Roll Over to a New Year… (#954), Get Ready for the Start of the Year… |
 | View | Back (Alt+Left), Forward (Alt+Right) · Reload Page (Ctrl+R) |
 | Help | Plantoir Help (F1, since #491) · Publishing and Deploying… · Report a Problem… · About Plantoir |
@@ -9003,7 +9003,7 @@ REJECTED, with the reason:
 - **Sharing the assistant window's server**: a teacher with no assistant has
   no such window, and it would interleave two undo lists.
 
-**Where the last change was made travels in `_meta`.** `UndoHistory.Entry`
+**Where the last change was made travelled in `_meta`** (gone in #949 E10/E10b: Edit ▸ Undo is the only Undo; `lastChange`, `NoteWhereTheLastChangeWasMade` and Undo Last Change's greying went with it, and `changesToUndo` and `changed` are still sent). `UndoHistory.Entry`
 carries files, not a section (a shared page's flag lives in a file no section
 owns), so the server records the call's own course and section against each
 new top entry (`AssistWorkspace.NoteWhereTheLastChangeWasMade`, called by
@@ -9139,7 +9139,7 @@ did not move: no schema or description changed.
 **The menu's voice, on the server.** `AssistWorkspace.Surface` replaces the
 bool `ServesTheLocalWindow`, which stays as the question most callers ask
 (`Surface != Outside`); `SpeaksFromTheMenu` picks the twins (helpers in
-`AssistWorkspace.Menu.cs`): the undo five in `UndoLastChange`, pages whose
+`AssistWorkspace.Menu.cs`): the undo five in `UndoLastChange` (gone in #949 E10/E10b: Edit ▸ Undo is the only Undo), pages whose
 settings cannot be added to (including the plan's own sentence, through
 `PublishPlan.FromTheMenu`), new dates not set, pages a change could not
 finish, no page / no pages called (by the name TICKED — the part after the
@@ -10533,7 +10533,7 @@ on the dialog that called `Hide()`. Since WinUI closes a ContentDialog with
 no answer on Escape anyway (measured above), Escape still answers "not now"
 with nothing caught: `UpdateOfferUiTests`, through the Debug feed seam.
 
-**Undo Getting Ready is greyed when nothing would go back**, as the mac's
+**Undo Getting Ready was greyed when nothing would go back** (gone in #949 E10/E10b: Edit ▸ Undo is the only Undo), as the mac's
 `.defaultButton(isEnabled: !putBack.isEmpty)`; pressing it then changed
 nothing and only ended the undo.
 
