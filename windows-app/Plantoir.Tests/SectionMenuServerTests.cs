@@ -147,6 +147,26 @@ public class SectionMenuServerTests : IDisposable
         Assert.Contains("_menu-section1_shared-media.zip (", trail);   // small since #912 W13a
     }
 
+    /// <summary>
+    /// #949 E10b: the menu's server no longer says where the last change was
+    /// made (the old <c>plantoir.app/lastChange</c>, read only by the removed
+    /// Undo Last Change); it still says whether the call changed anything.
+    /// </summary>
+    [Fact]
+    public async Task TheMenusServerNoLongerSaysWhereTheLastChangeWasMade()
+    {
+        var workspace = Menu();
+        var tools = new PlantoirTools(workspace);
+
+        var before = workspace.TopOfTheUndoList;
+        var result = await tools.PublishPages("ICS3U", 1, NoProgress, default, new[] { "section1/All Classes/Unit 1, Day 2" }, preview: false);
+        result = PlantoirTools.AfterCall(workspace, before, result);
+
+        Assert.NotNull(result.Meta);
+        Assert.True(result.Meta!.ContainsKey(AssistWorkspace.ChangedKey));
+        Assert.False(result.Meta.ContainsKey("plantoir.app/lastChange"));
+    }
+
     [Fact]
     public async Task ANameNoLongerThereIsSaidInTheMenusWords_ByTheNameTicked()
     {

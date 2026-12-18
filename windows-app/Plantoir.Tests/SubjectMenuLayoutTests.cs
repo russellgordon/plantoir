@@ -78,6 +78,7 @@ public class SubjectMenuLayoutTests
         string flow = dialog.Substring(offer, finished - offer);
         Assert.DoesNotContain("UndoButton", flow);
         Assert.DoesNotContain("UndoAsync(", flow);
+        Assert.DoesNotContain("SecondaryButtonText", flow);   // Go and Cancel only (#949 E10b)
     }
 
     /// <summary>Round 27 number 5: the outside assistants keep <c>undo_last_change</c>.</summary>
