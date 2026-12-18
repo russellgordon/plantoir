@@ -10,6 +10,21 @@ namespace Plantoir.Tests;
 /// </summary>
 public sealed class UndoWordingHeldHereTests
 {
+    // MARK: - Stored properties
+
+    /// <summary>
+    /// MAC ONLY by Round 38 numbers 8 and 9 (2026-12-18): never owed here, so
+    /// not in the ledger (as SharedMediaWordingContractTests.MacOnlyKeys and
+    /// the mac's saidOnlyOnWindows); each must stay in the contract and never
+    /// be said in Windows code.
+    /// </summary>
+    private static readonly string[] SaidOnlyOnTheMac =
+    [
+        "editUndoCouldNotTellWhy", "editRedoCouldNotTellWhy",
+        "editUndoFileLocked", "editRedoFileLocked",
+        "editUndoFileReadOnly", "editRedoFileReadOnly",
+    ];
+
     // MARK: - Functions
 
     [Fact]
@@ -29,14 +44,20 @@ public sealed class UndoWordingHeldHereTests
         }
         var saidHere = new List<string>();
         var named = new List<string>();
+        foreach (string macOnly in SaidOnlyOnTheMac)
+        {
+            Assert.True(wording.ContainsKey(macOnly), $"{macOnly} is held as said only on the Mac, and the contract no longer has it: take it out of SaidOnlyOnTheMac.");
+        }
         foreach (var (key, value) in wording)
         {
-            named.Add(key);
+            bool macOnlyKey = Array.IndexOf(SaidOnlyOnTheMac, key) >= 0;
+            if (!macOnlyKey) named.Add(key);
             string quoted = "\"" + value!.ToString() + "\"";
             foreach (string code in everyCode)
             {
                 if (code.Contains(quoted, StringComparison.Ordinal))
                 {
+                    Assert.False(macOnlyKey, $"{key} is said only on the Mac (Round 38 numbers 8 and 9), and Windows code says it.");
                     saidHere.Add(key);
                     break;
                 }

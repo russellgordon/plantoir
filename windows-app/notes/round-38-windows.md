@@ -25,3 +25,15 @@ HIG, Alerts, read live 2026-12-18 (alerts.json): the title is "complete and spec
 
 ## Questions for Russell
 (none new; the ledger point above is the director's)
+
+## Fix round (09:16, hard stop 10:46), after `2026-12-18-review-round-38-win.md`
+- MEDIUM 1: `UndoRefusal.SharingViolation` (Win32 32/33: the check's read via `UndoDoor.RefusalOf`, the swap's re-read, the identity check, `RefusalFor`). `IProgramUsingAFile.WhoHolds` answers `FileHolders` (none or cannot tell / holders but no one name / one name, plus `OnlyPlantoir`). An in-use sentence only for a sharing violation or a holder other than Plantoir (`EditUndoWording.ShownInUse`); every other case says what it said before (a file of Plantoir's own: nothing; the trail line names the file).
+- MEDIUM 2: the six Mac-only keys left the ledger; `UndoWordingHeldHereTests.SaidOnlyOnTheMac` (kept out of `GapsIn`, asserted in the contract and never said here).
+- LOW 1: named only for RmMainWindow / RmOtherWindow; a service, Explorer or critical process is "another program"; any holder whose name starts "Plantoir" (the runner, plantoir-mcp) is Plantoir's own.
+- LOW 2: only Plantoir held it: what was said before, and the refusal's trail line ends " (only Plantoir held it when asked)". With a sharing violation too (a holder that let go before the look-up): also what was said before, as the director ruled.
+- LOW 3: `ProgramUsingAFileByRestartManager.Judge` tested over made-up holders. NOT written: a behavioural test through `EditUndoMenu.Choose` with a fake look-up (no swap seam found that refuses a non-page file as in use within budget).
+- LOW 4: parked (the teacher's own page in use).
+
+## Questions for Russell (fix round)
+1. On Windows, when Windows refuses an Undo for lack of permission and no program has the file open, or for a reason Plantoir cannot tell, what should Undo say? (Candidates: the Mac's "Plantoir could not undo Save Course Settings. Choose Edit > Undo again.", or a Windows form of the read-only sentence.)
+2. On Windows, when OneDrive or another program is using one of the teacher's own pages, Undo still says "“Unit 1, Day 1” could not be changed. Wait a moment, …". Should it name the program, as Round 37 number 7 and Round 38 number 1 suggest?

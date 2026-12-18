@@ -56,39 +56,77 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
         Assert.Equal("{program}", UndoWording["inUseProgram"]!["placeholder"]!.GetValue<string>());
     }
 
+    private static UndoOutcome Violation(string? path) =>
+        new(UndoOutcomeKind.Refused, 7, new UndoRefusal(UndoRefusalKind.FileIsInUse, path) { SharingViolation = true });
+
+    private static FileHolders Named(string name) => new(FileHoldersKind.OneName, name);
+
+    private const string UndoAnother = "Plantoir could not undo Publish Pages, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again.";
+
     [Fact]
     public void AProgramWindowsNamesIsSaidByName()
     {
-        UndoOutcome inUse = InUse("courses/TST1O/course_config.json");
+        UndoOutcome inUse = Violation("courses/TST1O/course_config.json");
 
-        EditUndoSaid undo = EditUndoWording.WhatToSay(inUse, true, Judged(true), "Obsidian")!;
+        EditUndoSaid undo = EditUndoWording.WhatToSay(inUse, true, Judged(true), Named("Obsidian"))!;
         Assert.Equal("Plantoir could not undo Publish Pages, because Obsidian is using one of this course's files.", undo.Title);
         Assert.Equal("Close Obsidian, then choose Edit > Undo again.", undo.Message);
         Assert.Equal("Plantoir could not redo Publish Pages, because OneDrive is using one of this course's files. Close OneDrive, then choose Edit > Redo again.",
-                     Whole(EditUndoWording.WhatToSay(inUse, false, Judged(false), "OneDrive")));
+                     Whole(EditUndoWording.WhatToSay(inUse, false, Judged(false), Named("OneDrive"))));
+        // A holder found with no sharing violation reported (access denied on an open file) is in use too.
+        Assert.Equal("Plantoir could not undo Publish Pages, because OneDrive is using one of this course's files. Close OneDrive, then choose Edit > Undo again.",
+                     Whole(EditUndoWording.WhatToSay(InUse("courses/TST1O/course_config.json"), true, Judged(true), Named("OneDrive"))));
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("  ")]
-    public void NoProgramNamedSaysAnotherProgram(string? program)
+    [Fact]
+    public void ASharingViolationWithNoOneNameSaysAnotherProgram()
     {
-        UndoOutcome inUse = InUse("courses/TST1O/.obsidian/workspace.json");
+        UndoOutcome inUse = Violation("courses/TST1O/.obsidian/workspace.json");
 
-        Assert.Equal("Plantoir could not undo Publish Pages, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again.",
-                     Whole(EditUndoWording.WhatToSay(inUse, true, Judged(true), program)));
-        Assert.Equal("Plantoir could not redo Publish Pages, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.",
-                     Whole(EditUndoWording.WhatToSay(inUse, false, Judged(false), program)));
+        foreach (FileHolders? holders in new FileHolders?[] { null, FileHolders.NoneOrCannotTell, new(FileHoldersKind.NoOneName) })
+        {
+            Assert.Equal(UndoAnother, Whole(EditUndoWording.WhatToSay(inUse, true, Judged(true), holders)));
+            Assert.Equal("Plantoir could not redo Publish Pages, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.",
+                         Whole(EditUndoWording.WhatToSay(inUse, false, Judged(false), holders)));
+        }
+    }
+
+    [Fact]
+    public void HoldersButNoOneNameWithNoViolationSaysAnotherProgram()
+    {
+        Assert.Equal(UndoAnother, Whole(EditUndoWording.WhatToSay(InUse("courses/TST1O/course_config.json"), true, Judged(true), new FileHolders(FileHoldersKind.NoOneName))));
+    }
+
+    /// <summary>The review's MEDIUM 1: access denied (or any failure not a sharing violation) with no holder says what it said before: nothing.</summary>
+    [Fact]
+    public void AccessDeniedWithNoHolderSaysWhatItSaidBefore()
+    {
+        UndoOutcome denied = InUse("courses/TST1O/course_config.json");
+
+        Assert.False(EditUndoWording.ShownInUse(denied, FileHolders.NoneOrCannotTell));
+        Assert.Null(EditUndoWording.WhatToSay(denied, true, Judged(true), FileHolders.NoneOrCannotTell));
+        Assert.Null(EditUndoWording.WhatToSay(denied, false, Judged(false), null));
+        Assert.Null(EditUndoWording.WhatToSay(denied, true, Judged(true, name: null), FileHolders.NoneOrCannotTell));
+        Assert.Equal("courses/TST1O/course_config.json is in use by another program", EditUndoWording.Reason(denied));
+    }
+
+    /// <summary>The review's LOW 2: only Plantoir held it: what was said before (nothing), and the trail says so.</summary>
+    [Fact]
+    public void OnlyPlantoirHoldingItSaysWhatItSaidBefore()
+    {
+        FileHolders onlyPlantoir = FileHolders.NoneOrCannotTell with { OnlyPlantoir = true };
+
+        Assert.Null(EditUndoWording.WhatToSay(Violation("courses/TST1O/course_config.json"), true, Judged(true), onlyPlantoir));
+        Assert.Equal(" (only Plantoir held it when asked)", EditUndoWording.OnlyPlantoirHeldIt);
     }
 
     [Fact]
     public void ASettingsChangeSaysThisChange()
     {
-        UndoOutcome inUse = InUse("courses/TST1O/course_config.json");
+        UndoOutcome inUse = Violation("courses/TST1O/course_config.json");
 
         Assert.Equal("Plantoir could not undo this change, because OneDrive is using one of this course's files. Close OneDrive, then choose Edit > Undo again.",
-                     Whole(EditUndoWording.WhatToSay(inUse, true, Judged(true, name: null), "OneDrive")));
+                     Whole(EditUndoWording.WhatToSay(inUse, true, Judged(true, name: null), Named("OneDrive"))));
         Assert.Equal("Plantoir could not redo this change, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.",
                      Whole(EditUndoWording.WhatToSay(inUse, false, Judged(false, name: null))));
     }
@@ -96,11 +134,11 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
     [Fact]
     public void ATeachersOwnPageKeepsItsOwnSentenceAndIsNeverAskedAbout()
     {
-        UndoOutcome page = InUse("courses/TST1O/section1/Unit 1, Day 1.md");
+        UndoOutcome page = Violation("courses/TST1O/section1/Unit 1, Day 1.md");
 
         Assert.Null(EditUndoWording.FileToAskAbout(page));
         Assert.Equal("Plantoir could not undo Publish Pages, because “Unit 1, Day 1” could not be changed. Wait a moment, then choose Edit > Undo again.",
-                     Whole(EditUndoWording.WhatToSay(page, true, Judged(true), "Obsidian")));
+                     Whole(EditUndoWording.WhatToSay(page, true, Judged(true), Named("Obsidian"))));
     }
 
     [Fact]
@@ -110,11 +148,32 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
         Assert.Null(EditUndoWording.FileToAskAbout(InUse(null)));
         Assert.Null(EditUndoWording.FileToAskAbout(new UndoOutcome(UndoOutcomeKind.Refused, 7, new UndoRefusal(UndoRefusalKind.CannotTellNow, "courses/TST1O/course_config.json"))));
         Assert.Null(EditUndoWording.FileToAskAbout(InUse("courses/TST1O/course_config.json") with { NotTheNamedStep = true }));
-        // An in-use refusal naming no file (another change under way inside the door) says nothing, as before.
-        Assert.Null(EditUndoWording.WhatToSay(InUse(null), true, Judged(true), "Obsidian"));
+        Assert.Null(EditUndoWording.WhatToSay(Violation(null), true, Judged(true), Named("Obsidian")));
     }
 
-    /// <summary>The Restart Manager for real: a file held with no sharing is told by this process's name, and Plantoir itself is never named.</summary>
+    /// <summary>The review's LOWs 1 and 3: the naming rules, over holders a test makes up.</summary>
+    [Fact]
+    public void TheNamingRules()
+    {
+        const int Own = 100;
+        FileHolder Window(int pid, string? name) => new(pid, name, 1);
+
+        Assert.Equal(FileHolders.NoneOrCannotTell, ProgramUsingAFileByRestartManager.Judge([], Own));
+        Assert.Equal(Named("Obsidian"), ProgramUsingAFileByRestartManager.Judge([Window(1, "Obsidian")], Own));
+        Assert.Equal(Named("Obsidian"), ProgramUsingAFileByRestartManager.Judge([Window(1, "Obsidian"), new FileHolder(2, " Obsidian ", 2)], Own));
+        Assert.Equal(FileHoldersKind.NoOneName, ProgramUsingAFileByRestartManager.Judge([Window(1, "Obsidian"), Window(2, "OneDrive")], Own).Kind);
+        Assert.Equal(FileHoldersKind.NoOneName, ProgramUsingAFileByRestartManager.Judge([Window(1, "  ")], Own).Kind);
+        Assert.Equal(FileHoldersKind.NoOneName, ProgramUsingAFileByRestartManager.Judge([new FileHolder(1, "Windows Search", 3)], Own).Kind);   // a service
+        Assert.Equal(FileHoldersKind.NoOneName, ProgramUsingAFileByRestartManager.Judge([new FileHolder(1, "Windows Explorer", 4)], Own).Kind);
+        Assert.Equal(FileHoldersKind.NoOneName, ProgramUsingAFileByRestartManager.Judge([new FileHolder(1, "csrss", 1000)], Own).Kind);   // critical
+        FileHolders own = ProgramUsingAFileByRestartManager.Judge([Window(Own, "testhost"), Window(5, "Plantoir"), Window(6, "plantoir-mcp")], Own);
+        Assert.Equal(FileHoldersKind.NoneOrCannotTell, own.Kind);
+        Assert.True(own.OnlyPlantoir);
+        Assert.Equal(Named("Obsidian"), ProgramUsingAFileByRestartManager.Judge([Window(Own, "testhost"), Window(1, "Obsidian")], Own));
+        Assert.False(ProgramUsingAFileByRestartManager.Judge([Window(Own, "testhost"), Window(1, "Obsidian")], Own).OnlyPlantoir);
+    }
+
+    /// <summary>The Restart Manager for real: a file held with no sharing is told as held, and Plantoir itself is never counted.</summary>
     [Fact]
     public void TheRestartManagerTellsWhoHoldsAFile()
     {
@@ -126,12 +185,14 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
 
         using (new FileStream(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            string? counted = new ProgramUsingAFileByRestartManager(countsThisProcess: true).TheOneProgramUsing(held);
-            Assert.False(string.IsNullOrWhiteSpace(counted), "the Restart Manager named no program for a file this process holds");
-            Assert.Null(ProgramUsingAFileByRestartManager.ForTheApp.TheOneProgramUsing(held));
+            Assert.True(new ProgramUsingAFileByRestartManager(countsThisProcess: true).WhoHolds(held).AnotherHolderFound,
+                        "the Restart Manager listed no holder for a file this process holds");
+            FileHolders forTheApp = ProgramUsingAFileByRestartManager.ForTheApp.WhoHolds(held);
+            Assert.False(forTheApp.AnotherHolderFound);
+            Assert.True(forTheApp.OnlyPlantoir, "this process's own hold was not told as Plantoir's");
         }
-        Assert.Null(new ProgramUsingAFileByRestartManager(countsThisProcess: true).TheOneProgramUsing(free));
-        Assert.Null(new ProgramUsingAFileByRestartManager(countsThisProcess: true).TheOneProgramUsing(Path.Combine(_root, "not there.json")));
+        Assert.Equal(FileHolders.NoneOrCannotTell, new ProgramUsingAFileByRestartManager(countsThisProcess: true).WhoHolds(free));
+        Assert.Equal(FileHolders.NoneOrCannotTell, new ProgramUsingAFileByRestartManager(countsThisProcess: true).WhoHolds(Path.Combine(_root, "not there.json")));
     }
 
     /// <summary>The menu asks its seam about the refused file, under the working folder, and says the answer.</summary>
@@ -139,8 +200,9 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
     public void TheMenuAsksItsSeamAndNeverGuesses()
     {
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Undo", "EditUndoMenu.cs"));
-        Assert.Contains("string? program = await TheProgramUsing(outcome.Outcome, folder);", source);
-        Assert.Contains("EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, program)", source);
+        Assert.Contains("FileHolders? holders = await WhoHolds(outcome.Outcome, folder);", source);
+        Assert.Contains("EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, holders)", source);
+        Assert.Contains("if (holders is { OnlyPlantoir: true }) reason += EditUndoWording.OnlyPlantoirHeldIt;", source);
         Assert.Contains("programs ?? ProgramUsingAFileByRestartManager.ForTheApp", source);
     }
 }

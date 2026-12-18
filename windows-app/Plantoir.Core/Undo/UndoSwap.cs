@@ -31,6 +31,9 @@ internal sealed record UndoRefusal(UndoRefusalKind Kind, string? Path = null, in
     /// <summary>A couldNotWrite because the disk is full (Win32 112 or 39): Edit ▸ Undo says "your PC's disk is full" (Round 33 number 1, #949 E3d).</summary>
     internal bool DiskIsFull { get; init; }
 
+    /// <summary>Windows said sharing or lock violation (Win32 32 or 33): the file was truly in use (Round 38 number 1; the review of Round 38 Windows, MEDIUM 1).</summary>
+    internal bool SharingViolation { get; init; }
+
     /// <summary>The word the contract spells it with (<c>stepCases</c>' <c>undo</c>, the traces' <c>expect</c>).</summary>
     internal string Word => Kind switch
     {
@@ -1010,7 +1013,8 @@ internal static class UndoSwap
         UndoCurrent now = UndoCurrent.Read(target.FullPath);
         if (now is UndoCurrent.CannotReadNow cannot)
         {
-            return new UndoRefusal(cannot.ErrorCode is 32 or 33 ? UndoRefusalKind.FileIsInUse : UndoRefusalKind.CannotTellNow, target.RelativePath);
+            return new UndoRefusal(cannot.ErrorCode is 32 or 33 ? UndoRefusalKind.FileIsInUse : UndoRefusalKind.CannotTellNow, target.RelativePath)
+                { SharingViolation = cannot.ErrorCode is 32 or 33 };
         }
         if (!Holds(now, target.Expected)) return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
         // A read-only page is never forced (the plan review's M4): it is a page
@@ -1073,7 +1077,7 @@ internal static class UndoSwap
             originals[index] = null;
             UndoRefusalKind kind = openError is 32 or 33 ? UndoRefusalKind.FileIsInUse
                 : openError is 0 or 2 or 3 ? UndoRefusalKind.ChangedSince : UndoRefusalKind.CannotTellNow;
-            return new UndoRefusal(kind, target.RelativePath);
+            return new UndoRefusal(kind, target.RelativePath) { SharingViolation = openError is 32 or 33 };
         }
 
         if (staged[index] is { } stagedFile)
@@ -1156,7 +1160,7 @@ internal static class UndoSwap
 
     /// <summary>A refused rename or delete as a refusal: its word, and whether the disk was full (Round 33 number 1).</summary>
     private static UndoRefusal RefusalFor(int error, string target, string relative) =>
-        new(Classify(error, target), relative) { DiskIsFull = error is 39 or 112 };
+        new(Classify(error, target), relative) { DiskIsFull = error is 39 or 112, SharingViolation = error is 32 or 33 };
 
     /// <summary>A refused rename or delete in the contract's words: a read-only page or a full disk cannot be written; anything else is a file in use.</summary>
     private static UndoRefusalKind Classify(int error, string target)

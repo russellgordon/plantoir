@@ -3,6 +3,25 @@ using System.Text;
 
 namespace Plantoir.Core.Undo;
 
+/// <summary>What Windows says holds a file: nobody, or one or more holders with or without one name to say.</summary>
+internal enum FileHoldersKind { NoneOrCannotTell, NoOneName, OneName }
+
+/// <summary>
+/// The answer about a file (Round 38 number 1; the review of Round 38 Windows,
+/// MEDIUM 1): <see cref="Name"/> only for <see cref="FileHoldersKind.OneName"/>;
+/// <see cref="OnlyPlantoir"/> when the only holders were Plantoir's own.
+/// </summary>
+internal sealed record FileHolders(FileHoldersKind Kind, string? Name = null, bool OnlyPlantoir = false)
+{
+    internal static readonly FileHolders NoneOrCannotTell = new(FileHoldersKind.NoneOrCannotTell);
+
+    /// <summary>A holder other than Plantoir was found.</summary>
+    internal bool AnotherHolderFound => Kind != FileHoldersKind.NoneOrCannotTell;
+}
+
+/// <summary>One holder as the Restart Manager lists it: its process, its application name, and its type (RM_APP_TYPE).</summary>
+internal readonly record struct FileHolder(int ProcessId, string? AppName, int ApplicationType);
+
 /// <summary>
 /// Round 38 number 1 of 2026-12-12-RULINGS-pm (2026-12-18): which program is
 /// holding a file open, so Edit ▸ Undo and Redo can name it. A seam, so a test
@@ -10,12 +29,8 @@ namespace Plantoir.Core.Undo;
 /// </summary>
 internal interface IProgramUsingAFile
 {
-    /// <summary>
-    /// The one program holding <paramref name="fullPath"/> open, by the name
-    /// Windows gives it (Obsidian, OneDrive); null when Windows names none,
-    /// names more than one, or cannot tell. Never a guess.
-    /// </summary>
-    string? TheOneProgramUsing(string fullPath);
+    /// <summary>Who holds <paramref name="fullPath"/> open, as Windows tells it. Never a guess.</summary>
+    FileHolders WhoHolds(string fullPath);
 }
 
 /// <summary>
@@ -42,41 +57,44 @@ internal sealed class ProgramUsingAFileByRestartManager(bool countsThisProcess =
 
     // ---- Functions -------------------------------------------------------------------
 
-    public string? TheOneProgramUsing(string fullPath)
+    public FileHolders WhoHolds(string fullPath)
     {
-        if (!OperatingSystem.IsWindows()) return null;
+        if (!OperatingSystem.IsWindows()) return FileHolders.NoneOrCannotTell;
         try
         {
             return TheOneProgramOnWindows(fullPath);
         }
         catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException or ExternalException)
         {
-            return null;
+            return FileHolders.NoneOrCannotTell;
         }
     }
 
-    private string? TheOneProgramOnWindows(string fullPath)
+    private FileHolders TheOneProgramOnWindows(string fullPath)
     {
         var key = new StringBuilder(SessionKeyLength);
-        if (RmStartSession(out uint session, 0, key) != 0) return null;
+        if (RmStartSession(out uint session, 0, key) != 0) return FileHolders.NoneOrCannotTell;
         try
         {
-            if (RmRegisterResources(session, 1, [fullPath], 0, null, 0, null) != 0) return null;
+            if (RmRegisterResources(session, 1, [fullPath], 0, null, 0, null) != 0) return FileHolders.NoneOrCannotTell;
             for (int attempt = 0; attempt < Attempts; attempt++)
             {
                 uint given = 0;
                 uint rebootReasons = 0;
                 int result = RmGetList(session, out uint needed, ref given, null, ref rebootReasons);
-                if (result == 0) return null;   // nothing holds it
-                if (result != ErrorMoreData) return null;
+                if (result == 0) return FileHolders.NoneOrCannotTell;   // nothing holds it
+                if (result != ErrorMoreData) return FileHolders.NoneOrCannotTell;
                 var holders = new RmProcessInfo[needed];
                 given = needed;
                 result = RmGetList(session, out needed, ref given, holders, ref rebootReasons);
                 if (result == ErrorMoreData) continue;   // the list grew in between: asked again
-                if (result != 0) return null;
-                return TheOneNameAmong(holders, (int)given);
+                if (result != 0) return FileHolders.NoneOrCannotTell;
+                var listed = new List<FileHolder>();
+                for (int index = 0; index < (int)given && index < holders.Length; index++)
+                    listed.Add(new FileHolder(holders[index].Process.ProcessId, holders[index].AppName, holders[index].ApplicationType));
+                return Judge(listed, countsThisProcess ? -1 : Environment.ProcessId);
             }
-            return null;
+            return FileHolders.NoneOrCannotTell;
         }
         finally
         {
@@ -84,26 +102,46 @@ internal sealed class ProgramUsingAFileByRestartManager(bool countsThisProcess =
         }
     }
 
+    /// <summary>RmMainWindow and RmOtherWindow: a program with a window the teacher can close.</summary>
+    private const int MainWindow = 1;
+    private const int OtherWindow = 2;
+
     /// <summary>
-    /// The one application name among the holders (several processes of one
-    /// program, Obsidian's for one, are one program); null for none, two
-    /// different names, or a holder with no name.
+    /// The holders judged (the review of Round 38 Windows, LOW 1): Plantoir's
+    /// own process (<paramref name="ownProcess"/>) and any other Plantoir
+    /// process (the scheduled deploy's runner, plantoir-mcp) are Plantoir's
+    /// own, never named; a name is said only when every other holder is a
+    /// windowed program and all give one non-empty name. A service, a critical
+    /// process, Explorer, a nameless holder or two different names: a holder,
+    /// but no one name ("another program").
     /// </summary>
-    private string? TheOneNameAmong(RmProcessInfo[] holders, int count)
+    internal static FileHolders Judge(IReadOnlyList<FileHolder> holders, int ownProcess)
     {
         string? name = null;
-        int ownProcess = Environment.ProcessId;
-        for (int index = 0; index < count && index < holders.Length; index++)
+        bool another = false;
+        bool oneName = true;
+        bool plantoirHeldIt = false;
+        foreach (FileHolder holder in holders)
         {
-            RmProcessInfo holder = holders[index];
-            if (!countsThisProcess && holder.Process.ProcessId == ownProcess) continue;
             string appName = (holder.AppName ?? "").Trim();
-            if (appName.Length == 0) return null;
-            if (name is null) name = appName;
-            else if (!string.Equals(name, appName, StringComparison.Ordinal)) return null;
+            if (holder.ProcessId == ownProcess || IsPlantoir(appName))
+            {
+                plantoirHeldIt = true;
+                continue;
+            }
+            another = true;
+            if (appName.Length == 0 || holder.ApplicationType is not (MainWindow or OtherWindow)) oneName = false;
+            else if (name is null) name = appName;
+            else if (!string.Equals(name, appName, StringComparison.Ordinal)) oneName = false;
         }
-        return name;
+        if (!another) return FileHolders.NoneOrCannotTell with { OnlyPlantoir = plantoirHeldIt };
+        if (oneName && name is not null) return new FileHolders(FileHoldersKind.OneName, name);
+        return new FileHolders(FileHoldersKind.NoOneName);
     }
+
+    /// <summary>Plantoir, or one of its own programs (plantoir-mcp), by the name Windows gives it.</summary>
+    private static bool IsPlantoir(string appName) =>
+        appName.StartsWith("Plantoir", StringComparison.OrdinalIgnoreCase);
 
     // ---- Restart Manager ---------------------------------------------------------------
 

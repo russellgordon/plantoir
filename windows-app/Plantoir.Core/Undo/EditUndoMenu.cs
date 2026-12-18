@@ -302,34 +302,34 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         // available and nothing to undo, and the ruled words where a reason
         // has them; each other reason says nothing. The list and the files are
         // as they were.
+        FileHolders? holders = await WhoHolds(outcome.Outcome, folder);
         if (EditUndoWording.Reason(outcome.Outcome) is { } reason)
         {
+            if (holders is { OnlyPlantoir: true }) reason += EditUndoWording.OnlyPlantoirHeldIt;
             trail?.Invoke(EditUndoWording.RefusedTrailLine(judged, reason, outcome.Outcome.ClearedTheList));
         }
-        string? program = await TheProgramUsing(outcome.Outcome, folder);
-        EditUndoSaid? toSay = EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, program);
+        EditUndoSaid? toSay = EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, holders);
         await Refresh();
         return new EditUndoChoice(outcome.Outcome, null, folder) { Said = toSay };
     }
 
     /// <summary>
-    /// Round 38 number 1: the one program Windows says holds the file a
-    /// refusal named, asked off the UI thread just after the refusal; null
-    /// (said as "another program") when it names none or several, when there
-    /// is no folder to find the file in, or when the look-up fails.
+    /// Round 38 number 1: who Windows says holds the file a refusal named,
+    /// asked off the UI thread just after the refusal; null when not asked
+    /// (no file to ask about, no folder), none when the look-up fails.
     /// </summary>
-    private async Task<string?> TheProgramUsing(UndoOutcome outcome, string? folder)
+    private async Task<FileHolders?> WhoHolds(UndoOutcome outcome, string? folder)
     {
         if (EditUndoWording.FileToAskAbout(outcome) is not { } relative || folder is null) return null;
         string fullPath = Path.IsPathRooted(relative) ? relative : Path.Combine(folder, relative.Replace('/', Path.DirectorySeparatorChar));
         IProgramUsingAFile lookUp = programs ?? ProgramUsingAFileByRestartManager.ForTheApp;
         try
         {
-            return await Task.Run(() => lookUp.TheOneProgramUsing(fullPath));
+            return await Task.Run(() => lookUp.WhoHolds(fullPath));
         }
         catch (Exception)
         {
-            return null;
+            return FileHolders.NoneOrCannotTell;
         }
     }
 

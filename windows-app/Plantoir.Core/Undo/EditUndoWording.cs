@@ -132,14 +132,21 @@ internal static class EditUndoWording
     /// step no longer the one named.
     /// </summary>
     /// <remarks>
-    /// <paramref name="program"/> is the one program Windows says holds the
-    /// file (<see cref="FileToAskAbout"/>, <see cref="IProgramUsingAFile"/>),
-    /// null when it named none or several: "another program" (Round 38 number 1).
+    /// <paramref name="holders"/> is what Windows says holds the file
+    /// (<see cref="FileToAskAbout"/>, <see cref="IProgramUsingAFile"/>; null:
+    /// not asked). An in-use sentence is said only when the file was shown to
+    /// be in use (<see cref="ShownInUse"/>); one name: the program by name,
+    /// else "another program" (Round 38 number 1). Every other refusal says
+    /// what it said before.
     /// </remarks>
-    internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged, string? program = null)
+    internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged, FileHolders? holders = null)
     {
         if (outcome.NotTheNamedStep) return null;
-        if (FileToAskAbout(outcome) is not null) return InUse(backward, judged.Name ?? SettingsChangeAction, program);
+        if (ShownInUse(outcome, holders))
+        {
+            string? program = holders is { Kind: FileHoldersKind.OneName } named ? named.Name : null;
+            return InUse(backward, judged.Name ?? SettingsChangeAction, program);
+        }
         if (judged.Name is not { } action) return null;
         switch (outcome.Kind)
         {
@@ -194,6 +201,25 @@ internal static class EditUndoWording
         if (IsATeachersPageOrFolder(path)) return null;
         return path;
     }
+
+    /// <summary>
+    /// The review of Round 38 Windows, MEDIUM 1: a file asked about is said to
+    /// be in use only when Windows said sharing or lock violation, or the
+    /// Restart Manager found a holder other than Plantoir; never when only
+    /// Plantoir held it (LOW 2: what was said before, and the trail says so).
+    /// Access denied with no holder, a path gone, a device not ready: not in
+    /// use, so what was said before (their words are not ruled yet).
+    /// </summary>
+    internal static bool ShownInUse(UndoOutcome outcome, FileHolders? holders)
+    {
+        if (FileToAskAbout(outcome) is null) return false;
+        if (holders is { OnlyPlantoir: true }) return false;
+        if (holders is { AnotherHolderFound: true }) return true;
+        return outcome.Refusal!.SharingViolation;
+    }
+
+    /// <summary>The trail's words added when only Plantoir held the file when asked (LOW 2).</summary>
+    internal const string OnlyPlantoirHeldIt = " (only Plantoir held it when asked)";
 
     /// <summary>The in-use sentence: the program by name when Windows named one, else "another program".</summary>
     private static EditUndoSaid InUse(bool backward, string action, string? program)
