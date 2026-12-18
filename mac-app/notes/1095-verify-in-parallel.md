@@ -53,3 +53,8 @@ All on the second Mac (bench), `/bin/bash` 3.2.57.
 
 - A run ended by a signal leaves its pool folder in `$TMPDIR` (a few kilobytes); the EXIT trap is the verify lock's, extracted by test_verify_lock, so it was not touched. A finished run removes it.
 - A pooled check that hangs holds the run at step 0.6 instead of at its own line, so the timed log's last line before the stall is the pool's line, not the check's predecessor.
+
+## After review (2026-12-18)
+
+- The Swift gate's time limit is `perl -e 'alarm shift; exec @ARGV or exit 127'`: without `or exit 127`, a `node` that cannot be started made perl exit 0 and the step print PASS.
+- `test_share_plan.py` and `test_site_files.py` left the pool (they wait on a real clock): 44 checks are pooled, not 46. They run in sequence through the discovery, as before this change.

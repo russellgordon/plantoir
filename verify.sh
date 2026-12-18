@@ -325,7 +325,7 @@ case "$VERIFY_JOBS" in
 esac
 pooled_tests_named="test_helper_bootstrap.py test_starting_content_prompts.py test_graded_folders_new_course.py test_phet.py test_fetch_obsidian_addons.py test_assessment_kit.py test_install_link_readers.py test_quartz_analytics_off.py test_quartz_additions_wiring.py test_preflight_exclusions.py test_overall_backlinks.py test_course_names.py test_club_start.py test_build_reads_settings_once.py test_unit_plan_template.py test_tool_surface_digest.py test_task_box_contrast.py test_social_card_fonts.py test_sidebar_page_marker.py test_setup_curriculum_folders.py test_section_fingerprint.py test_publishable_site.py test_print_settings.py test_netlify_paths.py test_netlify_badge.py test_markdown_code.py test_machine_line_length.py test_how_i_teach.py test_graded_folders_rerun.py test_folder_titles.py test_folder_page_toc.py test_explorer_scroll.py test_deploy_netlify_headers.py test_custom_domains.py test_coverage_maps.py test_contracts.py test_config_write_race.py test_code_lines_style.py test_class_pages.py test_backup_leaves_plantoir_addons.py"
 # The same for files the discovery at the end of this step finds.
-pooled_tests_discovered="test_handout_starters.py test_share_plan.py test_site_files.py test_setup_school_terms.py test_build_keeps_a_readonly_hidden_page_hidden.py test_netlify_record_a_deploy_reads.py"
+pooled_tests_discovered="test_handout_starters.py test_setup_school_terms.py test_build_keeps_a_readonly_hidden_page_hidden.py test_netlify_record_a_deploy_reads.py"
 _pool_dir=""
 
 # One pooled check: run from scripts/ as the others are, its output and
@@ -3201,7 +3201,7 @@ else:
   # with no processor time, now ends as a failure that says so. perl's alarm
   # ends node with SIGALRM, exit 142.
   swift_gate_status=0
-  run_check perl -e 'alarm shift; exec @ARGV' 300 node browser-checks/wasi_run.mjs swift-gate "$SWIFT_GATE_DIR/out" </dev/null >/tmp/verify_swift_gate.log 2>&1 || swift_gate_status=$?
+  run_check perl -e 'alarm shift; exec @ARGV or exit 127' 300 node browser-checks/wasi_run.mjs swift-gate "$SWIFT_GATE_DIR/out" </dev/null >/tmp/verify_swift_gate.log 2>&1 || swift_gate_status=$?
   if [ "$swift_gate_status" -eq 142 ]; then
     fail "the Swift gate stopped answering for 5 minutes (#1095)"
     cat /tmp/verify_swift_compile.log /tmp/verify_swift_gate.log
