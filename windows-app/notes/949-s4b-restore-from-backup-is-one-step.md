@@ -22,7 +22,9 @@ Brief: `vm-tools/briefs/2026-12-17-win-S4b-restore-from-backup-is-one-step.md`. 
 
 ## Tests
 
-`UndoRestoreFromBackupStepTests` (5) and `UndoArrivalFromBackupsStepTests` (2), one file, tests-first 55fa86370 (red by build: the internal `RestoreWholeCourse` overload is absent). Writer scan entry added for the new file. `CourseRestorerStagedTests`, `SmallBackupSentenceTests`, `NamedGapLedgerTests` not run here.
+`UndoRestoreFromBackupStepTests` (5) and `UndoArrivalFromBackupsStepTests` (2), one file, tests-first 55fa86370: red by build (the internal `RestoreWholeCourse` overload absent; the file also lacked two usings, added at 0cdad054a, so its red is not a clean one). Writer scan entry added for the new file.
+
+VM A, runs/s4b-5 at e336fc918: 12 classes (the 7 new tests, `UndoReplaceContentsTests`, `UndoHeldByZipTests`, `UndoRestoreFromArchivedStepTests`, `RestoreWholeCourseContractTests`, `RestoreTrailTests`, `UndoWriterScanTests`, `RestoreSettleTests`, `CourseRestorerStagedTests`, `SmallBackupSentenceTests`, `NamedGapLedgerTests`), 316 passed of 317, 1 skipped, 0 failed. s4b-3 found that the older restore tests keep their backup outside the working folder; such a backup now makes no step (see Set aside). s4b-4 was lost to Windows Update restarting VM A.
 
 ## Must-fail
 
@@ -34,3 +36,4 @@ Brief: `vm-tools/briefs/2026-12-17-win-S4b-restore-from-backup-is-one-step.md`. 
 - A page saved between the safety archive and the swap: Undo offered, then refused by the listing check, nothing moved. Trail: "undo or redo refused … changed since".
 - Undo of a restore of a course kept for reference leaves it unlocked (S4a's line).
 - The backup renamed by hand before Redo: Redo greyed (identity).
+- A backup outside the working folder (never in the app, where Backups is inside it; only older tests do it): no step, the restore goes ahead as before. Trail: the restore's own line, no step on the list.
