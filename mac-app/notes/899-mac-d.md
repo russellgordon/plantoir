@@ -71,3 +71,15 @@ None.
    off cannot read the website's host. Very unlikely (a cut-off Undo Deploy
    recovered first by the assistant's server rather than the app); not built.
    Support-log line: none new.
+
+## Review LOWs (second assignment, 06:48)
+
+- `testTheAppsOwnRunnerKeepsTheFrontPageTrueThroughUndoAndRedo`: a step publishing Day 2, with the app's own runner (through `UndoAppStartUp`, restored after): front page Day 1 after Undo, Day 2 after Redo. Passed.
+- `testADeadFrontPageStepIsSettledByRecoveryAndTheFrontPageIsRight`: the step left in flight (`.afterBegin`), front page left stale on Day 2; `recoverAndRederive` with a gone process settles it (1) and the front page shows Day 1. Passed. (`.afterTheCheck` is not consulted by the ops door, so the first draft's kill never fired: a test fault, not a product one.)
+- `testTodaysUndoAnswersExactlyAsBefore`, Get Ready leg: registers the app's runner itself, checks the front page after Undo and after Redo. First run red: the fixture `startOfYearSection` publishes Day 2 without moving the front page, so the front page before Go was stale by the rule, and Undo re-derived it by the rule (Day 2), as designed ("re-derives it from the pages as they now stand"). Not a product fault; the leg now starts from the front page the rule gives (`repointIndex`). Passed.
+- Stale wording fixed: `UndoSectionFrontPage.swift` header; `documentation/09-mac-app.md` (the runner paragraph and "Conditions U7 must meet": marked met, with the proof).
+- Must-fail row 4 added: the runner registered but re-deriving nothing.
+
+## Set aside (added)
+
+2. The fixture `startOfYearSection` leaves the front page stale by the rule (Day 2 published, front page on Day 1). Other legs that compare the whole course byte for byte after an Undo may pass only because their runner is the stand-in. Not changed beyond the Get Ready leg.

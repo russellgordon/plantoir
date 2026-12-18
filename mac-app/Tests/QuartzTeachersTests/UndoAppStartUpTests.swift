@@ -97,6 +97,137 @@ final class UndoAppStartUpTests: XCTestCase {
         XCTAssertNil(UndoMaintainers.runner(for: "sectionFrontPage"))
     }
 
+    /// With the app's OWN runner, registered by the app's start-up function:
+    /// a step that publishes a class, through Undo and then Redo, leaves the
+    /// front page on the class the rule picks after each (the real rule,
+    /// never a stand-in: these steps had never run in the app).
+    @MainActor
+    func testTheAppsOwnRunnerKeepsTheFrontPageTrueThroughUndoAndRedo() async throws {
+        let runnersBefore: [String: UndoMaintainers.Runner] = UndoAppStartUpTests.registerTheAppsOwnRunners()
+        defer {
+            UndoAppStartUpTests.putBack(runnersBefore)
+        }
+        let made = try AssistFixture.makeRunner()
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let front: FrontPageStep = try UndoAppStartUpTests.publishingDay2(in: made.course, scratch: scratchURL)
+        XCTAssertEqual(JournaledWrite.perform(ops: UndoContractKinds.draft(ops: front.ops, blobs: [], root: front.root, action: "publishPages"), in: front.journal), .applied(seq: 1))
+        let workingRoot: URL = front.root
+
+        let undone: UndoOutcome = await front.journal.undoNewestAndRederive(resolveRoot: { _ in workingRoot }, places: UndoMemoryPlaces())
+
+        XCTAssertEqual(undone, .undone(seq: 1))
+        let afterUndo: String = try String(contentsOf: front.indexURL, encoding: .utf8)
+        XCTAssertTrue(afterUndo.contains("![[Unit 1, Day 1]]"), "after Undo the front page does not show Day 1: " + afterUndo)
+        XCTAssertFalse(afterUndo.contains("![[Unit 1, Day 2]]"), afterUndo)
+
+        let redone: UndoOutcome = await front.journal.redoNewestAndRederive(resolveRoot: { _ in workingRoot }, places: UndoMemoryPlaces())
+
+        XCTAssertEqual(redone, .redone(seq: 1))
+        let afterRedo: String = try String(contentsOf: front.indexURL, encoding: .utf8)
+        XCTAssertTrue(afterRedo.contains("![[Unit 1, Day 2]]"), "after Redo the front page does not show Day 2: " + afterRedo)
+    }
+
+    /// Documentation 09's condition for registering the runner: a dead
+    /// front-page step (its process gone after the step began) is settled by
+    /// recovery with the app's own runner, and the front page is right
+    /// afterwards, though it was left stale.
+    @MainActor
+    func testADeadFrontPageStepIsSettledByRecoveryAndTheFrontPageIsRight() async throws {
+        let runnersBefore: [String: UndoMaintainers.Runner] = UndoAppStartUpTests.registerTheAppsOwnRunners()
+        defer {
+            UndoAppStartUpTests.putBack(runnersBefore)
+        }
+        let made = try AssistFixture.makeRunner()
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let front: FrontPageStep = try UndoAppStartUpTests.publishingDay2(in: made.course, scratch: scratchURL)
+        UndoKillPoints.hook = { (point: UndoKillPoint) -> Bool in
+            return point == .afterBegin
+        }
+        _ = JournaledWrite.perform(ops: UndoContractKinds.draft(ops: front.ops, blobs: [], root: front.root, action: "publishPages"), in: front.journal)
+        UndoKillPoints.hook = nil
+        XCTAssertEqual(try front.journal.read().records[1]?.phase, .begun, "the step was not left in flight")
+        // Left stale, as a process that died part way could leave it: the
+        // front page names Day 2, which is not published.
+        try UndoAppStartUpTests.frontPage(showing: "Unit 1, Day 2", at: front.indexURL)
+        let workingRoot: URL = front.root
+        let later: UndoJournal = UndoJournal(folderURL: front.journal.folderURL, processIsAlive: { (_: UndoProcess) -> Bool in
+            return false
+        })
+
+        let settled: Int = await UndoRecovery.recoverAndRederive(later, resolveRoot: { _ in workingRoot }, places: UndoMemoryPlaces())
+
+        XCTAssertEqual(settled, 1, "recovery did not settle the dead front-page step")
+        XCTAssertNotNil(try later.read().records[1]?.phase)
+        XCTAssertNotEqual(try later.read().records[1]?.phase, .begun, "the step is still open")
+        let afterRecovery: String = try String(contentsOf: front.indexURL, encoding: .utf8)
+        XCTAssertTrue(afterRecovery.contains("![[Unit 1, Day 1]]"), "after recovery the front page does not show Day 1: " + afterRecovery)
+        XCTAssertFalse(afterRecovery.contains("![[Unit 1, Day 2]]"), afterRecovery)
+    }
+
+    /// A step that publishes Day 2 (its `publish` line) and keeps the
+    /// section's front page true by rule, with Day 1 published and the
+    /// front page showing it.
+    struct FrontPageStep {
+
+        // MARK: - Stored properties
+
+        let root: URL
+        let indexURL: URL
+        let ops: [UndoOp]
+        let journal: UndoJournal
+    }
+
+    @MainActor
+    static func publishingDay2(in course: Course, scratch: URL) throws -> FrontPageStep {
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "true", date: "2026-09-08", body: "one", in: course)
+        try AssistFixture.write(page: "Unit 1, Day 2", publish: "false", date: "2026-09-10", body: "two", in: course)
+        let indexURL: URL = SectionIndexPointer.indexURL(forSection: 1, in: course)
+        try frontPage(showing: "Unit 1, Day 1", at: indexURL)
+        let root: URL = course.directoryURL.deletingLastPathComponent().deletingLastPathComponent()
+        let indexPath: String = try XCTUnwrap(UndoFolderPlaces.relativePath(of: indexURL, under: root))
+        let day2URL: URL = ClassPages.folderURL(forSection: 1, in: course).appendingPathComponent("Unit 1, Day 2.md")
+        let day2Path: String = try XCTUnwrap(UndoFolderPlaces.relativePath(of: day2URL, under: root))
+        let ops: [UndoOp] = [
+            UndoOp.replaceText(path: day2Path, before: "false", after: "true", contextBefore: "publish: ", contextAfter: "\n"),
+            UndoOp.recompute(path: indexPath, maintainer: "sectionFrontPage", section: 1),
+        ]
+        let journal: UndoJournal = UndoJournal(folderURL: scratch.appendingPathComponent("undo-" + UUID().uuidString, isDirectory: true))
+        return FrontPageStep(root: root, indexURL: indexURL, ops: ops, journal: journal)
+    }
+
+    static func frontPage(showing title: String, at indexURL: URL) throws {
+        let text: String = "---\ntitle: Section 1\ncreated: 2026-08-01T09:00:00.000-0400\npublish: true\n---\n# Most Recent Class\n![[" + title + "]]\n"
+        try text.write(to: indexURL, atomically: true, encoding: .utf8)
+    }
+
+    /// Registers the app's own runners through the app's start-up function
+    /// and hands back what was registered before, for `putBack`.
+    @MainActor
+    static func registerTheAppsOwnRunners() -> [String: UndoMaintainers.Runner] {
+        var runnersBefore: [String: UndoMaintainers.Runner] = [:]
+        for maintainer in UndoOp.maintainersThisVersionKnows {
+            if let runner = UndoMaintainers.runner(for: maintainer) {
+                runnersBefore[maintainer] = runner
+            }
+        }
+        UndoAppStartUp.registerTheAppsMaintainers(isRunningTests: false)
+        return runnersBefore
+    }
+
+    static func putBack(_ runnersBefore: [String: UndoMaintainers.Runner]) {
+        for maintainer in UndoOp.maintainersThisVersionKnows {
+            if let runner = runnersBefore[maintainer] {
+                UndoMaintainers.register(maintainer, runner)
+            } else {
+                UndoMaintainers.forget(maintainer)
+            }
+        }
+    }
+
     /// The source tripwire: the process's start (`PlantoirMain.main`) calls
     /// the start-up function, before it hands over to the app, so the runner
     /// is there before any window can show an Edit menu and before
