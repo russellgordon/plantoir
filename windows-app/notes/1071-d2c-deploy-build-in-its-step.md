@@ -61,3 +61,4 @@ Started 08:17 (hard stop 09:32).
 - LOW 1: fixed, the comment on `_heldGate` now says each route is confined to one thread and the lock guards the hand-over to `TakeHeld`.
 - LOW 2: not fixed: it needs a `contracts/` line, which this piece may not touch.
 - Must-fail rows 6 to 9 added (not run): 6 the held branch dropped, 7 `Finish` before `HoldAfterTheRun`, 8 the button's console sentences left off, 9 the assistant's left off. Rows 1 to 5 unchanged.
+- Run d2cf-1 (0b941c7f9): 161 passed of 162, 0 failed, 1 skipped, the 13 classes of d2c-4. No product fault found.
