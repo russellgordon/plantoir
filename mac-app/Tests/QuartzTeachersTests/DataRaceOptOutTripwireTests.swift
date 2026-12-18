@@ -69,7 +69,6 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
         "Models/SpecialFolderRenamer.swift | @unchecked Sendable": 1,
         "Models/SpecialFolderRenamer.swift | nonisolated(unsafe)": 2,
         "Models/Undo/JournaledStep.swift | nonisolated(unsafe)": 2,
-        "Models/Undo/JournaledWrite.swift | nonisolated(unsafe)": 27,
         "Models/Undo/UndoAppSeams.swift | nonisolated(unsafe)": 3,
         "Models/Undo/UndoDeployGreying.swift | @unchecked Sendable": 1,
         "Models/Undo/UndoFolderDeploy.swift | nonisolated(unsafe)": 1,

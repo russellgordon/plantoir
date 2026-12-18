@@ -572,10 +572,10 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
     func testAnUnwritableListLeavesTheCourseAsItWasInTheListsOwnLine() async throws {
         let item: ArchivedItem = try await archiveTheCourse()
         let archiveName: String = item.fileURL.lastPathComponent
-        let previousHook: ((String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
-        var changes: [UndoUnrecordedChange] = []
+        let previousHook: (@Sendable (String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
+        let changes: UndoSeam<[UndoUnrecordedChange]> = UndoSeam([])
         UndoTrailHook.couldNotRecordLine = { (_: String, _: String, _: Int?, change: UndoUnrecordedChange, _: String) in
-            changes.append(change)
+            changes.value.append(change)
         }
         defer { UndoTrailHook.couldNotRecordLine = previousHook }
         try? FileManager.default.removeItem(at: listFolder)
@@ -586,7 +586,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         }
         try FileManager.default.removeItem(at: listFolder)
         try assertLeftAsItWas(archiveName)
-        XCTAssertEqual(changes, [.nothingWasChanged], "the trail says nothing was changed")
+        XCTAssertEqual(changes.value, [.nothingWasChanged], "the trail says nothing was changed")
     }
 
     /// Every staging folder a restore has in `courses/.internal/restoring`.

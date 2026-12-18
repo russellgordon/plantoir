@@ -22,7 +22,7 @@ final class UndoSweepFindingsTests: XCTestCase {
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
-    var previousHook: ((String, String, Int?, UndoUnrecordedChange, String) -> Void)?
+    var previousHook: (@Sendable (String, String, Int?, UndoUnrecordedChange, String) -> Void)?
 
     // MARK: - Setting up
 

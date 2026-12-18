@@ -536,11 +536,11 @@ final class UndoOpKindsTests: XCTestCase {
 
         // The swap: a file appears at its chosen name after the name was
         // found free; the original goes under the next free name.
-        var placedAt: URL? = nil
+        let placedAt: UndoSeam<URL?> = UndoSeam(nil)
         UndoKillPoints.beforeKeepingTheOriginal = { _, url in
-            if placedAt == nil {
+            if placedAt.value == nil {
                 try? theirs.write(to: url)
-                placedAt = url
+                placedAt.value = url
             }
         }
         defer {
@@ -551,7 +551,7 @@ final class UndoOpKindsTests: XCTestCase {
         ]
         XCTAssertEqual(UndoSwap.swap(targets, label: "9-undo", root: root), .swapped)
         XCTAssertEqual(try Data(contentsOf: page), Data("new\n".utf8))
-        let placed: URL = try XCTUnwrap(placedAt)
+        let placed: URL = try XCTUnwrap(placedAt.value)
         XCTAssertEqual(try Data(contentsOf: placed), theirs, "the file that appeared was overwritten or removed")
         XCTAssertEqual(UndoContractKinds.stagedLeftovers(in: root).count, 1, "\(UndoContractKinds.stagedLeftovers(in: root))")
     }
@@ -676,12 +676,12 @@ final class UndoOpKindsTests: XCTestCase {
         let targets: [UndoSwapTarget] = [
             UndoSwapTarget(url: folder, relativePath: "made", change: .takeTree(listingSha: listing.sha, rule: .everyItem)),
         ]
-        var named: [String] = []
+        let named: UndoSeam<[String]> = UndoSeam([])
         UndoKillPoints.hook = { point in
             if point == .whileDeletingAFolder {
                 // As a recursive delete that died part way would leave it.
                 if let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) {
-                    named = names
+                    named.value = names
                     for name in names where name.hasSuffix("-gone") {
                         try? FileManager.default.removeItem(at: root.appendingPathComponent(name).appendingPathComponent("a.md"))
                     }
@@ -695,7 +695,7 @@ final class UndoOpKindsTests: XCTestCase {
         }
         XCTAssertEqual(UndoSwap.swap(targets, label: "9-apply"), .stoppedByATest)
         UndoKillPoints.hook = nil
-        XCTAssertEqual(named, [".made.plantoir-undo-9-apply-gone"])
+        XCTAssertEqual(named.value, [".made.plantoir-undo-9-apply-gone"])
 
         XCTAssertTrue(UndoSwap.tidyLeftovers(label: "9-apply", beside: [folder], asideListings: [folder.standardizedFileURL.path: UndoAsideListing(sha: listing.sha, rule: .everyItem)]))
 

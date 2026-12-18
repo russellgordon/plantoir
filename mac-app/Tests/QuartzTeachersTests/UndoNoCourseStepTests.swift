@@ -24,7 +24,7 @@ final class UndoNoCourseStepTests: XCTestCase {
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
-    var previousHook: ((_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)?
+    var previousHook: (@Sendable (_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)?
 
     static let shelfPath: String = "courses/.internal/reference-shelf.json"
 
@@ -113,16 +113,46 @@ final class UndoNoCourseStepTests: XCTestCase {
         return caught
     }
 
-    /// What the trail hook was given.
-    final class TrailCatch {
+    /// What the trail hook was given. The hook may run off the test's
+    /// thread, so what it was given is kept under a lock (#1094).
+    final class TrailCatch: Sendable {
 
         // MARK: - Stored properties
 
-        var lines: [String] = []
+        private let storedLines: UndoSeam<[String]> = UndoSeam([])
 
-        var courses: [String] = []
+        private let storedCourses: UndoSeam<[String]> = UndoSeam([])
 
-        var changes: [UndoUnrecordedChange] = []
+        private let storedChanges: UndoSeam<[UndoUnrecordedChange]> = UndoSeam([])
+
+        // MARK: - Computed properties
+
+        var lines: [String] {
+            get {
+                return storedLines.value
+            }
+            set {
+                storedLines.value = newValue
+            }
+        }
+
+        var courses: [String] {
+            get {
+                return storedCourses.value
+            }
+            set {
+                storedCourses.value = newValue
+            }
+        }
+
+        var changes: [UndoUnrecordedChange] {
+            get {
+                return storedChanges.value
+            }
+            set {
+                storedChanges.value = newValue
+            }
+        }
     }
 
     // MARK: - Functions

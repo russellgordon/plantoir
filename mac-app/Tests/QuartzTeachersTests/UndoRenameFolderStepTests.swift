@@ -525,17 +525,17 @@ final class UndoRenameFolderStepTests: XCTestCase {
         let pagesBefore: [String: Data] = pages(of: course)
         let settingsBefore: NSDictionary = try settings(of: course)
         let settingsBytesBefore: Data = try Data(contentsOf: course.configFileURL)
-        var reachedIt: Bool = false
+        let reachedIt: UndoSeam<Bool> = UndoSeam(false)
         UndoKillPoints.hook = { reached in
             if reached == point {
-                reachedIt = true
+                reachedIt.value = true
                 return true
             }
             return false
         }
         let result: RenameResult = await CourseSettingsView(course: course).renameFolder("Tasks", to: "Assessments", scope: .perSection)
         UndoKillPoints.hook = nil
-        if !reachedIt {
+        if !reachedIt.value {
             return false
         }
         XCTAssertNotNil(failed(result), "\(point)")
@@ -582,16 +582,16 @@ final class UndoRenameFolderStepTests: XCTestCase {
     func testLiveARenameWritesNoRenameRecordWhileItIsMade() async throws {
         let course: Course = try course()
         let record: URL = SpecialFolderRenamer.renameMarkerURL(courseDirectory: course.directoryURL)
-        var seenWhileMaking: [Bool] = []
+        let seenWhileMaking: UndoSeam<[Bool]> = UndoSeam([])
         UndoKillPoints.beforeTheRename = { _, _ in
-            seenWhileMaking.append(FileManager.default.fileExists(atPath: record.path))
+            seenWhileMaking.value.append(FileManager.default.fileExists(atPath: record.path))
         }
         let result: RenameResult = await CourseSettingsView(course: course).renameFolder("Concepts", to: "Ideas", scope: .shared)
         UndoKillPoints.beforeTheRename = nil
 
         XCTAssertNotNil(renamed(result), "\(result)")
-        XCTAssertFalse(seenWhileMaking.isEmpty, "the step was not made through the door")
-        XCTAssertFalse(seenWhileMaking.contains(true), "a live rename wrote a rename record")
+        XCTAssertFalse(seenWhileMaking.value.isEmpty, "the step was not made through the door")
+        XCTAssertFalse(seenWhileMaking.value.contains(true), "a live rename wrote a rename record")
         XCTAssertFalse(FileManager.default.fileExists(atPath: record.path))
     }
 

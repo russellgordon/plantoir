@@ -85,10 +85,12 @@ final class UndoMakeRoomLinkedPageTests: XCTestCase {
     func makeRoom(atDay day: Int, in made: (root: URL, course: Course, classes: URL)) async throws
         -> (outcome: ClassChangeOutcome, steps: Int, couldNotRecord: [UndoUnrecordedChange]) {
         let stepsBefore: Int = try stepCount()
-        var lines: [UndoUnrecordedChange] = []
+        let lines: UndoSeam<[UndoUnrecordedChange]> = UndoSeam([])
         let before = UndoTrailHook.couldNotRecordLine
         UndoTrailHook.couldNotRecordLine = { _, _, _, change, _ in
-            lines.append(change)
+            lines.change { (all: inout [UndoUnrecordedChange]) in
+                all.append(change)
+            }
         }
         defer {
             UndoTrailHook.couldNotRecordLine = before
@@ -97,7 +99,7 @@ final class UndoMakeRoomLinkedPageTests: XCTestCase {
             unit: 1, atDay: day, count: 1, forSection: 1, in: made.course
         )
         let outcome: ClassChangeOutcome = try await ClassInsertionPlanner.apply(plan, in: made.course)
-        return (outcome: outcome, steps: try stepCount() - stepsBefore, couldNotRecord: lines)
+        return (outcome: outcome, steps: try stepCount() - stepsBefore, couldNotRecord: lines.value)
     }
 
     // MARK: - Tests: a section with no link

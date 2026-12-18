@@ -394,10 +394,10 @@ final class UndoRestoreSectionStepTests: XCTestCase {
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         let previousTrail: ProblemReportStore = ActivityTrail.store
         ActivityTrail.store = ProblemReportStore(folderURL: made.root.appendingPathComponent("trail"))
-        let previousHook: ((String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
-        var changes: [UndoUnrecordedChange] = []
+        let previousHook: (@Sendable (String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
+        let changes: UndoSeam<[UndoUnrecordedChange]> = UndoSeam([])
         UndoTrailHook.couldNotRecordLine = { (_: String, _: String, _: Int?, change: UndoUnrecordedChange, _: String) in
-            changes.append(change)
+            changes.value.append(change)
         }
         defer {
             ActivityTrail.store = previousTrail
@@ -430,7 +430,7 @@ final class UndoRestoreSectionStepTests: XCTestCase {
         let said: String = try XCTUnwrap(workspace.backupProblem)
         XCTAssertFalse(said.contains(RestoreSwap.listBusyReason), said)
         XCTAssertEqual(said, JournaledStepError.couldNotRecordTheStep.localizedDescription)
-        XCTAssertEqual(changes, [.nothingWasChanged], "the trail says nothing was changed")
+        XCTAssertEqual(changes.value, [.nothingWasChanged], "the trail says nothing was changed")
         XCTAssertEqual(try String(contentsOf: pageURL, encoding: .utf8), "Changed since.", "nothing moved")
         XCTAssertEqual(try stepsOnTheList().count, 0, "no step")
     }

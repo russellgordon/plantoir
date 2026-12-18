@@ -202,10 +202,12 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
         if visibleNameTaken {
             try UndoContractReplay.write("earlier\n", to: section + "Unit 1, Day 3 (kept by Undo).md", in: laid.root)
         }
-        var lines: [String] = []
+        let lines: UndoSeam<[String]> = UndoSeam([])
         let hookBefore = UndoTrailHook.keptAPageLine
         UndoTrailHook.keptAPageLine = { _, _, place, keptAs in
-            lines.append(place + " -> " + keptAs)
+            lines.change { (all: inout [String]) in
+                all.append(place + " -> " + keptAs)
+            }
         }
         defer {
             UndoTrailHook.keptAPageLine = hookBefore
@@ -218,7 +220,7 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
             UndoRecovery.run(writer, resolveRoot: { _ in laid.root })
         }
         let phase: String = (try survivor.read()).records[1]?.phase.rawValue ?? "missing"
-        return KeptPageProbe(root: laid.root, lines: lines, phase: phase)
+        return KeptPageProbe(root: laid.root, lines: lines.value, phase: phase)
     }
 
     func store(_ text: String, in journal: UndoJournal) throws -> String {
