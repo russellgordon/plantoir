@@ -10,7 +10,7 @@ Brief: `vm-tools/briefs/2026-12-17-win-S4a-a-courses-contents-replaced-in-place.
 - `UndoHeldByZip.IdentityAnswer` made internal (one identity check, not two).
 - Ledger: `UndoReplaceContentsCases` holds only the two section rows (S5b).
 
-## Not done (owed, the rest of the brief's invariant)
+## Not done (owed, the rest of the brief's invariant): SUPERSEDED, built by the third writer below; S4b built recovery's put-back of a mixed step
 
 - The move: `UndoCheck` judges the op `NotReadable` (its `StateOf` default), so the door greys a step holding it and moves nothing. Owed: Undo and Redo through `RestoreSwap` from the side's zip with the other as the restore's archive, `journalStep` = `<computer id>-<seq>` on the record, leftOut unzipped over the staging and add-ons made, the listing checked, all before the first move; contents first in a mixed step, put back when a later op is refused; `wholeOps` (no other op inside its folder); the greying through `IsAvailable` in the door's 1c.
 - Recovery: `RestoreSettle.Settle(courses, code)` before the step is judged; the op's state by the course's listing.
@@ -41,7 +41,7 @@ Brief: `vm-tools/briefs/2026-12-17-win-S4a-a-courses-contents-replaced-in-place.
 
 ### Set aside (added)
 
-- The Undo's own restore discards no built sites first (the mac's `justBeforeTheSwap`): a preview built before shows the old pages until the next build. Trail: none.
+- (Struck by the S4a review, LOW 5: untrue on Windows. `RestoreSwap.JustBeforeTheSwap` discards the built sites and takes off the reference lock for the Undo's own restore too, and `FinishAfterTheCommit` puts the lock back.)
 
 ## Tests
 
@@ -55,10 +55,10 @@ Brief: `vm-tools/briefs/2026-12-17-win-S4a-a-courses-contents-replaced-in-place.
 
 ## Must-fail
 
-`windows-app/notes/949-s4a-mustfail.json`, 13 rows, every `old` found once at the head (script). Not run.
+`windows-app/notes/949-s4a-mustfail.json`, 21 rows, every `old` found once at the head (script). Not run.
 
 ## Set aside (very unlikely; nothing built)
 
 - Zips and the course on different volumes: not reachable (Backups is inside the working folder).
-- Undo's own restore leaves the reference-course lock and the after-commit tidies uncalled: an Undo of a restore of a course kept for reference leaves it unlocked. Trail: "undo moved a step" naming `restoreFromBackup`.
+- (Mac only, the S4a review LOW 5: on Windows the Undo's own restore relocks a course kept for reference in `FinishAfterTheCommit`.)
 - A kept-in-place item at the course's top that cannot be read just now makes the listing unreadable, so the step greys (`ListingNow.CannotTell`). Trail: none (greyed silently, as any listing that cannot be read).

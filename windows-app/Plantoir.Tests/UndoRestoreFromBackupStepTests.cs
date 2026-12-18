@@ -222,6 +222,27 @@ public sealed class UndoRestoreFromBackupStepTests : IDisposable
         Assert.True(TimesTheTrailSays(KeptFilesWords) > afterTheRestore, TrailText());
     }
 
+    /// <summary>
+    /// (7, the S4a review's owed test, the mac's test 11) A restore over the
+    /// course from a small backup (its pictures in the shared store): Undo,
+    /// then Redo, and the pictures are in the course again.
+    /// </summary>
+    [Fact]
+    public void RedoOfASmallBackupOverTheCoursePutsItsPicturesBack()
+    {
+        WriteAll(Course, InTheBackup);
+        WriteAll(Course, new Dictionary<string, string> { ["Media/diagram.png"] = "the diagram\n" });
+        string zip = new SharedMediaStore(Courses).WriteSmallBackup(Course, Code, "ICS3U_backup_2026-11-13_201500_menu-section1_shared-media.zip").ZipPath;
+        WriteAll(Course, AsItIsNow);
+        UndoForThisProcess list = List();
+        Restore(zip, list);
+        Dictionary<string, string> restored = ContentsOfTheCourse();
+        Assert.Equal("the diagram\n", restored["Media/diagram.png"]);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.Equal(restored, ContentsOfTheCourse());
+    }
+
     private const string KeptFilesWords = "a whole-course restore kept files instead of removing them";
 
     private string TrailText()

@@ -1683,8 +1683,9 @@ public static class CourseRestorer
     /// <summary>
     /// The line a whole course put back from Archived leaves (the mac's
     /// <c>restoredFromArchivedTrailLine</c>, #572 review L5): the archive's
-    /// file name and what became of it. <see cref="Restore"/> deletes it and
-    /// does not fail when it cannot, so the line says which happened.
+    /// file name and what became of it. Since #949 S3 the restore's step moves
+    /// the archive into the held place, or the restore throws, so a written
+    /// line says "used up"; the other words are kept for ModelTests' pin.
     /// </summary>
     public static string RestoredFromArchivedTrailLine(ArchivedItem item, string coursesDirectory)
     {
