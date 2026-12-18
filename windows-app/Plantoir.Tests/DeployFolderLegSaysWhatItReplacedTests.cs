@@ -81,11 +81,19 @@ public sealed class DeployFolderLegSaysWhatItReplacedTests : IDisposable
     /// The copy as the folder leg runs it; returns what it printed.
     private string RunCopy(string shell, string source, string target, string keepIn)
     {
+        return RunCopy(shell, source, target, keepIn, "");
+    }
+
+    /// The copy under the script's own <c>$ErrorActionPreference = 'Stop'</c>
+    /// (deploy.ps1's line 3), with <paramref name="standIn"/> defined after the
+    /// block, so a stand-in function replaces the block's own.
+    private string RunCopy(string shell, string source, string target, string keepIn, string standIn)
+    {
         string script = Path.Combine(_root, "run.ps1");
         string keepArgument = keepIn.Length == 0 ? "''" : Quoted(keepIn);
         string call = "\n$copy = Copy-SiteToFolder " + Quoted(source) + " " + Quoted(target) + " " + keepArgument
                       + "\nWrite-Output (\"EXIT=\" + $copy.Exit)\nWrite-Output $copy.Line\n";
-        File.WriteAllText(script, CopyBlock() + call, new UTF8Encoding(true));
+        File.WriteAllText(script, "$ErrorActionPreference = 'Stop'\n" + CopyBlock() + "\n" + standIn + call, new UTF8Encoding(true));
         var info = new ProcessStartInfo(shell, $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"")
         {
             WorkingDirectory = _root,
@@ -265,6 +273,56 @@ public sealed class DeployFolderLegSaysWhatItReplacedTests : IDisposable
         }
     }
 
+    /// Keeping that fails part way: the first files are kept, then one cannot be
+    /// (a read-only file already where it would go), so kept is null and the
+    /// deploy goes ahead.
+    [Fact]
+    public void KeepingThatFailsPartWayLeavesKeptNullAndTheDeployGoesAhead()
+    {
+        foreach (string shell in ShellsHere())
+        {
+            var (source, target) = PublishedThenChanged();
+            string kept = Path.Combine(_root, "part way " + Path.GetFileNameWithoutExtension(shell));
+            Write(Path.Combine(kept, "old", "inner", "deep.html"), "in the way");
+            File.SetAttributes(Path.Combine(kept, "old", "inner", "deep.html"), FileAttributes.ReadOnly);
+            string output = RunCopy(shell, source, target, kept);
+            JsonElement line = TheOneLine(output);
+            Assert.Equal(JsonValueKind.Null, line.GetProperty("kept").ValueKind);
+            Assert.True(ExitOf(output) < 8, shell + ": the copy went ahead and succeeded:\n" + output);
+            Assert.Equal("new front page, longer", File.ReadAllText(Path.Combine(target, "index.html")));
+            Assert.False(Directory.Exists(Path.Combine(target, "old")));
+            Directory.Delete(Path.Combine(_root, "Site [été]"), recursive: true);
+            Directory.Delete(source, recursive: true);
+        }
+    }
+
+    /// A folder that cannot be read (a subfolder the account may not list, a path
+    /// too long for Windows PowerShell, a folder a sync program takes away during
+    /// the walk), stood in for by a walk that throws: nothing is kept, nothing is
+    /// listed, and robocopy copies as it did before D1a, with or without the flag.
+    [Fact]
+    public void AFolderThatCannotBeReadStillDeploysWithKeptNullAndNothingAdded()
+    {
+        const string walkThatThrows = "function Get-FolderEntries([string]$root) { throw 'cannot list a subfolder' }\n";
+        foreach (string shell in ShellsHere())
+        {
+            foreach (bool withFlag in new[] { true, false })
+            {
+                var (source, target) = PublishedThenChanged();
+                string kept = withFlag ? Path.Combine(_root, "unread " + Path.GetFileNameWithoutExtension(shell)) : "";
+                string output = RunCopy(shell, source, target, kept, walkThatThrows);
+                JsonElement line = TheOneLine(output);
+                Assert.Equal(JsonValueKind.Null, line.GetProperty("kept").ValueKind);
+                Assert.Empty(AddedOf(line));
+                Assert.True(ExitOf(output) < 8, shell + ": the copy went ahead and succeeded:\n" + output);
+                Assert.Equal("new front page, longer", File.ReadAllText(Path.Combine(target, "index.html")));
+                Assert.False(Directory.Exists(Path.Combine(target, "old")));
+                Directory.Delete(Path.Combine(_root, "Site [été]"), recursive: true);
+                Directory.Delete(source, recursive: true);
+            }
+        }
+    }
+
     /// The folder leg itself: the flag is read, the copy goes through the block,
     /// and the line is printed beside Record-PublishedPages, after it.
     [Fact]
@@ -272,6 +330,7 @@ public sealed class DeployFolderLegSaysWhatItReplacedTests : IDisposable
     {
         string launcher = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "deploy.ps1"));
         Assert.Contains("'^--keep-replaced-in$'", launcher, StringComparison.Ordinal);
+        Assert.Contains("$KEEP_REPLACED_IN = Resolve-PublishFolder $KEEP_REPLACED_IN $ScriptDir", launcher, StringComparison.Ordinal);
         Assert.Contains("$folderCopy = Copy-SiteToFolder $PUBLIC_DIR_HOST $targetDir $KEEP_REPLACED_IN", launcher, StringComparison.Ordinal);
         int record = launcher.IndexOf("Record-PublishedPages $SECTION_DIR_HOST $COURSE_CODE $SECTION_NUM \"folder\"", StringComparison.Ordinal);
         int line = launcher.IndexOf("Write-Host $folderCopy.Line", StringComparison.Ordinal);
