@@ -284,6 +284,18 @@ enum ScheduledDeployCleanup {
         + "To ensure that Obsidian does not show you files that have been removed by Plantoir, "
         + "Obsidian should be closed. Proceed, closing Obsidian for you?"
 
+    /// The same question when the course has a deploy set for later
+    /// (Round 38 number 2, `undo.wording.removeCourseObsidianQuestionWithScheduledDeploys`):
+    /// the plain question's own sentence about it, `warningForConfirmation`,
+    /// in a paragraph above "Proceed, closing Obsidian for you?".
+    static func removeCourseObsidianQuestion(scheduledDeployWarning: String) -> String {
+        return "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\n"
+            + "To ensure that Obsidian does not show you files that have been removed by Plantoir, "
+            + "Obsidian should be closed.\n\n"
+            + scheduledDeployWarning + "\n\n"
+            + "Proceed, closing Obsidian for you?"
+    }
+
     /// Its button that closes Obsidian and removes the course; the other is
     /// Cancel, on Escape (`undo.wording.removeCourseObsidianHoldButton`).
     static let removeCourseObsidianButton: String = "Close Obsidian and Remove"
@@ -476,7 +488,7 @@ enum ScheduledDeployCleanup {
     }
 
     static func failedRemoval(courseCode: String, planned: PlannedDeploys, error: Error) -> RemovalResult {
-        if case JournaledStepError.refused(.couldNotWrite(let path, _), _) = error,
+        if case JournaledStepError.refused(.couldNotWrite(let path, _, _), _) = error,
            path.hasPrefix(UndoOp.scheduledDeployFamily + ":") {
             var sections: [Int] = []
             for deploy in planned.deploys where deploy.target == path && !sections.contains(deploy.section) {

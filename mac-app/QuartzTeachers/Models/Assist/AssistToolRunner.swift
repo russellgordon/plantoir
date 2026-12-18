@@ -5836,7 +5836,7 @@ final class AssistToolRunner {
             do {
                 try await step.makeOffTheMainActor()
                 return outcome
-            } catch JournaledStepError.refused(.couldNotWrite(let path, _), _)
+            } catch JournaledStepError.refused(.couldNotWrite(let path, _, _), _)
                 where path.hasPrefix(UndoOp.scheduledDeployFamily + ":") && tries <= planned.schedules.count {
                 step.forgetExternal(path)
                 outcome = .couldNotTurnOff

@@ -20,11 +20,13 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    /// The two ways to tell the compiler not to check a data race, by the
-    /// name the tables use.
+    /// The three ways to tell the compiler not to check a data race, by the
+    /// name the tables use (`@preconcurrency` since Round 38 number 6:
+    /// zero allowed, on both sides).
     static let optOutSpellings: [String] = [
         "nonisolated(unsafe)",
         "@unchecked Sendable",
+        "@preconcurrency",
     ]
 
     /// What each name in `optOutSpellings` matches in code. The compiler
@@ -35,6 +37,7 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
     static let optOutPatterns: [String: String] = [
         "nonisolated(unsafe)": #"nonisolated\s*\(\s*unsafe\s*\)"#,
         "@unchecked Sendable": #"@unchecked\b"#,
+        "@preconcurrency": #"@preconcurrency\b"#,
     ]
 
     /// The expression for each name in `optOutSpellings`, compiled once
@@ -116,6 +119,12 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
         XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@unchecked Sendable", inLine: "extension Box: @unchecked Swift.Sendable {}"), 1)
         XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@unchecked Sendable", inLine: "final class Box: @unchecked"), 1)
         XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@unchecked Sendable", inLine: "let isUncheckedSendable: Bool = true"), 0)
+        // `@preconcurrency` quiets the check for what it marks (Round 38
+        // number 6): counted, zero allowed, on an import or a conformance.
+        XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@preconcurrency", inLine: "@preconcurrency import AppKit"), 1)
+        XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@preconcurrency", inLine: "extension Box: @preconcurrency Watcher {}"), 1)
+        XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@preconcurrency", inLine: "    // @preconcurrency is not used here"), 0)
+        XCTAssertTrue(DataRaceOptOutTripwireTests.optOutSpellings.contains("@preconcurrency"))
     }
 
     // MARK: - Functions

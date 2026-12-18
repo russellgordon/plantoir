@@ -191,6 +191,15 @@ nonisolated enum JournaledWriteOutcome: Equatable, Sendable {
 
 /// What stands in the way of a change, an undo or a redo. Each names the
 /// first page in the way, inside the working folder.
+/// Why a change could not be written, when the system said (Round 38
+/// number 9, #899 Mac E): EPERM is a file locked in the Finder; EACCES and
+/// EROFS are a read-only file or folder, or no permission.
+nonisolated enum UndoWriteProblem: Equatable, Sendable {
+    case notTold
+    case locked
+    case readOnly
+}
+
 nonisolated enum UndoRefusal: Equatable, Sendable {
 
     /// What the step changed has been changed since (`undo.wording.pageChangedSince`).
@@ -213,8 +222,9 @@ nonisolated enum UndoRefusal: Equatable, Sendable {
     /// U1, F1). Never `fileIsInUse`, which would tell the teacher a file is
     /// open somewhere when it is not. `diskIsFull` when the write was turned
     /// down for want of room, so Edit > Undo can say so (Round 33 number 1,
-    /// #899 Mac A).
-    case couldNotWrite(path: String, diskIsFull: Bool = false)
+    /// #899 Mac A). `problem` when the system said which (Round 38 number
+    /// 9): a file locked in the Finder, or one that is read-only.
+    case couldNotWrite(path: String, diskIsFull: Bool = false, problem: UndoWriteProblem = .notTold)
 
     /// Content the step needs is missing from the list.
     case contentMissing(path: String)

@@ -183,3 +183,7 @@ Tables: product 55 -> 9, tests 39 -> 2 (37 here plus the first piece's).
 - `@preconcurrency` (on an import or a conformance) also switches off the
   check for what it covers. Should the tripwire count it too? Not counted
   now; #1094 names only the two spellings. The app and tests use it 0 times.
+
+## `@preconcurrency` counted (Round 38 number 6, #899 Mac E, 2026-12-18)
+
+Russell: "We want to use approachable concurrency as intended by Apple." `@preconcurrency` also quiets a data-race check for what it marks (an import or a conformance), so the tripwire counts it as a third spelling (pattern `@preconcurrency\b`), zero allowed in `QuartzTeachers/` and `Tests/` (0 today; neither table gains a row). Checked by `testAnOptOutIsCountedInCodeAndNotInAComment` (`899-mac-e-mustfail.json` row 8).

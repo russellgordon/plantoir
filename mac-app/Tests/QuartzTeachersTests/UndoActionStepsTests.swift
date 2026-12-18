@@ -734,9 +734,22 @@ final class UndoActionStepsTests: XCTestCase {
         }
 
         // Get Ready: Edit > Undo takes the sheet's Go back, every page byte
-        // for byte, through the step it wrote on this test's own list.
+        // for byte, through the step it wrote on this test's own list, and
+        // Redo puts it back; the front page by the app's OWN runner,
+        // registered here (it passed before only on a runner another test
+        // left behind; #899 mac-d's review, LOW 1).
+        let runnersBefore: [String: UndoMaintainers.Runner] = UndoAppStartUpTests.registerTheAppsOwnRunners()
+        defer {
+            UndoAppStartUpTests.putBack(runnersBefore)
+        }
         let startOfYear: AssistFixture.Made = try startOfYearSection()
+        // The fixture publishes Day 2 without moving the front page; start
+        // from the front page the rule gives, as a teacher's folder is, so
+        // Undo's re-derivation by the rule is judged against it.
+        _ = SectionIndexPointer.repointIndex(forSection: 1, in: startOfYear.course)
         let pagesBefore: [String: Data] = UndoActionStepsTests.pages(of: startOfYear.course)
+        let indexURL: URL = SectionIndexPointer.indexURL(forSection: 1, in: startOfYear.course)
+        let frontPageBefore: String? = try? String(contentsOf: indexURL, encoding: .utf8)
         let go: StartOfYearSheetModel = StartOfYearSheetModel(
             course: startOfYear.course, sectionNumber: 1, workspaceURL: startOfYear.root
         )
@@ -746,6 +759,8 @@ final class UndoActionStepsTests: XCTestCase {
             return XCTFail("getting ready was not done: \(go.stage)")
         }
         XCTAssertNotEqual(UndoActionStepsTests.pages(of: startOfYear.course), pagesBefore, "getting ready changed nothing")
+        let pagesAfterGo: [String: Data] = UndoActionStepsTests.pages(of: startOfYear.course)
+        let frontPageAfterGo: String? = try? String(contentsOf: indexURL, encoding: .utf8)
         let ownList: URL = try XCTUnwrap(listFolders.last)
         let journal: UndoJournal = UndoJournal(folderURL: ownList)
         let workingRoot: URL = startOfYear.root
@@ -759,6 +774,16 @@ final class UndoActionStepsTests: XCTestCase {
             UndoActionStepsTests.pages(of: startOfYear.course), pagesBefore,
             "Edit > Undo did not put every page Get Ready wrote back"
         )
+        XCTAssertEqual(try? String(contentsOf: indexURL, encoding: .utf8), frontPageBefore, "after Undo the front page is not as before Go")
+
+        let redone: UndoOutcome = await journal.redoNewestAndRederive(
+            resolveRoot: { _ in workingRoot }, places: UndoMemoryPlaces()
+        )
+        guard case .redone = redone else {
+            return XCTFail("Edit > Redo did not do Get Ready again: \(redone)")
+        }
+        XCTAssertEqual(try? String(contentsOf: indexURL, encoding: .utf8), frontPageAfterGo, "after Redo the front page is not as Go left it")
+        XCTAssertEqual(UndoActionStepsTests.pages(of: startOfYear.course), pagesAfterGo, "Edit > Redo did not put every page Go wrote back")
     }
 
     /// Runs an action, counts the undo entries it gains, and, when it gains

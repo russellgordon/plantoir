@@ -2048,9 +2048,10 @@ nonisolated struct UndoAppPreferences: UndoExternalPlaces, @unchecked Sendable {
 /// maintainer this version knows, `sectionFrontPage`, is the app's own
 /// front-page rule (`SectionIndexPointer.repointIndex`, on the main actor:
 /// `UndoSectionFrontPage.rederive`), while the list is moved off the main
-/// actor. Until the app registers its runner (U7, with the switch), a
-/// step holding a `recompute` is NOT AVAILABLE to Undo or Redo, and
-/// recovery holds such a step open: it is never undone or settled with its
+/// actor. The app registers its runners when the process starts
+/// (`UndoAppStartUp`, from `PlantoirMain.main`); without one, a step
+/// holding a `recompute` is NOT AVAILABLE to Undo or Redo, and recovery
+/// holds such a step open: it is never undone or settled with its
 /// re-derivation skipped. Only `recoverAndRederive` settles a live step that
 /// keeps a file true by a rule, and it re-derives what it settles, outside
 /// the lock; re-deriving is idempotent.
