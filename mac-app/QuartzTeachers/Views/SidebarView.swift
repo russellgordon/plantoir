@@ -71,9 +71,6 @@ struct SidebarView: View {
     /// is not a one-way door.
     @State var linksChecklistFromTheMenu: LinksChecklistSheetModel?
 
-    /// The scheduled deploy the teacher is being asked about cancelling.
-    @State var cancelScheduleRequest: ScheduledDeployRequest?
-
     /// Bumped whenever a deploy is scheduled or cancelled. The rows read
     /// launchd rather than a stored list, and nothing about a file in
     /// `~/Library/LaunchAgents` is observable, so this is what tells the
@@ -651,28 +648,6 @@ struct SidebarView: View {
                 }
             }
         }
-        .alert(
-            ScheduledDeployRemovalWording.question,
-            isPresented: cancelScheduleRequestIsPresented,
-            presenting: cancelScheduleRequest
-        ) { request in
-            // Cancel leads and answers Escape; Remove trails (#987, Russell
-            // 2026-11-18). Cancel, not "Leave It Scheduled": the teacher
-            // started this, and Alerts says "Always use 'Cancel' to title a
-            // button that cancels the alert's action." Remove, so the two
-            // buttons do not share a verb (until #987 both said cancel). Remove keeps the
-            // destructive role, the only way a SwiftUI alert's action takes
-            // no Return (`AlertKeysTests`); whether these alerts stay red is
-            // open, #1000.
-            Button(ScheduledDeployRemovalWording.cancelButton, role: .cancel) {
-            }
-            .keyboardShortcut(.cancelAction)
-            Button(ScheduledDeployRemovalWording.removeButton, role: .destructive) {
-                cancelScheduledDeploy(request)
-            }
-        } message: { request in
-            Text(cancelMessage(for: request))
-        }
         .alert("Could not change the scheduled deploy", isPresented: scheduleProblemBinding) {
             Button("OK") {
                 scheduleProblem = nil
@@ -1031,17 +1006,6 @@ struct SidebarView: View {
         )
     }
 
-    var cancelScheduleRequestIsPresented: Binding<Bool> {
-        return Binding(
-            get: { cancelScheduleRequest != nil },
-            set: { isPresented in
-                if !isPresented {
-                    cancelScheduleRequest = nil
-                }
-            }
-        )
-    }
-
     var scheduleProblemBinding: Binding<Bool> {
         return Binding(
             get: { scheduleProblem != nil },
@@ -1127,19 +1091,9 @@ struct SidebarView: View {
         return "Deploying on its own at \(ScheduledDeploy.timeText(when)) on \(ScheduledDeploy.dayText(when)). Right-click to cancel. This Mac must be on and awake."
     }
 
-    /// What cancelling would mean, stated rather than implied.
-    func cancelMessage(for request: ScheduledDeployRequest) -> String {
-        guard let when = request.when else {
-            return ScheduledDeployRemovalWording.messageWithoutTime
-        }
-        return ScheduledDeployRemovalWording.message(
-            courseCode: request.course.displayCode,
-            sectionNumber: request.sectionNumber,
-            time: ScheduledDeploy.timeText(when),
-            day: ScheduledDeploy.dayText(when)
-        )
-    }
-
+    /// Removes the section's scheduled deploy at once, as one Undo step
+    /// (#1091, Russell's Round 37 number 9): no question first, since Edit
+    /// > Undo brings the schedule back.
     func cancelScheduledDeploy(_ request: ScheduledDeployRequest) {
         guard let workspaceURL = workspace.workspaceURL else {
             return
@@ -1949,11 +1903,11 @@ struct SidebarView: View {
         if let scheduledFor {
             Button(ScheduledDeployRemovalWording.menuItem, systemImage: "clock") {
                 select(row)
-                cancelScheduleRequest = ScheduledDeployRequest(
+                cancelScheduledDeploy(ScheduledDeployRequest(
                     course: course,
                     sectionNumber: sectionNumber,
                     when: scheduledFor
-                )
+                ))
             }
             .accessibilityIdentifier("cancelScheduledDeploy-\(course.code)-section\(sectionNumber)")
         } else if !course.isKeptForReference {
@@ -2379,7 +2333,7 @@ struct SidebarView: View {
         case .cancelScheduledDeploy:
             if let course, let sectionNumber,
                let when = scheduledDeployTime(courseCode: course.code, sectionNumber: sectionNumber, generation: scheduleGeneration) {
-                cancelScheduleRequest = ScheduledDeployRequest(course: course, sectionNumber: sectionNumber, when: when)
+                cancelScheduledDeploy(ScheduledDeployRequest(course: course, sectionNumber: sectionNumber, when: when))
             }
         case .getReadyForTheStartOfTheYear:
             if let course, let sectionNumber {

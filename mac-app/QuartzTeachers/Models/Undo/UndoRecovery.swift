@@ -1543,7 +1543,8 @@ nonisolated enum UndoPruning {
             // A zip a step moved to the held place (#899 u7-2) goes with
             // the step's content, by the same rule.
             if let folder = record.step.workingFolder, let root = resolveRoot(folder) {
-                UndoHeldByZip.releaseZipsInTheHeldPlace(of: record.step, root: root)
+                let neverWhollyMade: Bool = record.phase == .failed || record.phase == .rolledBack || record.phase == .interrupted
+                UndoHeldByZip.releaseZipsInTheHeldPlace(of: record.step, root: root, neverWhollyMade: neverWhollyMade)
             }
         }
     }

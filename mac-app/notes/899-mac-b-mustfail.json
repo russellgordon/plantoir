@@ -4,7 +4,9 @@
     "file": "mac-app/QuartzTeachers/Models/ScheduledDeployCleanup.swift",
     "find": "            calls: calls,\n            stopIfStillRunning: true\n",
     "replace": "            calls: calls\n",
-    "classes": ["RemoveCourseAsksAboutObsidianTests"],
+    "classes": [
+      "RemoveCourseAsksAboutObsidianTests"
+    ],
     "mustFail": "testObsidianStillOpenRemovesNothingWritesNothingAndSaysSo",
     "breaks": "Remove Course goes on with Obsidian still open"
   },
@@ -13,8 +15,65 @@
     "file": "mac-app/QuartzTeachers/Models/Undo/UndoObsidianHold.swift",
     "find": "            if op.knownKind == .removeTree && direction == .redo\n",
     "replace": "            if op.knownKind == .removeTree && direction == .redo && false\n",
-    "classes": ["RemoveCourseAsksAboutObsidianTests"],
+    "classes": [
+      "RemoveCourseAsksAboutObsidianTests"
+    ],
     "mustFail": "testRedoRemoveCourseWithTheCourseOpenAsks",
     "breaks": "Redo Remove Course asks nothing with the course open in Obsidian"
+  },
+  {
+    "row": 3,
+    "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+    "find": "        if !step.move(heldArchiveURL, to: archiveURL) {\n",
+    "replace": "        if false && !step.move(heldArchiveURL, to: archiveURL) {\n",
+    "classes": [
+      "UndoRemoveCourseStepTests"
+    ],
+    "mustFail": "testUndoRemoveCourseTakesItsArchiveOffArchivedAndRedoListsItAgain",
+    "breaks": "the removal's archive is never moved back into Archived by its step"
+  },
+  {
+    "row": 4,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+    "find": "                        held.append((zip: from, identity: heldBy.identity))\n",
+    "replace": "                        _ = from\n",
+    "classes": [
+      "UndoRemoveCourseStepTests"
+    ],
+    "mustFail": "testWhatIsHeldGoesWhenTheStepLeavesTheList",
+    "breaks": "an undone removal's held archive is never deleted when its step leaves the list"
+  },
+  {
+    "row": 5,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+    "find": "                        putBack(from, at: heldBy.zip, identity: heldBy.identity, root: root)\n",
+    "replace": "                        _ = from\n",
+    "classes": [
+      "UndoRemoveCourseStepTests"
+    ],
+    "mustFail": "testARolledBackRemovalLeavesNothingHeld",
+    "breaks": "a rolled-back removal's archive stays hidden in the held place"
+  },
+  {
+    "row": 6,
+    "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+    "find": "            try? fileManager.moveItem(at: heldArchiveURL, to: archiveURL)\n",
+    "replace": "            _ = heldArchiveURL\n",
+    "classes": [
+      "UndoRemoveCourseStepTests"
+    ],
+    "mustFail": "testARefusedRemovalLeavesNothingHeld",
+    "breaks": "a removal refused before its step is written leaves its archive hidden"
+  },
+  {
+    "row": 7,
+    "file": "mac-app/QuartzTeachers/Models/ScheduledDeployRemovalWording.swift",
+    "find": "    static let menuItem: String = \"Remove Scheduled Deploy\"\n",
+    "replace": "    static let menuItem: String = \"Remove Scheduled Deploy\"\n    static let question: String = \"Remove the scheduled deploy?\"\n",
+    "classes": [
+      "ScheduledDeployCleanupTests"
+    ],
+    "mustFail": "testRemovingAScheduledDeploySaysRemoveAndAsksNothing",
+    "breaks": "the app still carries Remove Scheduled Deploy's question"
   }
 ]

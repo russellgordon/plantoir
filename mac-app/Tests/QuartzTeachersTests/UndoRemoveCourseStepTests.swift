@@ -7,8 +7,9 @@ import XCTest
 /// set for later that the removal cancels as an `external` op and the
 /// reference shelf's record as its own op, all or none. Undo puts the
 /// folder back from the archive and sets the deploys again while their
-/// moment is ahead; Redo removes it again; the archive stays in Archived
-/// either way.
+/// moment is ahead; Redo removes it again. The archive is listed under
+/// Archived exactly while the folder is removed (Round 37 number 11):
+/// Undo takes it into the hidden held place, Redo lists it again.
 ///
 /// Every test runs the door LIVE (`JournaledStep.modeOverride`), as U7
 /// will, with the list in a folder of its own, launchd a fake and the
@@ -251,7 +252,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
 
     /// (2) Undo brings the course back byte for byte from the archive, the
     /// shelf's placement and the deploy set for later with it; the archive
-    /// stays in Archived.
+    /// is no longer listed under Archived (Round 37 number 11).
     func testUndoBringsTheCourseBackAndTheDeploy() async throws {
         let course: Course = try makeCourse()
         try shelveTheCourse()
@@ -263,10 +264,10 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(snapshotOfTheCourse(), before, "the course is back byte for byte")
         XCTAssertTrue(isScheduled(label), "the deploy set for later is set again")
         XCTAssertEqual(placementOfTheCourse(), "g-0000abcd")
-        XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
+        XCTAssertEqual(archives().count, 0, "the archive is no longer in Archived")
     }
 
-    /// (3) Redo removes it again; the archive still stays.
+    /// (3) Redo removes it again and lists the archive again.
     func testRedoRemovesTheCourseAgain() async throws {
         let course: Course = try makeCourse()
         let label: String = try scheduleADeploy(section: 2, at: Date().addingTimeInterval(7 * 86_400))
@@ -319,6 +320,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         let valuesBefore: NSDictionary? = try JSONSerialization.jsonObject(with: try XCTUnwrap(settingsBefore)) as? NSDictionary
         XCTAssertEqual(valuesAfter, valuesBefore, "the settings hold section 2 again")
         XCTAssertTrue(isScheduled(label))
+        XCTAssertEqual(archives().count, 0, "the section's archive is no longer in Archived")
         XCTAssertEqual(redo(), .redone(seq: 1))
         XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("section2").path))
         XCTAssertFalse(isScheduled(label))
@@ -379,7 +381,12 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertNotEqual(try steps().first?.phase, .begun, "recovery settled the step")
         let courseIsThere: Bool = FileManager.default.fileExists(atPath: courseURL.path)
         XCTAssertEqual(courseIsThere, isScheduled(label), "the deploy goes with the folder, all or none")
-        XCTAssertEqual(archives().count, 1, "the archive stays either way")
+        // Settled back, the archive is listed as a refused removal's is,
+        // once the list's prune follows recovery (Round 37 number 11).
+        try UndoJournal(folderURL: listFolder, processIsAlive: { _ in false }).withLock { writer in
+            UndoPruning.prune(writer, resolveRoot: { _ in workingRoot })
+        }
+        XCTAssertEqual(archives().count, 1, "the archive is in Archived either way")
     }
 
     /// (8) The archive moved to the Trash by Delete Archive: Undo Remove
@@ -513,7 +520,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
         XCTAssertEqual(undo(), .undone(seq: 1), "Redo held them again")
         XCTAssertEqual(snapshotOfTheCourse(), before)
-        XCTAssertEqual(archives().count, 1)
+        XCTAssertEqual(archives().count, 0, "undone: the archive is held, not listed")
     }
 
     /// (10) The same for Remove Section.
@@ -561,6 +568,9 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertNotEqual(try steps().first?.phase, .begun, "recovery settled the step")
         if FileManager.default.fileExists(atPath: courseURL.path) {
             XCTAssertEqual(snapshotOfTheCourse(), before, "all back")
+            try UndoJournal(folderURL: listFolder, processIsAlive: { _ in false }).withLock { writer in
+                UndoPruning.prune(writer, resolveRoot: { _ in workingRoot })
+            }
             XCTAssertEqual(everythingInTheHeldPlace(), [], "rolled back: nothing held for the step")
         } else {
             XCTAssertEqual(undo(), .undone(seq: 1), "all forward, and Undo is offered")
@@ -577,14 +587,14 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertTrue(result.didRemove, result.problem ?? "")
         XCTAssertEqual(zipsInTheHeldPlace().count, 1, "the left-out items are held while the step is on the list")
         XCTAssertEqual(undo(), .undone(seq: 1))
-        XCTAssertEqual(zipsInTheHeldPlace().count, 1, "still held: Redo needs them")
+        XCTAssertEqual(zipsInTheHeldPlace().count, 2, "still held: Redo needs them, and the archive with them")
         // A new step: the undone removal leaves the list.
         _ = try UndoContractKinds.moveAPage(
             from: "courses/OTHER/a.md", to: "courses/OTHER/b.md", root: root, journal: journal(), places: UndoMemoryPlaces()
         )
         XCTAssertEqual(zipsInTheHeldPlace(), [], "pruned with the step")
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/HEAD").path), "the course keeps its own")
-        XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
+        XCTAssertEqual(archives().count, 0, "the undone removal's archive went with its step")
     }
 
     // MARK: - Tests: the held zip refused, failed or under way (review of the Round 14 fix)
@@ -631,6 +641,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(result.problem, ScheduledDeployCleanup.couldNotTurnItOff(courseCode: "ICS3U", sections: [1]))
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/HEAD").path), "nothing removed")
         XCTAssertEqual(everythingInTheHeldPlace(), [], "nothing held for a refused removal")
+        XCTAssertEqual(archives().count, 1, "a refused removal's archive stays in Archived")
 
         // Refused before the step reaches the list (the list cannot be
         // written): no step, so no prune lets go of the held zip; the
@@ -642,6 +653,8 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertFalse(refusedBeforeTheList.didRemove)
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent(".git/HEAD").path), "nothing removed")
         XCTAssertEqual(everythingInTheHeldPlace(), [], "nothing held for a removal refused before the list")
+        // Made in the same second as the first, so by the same name.
+        XCTAssertFalse(archives().isEmpty, "the refused removal's archive stays in Archived")
     }
 
     /// (16) Killed just after the step began: recovery at the next launch
@@ -665,6 +678,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(try steps().first?.phase, .failed, "rolled back")
         XCTAssertEqual(snapshotOfTheCourse(), before, "all back")
         XCTAssertEqual(everythingInTheHeldPlace(), [], "nothing held for a rolled-back removal")
+        XCTAssertEqual(archives().count, 1, "a rolled-back removal's archive is listed under Archived")
     }
 
     /// (15) The held zip is a copy of the course for as long as it runs,
@@ -702,6 +716,93 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertFalse(seenHeldWithoutACopy, "the held zip was written with no copy recorded, so Quit would not wait for it")
         XCTAssertTrue(seenHeldWithACopy, "the held zip was seen being written")
         XCTAssertEqual(CourseActivity.activeCopies.count, 0, "the copy ended with the zip")
+    }
+
+    // MARK: - Tests: listed under Archived exactly while removed (Round 37 number 11)
+
+    /// The archives the Archived list itself shows, by file name.
+    func listedUnderArchived() -> [String] {
+        var names: [String] = []
+        for item in WorkspaceModel.findArchivedItems(in: coursesURL) {
+            names.append(item.fileURL.lastPathComponent)
+        }
+        names.sort()
+        return names
+    }
+
+    /// (17) Undo of Remove Course takes its archive off Archived into the
+    /// held place; Redo lists it again, that very file; a second Undo and
+    /// Redo still find it.
+    func testUndoRemoveCourseTakesItsArchiveOffArchivedAndRedoListsItAgain() async throws {
+        let course: Course = try makeCourse()
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        let archive: String = try XCTUnwrap(archives().first)
+        XCTAssertEqual(listedUnderArchived(), [archive], "listed while the course is removed")
+        let archiveURL: URL = backupsURL.appendingPathComponent(archive)
+        guard case .file(let identity) = UndoFileIdentity.read(atPath: archiveURL.path) else {
+            return XCTFail("the archive cannot be read")
+        }
+
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertEqual(listedUnderArchived(), [], "not listed once the course is back")
+        XCTAssertTrue(zipsInTheHeldPlace().contains(archive), "kept out of sight for Redo")
+
+        XCTAssertEqual(redo(), .redone(seq: 1))
+        XCTAssertEqual(listedUnderArchived(), [archive], "listed again")
+        XCTAssertEqual(UndoFileIdentity.read(atPath: archiveURL.path), .file(identity), "that very archive")
+        XCTAssertFalse(zipsInTheHeldPlace().contains(archive))
+
+        XCTAssertEqual(undo(), .undone(seq: 1), "the step still finds its archive")
+        XCTAssertEqual(listedUnderArchived(), [])
+        XCTAssertEqual(redo(), .redone(seq: 1))
+        XCTAssertEqual(listedUnderArchived(), [archive])
+    }
+
+    /// (18) The same for Remove Section.
+    func testUndoRemoveSectionTakesItsArchiveOffArchivedAndRedoListsItAgain() async throws {
+        let course: Course = try makeCourse()
+        let result: ScheduledDeployCleanup.RemovalResult = await removeSection(2, of: course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        let archive: String = try XCTUnwrap(archives().first)
+        XCTAssertEqual(listedUnderArchived(), [archive])
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.appendingPathComponent("section2").path))
+        XCTAssertEqual(listedUnderArchived(), [], "not listed once the section is back")
+        XCTAssertEqual(redo(), .redone(seq: 1))
+        XCTAssertEqual(listedUnderArchived(), [archive], "listed again")
+    }
+
+    /// (19) An archive made earlier, by another removal of the same
+    /// course, is not touched by an Undo of a later one.
+    func testAnEarlierRemovalsArchiveIsNotTouched() async throws {
+        let course: Course = try makeCourse()
+        let first: ScheduledDeployCleanup.RemovalResult = await removeSection(2, of: course)
+        XCTAssertTrue(first.didRemove, first.problem ?? "")
+        let earlier: String = try XCTUnwrap(archives().first)
+        let earlierData: Data = try Data(contentsOf: backupsURL.appendingPathComponent(earlier))
+        let reread: Course = Course(
+            code: "ICS3U", directoryURL: courseURL,
+            configuration: try CourseConfiguration(contentsOf: courseURL.appendingPathComponent("course_config.json"))
+        )
+        let second: ScheduledDeployCleanup.RemovalResult = await removeCourse(reread)
+        XCTAssertTrue(second.didRemove, second.problem ?? "")
+        XCTAssertEqual(listedUnderArchived().count, 2)
+        XCTAssertEqual(undo(), .undone(seq: 2))
+        XCTAssertEqual(listedUnderArchived(), [earlier], "the earlier archive is still listed")
+        XCTAssertEqual(try Data(contentsOf: backupsURL.appendingPathComponent(earlier)), earlierData, "byte for byte")
+    }
+
+    /// (20) The list's prune of a removal that stands keeps its archive in
+    /// Archived: it is the teacher's.
+    func testThePruneOfAStandingRemovalKeepsItsArchive() async throws {
+        let course: Course = try makeCourse()
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+        let record: UndoStepRecord = try XCTUnwrap(try steps().first)
+        UndoHeldByZip.releaseZipsInTheHeldPlace(of: record.step, root: root)
+        XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
     }
 }
 

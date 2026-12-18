@@ -219,12 +219,16 @@ enum CourseArchiver {
     /// Returns the archive that was written.
     ///
     /// **One step** (#899 u7-3): the archive is made first, as it always
-    /// was, and stays in Archived whatever happens next; then the folder is
+    /// was; then the folder is
     /// taken out as a `removeTree` held by that archive (`heldBy`), with
     /// each deploy set for later in `deploysToTurnOff` as an `external` op
     /// to nothing and the reference shelf's record of the course
     /// (`ReferenceShelfStore.forgetRemoved`), all or none. Undo puts the
-    /// course back from the archive; Redo removes it again.
+    /// course back from the archive; Redo removes it again. The archive is
+    /// listed under Archived exactly while the course is removed (#899 Mac
+    /// B, Round 37 number 11): the step moves it there from the held place,
+    /// so Undo takes it off the list and Redo lists it again; a removal
+    /// refused before its step is made leaves it in Archived.
     ///
     /// `beforeRemoving` runs after the zip and before the step: a removal
     /// refuses there, by throwing, when the course became busy during the
@@ -254,6 +258,17 @@ enum CourseArchiver {
             of: courseURL, heldBy: archiveURL, rule: .courseFolder, course: course,
             coursesDirectoryURL: coursesDirectoryURL, into: handed
         )
+        // Listed under Archived exactly while the course is removed (Round
+        // 37 number 11): held out of sight until the step's own move.
+        let heldArchiveURL: URL
+        do {
+            heldArchiveURL = try await holdingTheArchiveForItsMove(
+                archiveURL, coursesDirectoryURL: coursesDirectoryURL, into: handed
+            )
+        } catch {
+            CourseArchiver.letGoOfLeftOut(leftOutZip, after: error)
+            throw error
+        }
         for deploy in deploysToTurnOff {
             step.setExternal(deploy.target, from: deploy.value, to: nil)
         }
@@ -274,6 +289,7 @@ enum CourseArchiver {
         } catch {
             shelfLock.release()
             CourseArchiver.letGoOfLeftOut(leftOutZip, after: error)
+            CourseArchiver.putTheArchiveBack(heldArchiveURL, at: archiveURL, after: error)
             throw error
         }
         shelfLock.release()
@@ -324,11 +340,22 @@ enum CourseArchiver {
         // A section whose folder is already gone has only its settings to
         // change. What the archive leaves out is held for the step (Round 14).
         var leftOutZip: URL?
+        var heldArchiveURL: URL?
         if FileManager.default.fileExists(atPath: sectionURL.path) {
             leftOutZip = try await holdingWhatTheArchiveLeavesOut(
                 of: sectionURL, heldBy: archiveURL, rule: .everyItem, course: course,
                 coursesDirectoryURL: coursesDirectoryURL, into: handed
             )
+            // Listed under Archived exactly while the section is removed
+            // (Round 37 number 11), as for a whole course.
+            do {
+                heldArchiveURL = try await holdingTheArchiveForItsMove(
+                    archiveURL, coursesDirectoryURL: coursesDirectoryURL, into: handed
+                )
+            } catch {
+                CourseArchiver.letGoOfLeftOut(leftOutZip, after: error)
+                throw error
+            }
         }
         do {
             var remainingSections: [Int] = []
@@ -356,6 +383,9 @@ enum CourseArchiver {
             course.configuration.finishRecord(plannedSettings, leaveTheSectionOut)
         } catch {
             CourseArchiver.letGoOfLeftOut(leftOutZip, after: error)
+            if let heldArchiveURL {
+                CourseArchiver.putTheArchiveBack(heldArchiveURL, at: archiveURL, after: error)
+            }
             throw error
         }
 
@@ -540,6 +570,61 @@ enum CourseArchiver {
                 folderURL, heldBy: archiveURL, rule: rule, workingFolderURL: workingFolderURL, into: handed.step
             )
         }.value
+    }
+
+    /// Renames a removal's archive into the hidden held place
+    /// (`UndoHeldByZip.heldPlace`, the same name) and plans the step's move
+    /// of it back to `archiveURL`, made with the step (#899 Mac B, Russell's
+    /// Round 37 number 11): Undo takes it off Archived into the held place,
+    /// Redo lists it again, and the `removeTree`'s `heldBy` names it in
+    /// Archived, where the step leaves it (`UndoHeldByZip.zipNow`). A rename
+    /// keeps the identity the take-out read. Gives back the held place's
+    /// copy; the caller puts it back if the step is not made.
+    nonisolated static func holdTheArchiveForItsMove(
+        _ archiveURL: URL, workingFolderURL: URL, into step: JournaledStep
+    ) throws -> URL {
+        let heldURL: URL = workingFolderURL.appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+        try FileManager.default.createDirectory(at: heldURL, withIntermediateDirectories: true)
+        let heldArchiveURL: URL = heldURL.appendingPathComponent(archiveURL.lastPathComponent)
+        try FileManager.default.moveItem(at: archiveURL, to: heldArchiveURL)
+        if !step.move(heldArchiveURL, to: archiveURL) {
+            try? FileManager.default.moveItem(at: heldArchiveURL, to: archiveURL)
+            let refusal: UndoRefusal = .cannotTellNow(path: archiveURL.lastPathComponent)
+            throw JournaledStepError.refused(refusal, fileName: archiveURL.lastPathComponent)
+        }
+        return heldArchiveURL
+    }
+
+    /// `holdTheArchiveForItsMove` off the main actor: the move's plan reads
+    /// the whole archive, which can take a moment for a large course.
+    private static func holdingTheArchiveForItsMove(
+        _ archiveURL: URL, coursesDirectoryURL: URL, into handed: StepHandedOver
+    ) async throws -> URL {
+        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+        return try await Task.detached(priority: .userInitiated) {
+            return try CourseArchiver.holdTheArchiveForItsMove(
+                archiveURL, workingFolderURL: workingFolderURL, into: handed.step
+            )
+        }.value
+    }
+
+    /// Puts a removal's archive back in Archived when its step was not made
+    /// (refused, or the list not written), so it stays there as before
+    /// Round 37 number 11. A step a test stopped part way, or one left part
+    /// way, is the list's recovery's to settle, its move with it: left.
+    nonisolated static func putTheArchiveBack(_ heldArchiveURL: URL, at archiveURL: URL, after error: Error) {
+        if let stepError = error as? JournaledStepError {
+            switch stepError {
+            case .stoppedByATest, .leftPartWay, .couldNotFinish:
+                return
+            default:
+                break
+            }
+        }
+        let fileManager: FileManager = FileManager.default
+        if fileManager.fileExists(atPath: heldArchiveURL.path) && !fileManager.fileExists(atPath: archiveURL.path) {
+            try? fileManager.moveItem(at: heldArchiveURL, to: archiveURL)
+        }
     }
 
     /// Deletes a held zip whose step was not made (refused, or the list not

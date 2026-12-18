@@ -37,3 +37,17 @@ Mac A review H2, M1, the deploy.py LOW; Mac B items 2 (Round 37 number 11), 3 (#
 ## Set aside
 
 - A refusal while another change is under way with no course known still makes the window say "nothing to undo". Log: "another change was under way".
+
+## Done: Round 37 number 11 and #1091 (fourth writer, started 19:04, hard stop 20:44)
+
+- Round 37 number 11: Remove Course and Remove Section make their archive in Archived, rename it into the held place (same name) before the step, and plan the step's own move of it back (`CourseArchiver.holdTheArchiveForItsMove`); `heldBy.zip` names it in Archived, so u7-4's `zipNow` reads it there going back and at the move's `from` going forward. Undo takes it off Archived, Redo lists it again (that very file), as often as asked. Refused before the step is written: renamed back (`putTheArchiveBack`). The list's prune: the `from` copy in the held place is deleted once an undone step leaves the list; for a step failed, rolled back or interrupted it is renamed back into Archived (`UndoHeldByZip.putBack`), so a refused or settled-back removal leaves its archive listed, as before. A section whose folder was already gone keeps the old way (no `removeTree`, the archive stays listed): set aside.
+- Contract: `file-formats.json` -> `undoJournal.opKinds.removeTree` and `shared-rules.json` -> `scheduledDeployCancellation.order`, Round 37 sentences (prose only).
+- #1091: Remove Scheduled Deploy asks nothing first, from the Section menu and the right-click menu: `SidebarView.cancelScheduledDeploy` at once (already one Undo step, u7-9). Every way a teacher removes a schedule on the Mac is that step (both doors of the command; the assistants' cancel_scheduled_deploy, which never asked); Plantoir's own turn-offs (overdue, kept for reference) never asked. The five words of the question stay in `removingOne.words` for Windows' `RemovalQuestionsContractTests` until S6; the rule says so.
+- Tests: `UndoRemoveCourseStepTests` (20: four new, eight changed), `ScheduledDeployCleanupTests` (`testRemovingAScheduledDeploySaysRemoveAndAsksNothing`), `UndoWriterScanTests` (two counts with reasons). Run: those plus `UndoRestoreFromArchivedStepTests`, `CourseArchiverTests`, `RemoveCourseAsksAboutObsidianTests`, `SubjectMenuLayoutTests`, `AlertKeysTests`: 111 of 111 (1 skipped). Must-fail rows 3 to 7.
+- Windows: ledger comments for E3g and #1091 (S6), no new key. Classes to run: `NamedGapLedgerTests`, `RemovalQuestionsContractTests`, `ContractTests`.
+- Help, listed not changed: `help/pages/schedule-deploy.md` "Remove a scheduled deploy" step 2 (the alert and its Remove button); `help/controls.json` `removeScheduledDeployQuestion`, `removeScheduledDeployButton` and the Cancel control.
+
+### Set aside
+- Remove Section of a section whose folder is already gone: its archive stays listed after Undo. Log: "removed section <N>" with no folder taken out.
+- Two removals of one course in the same second share an archive name (an older behaviour, not this piece's). Log: two "removed" lines in one second.
+- A file already in the held place by the archive's name: the removal fails. Log: "Could not remove" with "already exists".
