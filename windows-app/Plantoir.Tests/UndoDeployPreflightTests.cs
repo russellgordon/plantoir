@@ -56,7 +56,7 @@ public sealed class UndoDeployPreflightTests : IDisposable
 
     private Course MakeCourse()
     {
-        Course course = ModelTests.MakeCourse(_root, "ICS3U", ConfigBefore);
+        Course course = SectionAdderTests.MakeCourse(_root, "ICS3U", ConfigBefore);
         Directory.CreateDirectory(Path.GetDirectoryName(ClassPage)!);
         File.WriteAllBytes(ClassPage, Encoding.UTF8.GetBytes(ClassPageBefore));
         return course;
