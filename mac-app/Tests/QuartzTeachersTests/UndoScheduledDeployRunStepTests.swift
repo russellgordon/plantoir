@@ -300,7 +300,7 @@ final class UndoScheduledDeployRunStepTests: XCTestCase {
         )
         XCTAssertTrue(source.contains("keepingFolderLegsIn: { (destinationPath: String) -> URL in"))
         XCTAssertTrue(source.contains("buildReportFile: runsReportFile"))
-        XCTAssertTrue(source.contains("folderLegs: runsFolderLegs, buildReportFile: runsReportFile"))
+        XCTAssertTrue(source.contains("folderLegs: runsFolderLegs.value, buildReportFile: runsReportFile"))
         XCTAssertTrue(source.contains("keepReplacedIn: keepReplacedIn"))
     }
 }
