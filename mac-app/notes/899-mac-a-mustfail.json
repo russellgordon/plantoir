@@ -40,7 +40,7 @@
     "classes": [
       "TheWordsApprovedOn1217Tests"
     ],
-    "mustFail": "testAFileThatIsNotAPageIsNeverNamed",
+    "mustFail": "testAFileOfPlantoirsOwnIsNeverNamed",
     "breaks": "a hidden file is named"
   },
   {
@@ -71,8 +71,7 @@
     "find": "        return \"To take this back, choose Edit > Undo. After that, the backup “\\(backup)” is the way back.\"",
     "replace": "        return \"You can undo this from this section's menu. After that, the backup “\\(backup)” is the way back.\"",
     "classes": [
-      "TheWordsApprovedOn1217Tests",
-      "StartOfYearTests"
+      "TheWordsApprovedOn1217Tests"
     ],
     "mustFail": "testGetReadysFinishedSheetPointsAtEditUndo",
     "breaks": "Get Ready's finished sheet does not point at Edit > Undo"
@@ -116,10 +115,9 @@
     "find": "then choose Edit ▸ Undo Deploy again.\"",
     "replace": "then choose Edit ▸ Undo Deploy Section {number} again.\"",
     "classes": [
-      "UndoWebsiteOpFormatTests",
-      "UndoDeployWebHostTests"
+      "UndoWebsiteOpFormatTests"
     ],
-    "mustFail": "UndoWebsiteOpFormatTests (the words against the contract)",
+    "mustFail": "testTheWordsAreRussellsLetterForLetter",
     "breaks": "Undo Deploy's host alert names the old menu item"
   },
   {
@@ -141,7 +139,7 @@
     "classes": [
       "AssistContractTests"
     ],
-    "mustFail": "AssistContractTests (the generated wording against assist-wording.json)",
+    "mustFail": "testTheCommittedWordingIsWhatTheAppSays",
     "breaks": "the dropped sentence after other classes move comes back"
   },
   {
@@ -150,10 +148,9 @@
     "find": "            if before == .string(unknownBefore) {\n                return .beforeUnknown\n            }\n",
     "replace": "            if before == .string(unknownBefore) {\n                return .changedSince\n            }\n",
     "classes": [
-      "UndoWebsiteOpFormatTests",
-      "UndoDeployWebHostTests"
+      "UndoWebsiteOpFormatTests"
     ],
-    "mustFail": "UndoWebsiteOpFormatTests.testTheContractReplaysThroughSwiftsReaders; UndoDeployWebHostTests.testAnUnknownBeforeSaysItCouldNotTellWhatTheWebsiteShowed",
+    "mustFail": "testTheContractReplaysThroughSwiftsReaders",
     "breaks": "an unknown before is answered as a change since again"
   },
   {
@@ -166,5 +163,38 @@
     ],
     "mustFail": "testAnUnknownBeforeSaysItCouldNotTellWhatTheWebsiteShowed",
     "breaks": "the refusal shows the host-did-not-answer message"
+  },
+  {
+    "row": 16,
+    "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+    "find": "                            place = destination\n",
+    "replace": "",
+    "classes": [
+      "UndoDeployFolderAndFirstTests"
+    ],
+    "mustFail": "testAFolderThatCannotBeWrittenNamesTheDeploysFolder",
+    "breaks": "Undo Deploy to a folder that cannot be written names the file inside it, not the deploy's folder (H2)"
+  },
+  {
+    "row": 17,
+    "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+    "find": "        let fileExtension: String = URL(fileURLWithPath: String(last)).pathExtension.lowercased()\n",
+    "replace": "        if last.contains(\".\") && !last.lowercased().hasSuffix(\".md\") {\n            return false\n        }\n        let fileExtension: String = URL(fileURLWithPath: String(last)).pathExtension.lowercased()\n",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testAnyFileOfTheTeachersIsNamedAsTheFinderShowsIt",
+    "breaks": "a teacher's picture or video is not named: nothing is said (M1)"
+  },
+  {
+    "row": 18,
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistToolRunner.swift",
+    "find": "        case .refusedWithoutWords:\n",
+    "replace": "        case .refusedWithoutWords:\n            if direction == UndoDirection.backward {\n                return AssistToolOutcome.refused(AssistWording.nothingToUndoInThisWorkingFolder)\n            }\n",
+    "classes": [
+      "TheWordsApprovedOn1217Tests"
+    ],
+    "mustFail": "testTheWindowNeverSaysNothingToUndoForAStepStillOnTheList",
+    "breaks": "the window says there is nothing to undo while the refused step is still on the list (M1)"
   }
 ]
