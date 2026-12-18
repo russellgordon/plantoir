@@ -277,7 +277,7 @@ final class DeployTokenTests: XCTestCase {
     func testKeepMyOldTokenChangesNothing() async throws {
         let trail: () -> String = try useATrailOfItsOwn()
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .cloudflare)
-        panel.settings = AppSettings(defaults: TestDefaults.make())
+        panel.settings = AppSettings(store: TestDefaults.makeStore())
         panel.status = .answered(DeployTokenAnswer(saved: true, answer: "accepted", endsOn: nil, problem: nil, unreachable: []))
         var calls: Int = 0
         panel.findWorkingFolder = {
@@ -299,7 +299,7 @@ final class DeployTokenTests: XCTestCase {
     func testARefusedTokenKeepsTheSheetOpenWithItsReason() async throws {
         let trail: () -> String = try useATrailOfItsOwn()
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .cloudflare)
-        panel.settings = AppSettings(defaults: TestDefaults.make())
+        panel.settings = AppSettings(store: TestDefaults.makeStore())
         panel.findWorkingFolder = {
             return URL(fileURLWithPath: "/nonexistent-working-folder")
         }
@@ -339,7 +339,7 @@ final class DeployTokenTests: XCTestCase {
     func testCancelWaitsWhileASaveIsUnderWay() async throws {
         let trail: () -> String = try useATrailOfItsOwn()
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
-        panel.settings = AppSettings(defaults: TestDefaults.make())
+        panel.settings = AppSettings(store: TestDefaults.makeStore())
         panel.findWorkingFolder = {
             return URL(fileURLWithPath: "/nonexistent-working-folder")
         }
@@ -373,7 +373,7 @@ final class DeployTokenTests: XCTestCase {
     func testDontSaveItWhenNoTokenWasSavedBefore() async throws {
         let trail: () -> String = try useATrailOfItsOwn()
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
-        panel.settings = AppSettings(defaults: TestDefaults.make())
+        panel.settings = AppSettings(store: TestDefaults.makeStore())
         panel.findWorkingFolder = {
             return URL(fileURLWithPath: "/nonexistent-working-folder")
         }
@@ -399,7 +399,7 @@ final class DeployTokenTests: XCTestCase {
     /// ee9007303, which kept it silently.
     func testANewEndDateIsKeptAndWrittenOnTheTrailOnce() throws {
         let trail: () -> String = try useATrailOfItsOwn()
-        let settings: AppSettings = AppSettings(defaults: TestDefaults.make())
+        let settings: AppSettings = AppSettings(store: TestDefaults.makeStore())
         DeployTokenEndReport.keep(endsOn: "2027-07-01T00:00:00Z", source: .deploy, in: settings)
         XCTAssertEqual(settings.cloudflareTokenEndsOn, "2027-07-01T00:00:00Z")
         let learned: String = DeployTokenEndReport.trailLine(endsOn: "2027-07-01T00:00:00Z", source: .deploy)

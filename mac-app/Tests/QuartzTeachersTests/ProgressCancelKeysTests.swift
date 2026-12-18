@@ -194,8 +194,7 @@ final class ProgressCancelKeysTests: XCTestCase {
     override func setUp() async throws {
         useThrowawayTrail(prefix: "progress-cancel-keys-trail")
         settingsSuiteName = "ProgressCancelKeysTests-" + UUID().uuidString
-        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: settingsSuiteName))
-        settings = AppSettings(defaults: defaults)
+        settings = AppSettings(store: .suite(name: settingsSuiteName))
     }
 
     override func tearDown() async throws {

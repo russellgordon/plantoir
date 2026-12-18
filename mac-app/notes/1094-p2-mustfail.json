@@ -1,0 +1,35 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/PlantoirDefaults.swift",
+  "find": "            guard let stateDirectory else {\n                return UserDefaults.standard\n            }\n            suiteName = preferencesPath(inStateDirectory: stateDirectory)\n",
+  "replace": "            guard let stateDirectory else {\n                return UserDefaults(suiteName: \"/private/tmp/plantoir-1094-mustfail/preferences\") ?? UserDefaults.standard\n            }\n            suiteName = preferencesPath(inStateDirectory: stateDirectory)\n",
+  "classes": [
+   "PreferenceStoreTests"
+  ],
+  "mustFail": "testOffTheMainActorTheAppsStoreIsTheVeryObjectTheWindowsRead",
+  "breaks": "an Undo made off the main actor in a teacher's run writes a different store from the one the windows read"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/AppSettings.swift",
+  "find": "            forName: UserDefaults.didChangeNotification, object: nil, queue: nil\n",
+  "replace": "            forName: UserDefaults.didChangeNotification, object: defaults, queue: nil\n",
+  "classes": [
+   "PreferenceStoreTests"
+  ],
+  "mustFail": "testSettingsShowsAChangeWrittenThroughAnotherInstanceOfItsStore",
+  "breaks": "a Settings change undone through another instance of its store leaves Settings showing the old value"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/PlantoirDefaults.swift",
+  "find": "            suiteName = preferencesPath(inStateDirectory: stateDirectory)\n",
+  "replace": "            suiteName = preferencesPath(inStateDirectory: stateDirectory) + \"-x\"\n",
+  "classes": [
+   "PreferenceStoreTests"
+  ],
+  "mustFail": "testWithAStateFolderTheAppsStoreIsTheStateFoldersOwnPreferences",
+  "breaks": "a state-folder run's Undo writes a store the app never reads"
+ }
+]

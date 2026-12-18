@@ -53,7 +53,7 @@ final class AssistantSettingsTests: XCTestCase {
     private func library(gigabytes: Int64) -> AssistModelLibrary {
         return AssistModelLibrary(
             budget: budget(gigabytes: gigabytes),
-            settings: AppSettings(defaults: TestDefaults.make())
+            settings: AppSettings(store: TestDefaults.makeStore())
         )
     }
 
@@ -100,20 +100,21 @@ final class AssistantSettingsTests: XCTestCase {
     /// putting it in Settings rather than in the assistant window.
     @MainActor
     func testTheChoiceIsRememberedAcrossLaunches() {
-        let defaults: UserDefaults = TestDefaults.make()
-        let first: AppSettings = AppSettings(defaults: defaults)
+        let preferenceStore: PreferenceStore = TestDefaults.makeStore()
+        let first: AppSettings = AppSettings(store: preferenceStore)
         first.assistantModelChoice = .smaller
 
-        let second: AppSettings = AppSettings(defaults: defaults)
+        let second: AppSettings = AppSettings(store: preferenceStore)
         XCTAssertEqual(second.assistantModelChoice, .smaller)
     }
 
     /// An unreadable or retired setting falls back rather than refusing.
     @MainActor
     func testAnUnreadableSettingFallsBackToChoosingForMe() {
-        let defaults: UserDefaults = TestDefaults.make()
+        let preferenceStore: PreferenceStore = TestDefaults.makeStore()
+        let defaults: UserDefaults = TestDefaults.open(preferenceStore)
         defaults.set("enormous", forKey: AppSettings.assistantModelChoiceKey)
-        XCTAssertEqual(AppSettings(defaults: defaults).assistantModelChoice, .automatic)
+        XCTAssertEqual(AppSettings(store: preferenceStore).assistantModelChoice, .automatic)
     }
 
     // MARK: - What the teacher is told it costs
@@ -184,34 +185,34 @@ final class AssistantSettingsTests: XCTestCase {
     @MainActor
     func testTheAssistantAsksBeforeChangingAnythingUnlessToldOtherwise() {
         XCTAssertTrue(library(gigabytes: 48).asksBeforeChanging)
-        XCTAssertTrue(AppSettings(defaults: TestDefaults.make()).assistantAsksBeforeChanging)
+        XCTAssertTrue(AppSettings(store: TestDefaults.makeStore()).assistantAsksBeforeChanging)
     }
 
     /// The switch and the assistant read ONE stored answer. Two switches on
     /// one behaviour is how they come to disagree.
     @MainActor
     func testTheSwitchAndThePlanGateShareOneAnswer() {
-        let defaults: UserDefaults = TestDefaults.make()
-        let settings: AppSettings = AppSettings(defaults: defaults)
+        let preferenceStore: PreferenceStore = TestDefaults.makeStore()
+        let settings: AppSettings = AppSettings(store: preferenceStore)
         let panel: AssistModelLibrary = AssistModelLibrary(
             budget: budget(gigabytes: 48), settings: settings
         )
 
-        XCTAssertTrue(AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults)).isOn)
+        XCTAssertTrue(AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore)).isOn)
 
         panel.asksBeforeChanging = false
-        XCTAssertFalse(AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults)).isOn,
+        XCTAssertFalse(AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore)).isOn,
                        "The assistant is still asking after the switch was turned off")
 
         panel.asksBeforeChanging = true
-        XCTAssertTrue(AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults)).isOn)
+        XCTAssertTrue(AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore)).isOn)
     }
 
     /// A conversation already open follows the switch, without being reopened.
     @MainActor
     func testAnOpenConversationFollowsTheSwitch() {
-        let defaults: UserDefaults = TestDefaults.make()
-        let settings: AppSettings = AppSettings(defaults: defaults)
+        let preferenceStore: PreferenceStore = TestDefaults.makeStore()
+        let settings: AppSettings = AppSettings(store: preferenceStore)
         let panel: AssistModelLibrary = AssistModelLibrary(
             budget: budget(gigabytes: 48), settings: settings
         )
@@ -227,12 +228,13 @@ final class AssistantSettingsTests: XCTestCase {
     /// The answer given before the switch existed is still honoured.
     @MainActor
     func testAnAnswerGivenBeforeTheSwitchExistedIsCarriedOver() {
-        let defaults: UserDefaults = TestDefaults.make()
+        let preferenceStore: PreferenceStore = TestDefaults.makeStore()
+        let defaults: UserDefaults = TestDefaults.open(preferenceStore)
         defaults.set(true, forKey: AppSettings.retiredPlanModeOffKey)
 
-        XCTAssertFalse(AppSettings(defaults: defaults).assistantAsksBeforeChanging,
+        XCTAssertFalse(AppSettings(store: preferenceStore).assistantAsksBeforeChanging,
                        "A teacher who had already turned plans off was asked again")
-        XCTAssertFalse(AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults)).isOn)
+        XCTAssertFalse(AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore)).isOn)
     }
 
     /// Turning it off on the smaller assistant cautions rather than refuses —

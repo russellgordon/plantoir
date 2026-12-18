@@ -1979,22 +1979,30 @@ nonisolated extension UndoExternalPlaces {
     }
 }
 
-/// The app's own preferences (`PlantoirDefaults.shared`, the one store, which follows `--state-dir`), named
-/// `preference:<key>`.
+/// The app's own preferences (the store `PlantoirDefaults.shared` is, which
+/// follows `--state-dir`), named `preference:<key>`.
 ///
-/// Stays `@unchecked Sendable` (#1094): its one stored property is a `let`
-/// holding a `UserDefaults`, which Apple documents as thread-safe but the
-/// SDK does not mark `Sendable`; nothing else is stored.
-nonisolated struct UndoAppPreferences: UndoExternalPlaces, @unchecked Sendable {
+/// `Sendable`, checked by the compiler (#1094 P2): it holds the store's
+/// name, never a `UserDefaults`, and resolves the store at each use.
+nonisolated struct UndoAppPreferences: UndoExternalPlaces, Sendable {
 
     // MARK: - Stored properties
 
-    /// The store it reads and writes: the app's one store, or a test's own.
-    let store: UserDefaults
+    /// The store it reads and writes, by name: the app's own, or a test's.
+    /// Resolved at each read and write on the calling thread (#1094 P2), so
+    /// no `UserDefaults` is kept where another thread can reach it.
+    let store: PreferenceStore
+
+    // MARK: - Computed properties
+
+    /// The store, resolved now on this thread.
+    private var defaults: UserDefaults {
+        return PlantoirDefaults.defaultsOffTheMainActor(store)
+    }
 
     // MARK: - Initializer
 
-    init(store: UserDefaults = PlantoirDefaults.shared) {
+    init(store: PreferenceStore = .theApps) {
         self.store = store
     }
 
@@ -2013,7 +2021,7 @@ nonisolated struct UndoAppPreferences: UndoExternalPlaces, @unchecked Sendable {
         guard let key = UndoAppPreferences.preferenceKey(target) else {
             return .cannotTell
         }
-        guard let stored = store.object(forKey: key) else {
+        guard let stored = defaults.object(forKey: key) else {
             return .notSet
         }
         guard let value = UndoJSON.from(foundation: stored) else {
@@ -2027,14 +2035,14 @@ nonisolated struct UndoAppPreferences: UndoExternalPlaces, @unchecked Sendable {
             return false
         }
         guard let value else {
-            store.removeObject(forKey: key)
+            defaults.removeObject(forKey: key)
             return true
         }
         if !PropertyListSerialization.propertyList(value.foundation(), isValidFor: .binary) {
             // A JSON null, or an object holding one: no preference holds it.
             return false
         }
-        store.set(value.foundation(), forKey: key)
+        defaults.set(value.foundation(), forKey: key)
         return true
     }
 }

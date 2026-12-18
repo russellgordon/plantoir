@@ -31,8 +31,12 @@ class AppSettings {
     /// The app's own settings, used by every window.
     @MainActor static let shared: AppSettings = AppSettings()
 
-    /// Where these are remembered. Injected so a test can never write into
-    /// the real preferences.
+    /// Where these are remembered, by name. Injected so a test can never
+    /// write into the real preferences.
+    @ObservationIgnored private let store: PreferenceStore
+
+    /// The store `store` names, resolved once on the main actor: for the
+    /// app's own, `PlantoirDefaults.shared` itself.
     @ObservationIgnored private let defaults: UserDefaults
 
     /// The key holding the Cloudflare Account ID.
@@ -277,9 +281,11 @@ class AppSettings {
     // MARK: - Initializer
 
     init(
-        defaults: UserDefaults = PlantoirDefaults.shared,
+        store: PreferenceStore = .theApps,
         windows: @escaping @MainActor () -> UndoMenuWindows = { UndoMenuState.windowsNow() }
     ) {
+        self.store = store
+        let defaults: UserDefaults = PlantoirDefaults.defaults(for: store)
         self.defaults = defaults
         self.windows = windows
         let accountID: String = AppSettings.storedAccountID(in: defaults)
@@ -344,7 +350,7 @@ class AppSettings {
             return
         }
         let target: String = "preference:" + key
-        let preferences: UndoAppPreferences = UndoAppPreferences(store: defaults)
+        let preferences: UndoAppPreferences = UndoAppPreferences(store: store)
         var before: UndoJSON? = nil
         switch preferences.read(target) {
         case .value(let stored):
@@ -375,7 +381,7 @@ class AppSettings {
     /// Nothing is held when the store already holds `yes`.
     func holdTheFigureAddOnsChoice(_ answer: ObsidianFigureAddOnsAnswer) {
         let target: String = "preference:" + AppSettings.obsidianFigureAddOnsKey
-        let preferences: UndoAppPreferences = UndoAppPreferences(store: defaults)
+        let preferences: UndoAppPreferences = UndoAppPreferences(store: store)
         let after: UndoJSON = .string(answer.rawValue)
         var before: UndoJSON? = nil
         if case .value(let stored) = preferences.read(target) {
@@ -433,9 +439,16 @@ class AppSettings {
     /// Starts following the store: every change it reports (an Undo or a
     /// Redo of a Settings step, or another `AppSettings` on the same store)
     /// is shown here, without a step. An event from the store, never polling.
+    ///
+    /// Every store's notice is followed (`object: nil`, #1094 P2), not only
+    /// this instance's: an Undo or a Redo writes through an instance of the
+    /// store resolved on its own thread, which is a different object from
+    /// `defaults` in a state-folder run or a test, and whose notice names
+    /// that object. `followTheStore` reads only this store and changes only
+    /// what differs, so a notice from any other store changes nothing.
     private func followTheStoreFromNowOn() {
         storeObserver = NotificationCenter.default.addObserver(
-            forName: UserDefaults.didChangeNotification, object: defaults, queue: nil
+            forName: UserDefaults.didChangeNotification, object: nil, queue: nil
         ) { [weak self] _ in
             if Thread.isMainThread {
                 MainActor.assumeIsolated {

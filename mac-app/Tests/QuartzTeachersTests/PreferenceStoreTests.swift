@@ -93,8 +93,8 @@ final class PreferenceStoreTests: XCTestCase {
         let written: LockedValue<Bool> = LockedValue(false)
         let writeReturned: XCTestExpectation = expectation(description: "the write returned")
         let places: UndoAppPreferences = UndoAppPreferences(store: .suite(name: suiteName))
+        let target: String = "preference:" + AppSettings.previewOpensAtKey
         let thread: Thread = Thread {
-            let target: String = "preference:" + AppSettings.previewOpensAtKey
             written.value = places.write(target, .string(PreviewOpensAt.lastViewed.rawValue))
             writeReturned.fulfill()
         }

@@ -38,8 +38,7 @@ final class StopQuestionsContractTests: XCTestCase {
     func freshSettings() throws -> AppSettings {
         let suiteName: String = "StopQuestionsContractTests-" + UUID().uuidString
         suiteNames.append(suiteName)
-        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        return AppSettings(defaults: defaults)
+        return AppSettings(store: .suite(name: suiteName))
     }
 
     /// The contract's name for a question, as the mac's question.

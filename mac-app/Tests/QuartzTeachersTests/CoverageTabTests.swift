@@ -702,7 +702,7 @@ final class CoverageTabTests: XCTestCase {
     }
 
     private func workspace(log: OpenLog) -> WorkspaceModel {
-        let settings: AppSettings = AppSettings(defaults: TestDefaults.make())
+        let settings: AppSettings = AppSettings(store: TestDefaults.makeStore())
         settings.obsidianFigureAddOns = .no
         let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         var opening: ObsidianOpening = ObsidianOpening()

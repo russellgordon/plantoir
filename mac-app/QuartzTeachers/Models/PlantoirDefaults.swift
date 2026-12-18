@@ -57,11 +57,15 @@ nonisolated enum PlantoirDefaults {
     /// rule.
     static let locationNoteName: String = "plantoir-preferences-location.txt"
 
-    /// The store every product preference is read from and written to.
+    /// The store every product preference is read from and written to on
+    /// the main actor: the windows, `@AppStorage` and `AppSettings`.
     ///
-    /// `UserDefaults` is thread-safe (Apple documents it so) but not marked
-    /// `Sendable` in this SDK; the value is set once and never replaced.
-    nonisolated(unsafe) static let shared: UserDefaults = makeStore(stateDirectory: RealHome.stateDirectory)
+    /// `UserDefaults` is not `Sendable` in this SDK, so this one instance
+    /// stays on the main actor (#1094 P2). Code on any other thread names
+    /// the store instead (`PreferenceStore`) and resolves it at each use
+    /// (`defaultsOffTheMainActor(_:)`): with no state folder that gives
+    /// `UserDefaults.standard`, the very object this is.
+    @MainActor static let shared: UserDefaults = makeStore(stateDirectory: RealHome.stateDirectory)
 
     /// The preference keys AppKit and SwiftUI write for themselves, by
     /// prefix — measured by diffing the real domain's key set around a UI
@@ -151,6 +155,53 @@ nonisolated enum PlantoirDefaults {
         return folder + "/preferences"
     }
 
+    /// The store a name stands for, on the main actor: `shared` for the
+    /// app's own, so every `=== PlantoirDefaults.shared` guard keeps its
+    /// meaning; a new instance of the suite for a test's.
+    @MainActor static func defaults(for store: PreferenceStore) -> UserDefaults {
+        switch store {
+        case .theApps:
+            return shared
+        case .suite:
+            return defaultsOffTheMainActor(store)
+        }
+    }
+
+    /// The store a name stands for, resolved at this call on any thread.
+    /// Never kept: the caller reads or writes through it and lets it go.
+    static func defaultsOffTheMainActor(_ store: PreferenceStore) -> UserDefaults {
+        return defaultsOffTheMainActor(store, stateDirectory: RealHome.stateDirectory)
+    }
+
+    /// The resolution itself, as a function of the state folder, so a test
+    /// can pin both answers for the app's store.
+    ///
+    /// - With no state folder: `UserDefaults.standard`, which Foundation
+    ///   gives as the same object on every thread, and which `shared` is.
+    /// - With one: a new instance of the state folder's own path suite. It
+    ///   is the same storage `shared` uses, and nothing is written beside it
+    ///   (`makeStore` already left the note).
+    /// - A test's suite: a new instance of that suite.
+    static func defaultsOffTheMainActor(_ store: PreferenceStore, stateDirectory: URL?) -> UserDefaults {
+        var suiteName: String = ""
+        switch store {
+        case .theApps:
+            guard let stateDirectory else {
+                return UserDefaults.standard
+            }
+            suiteName = preferencesPath(inStateDirectory: stateDirectory)
+        case .suite(let name):
+            suiteName = name
+        }
+        guard let resolved = UserDefaults(suiteName: suiteName) else {
+            // Refused only for the app's own identifier or the global
+            // domain, which neither a path nor a test's name ever is. The
+            // real store is never the fallback (see `makeStore`).
+            preconditionFailure("Plantoir could not open its preferences at \(suiteName)")
+        }
+        return resolved
+    }
+
     /// The store for a process: the standard one without a state folder, a
     /// preferences file inside the folder with one.
     static func makeStore(stateDirectory: URL?) -> UserDefaults {
@@ -172,6 +223,18 @@ nonisolated enum PlantoirDefaults {
         // preferences is the failure this door exists to prevent.
         preconditionFailure("Plantoir could not open its preferences at \(path)")
     }
+}
+
+/// Which preferences store a piece of code reads and writes, by name
+/// (#1094 P2). A name is `Sendable` where a `UserDefaults` is not, so it can
+/// sit in an Undo step and travel to the thread that makes or undoes it.
+nonisolated enum PreferenceStore: Sendable, Equatable {
+
+    /// The app's own preferences: the teacher's, or a state folder's.
+    case theApps
+
+    /// A suite of a test's own, by its name.
+    case suite(name: String)
 }
 
 /// Puts AppKit's own preference keys back the moment they change, in a run a

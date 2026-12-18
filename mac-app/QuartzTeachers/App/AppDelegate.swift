@@ -72,7 +72,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !WorkspaceModel.isRunningTests {
             let accountKey: String = AppSettings.cloudflareAccountIDKey
             UndoWebsiteRecovery.useHost { () -> UndoWebsiteHost in
-                let accountID: String = PlantoirDefaults.shared.string(forKey: accountKey) ?? ""
+                // Made on recovery's own thread, so the store is named and
+                // resolved there, never `PlantoirDefaults.shared` (#1094 P2).
+                let defaults: UserDefaults = PlantoirDefaults.defaultsOffTheMainActor(.theApps)
+                let accountID: String = defaults.string(forKey: accountKey) ?? ""
                 return UndoWebsiteHostOverHTTPS(cloudflareAccountID: accountID)
             }
         }

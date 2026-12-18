@@ -52,7 +52,7 @@ final class UndoSettingsStepTests: XCTestCase {
     }
 
     var places: UndoAppPreferences {
-        return UndoAppPreferences(store: store)
+        return UndoAppPreferences(store: .suite(name: suiteName))
     }
 
     /// Every step on the list, oldest first.
@@ -91,7 +91,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// `preference:<key>`, its before and after as stored. MUST FAIL with any
     /// one of them written with `defaults.set` again instead of the step.
     func testEachChoiceIsOneStepOfItsPreference() throws {
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
 
         settings.previewOpensAt = .lastViewed
         try assertTheNewestStep(changes: AppSettings.previewOpensAtKey, from: nil, to: .string(PreviewOpensAt.lastViewed.rawValue))
@@ -121,12 +121,12 @@ final class UndoSettingsStepTests: XCTestCase {
         XCTAssertEqual(store.object(forKey: AppSettings.assistantAsksBeforeChangingKey) as? Bool, false)
         XCTAssertEqual(store.object(forKey: AppSettings.asksBeforeStoppingADeployKey) as? Bool, false)
         XCTAssertEqual(store.object(forKey: AppSettings.asksBeforeStoppingAShareKey) as? Bool, true)
-        XCTAssertEqual(AppSettings(defaults: store, windows: { UndoMenuWindows.none }).obsidianFigureAddOns, .yes, "remembered")
+        XCTAssertEqual(AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none }).obsidianFigureAddOns, .yes, "remembered")
     }
 
     /// Setting a choice to what it already is makes no step.
     func testAChoiceSetToWhatItIsMakesNoStep() throws {
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         settings.asksBeforeStoppingADeploy = true
         settings.previewOpensAt = settings.previewOpensAt
         settings.assistantAsksBeforeChanging = settings.assistantAsksBeforeChanging
@@ -140,7 +140,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// store until then. MUST FAIL with the ID written on every letter.
     func testTheAccountIDTypedLetterByLetterIsOneStepAtItsCommit() throws {
         store.set("first", forKey: AppSettings.cloudflareAccountIDKey)
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         var typed: String = ""
         for letter in "0123abcd" {
             typed.append(letter)
@@ -185,7 +185,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// the quit's commit doing nothing.
     func testAnAccountIDTypedIsStoredWhenTheQuitGoesAhead() throws {
         store.set("first", forKey: AppSettings.cloudflareAccountIDKey)
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         let valid: String = String(repeating: "b2", count: 16)
         settings.cloudflareAccountID = valid
         XCTAssertEqual(store.string(forKey: AppSettings.cloudflareAccountIDKey), "first", "nothing stored while typing")
@@ -262,7 +262,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// Cloudflare Account ID was changed", comes from that report alone.
     /// MUST FAIL with the commit reporting the ID as shown, whoever moved it.
     func testACommitReportsOnlyWhatTheTeacherChanged() throws {
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         let valid: String = String(repeating: "a1", count: 16)
 
         XCTAssertNil(settings.commitCloudflareAccountID(), "a visit changes nothing")
@@ -289,7 +289,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// end date never go on the list. MUST FAIL with `plansAccepted` put
     /// through the step.
     func testTheOffListKeysMakeNoStep() throws {
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         settings.plansAccepted = 3
         settings.hasBeenToldAboutTheSetting = true
         settings.cloudflareTokenEndsOn = "2027-01-01T00:00:00Z"
@@ -303,7 +303,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// the new one, and neither makes a new step. MUST FAIL with the re-read
     /// after a store change making a step.
     func testUndoAndRedoAreShownAndMakeNoNewStep() throws {
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         settings.asksBeforeStoppingADeploy = false
         settings.cloudflareAccountID = "0123"
         settings.commitCloudflareAccountID()
@@ -381,7 +381,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// once, no step of its own, and ONE step holding the add-ons and the
     /// choice; releasing the press afterwards makes no second step.
     func testAddThemRidesInTheAddFigureAddOnsStep() throws {
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         settings.holdTheFigureAddOnsChoice(.yes)
         XCTAssertEqual(settings.obsidianFigureAddOns, .yes, "shown at once")
         XCTAssertNil(store.string(forKey: AppSettings.obsidianFigureAddOnsKey), "not stored until its step")
@@ -417,7 +417,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// "Add Them" with no add-ons added after all: the choice is a step of
     /// its own when the press ends.
     func testAddThemWithNothingAddedIsAStepOfItsOwn() throws {
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         settings.holdTheFigureAddOnsChoice(.yes)
         // Another key changing meanwhile does not take the shown choice away.
         settings.asksBeforeStoppingADeploy = false
@@ -432,7 +432,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// then the press ends: the switch wins. The store holds off, the switch
     /// shows off, and the Settings change is its own one step.
     func testTheSettingsSwitchWinsOverAHeldAddThem() throws {
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         settings.holdTheFigureAddOnsChoice(.yes)
         settings.obsidianFigureAddOns = .no
         XCTAssertNil(settings.heldFigureAddOnsChoice, "the Settings change drops the held choice")
@@ -447,7 +447,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// turned off in Settings, then the pass makes its step: the step does
     /// not carry the dropped choice, and the store holds off.
     func testAPassDoesNotCarryAChoiceDroppedInSettings() throws {
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         settings.holdTheFigureAddOnsChoice(.yes)
         let handedOver: HeldChoice? = settings.handOverTheFigureAddOnsChoice()
         XCTAssertNotNil(handedOver)
@@ -477,7 +477,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// #1075 (n9b), guard: the store changing while "Add Them" is held (an
     /// echo of another key's change) keeps the hold and the shown "yes".
     func testAStoreEchoKeepsTheHeldAddThem() throws {
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         settings.holdTheFigureAddOnsChoice(.yes)
         store.set(false, forKey: AppSettings.asksBeforeStoppingADeployKey)
         XCTAssertNotNil(settings.heldFigureAddOnsChoice, "an echo keeps the hold")
@@ -489,7 +489,7 @@ final class UndoSettingsStepTests: XCTestCase {
     /// The same choices changed outside Settings are steps too: "Don't ask
     /// again" on a stop question, and the assistant's offer to stop asking.
     func testTheSameChoicesOutsideSettingsAreSteps() throws {
-        let settings: AppSettings = AppSettings(defaults: store, windows: { UndoMenuWindows.none })
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName), windows: { UndoMenuWindows.none })
         settings.asksBeforeStoppingADeploy = false
         try assertTheNewestStep(changes: AppSettings.asksBeforeStoppingADeployKey, from: nil, to: .bool(false))
         let source: String = try String(

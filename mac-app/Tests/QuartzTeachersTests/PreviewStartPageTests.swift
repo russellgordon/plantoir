@@ -160,13 +160,13 @@ final class PreviewStartPageTests: XCTestCase {
     }
 
     func testTheSettingIsKeptInThePreferencesItWasGiven() {
-        XCTAssertEqual(AppSettings(defaults: defaults).previewOpensAt, .frontPage, "nothing stored is the front page")
-        let settings: AppSettings = AppSettings(defaults: defaults)
+        XCTAssertEqual(AppSettings(store: .suite(name: suiteName)).previewOpensAt, .frontPage, "nothing stored is the front page")
+        let settings: AppSettings = AppSettings(store: .suite(name: suiteName))
         settings.previewOpensAt = .lastViewed
         XCTAssertEqual(defaults.string(forKey: AppSettings.previewOpensAtKey), "lastViewed")
-        XCTAssertEqual(AppSettings(defaults: defaults).previewOpensAt, .lastViewed, "read back by a new copy")
+        XCTAssertEqual(AppSettings(store: .suite(name: suiteName)).previewOpensAt, .lastViewed, "read back by a new copy")
         defaults.set("pageLeftOff", forKey: AppSettings.previewOpensAtKey)
-        XCTAssertEqual(AppSettings(defaults: defaults).previewOpensAt, .frontPage, "a retired name is the front page")
+        XCTAssertEqual(AppSettings(store: .suite(name: suiteName)).previewOpensAt, .frontPage, "a retired name is the front page")
     }
 
     func testTheSettingChangeTrailIsTheContracts() throws {
