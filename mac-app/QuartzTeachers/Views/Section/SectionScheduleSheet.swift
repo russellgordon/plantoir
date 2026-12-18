@@ -577,22 +577,13 @@ struct SectionScheduleSheet: View {
         case notRemembered(String)
     }
 
-    /// Saves the plan's dates and says what that came to. The dates going
-    /// in part way are REMEMBERED (the first review of U3c, LOW 6): what
-    /// waits on them carries on once the one alert naming the kept file
-    /// closes, never held up by a blocking line.
-    static func save(_ plan: RememberTimetablePlan, noun: ClassNoun) -> Remembering {
-        do {
-            try SectionTimetableStore.applyRememberTimetable(plan)
-        } catch {
-            return remembering(plan, noun: noun, failedWith: error)
-        }
-        return remembering(plan, noun: noun, failedWith: nil)
-    }
-
-    /// `save` from Remember These Dates (#899 mac-c): the step made off the
-    /// main actor, so the sheet stays open, its button greyed with a small
-    /// spinner, while another change holds the Undo list.
+    /// Saves the plan's dates and says what that came to, from Remember
+    /// These Dates (#899 mac-c): the step made off the main actor, so the
+    /// sheet stays open, its button greyed with a small spinner, while
+    /// another change holds the Undo list. The dates going in part way are
+    /// REMEMBERED (the first review of U3c, LOW 6): what waits on them
+    /// carries on once the one alert naming the kept file closes, never
+    /// held up by a blocking line.
     static func saveOffTheMainActor(_ plan: RememberTimetablePlan, noun: ClassNoun) async -> Remembering {
         do {
             try await SectionTimetableStore.applyRememberTimetableOffTheMainActor(plan)
@@ -602,8 +593,7 @@ struct SectionScheduleSheet: View {
         return remembering(plan, noun: noun, failedWith: nil)
     }
 
-    /// What saving came to, from the error it threw (nil: saved), for both
-    /// forms.
+    /// What saving came to, from the error it threw (nil: saved).
     static func remembering(_ plan: RememberTimetablePlan, noun: ClassNoun, failedWith error: Error?) -> Remembering {
         let timetable: SectionTimetable = SectionTimetable(
             sectionNumber: plan.sectionNumber,

@@ -483,7 +483,7 @@ final class UndoActionStepsTests: XCTestCase {
 
         let started: AssistFixture.Made = try section(surface: .local)
         recorded.append(try await record("startHowITeachPage", root: started.root) {
-            _ = try HowITeachPage.startOrFind(for: started.course)
+            _ = try await HowITeachPage.startOrFindOffTheMainActor(for: started.course)
         })
 
         let startOfYear: AssistFixture.Made = try startOfYearSection()
@@ -1143,7 +1143,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// alert names the kept file, never a blocking line (the first review of
     /// U3c, LOW 6). MUST FAIL with the part-way case answered as
     /// `.notRemembered`, as the sheet's blocking line was.
-    func testTheClassDatesSheetCarriesOnWhenTheDatesWentInPartWay() throws {
+    func testTheClassDatesSheetCarriesOnWhenTheDatesWentInPartWay() async throws {
         let today: AssistFixture.Made = try morning()
         let firstPlan: RememberTimetablePlan = try SectionTimetableStore.planRememberTimetable(
             dates: ["2026-09-08"], source: "", forSection: 1, in: today.course,
@@ -1168,7 +1168,8 @@ final class UndoActionStepsTests: XCTestCase {
             UndoKillPoints.beforeTheRename = nil
             UndoKillPoints.putBackFailsAt = nil
         }
-        guard case .rememberedKeeping(let remembered) = SectionScheduleSheet.save(plan, noun: .class) else {
+        let saved: SectionScheduleSheet.Remembering = await SectionScheduleSheet.saveOffTheMainActor(plan, noun: .class)
+        guard case .rememberedKeeping(let remembered) = saved else {
             XCTFail("the part-way save was not carried on as remembered")
             return
         }

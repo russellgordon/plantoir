@@ -595,7 +595,7 @@ struct CourseSettingsView: View {
     /// The course's How I Teach page, in Obsidian (#329): "Open" when the
     /// course has one, "Create and Open" when it has none — the page is then
     /// made with its settings and nothing else, never a starter text
-    /// (`HowITeachPage.startOrFind`). Shown for every course this form is
+    /// (`HowITeachPage.startOrFindOffTheMainActor`). Shown for every course this form is
     /// drawn for; a course kept for reference never reaches this form.
     /// Whether the page is there is read on every drawing, and the drawing
     /// is redone when the window becomes key (`marksWalkGeneration`), so a

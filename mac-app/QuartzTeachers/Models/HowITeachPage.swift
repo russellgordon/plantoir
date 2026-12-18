@@ -203,27 +203,17 @@ enum HowITeachPage {
     /// it is what is opened. A page made here leaves one line on the trail
     /// ("How I Teach page started"), and so does one that could not be made;
     /// finding a page writes nothing, as opening it from the toolbar does.
-    static func startOrFind(for course: Course, beforeWriting: () -> Void = {}) throws -> (url: URL, created: Bool) {
+    ///
+    /// Course Settings' Create and Open calls it (#899 mac-c): the step is
+    /// made off the main actor (`makeOffTheMainActor()`), so the window
+    /// keeps answering while another change holds the Undo list.
+    static func startOrFindOffTheMainActor(
+        for course: Course, beforeWriting: () -> Void = {}
+    ) async throws -> (url: URL, created: Bool) {
         if let existing = existingURL(for: course) {
             return (existing, false)
         }
         beforeWriting()
-        let planned: (step: JournaledStep, pageURL: URL) = newPageStep(for: course)
-        do {
-            try planned.step.make()
-        } catch {
-            return try notStarted(course, error: error)
-        }
-        return started(planned.pageURL, course: course)
-    }
-
-    /// `startOrFind` from Course Settings' Create and Open (#899 mac-c): the
-    /// same step, made off the main actor (`makeOffTheMainActor()`), so the
-    /// window keeps answering while another change holds the Undo list.
-    static func startOrFindOffTheMainActor(for course: Course) async throws -> (url: URL, created: Bool) {
-        if let existing = existingURL(for: course) {
-            return (existing, false)
-        }
         let planned: (step: JournaledStep, pageURL: URL) = newPageStep(for: course)
         do {
             try await planned.step.makeOffTheMainActor()
