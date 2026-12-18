@@ -41,6 +41,30 @@ public sealed class UndoStackContractTests
         "leftApart", "schoolYear", "cloudflareMarkers", "leftoverMarkers",
     };
 
+    /// <summary>
+    /// #1105: contract rows that are never real on Windows (one mechanism with
+    /// SharedMediaWordingContractTests.MacOnlyKeys and UndoWordingHeldHereTests.SaidOnlyOnTheMac):
+    /// not owed, so not in NamedGapLedger; each must stay in the contract and is never replayed here.
+    /// Task Scheduler has no next-login state: a task is registered or refused (#949 S7a).
+    /// </summary>
+    internal static readonly string[] MacOnlyCases =
+    [
+        "U3b: a deploy set for later put back at Undo whose job the computer will not start now, and which cannot be taken away again, starts at the next login: named as such, never as left apart and never as simply back (the re-review of U3b's fixes, LOW 2); the rest is taken back",
+    ];
+
+    /// <summary>#1105: every Mac-only row is still in the contract and is held nowhere in the ledger.</summary>
+    [Fact]
+    public void EveryMacOnlyCaseIsStillInTheContractAndNotOwed()
+    {
+        var names = Cases().Select(row => (string)row[0]).ToHashSet(StringComparer.Ordinal);
+        foreach (string macOnly in MacOnlyCases)
+        {
+            Assert.True(names.Contains(macOnly), $"\"{macOnly}\" is held as Mac only, and the contract no longer has it: take it out of MacOnlyCases.");
+            Assert.True(NamedGapLedger.Holding(NamedGapLedger.UndoStackCases, macOnly, NamedGapLedger.All) is null,
+                        $"\"{macOnly}\" is Mac only and also owed in NamedGapLedger: delete the ledger's entry.");
+        }
+    }
+
     public static IEnumerable<object[]> Cases() =>
         UndoContract.Undo.GetProperty("stackCases").EnumerateArray()
             .Select(stackCase => new object[] { stackCase.GetProperty("name").GetString()! });
@@ -65,7 +89,12 @@ public sealed class UndoStackContractTests
     /// </summary>
     [Theory]
     [MemberData(nameof(Cases))]
-    public void EveryStackCase(string name) => RunAsTheLedgerSays(name, NamedGapLedger.All, () => WalkTheCase(name));
+    public void EveryStackCase(string name)
+    {
+        // #1105: a Mac-only row is never replayed here.
+        if (Array.IndexOf(MacOnlyCases, name) >= 0) return;
+        RunAsTheLedgerSays(name, NamedGapLedger.All, () => WalkTheCase(name));
+    }
 
     /// <summary>
     /// One case, walked by <paramref name="walk"/>, held or not as
