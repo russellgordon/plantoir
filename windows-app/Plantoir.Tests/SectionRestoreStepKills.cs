@@ -87,7 +87,7 @@ internal static class SectionRestoreStepKills
         };
         restore(hooks);
         Dictionary<string, string> after = contentsOfTheCourse();
-        UndoJournal theList = Journal(listFolder, everyProcessIsGone: false);
+        UndoJournal theListNow = Journal(listFolder, everyProcessIsGone: false);
         long seq = theList.Read().Folded.Steps.Keys.Max();
         string stepId = $"{theList.ComputerId()}-{seq}";
 
@@ -115,12 +115,12 @@ internal static class SectionRestoreStepKills
             afterTheKill.WithLock(writer => { UndoRecovery.Run(writer, afterTheKill, true, false, null, null, null); afterTheKill.Prune(writer, null); });
 
             Assert.True(Records(courses).Count == 0, "no record left: " + label);
-            UndoJournal theList = Journal(listFolder, everyProcessIsGone: false);
+            UndoJournal theListNow = Journal(listFolder, everyProcessIsGone: false);
             // One step or none is told by what is on the list, as the Mac counts stepsOnTheList: a step left on the list but greyed is neither.
             int stepsOnTheList = 0;
-            foreach (UndoFoldedStep onTheList in theList.Read().Folded.OnTheList) stepsOnTheList++;
+            foreach (UndoFoldedStep onTheList in theListNow.Read().Folded.OnTheList) stepsOnTheList++;
             Assert.True(stepsOnTheList <= 1, "at most one step on the list: " + label + ": " + stepsOnTheList);
-            var door = new UndoDoor(theList);
+            var door = new UndoDoor(theListNow);
             Dictionary<string, string> now = contentsOfTheCourse();
             if (stepsOnTheList == 1)
             {
