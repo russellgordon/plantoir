@@ -319,7 +319,9 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         let races: UndoSeam<Int> = UndoSeam(0)
         UndoKillPoints.hook = { point in
             if point == .afterBegin {
-                races.value += 1
+                races.change { (count: inout Int) -> Void in
+                    count += 1
+                }
                 try? UndoCourseSettingsStepTests.changeOnDisk("hidden", to: ["Race \(races.value)"], at: configURL)
             }
             return false

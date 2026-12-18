@@ -106,9 +106,11 @@ final class UndoNoCourseStepTests: XCTestCase {
     func catchTheTrail() -> TrailCatch {
         let caught: TrailCatch = TrailCatch()
         UndoTrailHook.couldNotRecordLine = { action, course, section, change, why in
-            caught.lines.append(UndoTrail.couldNotRecordLine(action: action, course: course, section: section, change: change, why: why))
-            caught.courses.append(course)
-            caught.changes.append(change)
+            caught.note(
+                line: UndoTrail.couldNotRecordLine(action: action, course: course, section: section, change: change, why: why),
+                course: course,
+                change: change
+            )
         }
         return caught
     }
@@ -128,29 +130,30 @@ final class UndoNoCourseStepTests: XCTestCase {
         // MARK: - Computed properties
 
         var lines: [String] {
-            get {
-                return storedLines.value
-            }
-            set {
-                storedLines.value = newValue
-            }
+            return storedLines.value
         }
 
         var courses: [String] {
-            get {
-                return storedCourses.value
-            }
-            set {
-                storedCourses.value = newValue
-            }
+            return storedCourses.value
         }
 
         var changes: [UndoUnrecordedChange] {
-            get {
-                return storedChanges.value
+            return storedChanges.value
+        }
+
+        // MARK: - Functions
+
+        /// Keeps one line the hook was given. Each append happens under its
+        /// own seam's lock, so two hooks at once lose nothing.
+        func note(line: String, course: String, change: UndoUnrecordedChange) {
+            storedLines.change { (all: inout [String]) -> Void in
+                all.append(line)
             }
-            set {
-                storedChanges.value = newValue
+            storedCourses.change { (all: inout [String]) -> Void in
+                all.append(course)
+            }
+            storedChanges.change { (all: inout [UndoUnrecordedChange]) -> Void in
+                all.append(change)
             }
         }
     }

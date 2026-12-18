@@ -1059,7 +1059,9 @@ nonisolated enum UndoContractReplay {
             let keptWhatItReplacedHookBefore = UndoTrailHook.keptWhatItReplacedLine
             let lastKeptWhatItReplacedLine: UndoSeam<String?> = UndoSeam(nil)
             UndoTrailHook.keptWhatItReplacedLine = { course, section, isUndo, keptOriginals, keptOfWhatItHoldsNow, putBackFromAKeptOriginal, pagesOfTheStep in
-                keptWhatItReplacedLines.value += 1
+                keptWhatItReplacedLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
                 lastKeptWhatItReplacedLine.value = UndoTrail.keptWhatItReplacedLine(
                     course: course, section: section, isUndo: isUndo, keptOriginals: keptOriginals,
                     keptOfWhatItHoldsNow: keptOfWhatItHoldsNow, putBackFromAKeptOriginal: putBackFromAKeptOriginal,
@@ -2205,31 +2207,47 @@ nonisolated enum UndoContractReplay {
             let folderLines: UndoSeam<Int> = UndoSeam(0)
             let trailHookBefore = UndoTrailHook.foundAFolderSetAsideLine
             UndoTrailHook.foundAFolderSetAsideLine = { _, _, _, _, _, _ in
-                folderLines.value += 1
+                folderLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
             }
             let keptPageLines: UndoSeam<Int> = UndoSeam(0)
             let keptAPageHookBefore = UndoTrailHook.keptAPageLine
             UndoTrailHook.keptAPageLine = { _, _, _, _ in
-                keptPageLines.value += 1
+                keptPageLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
             }
             let keptNamedOnTheTrail: UndoSeam<[String]> = UndoSeam([])
             let couldNotPutBackLines: UndoSeam<Int> = UndoSeam(0)
             let couldNotPutBackHookBefore = UndoTrailHook.couldNotPutBackLine
             UndoTrailHook.couldNotPutBackLine = { _, _, _, _, keptOriginals in
-                couldNotPutBackLines.value += 1
-                keptNamedOnTheTrail.value += keptOriginals
+                couldNotPutBackLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
+                keptNamedOnTheTrail.change { (all: inout [String]) -> Void in
+                    all += keptOriginals
+                }
             }
             let keptAsNoLongerInTheList: UndoSeam<[String]> = UndoSeam([])
             let keptAnOriginalHookBefore = UndoTrailHook.keptAnOriginalLine
             UndoTrailHook.keptAnOriginalLine = { _, _, _, keptOriginals, noLongerInTheList in
-                couldNotPutBackLines.value += 1
-                keptNamedOnTheTrail.value += keptOriginals
-                keptAsNoLongerInTheList.value += noLongerInTheList
+                couldNotPutBackLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
+                keptNamedOnTheTrail.change { (all: inout [String]) -> Void in
+                    all += keptOriginals
+                }
+                keptAsNoLongerInTheList.change { (all: inout [String]) -> Void in
+                    all += noLongerInTheList
+                }
             }
             let leftLines: UndoSeam<Int> = UndoSeam(0)
             let leftHookBefore = UndoTrailHook.leftNewestLine
             UndoTrailHook.leftNewestLine = { _, _, _, _ in
-                leftLines.value += 1
+                leftLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
             }
             defer {
                 UndoTrailHook.foundAFolderSetAsideLine = trailHookBefore

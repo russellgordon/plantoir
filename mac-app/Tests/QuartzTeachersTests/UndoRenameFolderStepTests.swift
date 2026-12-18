@@ -584,7 +584,9 @@ final class UndoRenameFolderStepTests: XCTestCase {
         let record: URL = SpecialFolderRenamer.renameMarkerURL(courseDirectory: course.directoryURL)
         let seenWhileMaking: UndoSeam<[Bool]> = UndoSeam([])
         UndoKillPoints.beforeTheRename = { _, _ in
-            seenWhileMaking.value.append(FileManager.default.fileExists(atPath: record.path))
+            seenWhileMaking.change { (all: inout [Bool]) -> Void in
+                all.append(FileManager.default.fileExists(atPath: record.path))
+            }
         }
         let result: RenameResult = await CourseSettingsView(course: course).renameFolder("Concepts", to: "Ideas", scope: .shared)
         UndoKillPoints.beforeTheRename = nil

@@ -575,7 +575,9 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         let previousHook: (@Sendable (String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
         let changes: UndoSeam<[UndoUnrecordedChange]> = UndoSeam([])
         UndoTrailHook.couldNotRecordLine = { (_: String, _: String, _: Int?, change: UndoUnrecordedChange, _: String) in
-            changes.value.append(change)
+            changes.change { (all: inout [UndoUnrecordedChange]) -> Void in
+                all.append(change)
+            }
         }
         defer { UndoTrailHook.couldNotRecordLine = previousHook }
         try? FileManager.default.removeItem(at: listFolder)

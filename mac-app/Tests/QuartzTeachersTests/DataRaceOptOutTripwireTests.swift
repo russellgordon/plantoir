@@ -20,10 +20,21 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    /// The two ways to tell the compiler not to check a data race.
+    /// The two ways to tell the compiler not to check a data race, by the
+    /// name the tables use.
     static let optOutSpellings: [String] = [
         "nonisolated(unsafe)",
         "@unchecked Sendable",
+    ]
+
+    /// What each name in `optOutSpellings` matches in code. The compiler
+    /// takes spaces inside `nonisolated( unsafe )`, and `@unchecked` means
+    /// nothing in Swift but an unchecked conformance, so it is counted alone:
+    /// `@unchecked  Sendable`, `@unchecked Swift.Sendable` and `@unchecked`
+    /// with `Sendable` on the next line are all one opt-out.
+    static let optOutPatterns: [String: String] = [
+        "nonisolated(unsafe)": #"nonisolated\s*\(\s*unsafe\s*\)"#,
+        "@unchecked Sendable": #"@unchecked\b"#,
     ]
 
     /// What to do instead, said in every failure.
@@ -157,6 +168,12 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
         XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "nonisolated(unsafe)", inLine: "    /// nonisolated(unsafe) is not used here"), 0)
         XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@unchecked Sendable", inLine: "final class Box: @unchecked Sendable { // @unchecked Sendable"), 1)
         XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "nonisolated(unsafe)", inLine: "nonisolated(unsafe) var a = 0; nonisolated(unsafe) var b = 0"), 2)
+        // Other spellings the compiler takes are the same opt-out.
+        XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "nonisolated(unsafe)", inLine: "    nonisolated( unsafe ) static var x: Int = 0"), 1)
+        XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@unchecked Sendable", inLine: "final class Box: @unchecked  Sendable {}"), 1)
+        XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@unchecked Sendable", inLine: "extension Box: @unchecked Swift.Sendable {}"), 1)
+        XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@unchecked Sendable", inLine: "final class Box: @unchecked"), 1)
+        XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@unchecked Sendable", inLine: "let isUncheckedSendable: Bool = true"), 0)
     }
 
     // MARK: - Functions
@@ -164,13 +181,13 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
     /// How many times `spelling` stands in the CODE of one line.
     static func optOutCount(of spelling: String, inLine line: String) -> Int {
         let code: String = RealHomeTripwireTests.codePart(of: line)
-        var count: Int = 0
-        var searchStart: String.Index = code.startIndex
-        while let found = code.range(of: spelling, range: searchStart..<code.endIndex) {
-            count += 1
-            searchStart = found.upperBound
+        let pattern: String = optOutPatterns[spelling] ?? NSRegularExpression.escapedPattern(for: spelling)
+        guard let expression = try? NSRegularExpression(pattern: pattern) else {
+            XCTFail("The tripwire's pattern for \(spelling) does not compile: \(pattern)")
+            return 0
         }
-        return count
+        let wholeLine: NSRange = NSRange(code.startIndex..<code.endIndex, in: code)
+        return expression.numberOfMatches(in: code, range: wholeLine)
     }
 
     /// Counts every opt-out in `files` and checks the count against

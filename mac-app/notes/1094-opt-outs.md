@@ -17,7 +17,7 @@ lines). Must-fail row 1 in `1094-mustfail.json` (proved red: one new
 
 Before: 61 in `Models/Undo/` (49 `nonisolated(unsafe)`, 12 `@unchecked
 Sendable`), 23 in the Undo tests (and helpers they set them through). After:
-6 and 2. Table: product 111 -> 55, tests 60 -> 39.
+5 and 2. Table: product 111 -> 55, tests 60 -> 39.
 
 How:
 
