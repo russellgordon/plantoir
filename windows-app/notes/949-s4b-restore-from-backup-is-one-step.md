@@ -11,14 +11,9 @@ Brief: `vm-tools/briefs/2026-12-17-win-S4b-restore-from-backup-is-one-step.md`. 
 - `UndoRestoreSetAside.SwapHoldingTheList(ownStep:)`: the swap never sets aside the restore's own step.
 - Get Ready's Restore Course goes through the same door, so it makes the step too (as the mac's one door).
 
-## Not done
+## Not done (as the first writer left it; items 1 to 4 and the S4a LOWs but 4 were done by the second writer, below)
 
-- Redo of a SMALL backup's arrival: the pictures from the store before the listing check (the mac's `UndoHeldByZip.putBackPictures`); not built, not tested (done-item 3 half).
-- Recovery settling the course's unfinished restore before judging an arrival's `createTree` (S4a did it for `replaceContents` only); kill tests not copied.
-- S4a's leftovers: recovery's put-back of a mixed step's contents (mac `UndoRecovery` 1254), the two-op tests, the small-backup pictures test on Redo.
-- The trail lines `course restore kept files` / `course restore stopped part way` for an Undo or Redo of a restore: not checked here.
-- The test of the record's `journalStep` at `swapping` and of the begin before the first move (the mac's kill-point test); the VM look (window capture) not taken.
-- The S4a review (`vm-tools/briefs/2026-12-17-review-949-s4a.md`, read at 22:20): HIGH 0, MEDIUM 0, so nothing to fix here; its six LOWs left as listed there (1 no trail lines for what an Undo's own restore keeps, 2 the in-lock set-aside passes `trail: null`, 3 every other failure noted as "could not finish", 4 test 12's hand-made record, 5 S4a's notes contradict themselves, 6 stale comments).
+- Still owed: the S4a review's LOW 4 (test 12's record shape); the mac's "other part refused at the swap" test for a mixed step; over a course, the kill-point test (begin before the first move, `journalStep` at `swapping`); the S3 review's LOWs 2 and 4; the VM look (a window capture).
 
 ## Tests
 
@@ -53,3 +48,10 @@ Tests first b7247b93e (built; red at runtime in s4b-6 and s4b-7's red check, 3 o
 
 ## Fix writer (from 02:51, hard stop 03:51)
 
+
+- Cause of `AKilledArrivalIsAllOrNone`'s red (s4b-7, s4b-10, s4b-f1; the message from `winvm suite` and the failtext script, s4b-f2: `Expected: Undone, Actual: NotAvailable` at the Undo after a kill once the course is there): the test's "process gone" deleted the working folder and copied it back, so the backup in Backups became another file (file number and modified time), and the arrival's `createTree`, held by that very zip by identity, was rightly greyed. The test was wrong, not the product: a real kill leaves the backup as it was. The test now moves the backup aside and back around the copy. (The failtext script reads only `winvm suite`'s `unit-run.txt`; a proof run's logs go with the snapshot when it parks.)
+- Review LOW 2: a test-only seam `RestoreSwap.Hooks.BeforeTheStepIsClosed` in `RestoreWholeCourseFrom`, between the restore's end and the step's close; the test's last point is there (done written, the step in flight), replacing the after-the-close point of 8ed47501f, and the test asserts it is reached. Must-fail row 17 (its removal), not run.
+- Review LOW 3: `RedoOfASmallBackupOverTheCoursePutsItsPicturesBack` deletes the course's `Media` before the restore, so the picture is only in the store.
+- Review LOW 5: the stale "Not done" list above rewritten.
+- Left: review LOW 1 (a begin the list cannot take: the Mac's could-not-record sentence and trail line), LOW 4 (the archived route's refused move noted as a move that failed; the unreachable `Failure` branch), LOW 6 (the owed tests listed above).
+- Proof at 0693a1abc, VM B, run s4b-f4: `UndoArrivalFromBackupsStepTests`, `UndoRestoreFromBackupStepTests`, `UndoWriterScanTests`: 15 passed of 16, 0 failed, 1 skipped. (s4b-f3 ended after its start with no summary: VM B parked under it; retried once.)
