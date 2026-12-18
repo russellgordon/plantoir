@@ -58,6 +58,12 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     // the mac's heldStepTrailLines): written once the step is made, dropped
     // otherwise, forgotten when the next run begins.
     private readonly List<string> _heldStepTrailLines = new();
+    // The run's PLANTOIR_DEPLOY_REPLACED: lines (#1071 D2a, the mac's
+    // deployReplacedLines), read here before the transcript hides them.
+    private readonly List<string> _deployReplacedLines = new();
+
+    /// <summary>The run's <c>PLANTOIR_DEPLOY_REPLACED:</c> lines, in the order printed; what its deploy's step reads.</summary>
+    public IReadOnlyList<string> DeployReplacedLines => _deployReplacedLines.ToList();
 
     public TranscriptBuilder Transcript { get; private set; } = new();
 
@@ -432,6 +438,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // What the previous run held for its step is never this run's
         // (#899 Win-20, the mac's forgetWhatThePreviousRunSaid).
         _heldStepTrailLines.Clear();
+        _deployReplacedLines.Clear();
         int number = Interlocked.Increment(ref _runNumber);
         Volatile.Write(ref _unfinishedRun, number);
         return number;
@@ -915,6 +922,11 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     private void RecordHealthFinding(string line)
     {
+        if (Plantoir.Core.Undo.UndoDeployRecord.IsTheLine(line))
+        {
+            _deployReplacedLines.Add(line.Trim());
+            return;
+        }
         // One dispatch for every machine line a build prints (#660): the
         // same helper reads plantoir-mcp's runs and a scheduled publish's
         // record, so a marker cannot be known to one reader and not another.

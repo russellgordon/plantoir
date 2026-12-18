@@ -351,6 +351,9 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
             publishedFingerprint = SectionPublishState.Fingerprint(course.DirectoryPath, sectionNumber, excluded);
         }
         catch { /* a fingerprinting failure must never stop the deploy itself */ }
+        // The fragments' names before anything runs (#1071 D2a): those the
+        // run makes are recorded in its step.
+        var fragmentsBefore = Undo.UndoDeployRecord.FragmentNames(course.DirectoryPath, sectionNumber);
 
         try
         {
@@ -472,7 +475,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
             // the run would read as going on for as long as the app runs.
             try
             {
-                RecordWhatWentOut(course, sectionNumber, publishedFingerprint);
+                RecordTheDeploysStep(course, sectionNumber, publishedFingerprint, workingDirectory, fragmentsBefore);
             }
             finally
             {
@@ -498,6 +501,46 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// The lists a deploy's step goes to (#1071 D2a): this process's; a
+    /// test's own in a test, so no test reaches the teacher's list.
+    /// </summary>
+    internal Undo.UndoLists? UndoListsOfATest { get; set; }
+
+    /// <summary>
+    /// After the last leg (#1071 D2a, the mac's <c>recordTheDeploysStep</c>):
+    /// the deploy as ONE <c>deploySection</c> step on the list of the
+    /// section's own working folder, through the one function the assistant
+    /// window's loop calls too (<see cref="Undo.UndoDeployRecord.RecordTheDeploysStep"/>).
+    /// The list's lock is taken only here, after the uploads. When no step is
+    /// made, or the door changed nothing, the stamp is written as before.
+    /// </summary>
+    private void RecordTheDeploysStep(Course course, int sectionNumber, string? fingerprint, string workingFolder,
+                                      IReadOnlySet<string> fragmentsBefore)
+    {
+        var legs = new List<Undo.UndoDeployLeg>();
+        foreach (var leg in Legs)
+        {
+            legs.Add(new Undo.UndoDeployLeg(leg.Destination.Type, DeployCommand.DestinationDescription(leg.Destination),
+                                            leg.Succeeded, Undo.UndoDeployRecord.LastLineIn(leg.Runner.DeployReplacedLines)));
+        }
+        var step = new Undo.UndoActionStep(new Undo.UndoStepMaker("sheet", Undo.UndoDeployOffer.DeployActionKey),
+                                           workingFolder, course.Code, sectionNumber, lists: UndoListsOfATest);
+        Undo.UndoDeployStepAnswer answer = Undo.UndoDeployRecord.RecordTheDeploysStep(
+            step, course.Code, course.DirectoryPath, sectionNumber, legs, fragmentsBefore, fingerprint);
+        switch (answer)
+        {
+            case Undo.UndoDeployStepAnswer.Made:
+                if (fingerprint is not null && CurrentOutcome.AllSucceeded) NoteWhatWentOut(course, sectionNumber, recorded: true);
+                break;
+            case Undo.UndoDeployStepAnswer.LeftPartWay:
+                break;
+            default:
+                RecordWhatWentOut(course, sectionNumber, fingerprint);
+                break;
+        }
+    }
+
+    /// <summary>
     /// Stamps <c>.publish_state/section&lt;N&gt;.json</c> and notes it on the
     /// activity trail — but only when EVERY configured destination
     /// succeeded. A course publishing to two hosts, one of which failed, has
@@ -511,17 +554,24 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         if (!CurrentOutcome.AllSucceeded) return;
 
         var destinationTypes = new List<string>();
-        var destinationNames = new List<string>();
         foreach (var leg in Legs)
         {
-            if (!leg.Succeeded) continue;
-            destinationTypes.Add(leg.Destination.Type);
-            destinationNames.Add(DeployCommand.DestinationDescription(leg.Destination));
+            if (leg.Succeeded) destinationTypes.Add(leg.Destination.Type);
         }
 
         bool recorded = SectionPublishState.RecordPublish(
             course.DirectoryPath, sectionNumber, fingerprint, destinationTypes);
+        NoteWhatWentOut(course, sectionNumber, recorded);
+    }
 
+    /// <summary>The trail's line for the stamp: recorded, or deployed and not noted down.</summary>
+    private void NoteWhatWentOut(Course course, int sectionNumber, bool recorded)
+    {
+        var destinationNames = new List<string>();
+        foreach (var leg in Legs)
+        {
+            if (leg.Succeeded) destinationNames.Add(DeployCommand.DestinationDescription(leg.Destination));
+        }
         string joined = JoinedWithAnd(destinationNames);
         string sentence = recorded
             ? $"recorded {course.Code}-S{sectionNumber}'s pages as deployed to {joined}"

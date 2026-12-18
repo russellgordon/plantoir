@@ -1715,6 +1715,17 @@ public sealed partial class AssistWorkspace
         // does not), so a reuse here is never the last word.
         string? buildReason = BuildFreshness.WhyRebuild(course, section, BuildOutputLocation.BuildsRootFor(_folder));
         LaunchOutcome? build = null;
+        // Before the build (#1071 D2a, as the Deploy button's runner): the
+        // fingerprint the stamp records, and the fragments' names, so those
+        // the run makes are recorded in the deploy's step.
+        string? publishedFingerprint = null;
+        try
+        {
+            var excluded = SectionPublishState.SelfPublishingSubpaths(course.DirectoryPath, destinations);
+            publishedFingerprint = SectionPublishState.Fingerprint(course.DirectoryPath, section, excluded);
+        }
+        catch { /* a fingerprinting failure must never stop the deploy itself */ }
+        var fragmentsBefore = UndoDeployRecord.FragmentNames(course.DirectoryPath, section);
         if (buildReason is not null)
         {
             progress?.Report($"Building Section {section} of {course.Code}…");
@@ -1779,6 +1790,7 @@ public sealed partial class AssistWorkspace
         var askedAt = new List<Models.CourseConfiguration.DeployDestination>();
         var refusals = new List<FailureExplainer.SectionDeployRefusal>();
         bool anyFailedOtherwise = false;
+        var stepLegs = new List<UndoDeployLeg>();
         foreach (var destination in destinations)
         {
             // unattended: --non-interactive, so a question refuses with exit 3
@@ -1787,11 +1799,30 @@ public sealed partial class AssistWorkspace
             progress?.Report($"Deploying to {Models.DeployCommand.DestinationDescription(destination)}…");
             var deployed = await _launcher.Run("deploy", arguments, _folder, progress, cancellation);
             outcomeLegs.Add((destination, deployed.Succeeded));
+            stepLegs.Add(new UndoDeployLeg(destination.Type, Models.DeployCommand.DestinationDescription(destination),
+                                           deployed.Succeeded, UndoDeployRecord.LastLineIn(deployed.DeployReplacedLines)));
             if (deployed.NeededAnAnswer) askedAt.Add(destination);
             if (!deployed.Succeeded)
             {
                 if (FailureExplainer.SectionDeployRefusalOf(deployed.Message) is { } refusal) refusals.Add(refusal);
                 else anyFailedOtherwise = true;
+            }
+        }
+
+        // After the last leg, the deploy as ONE step (#1071 D2a): the same
+        // function the Deploy button's runner calls. An outside assistant's
+        // deploy makes no step and stamps nothing, as before (Round 27).
+        if (!IsOutside)
+        {
+            UndoDeployStepAnswer answer = UndoDeployRecord.RecordTheDeploysStep(
+                NewUndoStep(UndoDeployOffer.DeployActionKey, course.Code, section), course.Code, course.DirectoryPath,
+                section, stepLegs, fragmentsBefore, publishedFingerprint);
+            bool everyLegSucceeded = stepLegs.All(leg => leg.Succeeded);
+            if (answer is UndoDeployStepAnswer.NoStep or UndoDeployStepAnswer.RefusedNothingChanged
+                && publishedFingerprint is not null && everyLegSucceeded)
+            {
+                var destinationTypes = stepLegs.Select(leg => leg.DestinationType).ToList();
+                SectionPublishState.RecordPublish(course.DirectoryPath, section, publishedFingerprint, destinationTypes);
             }
         }
 
@@ -5476,7 +5507,8 @@ public readonly record struct LaunchOutcome(
     int? ExitCode = null,
     LinksChecklistMarker? LinksChecklist = null,
     string? PreflightChangesLine = null,
-    IReadOnlyList<string>? HeldStepTrailLines = null)
+    IReadOnlyList<string>? HeldStepTrailLines = null,
+    IReadOnlyList<string>? DeployReplacedLines = null)
 {
     // PreflightChangesLine: the run's one PLANTOIR_PREFLIGHT_CHANGES: line
     // (#899 Win-19), for the caller that named the report file to hand over

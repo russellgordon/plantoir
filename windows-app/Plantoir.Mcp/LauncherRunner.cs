@@ -191,8 +191,9 @@ public sealed class LauncherRunner : ILauncherRunner
         IReadOnlyList<string> held = capture.HeldStepTrailLines;
 
         return process.ExitCode == 0
-            ? new LaunchOutcome(true, transcript, found, 0, linksChecklist, preflightLine, held)
-            : new LaunchOutcome(false, Explain(process.ExitCode, transcript), found, process.ExitCode, linksChecklist, preflightLine, held);
+            ? new LaunchOutcome(true, transcript, found, 0, linksChecklist, preflightLine, held, capture.DeployReplacedLines)
+            : new LaunchOutcome(false, Explain(process.ExitCode, transcript), found, process.ExitCode, linksChecklist, preflightLine, held,
+                                capture.DeployReplacedLines);
     }
 
     /// <summary>
@@ -281,6 +282,13 @@ public sealed class LauncherRunner : ILauncherRunner
 
         private readonly bool _holdsTheStepsTrailLines;
         private readonly List<string> _heldStepTrailLines = new();
+        private readonly List<string> _deployReplacedLines = new();
+
+        /// <summary>The run's PLANTOIR_DEPLOY_REPLACED: lines, in the order printed (#1071 D2a): what its deploy's step reads.</summary>
+        internal IReadOnlyList<string> DeployReplacedLines
+        {
+            get { lock (_gate) return _deployReplacedLines.ToArray(); }
+        }
 
         /// <param name="holdsTheStepsTrailLines">The run names a preview's report
         /// file (#899 Win-20): its dated-pages and repair lines are held for the
@@ -316,6 +324,11 @@ public sealed class LauncherRunner : ILauncherRunner
             // A preview's report line (#899 Win-19): the first one is kept
             // for the caller, which named the report file, to hand over once
             // the run has ended. Machinery: never progress, never the tail.
+            if (Plantoir.Core.Scripting.BuildMachineLines.IsADeployReplacedLine(line))
+            {
+                lock (_gate) _deployReplacedLines.Add(line.Trim());
+                return;
+            }
             if (Plantoir.Core.Scripting.PreflightReport.IsTheLine(line))
             {
                 lock (_gate) _preflightChangesLine ??= line.Trim();
