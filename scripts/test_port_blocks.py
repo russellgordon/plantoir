@@ -1524,6 +1524,7 @@ class WordsForTheWait(unittest.TestCase):
                 self.assertEqual(said, [stopped_sentence(items), f"{leftover_trail_entry()['marker']['prefix']} setup {items}"])
 
 
+@unittest.skipUnless(HAS_BASH, "no bash here that can run a program")
 class TheMadeUpNumbersHere(unittest.TestCase):
     """#1106's rule for this file's own table: no made-up row can carry a
     number a real process can have (macOS gives none above 99,999), so the
