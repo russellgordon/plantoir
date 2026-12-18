@@ -123,3 +123,4 @@ Started 05:47; hard stop 06:37.
 - Writer (`UndoRestoreSectionStep.cs`): `TheSidesBlobs` taken out; both routes write `[before, after]` again, the Mac's bytes.
 - Tests: `UndoFormatTests.AReplaceContentsWhoseTwoSidesListTheSameReadsAsReadable` (course and section), `UndoRestoreFromBackupStepTests.ARestoreOfAnUnchangedCourseMakesItsStep` (wrong since S4b), `UndoRestoreSectionStepTests.ARestoreOfAnUnchangedSectionMakesItsStep`. Must-fail rows 22 and 23.
 - LOW 4: `SectionRestoreStepKills` tells one step or none by counting the steps on the list; with one, its Undo must be offered.
+- Runs: s5c-g1 (build error, a name clash in the kill test), s5c-g2 (226 of 228, the format test's section outside paths not the contract's shape), s5c-g3 at f26a5ee51: 227 of 228, 0 failed, 1 skipped (13 classes).
