@@ -496,18 +496,20 @@ class ScriptRunner {
         newProcess.standardOutput = newTerminal.slaveHandle
         newProcess.standardError = newTerminal.slaveHandle
 
-        newTerminal.masterHandle.readabilityHandler = { handle in
-            ScriptRunner.runTheReadHookForTests()
-            let data: Data = handle.availableData
-            if data.isEmpty {
-                return
-            }
-            let text: String = String(decoding: data, as: UTF8.self)
+        // The run finishes only after its output has been read to the end
+        // of what the script wrote (#1099): the exit reads what is left,
+        // in order with the reader, before the finish is queued. See
+        // `PseudoTerminalReader`.
+        let reader: PseudoTerminalReader = PseudoTerminalReader(handle: newTerminal.masterHandle)
+        reader.start(delivering: { text in
             self.bufferOutput(text)
-        }
+        })
 
         newProcess.terminationHandler = { finishedProcess in
             let exitCode: Int32 = finishedProcess.terminationStatus
+            reader.readToTheEnd(delivering: { text in
+                self.bufferOutput(text)
+            })
             Task { @MainActor in
                 self.finishRun(exitCode: exitCode)
             }
