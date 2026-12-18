@@ -1143,7 +1143,7 @@ internal static class UndoFormat
         return new UndoHeldLeftOut(zip, identity);
     }
 
-    /// <summary>An <c>addOns</c> list, one plain name each, or null.</summary>
+    /// <summary>An <c>outside</c> list, one plain path inside the working folder each, or null.</summary>
     private static List<string>? ReadOutside(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Array) return null;
@@ -1157,6 +1157,7 @@ internal static class UndoFormat
         return outside;
     }
 
+    /// <summary>An <c>addOns</c> list, one plain name each, or null.</summary>
     private static List<string>? ReadAddOns(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Array) return null;

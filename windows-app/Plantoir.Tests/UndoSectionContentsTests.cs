@@ -178,13 +178,37 @@ public sealed class UndoSectionContentsTests : IDisposable
         Assert.Equal(["courses/TST1O/.internal/timetable/section2.json", "courses/TST1O/.publish_state/section2.published-pages"], first.ContentsOutside!);
     }
 
-    /// <summary>(2) The outside paths are the restore's own list: courses/&lt;CODE&gt;/ and each file the restore moves.</summary>
+    /// <summary>(2) The outside paths are the files a section restore brings back from the backup, as the contract lists them (<c>course-management.json → backups.restoreOneSection.filesOutsideTheSection</c>, treatment fromTheBackup), in its order: never the links checklist it discards.</summary>
     [Fact]
     public void TheOutsidePathsAreTheRestoresOwnList()
     {
-        List<string> replaced = CourseRestorer.ReplacedByASectionRestore(Section, Code, OneSectionRestore.FilesOutsideTheSection);
-        replaced.RemoveAt(0);
-        Assert.Equal(replaced, UndoReplaceContents.OutsidePaths(Code, Section));
+        var expected = new List<string>();
+        foreach (JsonNode? file in ContractLoader.LoadJson("course-management.json")["backups"]!["restoreOneSection"]!["filesOutsideTheSection"]!.AsArray())
+        {
+            if (file!["treatment"]!.GetValue<string>() != "fromTheBackup") continue;
+            expected.Add("courses/" + Code + "/" + file["path"]!.GetValue<string>().Replace("{N}", Section.ToString()));
+        }
+        Assert.Equal(5, expected.Count);
+        Assert.Equal(expected, UndoReplaceContents.OutsidePaths(Code, Section));
+    }
+
+    /// <summary>
+    /// (2b, review HIGH 1) A preview or build of the section rewrites its links
+    /// checklist after the restore: Undo is still offered, and after the Undo
+    /// Redo is offered.
+    /// </summary>
+    [Fact]
+    public void ARewrittenLinksChecklistLeavesUndoAndRedoOffered()
+    {
+        UndoJournal journal = Journal();
+        MakeTheStep(journal);
+        string checklist = Path.Combine(Course, ".publish_state", "section2.links-checklist.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(checklist)!);
+        File.WriteAllText(checklist, "{\"built\":\"since\"}");
+        Assert.True(new UndoDoor(journal).JudgeForTheMenu(true).IsEnabled);
+        Assert.Equal(UndoOutcomeKind.Undone, new UndoDoor(journal).Undo().Kind);
+        Assert.True(new UndoDoor(journal).JudgeForTheMenu(false).IsEnabled);
+        Assert.Equal(UndoOutcomeKind.Redone, new UndoDoor(journal).Redo().Kind);
     }
 
     /// <summary>The course as it was before the step: <paramref name="after"/> with section 2 and its timetable as they were, the left-out folder too when the step held one.</summary>
@@ -234,6 +258,28 @@ public sealed class UndoSectionContentsTests : IDisposable
         Assert.False(new UndoDoor(journal).JudgeForTheMenu(true).IsEnabled);
         Assert.Equal(UndoOutcomeKind.NotAvailable, new UndoDoor(journal).Undo().Kind);
         Assert.Equal("edited since\n", File.ReadAllText(Path.Combine(Course, edited)));
+    }
+
+    /// <summary>
+    /// (4b, review MEDIUM 1) A change inside an outside folder (a publish
+    /// rewriting the published-pages record), or inside a section-top folder a
+    /// course's listing would leave out (<c>build</c>), greys Undo: the
+    /// section is read item by item and each outside folder with all it holds.
+    /// </summary>
+    [Theory]
+    [InlineData(".publish_state/section2.published-pages/index.json")]
+    [InlineData("section2/build/page.html")]
+    public void AnEditSinceInsideAFolderGreysUndo(string edited)
+    {
+        string full = Path.Combine(Course, edited);
+        UndoJournal journal = Journal();
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, "as the step left it\n");
+        MakeTheStep(journal);
+        File.WriteAllText(full, "changed since\n");
+        Assert.False(new UndoDoor(journal).JudgeForTheMenu(true).IsEnabled);
+        Assert.Equal(UndoOutcomeKind.NotAvailable, new UndoDoor(journal).Undo().Kind);
+        Assert.Equal("changed since\n", File.ReadAllText(full));
     }
 
     /// <summary>(5, the two cannotTell rows) An outside list other than the restore's own cannot be told: greyed both ways.</summary>

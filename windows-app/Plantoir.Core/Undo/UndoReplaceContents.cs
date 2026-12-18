@@ -64,45 +64,81 @@ internal static class UndoReplaceContents
         return true;
     }
 
-    /// <summary>The restore's own list of a section's outside files, as paths from the working folder (<see cref="CourseRestorer.ReplacedByASectionRestore"/> less the section's folder).</summary>
+    /// <summary>
+    /// The files outside a section's folder that a section restore brings back
+    /// from the backup (<see cref="OneSectionRestore.FilesOutsideTheSection"/>,
+    /// treatment <c>FromTheBackup</c>), in the restore's order, as paths from
+    /// the working folder: what a section's op names under <c>outside</c>
+    /// (the mac's <c>outsidePaths</c>). The links checklist a restore discards
+    /// is not among them.
+    /// </summary>
     internal static List<string> OutsidePaths(string courseCode, int section)
     {
-        List<string> replaced = CourseRestorer.ReplacedByASectionRestore(section, courseCode, OneSectionRestore.FilesOutsideTheSection);
-        replaced.RemoveAt(0);
-        return replaced;
+        var paths = new List<string>();
+        foreach (OneSectionRestore.OutsideFile file in OneSectionRestore.FilesOutsideTheSection)
+        {
+            if (file.Treatment != OneSectionRestore.Treatment.FromTheBackup) continue;
+            paths.Add("courses/" + courseCode + "/" + file.PathFor(section).Replace('\\', '/'));
+        }
+        return paths;
     }
 
     /// <summary>
-    /// A section's listing in <paramref name="courseFolder"/>: the section's
-    /// folder and its items by the course-folder rule (less what a restore
-    /// makes again), relative to the course, then each outside file there.
-    /// Null when the section cannot be read.
+    /// A section's listing in <paramref name="courseFolder"/> (the mac's
+    /// <c>sectionListing</c>): the section folder's every item, less
+    /// <see cref="RestoreSwap.LeftOutNamesMadeAgain"/> at any depth, each
+    /// written <c>section&lt;N&gt;/...</c> (the section's own folder has no
+    /// line, as on the mac); then each outside path as it is
+    /// now: a file, a folder and everything in it, or nothing when absent.
+    /// Null when anything cannot be read.
     /// </summary>
     internal static UndoTreeListing? SectionListing(string courseFolder, int section)
     {
         string folderName = "section" + section;
-        if (UndoTreeReading.Read(Path.Combine(courseFolder, folderName), UndoListingRule.CourseFolder) is not UndoTreeReading.Tree tree) return null;
-        var folders = new List<string> { folderName };
-        foreach (string folder in tree.Listing.Folders)
-        {
-            if (IsListed(folder)) folders.Add(folderName + "/" + folder);
-        }
+        var folders = new List<string>();
         var files = new List<(string Path, string Sha)>();
-        foreach ((string path, string sha) in tree.Listing.Files)
-        {
-            if (IsListed(path)) files.Add((folderName + "/" + path, sha));
-        }
+        if (UndoTreeReading.Read(Path.Combine(courseFolder, folderName), UndoListingRule.EveryItem) is not UndoTreeReading.Tree tree) return null;
+        AddListing(tree.Listing, folderName, folders, files);
         string course = Path.GetFileName(Path.TrimEndingDirectorySeparator(courseFolder));
         string prefix = "courses/" + course + "/";
         foreach (string outside in OutsidePaths(course, section))
         {
             string relative = outside[prefix.Length..];
             string full = UndoTreeReading.Under(courseFolder, relative);
+            if (Directory.Exists(full))
+            {
+                if (UndoTreeReading.Read(full, UndoListingRule.EveryItem) is not UndoTreeReading.Tree inside) return null;
+                folders.Add(relative);
+                AddListing(inside.Listing, relative, folders, files);
+                continue;
+            }
             if (!File.Exists(full)) continue;
             try { files.Add((relative, UndoCheck.Sha(File.ReadAllBytes(full)))); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
         }
         return new UndoTreeListing(folders, files);
+    }
+
+    /// <summary>A folder's listing added under <paramref name="prefix"/>, leaving out <see cref="RestoreSwap.LeftOutNamesMadeAgain"/> at any depth (the mac's <c>addListing</c>).</summary>
+    private static void AddListing(UndoTreeListing listing, string prefix, List<string> folders, List<(string Path, string Sha)> files)
+    {
+        foreach (string folder in listing.Folders)
+        {
+            if (!HasANameMadeAgain(folder)) folders.Add(prefix + "/" + folder);
+        }
+        foreach ((string path, string sha) in listing.Files)
+        {
+            if (!HasANameMadeAgain(path)) files.Add((prefix + "/" + path, sha));
+        }
+    }
+
+    private static bool HasANameMadeAgain(string path)
+    {
+        foreach (string part in path.Split('/'))
+        {
+            if (RestoreSwap.LeftOutNamesMadeAgain.Contains(part)) return true;
+        }
+        return false;
     }
 
     /// <summary>The listing of the op's place in the course folder: a section's, or the course's.</summary>
