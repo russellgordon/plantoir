@@ -804,8 +804,8 @@ final class SharedRulesContractTests: XCTestCase {
     @MainActor
     func testTheConfirmationSettingFollowsTheContract() throws {
         let section: [String: Any] = try SharedRulesContractTests.section("assistantConfirmation")
-        let defaults: UserDefaults = TestDefaults.make()
-        let settings: AppSettings = AppSettings(defaults: defaults)
+        let preferenceStore: PreferenceStore = TestDefaults.makeStore()
+        let settings: AppSettings = AppSettings(store: preferenceStore)
 
         if section["defaultsToOn"] as? Bool == true {
             XCTAssertTrue(settings.assistantAsksBeforeChanging)
@@ -818,7 +818,7 @@ final class SharedRulesContractTests: XCTestCase {
         if section["sameOnBothAssistants"] as? [String: Any] != nil {
             for tier in AssistModelTier.allCases {
                 let gate: AssistPlanMode = AssistPlanMode(
-                    tier: tier, settings: AppSettings(defaults: TestDefaults.make())
+                    tier: tier, settings: AppSettings(store: TestDefaults.makeStore())
                 )
                 XCTAssertTrue(gate.isOn, "\(tier) should ask by default")
                 for _ in 0..<after {
@@ -831,13 +831,13 @@ final class SharedRulesContractTests: XCTestCase {
         }
 
         if (mentioned["appWide"] as? Bool) == true {
-            let shared: UserDefaults = TestDefaults.make()
+            let sharedStore: PreferenceStore = TestDefaults.makeStore()
             let first: AssistPlanMode = AssistPlanMode(
-                tier: .large, settings: AppSettings(defaults: shared)
+                tier: .large, settings: AppSettings(store: sharedStore)
             )
             first.recordAccepted()
             let second: AssistPlanMode = AssistPlanMode(
-                tier: .large, settings: AppSettings(defaults: shared)
+                tier: .large, settings: AppSettings(store: sharedStore)
             )
             XCTAssertEqual(second.plansAccepted, 1, "The count reset when the window did")
         }
@@ -1023,7 +1023,7 @@ final class SharedRulesContractTests: XCTestCase {
         XCTAssertEqual(known.sorted(), keys.sorted())
 
         let fallback: String = try XCTUnwrap(section["defaultChoice"] as? String)
-        XCTAssertEqual(AppSettings(defaults: TestDefaults.make()).assistantModelChoice.rawValue, fallback)
+        XCTAssertEqual(AppSettings(store: TestDefaults.makeStore()).assistantModelChoice.rawValue, fallback)
     }
 
     /// "Choose for me" keeps meaning choose for me: it resolves differently on
@@ -1096,7 +1096,7 @@ final class SharedRulesContractTests: XCTestCase {
                 }
             }
             let panel: AssistModelLibrary = AssistModelLibrary(
-                budget: machine, settings: AppSettings(defaults: TestDefaults.make())
+                budget: machine, settings: AppSettings(store: TestDefaults.makeStore())
             )
             shown.append(panel.whatHappensNext)
         }
@@ -1140,7 +1140,7 @@ final class SharedRulesContractTests: XCTestCase {
 
         let panel: AssistModelLibrary = AssistModelLibrary(
             budget: SharedRulesContractTests.machine(gigabytes: 48),
-            settings: AppSettings(defaults: TestDefaults.make())
+            settings: AppSettings(store: TestDefaults.makeStore())
         )
 
         if removal["refusedWhileAnyAssistantWindowIsOpen"] as? Bool == true {

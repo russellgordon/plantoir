@@ -120,7 +120,16 @@ nonisolated enum UndoDeployRecord {
     /// The `folderDeploy` op a folder leg's line makes, or nil when it
     /// kept nothing (`"kept":null`, a full disk) or the kept folder is not
     /// the one this deploy named: then its Undo could only guess.
-    static func folderOp(destinationPath: String, keptPlace: URL, root: URL, replaced: Replaced) -> UndoOp? {
+    ///
+    /// `destinationPath` is the folder the teacher chose (the leg's
+    /// `--to-folder`). `deploy.sh` copies into `section<N>` inside it, and
+    /// every path its line names is inside that section folder, so the op's
+    /// `destination` is the section folder (#1098), resolved as
+    /// `deploy.sh` resolves it: a relative folder from the working folder
+    /// `root`.
+    static func folderOp(
+        destinationPath: String, section: Int, keptPlace: URL, root: URL, replaced: Replaced
+    ) -> UndoOp? {
         guard replaced.destination == "local_folder", let kept = replaced.kept,
               kept == keptPlace.path else {
             return nil
@@ -129,7 +138,12 @@ nonisolated enum UndoDeployRecord {
         guard UndoHeldByZip.isInTheHeldPlace(heldFolder) else {
             return nil
         }
-        let destination: URL = URL(fileURLWithPath: destinationPath.trimmingCharacters(in: .whitespaces))
+        let sectionFolderPath: String = DeployedFolderOffer.sectionFolderPath(
+            setting: destinationPath.trimmingCharacters(in: .whitespaces),
+            workingFolderPath: root.path,
+            sectionNumber: section
+        )
+        let destination: URL = URL(fileURLWithPath: sectionFolderPath, isDirectory: true)
         let keptFiles: [String: String] = filesAndHashes(under: keptPlace)
         var written: [String: String] = [:]
         for (path, _) in keptFiles {

@@ -331,7 +331,15 @@ final class UndoSweepFindingsTests: XCTestCase {
         var wording: [String: String] = [:]
         // removeCourseObsidianWhy is the contract's prose about the
         // Obsidian question (#1092), not a sentence the teacher reads.
+        // The four in-use sentences are Windows' alone: the Mac has no
+        // in-use case and never names a program (Round 38 number 8).
+        let saidOnlyOnWindows: [String] = [
+            "editUndoInUseByAProgram", "editRedoInUseByAProgram", "editUndoInUseByAnotherProgram", "editRedoInUseByAnotherProgram",
+        ]
         for (key, value) in try XCTUnwrap(undo["wording"] as? [String: Any]) where key != "note" && key != "removeCourseObsidianWhy" {
+            if saidOnlyOnWindows.contains(key) {
+                continue
+            }
             wording[key] = value as? String
         }
         let ours: [String: String] = [
@@ -391,6 +399,13 @@ final class UndoSweepFindingsTests: XCTestCase {
             "editRedoCouldNotBeChanged": EditUndoWording.couldNotBeChanged(.forward, action: "{action}", page: "{page}"),
             "editUndoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.backward, action: "{action}"),
             "editRedoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.forward, action: "{action}"),
+            // The Mac's own (Round 38 numbers 8 and 9, #899 Mac E).
+            "editUndoCouldNotTellWhy": EditUndoWording.couldNotTellWhy(.backward, action: "{action}"),
+            "editRedoCouldNotTellWhy": EditUndoWording.couldNotTellWhy(.forward, action: "{action}"),
+            "editUndoFileLocked": EditUndoWording.fileLocked(.backward, action: "{action}"),
+            "editRedoFileLocked": EditUndoWording.fileLocked(.forward, action: "{action}"),
+            "editUndoFileReadOnly": EditUndoWording.fileReadOnly(.backward, action: "{action}"),
+            "editRedoFileReadOnly": EditUndoWording.fileReadOnly(.forward, action: "{action}"),
             "editUndoDiskFull": EditUndoWording.diskFull(.backward, action: "{action}")
                 .replacingOccurrences(of: EditUndoWording.diskFullDisk, with: "{disk}"),
             "editRedoDiskFull": EditUndoWording.diskFull(.forward, action: "{action}")
@@ -404,6 +419,9 @@ final class UndoSweepFindingsTests: XCTestCase {
             "undoRollOverNewWebsiteDeleteButton": UndoNewWebsiteAfterRollOver.deleteButton,
             // Remove Course and its Redo with the course open in Obsidian (#1092).
             "removeCourseObsidianQuestion": ScheduledDeployCleanup.removeCourseObsidianQuestion,
+            "removeCourseObsidianQuestionWithScheduledDeploys": ScheduledDeployCleanup.removeCourseObsidianQuestion(
+                scheduledDeployWarning: "{scheduledDeploys}"
+            ),
             "removeCourseObsidianHoldButton": ScheduledDeployCleanup.removeCourseObsidianButton,
             "removeCourseObsidianDidNotClose": ScheduledDeployCleanup.removeCourseObsidianDidNotClose,
             "redoRemoveCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .redoRemoveCourse, openVaultCount: 1),

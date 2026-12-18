@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Who makes a step and what it is called: the step's `madeBy` and its
 /// action key (`undoJournal.stepKeys`). The menu, a sheet, the built-in
@@ -160,7 +161,13 @@ nonisolated enum JournaledStepError: Error, LocalizedError, Equatable {
 /// Each file's `before` is what it held when it was FIRST planned, never a
 /// second read at `make()`: a file another program changed in between
 /// refuses the step instead of being written over.
-nonisolated final class JournaledStep {
+///
+/// A step is `Sendable` (#1094): it is planned on the main actor and on the
+/// task or thread it is handed to, and made on the door's own thread, so
+/// everything planned is held in one `Mutex` (`planned`). Every read and
+/// write of the plan goes through it, and the compiler checks that no
+/// thread can reach the plan any other way.
+nonisolated final class JournaledStep: Sendable {
 
     // MARK: - Stored properties
 
@@ -189,137 +196,160 @@ nonisolated final class JournaledStep {
     /// working folder at all, and holds `external` ops only.
     let hasNoWorkingFolder: Bool
 
-    /// Each planned file's place, in the order first planned.
-    private(set) var plannedOrder: [String] = []
-
-    private var plannedURL: [String: URL] = [:]
-
-    /// The bytes each planned file is left holding (nil: removed).
-    private var plannedAfter: [String: Data?] = [:]
-
-    /// What each planned file held when it was FIRST planned: the bytes the
-    /// action's plan was built from. They are the step's `before`, so a file
-    /// another program changed between planning and `make()` (an Obsidian
-    /// edit, a page that appeared at a new page's place) refuses the step
-    /// (`changedSince`) instead of being written over; a file that was not
-    /// there is never written over either, even by `writePlainly`.
-    private var plannedBefore: [String: UndoItem] = [:]
-
-    /// Each file planned with `writeNew`: recorded as absent before, so the
-    /// door refuses rather than replaces one that is there.
-    private var mustBeNew: Set<String> = []
-
-    /// Files kept true by a rule, re-derived after the step
-    /// (`undoJournal.opKinds.recompute`).
-    private(set) var recomputeURLs: [(url: URL, maintainer: String, section: Int?)] = []
-
-    /// Each file planned to be MOVED (U3b: the rollover's record fragments
-    /// and markers), in the order planned: where it is, where it goes, the
-    /// SHA-256 of its bytes when planned, and the kind of op it is: `move`,
-    /// `moveApart` (a website record a deploy reads, which stands apart from
-    /// the rest of the step with the other records, as a group: Russell's
-    /// ruling of 2026-11-19 on Q3, the director's decision of 2026-11-20),
-    /// or `setAside` (a leftover no deploy reads, which stands apart ALONE).
-    private(set) var plannedMoves: [(from: URL, to: URL, sha: String, kind: UndoOpKind)] = []
-
-    /// Each `external` op planned (U3b: the deploy set for later a rollover
-    /// removes), in order.
-    private(set) var plannedExternals: [UndoOp] = []
-
-    /// Each op the action already made outside the door (#1071 D3a), in
-    /// order (`recordAlreadyMade`).
-    private(set) var alreadyMade: [UndoOp] = []
-
-    /// #1071 D6: the deploy set for later whose run this step records; its
-    /// Schedule Deploy step leaves the list as this step is made.
-    var scheduledDeployThatRan: String?
-
-    /// The blobs `alreadyMade` names.
-    private var alreadyMadeBlobs: [Data] = []
-
-    /// Where the step's `external` ops read and write: the app's
-    /// preferences and, given the action's launchd runner, its deploys set
-    /// for later (`UndoAppPlaces`).
-    var places: UndoExternalPlaces = UndoAppPreferences()
-
-    /// Each JSON file planned MEMBER BY MEMBER (U4a: `course_config.json`),
-    /// by its key: the `editJSON` ops' key paths and values, in order. The
-    /// file is still in `plannedOrder` with the bytes the members leave it
-    /// holding (`plannedAfter`), so a step that cannot be recorded writes
-    /// those bytes whole, all or none, exactly as the ops would have.
-    private var plannedMembers: [String: [(keyPath: [String], before: UndoJSON?, after: UndoJSON?)]] = [:]
-
-    /// Each folder planned to be MADE with what is in it (U4a: Add folder's
-    /// folder and its two pages), as one `createTree`, in the order planned.
-    /// A folder TAKEN IN (#899 U4c-1: one already made on disk under a
-    /// staged name) has `takenInFrom`, its staged place, and no `contents`:
-    /// its files' bytes are read from the disk one at a time as the step is
-    /// recorded, never held here.
-    private(set) var plannedTrees: [(
-        url: URL, listing: UndoTreeListing, contents: [String: Data], takenInFrom: URL?, rule: UndoTreeListing.Rule
-    )] = []
-
-    /// Each FOLDER planned to be moved whole (#899 U4b: Rename folder), in
-    /// the order planned, with the SHA-256 of its listing when planned. A
-    /// file planned at or inside a folder move's `to` is an edit the move
-    /// carries (`undoJournal.opKinds.wholeOps`): its `before` is read where
-    /// the file is now, under `from`, and its op goes after the move.
-    private(set) var plannedFolderMoves: [(from: URL, to: URL, listingSha: String)] = []
-
-    /// Each folder planned to be TAKEN OUT whose content a zip Plantoir has
-    /// just made holds (#899 u7-3: Remove Course… and Remove Section), as
-    /// one `removeTree` carrying `heldBy` (u7-2), in the order planned. The
-    /// list keeps only the folder's listing; Undo makes it from the zip.
-    private(set) var plannedHeldRemovals: [(
-        url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, zip: URL, identity: UndoFileIdentity, inZip: String,
-        leftOut: (zip: URL, identity: UndoFileIdentity)?, addOns: [String]
-    )] = []
-
-    /// Each folder already made on disk planned to be TAKEN IN whose
-    /// content a zip Plantoir made holds (#899 u7-4: Restore from Archived),
-    /// as one `createTree` carrying `heldBy`, in the order planned. The list
-    /// keeps only the folder's listing; Redo makes it again from the zip.
-    private(set) var plannedHeldTakeIns: [(
-        url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, stagedURL: URL,
-        zipPath: URL, identity: UndoFileIdentity, inZip: String
-    )] = []
-
-    /// Each folder planned to be REPLACED by a staged folder at one place
-    /// (#899 u7-7b: Replace Reference Course), as one u7-7a replacement
-    /// pair: a `removeTree` held by a zip Plantoir has just made, then the
-    /// staged folder's `createTree`, adjacent, in the order planned.
-    private(set) var plannedReplacements: [(
-        url: URL, rule: UndoTreeListing.Rule,
-        removal: (listing: UndoTreeListing, zip: URL, identity: UndoFileIdentity, inZip: String,
-                  leftOut: (zip: URL, identity: UndoFileIdentity)?, addOns: [String]),
-        creation: (listing: UndoTreeListing, stagedURL: URL)
-    )] = []
+    /// Everything planned so far, under one lock (#1094): a step is planned on
+    /// the main actor and on the task or thread it is handed to, so every read
+    /// and write of the plan goes through `planned`. No body run under it
+    /// calls a method of the step itself (the lock is not re-entrant), and
+    /// no disk is read under it.
+    private let planned: Mutex<Planned> = Mutex(Planned())
 
     // MARK: - Computed properties
 
     /// Whether nothing has been planned.
     var isEmpty: Bool {
-        return plannedOrder.isEmpty && plannedMoves.isEmpty && plannedExternals.isEmpty && plannedTrees.isEmpty
-            && plannedFolderMoves.isEmpty && plannedHeldRemovals.isEmpty && plannedHeldTakeIns.isEmpty
-            && plannedReplacements.isEmpty && alreadyMade.isEmpty
+        return planned.withLock { (plan: inout Planned) -> Bool in
+            return plan.isEmpty
+        }
     }
 
     /// Whether the step holds a move, an external op, a JSON file planned
     /// member by member or a folder to make, and so is made as ops
     /// (`JournaledWrite.perform(ops:)`) rather than as files.
     var isMixed: Bool {
-        return !plannedMoves.isEmpty || !plannedExternals.isEmpty || !plannedMembers.isEmpty || !plannedTrees.isEmpty
-            || !plannedFolderMoves.isEmpty || !plannedHeldRemovals.isEmpty || !plannedHeldTakeIns.isEmpty
-            || !plannedReplacements.isEmpty || !alreadyMade.isEmpty
+        return planned.withLock { (plan: inout Planned) -> Bool in
+            return plan.isMixed
+        }
     }
 
     /// Whether anything planned names a path: a file, a move, a folder to
     /// make or move, or a file kept true by a rule. Everything but an
     /// `external` op does.
     var plansAnythingThatNamesAPath: Bool {
-        return !plannedOrder.isEmpty || !plannedMoves.isEmpty || !plannedTrees.isEmpty
-            || !plannedFolderMoves.isEmpty || !recomputeURLs.isEmpty || !plannedHeldRemovals.isEmpty
-            || !plannedHeldTakeIns.isEmpty || !plannedReplacements.isEmpty || !alreadyMade.isEmpty
+        return planned.withLock { (plan: inout Planned) -> Bool in
+            return plan.plansAnythingThatNamesAPath
+        }
+    }
+
+    /// Each planned file's place, in the order first planned.
+    var plannedOrder: [String] {
+        return planned.withLock { (plan: inout Planned) -> [String] in
+            return plan.plannedOrder
+        }
+    }
+
+    /// Files kept true by a rule, re-derived after the step.
+    var recomputeURLs: [(url: URL, maintainer: String, section: Int?)] {
+        return planned.withLock { (plan: inout Planned) -> [(url: URL, maintainer: String, section: Int?)] in
+            return plan.recomputeURLs
+        }
+    }
+
+    /// Each file planned to be moved, in the order planned.
+    var plannedMoves: [(from: URL, to: URL, sha: String, kind: UndoOpKind)] {
+        return planned.withLock { (plan: inout Planned) -> [(from: URL, to: URL, sha: String, kind: UndoOpKind)] in
+            return plan.plannedMoves
+        }
+    }
+
+    /// Each `external` op planned, in order.
+    var plannedExternals: [UndoOp] {
+        return planned.withLock { (plan: inout Planned) -> [UndoOp] in
+            return plan.plannedExternals
+        }
+    }
+
+    /// Each op the action already made outside the door, in order.
+    var alreadyMade: [UndoOp] {
+        return planned.withLock { (plan: inout Planned) -> [UndoOp] in
+            return plan.alreadyMade
+        }
+    }
+
+    /// #1071 D6: the deploy set for later whose run this step records.
+    var scheduledDeployThatRan: String? {
+        get {
+            return planned.withLock { (plan: inout Planned) -> String? in
+                return plan.scheduledDeployThatRan
+            }
+        }
+        set {
+            planned.withLock { (plan: inout Planned) -> Void in
+                plan.scheduledDeployThatRan = newValue
+            }
+        }
+    }
+
+    /// Where the step's `external` ops read and write.
+    var places: any UndoExternalPlaces {
+        get {
+            return planned.withLock { (plan: inout Planned) -> any UndoExternalPlaces in
+                return plan.places
+            }
+        }
+        set {
+            planned.withLock { (plan: inout Planned) -> Void in
+                plan.places = newValue
+            }
+        }
+    }
+
+    /// Each folder planned to be made with what is in it, in order.
+    var plannedTrees: [(url: URL, listing: UndoTreeListing, contents: [String: Data], takenInFrom: URL?, rule: UndoTreeListing.Rule)] {
+        return planned.withLock { (plan: inout Planned) -> [(
+            url: URL, listing: UndoTreeListing, contents: [String: Data], takenInFrom: URL?, rule: UndoTreeListing.Rule
+        )] in
+            return plan.plannedTrees
+        }
+    }
+
+    /// Each folder planned to be moved whole, in order.
+    var plannedFolderMoves: [(from: URL, to: URL, listingSha: String)] {
+        return planned.withLock { (plan: inout Planned) -> [(from: URL, to: URL, listingSha: String)] in
+            return plan.plannedFolderMoves
+        }
+    }
+
+    /// Each folder planned to be taken out whose content a zip holds.
+    var plannedHeldRemovals: [(
+        url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, zip: URL, identity: UndoFileIdentity, inZip: String,
+        leftOut: (zip: URL, identity: UndoFileIdentity)?, addOns: [String]
+    )] {
+        return planned.withLock { (plan: inout Planned) -> [(
+            url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, zip: URL, identity: UndoFileIdentity, inZip: String,
+            leftOut: (zip: URL, identity: UndoFileIdentity)?, addOns: [String]
+        )] in
+            return plan.plannedHeldRemovals
+        }
+    }
+
+    /// Each folder planned to be taken in whose content a zip holds.
+    var plannedHeldTakeIns: [(
+        url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, stagedURL: URL,
+        zipPath: URL, identity: UndoFileIdentity, inZip: String
+    )] {
+        return planned.withLock { (plan: inout Planned) -> [(
+            url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, stagedURL: URL,
+            zipPath: URL, identity: UndoFileIdentity, inZip: String
+        )] in
+            return plan.plannedHeldTakeIns
+        }
+    }
+
+    /// Each folder planned to be replaced by a staged folder, in order.
+    var plannedReplacements: [(
+        url: URL, rule: UndoTreeListing.Rule,
+        removal: (listing: UndoTreeListing, zip: URL, identity: UndoFileIdentity, inZip: String,
+                  leftOut: (zip: URL, identity: UndoFileIdentity)?, addOns: [String]),
+        creation: (listing: UndoTreeListing, stagedURL: URL)
+    )] {
+        return planned.withLock { (plan: inout Planned) -> [(
+            url: URL, rule: UndoTreeListing.Rule,
+            removal: (listing: UndoTreeListing, zip: URL, identity: UndoFileIdentity, inZip: String,
+                      leftOut: (zip: URL, identity: UndoFileIdentity)?, addOns: [String]),
+            creation: (listing: UndoTreeListing, stagedURL: URL)
+        )] in
+            return plan.plannedReplacements
+        }
     }
 
     /// The working folder: the one a step with no course was given, else
@@ -484,7 +514,10 @@ nonisolated final class JournaledStep {
     /// (`changedSince`), so it is never written over.
     func writeNew(_ data: Data, to url: URL) {
         plan(data, at: url, throughALink: false)
-        mustBeNew.insert(JournaledStep.key(of: url))
+        let key: String = JournaledStep.key(of: url)
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.mustBeNew.insert(key)
+        }
     }
 
     /// Plans the file at `url` to be removed. A link is never followed
@@ -531,7 +564,9 @@ nonisolated final class JournaledStep {
         guard let sha = listingSha ?? UndoTreeReading.read(at: from, rule: rule).listingSha else {
             return false
         }
-        plannedFolderMoves.append((from: from, to: to, listingSha: sha))
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.plannedFolderMoves.append((from: from, to: to, listingSha: sha))
+        }
         return true
     }
 
@@ -590,43 +625,23 @@ nonisolated final class JournaledStep {
     func write(_ data: Data, to url: URL, plannedFrom read: Data) {
         let place: URL = placeALinkLeadsTo(url)
         let key: String = JournaledStep.key(of: place)
-        if plannedURL[key] == nil {
-            plannedOrder.append(key)
-            plannedURL[key] = place
-            plannedBefore[key] = .file(read)
+        planned.withLock { (plan: inout Planned) -> Void in
+            if plan.plannedURL[key] == nil {
+                plan.plannedOrder.append(key)
+                plan.plannedURL[key] = place
+                plan.plannedBefore[key] = .file(read)
+            }
+            plan.plannedAfter[key] = data
         }
-        plannedAfter[key] = data
     }
 
     /// Where a place is on the disk while the step is planned: under a
     /// planned folder move's `from` when the place is at or inside its `to`
     /// (U4b), else the place itself.
     func placeOnDiskNow(_ url: URL) -> URL {
-        // The place's own String, never through a URL, so a place found
-        // inside a move keeps its bytes (#899 U4d-0b).
-        let path: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: url.path))
-        for move in plannedFolderMoves {
-            // At or inside `to` by the one comparison (`UndoOp.partInside`,
-            // without regard to case), as `moveCarries` judges the step
-            // (review 1 of U4b2-9, L2).
-            let movedTo: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
-            guard let inside = UndoOp.partInside(movedTo, of: path) else {
-                continue
-            }
-            if inside.isEmpty {
-                return move.from
-            }
-            return UndoPlacePath.url(root: move.from, relative: inside)
+        return planned.withLock { (plan: inout Planned) -> URL in
+            return plan.placeOnDiskNow(url)
         }
-        // A file's own move (#899 U4d-3): the file planned at its `to` is
-        // where its `from` is now, by the same one comparison.
-        for move in plannedMoves where move.kind == .move {
-            let movedTo: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
-            if UndoOp.partInside(movedTo, of: path) == "" {
-                return move.from
-            }
-        }
-        return url
     }
 
     /// Whether a planned edit is named at a planned file move's `to`, so the
@@ -652,38 +667,10 @@ nonisolated final class JournaledStep {
     /// rename (`Media` to `media`) is not named by the spelling the disk
     /// lists now (`realpath` would give `Media`).
     func namedPath(of url: URL, under root: URL) -> String? {
-        // Both sides from the Strings' own parts, never through a URL, so
-        // the part inside a moved folder keeps its bytes (the review of
-        // U4d-0, MEDIUM 1), as `placeOnDiskNow` does.
-        let path: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: url.path))
-        for move in plannedFolderMoves {
-            let movedTo: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
-            guard let inside = UndoOp.partInside(movedTo, of: path) else {
-                continue
-            }
-            // The String's own parts, never the URL's (#899 U4d-0a).
-            let toPath: String = move.to.path
-            guard let above = UndoPlacePath.relative(of: UndoPlacePath.parent(of: toPath), under: root) else {
-                return nil
-            }
-            let named: String = above + "/" + UndoPlacePath.lastPart(of: toPath)
-            return inside.isEmpty ? named : named + "/" + inside
-        }
-        // A file's own move (U4d-3): its `to`, and an edit planned there, are
-        // named with `to`'s own last part, so a capitalisation-only rename
-        // ("Unit 1, Day 1.md" to "unit 1, Day 1.md") is not named by the
-        // spelling the disk lists now.
-        for move in plannedMoves where move.kind == .move {
-            let toPath: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
-            if UndoOp.partInside(toPath, of: path) != "" {
-                continue
-            }
-            guard let above = UndoPlacePath.relative(of: UndoPlacePath.parent(of: toPath), under: root) else {
-                return nil
-            }
-            return above + "/" + UndoPlacePath.lastPart(of: toPath)
-        }
-        return UndoFolderPlaces.relativePath(of: url, under: root)
+        // From a copy of the plan, since naming a place may ask the disk
+        // (`UndoFolderPlaces.relativePath`) and no disk is read under the lock.
+        let plan: Planned = copyOfThePlan()
+        return plan.namedPath(of: url, under: root)
     }
 
     /// Plans one move of the given kind, judged by its bytes now.
@@ -691,7 +678,10 @@ nonisolated final class JournaledStep {
         guard case .file(let data) = UndoItem.read(at: from) else {
             return false
         }
-        plannedMoves.append((from: from, to: to, sha: UndoHash.sha256(of: data), kind: kind))
+        let sha: String = UndoHash.sha256(of: data)
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.plannedMoves.append((from: from, to: to, sha: sha, kind: kind))
+        }
         return true
     }
 
@@ -701,26 +691,33 @@ nonisolated final class JournaledStep {
     /// every planned op and never planned forward
     /// (`UndoOpsDraft.opsAlreadyMade`).
     func recordAlreadyMade(_ op: UndoOp, blobs: [Data] = []) {
-        alreadyMade.append(op)
-        for blob in blobs {
-            alreadyMadeBlobs.append(blob)
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.alreadyMade.append(op)
+            for blob in blobs {
+                plan.alreadyMadeBlobs.append(blob)
+            }
         }
     }
 
     /// Plans one `external` op: the target set from `before` to `after`
     /// (nil: not set), made after the step's files and moves.
     func setExternal(_ target: String, from before: UndoJSON?, to after: UndoJSON?) {
-        plannedExternals.append(UndoOp.external(target: target, before: before, after: after))
+        let op: UndoOp = UndoOp.external(target: target, before: before, after: after)
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.plannedExternals.append(op)
+        }
     }
 
     /// Takes an external op back out of the plan (a rollover whose schedule
     /// could not be removed makes the rest of its step without it).
     func forgetExternal(_ target: String) {
-        var kept: [UndoOp] = []
-        for op in plannedExternals where op.target != target {
-            kept.append(op)
+        planned.withLock { (plan: inout Planned) -> Void in
+            var kept: [UndoOp] = []
+            for op in plan.plannedExternals where op.target != target {
+                kept.append(op)
+            }
+            plan.plannedExternals = kept
         }
-        plannedExternals = kept
     }
 
     /// Plans a JSON file's change as one `editJSON` per member it changes
@@ -737,16 +734,23 @@ nonisolated final class JournaledStep {
     ) {
         let place: URL = placeALinkLeadsTo(url)
         let key: String = JournaledStep.key(of: place)
-        if plannedURL[key] != nil {
-            plan(after, at: place)
-            return
+        // Checked and planned under one lock, so a file is planned member by
+        // member only while nothing else has planned it.
+        let wasAlreadyPlanned: Bool = planned.withLock { (plan: inout Planned) -> Bool in
+            if plan.plannedURL[key] != nil {
+                return true
+            }
+            plan.plannedOrder.append(key)
+            plan.plannedURL[key] = place
+            plan.plannedBefore[key] = .file(read)
+            plan.plannedAfter[key] = after
+            if !members.isEmpty {
+                plan.plannedMembers[key] = members
+            }
+            return false
         }
-        plannedOrder.append(key)
-        plannedURL[key] = place
-        plannedBefore[key] = .file(read)
-        plannedAfter[key] = after
-        if !members.isEmpty {
-            plannedMembers[key] = members
+        if wasAlreadyPlanned {
+            plan(after, at: place)
         }
     }
 
@@ -768,10 +772,11 @@ nonisolated final class JournaledStep {
                 listed.append(UndoTreeListing.File(path: path, sha: UndoHash.sha256(of: data)))
             }
         }
-        plannedTrees.append((
-            url: url, listing: UndoTreeListing(folders: folders, files: listed), contents: files, takenInFrom: nil,
-            rule: rule(forTreeAt: url)
-        ))
+        let listing: UndoTreeListing = UndoTreeListing(folders: folders, files: listed)
+        let rule: UndoTreeListing.Rule = rule(forTreeAt: url)
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.plannedTrees.append((url: url, listing: listing, contents: files, takenInFrom: nil, rule: rule))
+        }
     }
 
     /// Plans the folder already made on disk at `stagedURL` to be taken in
@@ -793,7 +798,9 @@ nonisolated final class JournaledStep {
             let refusal: UndoRefusal = .cannotTellNow(path: stagedURL.lastPathComponent)
             throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
         }
-        plannedTrees.append((url: url, listing: listing, contents: [:], takenInFrom: stagedURL, rule: rule))
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.plannedTrees.append((url: url, listing: listing, contents: [:], takenInFrom: stagedURL, rule: rule))
+        }
     }
 
     /// Plans the folder at `url` to be TAKEN OUT as one `removeTree` whose
@@ -830,10 +837,12 @@ nonisolated final class JournaledStep {
             }
             leftOut = (zip: leftOutZipURL, identity: leftOutIdentity)
         }
-        plannedHeldRemovals.append((
-            url: url, listing: listing, rule: rule, zip: zipURL, identity: identity, inZip: inZip,
-            leftOut: leftOut, addOns: addOns
-        ))
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.plannedHeldRemovals.append((
+                url: url, listing: listing, rule: rule, zip: zipURL, identity: identity, inZip: inZip,
+                leftOut: leftOut, addOns: addOns
+            ))
+        }
     }
 
     /// Plans the folder at `url` to be REPLACED by the folder staged at
@@ -873,11 +882,13 @@ nonisolated final class JournaledStep {
             }
             leftOut = (zip: leftOutZipURL, identity: leftOutIdentity)
         }
-        plannedReplacements.append((
-            url: url, rule: rule,
-            removal: (listing: oldListing, zip: zipURL, identity: identity, inZip: inZip, leftOut: leftOut, addOns: addOns),
-            creation: (listing: newListing, stagedURL: stagedURL)
-        ))
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.plannedReplacements.append((
+                url: url, rule: rule,
+                removal: (listing: oldListing, zip: zipURL, identity: identity, inZip: inZip, leftOut: leftOut, addOns: addOns),
+                creation: (listing: newListing, stagedURL: stagedURL)
+            ))
+        }
     }
 
     /// Plans the folder already made on disk at `stagedURL` to be taken in
@@ -901,10 +912,12 @@ nonisolated final class JournaledStep {
             let refusal: UndoRefusal = .cannotTellNow(path: zipURL.lastPathComponent)
             throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
         }
-        plannedHeldTakeIns.append((
-            url: url, listing: listing, rule: rule, stagedURL: stagedURL,
-            zipPath: heldZipURL, identity: identity, inZip: inZip
-        ))
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.plannedHeldTakeIns.append((
+                url: url, listing: listing, rule: rule, stagedURL: stagedURL,
+                zipPath: heldZipURL, identity: identity, inZip: inZip
+            ))
+        }
     }
 
     /// How a folder made at `url` is listed (#899 U4c-5): by the rule for
@@ -921,76 +934,83 @@ nonisolated final class JournaledStep {
     /// Records that a file kept true by a rule (`sectionFrontPage`) follows
     /// this step: written by its maintainer after the step, never as content.
     func keepsTheFrontPageTrue(of sectionNumber: Int, at url: URL) {
-        for kept in recomputeURLs where kept.url.standardizedFileURL == url.standardizedFileURL {
-            return
+        planned.withLock { (plan: inout Planned) -> Void in
+            for kept in plan.recomputeURLs where kept.url.standardizedFileURL == url.standardizedFileURL {
+                return
+            }
+            plan.recomputeURLs.append((url: url, maintainer: "sectionFrontPage", section: sectionNumber))
         }
-        recomputeURLs.append((url: url, maintainer: "sectionFrontPage", section: sectionNumber))
     }
 
     // MARK: - Functions: reading through the plan
 
     /// The file's bytes as the step will leave them: planned, or on the disk.
     func readData(_ url: URL) -> Data? {
-        let key: String = plannedKey(of: url)
-        if let planned = plannedAfter[key] {
-            return planned
+        let plan: Planned = copyOfThePlan()
+        let key: String = plan.plannedKey(of: url)
+        if let plannedData = plan.plannedAfter[key] {
+            return plannedData
         }
-        return try? Data(contentsOf: placeOnDiskNow(url))
+        return try? Data(contentsOf: plan.placeOnDiskNow(url))
     }
 
     /// The file's text as the step will leave it, read the way the actions
     /// read a page (`String(contentsOf:encoding:)`, which drops a leading
     /// byte-order mark) when it is still the disk's.
     func readText(_ url: URL) -> String? {
-        let key: String = plannedKey(of: url)
-        if let planned = plannedAfter[key] {
-            guard let data = planned else {
+        let plan: Planned = copyOfThePlan()
+        let key: String = plan.plannedKey(of: url)
+        if let plannedData = plan.plannedAfter[key] {
+            guard let data = plannedData else {
                 return nil
             }
             return String(data: data, encoding: .utf8)
         }
-        return try? String(contentsOf: placeOnDiskNow(url), encoding: .utf8)
+        return try? String(contentsOf: plan.placeOnDiskNow(url), encoding: .utf8)
     }
 
     /// `readText`, throwing as `String(contentsOf:)` does when the disk's
     /// file cannot be read.
     func readTextOrThrow(_ url: URL) throws -> String {
-        let key: String = plannedKey(of: url)
-        if let planned = plannedAfter[key] {
-            guard let data = planned, let text = String(data: data, encoding: .utf8) else {
+        let plan: Planned = copyOfThePlan()
+        let key: String = plan.plannedKey(of: url)
+        if let plannedData = plan.plannedAfter[key] {
+            guard let data = plannedData, let text = String(data: data, encoding: .utf8) else {
                 throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: url.path])
             }
             return text
         }
-        return try String(contentsOf: placeOnDiskNow(url), encoding: .utf8)
+        return try String(contentsOf: plan.placeOnDiskNow(url), encoding: .utf8)
     }
 
     /// Whether a file will be there once the step is made.
     func fileExists(_ url: URL) -> Bool {
-        let key: String = plannedKey(of: url)
-        if let planned = plannedAfter[key] {
-            return planned != nil
+        let plan: Planned = copyOfThePlan()
+        let key: String = plan.plannedKey(of: url)
+        if let plannedData = plan.plannedAfter[key] {
+            return plannedData != nil
         }
-        return FileManager.default.fileExists(atPath: placeOnDiskNow(url).path)
+        return FileManager.default.fileExists(atPath: plan.placeOnDiskNow(url).path)
     }
 
     /// The `.md` files under a folder, at any depth, once the step is made:
     /// the disk's (`onDisk`, as a lister found them), without those the step
     /// removes, with those it makes, sorted by path as the listers sort.
     func markdownFiles(under folderURL: URL, onDisk: [URL]) -> [URL] {
+        let plan: Planned = copyOfThePlan()
         var result: [URL] = []
         var seen: Set<String> = []
         for url in onDisk {
             let key: String = JournaledStep.key(of: url)
-            if let planned = plannedAfter[key], planned == nil {
+            if let plannedData = plan.plannedAfter[key], plannedData == nil {
                 continue
             }
             seen.insert(key)
             result.append(url)
         }
         let folderPrefix: String = JournaledStep.key(of: folderURL) + "/"
-        for key in plannedOrder where !seen.contains(key) && key.hasPrefix(folderPrefix) {
-            guard let url = plannedURL[key], let planned = plannedAfter[key], planned != nil else {
+        for key in plan.plannedOrder where !seen.contains(key) && key.hasPrefix(folderPrefix) {
+            guard let url = plan.plannedURL[key], let plannedData = plan.plannedAfter[key], plannedData != nil else {
                 continue
             }
             if url.pathExtension.lowercased() != "md" {
@@ -1000,6 +1020,14 @@ nonisolated final class JournaledStep {
         }
         result.sort(by: ClassPages.isInPathOrder)
         return result
+    }
+
+    /// One copy of everything planned, taken under the lock in one go: the
+    /// readers above and `make()` work from it with no lock held (#1094).
+    private func copyOfThePlan() -> Planned {
+        return planned.withLock { (plan: inout Planned) -> Planned in
+            return plan
+        }
     }
 
     // MARK: - Functions: making it
@@ -1049,17 +1077,17 @@ nonisolated final class JournaledStep {
     /// (`windows-app/notes/899-u7-11-no-lock-wait.md` lists them). Once
     /// u7-11b is in, no caller on the main actor uses `make()`.
     ///
-    /// The step is handed over whole: the caller plans it, then touches it no
-    /// more until this returns.
+    /// The step goes to the thread as it is: it is `Sendable`, its plan under
+    /// its own lock (#1094), so the compiler checks the hand-over. The caller
+    /// plans it, then awaits this before it plans or reads it again.
     func makeOffTheMainActor() async throws {
         if isEmpty {
             return
         }
-        let handed: StepHandedOver = StepHandedOver(step: self)
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             let thread: Thread = Thread {
                 do {
-                    try handed.step.make()
+                    try self.make()
                     continuation.resume()
                 } catch {
                     continuation.resume(throwing: error)
@@ -1075,27 +1103,30 @@ nonisolated final class JournaledStep {
     /// Off the main actor only: a main-actor caller awaits
     /// `makeOffTheMainActor()`.
     func make() throws {
-        if isEmpty {
+        // One copy of the plan, made from with no lock held (#1094): nothing
+        // plans into a step while it is made.
+        let plan: Planned = copyOfThePlan()
+        if plan.isEmpty {
             return
         }
         // A step with no working folder holds external ops alone: anything
         // that names a path is refused before anything is written (#899
         // U4d-7a).
-        if hasNoWorkingFolder && plansAnythingThatNamesAPath {
+        if hasNoWorkingFolder && plan.plansAnythingThatNamesAPath {
             throw JournaledStepError.aStepWithNoWorkingFolderNamesAPath
         }
         // A step with no course is always made as ops: the files draft
         // carries a course, the ops draft may not (U4c-2).
-        guard !isMixed, let courseCode, let holds else {
-            try makeAsOps()
+        guard !plan.isMixed, let courseCode, let holds else {
+            try makeAsOps(plan)
             return
         }
-        guard let root = workingFolderURL, let changes = recordableChanges(under: root) else {
+        guard let root = workingFolderURL, let changes = plan.recordableChanges(under: root) else {
             noteAPathThatCannotBeNamed()
             throw JournaledStepError.couldNotRecordTheStep
         }
         var recomputes: [UndoOp] = []
-        for kept in recomputeURLs {
+        for kept in plan.recomputeURLs {
             if let path = UndoFolderPlaces.relativePath(of: kept.url, under: root) {
                 recomputes.append(UndoOp.recompute(path: path, maintainer: kept.maintainer, section: kept.section))
             }
@@ -1227,14 +1258,14 @@ nonisolated final class JournaledStep {
 
     static let namingAPageInTheWorkingFolder: String = "naming a page in the working folder"
 
-    private func makeAsOps() throws {
+    private func makeAsOps(_ plan: Planned) throws {
         let root: URL? = hasNoWorkingFolder ? nil : workingFolderURL
         let namingRoot: URL = root ?? URL(fileURLWithPath: "/", isDirectory: true)
         guard root != nil || hasNoWorkingFolder,
-              let changes = recordableChanges(under: namingRoot),
-              let moveOps = recordableMoves(under: namingRoot),
-              let treeOps = recordableTrees(under: namingRoot),
-              let folderMoveOps = recordableFolderMoves(under: namingRoot) else {
+              let changes = plan.recordableChanges(under: namingRoot),
+              let moveOps = plan.recordableMoves(under: namingRoot),
+              let treeOps = plan.recordableTrees(under: namingRoot),
+              let folderMoveOps = plan.recordableFolderMoves(under: namingRoot) else {
             noteAPathThatCannotBeNamed()
             throw JournaledStepError.couldNotRecordTheStep
         }
@@ -1269,7 +1300,7 @@ nonisolated final class JournaledStep {
             changedFiles += 1
             // A JSON file planned member by member: its `editJSON` ops, and
             // no blob (U4a).
-            if let members = plannedMembers[plannedOrder[changeIndex]] {
+            if let members = plan.plannedMembers[plan.plannedOrder[changeIndex]] {
                 for member in members {
                     ops.append(UndoOp.editJSON(
                         path: change.relativePath, keyPath: member.keyPath, before: member.before, after: member.after
@@ -1307,10 +1338,10 @@ nonisolated final class JournaledStep {
                 takenIn[path] = stagedFolder
             }
         }
-        for op in plannedExternals {
+        for op in plan.plannedExternals {
             ops.append(op)
         }
-        for kept in recomputeURLs {
+        for kept in plan.recomputeURLs {
             if let path = UndoFolderPlaces.relativePath(of: kept.url, under: namingRoot) {
                 ops.append(UndoOp.recompute(path: path, maintainer: kept.maintainer, section: kept.section))
             }
@@ -1330,12 +1361,12 @@ nonisolated final class JournaledStep {
             actionClass: "A",
             holds: holds,
             ops: ops,
-            blobs: blobs + alreadyMadeBlobs,
+            blobs: blobs + plan.alreadyMadeBlobs,
             blobFiles: blobFiles,
             takenIn: takenIn,
-            opsAlreadyMade: alreadyMade
+            opsAlreadyMade: plan.alreadyMade
         )
-        draft.scheduledDeployThatRan = scheduledDeployThatRan
+        draft.scheduledDeployThatRan = plan.scheduledDeployThatRan
         // The step's own working folder's list, or the no-folder list for a
         // step with none (#899 M1).
         // A change that appends nothing: a list of its own (#899 M7).
@@ -1351,7 +1382,7 @@ nonisolated final class JournaledStep {
         defer {
             JournaledStep.removeIfItsOwn(journal, maker: maker)
         }
-        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, places: places)
+        let outcome: JournaledWriteOutcome = JournaledWrite.perform(ops: draft, in: journal, places: plan.places)
         switch outcome {
         case .applied, .changedNothing:
             return
@@ -1383,182 +1414,32 @@ nonisolated final class JournaledStep {
     /// The moves as ops inside the working folder, each place's path
     /// relative to it; nil when any cannot be named in a step.
     func recordableMoves(under root: URL) -> [UndoOp]? {
-        var result: [UndoOp] = []
-        for planned in plannedMoves {
-            // A file's own move names its `to` as `namedPath` does (U4d-3).
-            let toNamed: String? = planned.kind == .move
-                ? namedPath(of: planned.to, under: root)
-                : UndoFolderPlaces.relativePath(of: planned.to, under: root)
-            guard let from = UndoFolderPlaces.relativePath(of: planned.from, under: root), let to = toNamed else {
-                return nil
-            }
-            switch planned.kind {
-            case .moveApart:
-                result.append(UndoOp.moveFileApart(from: from, to: to, sha: planned.sha))
-            case .setAside:
-                result.append(UndoOp.setFileAside(from: from, to: to, sha: planned.sha))
-            default:
-                result.append(UndoOp.moveFile(from: from, to: to, sha: planned.sha))
-            }
-        }
-        return result
+        let plan: Planned = copyOfThePlan()
+        return plan.recordableMoves(under: root)
     }
 
     /// The folder moves as ops inside the working folder (U4b); nil when
     /// any cannot be named in a step.
     func recordableFolderMoves(under root: URL) -> [UndoOp]? {
-        var result: [UndoOp] = []
-        for planned in plannedFolderMoves {
-            guard let from = UndoFolderPlaces.relativePath(of: planned.from, under: root), let to = namedPath(of: planned.to, under: root) else {
-                return nil
-            }
-            result.append(JournaledStep.folderMoveOp(from: from, to: to, planned: planned))
-        }
-        return result
+        let plan: Planned = copyOfThePlan()
+        return plan.recordableFolderMoves(under: root)
     }
 
     /// Each folder to make as a `createTree` op inside the working folder,
-    /// with the blobs it needs (its listing and every file's bytes); nil
-    /// when any cannot be named in a step. A folder taken in (U4c-1) gives
-    /// its files as `blobFiles`, read from the staged folder one at a time
-    /// as the begin is written, and names its staged place.
+    /// with the blobs it needs; nil when any cannot be named in a step.
     func recordableTrees(
         under root: URL
     ) -> [(op: UndoOp, blobs: [Data], blobFiles: [UndoBlobFile], takenInFrom: URL?)]? {
-        var result: [(op: UndoOp, blobs: [Data], blobFiles: [UndoBlobFile], takenInFrom: URL?)] = []
-        for tree in plannedTrees {
-            // Recorded only where the op's path gives the rule it was read by.
-            guard let path = UndoFolderPlaces.relativePath(of: tree.url, under: root),
-                  UndoTreeListing.Rule.forPlace(path) == tree.rule else {
-                return nil
-            }
-            // The listing read when the step was planned, never one read now.
-            let listing: UndoTreeListing = tree.listing
-            var blobs: [Data] = [listing.data]
-            var blobFiles: [UndoBlobFile] = []
-            for listedFile in listing.files {
-                if let stagedFolder = tree.takenInFrom {
-                    blobFiles.append(UndoBlobFile(
-                        sha: listedFile.sha, url: stagedFolder.appendingPathComponent(listedFile.path), place: path
-                    ))
-                } else if let data = tree.contents[listedFile.path] {
-                    blobs.append(data)
-                }
-            }
-            result.append((
-                op: UndoOp.tree(.createTree, path: path, listing: listing),
-                blobs: blobs, blobFiles: blobFiles, takenInFrom: tree.takenInFrom
-            ))
-        }
-        // A folder taken in whose content its zip holds (#899 u7-4): the
-        // listing alone is kept, its files are the zip's; forward, the
-        // staged folder goes in by one rename.
-        for takeIn in plannedHeldTakeIns {
-            guard let path = UndoFolderPlaces.relativePath(of: takeIn.url, under: root),
-                  UndoTreeListing.Rule.forPlace(path) == takeIn.rule,
-                  let zipPath = UndoFolderPlaces.relativePath(of: takeIn.zipPath, under: root) else {
-                return nil
-            }
-            var op: UndoOp = UndoOp.tree(.createTree, path: path, listing: takeIn.listing)
-            op.blobs = [takeIn.listing.sha]
-            op.heldBy = UndoHeldBy(zip: zipPath, identity: takeIn.identity, inZip: takeIn.inZip)
-            result.append((op: op, blobs: [takeIn.listing.data], blobFiles: [], takenInFrom: takeIn.stagedURL))
-        }
-        // A folder taken out whose content its zip holds (#899 u7-3): the
-        // listing alone is kept, its files are the zip's.
-        for removal in plannedHeldRemovals {
-            guard let path = UndoFolderPlaces.relativePath(of: removal.url, under: root),
-                  UndoTreeListing.Rule.forPlace(path) == removal.rule,
-                  let zipPath = UndoFolderPlaces.relativePath(of: removal.zip, under: root) else {
-                return nil
-            }
-            var op: UndoOp = UndoOp.tree(.removeTree, path: path, listing: removal.listing)
-            op.blobs = [removal.listing.sha]
-            var heldBy: UndoHeldBy = UndoHeldBy(zip: zipPath, identity: removal.identity, inZip: removal.inZip)
-            if let leftOut = removal.leftOut {
-                guard let leftOutPath = UndoFolderPlaces.relativePath(of: leftOut.zip, under: root) else {
-                    return nil
-                }
-                heldBy.leftOut = UndoHeldLeftOut(zip: leftOutPath, identity: leftOut.identity)
-            }
-            if !removal.addOns.isEmpty {
-                heldBy.addOns = removal.addOns
-            }
-            op.heldBy = heldBy
-            result.append((op: op, blobs: [removal.listing.data], blobFiles: [], takenInFrom: nil))
-        }
-        // A folder replaced by a staged one (#899 u7-7b): the pair, its
-        // removal held by its zip and its creation's files read from the
-        // staged folder, adjacent and in that order.
-        for replacement in plannedReplacements {
-            guard let path = UndoFolderPlaces.relativePath(of: replacement.url, under: root),
-                  UndoTreeListing.Rule.forPlace(path) == replacement.rule,
-                  let zipPath = UndoFolderPlaces.relativePath(of: replacement.removal.zip, under: root) else {
-                return nil
-            }
-            var removal: UndoOp = UndoOp.tree(.removeTree, path: path, listing: replacement.removal.listing)
-            removal.blobs = [replacement.removal.listing.sha]
-            var heldBy: UndoHeldBy = UndoHeldBy(
-                zip: zipPath, identity: replacement.removal.identity, inZip: replacement.removal.inZip
-            )
-            if let leftOut = replacement.removal.leftOut {
-                guard let leftOutPath = UndoFolderPlaces.relativePath(of: leftOut.zip, under: root) else {
-                    return nil
-                }
-                heldBy.leftOut = UndoHeldLeftOut(zip: leftOutPath, identity: leftOut.identity)
-            }
-            if !replacement.removal.addOns.isEmpty {
-                heldBy.addOns = replacement.removal.addOns
-            }
-            removal.heldBy = heldBy
-            result.append((op: removal, blobs: [replacement.removal.listing.data], blobFiles: [], takenInFrom: nil))
-            let newListing: UndoTreeListing = replacement.creation.listing
-            var blobFiles: [UndoBlobFile] = []
-            for listedFile in newListing.files {
-                blobFiles.append(UndoBlobFile(
-                    sha: listedFile.sha,
-                    url: replacement.creation.stagedURL.appendingPathComponent(listedFile.path),
-                    place: path
-                ))
-            }
-            result.append((
-                op: UndoOp.tree(.createTree, path: path, listing: newListing),
-                blobs: [newListing.data], blobFiles: blobFiles, takenInFrom: replacement.creation.stagedURL
-            ))
-        }
-        return result
+        let plan: Planned = copyOfThePlan()
+        return plan.recordableTrees(under: root)
     }
 
     /// Every planned file as a change inside the working folder, its before
-    /// the bytes it held when it was FIRST planned (`plannedBefore`, never a
-    /// second read now); nil when any cannot be named in a step.
+    /// the bytes it held when it was FIRST planned; nil when any cannot be
+    /// named in a step.
     func recordableChanges(under root: URL) -> [UndoFileChange]? {
-        var result: [UndoFileChange] = []
-        for key in plannedOrder {
-            guard let url = plannedURL[key], let after = plannedAfter[key] else {
-                continue
-            }
-            guard let relative = namedPath(of: url, under: root) else {
-                return nil
-            }
-            if mustBeNew.contains(key) {
-                result.append(UndoFileChange(relativePath: relative, before: nil, after: after))
-                continue
-            }
-            // As it was when planned, never re-read here (the first review
-            // of U3a, MEDIUM 2): re-reading at `make()` took in whatever
-            // another program wrote meanwhile as the step's before, and the
-            // door then wrote over it.
-            switch plannedBefore[key] ?? UndoItem.read(at: url) {
-            case .absent:
-                result.append(UndoFileChange(relativePath: relative, before: nil, after: after))
-            case .file(let data):
-                result.append(UndoFileChange(relativePath: relative, before: data, after: after))
-            case .notAFile, .unreadable:
-                return nil
-            }
-        }
-        return result
+        let plan: Planned = copyOfThePlan()
+        return plan.recordableChanges(under: root)
     }
 
     // MARK: - Functions: helpers
@@ -1568,16 +1449,38 @@ nonisolated final class JournaledStep {
     /// already planned in this step.
     private func plan(_ data: Data?, at url: URL, throughALink: Bool = true) {
         var place: URL = url
-        if throughALink && plannedURL[JournaledStep.key(of: url)] == nil {
-            place = placeALinkLeadsTo(url)
+        if throughALink {
+            let ownKey: String = JournaledStep.key(of: url)
+            let ownPlaceIsPlanned: Bool = planned.withLock { (plan: inout Planned) -> Bool in
+                return plan.plannedURL[ownKey] != nil
+            }
+            if !ownPlaceIsPlanned {
+                place = placeALinkLeadsTo(url)
+            }
         }
         let key: String = JournaledStep.key(of: place)
-        if plannedURL[key] == nil {
-            plannedOrder.append(key)
-            plannedURL[key] = place
-            plannedBefore[key] = UndoItem.read(at: placeOnDiskNow(place))
+        // Where to read the file's `before`, only when it is not planned yet.
+        let placeToRead: URL? = planned.withLock { (plan: inout Planned) -> URL? in
+            if plan.plannedURL[key] != nil {
+                return nil
+            }
+            return plan.placeOnDiskNow(place)
         }
-        plannedAfter[key] = data
+        // The disk is read with no lock held (#1094).
+        var before: UndoItem? = nil
+        if let placeToRead {
+            before = UndoItem.read(at: placeToRead)
+        }
+        // Checked again under the lock: a file's `before` is what it held
+        // when FIRST planned, even had another planner planned it meanwhile.
+        planned.withLock { (plan: inout Planned) -> Void in
+            if plan.plannedURL[key] == nil, let before {
+                plan.plannedOrder.append(key)
+                plan.plannedURL[key] = place
+                plan.plannedBefore[key] = before
+            }
+            plan.plannedAfter[key] = data
+        }
     }
 
     /// The place a daily action writes for `url` (Russell's ruling on #899,
@@ -1585,22 +1488,11 @@ nonisolated final class JournaledStep {
     /// U4a's Save follows one (`CourseConfiguration.fileALinkLeadsTo`, the
     /// folders above named as the caller named them), or `url` itself when
     /// it is not a link. A place carried by a planned folder move is named
-    /// as the caller named it: the move decides where it is.
+    /// as the caller named it: the move decides where it is. From a copy of
+    /// the plan, since following a link reads the disk.
     func placeALinkLeadsTo(_ url: URL) -> URL {
-        if placeOnDiskNow(url) != url {
-            return url
-        }
-        return CourseConfiguration.fileALinkLeadsTo(url)
-    }
-
-    /// The key a read finds a planned file by: `url`'s own when it is
-    /// planned, else the file a link at `url` leads to.
-    private func plannedKey(of url: URL) -> String {
-        let key: String = JournaledStep.key(of: url)
-        if plannedAfter[key] != nil {
-            return key
-        }
-        return JournaledStep.key(of: placeALinkLeadsTo(url))
+        let plan: Planned = copyOfThePlan()
+        return plan.placeALinkLeadsTo(url)
     }
 
     /// One spelling per place, so a page planned twice is one file.
@@ -1614,7 +1506,7 @@ nonisolated final class JournaledStep {
         switch refusal {
         case .changedSince(let firstPath, _):
             path = firstPath
-        case .fileIsInUse(let named), .cannotTellNow(let named), .couldNotWrite(let named, _), .contentMissing(let named):
+        case .fileIsInUse(let named), .cannotTellNow(let named), .couldNotWrite(let named, _, _), .contentMissing(let named):
             path = named
         case .websiteBeforeUnknown:
             path = ""
@@ -1622,6 +1514,430 @@ nonisolated final class JournaledStep {
             path = ""
         }
         return (path as NSString).lastPathComponent
+    }
+}
+
+// MARK: - The plan
+
+extension JournaledStep {
+
+    /// Everything a step has planned (#1094), held under the step's one lock
+    /// (`planned`). A value: the step copies it out to read it, so making the
+    /// step (`make()`) works from one copy, with no lock, exactly as it
+    /// worked from the step's own fields before.
+    nonisolated struct Planned: Sendable {
+
+        // MARK: - Stored properties
+
+        /// Each planned file's place, in the order first planned.
+        var plannedOrder: [String] = []
+
+        var plannedURL: [String: URL] = [:]
+
+        /// The bytes each planned file is left holding (nil: removed).
+        var plannedAfter: [String: Data?] = [:]
+
+        /// What each planned file held when it was FIRST planned: the bytes the
+        /// action's plan was built from. They are the step's `before`, so a file
+        /// another program changed between planning and `make()` (an Obsidian
+        /// edit, a page that appeared at a new page's place) refuses the step
+        /// (`changedSince`) instead of being written over; a file that was not
+        /// there is never written over either, even by `writePlainly`.
+        var plannedBefore: [String: UndoItem] = [:]
+
+        /// Each file planned with `writeNew`: recorded as absent before, so the
+        /// door refuses rather than replaces one that is there.
+        var mustBeNew: Set<String> = []
+
+        /// Files kept true by a rule, re-derived after the step
+        /// (`undoJournal.opKinds.recompute`).
+        var recomputeURLs: [(url: URL, maintainer: String, section: Int?)] = []
+
+        /// Each file planned to be MOVED (U3b: the rollover's record fragments
+        /// and markers), in the order planned: where it is, where it goes, the
+        /// SHA-256 of its bytes when planned, and the kind of op it is: `move`,
+        /// `moveApart` (a website record a deploy reads, which stands apart from
+        /// the rest of the step with the other records, as a group: Russell's
+        /// ruling of 2026-11-19 on Q3, the director's decision of 2026-11-20),
+        /// or `setAside` (a leftover no deploy reads, which stands apart ALONE).
+        var plannedMoves: [(from: URL, to: URL, sha: String, kind: UndoOpKind)] = []
+
+        /// Each `external` op planned (U3b: the deploy set for later a rollover
+        /// removes), in order.
+        var plannedExternals: [UndoOp] = []
+
+        /// Each op the action already made outside the door (#1071 D3a), in
+        /// order (`recordAlreadyMade`).
+        var alreadyMade: [UndoOp] = []
+
+        /// #1071 D6: the deploy set for later whose run this step records; its
+        /// Schedule Deploy step leaves the list as this step is made.
+        var scheduledDeployThatRan: String?
+
+        /// The blobs `alreadyMade` names.
+        var alreadyMadeBlobs: [Data] = []
+
+        /// Where the step's `external` ops read and write: the app's
+        /// preferences and, given the action's launchd runner, its deploys set
+        /// for later (`UndoAppPlaces`).
+        var places: any UndoExternalPlaces = UndoAppPreferences()
+
+        /// Each JSON file planned MEMBER BY MEMBER (U4a: `course_config.json`),
+        /// by its key: the `editJSON` ops' key paths and values, in order. The
+        /// file is still in `plannedOrder` with the bytes the members leave it
+        /// holding (`plannedAfter`), so a step that cannot be recorded writes
+        /// those bytes whole, all or none, exactly as the ops would have.
+        var plannedMembers: [String: [(keyPath: [String], before: UndoJSON?, after: UndoJSON?)]] = [:]
+
+        /// Each folder planned to be MADE with what is in it (U4a: Add folder's
+        /// folder and its two pages), as one `createTree`, in the order planned.
+        /// A folder TAKEN IN (#899 U4c-1: one already made on disk under a
+        /// staged name) has `takenInFrom`, its staged place, and no `contents`:
+        /// its files' bytes are read from the disk one at a time as the step is
+        /// recorded, never held here.
+        var plannedTrees: [(
+            url: URL, listing: UndoTreeListing, contents: [String: Data], takenInFrom: URL?, rule: UndoTreeListing.Rule
+        )] = []
+
+        /// Each FOLDER planned to be moved whole (#899 U4b: Rename folder), in
+        /// the order planned, with the SHA-256 of its listing when planned. A
+        /// file planned at or inside a folder move's `to` is an edit the move
+        /// carries (`undoJournal.opKinds.wholeOps`): its `before` is read where
+        /// the file is now, under `from`, and its op goes after the move.
+        var plannedFolderMoves: [(from: URL, to: URL, listingSha: String)] = []
+
+        /// Each folder planned to be TAKEN OUT whose content a zip Plantoir has
+        /// just made holds (#899 u7-3: Remove Course… and Remove Section), as
+        /// one `removeTree` carrying `heldBy` (u7-2), in the order planned. The
+        /// list keeps only the folder's listing; Undo makes it from the zip.
+        var plannedHeldRemovals: [(
+            url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, zip: URL, identity: UndoFileIdentity, inZip: String,
+            leftOut: (zip: URL, identity: UndoFileIdentity)?, addOns: [String]
+        )] = []
+
+        /// Each folder already made on disk planned to be TAKEN IN whose
+        /// content a zip Plantoir made holds (#899 u7-4: Restore from Archived),
+        /// as one `createTree` carrying `heldBy`, in the order planned. The list
+        /// keeps only the folder's listing; Redo makes it again from the zip.
+        var plannedHeldTakeIns: [(
+            url: URL, listing: UndoTreeListing, rule: UndoTreeListing.Rule, stagedURL: URL,
+            zipPath: URL, identity: UndoFileIdentity, inZip: String
+        )] = []
+
+        /// Each folder planned to be REPLACED by a staged folder at one place
+        /// (#899 u7-7b: Replace Reference Course), as one u7-7a replacement
+        /// pair: a `removeTree` held by a zip Plantoir has just made, then the
+        /// staged folder's `createTree`, adjacent, in the order planned.
+        var plannedReplacements: [(
+            url: URL, rule: UndoTreeListing.Rule,
+            removal: (listing: UndoTreeListing, zip: URL, identity: UndoFileIdentity, inZip: String,
+                      leftOut: (zip: URL, identity: UndoFileIdentity)?, addOns: [String]),
+            creation: (listing: UndoTreeListing, stagedURL: URL)
+        )] = []
+
+        // MARK: - Computed properties
+
+        /// Whether nothing has been planned.
+        var isEmpty: Bool {
+            return plannedOrder.isEmpty && plannedMoves.isEmpty && plannedExternals.isEmpty && plannedTrees.isEmpty
+                && plannedFolderMoves.isEmpty && plannedHeldRemovals.isEmpty && plannedHeldTakeIns.isEmpty
+                && plannedReplacements.isEmpty && alreadyMade.isEmpty
+        }
+
+        /// Whether the step holds a move, an external op, a JSON file planned
+        /// member by member or a folder to make, and so is made as ops
+        /// (`JournaledWrite.perform(ops:)`) rather than as files.
+        var isMixed: Bool {
+            return !plannedMoves.isEmpty || !plannedExternals.isEmpty || !plannedMembers.isEmpty || !plannedTrees.isEmpty
+                || !plannedFolderMoves.isEmpty || !plannedHeldRemovals.isEmpty || !plannedHeldTakeIns.isEmpty
+                || !plannedReplacements.isEmpty || !alreadyMade.isEmpty
+        }
+
+        /// Whether anything planned names a path: a file, a move, a folder to
+        /// make or move, or a file kept true by a rule. Everything but an
+        /// `external` op does.
+        var plansAnythingThatNamesAPath: Bool {
+            return !plannedOrder.isEmpty || !plannedMoves.isEmpty || !plannedTrees.isEmpty
+                || !plannedFolderMoves.isEmpty || !recomputeURLs.isEmpty || !plannedHeldRemovals.isEmpty
+                || !plannedHeldTakeIns.isEmpty || !plannedReplacements.isEmpty || !alreadyMade.isEmpty
+        }
+
+        // MARK: - Functions
+
+        /// Where a place is on the disk while the step is planned: under a
+        /// planned folder move's `from` when the place is at or inside its `to`
+        /// (U4b), else the place itself.
+        func placeOnDiskNow(_ url: URL) -> URL {
+            // The place's own String, never through a URL, so a place found
+            // inside a move keeps its bytes (#899 U4d-0b).
+            let path: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: url.path))
+            for move in plannedFolderMoves {
+                // At or inside `to` by the one comparison (`UndoOp.partInside`,
+                // without regard to case), as `moveCarries` judges the step
+                // (review 1 of U4b2-9, L2).
+                let movedTo: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
+                guard let inside = UndoOp.partInside(movedTo, of: path) else {
+                    continue
+                }
+                if inside.isEmpty {
+                    return move.from
+                }
+                return UndoPlacePath.url(root: move.from, relative: inside)
+            }
+            // A file's own move (#899 U4d-3): the file planned at its `to` is
+            // where its `from` is now, by the same one comparison.
+            for move in plannedMoves where move.kind == .move {
+                let movedTo: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
+                if UndoOp.partInside(movedTo, of: path) == "" {
+                    return move.from
+                }
+            }
+            return url
+        }
+
+        /// The path a step names for a place, inside the working folder: a
+        /// place at or inside a planned folder move's `to` is named from the
+        /// folder above `to`, with `to`'s own spelling, so a capitalisation-only
+        /// rename (`Media` to `media`) is not named by the spelling the disk
+        /// lists now (`realpath` would give `Media`).
+        func namedPath(of url: URL, under root: URL) -> String? {
+            // Both sides from the Strings' own parts, never through a URL, so
+            // the part inside a moved folder keeps its bytes (the review of
+            // U4d-0, MEDIUM 1), as `placeOnDiskNow` does.
+            let path: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: url.path))
+            for move in plannedFolderMoves {
+                let movedTo: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
+                guard let inside = UndoOp.partInside(movedTo, of: path) else {
+                    continue
+                }
+                // The String's own parts, never the URL's (#899 U4d-0a).
+                let toPath: String = move.to.path
+                guard let above = UndoPlacePath.relative(of: UndoPlacePath.parent(of: toPath), under: root) else {
+                    return nil
+                }
+                let named: String = above + "/" + UndoPlacePath.lastPart(of: toPath)
+                return inside.isEmpty ? named : named + "/" + inside
+            }
+            // A file's own move (U4d-3): its `to`, and an edit planned there, are
+            // named with `to`'s own last part, so a capitalisation-only rename
+            // ("Unit 1, Day 1.md" to "unit 1, Day 1.md") is not named by the
+            // spelling the disk lists now.
+            for move in plannedMoves where move.kind == .move {
+                let toPath: String = UndoPlacePath.path(fromParts: UndoPlacePath.parts(of: move.to.path))
+                if UndoOp.partInside(toPath, of: path) != "" {
+                    continue
+                }
+                guard let above = UndoPlacePath.relative(of: UndoPlacePath.parent(of: toPath), under: root) else {
+                    return nil
+                }
+                return above + "/" + UndoPlacePath.lastPart(of: toPath)
+            }
+            return UndoFolderPlaces.relativePath(of: url, under: root)
+        }
+
+        /// The place a daily action writes for `url` (Russell's ruling on #899,
+        /// 2026-11-25): the file a link leads to, followed link by link as
+        /// U4a's Save follows one (`CourseConfiguration.fileALinkLeadsTo`, the
+        /// folders above named as the caller named them), or `url` itself when
+        /// it is not a link. A place carried by a planned folder move is named
+        /// as the caller named it: the move decides where it is.
+        func placeALinkLeadsTo(_ url: URL) -> URL {
+            if placeOnDiskNow(url) != url {
+                return url
+            }
+            return CourseConfiguration.fileALinkLeadsTo(url)
+        }
+
+        /// The key a read finds a planned file by: `url`'s own when it is
+        /// planned, else the file a link at `url` leads to.
+        func plannedKey(of url: URL) -> String {
+            let key: String = JournaledStep.key(of: url)
+            if plannedAfter[key] != nil {
+                return key
+            }
+            return JournaledStep.key(of: placeALinkLeadsTo(url))
+        }
+
+        /// The moves as ops inside the working folder, each place's path
+        /// relative to it; nil when any cannot be named in a step.
+        func recordableMoves(under root: URL) -> [UndoOp]? {
+            var result: [UndoOp] = []
+            for planned in plannedMoves {
+                // A file's own move names its `to` as `namedPath` does (U4d-3).
+                let toNamed: String? = planned.kind == .move
+                    ? namedPath(of: planned.to, under: root)
+                    : UndoFolderPlaces.relativePath(of: planned.to, under: root)
+                guard let from = UndoFolderPlaces.relativePath(of: planned.from, under: root), let to = toNamed else {
+                    return nil
+                }
+                switch planned.kind {
+                case .moveApart:
+                    result.append(UndoOp.moveFileApart(from: from, to: to, sha: planned.sha))
+                case .setAside:
+                    result.append(UndoOp.setFileAside(from: from, to: to, sha: planned.sha))
+                default:
+                    result.append(UndoOp.moveFile(from: from, to: to, sha: planned.sha))
+                }
+            }
+            return result
+        }
+
+        /// The folder moves as ops inside the working folder (U4b); nil when
+        /// any cannot be named in a step.
+        func recordableFolderMoves(under root: URL) -> [UndoOp]? {
+            var result: [UndoOp] = []
+            for planned in plannedFolderMoves {
+                guard let from = UndoFolderPlaces.relativePath(of: planned.from, under: root), let to = namedPath(of: planned.to, under: root) else {
+                    return nil
+                }
+                result.append(JournaledStep.folderMoveOp(from: from, to: to, planned: planned))
+            }
+            return result
+        }
+
+        /// Each folder to make as a `createTree` op inside the working folder,
+        /// with the blobs it needs (its listing and every file's bytes); nil
+        /// when any cannot be named in a step. A folder taken in (U4c-1) gives
+        /// its files as `blobFiles`, read from the staged folder one at a time
+        /// as the begin is written, and names its staged place.
+        func recordableTrees(
+            under root: URL
+        ) -> [(op: UndoOp, blobs: [Data], blobFiles: [UndoBlobFile], takenInFrom: URL?)]? {
+            var result: [(op: UndoOp, blobs: [Data], blobFiles: [UndoBlobFile], takenInFrom: URL?)] = []
+            for tree in plannedTrees {
+                // Recorded only where the op's path gives the rule it was read by.
+                guard let path = UndoFolderPlaces.relativePath(of: tree.url, under: root),
+                      UndoTreeListing.Rule.forPlace(path) == tree.rule else {
+                    return nil
+                }
+                // The listing read when the step was planned, never one read now.
+                let listing: UndoTreeListing = tree.listing
+                var blobs: [Data] = [listing.data]
+                var blobFiles: [UndoBlobFile] = []
+                for listedFile in listing.files {
+                    if let stagedFolder = tree.takenInFrom {
+                        blobFiles.append(UndoBlobFile(
+                            sha: listedFile.sha, url: stagedFolder.appendingPathComponent(listedFile.path), place: path
+                        ))
+                    } else if let data = tree.contents[listedFile.path] {
+                        blobs.append(data)
+                    }
+                }
+                result.append((
+                    op: UndoOp.tree(.createTree, path: path, listing: listing),
+                    blobs: blobs, blobFiles: blobFiles, takenInFrom: tree.takenInFrom
+                ))
+            }
+            // A folder taken in whose content its zip holds (#899 u7-4): the
+            // listing alone is kept, its files are the zip's; forward, the
+            // staged folder goes in by one rename.
+            for takeIn in plannedHeldTakeIns {
+                guard let path = UndoFolderPlaces.relativePath(of: takeIn.url, under: root),
+                      UndoTreeListing.Rule.forPlace(path) == takeIn.rule,
+                      let zipPath = UndoFolderPlaces.relativePath(of: takeIn.zipPath, under: root) else {
+                    return nil
+                }
+                var op: UndoOp = UndoOp.tree(.createTree, path: path, listing: takeIn.listing)
+                op.blobs = [takeIn.listing.sha]
+                op.heldBy = UndoHeldBy(zip: zipPath, identity: takeIn.identity, inZip: takeIn.inZip)
+                result.append((op: op, blobs: [takeIn.listing.data], blobFiles: [], takenInFrom: takeIn.stagedURL))
+            }
+            // A folder taken out whose content its zip holds (#899 u7-3): the
+            // listing alone is kept, its files are the zip's.
+            for removal in plannedHeldRemovals {
+                guard let path = UndoFolderPlaces.relativePath(of: removal.url, under: root),
+                      UndoTreeListing.Rule.forPlace(path) == removal.rule,
+                      let zipPath = UndoFolderPlaces.relativePath(of: removal.zip, under: root) else {
+                    return nil
+                }
+                var op: UndoOp = UndoOp.tree(.removeTree, path: path, listing: removal.listing)
+                op.blobs = [removal.listing.sha]
+                var heldBy: UndoHeldBy = UndoHeldBy(zip: zipPath, identity: removal.identity, inZip: removal.inZip)
+                if let leftOut = removal.leftOut {
+                    guard let leftOutPath = UndoFolderPlaces.relativePath(of: leftOut.zip, under: root) else {
+                        return nil
+                    }
+                    heldBy.leftOut = UndoHeldLeftOut(zip: leftOutPath, identity: leftOut.identity)
+                }
+                if !removal.addOns.isEmpty {
+                    heldBy.addOns = removal.addOns
+                }
+                op.heldBy = heldBy
+                result.append((op: op, blobs: [removal.listing.data], blobFiles: [], takenInFrom: nil))
+            }
+            // A folder replaced by a staged one (#899 u7-7b): the pair, its
+            // removal held by its zip and its creation's files read from the
+            // staged folder, adjacent and in that order.
+            for replacement in plannedReplacements {
+                guard let path = UndoFolderPlaces.relativePath(of: replacement.url, under: root),
+                      UndoTreeListing.Rule.forPlace(path) == replacement.rule,
+                      let zipPath = UndoFolderPlaces.relativePath(of: replacement.removal.zip, under: root) else {
+                    return nil
+                }
+                var removal: UndoOp = UndoOp.tree(.removeTree, path: path, listing: replacement.removal.listing)
+                removal.blobs = [replacement.removal.listing.sha]
+                var heldBy: UndoHeldBy = UndoHeldBy(
+                    zip: zipPath, identity: replacement.removal.identity, inZip: replacement.removal.inZip
+                )
+                if let leftOut = replacement.removal.leftOut {
+                    guard let leftOutPath = UndoFolderPlaces.relativePath(of: leftOut.zip, under: root) else {
+                        return nil
+                    }
+                    heldBy.leftOut = UndoHeldLeftOut(zip: leftOutPath, identity: leftOut.identity)
+                }
+                if !replacement.removal.addOns.isEmpty {
+                    heldBy.addOns = replacement.removal.addOns
+                }
+                removal.heldBy = heldBy
+                result.append((op: removal, blobs: [replacement.removal.listing.data], blobFiles: [], takenInFrom: nil))
+                let newListing: UndoTreeListing = replacement.creation.listing
+                var blobFiles: [UndoBlobFile] = []
+                for listedFile in newListing.files {
+                    blobFiles.append(UndoBlobFile(
+                        sha: listedFile.sha,
+                        url: replacement.creation.stagedURL.appendingPathComponent(listedFile.path),
+                        place: path
+                    ))
+                }
+                result.append((
+                    op: UndoOp.tree(.createTree, path: path, listing: newListing),
+                    blobs: [newListing.data], blobFiles: blobFiles, takenInFrom: replacement.creation.stagedURL
+                ))
+            }
+            return result
+        }
+
+        /// Every planned file as a change inside the working folder, its before
+        /// the bytes it held when it was FIRST planned (`plannedBefore`, never a
+        /// second read now); nil when any cannot be named in a step.
+        func recordableChanges(under root: URL) -> [UndoFileChange]? {
+            var result: [UndoFileChange] = []
+            for key in plannedOrder {
+                guard let url = plannedURL[key], let after = plannedAfter[key] else {
+                    continue
+                }
+                guard let relative = namedPath(of: url, under: root) else {
+                    return nil
+                }
+                if mustBeNew.contains(key) {
+                    result.append(UndoFileChange(relativePath: relative, before: nil, after: after))
+                    continue
+                }
+                // As it was when planned, never re-read here (the first review
+                // of U3a, MEDIUM 2): re-reading at `make()` took in whatever
+                // another program wrote meanwhile as the step's before, and the
+                // door then wrote over it.
+                switch plannedBefore[key] ?? UndoItem.read(at: url) {
+                case .absent:
+                    result.append(UndoFileChange(relativePath: relative, before: nil, after: after))
+                case .file(let data):
+                    result.append(UndoFileChange(relativePath: relative, before: data, after: after))
+                case .notAFile, .unreadable:
+                    return nil
+                }
+            }
+            return result
+        }
     }
 }
 

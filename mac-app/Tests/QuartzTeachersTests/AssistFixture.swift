@@ -180,7 +180,7 @@ enum AssistFixture {
     static func makeAgent(tools: AssistToolRunner,
                           engineAt engineURL: URL? = nil,
                           asksBeforeChanging: Bool = true) -> AssistAgent {
-        let settings: AppSettings = AppSettings(defaults: TestDefaults.make())
+        let settings: AppSettings = AppSettings(store: TestDefaults.makeStore())
         settings.assistantAsksBeforeChanging = asksBeforeChanging
         return AssistAgent(
             courseCode: "ICS3U",

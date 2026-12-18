@@ -113,15 +113,15 @@ final class CloudflareDeployTests: XCTestCase {
 
     @MainActor
     func testTheAccountIDIsRememberedForTheTeacherNotTheCourse() {
-        let defaults: UserDefaults = TestDefaults.make()
-        let settings: AppSettings = AppSettings(defaults: defaults)
+        let preferenceStore: PreferenceStore = TestDefaults.makeStore()
+        let settings: AppSettings = AppSettings(store: preferenceStore)
         XCTAssertEqual(settings.cloudflareAccountID, "")
 
         settings.cloudflareAccountID = "0123456789abcdef0123456789abcdef"
         // Remembered at its commit (Return, leaving the box, closing the
         // pane, "Use This ID"), as one step: #899 U4d-7b.
         settings.commitCloudflareAccountID()
-        let reopened: AppSettings = AppSettings(defaults: defaults)
+        let reopened: AppSettings = AppSettings(store: preferenceStore)
         XCTAssertEqual(reopened.cloudflareAccountID, "0123456789abcdef0123456789abcdef",
                        "Entered once, and every Cloudflare course uses it")
     }

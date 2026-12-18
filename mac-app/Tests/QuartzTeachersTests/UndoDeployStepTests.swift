@@ -59,6 +59,7 @@ final class UndoDeployStepTests: XCTestCase {
         root = temporary.appendingPathComponent("undo-deploy-step-\(unique)", isDirectory: true)
         listFolder = temporary.appendingPathComponent("undo-deploy-step-list-\(unique)", isDirectory: true)
         siteFolder = temporary.appendingPathComponent("undo-deploy-step-site-\(unique)", isDirectory: true)
+            .appendingPathComponent("section1", isDirectory: true)
         try FileManager.default.createDirectory(
             at: courseURL.appendingPathComponent("section1/All Classes"), withIntermediateDirectories: true
         )
@@ -93,7 +94,7 @@ final class UndoDeployStepTests: XCTestCase {
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: root)
         try? FileManager.default.removeItem(at: listFolder)
-        try? FileManager.default.removeItem(at: siteFolder)
+        try? FileManager.default.removeItem(at: siteFolder.deletingLastPathComponent())
     }
 
     // MARK: - Helpers
@@ -109,7 +110,7 @@ final class UndoDeployStepTests: XCTestCase {
         let script: String = """
         #!/bin/bash
         echo "$*" >> "\(root.path)/deploy-words.txt"
-        dest=netlify; folder=""; kept=""
+        dest=netlify; folder=""; kept=""; section="$2"
         while [[ $# -gt 0 ]]; do
           case "$1" in
             --target) dest="$2"; shift ;;
@@ -119,6 +120,8 @@ final class UndoDeployStepTests: XCTestCase {
           shift
         done
         [[ "$dest" == "cloudflare" ]] && dest=cloudflare_pages
+        # Into section<N> of the folder it is given, as deploy.sh (#1098).
+        [[ -n "$folder" ]] && folder="${folder%/}/section$section"
         leg="\(root.path)/leg-$dest"
         if [[ -f "$leg.wait" ]]; then
           touch "$leg.started"
@@ -173,7 +176,7 @@ final class UndoDeployStepTests: XCTestCase {
     )
 
     var folder: CourseConfiguration.DeployDestination {
-        return CourseConfiguration.DeployDestination(type: "local_folder", path: siteFolder.path)
+        return CourseConfiguration.DeployDestination(type: "local_folder", path: siteFolder.deletingLastPathComponent().path)
     }
 
     func deploy(
@@ -281,6 +284,23 @@ final class UndoDeployStepTests: XCTestCase {
         XCTAssertNil(made1.beforeSha, "the fragment was made: absent before")
         XCTAssertTrue(paths(in: step).contains(UndoDeployStepTests.stampPath), "the stamp is in the step")
         XCTAssertNotNil(SectionPublishState.stamp(courseDirectory: courseURL, sectionNumber: 1), "the stamp was written")
+    }
+
+    /// #1098: a folder leg listed BEFORE a web-host leg still records the
+    /// website op first (shared-rules.json -> undo.deployStep.step: one
+    /// website op per web-host leg, then one folderDeploy op per folder
+    /// leg, then the rest).
+    func testAFolderLegListedFirstStillRecordsTheWebsiteOpFirst() async throws {
+        try tell("netlify", "line", UndoDeployStepTests.netlifyLine)
+        try await deploy(to: [folder, netlify])
+        let step: UndoStep = try XCTUnwrap(try steps().first)
+        var kinds: [String] = []
+        for op in step.ops {
+            if op.knownKind == .external || op.knownKind == .folderDeploy {
+                kinds.append(op.kind)
+            }
+        }
+        XCTAssertEqual(kinds, [UndoOpKind.external.rawValue, UndoOpKind.folderDeploy.rawValue], "the website op, then the folder's")
     }
 
     /// (2) Netlify and a folder: ONE step holding both legs' ops.

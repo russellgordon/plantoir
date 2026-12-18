@@ -473,11 +473,11 @@ final class ObsidianFigureAddOnsTests: XCTestCase {
             XCTAssertEqual(ObsidianSettingsView.answer(turnedOn: on).rawValue, testCase["stores"] as? String)
         }
         // Kept in the preferences it was given.
-        let defaults: UserDefaults = TestDefaults.make()
-        let settings: AppSettings = AppSettings(defaults: defaults)
+        let preferenceStore: PreferenceStore = TestDefaults.makeStore()
+        let settings: AppSettings = AppSettings(store: preferenceStore)
         XCTAssertEqual(settings.obsidianFigureAddOns, .notAsked)
         settings.obsidianFigureAddOns = .yes
-        XCTAssertEqual(AppSettings(defaults: defaults).obsidianFigureAddOns, .yes)
+        XCTAssertEqual(AppSettings(store: preferenceStore).obsidianFigureAddOns, .yes)
     }
 
     func testEveryOfferCase() throws {
@@ -1127,7 +1127,7 @@ final class ObsidianFigureAddOnsTests: XCTestCase {
             ActivityTrail.store = previous
         }
 
-        let settings: AppSettings = AppSettings(defaults: TestDefaults.make())
+        let settings: AppSettings = AppSettings(store: TestDefaults.makeStore())
         settings.obsidianFigureAddOns = answer
         let log: Log = Log()
         let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())

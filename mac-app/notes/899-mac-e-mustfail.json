@@ -1,0 +1,134 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        case .fileIsInUse:\n            return couldNotTellWhyParts(direction, action: action)",
+  "replace": "        case .fileIsInUse:\n            return nil",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAFileOfPlantoirsOwnThatCouldNotBeChangedSaysThePlainFallback",
+  "breaks": "a file of Plantoir's own that could not be changed says nothing again"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            title: \"Plantoir could not \\(verb(direction)) \\(action).\",\n            message: \"Choose Edit > \\(item) again.\"",
+  "replace": "            title: \"Plantoir could not \\(verb(direction)) \\(action), because Obsidian is using one of this course's files.\",\n            message: \"Close Obsidian, then choose Edit > \\(item) again.\"",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAFileInsideAVaultOpenInObsidianSaysThePlainFallback",
+  "breaks": "the Mac names Obsidian, a program it cannot know"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            return wordsForAFileNotTheTeachers(refusal, direction, action: settingsChangeAction, isAPlainItem: true)",
+  "replace": "            return nil",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAPlainUndoThatCouldNotBeMadeSaysThisChange",
+  "breaks": "a Settings change's plain Undo says nothing"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "            if failure == EPERM {\n                problem = .locked\n            } else if failure == EACCES || failure == EROFS {\n                problem = .readOnly\n            }",
+  "replace": "            if failure == EPERM {\n                problem = .notTold\n            } else if failure == EACCES || failure == EROFS {\n                problem = .readOnly\n            }",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testALockedOrReadOnlyFileIsNeverCalledInUse",
+  "breaks": "a locked or read-only file is called in use by another program"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Views/SidebarView.swift",
+  "find": "        guard let scheduledDeployWarning else {\n            return ScheduledDeployCleanup.removeCourseObsidianQuestion\n        }",
+  "replace": "        guard let scheduledDeployWarning, scheduledDeployWarning.isEmpty else {\n            return ScheduledDeployCleanup.removeCourseObsidianQuestion\n        }",
+  "classes": [
+   "RemoveCourseAsksAboutObsidianTests"
+  ],
+  "mustFail": "testTheObsidianQuestionSaysTheScheduledDeploysAreTurnedOff",
+  "breaks": "the Obsidian question leaves out the scheduled-deploy sentence"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/ScheduledDeployCleanup.swift",
+  "find": "            + \"Obsidian should be closed.\\n\\n\"\n            + scheduledDeployWarning + \"\\n\\n\"",
+  "replace": "            + \"Obsidian should be closed. \"\n            + scheduledDeployWarning + \" \"",
+  "classes": [
+   "RemoveCourseAsksAboutObsidianTests"
+  ],
+  "mustFail": "testTheWordsAreTheContracts",
+  "breaks": "the composed question is not the contract's"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoNewWebsiteAfterRollOver.swift",
+  "find": "static let notDeletedTitle: String = \"The new website wasn't deleted.\"",
+  "replace": "static let notDeletedTitle: String = \"The new website wasn't deleted\"",
+  "classes": [
+   "UndoNewWebsiteAfterRollOverTests"
+  ],
+  "mustFail": "testTheNotDeletedWordsForBothHostsAreRuled",
+  "breaks": "the title loses its full stop"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/Tests/QuartzTeachersTests/DataRaceOptOutTripwireTests.swift",
+  "find": "        \"@preconcurrency\",\n",
+  "replace": "",
+  "classes": [
+   "DataRaceOptOutTripwireTests"
+  ],
+  "mustFail": "testAnOptOutIsCountedInCodeAndNotInAComment",
+  "breaks": "@preconcurrency is no longer one of the counted spellings"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "            let number: Int32 = errorNumber(of: error)\n",
+  "replace": "            let number: Int32 = 0\n",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testALockedFileThatCannotBeDeletedIsNeverCalledInUse",
+  "breaks": "a locked file Undo must delete is called in use by another program"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            case .locked:\n                return fileLockedParts(direction, action: action)",
+  "replace": "            case .locked:\n                return nil",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testALockedFileSaysItIsLocked",
+  "breaks": "a file locked in the Finder says nothing"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            case .readOnly:\n                return fileReadOnlyParts(direction, action: action)",
+  "replace": "            case .readOnly:\n                return fileLockedParts(direction, action: action)",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAReadOnlyFileSaysItIsReadOnly",
+  "breaks": "a read-only file is called locked"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "                    stagingFailure = failure\n",
+  "replace": "                    stagingFailure = 0\n",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": "testAReadOnlyFolderDuringTheStagingWriteIsReportedAsReadOnly",
+  "breaks": "a read-only folder at the staging write is not told, so it is not called read-only"
+ }
+]

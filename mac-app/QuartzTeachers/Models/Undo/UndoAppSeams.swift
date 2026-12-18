@@ -442,7 +442,7 @@ nonisolated enum UndoTrail {
             why = "\(path) is in use by another program"
         case .cannotTellNow(let path):
             why = "\(path) could not be read just now"
-        case .couldNotWrite(let path, _):
+        case .couldNotWrite(let path, _, _):
             why = "nothing could be written beside \(path) (the disk may be full)"
         case .changedSince(let path, _):
             why = "\(path) changed while it was being put back"

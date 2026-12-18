@@ -28,8 +28,7 @@ final class StopQuestionTests: XCTestCase {
 
     /// Settings of this test's own, never the teacher's.
     func freshSettings() throws -> AppSettings {
-        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        return AppSettings(defaults: defaults)
+        return AppSettings(store: .suite(name: suiteName))
     }
 
     func trailText() -> String {

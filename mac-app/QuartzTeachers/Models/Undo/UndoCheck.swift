@@ -1075,9 +1075,11 @@ nonisolated enum UndoSwap {
         // again, when empty, by a swap that is refused (the review of U3b,
         // LOW 4: a refused step left an empty kept folder behind).
         var foldersMade: [String] = []
-        // Whether the last staging write was turned down for want of room
-        // (Round 33 number 1, #899 Mac A): Edit > Undo then says so.
-        var stagingFoundTheDiskFull: Bool = false
+        // The error number the last staging write was turned down with (0
+        // when none was given): a full disk (Round 33 number 1, #899 Mac A),
+        // a locked or read-only place (Round 38 number 9), so Edit > Undo
+        // can say which (the re-review of Mac E, MEDIUM 1).
+        var stagingFailure: Int32 = 0
         // U4b2-10: each folder a moved folder's last look left out (one the
         // step's carried edits made, holding nothing of the content), where
         // it is once moved, deepest first: removed, when empty, once every
@@ -1125,7 +1127,7 @@ nonisolated enum UndoSwap {
             if found == 0 {
                 mode = information.st_mode & 0o7777
             }
-            stagingFoundTheDiskFull = false
+            stagingFailure = 0
             do {
                 if !makeTheFolder(for: target.place) {
                     throw UndoJournalError.couldNotStoreContent(errno)
@@ -1147,7 +1149,7 @@ nonisolated enum UndoSwap {
                 // holding, so this is never `fileIsInUse`: the disk is full
                 // or the folder will not take a new file.
                 if case UndoJournalError.couldNotStoreContent(let failure) = error {
-                    stagingFoundTheDiskFull = failure == ENOSPC || failure == EDQUOT
+                    stagingFailure = failure
                 }
                 _ = UndoSwap.removeStaged(stagedURL)
                 return nil
@@ -1377,7 +1379,7 @@ nonisolated enum UndoSwap {
                 staged.append(nil)
                 tidy()
                 removeTheFoldersMade()
-                return .refused(.couldNotWrite(path: target.relativePath, diskIsFull: stagingFoundTheDiskFull))
+                return .refused(UndoSwap.refusal(forAFailedWriteBeside: target.relativePath, failure: stagingFailure))
             }
             staged.append(stagedURL)
         }
@@ -1406,7 +1408,7 @@ nonisolated enum UndoSwap {
             case .file:
                 if target.stagesAtItsTurn, let replacement = target.replacement {
                     guard let stagedURL = stageAFile(target, at: index, replacement: replacement) else {
-                        return refusedAfterSwapping(.couldNotWrite(path: target.relativePath, diskIsFull: stagingFoundTheDiskFull))
+                        return refusedAfterSwapping(UndoSwap.refusal(forAFailedWriteBeside: target.relativePath, failure: stagingFailure))
                     }
                     staged[index] = stagedURL
                 }
@@ -1461,7 +1463,7 @@ nonisolated enum UndoSwap {
                 } else {
                     makeTheFolder(for: target.place)
                     if !UndoPlacePath.renameExclusively(from.path, onto: target.place) {
-                        refusal = .fileIsInUse(path: namedAs)
+                        refusal = UndoSwap.refusal(forAFailedChangeOf: namedAs, failure: errno)
                     } else {
                         followTheMove(from: from, to: target.placeURL)
                         for inside in fromReading.foldersLeftOut {
@@ -1479,7 +1481,7 @@ nonisolated enum UndoSwap {
                 } else if let stagedURL = staged[index], UndoPlacePath.renameExclusively(stagedURL.path, onto: target.place) {
                     staged[index] = nil
                 } else {
-                    refusal = .fileIsInUse(path: target.relativePath)
+                    refusal = UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: errno)
                 }
             case .takeInTree(let stagedFolder, let listingSha, let rule):
                 // The pair once more (#899 U4c-1): nothing at the place, then
@@ -1494,7 +1496,7 @@ nonisolated enum UndoSwap {
                 } else {
                     makeTheFolder(for: target.place)
                     if !UndoPlacePath.renameExclusively(stagedFolder.path, onto: target.place) {
-                        refusal = .fileIsInUse(path: target.relativePath)
+                        refusal = UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: errno)
                     } else {
                         // Read once where it now is (row 1's review, LOW 2):
                         // a folder that cannot be read just now cannot be
@@ -1625,7 +1627,7 @@ nonisolated enum UndoSwap {
                         makeTheFolder(for: target.place)
                     }
                     if !UndoPlacePath.renameExclusively(from, onto: target.place) {
-                        refusal = .fileIsInUse(path: target.relativePath)
+                        refusal = UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: errno)
                     }
                 }
             }
@@ -1796,7 +1798,7 @@ nonisolated enum UndoSwap {
                 // and a copy can fail for room or permission: the same word
                 // as a staging write that fails (the review of U2a, LOW 1).
                 if UndoSwap.isRoomOrPermission(keptFailure) {
-                    return .couldNotWrite(path: target.relativePath)
+                    return UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: keptFailure)
                 }
                 return .fileIsInUse(path: target.relativePath)
             }
@@ -1804,20 +1806,26 @@ nonisolated enum UndoSwap {
         }
         UndoKillPoints.beforeTheRename?(index, target.url)
         var wentIn: Bool = true
+        var failure: Int32 = 0
         if let stagedURL = staged[index] {
             wentIn = UndoPlacePath.rename(stagedURL.path, onto: target.place)
             if wentIn {
                 staged[index] = nil
+            } else {
+                failure = errno
             }
         } else {
-            wentIn = (try? FileManager.default.removeItem(at: target.url)) != nil
+            // A delete reads its error number too, so a file locked in the
+            // Finder is not called in use (the review of Mac E, LOW 1).
+            failure = UndoSwap.removeAndTellWhyNot(target.url)
+            wentIn = failure == 0
         }
         if !wentIn {
             if let originalURL = originals[index] {
                 try? FileManager.default.removeItem(at: originalURL)
                 originals[index] = nil
             }
-            return .fileIsInUse(path: target.relativePath)
+            return UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: failure)
         }
         guard let originalURL = originals[index] else {
             return nil
@@ -2023,6 +2031,63 @@ nonisolated enum UndoSwap {
     /// take a new file, rather than that a file is held.
     static func isRoomOrPermission(_ failure: Int32) -> Bool {
         return failure == ENOSPC || failure == EDQUOT || failure == EROFS || failure == EACCES || failure == EPERM
+    }
+
+    /// The refusal for a NEW file written beside `path` (a staging write)
+    /// that the system turned down with `failure`: locked, read-only or a
+    /// full disk when it said so; otherwise a write whose cause was not
+    /// told, never `fileIsInUse`, since no other program can hold a file
+    /// that did not exist (the re-review of Mac E, MEDIUM 1).
+    static func refusal(forAFailedWriteBeside path: String, failure: Int32) -> UndoRefusal {
+        if isRoomOrPermission(failure) {
+            return refusal(forAFailedChangeOf: path, failure: failure)
+        }
+        return .couldNotWrite(path: path)
+    }
+
+    /// Removes `url`; 0 when it went, otherwise the error number the system
+    /// gave (-1 when it gave none), for `refusal(forAFailedChangeOf:failure:)`.
+    static func removeAndTellWhyNot(_ url: URL) -> Int32 {
+        do {
+            try FileManager.default.removeItem(at: url)
+            return 0
+        } catch {
+            let number: Int32 = errorNumber(of: error)
+            if number == 0 {
+                return -1
+            }
+            return number
+        }
+    }
+
+    /// The POSIX error number inside a thrown error: its own when it is a
+    /// POSIX error, otherwise the POSIX error underneath; 0 when there is none.
+    static func errorNumber(of error: Error) -> Int32 {
+        let thrown: NSError = error as NSError
+        if thrown.domain == NSPOSIXErrorDomain {
+            return Int32(thrown.code)
+        }
+        if let underneath = thrown.userInfo[NSUnderlyingErrorKey] as? NSError, underneath.domain == NSPOSIXErrorDomain {
+            return Int32(underneath.code)
+        }
+        return 0
+    }
+
+    /// The refusal for a change of `path` that the system turned down with
+    /// `failure` (Round 38 number 1, #899 Mac E): a locked or read-only
+    /// file, no permission or a full disk is `couldNotWrite`, never said to
+    /// be in use by another program; any other failure is `fileIsInUse`.
+    static func refusal(forAFailedChangeOf path: String, failure: Int32) -> UndoRefusal {
+        if isRoomOrPermission(failure) {
+            var problem: UndoWriteProblem = .notTold
+            if failure == EPERM {
+                problem = .locked
+            } else if failure == EACCES || failure == EROFS {
+                problem = .readOnly
+            }
+            return .couldNotWrite(path: path, diskIsFull: failure == ENOSPC || failure == EDQUOT, problem: problem)
+        }
+        return .fileIsInUse(path: path)
     }
 
     /// Keeps the original under a second name: a hard link where the volume

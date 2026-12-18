@@ -1,0 +1,40 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+  "find": "            if plan.plannedURL[key] == nil, let before {\n                plan.plannedOrder.append(key)\n                plan.plannedURL[key] = place\n                plan.plannedBefore[key] = before\n            }\n",
+  "replace": "            if plan.plannedURL[key] == nil {\n                plan.plannedOrder.append(key)\n                plan.plannedURL[key] = place\n            }\n            plan.plannedBefore[key] = before\n",
+  "classes": [
+   "JournaledStepAcrossThreadsTests",
+   "JournaledStepTests"
+  ],
+  "mustFail": "testAFilePlannedTwiceKeepsTheBeforeItHeldWhenFirstPlanned",
+  "breaks": "a file planned a second time loses the before it held when first planned (it is read again at make()), so a page another program changed in between is written over"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/JournaledStep.swift",
+  "find": "    func makeOffTheMainActor() async throws {\n        if isEmpty {\n            return\n        }\n",
+  "replace": "    func makeOffTheMainActor() async throws {\n        if isEmpty {\n            return\n        }\n        try make()\n        if !isEmpty {\n            return\n        }\n",
+  "classes": [
+   "UndoMainActorNeverWaitsTests",
+   "JournaledStepAcrossThreadsTests"
+  ],
+  "mustFail": [
+   "testLiveTheWindowAnswersWhileAStepWaitsForTheLock",
+   "testAStepMadeOffTheMainActorIsMadeOffTheMainThreadAndReadsTheSameAfter"
+  ],
+  "breaks": "the step is made on the calling thread, so the window freezes while the list's lock is waited for"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoScheduledDeployRun.swift",
+  "find": "                _ = try PreviewSettingsStep.plan(report, reads: reads, in: course, into: step)\n                return true\n",
+  "replace": "                _ = reads\n                return false\n",
+  "classes": [
+   "UndoScheduledDeployRunStepTests"
+  ],
+  "mustFail": "testTheBuildsReportLandsInTheRunsStep",
+  "breaks": "the build's folders and folder notes leave a scheduled deploy's step, so Undo of that deploy does not put them back"
+ }
+]

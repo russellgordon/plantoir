@@ -1072,44 +1072,58 @@ nonisolated final class UndoWebsiteSecrets: Sendable {
 /// One request's answer, handed from URLSession's own thread to the list's
 /// thread, which waits on it (never the main actor).
 ///
-/// Stays `@unchecked Sendable` (#1094): every stored `var` is read and
-/// written only while `condition` is locked, and the waiting thread must
-/// block on the condition, which a `Mutex` cannot do.
-nonisolated final class UndoWebsiteAnswerBox: @unchecked Sendable {
+/// Checked `Sendable` (#1094): the waiting thread must block, so
+/// `condition` does the waiting and signalling, and the answer sits in
+/// `state`, a `Mutex` taken only while `condition` is locked and never held
+/// across a wait.
+nonisolated final class UndoWebsiteAnswerBox: Sendable {
 
     // MARK: - Stored properties
 
+    /// The answer as URLSession's thread leaves it.
+    struct State: Sendable {
+        var finished: Bool = false
+        var status: Int? = nil
+        var data: Data = Data()
+    }
+
     private let condition: NSCondition = NSCondition()
 
-    private var finished: Bool = false
-
-    private var status: Int? = nil
-
-    private var data: Data = Data()
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Functions
 
     func finish(status: Int?, data: Data) {
         condition.lock()
-        self.status = status
-        self.data = data
-        finished = true
+        state.withLock { (answer: inout State) -> Void in
+            answer.status = status
+            answer.data = data
+            answer.finished = true
+        }
         condition.signal()
         condition.unlock()
     }
 
     func waitForTheAnswer() -> (status: Int, data: Data)? {
         condition.lock()
-        while !finished {
+        while !hasFinished() {
             condition.wait()
         }
-        let status: Int? = self.status
-        let data: Data = self.data
+        let answer: State = state.withLock { (answer: inout State) -> State in
+            return answer
+        }
         condition.unlock()
-        guard let status else {
+        guard let status = answer.status else {
             return nil
         }
-        return (status, data)
+        return (status, answer.data)
+    }
+
+    /// Whether the answer has come. Called only while `condition` is locked.
+    private func hasFinished() -> Bool {
+        return state.withLock { (answer: inout State) -> Bool in
+            return answer.finished
+        }
     }
 }
 
@@ -1193,25 +1207,32 @@ nonisolated final class UndoStandInRun: Sendable {
 /// #1071 D4d: a launcher run's result, waited for by a thread that may
 /// block (the swap's). No cap (#1071 D4e): the run is never abandoned.
 ///
-/// Stays `@unchecked Sendable` (#1094): every stored `var` is read and
-/// written only while `condition` is locked, and the waiting thread must
-/// block on the condition, which a `Mutex` cannot do.
-nonisolated final class UndoStandInOutput: @unchecked Sendable {
+/// Checked `Sendable` (#1094): the waiting thread must block, so
+/// `condition` does the waiting and signalling, and the result sits in
+/// `state`, a `Mutex` taken only while `condition` is locked and never held
+/// across a wait.
+nonisolated final class UndoStandInOutput: Sendable {
 
     // MARK: - Stored properties
 
+    /// The run's result as the launcher's run leaves it.
+    struct State: Sendable {
+        var result: (text: String, status: Int32)? = nil
+        var ended: Bool = false
+    }
+
     private let condition: NSCondition = NSCondition()
 
-    private var result: (text: String, status: Int32)? = nil
-
-    private var ended: Bool = false
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Functions
 
     func finish(_ finished: (text: String, status: Int32)?) {
         condition.lock()
-        result = finished
-        ended = true
+        state.withLock { (run: inout State) -> Void in
+            run.result = finished
+            run.ended = true
+        }
         condition.signal()
         condition.unlock()
     }
@@ -1221,9 +1242,18 @@ nonisolated final class UndoStandInOutput: @unchecked Sendable {
         defer {
             condition.unlock()
         }
-        while !ended {
+        while !hasEnded() {
             condition.wait()
         }
-        return result
+        return state.withLock { (run: inout State) -> (text: String, status: Int32)? in
+            return run.result
+        }
+    }
+
+    /// Whether the run has ended. Called only while `condition` is locked.
+    private func hasEnded() -> Bool {
+        return state.withLock { (run: inout State) -> Bool in
+            return run.ended
+        }
     }
 }

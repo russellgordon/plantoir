@@ -18930,6 +18930,24 @@ allowance is the old-name migration's read of `ca.russellgordon.QuartzTeachers`,
 which is skipped under a state folder so a fresh run never imports the
 teacher's old preferences into it.
 
+**Off the main actor, a store is named, never shared (#1094 P2).**
+`UserDefaults` is not `Sendable` in the SDK, so `PlantoirDefaults.shared` is
+`@MainActor` (the windows, `@AppStorage`, `AppSettings`). Code on another
+thread (Undo, Redo and recovery, through `UndoAppPreferences`; a scheduled
+deploy's run) holds a `PreferenceStore` (`.theApps` or a test's
+`.suite(name:)`) and resolves it at each use with
+`PlantoirDefaults.defaultsOffTheMainActor(_:)`: `UserDefaults.standard` with
+no state folder (the very object `shared` is, so a teacher's run is as
+before), a new instance of the state folder's path suite with one (the same
+storage). `AppSettings` therefore follows `didChangeNotification` from every
+store (`object: nil`): a write through another instance of its suite is
+posted under that instance (measured), and `followTheStore` reads only its own
+store and changes only what differs. `@AppStorage` needed nothing: KVO
+crosses instances (measured). Rejected: a `Mutex<UserDefaults>` (`@AppStorage`
+needs the instance itself), a new instance at each read of `shared` (breaks
+every `===` guard), and hopping Undo's write to the main actor (Undo's thread
+holds the list's lock, which the main actor may be waiting for).
+
 **Refused under the flag**, each with a pure predicate the unit suite pins:
 `launchctl` (`LaunchControl.mayReachLaunchd` — a plist written under a state
 folder and handed to the real launchd would fire a real publish at a real

@@ -64,7 +64,7 @@ final class UndoNoFolderStackTests: XCTestCase {
     }
 
     var places: UndoAppPreferences {
-        return UndoAppPreferences(store: store)
+        return UndoAppPreferences(store: .suite(name: suiteName))
     }
 
     /// A working folder with one course.
@@ -94,7 +94,7 @@ final class UndoNoFolderStackTests: XCTestCase {
 
     /// Settings over the test's store, with `windows` as the app's windows.
     func settings(_ windows: @escaping @MainActor () -> UndoMenuWindows) -> AppSettings {
-        return AppSettings(defaults: store, windows: windows)
+        return AppSettings(store: .suite(name: suiteName), windows: windows)
     }
 
     /// Settings with no folder window open (the Settings window alone).

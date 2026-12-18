@@ -27,8 +27,15 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
 
     var listFolder: URL = URL(fileURLWithPath: "/")
 
-    /// The folder destination, outside the working folder.
+    /// Where the deploy copies section 1: `section1` inside the folder
+    /// the teacher chose, as `deploy.sh` copies it (#1098), outside the
+    /// working folder.
     var siteFolder: URL = URL(fileURLWithPath: "/")
+
+    /// The folder the teacher chose in Settings.
+    var chosenFolder: URL {
+        return siteFolder.deletingLastPathComponent()
+    }
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
@@ -51,7 +58,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
     }
 
     var folder: CourseConfiguration.DeployDestination {
-        return CourseConfiguration.DeployDestination(type: "local_folder", path: siteFolder.path)
+        return CourseConfiguration.DeployDestination(type: "local_folder", path: chosenFolder.path)
     }
 
     // MARK: - Setting up
@@ -66,6 +73,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         root = temporary.appendingPathComponent("undo-deploy-folder-\(unique)", isDirectory: true)
         listFolder = temporary.appendingPathComponent("undo-deploy-folder-list-\(unique)", isDirectory: true)
         siteFolder = temporary.appendingPathComponent("undo-deploy-folder-site-\(unique)", isDirectory: true)
+            .appendingPathComponent("section1", isDirectory: true)
         try FileManager.default.createDirectory(
             at: courseURL.appendingPathComponent("section1/All Classes"), withIntermediateDirectories: true
         )
@@ -113,7 +121,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: root)
         try? FileManager.default.removeItem(at: listFolder)
-        try? FileManager.default.removeItem(at: siteFolder)
+        try? FileManager.default.removeItem(at: chosenFolder)
     }
 
     // MARK: - A second disk (review of D4b, MEDIUM 1)
@@ -131,9 +139,10 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         XCTAssertEqual(runTool("/usr/bin/hdiutil", ["create", "-size", "8m", "-fs", "HFS+", "-volname", "PlantoirTest", image.path]), 0)
         XCTAssertEqual(runTool("/usr/bin/hdiutil", ["attach", "-nobrowse", "-noverify", "-mountpoint", mountPoint.path, image.path]), 0)
         mountedDisk = mountPoint
-        let onTheDisk: URL = mountPoint.appendingPathComponent("site", isDirectory: true)
+        let onTheDisk: URL = mountPoint.appendingPathComponent("site/section1", isDirectory: true)
+        try FileManager.default.createDirectory(at: onTheDisk.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: siteFolder, to: onTheDisk)
-        try FileManager.default.removeItem(at: siteFolder)
+        try FileManager.default.removeItem(at: chosenFolder)
         siteFolder = onTheDisk
         let diskOfTheSite: URL? = (try? onTheDisk.resourceValues(forKeys: [.volumeURLKey]))?.volume
         let diskOfTheRoot: URL? = (try? root.resourceValues(forKeys: [.volumeURLKey]))?.volume
@@ -271,10 +280,12 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
     /// `lessons/one.html` and the removed `lessons/gone.html` kept in the
     /// held place, `new.html` and `extra/deep/page.html` added (with their
     /// folders), and its line naming what it added, folders deepest first.
+    /// It copies into `section<N>` inside the folder it is given, as
+    /// `deploy.sh` does, and names paths inside that section folder (#1098).
     func stubTheDeployLauncher() throws {
         let script: String = """
         #!/bin/bash
-        dest=netlify; folder=""; kept=""
+        dest=netlify; folder=""; kept=""; section="$2"
         while [[ $# -gt 0 ]]; do
           case "$1" in
             --target) dest="$2"; shift ;;
@@ -284,6 +295,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
           shift
         done
         [[ "$dest" == "local_folder" ]] || exit 3
+        folder="${folder%/}/section$section"
         mkdir -p "$kept/lessons"
         mv "$folder/index.html" "$kept/index.html"
         mv "$folder/lessons/one.html" "$kept/lessons/one.html"

@@ -67,8 +67,8 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     static let deleteButton: String = "Delete Website"
 
     /// The alert when the deletion failed (Round 35 number 1), letter for
-    /// letter, with no ending stop as ruled.
-    static let notDeletedTitle: String = "The new website wasn't deleted"
+    /// letter, with its full stop (Round 38 number 4).
+    static let notDeletedTitle: String = "The new website wasn't deleted."
 
     static let tryAgainButton: String = "Try Again"
 

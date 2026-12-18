@@ -60,7 +60,7 @@ final class UndoNoFolderStepTests: XCTestCase {
     }
 
     var places: UndoAppPreferences {
-        return UndoAppPreferences(store: store)
+        return UndoAppPreferences(store: .suite(name: suiteName))
     }
 
     /// A step with no working folder setting the test's preference from

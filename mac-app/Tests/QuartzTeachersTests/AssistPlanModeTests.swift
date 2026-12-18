@@ -21,13 +21,12 @@ final class AssistPlanModeTests: XCTestCase {
 
     // MARK: - Functions
 
-    private func makeDefaults() -> UserDefaults {
+    private func makeStore() -> PreferenceStore {
         let suite: String = "AssistPlanModeTests-\(UUID().uuidString)"
-        let defaults: UserDefaults = UserDefaults(suiteName: suite)!
         addTeardownBlock {
-            defaults.removePersistentDomain(forName: suite)
+            UserDefaults.standard.removePersistentDomain(forName: suite)
         }
-        return defaults
+        return PreferenceStore.suite(name: suite)
     }
 
     // MARK: - The small tier
@@ -44,7 +43,7 @@ final class AssistPlanModeTests: XCTestCase {
     func testBothAssistantsFollowTheSameRules() {
         for tier in AssistModelTier.allCases {
             let mode: AssistPlanMode = AssistPlanMode(
-                tier: tier, settings: AppSettings(defaults: makeDefaults())
+                tier: tier, settings: AppSettings(store: makeStore())
             )
             XCTAssertTrue(mode.isOn, "\(tier) should ask by default")
 
@@ -65,16 +64,17 @@ final class AssistPlanModeTests: XCTestCase {
     /// An answer given in Settings is honoured on both assistants — the
     /// teacher decides, whichever one is running.
     func testTheSettingIsHonouredOnBothAssistants() {
-        let defaults: UserDefaults = makeDefaults()
+        let preferenceStore: PreferenceStore = makeStore()
+        let defaults: UserDefaults = TestDefaults.open(preferenceStore)
         defaults.set(false, forKey: AppSettings.assistantAsksBeforeChangingKey)
-        XCTAssertFalse(AssistPlanMode(tier: .small, settings: AppSettings(defaults: defaults)).isOn)
-        XCTAssertFalse(AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults)).isOn)
+        XCTAssertFalse(AssistPlanMode(tier: .small, settings: AppSettings(store: preferenceStore)).isOn)
+        XCTAssertFalse(AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore)).isOn)
     }
 
     // MARK: - The large tier
 
     func testPlansAreShownUntilATeacherSaysOtherwise() {
-        let mode: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(defaults: makeDefaults()))
+        let mode: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(store: makeStore()))
         XCTAssertTrue(mode.isOn, "Plans are shown until a teacher says otherwise")
     }
 
@@ -82,7 +82,7 @@ final class AssistPlanModeTests: XCTestCase {
     func testTheExplanationIsTheSameOnBothAndPointsAtTheSetting() {
         for tier in AssistModelTier.allCases {
             let mode: AssistPlanMode = AssistPlanMode(
-                tier: tier, settings: AppSettings(defaults: makeDefaults())
+                tier: tier, settings: AppSettings(store: makeStore())
             )
             XCTAssertTrue(mode.explanation.contains("Settings"), "\(tier): \(mode.explanation)")
             XCTAssertFalse(mode.explanation.contains("always shows"),
@@ -93,7 +93,7 @@ final class AssistPlanModeTests: XCTestCase {
     /// Fifteen, and only once — the mention is about DISCOVERABILITY, and a
     /// suggestion declined is an answer.
     func testTheSettingIsMentionedAfterFifteenAndOnlyOnce() {
-        let mode: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(defaults: makeDefaults()))
+        let mode: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(store: makeStore()))
 
         for _ in 0..<(AssistPlanMode.plansBeforeMentioningTheSetting - 1) {
             mode.recordAccepted()
@@ -114,13 +114,13 @@ final class AssistPlanModeTests: XCTestCase {
     /// bursts could accept a hundred plans across twenty conversations and
     /// never be told the setting existed.
     func testThePlanCountIsAppWideAndSurvivesANewConversation() {
-        let defaults: UserDefaults = makeDefaults()
-        let first: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults))
+        let preferenceStore: PreferenceStore = makeStore()
+        let first: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore))
         for _ in 0..<10 {
             first.recordAccepted()
         }
 
-        let second: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults))
+        let second: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore))
         XCTAssertEqual(second.plansAccepted, 10, "The count reset when the window did")
         for _ in 0..<5 {
             second.recordAccepted()
@@ -130,15 +130,15 @@ final class AssistPlanModeTests: XCTestCase {
 
     /// Once told, never told again — in any window, ever.
     func testOnceMentionedItIsNeverMentionedAgain() {
-        let defaults: UserDefaults = makeDefaults()
-        let first: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults))
+        let preferenceStore: PreferenceStore = makeStore()
+        let first: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore))
         for _ in 0..<AssistPlanMode.plansBeforeMentioningTheSetting {
             first.recordAccepted()
         }
         XCTAssertTrue(first.shouldOfferToStop)
         first.noteOfferShown()
 
-        let later: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults))
+        let later: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore))
         for _ in 0..<50 {
             later.recordAccepted()
         }
@@ -150,7 +150,7 @@ final class AssistPlanModeTests: XCTestCase {
     /// much of the assistant's work this teacher has READ, and a Cancel is
     /// evidence of reading rather than evidence against it.
     func testACancelDoesNotUndoPlansAlreadyAgreedTo() {
-        let mode: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(defaults: makeDefaults()))
+        let mode: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(store: makeStore()))
         for _ in 0..<4 {
             mode.recordAccepted()
         }
@@ -160,16 +160,16 @@ final class AssistPlanModeTests: XCTestCase {
 
     /// The answer outlives the window it was given in.
     func testTurningItOffIsRemembered() {
-        let defaults: UserDefaults = makeDefaults()
-        let first: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults))
+        let preferenceStore: PreferenceStore = makeStore()
+        let first: AssistPlanMode = AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore))
         first.stopAsking()
         XCTAssertFalse(first.isOn)
 
-        XCTAssertFalse(AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults)).isOn,
+        XCTAssertFalse(AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore)).isOn,
                        "A new conversation keeps the teacher's answer")
 
         first.keepAsking()
-        XCTAssertTrue(AssistPlanMode(tier: .large, settings: AppSettings(defaults: defaults)).isOn,
+        XCTAssertTrue(AssistPlanMode(tier: .large, settings: AppSettings(store: preferenceStore)).isOn,
                       "And keeps it when they change their mind back")
     }
 
