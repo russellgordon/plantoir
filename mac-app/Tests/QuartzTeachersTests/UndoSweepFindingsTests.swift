@@ -391,6 +391,11 @@ final class UndoSweepFindingsTests: XCTestCase {
             "editRedoCouldNotBeChanged": EditUndoWording.couldNotBeChanged(.forward, action: "{action}", page: "{page}"),
             "editUndoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.backward, action: "{action}"),
             "editRedoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.forward, action: "{action}"),
+            // A file in use names who uses it (Round 38 number 1, #899 Mac E).
+            "editUndoInUseByAProgram": EditUndoWording.inUseByAProgram(.backward, action: "{action}", program: "{program}"),
+            "editRedoInUseByAProgram": EditUndoWording.inUseByAProgram(.forward, action: "{action}", program: "{program}"),
+            "editUndoInUseByAnotherProgram": EditUndoWording.inUseByAnotherProgram(.backward, action: "{action}"),
+            "editRedoInUseByAnotherProgram": EditUndoWording.inUseByAnotherProgram(.forward, action: "{action}"),
             "editUndoDiskFull": EditUndoWording.diskFull(.backward, action: "{action}")
                 .replacingOccurrences(of: EditUndoWording.diskFullDisk, with: "{disk}"),
             "editRedoDiskFull": EditUndoWording.diskFull(.forward, action: "{action}")
@@ -404,6 +409,9 @@ final class UndoSweepFindingsTests: XCTestCase {
             "undoRollOverNewWebsiteDeleteButton": UndoNewWebsiteAfterRollOver.deleteButton,
             // Remove Course and its Redo with the course open in Obsidian (#1092).
             "removeCourseObsidianQuestion": ScheduledDeployCleanup.removeCourseObsidianQuestion,
+            "removeCourseObsidianQuestionWithScheduledDeploys": ScheduledDeployCleanup.removeCourseObsidianQuestion(
+                scheduledDeployWarning: "{scheduledDeploys}"
+            ),
             "removeCourseObsidianHoldButton": ScheduledDeployCleanup.removeCourseObsidianButton,
             "removeCourseObsidianDidNotClose": ScheduledDeployCleanup.removeCourseObsidianDidNotClose,
             "redoRemoveCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .redoRemoveCourse, openVaultCount: 1),

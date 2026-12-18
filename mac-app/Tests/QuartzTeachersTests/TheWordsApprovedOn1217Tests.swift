@@ -17,9 +17,11 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         )
     }
 
-    private func said(_ refusal: UndoRefusal, _ direction: UndoDirection, title: String = "Undo Publish Pages") -> String? {
+    private func said(
+        _ refusal: UndoRefusal, _ direction: UndoDirection, title: String = "Undo Publish Pages", openVaultPaths: [String] = []
+    ) -> String? {
         let outcome: UndoOutcome = UndoOutcome.refused(refusal, clearedTheList: false)
-        return EditUndoWording.whatToSay(outcome, direction, judged: judged(title))?.sentence
+        return EditUndoWording.whatToSay(outcome, direction, judged: judged(title), openVaultPaths: openVaultPaths)?.sentence
     }
 
     /// A page held by another program could not be changed. MUST FAIL with
@@ -112,7 +114,6 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
     /// A file Plantoir keeps for itself is never named: nothing is said
     /// (its words are Russell's to give), and the trail line names it.
     func testAFileOfPlantoirsOwnIsNeverNamed() {
-        XCTAssertNil(said(.fileIsInUse(path: "courses/ICS3U/.obsidian/workspace.json"), .backward))
         XCTAssertNil(said(.couldNotWrite(path: "courses/ICS3U/.publish_state"), .backward))
         XCTAssertNil(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward))
         XCTAssertNil(said(.couldNotWrite(path: "preference:deployTokenExpiry"), .backward))
@@ -177,7 +178,82 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
     /// plain item (Russell's to give), so it still says nothing in the menu,
     /// and the window says nothing (above).
     func testASettingsChangeSaysNothing() {
-        XCTAssertNil(said(.fileIsInUse(path: "courses/ICS3U/Lesson 3.md"), .backward, title: "Undo"))
+        XCTAssertNil(said(.couldNotWrite(path: "preference:deployTokenExpiry"), .backward, title: "Undo"))
+        XCTAssertNil(said(.changedSince(firstPath: "preference:deployTokenExpiry", others: 0), .backward, title: "Undo"))
+    }
+
+    // MARK: - Round 38 number 1 (#899 Mac E): a file in use names who uses it
+
+    /// A file that is not the teacher's, in use by a program Plantoir
+    /// cannot name: "another program". MUST FAIL with nothing said.
+    func testAFileOfPlantoirsOwnInUseSaysAnotherProgramIsUsingIt() {
+        XCTAssertEqual(
+            said(.fileIsInUse(path: "courses/ICS3U/Section 1/site.css"), .backward),
+            "Plantoir could not undo Publish Pages, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again."
+        )
+        XCTAssertEqual(
+            said(.fileIsInUse(path: "courses/ICS3U/.obsidian/workspace.json"), .forward, title: "Redo Publish Pages"),
+            "Plantoir could not redo Publish Pages, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again."
+        )
+    }
+
+    /// The course open in Obsidian, the file inside it: Obsidian is named.
+    /// A vault elsewhere names no one. MUST FAIL with "another program".
+    func testAFileInsideAVaultOpenInObsidianNamesObsidian() {
+        XCTAssertEqual(
+            said(.fileIsInUse(path: "courses/ICS3U/.obsidian/workspace.json"), .backward, openVaultPaths: ["/scratch/courses/ICS3U"]),
+            "Plantoir could not undo Publish Pages, because Obsidian is using one of this course's files. Close Obsidian, then choose Edit > Undo again."
+        )
+        XCTAssertEqual(
+            said(.fileIsInUse(path: "courses/ICS3U/Section 1/site.css"), .forward, title: "Redo Publish Pages", openVaultPaths: ["/scratch/courses/ICS3U"]),
+            "Plantoir could not redo Publish Pages, because Obsidian is using one of this course's files. Close Obsidian, then choose Edit > Redo again."
+        )
+        XCTAssertEqual(
+            said(.fileIsInUse(path: "courses/ICS3U/Section 1/site.css"), .backward, openVaultPaths: ["/scratch/courses/ICS3U 2"]),
+            "Plantoir could not undo Publish Pages, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again."
+        )
+    }
+
+    /// A Settings change's plain "Undo" stopped by a file in use says "this
+    /// change" in place of the action's name. MUST FAIL with nothing said.
+    func testAPlainUndoInUseSaysThisChange() {
+        XCTAssertEqual(
+            said(.fileIsInUse(path: "courses/ICS3U/Lesson 3.md"), .backward, title: "Undo"),
+            "Plantoir could not undo this change, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again."
+        )
+        XCTAssertEqual(
+            said(.fileIsInUse(path: "courses/ICS3U/Lesson 3.md"), .forward, title: "Redo", openVaultPaths: ["/scratch/courses/ICS3U"]),
+            "Plantoir could not redo this change, because Obsidian is using one of this course's files. Close Obsidian, then choose Edit > Redo again."
+        )
+    }
+
+    /// A file that is plainly not held by another program (locked, read
+    /// only, no permission, a full disk) is never said to be in use: a
+    /// failed change with such an error is `couldNotWrite`. MUST FAIL if a
+    /// locked file is called in use.
+    func testALockedOrReadOnlyFileIsNeverCalledInUse() {
+        XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a.css", failure: EPERM), .couldNotWrite(path: "a.css"))
+        XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a.css", failure: EACCES), .couldNotWrite(path: "a.css"))
+        XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a.css", failure: EROFS), .couldNotWrite(path: "a.css"))
+        XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a.css", failure: ENOSPC), .couldNotWrite(path: "a.css", diskIsFull: true))
+        XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a.css", failure: EBUSY), .fileIsInUse(path: "a.css"))
+        XCTAssertNil(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward, openVaultPaths: ["/scratch/courses/ICS3U"]))
+    }
+
+    /// The four sentences are the contract's, with its placeholders.
+    func testTheInUseSentencesAreTheContracts() throws {
+        let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
+        let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
+        let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        XCTAssertEqual(EditUndoWording.inUseByAProgram(.backward, action: "{action}", program: "{program}"), wording["editUndoInUseByAProgram"] as? String)
+        XCTAssertEqual(EditUndoWording.inUseByAProgram(.forward, action: "{action}", program: "{program}"), wording["editRedoInUseByAProgram"] as? String)
+        XCTAssertEqual(EditUndoWording.inUseByAnotherProgram(.backward, action: "{action}"), wording["editUndoInUseByAnotherProgram"] as? String)
+        XCTAssertEqual(EditUndoWording.inUseByAnotherProgram(.forward, action: "{action}"), wording["editRedoInUseByAnotherProgram"] as? String)
+        let settings: [String: Any] = try XCTUnwrap(wording["inUseSettingsChangeAction"] as? [String: Any])
+        XCTAssertEqual(EditUndoWording.settingsChangeAction, settings["words"] as? String)
+        XCTAssertEqual(settings["placeholder"] as? String, "{action}")
+        let program: [String: Any] = try XCTUnwrap(wording["inUseProgram"] as? [String: Any])
+        XCTAssertEqual(EditUndoWording.obsidianProgramName, program["obsidian"] as? String)
     }
 
     /// Get Ready's finished sheet points at Edit > Undo, then the backup

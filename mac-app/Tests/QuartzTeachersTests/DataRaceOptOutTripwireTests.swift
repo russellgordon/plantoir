@@ -116,6 +116,12 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
         XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@unchecked Sendable", inLine: "extension Box: @unchecked Swift.Sendable {}"), 1)
         XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@unchecked Sendable", inLine: "final class Box: @unchecked"), 1)
         XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@unchecked Sendable", inLine: "let isUncheckedSendable: Bool = true"), 0)
+        // `@preconcurrency` quiets the check for what it marks (Round 38
+        // number 6): counted, zero allowed, on an import or a conformance.
+        XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@preconcurrency", inLine: "@preconcurrency import AppKit"), 1)
+        XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@preconcurrency", inLine: "extension Box: @preconcurrency Watcher {}"), 1)
+        XCTAssertEqual(DataRaceOptOutTripwireTests.optOutCount(of: "@preconcurrency", inLine: "    // @preconcurrency is not used here"), 0)
+        XCTAssertTrue(DataRaceOptOutTripwireTests.optOutSpellings.contains("@preconcurrency"))
     }
 
     // MARK: - Functions
