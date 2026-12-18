@@ -123,7 +123,9 @@ public sealed class EditUndoTheWordsOfRound33Tests : IDisposable
     {
         var notWritten = Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, "settings.json") { DiskIsFull = true });
         Assert.Null(EditUndoWording.WhatToSay(notWritten, true, Judged(true, name: null)));
-        Assert.Null(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, "settings.json")), false, Judged(false, name: null)));
+        // Round 38 number 1 (2026-12-18): a file in use says "this change" (EditUndoInUseByAProgramTests.ASettingsChangeSaysThisChange).
+        Assert.Equal("Plantoir could not redo this change, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.",
+                     Whole(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, "settings.json")), false, Judged(false, name: null))));
     }
 
     [Theory]
