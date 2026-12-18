@@ -114,15 +114,15 @@ public sealed class ClubNounTests : IDisposable
         Assert.Contains(AssistWording.WouldAddPagesForAMeeting(1, "ICS3U", "1"),
                         TeacherCopy(tools.PlanAddNextClass("ICS3U", 1)));
         // Round 34 number 2 (#949 E3d): Make Room no longer says it cannot be taken back.
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneForAMeeting,
+        Assert.DoesNotContain("will not take this back afterwards",
                               TeacherCopy(tools.PlanAddNextClass("ICS3U", 1, duplicate: "Week 1")));
 
         // #530: the make-room card, too, in the meeting form; the model's copy
         // keeps the class form (TheNounNeverReachesWhatTheModelReads).
         var makeRoom = tools.PlanMakeRoomForClasses("ICS3U", 1, 1, 2);
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneForAMeeting, TeacherCopy(makeRoom));
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, TeacherCopy(makeRoom));
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, ModelCopy(makeRoom));
+        Assert.DoesNotContain("will not take this back afterwards", TeacherCopy(makeRoom));
+        Assert.DoesNotContain("will not take this back afterwards", TeacherCopy(makeRoom));
+        Assert.DoesNotContain("will not take this back afterwards", ModelCopy(makeRoom));
     }
 
     /// <summary>
@@ -679,7 +679,10 @@ public sealed class ClubNounTests : IDisposable
 
         var made = Club("meeting").MakeRoomForClasses("ICS3U", 1, 1, 2, 1);
         Assert.Equal(AssistWording.MadeRoomForAMeeting(1, "Week 2"), TeacherCopy(made));
-        Assert.Contains("Because other classes moved", ModelCopy(made));
+        // Round 37 number 5 dropped "Because other classes moved, “Undo that”
+        // will not take this back."; the backup's sentence is what is left.
+        Assert.Contains("The copy made before any of it is", ModelCopy(made));
+        Assert.DoesNotContain("Because other classes moved", ModelCopy(made));
         Assert.StartsWith(AssistWording.MadeRoom(1, "Week 2"), ModelCopy(made));
     }
 }

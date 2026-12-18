@@ -146,10 +146,10 @@ public sealed class InsertClassesTests : IDisposable
 
         Assert.Equal(true, planned.Meta?[AssistToolAnswer.IsPlanKey]?.GetValue<bool>());
         // Round 34 number 2 (#949 E3d): neither the card nor the model's copy says it cannot be taken back.
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, card);
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, model);
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneFromTheMenu, card);
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneFromTheMenu, model);
+        Assert.DoesNotContain("will not take this back afterwards", card);
+        Assert.DoesNotContain("will not take this back afterwards", model);
+        Assert.DoesNotContain("will not take this back afterwards", card);
+        Assert.DoesNotContain("will not take this back afterwards", model);
     }
 
     /// <summary>
@@ -183,8 +183,8 @@ public sealed class InsertClassesTests : IDisposable
             .PlanMakeRoomForClasses("ICS3U", 1, unit: 2, atDay: 1, howMany: 1).Summary();
 
         // Round 34 number 2 (#949 E3d): the menu's twin is dropped too.
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndoneFromTheMenu, card);
-        Assert.DoesNotContain(AssistWording.MakingRoomCannotBeUndone, card);
+        Assert.DoesNotContain("will not take this back afterwards", card);
+        Assert.DoesNotContain("will not take this back afterwards", card);
     }
 
     // ---- A new page whose save fails (#550) ---------------------------------

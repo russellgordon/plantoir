@@ -1,0 +1,251 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// #1092 (Round 37 number 10 of 2026-12-12-RULINGS-pm, "Ask both times"):
+/// Remove Course, and Redo Remove Course, ask before a course open in
+/// Obsidian is taken away; on yes Obsidian is quit first, and nothing is
+/// written, the archive included, until it has gone. The suite never quits
+/// or opens the real Obsidian: `WorkspaceModel.ObsidianCalls` stands in.
+@MainActor
+final class RemoveCourseAsksAboutObsidianTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    var workingFolderURL: URL = URL(fileURLWithPath: "/")
+
+    var coursesDirectoryURL: URL = URL(fileURLWithPath: "/")
+
+    var calls: [String] = []
+
+    var launchControl: FakeLaunchControl = FakeLaunchControl()
+
+    // MARK: - Functions
+
+    func prepare() throws {
+        let root: URL = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("remove-obsidian-\(UUID().uuidString)")
+        let agentsDirectory: URL = root.appendingPathComponent("LaunchAgents")
+        workingFolderURL = root.appendingPathComponent("workspace")
+        coursesDirectoryURL = workingFolderURL.appendingPathComponent("courses")
+        try FileManager.default.createDirectory(at: agentsDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: coursesDirectoryURL, withIntermediateDirectories: true)
+        ScheduledDeploy.launchAgentsDirectoryOverride = agentsDirectory
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = root.appendingPathComponent("scheduled")
+        launchControl = FakeLaunchControl()
+        calls = []
+        let previousStore: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent("trail"))
+        addTeardownBlock {
+            MainActor.assumeIsolated {
+                ScheduledDeploy.launchAgentsDirectoryOverride = nil
+                ScheduledDeploy.scheduledScriptsDirectoryOverride = nil
+                ActivityTrail.store = previousStore
+            }
+            try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    func makeCourse(code: String = "ICS3U") throws -> Course {
+        let courseURL: URL = coursesDirectoryURL.appendingPathComponent(code)
+        try FileManager.default.createDirectory(
+            at: courseURL.appendingPathComponent("section1"), withIntermediateDirectories: true
+        )
+        try Data("# lesson\n".utf8).write(to: courseURL.appendingPathComponent("section1/index.md"))
+        let values: [String: Any] = [
+            "course_code": code,
+            "course_name": "Introduction to Computer Science",
+            "section_numbers": [1],
+            "num_sections": 1,
+        ]
+        let data: Data = try JSONSerialization.data(withJSONObject: values)
+        try data.write(to: courseURL.appendingPathComponent("course_config.json"))
+        let configuration: CourseConfiguration = CourseConfiguration(values: values, lastSavedData: data)
+        return Course(code: code, directoryURL: courseURL, configuration: configuration)
+    }
+
+    /// Every path under the working folder, to show nothing was written.
+    func everythingInTheWorkingFolder() -> [String] {
+        var paths: [String] = []
+        let enumerator = FileManager.default.enumerator(atPath: workingFolderURL.path)
+        while let path = enumerator?.nextObject() as? String {
+            paths.append(path)
+        }
+        return paths.sorted()
+    }
+
+    func fakes(stillRunning: Bool, onQuit: @escaping () -> Void = {}) -> WorkspaceModel.ObsidianCalls {
+        return WorkspaceModel.ObsidianCalls(
+            quit: {
+                onQuit()
+                self.calls.append("quit")
+            },
+            repoint: { (oldFolder: String, newFolder: String) in
+                self.calls.append("repoint \(oldFolder) -> \(newFolder)")
+            },
+            reopen: { (vaultPaths: [String]) in
+                self.calls.append("reopen \(vaultPaths.joined(separator: " | "))")
+            },
+            isStillRunning: { () -> Bool in
+                return stillRunning
+            }
+        )
+    }
+
+    // MARK: - 1. Remove Course
+
+    func testOnlyACourseOpenInObsidianIsAskedAbout() throws {
+        try prepare()
+        let course: Course = try makeCourse()
+        let other: String = coursesDirectoryURL.appendingPathComponent("MPM2D").path
+        XCTAssertTrue(ScheduledDeployCleanup.courseIsOpenInObsidian(course, openVaultPaths: [course.directoryURL.path]))
+        XCTAssertTrue(ScheduledDeployCleanup.courseIsOpenInObsidian(
+            course, openVaultPaths: [course.directoryURL.appendingPathComponent("section1").path]
+        ))
+        XCTAssertFalse(ScheduledDeployCleanup.courseIsOpenInObsidian(course, openVaultPaths: [other]))
+        XCTAssertFalse(ScheduledDeployCleanup.courseIsOpenInObsidian(course, openVaultPaths: []))
+    }
+
+    /// MUST FAIL with `stopIfStillRunning: true` dropped from
+    /// `removeCourseClosingObsidian`.
+    func testObsidianStillOpenRemovesNothingWritesNothingAndSaysSo() async throws {
+        try prepare()
+        let course: Course = try makeCourse()
+        let before: [String] = everythingInTheWorkingFolder()
+        let result: ScheduledDeployCleanup.RemovalResult = await ScheduledDeployCleanup.removeCourseClosingObsidian(
+            course, coursesDirectoryURL: coursesDirectoryURL,
+            openVaultPaths: [course.directoryURL.path],
+            calls: fakes(stillRunning: true), runner: launchControl
+        )
+        XCTAssertFalse(result.didRemove)
+        XCTAssertEqual(result.problem, ScheduledDeployCleanup.removeCourseObsidianDidNotClose)
+        XCTAssertEqual(everythingInTheWorkingFolder(), before)
+        XCTAssertEqual(calls, ["quit"])
+    }
+
+    /// The quit comes before anything is written: at the quit the working
+    /// folder is as it was. Then the course goes, and only the other vault
+    /// opens again.
+    func testObsidianClosedRemovesTheCourseAfterTheQuitAndReopensTheOthers() async throws {
+        try prepare()
+        let course: Course = try makeCourse()
+        let other: String = coursesDirectoryURL.appendingPathComponent("MPM2D").path
+        let before: [String] = everythingInTheWorkingFolder()
+        var atTheQuit: [String] = []
+        let result: ScheduledDeployCleanup.RemovalResult = await ScheduledDeployCleanup.removeCourseClosingObsidian(
+            course, coursesDirectoryURL: coursesDirectoryURL,
+            openVaultPaths: [other, course.directoryURL.path],
+            calls: fakes(stillRunning: false, onQuit: { atTheQuit = self.everythingInTheWorkingFolder() }),
+            runner: launchControl
+        )
+        XCTAssertTrue(result.didRemove)
+        XCTAssertNil(result.problem)
+        XCTAssertEqual(atTheQuit, before)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: course.directoryURL.path))
+        XCTAssertEqual(calls, ["quit", "reopen \(other)"])
+    }
+
+    // MARK: - 2. Redo Remove Course
+
+    func removeCourseStep(action: String = "removeCourse") -> UndoStep {
+        var tree: UndoOp = UndoOp(kind: "removeTree", path: "courses/ICS3U")
+        tree.listingSha = "listing"
+        return UndoStep(
+            seq: 1,
+            madeAt: "2026-12-17T10:00:00Z",
+            action: UndoAction(key: action, arguments: [:]),
+            madeBy: "menu",
+            workingFolder: UndoWorkingFolder(id: "folder", pathAtTheTime: "/Users/teacher/Teaching"),
+            course: "ICS3U",
+            section: nil,
+            actionClass: "course",
+            holds: "course",
+            ops: [tree]
+        )
+    }
+
+    /// The sidebar's choice (review L5): a whole course open in Obsidian is
+    /// asked the Obsidian question in place of the plain one; a course not
+    /// open there, and a section's removal, keep the plain question. MUST
+    /// FAIL if a course not open there is asked about Obsidian.
+    func testTheSidebarAsksAboutObsidianOnlyForACourseOpenThere() throws {
+        try prepare()
+        let course: Course = try makeCourse()
+        let plain: RemovalRequest = RemovalRequest(
+            courseCode: course.code, sectionNumber: nil, title: "Remove ICS3U?", message: "The plain question."
+        )
+        let notOpen: RemovalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
+            plain, course: course, openVaultPaths: ["/elsewhere/vault"]
+        )
+        XCTAssertEqual(notOpen.title, "Remove ICS3U?")
+        XCTAssertNil(notOpen.openVaultPaths)
+        XCTAssertEqual(notOpen.removeButton, "Remove")
+
+        let open: RemovalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
+            plain, course: course, openVaultPaths: [course.directoryURL.path]
+        )
+        XCTAssertEqual(open.title, CourseRenamer.obsidianHoldTitle(course: course.displayCode))
+        XCTAssertEqual(open.message, ScheduledDeployCleanup.removeCourseObsidianQuestion)
+        XCTAssertEqual(open.removeButton, ScheduledDeployCleanup.removeCourseObsidianButton)
+        XCTAssertEqual(open.openVaultPaths, [course.directoryURL.path])
+
+        let section: RemovalRequest = RemovalRequest(
+            courseCode: course.code, sectionNumber: 2, title: "Remove Section 2 of ICS3U?", message: "The plain question."
+        )
+        let sectionAsked: RemovalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
+            section, course: course, openVaultPaths: [course.directoryURL.path]
+        )
+        XCTAssertEqual(sectionAsked.title, "Remove Section 2 of ICS3U?")
+        XCTAssertNil(sectionAsked.openVaultPaths)
+    }
+    /// MUST FAIL with the `removeTree` clause gone from `UndoObsidianHold.answer`.
+    func testRedoRemoveCourseWithTheCourseOpenAsks() {
+        let root: URL = URL(fileURLWithPath: "/Users/teacher/Teaching", isDirectory: true)
+        let place: String = root.appendingPathComponent("courses/ICS3U").path
+        let expected: UndoObsidianHold.Request = UndoObsidianHold.Request(
+            question: .redoRemoveCourse, from: place, after: .takenOut, openVaultPaths: [place]
+        )
+        XCTAssertEqual(
+            UndoObsidianHold.answer(for: removeCourseStep(), direction: .redo, root: root, openVaultPaths: [place]),
+            .closeObsidianFirst(expected)
+        )
+    }
+
+    func testUndoRemoveCourseAndAnotherStepsRemovalAskNothing() {
+        let root: URL = URL(fileURLWithPath: "/Users/teacher/Teaching", isDirectory: true)
+        let place: String = root.appendingPathComponent("courses/ICS3U").path
+        XCTAssertEqual(
+            UndoObsidianHold.answer(for: removeCourseStep(), direction: .undo, root: root, openVaultPaths: [place]),
+            .noQuestion
+        )
+        XCTAssertEqual(
+            UndoObsidianHold.answer(for: removeCourseStep(action: "restoreFromArchive"), direction: .redo, root: root, openVaultPaths: [place]),
+            .noQuestion
+        )
+        XCTAssertEqual(
+            UndoObsidianHold.answer(for: removeCourseStep(), direction: .redo, root: root, openVaultPaths: []),
+            .noQuestion
+        )
+    }
+
+    // MARK: - 3. The words are the contract's
+
+    func testTheWordsAreTheContracts() throws {
+        let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
+        let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
+        let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        XCTAssertEqual(ScheduledDeployCleanup.removeCourseObsidianQuestion, wording["removeCourseObsidianQuestion"] as? String)
+        XCTAssertEqual(ScheduledDeployCleanup.removeCourseObsidianButton, wording["removeCourseObsidianHoldButton"] as? String)
+        XCTAssertEqual(ScheduledDeployCleanup.removeCourseObsidianDidNotClose, wording["removeCourseObsidianDidNotClose"] as? String)
+        XCTAssertEqual(EditUndoWording.obsidianDidNotCloseTitle, wording["renameCourseObsidianDidNotCloseTitle"] as? String)
+        for vaultCount in [1, 3] {
+            XCTAssertEqual(
+                CourseRenamer.obsidianQuestion(for: .redoRemoveCourse, openVaultCount: vaultCount),
+                wording["redoRemoveCourseObsidianQuestion"] as? String
+            )
+        }
+        XCTAssertEqual(
+            EditUndoWording.obsidianDidNotClose(.forward, action: EditUndoWording.actionName(of: .redoRemoveCourse)),
+            wording["redoRemoveCourseObsidianDidNotClose"] as? String
+        )
+    }
+}

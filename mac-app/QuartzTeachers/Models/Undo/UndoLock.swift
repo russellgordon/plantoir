@@ -27,7 +27,19 @@ nonisolated final class UndoLock {
 
     /// For tests: called on the waiting thread as a blocking wait for the
     /// lock begins (`UndoMainActorNeverWaitsTests`).
-    nonisolated(unsafe) static var aWaitBegins: (@Sendable () -> Void)? = nil
+    static let aWaitBeginsSeam: UndoSeam<(@Sendable () -> Void)?> = UndoSeam(nil)
+
+    // MARK: - Computed properties
+
+    /// `aWaitBeginsSeam`'s value, read and written under its lock.
+    static var aWaitBegins: (@Sendable () -> Void)? {
+        get {
+            return aWaitBeginsSeam.value
+        }
+        set {
+            aWaitBeginsSeam.value = newValue
+        }
+    }
 
     // MARK: - Initializer
 
@@ -91,6 +103,11 @@ nonisolated final class UndoLock {
 }
 
 /// One blocking request for the lock, answered on a condition.
+///
+/// Stays `@unchecked Sendable` (#1094): every stored `var` is read and
+/// written only while `condition` is locked, and the caller must block on
+/// the condition until the request is granted or abandoned, which a `Mutex`
+/// cannot do.
 nonisolated final class UndoLockRequest: @unchecked Sendable {
 
     // MARK: - Stored properties

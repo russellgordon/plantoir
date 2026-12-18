@@ -364,7 +364,17 @@ enum DeployCommand {
 
     /// A test fixes the moment a rollover's kept names are stamped with, so
     /// it can lay a file at that name first. Nil in the app.
-    nonisolated(unsafe) static var momentForATest: Date?
+    nonisolated static let momentForATestSeam: LockedValue<Date?> = LockedValue(nil)
+
+    /// `momentForATestSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var momentForATest: Date? {
+        get {
+            return momentForATestSeam.value
+        }
+        set {
+            momentForATestSeam.value = newValue
+        }
+    }
 
     /// THE ONE PLACE a rollover's step names what it sets aside (the review
     /// of U3b's fixes, round four, MEDIUM 1): a file's kept name is its own

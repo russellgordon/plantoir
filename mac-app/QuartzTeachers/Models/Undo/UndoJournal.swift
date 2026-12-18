@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Synchronization
 
 /// The list of changes for the whole app, kept on disk (#899, piece U1).
 ///
@@ -28,7 +29,7 @@ import Foundation
 /// Rejected, with the reasons in `documentation/09-mac-app.md` → "Undo and
 /// Redo: one list for the app": a `head.json`, one file per step plus a head
 /// pointer, a database, and AppKit's `UndoManager`.
-nonisolated final class UndoJournal: @unchecked Sendable {
+nonisolated final class UndoJournal: Sendable {
 
     // MARK: - Stored properties
 
@@ -369,7 +370,7 @@ nonisolated enum UndoFoldCache {
     // MARK: - Stored properties
 
     /// One folder's fold and how far it has been read.
-    struct Entry {
+    struct Entry: Sendable {
 
         // MARK: - Stored properties
 
@@ -389,27 +390,49 @@ nonisolated enum UndoFoldCache {
         var fileNumbers: [Int: UInt64] = [:]
     }
 
-    nonisolated(unsafe) private static var entries: [String: Entry] = [:]
+    /// Everything the cache keeps, together under one lock: the Undo menu
+    /// reads lists off the main actor while an action writes on it.
+    struct State: Sendable {
 
-    nonisolated(unsafe) private static var pendingClosings: [String: [UndoEventLine]] = [:]
+        // MARK: - Stored properties
 
-    private static let guardLock: NSLock = NSLock()
+        var entries: [String: Entry] = [:]
+
+        var pendingClosings: [String: [UndoEventLine]] = [:]
+
+        var fullReads: Int = 0
+
+        var readOns: Int = 0
+    }
+
+    private static let state: Mutex<State> = Mutex(State())
 
     /// How many bytes before a remembered end are compared.
     static let tailBytes: Int = 64
 
+    // MARK: - Computed properties
+
     /// How many full reads and how many read-ons this process has made,
     /// for the harness's measurements.
-    nonisolated(unsafe) static var fullReads: Int = 0
-    nonisolated(unsafe) static var readOns: Int = 0
+    static var fullReads: Int {
+        return state.withLock { (cache: inout State) -> Int in
+            return cache.fullReads
+        }
+    }
+
+    static var readOns: Int {
+        return state.withLock { (cache: inout State) -> Int in
+            return cache.readOns
+        }
+    }
 
     // MARK: - Functions
 
     static func read(_ journal: UndoJournal) throws -> UndoFold {
         let key: String = journal.folderURL.standardizedFileURL.path
-        guardLock.lock()
-        let cached: Entry? = entries[key]
-        guardLock.unlock()
+        let cached: Entry? = state.withLock { (cache: inout State) -> Entry? in
+            return cache.entries[key]
+        }
 
         let numbers: [Int] = try journal.segmentNumbers()
         UndoKillPoints.afterTheSegmentsAreListed?(journal.folderURL)
@@ -430,13 +453,13 @@ nonisolated enum UndoFoldCache {
             entry = Entry(fold: UndoFold(), ends: [:], tails: [:], lineCounts: [:])
             readingOn = false
         }
-        guardLock.lock()
-        if readingOn {
-            readOns += 1
-        } else {
-            fullReads += 1
+        state.withLock { (cache: inout State) -> Void in
+            if readingOn {
+                cache.readOns += 1
+            } else {
+                cache.fullReads += 1
+            }
         }
-        guardLock.unlock()
         for number in numbers {
             let from: Int = entry.ends[number] ?? 0
             let url: URL = journal.segmentURL(number: number)
@@ -498,9 +521,10 @@ nonisolated enum UndoFoldCache {
             entry.fileNumbers[number] = fileNumber(of: url)
             entry.fold.segmentsSeen.insert(number)
         }
-        guardLock.lock()
-        entries[key] = entry
-        guardLock.unlock()
+        let finished: Entry = entry
+        state.withLock { (cache: inout State) -> Void in
+            cache.entries[key] = finished
+        }
         return entry.fold
     }
 
@@ -587,17 +611,18 @@ nonisolated enum UndoFoldCache {
     /// How many complete lines of a segment this process has read: where
     /// the next line appended to it will stand.
     static func lineCount(of journal: UndoJournal, segment: Int) -> Int {
-        guardLock.lock()
-        let count: Int = entries[journal.folderURL.standardizedFileURL.path]?.lineCounts[segment] ?? 0
-        guardLock.unlock()
-        return count
+        let key: String = journal.folderURL.standardizedFileURL.path
+        return state.withLock { (cache: inout State) -> Int in
+            return cache.entries[key]?.lineCounts[segment] ?? 0
+        }
     }
 
     /// Forgets a folder's fold, so the next read is a full one.
     static func forget(_ folderURL: URL) {
-        guardLock.lock()
-        entries[folderURL.standardizedFileURL.path] = nil
-        guardLock.unlock()
+        let key: String = folderURL.standardizedFileURL.path
+        state.withLock { (cache: inout State) -> Void in
+            cache.entries[key] = nil
+        }
     }
 
     /// Forgets everything kept for a list that is gone for good (#899 M7's
@@ -605,37 +630,37 @@ nonisolated enum UndoFoldCache {
     /// event still waiting, so nothing stays for the life of the process.
     static func forgetAListGone(_ folderURL: URL) {
         let key: String = folderURL.standardizedFileURL.path
-        guardLock.lock()
-        entries[key] = nil
-        pendingClosings[key] = nil
-        guardLock.unlock()
+        state.withLock { (cache: inout State) -> Void in
+            cache.entries[key] = nil
+            cache.pendingClosings[key] = nil
+        }
     }
 
     /// Whether anything is kept for the list at `folderURL` (a test asks).
     static func remembersAnything(of folderURL: URL) -> Bool {
         let key: String = folderURL.standardizedFileURL.path
-        guardLock.lock()
-        let found: Bool = entries[key] != nil || pendingClosings[key] != nil
-        guardLock.unlock()
-        return found
+        return state.withLock { (cache: inout State) -> Bool in
+            return cache.entries[key] != nil || cache.pendingClosings[key] != nil
+        }
     }
 
     /// A closing event this process could not write (the lock was busy):
     /// written at its next lock instead, so a step it made is not left in
     /// flight for the life of the process (the core review's I3).
     static func keepPendingClosing(_ event: UndoEventLine, for folderURL: URL) {
-        guardLock.lock()
-        pendingClosings[folderURL.standardizedFileURL.path, default: []].append(event)
-        guardLock.unlock()
+        let key: String = folderURL.standardizedFileURL.path
+        state.withLock { (cache: inout State) -> Void in
+            cache.pendingClosings[key, default: []].append(event)
+        }
     }
 
     static func takePendingClosings(for folderURL: URL) -> [UndoEventLine] {
-        guardLock.lock()
         let key: String = folderURL.standardizedFileURL.path
-        let found: [UndoEventLine] = pendingClosings[key] ?? []
-        pendingClosings[key] = nil
-        guardLock.unlock()
-        return found
+        return state.withLock { (cache: inout State) -> [UndoEventLine] in
+            let found: [UndoEventLine] = cache.pendingClosings[key] ?? []
+            cache.pendingClosings[key] = nil
+            return found
+        }
     }
 }
 

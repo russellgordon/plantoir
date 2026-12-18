@@ -1,5 +1,6 @@
 import AppKit
 import ObjectiveC
+import Synchronization
 import XCTest
 
 /// Asks AppKit to skip the sheet animation inside the test host.
@@ -110,7 +111,21 @@ final class SheetAnimationSuppressor: NSObject {
     // MARK: - Stored properties
 
     /// Set once, by `install()`.
-    nonisolated(unsafe) static var outcome: Outcome = Outcome.notAttempted
+    nonisolated static let outcomeSeam: Mutex<Outcome> = Mutex(Outcome.notAttempted)
+
+    /// `outcomeSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var outcome: Outcome {
+        get {
+            return outcomeSeam.withLock { (stored: inout Outcome) -> Outcome in
+                return stored
+            }
+        }
+        set {
+            outcomeSeam.withLock { (stored: inout Outcome) -> Void in
+                stored = newValue
+            }
+        }
+    }
 
     /// The private runloop mode AppKit's move animation spins. Named here
     /// because the test that matters watches for it.

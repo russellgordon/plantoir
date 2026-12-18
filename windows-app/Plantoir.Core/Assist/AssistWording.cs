@@ -512,14 +512,6 @@ public static partial class AssistWording
 
     // ---- Making room (#346, the mac's #185) -------------------------------
 
-    /// <summary>
-    /// Said on the PLAN card when other classes will move — make-room's, and
-    /// the duplicate's since #185 — so a teacher can still say no. Future
-    /// tense: <see cref="ClassChangeWording.OtherClassesMoved"/> is the reply's
-    /// past-tense twin and would be false before anything has moved.
-    /// </summary>
-    public const string MakingRoomCannotBeUndone =
-        "Because other classes move, “Undo that” will not take this back afterwards — the copy made before any of it is in Plantoir's Backups list.";
 
     /// <summary>The make-room reply's last line. Windows said "…before you deploy it." until #346; it says the mac's now.</summary>
     public const string LookTheSectionOverBeforePublishing = "Look the section over in Plantoir before you deploy.";
@@ -544,8 +536,8 @@ public static partial class AssistWording
 
     // #949 E5: the assistant window's replies to "undo that" and "redo that",
     // which are Edit > Undo and Redo on its working folder (Round 34 number 1,
-    // Round 37 number 2). In no contract yet: the mac has not added them
-    // (ContractTests.WindowsOnlyWording, #1090).
+    // Round 37 numbers 2 and 3). assist-wording.json carries the four and
+    // the two Cancel replies below (#1090).
 
     /// <summary>After "undo that" moved a step; <paramref name="title"/> is the menu's own item title ("Undo Add Section").</summary>
     public static string EditUndoDone(string title) =>

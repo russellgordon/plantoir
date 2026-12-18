@@ -144,7 +144,17 @@ nonisolated enum ReferenceShelfStore {
     /// A test's look at the moment the shelf's lock has just been taken
     /// (#899 U4c-9: another window's change written then must be what the
     /// change is decided against). Nil in the app.
-    nonisolated(unsafe) static var lockTakenHook: (() -> Void)?
+    nonisolated static let lockTakenHookSeam: LockedValue<(@Sendable () -> Void)?> = LockedValue(nil)
+
+    /// `lockTakenHookSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var lockTakenHook: (@Sendable () -> Void)? {
+        get {
+            return lockTakenHookSeam.value
+        }
+        set {
+            lockTakenHookSeam.value = newValue
+        }
+    }
 
     /// The file's place in a step, under the working folder.
     static let stepPath: String = "courses/" + ReferenceShelf.relativePath

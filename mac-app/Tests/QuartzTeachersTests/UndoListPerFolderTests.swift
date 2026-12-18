@@ -311,6 +311,37 @@ final class UndoListPerFolderTests: XCTestCase {
         }
         XCTAssertEqual(try journal.read().highestSeq, 0, "a begin was written")
     }
+
+    // MARK: - Tests: the list's place is read from any thread
+
+    /// The app's own Undo menu reads where the list is off the main actor
+    /// while a test sets `folderOverride` on it (the 2026-12-17 gate's two
+    /// crashes, in `noFolderURL` and `UndoFoldCache.read`). Every read
+    /// gets a whole place. MUST FAIL (the test process crashes) with the
+    /// override unguarded.
+    func testTheListsPlaceIsReadWholeWhileATestChangesIt() async {
+        let timesRead: Int = 200_000
+        let reader: Task<Int, Never> = Task.detached {
+            var wholePlacesRead: Int = 0
+            for _ in 0..<timesRead {
+                let place: URL = UndoJournalLocation.noFolderURL
+                if !place.path.isEmpty {
+                    wholePlacesRead += 1
+                }
+            }
+            return wholePlacesRead
+        }
+        let base: URL = FileManager.default.temporaryDirectory
+        for index in 0..<timesRead {
+            if index % 2 == 0 {
+                UndoJournalLocation.folderOverride = base.appendingPathComponent("override-\(index)", isDirectory: true)
+            } else {
+                UndoJournalLocation.folderOverride = nil
+            }
+        }
+        let wholePlacesRead: Int = await reader.value
+        XCTAssertEqual(wholePlacesRead, timesRead)
+    }
 }
 
 /// The one list of a test that points every list at one place

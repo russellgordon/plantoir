@@ -9268,24 +9268,12 @@ plan code, or every attempt is refused.
 
 - **Over MCP**, `undo_last_change`, for as long as that `--mcp-stdio` process
   lives, with the usual skip rule.
-- **In the app**, `StartOfYearUndoRegistry`: one per section, shared by every
-  window on the folder, offered BESIDE the menu item and always as a sheet that
-  lists what would go back. It **ends** at the section's next deploy — from
-  any window of this app, or a scheduled deploy: the one set at the time
-  reaching its moment, or any whose log shows it ran since the change (the
-  schedule is re-read when the undo sheet opens, so one set AFTER Go counts) —
-  at the next change to the section's pages from anywhere (Obsidian, the
-  assistant, an outside assistant — found by comparing every page's
-  visibility with how the change left it), and **when Plantoir quits** — the
-  sheet says so. Go and Put Them Back both refuse while this app is deploying
-  the course. After that, the backup is the way back. **Not seen:** a deploy
-  run by an outside assistant in another process, and `deploy.sh` run from a
-  terminal; the skip rule and the sheet's listing still hold then. The sheet
-  sorts files by the undo's own verdict (`AssistUndoVerdict.of`, #555): a
-  page already as it was before is in neither list, so the sheet's count and
-  the finished undo's agree. When EVERY page is already back (nothing to put
-  back, nothing left alone) the sheet and its result say
-  `startOfYear.wording.undoAllAlreadyBack` instead of "0 pages".
+- **In the app**, Edit > Undo (Round 33 number 3, 2026-12-17): Go writes one
+  step on the working folder's Undo list, and Edit > Undo takes it back as it
+  takes back any step. The sheet has no undo of its own; its result says
+  `startOfYear.wording.takeThisBack`. The per-section undo sheet and its
+  registry were removed from the Mac in #899 (mac-c); the backup is the way
+  back after that.
 - **The assistant window's** "undo that" (`AssistChangeHistory`) never holds
   this change and cannot take it back.
 

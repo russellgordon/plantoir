@@ -1,8 +1,8 @@
 import Foundation
 
-/// The APP's act of getting a section ready for the start of the year, and of
-/// taking it back (#96). The sheet calls these; the MCP tools have their own
-/// path through `AssistToolRunner`, and the two share the planner, the writer
+/// The APP's act of getting a section ready for the start of the year (#96);
+/// Edit > Undo takes it back, through the step it wrote. The sheet calls
+/// these; the MCP tools have their own path through `AssistToolRunner`, and the two share the planner, the writer
 /// and the trail's words.
 ///
 /// The order is load-bearing, and it is the plan's:
@@ -15,10 +15,9 @@ import Foundation
 /// 3. stop the section's preview if it is running and nothing blocks a build,
 ///    and wait for it — a preview serving pages as they are rewritten serves a
 ///    half-changed site;
-/// 4. write;
-/// 5. hold the undo;
-/// 6. write the trail line;
-/// 7. start the preview again if it was running.
+/// 4. write, as one step on the working folder's Undo list;
+/// 5. write the trail line;
+/// 6. start the preview again if it was running.
 enum StartOfYearPreparation {
 
     // MARK: - Types
@@ -98,15 +97,6 @@ enum StartOfYearPreparation {
         /// Set when another program was building the course, so the preview
         /// was left as it was (#156).
         let previewNote: String?
-    }
-
-    /// How an undo ended.
-    struct Undone {
-
-        // MARK: - Stored properties
-
-        let putBack: Int
-        let skipped: [URL]
     }
 
     // MARK: - Functions
@@ -273,20 +263,7 @@ enum StartOfYearPreparation {
             return .refused(StartOfYearWording.writeFailed(backup: backupURL.lastPathComponent))
         }
 
-        // 5. Hold the undo.
-        StartOfYearUndoRegistry.shared.record(
-            StartOfYearUndoRegistry.Entry(
-                change: applied.change,
-                backupFileName: backupURL.lastPathComponent,
-                visibilityAfter: StartOfYearUndoRegistry.visibilitySnapshot(
-                    forSection: sectionNumber, in: course, workspaceURL: workspaceURL
-                ),
-                scheduledDeploy: scheduled
-            ),
-            folderPath: folderPath, courseCode: course.code, sectionNumber: sectionNumber
-        )
-
-        // 6. The trail.
+        // 5. The trail.
         ActivityTrail.note(
             .sectionMadeReadyForTheStartOfTheYear,
             ActivityTrail.sectionMadeReadyLine(
@@ -300,7 +277,7 @@ enum StartOfYearPreparation {
             course: course.code, section: sectionNumber
         )
 
-        // 7. The preview back up, built from what is on disk now.
+        // 6. The preview back up, built from what is on disk now.
         if wasRunning, let controller {
             controller.startPreview()
         }
@@ -315,76 +292,6 @@ enum StartOfYearPreparation {
             backupFileName: backupURL.lastPathComponent,
             previewNote: previewNote
         ))
-    }
-
-    /// The files an undo would put back, and the ones it would leave because
-    /// they changed after the change was made — asked before the teacher
-    /// agrees, so the undo sheet can list both.
-    ///
-    /// Sorted by the undo's own rule, `AssistUndoVerdict.of` (#555), so the
-    /// sheet cannot call a page "left alone" that the undo then treats as
-    /// back already. A file already as it was before the change is in
-    /// neither list: the undo writes nothing to it and does not count it as
-    /// put back, so the sheet's count and the finished undo's agree.
-    static func whatAnUndoWouldDo(_ entry: StartOfYearUndoRegistry.Entry) -> (putBack: [URL], skipped: [URL]) {
-        var putBack: [URL] = []
-        var skipped: [URL] = []
-        for file in entry.change.files {
-            let verdict: AssistUndoVerdict = AssistUndoVerdict.of(file)
-            if verdict == .putBack {
-                putBack.append(file.fileURL)
-            } else if verdict == .leftAlone {
-                skipped.append(file.fileURL)
-            }
-        }
-        return (putBack, skipped)
-    }
-
-    /// Take the held change back: stop the preview, put the files back by the
-    /// assistant's own skip rule, write the trail line, start the preview.
-    static func undo(
-        _ entry: StartOfYearUndoRegistry.Entry,
-        forSection sectionNumber: Int,
-        in course: Course,
-        workspaceURL: URL
-    ) async -> Undone {
-        let folderPath: String = workspaceURL.path
-        let blocked: WorkLeaseFiles.Holding? = WorkLeaseRegistry.whatBlocksABuild(
-            folderPath: folderPath, courseCode: course.code, afterTaking: false
-        )
-        let controller: SectionWindowControllers.Controller? = SectionWindowControllers.shared.controller(
-            folderPath: folderPath, courseCode: course.code, sectionNumber: sectionNumber
-        )
-        var wasRunning: Bool = false
-        if blocked == nil, let controller, controller.isPreviewRunning() {
-            wasRunning = true
-            await controller.stopPreview()
-        }
-
-        let history: AssistChangeHistory = AssistChangeHistory()
-        history.record(entry.change)
-        let result: AssistUndoResult = history.undo()
-
-        // Offered once. A partial undo is not offered again: the pages it put
-        // back no longer match what the change left, so the section is no
-        // longer the one the undo was made for, and the rest is the
-        // backup's job — the sentence after it names the backup.
-        StartOfYearUndoRegistry.shared.forget(
-            folderPath: folderPath, courseCode: course.code, sectionNumber: sectionNumber
-        )
-
-        ActivityTrail.note(
-            .startOfTheYearChangeUndone,
-            ActivityTrail.startOfYearUndoneLine(
-                source: "app", putBack: result.restored.count, leftAsTheyAre: result.skipped.count
-            ),
-            course: course.code, section: sectionNumber
-        )
-
-        if wasRunning, let controller {
-            controller.startPreview()
-        }
-        return Undone(putBack: result.restored.count, skipped: result.skipped)
     }
 
     /// Leave As It Is, after a part-way stop: nothing is changed, and the

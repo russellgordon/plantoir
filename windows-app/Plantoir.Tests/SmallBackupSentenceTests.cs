@@ -58,7 +58,7 @@ public sealed class SmallBackupSentenceTests : IDisposable
         {
             ("AssistWording.BackedUpCourse", AssistWording.BackedUpCourse(Code, fileName)),
             ("AssistSectionRestore.UnreadableBackup", AssistSectionRestore.UnreadableBackup(fileName)),
-            ("StartOfYearWording.UndoAvailable", Fill(StartOfYearWording.UndoAvailable)),
+            ("StartOfYearWording.TakeThisBack", Fill(StartOfYearWording.TakeThisBack)),
             ("StartOfYearWording.WriteFailed", Fill(StartOfYearWording.WriteFailed)),
             ("StartOfYearWording.UndoLeftSome", Fill(StartOfYearWording.UndoLeftSome)),
             ("StartOfYearWording.BackupHoldsIt", Fill(StartOfYearWording.BackupHoldsIt)),

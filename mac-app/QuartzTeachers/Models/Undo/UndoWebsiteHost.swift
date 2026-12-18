@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// #1071 D4a: what a web host says is live on a section's website now.
 nonisolated enum UndoWebsiteLive: Equatable, Sendable {
@@ -94,28 +95,24 @@ nonisolated extension UndoWebsiteHost {
 /// what a roll-back made live since, by "<destination>/<site>" (D4a's
 /// review, MEDIUM 2): the move's plan and swap read it here, so no reading
 /// of a host is made while the list is locked.
-nonisolated final class UndoWebsiteReadings: @unchecked Sendable {
+nonisolated final class UndoWebsiteReadings: Sendable {
 
     // MARK: - Stored properties
 
-    private let guardLock: NSLock = NSLock()
-
-    private var shows: [String: UndoWebsiteLive] = [:]
+    private let shows: Mutex<[String: UndoWebsiteLive]> = Mutex([:])
 
     // MARK: - Functions
 
     func reading(_ destination: String, _ site: String) -> UndoWebsiteLive? {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return shows.withLock { (shown: inout [String: UndoWebsiteLive]) -> UndoWebsiteLive? in
+            return shown[destination + "/" + site]
         }
-        return shows[destination + "/" + site]
     }
 
     func note(_ destination: String, _ site: String, _ live: UndoWebsiteLive?) {
-        guardLock.lock()
-        shows[destination + "/" + site] = live
-        guardLock.unlock()
+        shows.withLock { (shown: inout [String: UndoWebsiteLive]) -> Void in
+            shown[destination + "/" + site] = live
+        }
     }
 }
 
@@ -266,108 +263,105 @@ nonisolated struct UndoOnePage: Sendable {
 /// #1071 D4d: the one-page versions of a move: what stood in for each
 /// first deploy before (from the step's lines), Netlify's drafts uploaded
 /// before the list's lock was taken, and what this move made live.
-nonisolated final class UndoStandIns: @unchecked Sendable {
+nonisolated final class UndoStandIns: Sendable {
 
     // MARK: - Stored properties
 
-    private let guardLock: NSLock = NSLock()
+    /// Everything the move keeps, under one lock: the move's own thread and
+    /// a live upload's both write here.
+    struct State: Sendable {
 
-    private var known: [String: UndoJSON] = [:]
+        // MARK: - Stored properties
 
-    private var drafts: [String: UndoJSON] = [:]
+        var known: [String: UndoJSON] = [:]
 
-    private var made: [String: UndoJSON] = [:]
+        var drafts: [String: UndoJSON] = [:]
 
-    private var firstDeploys: [String: (folder: URL, site: String, version: String)] = [:]
+        var made: [String: UndoJSON] = [:]
 
-    /// Writes the line at a live upload (Cloudflare Pages), set by the
-    /// move before its swap.
-    private var atTheUpload: (@Sendable ([String: UndoJSON]) -> Void)?
+        var firstDeploys: [String: (folder: URL, site: String, version: String)] = [:]
+
+        /// Writes the line at a live upload (Cloudflare Pages), set by the
+        /// move before its swap.
+        var atTheUpload: (@Sendable ([String: UndoJSON]) -> Void)? = nil
+    }
+
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Functions
 
     func know(_ stoodIn: [String: UndoJSON]) {
-        guardLock.lock()
-        for (target, version) in stoodIn {
-            known[target] = version
+        state.withLock { (standIns: inout State) -> Void in
+            for (target, version) in stoodIn {
+                standIns.known[target] = version
+            }
         }
-        guardLock.unlock()
     }
 
     /// The version that stood in for `target`'s first deploy: made by this
     /// move, or known from the step's lines.
     func stoodIn(_ target: String) -> UndoJSON? {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (standIns: inout State) -> UndoJSON? in
+            return standIns.made[target] ?? standIns.known[target]
         }
-        return made[target] ?? known[target]
     }
 
     func noteDraft(_ target: String, _ version: UndoJSON) {
-        guardLock.lock()
-        drafts[target] = version
-        guardLock.unlock()
+        state.withLock { (standIns: inout State) -> Void in
+            standIns.drafts[target] = version
+        }
     }
 
     func draft(_ target: String) -> UndoJSON? {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (standIns: inout State) -> UndoJSON? in
+            return standIns.drafts[target]
         }
-        return drafts[target]
     }
 
     /// Every draft, for the `undoing` line (nil: none).
     func everyDraft() -> [String: UndoJSON]? {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (standIns: inout State) -> [String: UndoJSON]? in
+            return standIns.drafts.isEmpty ? nil : standIns.drafts
         }
-        return drafts.isEmpty ? nil : drafts
     }
 
     func noteMade(_ target: String, _ version: UndoJSON) {
-        guardLock.lock()
-        made[target] = version
-        guardLock.unlock()
+        state.withLock { (standIns: inout State) -> Void in
+            standIns.made[target] = version
+        }
     }
 
     /// What this move made live, for the `undone` line (nil: none).
     func everyMade() -> [String: UndoJSON]? {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (standIns: inout State) -> [String: UndoJSON]? in
+            return standIns.made.isEmpty ? nil : standIns.made
         }
-        return made.isEmpty ? nil : made
     }
 
     /// A first deploy's working folder, and the site its op names.
     func noteFirstDeploy(_ target: String, folder: URL, site: String, version: String) {
-        guardLock.lock()
-        firstDeploys[target] = (folder, site, version)
-        guardLock.unlock()
+        state.withLock { (standIns: inout State) -> Void in
+            standIns.firstDeploys[target] = (folder, site, version)
+        }
     }
 
     func firstDeploy(_ target: String) -> (folder: URL, site: String, version: String)? {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (standIns: inout State) -> (folder: URL, site: String, version: String)? in
+            return standIns.firstDeploys[target]
         }
-        return firstDeploys[target]
     }
 
     func writeAtTheUpload(_ write: (@Sendable ([String: UndoJSON]) -> Void)?) {
-        guardLock.lock()
-        atTheUpload = write
-        guardLock.unlock()
+        state.withLock { (standIns: inout State) -> Void in
+            standIns.atTheUpload = write
+        }
     }
 
     func uploaded(_ target: String, _ version: UndoJSON) {
         noteMade(target, version)
-        guardLock.lock()
-        let write: (@Sendable ([String: UndoJSON]) -> Void)? = atTheUpload
-        guardLock.unlock()
+        let write: (@Sendable ([String: UndoJSON]) -> Void)? = state.withLock { (standIns: inout State) -> (@Sendable ([String: UndoJSON]) -> Void)? in
+            return standIns.atTheUpload
+        }
         write?([target: version])
     }
 }
@@ -1052,33 +1046,35 @@ nonisolated struct UndoWebsiteHostOverHTTPS: UndoWebsiteHost, Sendable {
 
 /// The Keychain's answers for one host, each asked of `/usr/bin/security`
 /// at most once (D4a's review, MEDIUM 2: not once per call).
-nonisolated final class UndoWebsiteSecrets: @unchecked Sendable {
+nonisolated final class UndoWebsiteSecrets: Sendable {
 
     // MARK: - Stored properties
 
-    private let guardLock: NSLock = NSLock()
-
     /// Each service asked, and its secret (nil: none).
-    private var answers: [String: String?] = [:]
+    private let answers: Mutex<[String: String?]> = Mutex([:])
 
     // MARK: - Functions
 
     func secret(_ service: String) -> String? {
-        guardLock.lock()
-        if let known = answers[service] {
-            guardLock.unlock()
+        let known: String?? = answers.withLock { (asked: inout [String: String?]) -> String?? in
+            return asked[service]
+        }
+        if let known {
             return known
         }
-        guardLock.unlock()
         let found: String? = UndoWebsiteHostOverHTTPS.keychainSecret(service)
-        guardLock.lock()
-        answers[service] = .some(found)
-        guardLock.unlock()
+        answers.withLock { (asked: inout [String: String?]) -> Void in
+            asked[service] = .some(found)
+        }
         return found
     }
 }
 /// One request's answer, handed from URLSession's own thread to the list's
 /// thread, which waits on it (never the main actor).
+///
+/// Stays `@unchecked Sendable` (#1094): every stored `var` is read and
+/// written only while `condition` is locked, and the waiting thread must
+/// block on the condition, which a `Mutex` cannot do.
 nonisolated final class UndoWebsiteAnswerBox: @unchecked Sendable {
 
     // MARK: - Stored properties
@@ -1119,19 +1115,26 @@ nonisolated final class UndoWebsiteAnswerBox: @unchecked Sendable {
 
 /// #1071 D4e: one launcher run's output and exit status, handed on once,
 /// when both its output has ended and it has exited.
-nonisolated final class UndoStandInRun: @unchecked Sendable {
+nonisolated final class UndoStandInRun: Sendable {
 
     // MARK: - Stored properties
 
-    private let guardLock: NSLock = NSLock()
+    /// The run as it stands, under one lock: the output arrives on one
+    /// thread and the exit on another.
+    struct State: Sendable {
 
-    private var bytes: Data = Data()
+        // MARK: - Stored properties
 
-    private var outputEnded: Bool = false
+        var bytes: Data = Data()
 
-    private var status: Int32? = nil
+        var outputEnded: Bool = false
 
-    private var handedOn: Bool = false
+        var status: Int32? = nil
+
+        var handedOn: Bool = false
+    }
+
+    private let state: Mutex<State> = Mutex(State())
 
     private let whenDone: @Sendable ((text: String, status: Int32)?) -> Void
 
@@ -1145,41 +1148,42 @@ nonisolated final class UndoStandInRun: @unchecked Sendable {
 
     /// The output; an empty chunk is its end.
     func append(_ data: Data) {
-        guardLock.lock()
-        if data.isEmpty {
-            outputEnded = true
-        } else {
-            bytes.append(data)
+        state.withLock { (run: inout State) -> Void in
+            if data.isEmpty {
+                run.outputEnded = true
+            } else {
+                run.bytes.append(data)
+            }
         }
-        guardLock.unlock()
         handOnIfDone()
     }
 
     func exited(_ exitStatus: Int32) {
-        guardLock.lock()
-        status = exitStatus
-        guardLock.unlock()
+        state.withLock { (run: inout State) -> Void in
+            run.status = exitStatus
+        }
         handOnIfDone()
     }
 
     func couldNotStart() {
-        guardLock.lock()
-        let first: Bool = !handedOn
-        handedOn = true
-        guardLock.unlock()
+        let first: Bool = state.withLock { (run: inout State) -> Bool in
+            let first: Bool = !run.handedOn
+            run.handedOn = true
+            return first
+        }
         if first {
             whenDone(nil)
         }
     }
 
     private func handOnIfDone() {
-        guardLock.lock()
-        var result: (text: String, status: Int32)? = nil
-        if !handedOn, outputEnded, let status {
-            handedOn = true
-            result = (String(decoding: bytes, as: UTF8.self), status)
+        let result: (text: String, status: Int32)? = state.withLock { (run: inout State) -> (text: String, status: Int32)? in
+            if !run.handedOn, run.outputEnded, let status = run.status {
+                run.handedOn = true
+                return (String(decoding: run.bytes, as: UTF8.self), status)
+            }
+            return nil
         }
-        guardLock.unlock()
         if let result {
             whenDone(result)
         }
@@ -1188,6 +1192,10 @@ nonisolated final class UndoStandInRun: @unchecked Sendable {
 
 /// #1071 D4d: a launcher run's result, waited for by a thread that may
 /// block (the swap's). No cap (#1071 D4e): the run is never abandoned.
+///
+/// Stays `@unchecked Sendable` (#1094): every stored `var` is read and
+/// written only while `condition` is locked, and the waiting thread must
+/// block on the condition, which a `Mutex` cannot do.
 nonisolated final class UndoStandInOutput: @unchecked Sendable {
 
     // MARK: - Stored properties

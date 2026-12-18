@@ -59,9 +59,7 @@ nonisolated enum UndoContractReplay {
 
     /// Every re-derivation the replay's runner was asked for, as
     /// "<path>#<section>", in order.
-    nonisolated(unsafe) static var rederived: [String] = []
-
-    static let rederivedLock: NSLock = NSLock()
+    static let rederived: UndoSeam<[String]> = UndoSeam([])
 
     /// Registers a runner for `sectionFrontPage` that records each call and
     /// writes nothing, so the cases prove WHEN a re-derivation runs; the
@@ -76,18 +74,18 @@ nonisolated enum UndoContractReplay {
     }
 
     static func recordARederivation(_ op: UndoOp) {
-        rederivedLock.lock()
-        rederived.append((op.path ?? "") + "#" + String(op.section ?? 0))
-        rederivedLock.unlock()
+        let rederivation: String = (op.path ?? "") + "#" + String(op.section ?? 0)
+        rederived.change { (all: inout [String]) -> Void in
+            all.append(rederivation)
+        }
     }
 
     static func takeTheRederived() -> [String] {
-        rederivedLock.lock()
-        defer {
-            rederivedLock.unlock()
+        var taken: [String] = []
+        rederived.change { (all: inout [String]) -> Void in
+            taken = all
+            all = []
         }
-        let taken: [String] = rederived
-        rederived = []
         return taken
     }
 
@@ -265,6 +263,8 @@ nonisolated enum UndoContractReplay {
                 return "contentMissing"
             case .notReadable:
                 return "notReadable"
+            case .websiteBeforeUnknown:
+                return "websiteBeforeUnknown"
             }
         case .listUnavailable:
             return "listUnavailable"
@@ -486,19 +486,21 @@ nonisolated enum UndoContractReplay {
         if current["cannotBeRead"] as? Bool == true {
             // Unreadable just now: no permission (`cannotBeRead`).
             _ = chmod(url.path, 0)
-            madeUnreadable.append(url)
+            madeUnreadable.change { (all: inout [URL]) -> Void in
+                all.append(url)
+            }
         }
     }
 
     /// Places a case made unreadable, given their permissions back once
     /// the case is checked, so the scratch folder can be removed.
-    nonisolated(unsafe) static var madeUnreadable: [URL] = []
+    static let madeUnreadable: UndoSeam<[URL]> = UndoSeam([])
 
     static func giveBackPermissions() {
-        for url in madeUnreadable {
+        for url in madeUnreadable.value {
             _ = chmod(url.path, 0o755)
         }
-        madeUnreadable = []
+        madeUnreadable.value = []
     }
 
     /// A case's `listing` (or `tree`) as the listing this version makes.
@@ -962,13 +964,35 @@ nonisolated enum UndoContractReplay {
     ]
 
     /// Holds a step begun from inside a hook, so the case can finish it.
-    final class HeldStep {
+    /// The step another process holds begun. Set from a kill-point hook,
+    /// which may run off the test's thread, so kept under a lock (#1094).
+    final class HeldStep: Sendable {
 
         // MARK: - Stored properties
 
-        var seq: Int = 0
+        private let storedSeq: UndoSeam<Int> = UndoSeam(0)
 
-        var change: UndoFileChange? = nil
+        private let storedChange: UndoSeam<UndoFileChange?> = UndoSeam(nil)
+
+        // MARK: - Computed properties
+
+        var seq: Int {
+            get {
+                return storedSeq.value
+            }
+            set {
+                storedSeq.value = newValue
+            }
+        }
+
+        var change: UndoFileChange? {
+            get {
+                return storedChange.value
+            }
+            set {
+                storedChange.value = newValue
+            }
+        }
     }
 
     static func intList(_ value: Any?) -> [Int]? {
@@ -1031,12 +1055,14 @@ nonisolated enum UndoContractReplay {
             var contentFolderMadeReadOnly: URL? = nil
             var foldersMadeReadOnly: [URL] = []
             var unreadableKeptOriginals: [URL] = []
-            var keptWhatItReplacedLines: Int = 0
+            let keptWhatItReplacedLines: UndoSeam<Int> = UndoSeam(0)
             let keptWhatItReplacedHookBefore = UndoTrailHook.keptWhatItReplacedLine
-            var lastKeptWhatItReplacedLine: String? = nil
+            let lastKeptWhatItReplacedLine: UndoSeam<String?> = UndoSeam(nil)
             UndoTrailHook.keptWhatItReplacedLine = { course, section, isUndo, keptOriginals, keptOfWhatItHoldsNow, putBackFromAKeptOriginal, pagesOfTheStep in
-                keptWhatItReplacedLines += 1
-                lastKeptWhatItReplacedLine = UndoTrail.keptWhatItReplacedLine(
+                keptWhatItReplacedLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
+                lastKeptWhatItReplacedLine.value = UndoTrail.keptWhatItReplacedLine(
                     course: course, section: section, isUndo: isUndo, keptOriginals: keptOriginals,
                     keptOfWhatItHoldsNow: keptOfWhatItHoldsNow, putBackFromAKeptOriginal: putBackFromAKeptOriginal,
                     pagesOfTheStep: pagesOfTheStep
@@ -1231,11 +1257,21 @@ nonisolated enum UndoContractReplay {
                 } else if value == "undoWhileAStepBegins" {
                     // Another process begins a step after this undo has
                     // checked its ops and before it answers the refusal.
-                    var begun: Bool = false
+                    let begun: UndoSeam<Bool> = UndoSeam(false)
+                    // What `beginHeld()` would begin, worked out now: the
+                    // hook may run off this thread, so it takes only these
+                    // values, and the undo has changed nothing on the disk
+                    // by the time its check is done.
+                    let heldChange: [UndoFileChange] = flip(in: root, at: pagePath)
+                    let heldDraft: UndoStepDraft = draft(changes: heldChange, root: root, action: "publishPages")
+                    let heldJournal: UndoJournal = journal()
                     UndoKillPoints.hook = { point in
-                        if point == .afterTheCheck && !begun {
-                            begun = true
-                            try? beginHeld()
+                        if point == .afterTheCheck && !begun.value {
+                            begun.value = true
+                            if let seq = try? JournaledWrite.begin(heldDraft, ops: JournaledWrite.ops(for: heldDraft), in: heldJournal) {
+                                held.seq = seq
+                                held.change = heldChange.first
+                            }
                         }
                         return false
                     }
@@ -1251,16 +1287,16 @@ nonisolated enum UndoContractReplay {
                     if let newest = numbers.last {
                         let newestURL: URL = journal().segmentURL(number: newest)
                         let awayURL: URL = listFolder.deletingLastPathComponent().appendingPathComponent("segment-away")
-                        var taken: Bool = false
+                        let taken: UndoSeam<Bool> = UndoSeam(false)
                         UndoKillPoints.afterTheSegmentsAreListed = { listed in
-                            if !taken && listed.standardizedFileURL == listFolder.standardizedFileURL {
-                                taken = true
+                            if !taken.value && listed.standardizedFileURL == listFolder.standardizedFileURL {
+                                taken.value = true
                                 try? FileManager.default.moveItem(at: newestURL, to: awayURL)
                             }
                         }
                         last = outcomeWord(journal().undoNewest(resolveRoot: resolve))
                         UndoKillPoints.afterTheSegmentsAreListed = nil
-                        if taken {
+                        if taken.value {
                             try FileManager.default.moveItem(at: awayURL, to: newestURL)
                         } else {
                             failures.append("stackCases '\(name)': the undo never listed the segments")
@@ -1599,8 +1635,8 @@ nonisolated enum UndoContractReplay {
             if let wanted = string(testCase["foldersInside"]), UndoContractKinds.foldersInside(in: root) != wanted {
                 failures.append("stackCases '\(name)': the folders inside the moved folder are \(UndoContractKinds.foldersInside(in: root)), not \(wanted)")
             }
-            if let wanted = int(testCase["keptWhatItReplacedLines"]), keptWhatItReplacedLines != wanted {
-                failures.append("stackCases '\(name)': \(keptWhatItReplacedLines) 'undo kept what it replaced' lines, not \(wanted)")
+            if let wanted = int(testCase["keptWhatItReplacedLines"]), keptWhatItReplacedLines.value != wanted {
+                failures.append("stackCases '\(name)': \(keptWhatItReplacedLines.value) 'undo kept what it replaced' lines, not \(wanted)")
             }
             if let wanted = testCase["theShelfAfterEachCall"] as? [String], theShelfAfterEachCall != wanted {
                 failures.append("stackCases '\(name)': the shelf's file after each call was \(theShelfAfterEachCall), not \(wanted)")
@@ -1611,8 +1647,8 @@ nonisolated enum UndoContractReplay {
                     failures.append("stackCases '\(name)': the shelf's step carries \(carried), not \(wanted)")
                 }
             }
-            if let wanted = string(testCase["keptWhatItReplacedSays"]), lastKeptWhatItReplacedLine != wanted {
-                failures.append("stackCases '\(name)': the last 'undo kept what it replaced' line is \(lastKeptWhatItReplacedLine ?? "none"), not \(wanted)")
+            if let wanted = string(testCase["keptWhatItReplacedSays"]), lastKeptWhatItReplacedLine.value != wanted {
+                failures.append("stackCases '\(name)': the last 'undo kept what it replaced' line is \(lastKeptWhatItReplacedLine.value ?? "none"), not \(wanted)")
             }
             if testCase["foreignKeptOriginalUntouched"] as? Bool == true {
                 if let foreignKept, UndoItem.read(at: foreignKept.url) != .file(foreignKept.bytes) {
@@ -2168,34 +2204,50 @@ nonisolated enum UndoContractReplay {
                 try write(UndoContractKinds.newMarker, to: UndoContractKinds.markerFrom, in: root)
             }
             _ = takeTheRederived()
-            var folderLines: Int = 0
+            let folderLines: UndoSeam<Int> = UndoSeam(0)
             let trailHookBefore = UndoTrailHook.foundAFolderSetAsideLine
             UndoTrailHook.foundAFolderSetAsideLine = { _, _, _, _, _, _ in
-                folderLines += 1
+                folderLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
             }
-            var keptPageLines: Int = 0
+            let keptPageLines: UndoSeam<Int> = UndoSeam(0)
             let keptAPageHookBefore = UndoTrailHook.keptAPageLine
             UndoTrailHook.keptAPageLine = { _, _, _, _ in
-                keptPageLines += 1
+                keptPageLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
             }
-            var keptNamedOnTheTrail: [String] = []
-            var couldNotPutBackLines: Int = 0
+            let keptNamedOnTheTrail: UndoSeam<[String]> = UndoSeam([])
+            let couldNotPutBackLines: UndoSeam<Int> = UndoSeam(0)
             let couldNotPutBackHookBefore = UndoTrailHook.couldNotPutBackLine
             UndoTrailHook.couldNotPutBackLine = { _, _, _, _, keptOriginals in
-                couldNotPutBackLines += 1
-                keptNamedOnTheTrail += keptOriginals
+                couldNotPutBackLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
+                keptNamedOnTheTrail.change { (all: inout [String]) -> Void in
+                    all += keptOriginals
+                }
             }
-            var keptAsNoLongerInTheList: [String] = []
+            let keptAsNoLongerInTheList: UndoSeam<[String]> = UndoSeam([])
             let keptAnOriginalHookBefore = UndoTrailHook.keptAnOriginalLine
             UndoTrailHook.keptAnOriginalLine = { _, _, _, keptOriginals, noLongerInTheList in
-                couldNotPutBackLines += 1
-                keptNamedOnTheTrail += keptOriginals
-                keptAsNoLongerInTheList += noLongerInTheList
+                couldNotPutBackLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
+                keptNamedOnTheTrail.change { (all: inout [String]) -> Void in
+                    all += keptOriginals
+                }
+                keptAsNoLongerInTheList.change { (all: inout [String]) -> Void in
+                    all += noLongerInTheList
+                }
             }
-            var leftLines: Int = 0
+            let leftLines: UndoSeam<Int> = UndoSeam(0)
             let leftHookBefore = UndoTrailHook.leftNewestLine
             UndoTrailHook.leftNewestLine = { _, _, _, _ in
-                leftLines += 1
+                leftLines.change { (count: inout Int) -> Void in
+                    count += 1
+                }
             }
             defer {
                 UndoTrailHook.foundAFolderSetAsideLine = trailHookBefore
@@ -2306,11 +2358,11 @@ nonisolated enum UndoContractReplay {
                UndoItem.read(at: root.appendingPathComponent(UndoContractReplay.keptPageName)) != .file(Data("earlier\n".utf8)) {
                 failures.append("recoveryCases '\(name)': the taken name \(UndoContractReplay.keptPageName) was changed")
             }
-            if let wanted = int(testCase["keptPageLines"]), keptPageLines != wanted {
-                failures.append("recoveryCases '\(name)': \(keptPageLines) 'undo kept a page under a visible name' lines, not \(wanted)")
+            if let wanted = int(testCase["keptPageLines"]), keptPageLines.value != wanted {
+                failures.append("recoveryCases '\(name)': \(keptPageLines.value) 'undo kept a page under a visible name' lines, not \(wanted)")
             }
-            if let wanted = int(testCase["folderLines"]), folderLines != wanted {
-                failures.append("recoveryCases '\(name)': \(folderLines) 'undo found a folder set aside' lines, not \(wanted)")
+            if let wanted = int(testCase["folderLines"]), folderLines.value != wanted {
+                failures.append("recoveryCases '\(name)': \(folderLines.value) 'undo found a folder set aside' lines, not \(wanted)")
             }
             let leftovers: [String] = UndoContractKinds.stagedLeftovers(in: root)
             let keptBeside: [String]? = testCase["keptOriginalsBeside"] as? [String]
@@ -2335,16 +2387,16 @@ nonisolated enum UndoContractReplay {
                 if foundPages.sorted() != wantedFolders.sorted() {
                     failures.append("recoveryCases '\(name)': kept beside \(foundPages), not \(wantedFolders) (\(leftovers))")
                 }
-                if couldNotPutBackLines != 1 || keptNamedOnTheTrail.sorted() != foundNames.sorted() {
-                    failures.append("recoveryCases '\(name)': the trail line naming kept originals named \(keptNamedOnTheTrail) in \(couldNotPutBackLines) lines, on the disk \(foundNames)")
+                if couldNotPutBackLines.value != 1 || keptNamedOnTheTrail.value.sorted() != foundNames.sorted() {
+                    failures.append("recoveryCases '\(name)': the trail line naming kept originals named \(keptNamedOnTheTrail.value) in \(couldNotPutBackLines.value) lines, on the disk \(foundNames)")
                 }
             }
             if let noLonger = testCase["keptNoLongerInTheList"] as? Bool {
                 // Why each kept original is said to be kept: every one is
                 // exactly what the list recorded (true), or none is (false).
-                let wanted: [String] = noLonger ? keptNamedOnTheTrail.sorted() : []
-                if keptAsNoLongerInTheList.sorted() != wanted || keptNamedOnTheTrail.isEmpty {
-                    failures.append("recoveryCases '\(name)': said as no longer in the list \(keptAsNoLongerInTheList) of \(keptNamedOnTheTrail)")
+                let wanted: [String] = noLonger ? keptNamedOnTheTrail.value.sorted() : []
+                if keptAsNoLongerInTheList.value.sorted() != wanted || keptNamedOnTheTrail.value.isEmpty {
+                    failures.append("recoveryCases '\(name)': said as no longer in the list \(keptAsNoLongerInTheList.value) of \(keptNamedOnTheTrail.value)")
                 }
             }
             if let wanted = testCase["keptAside"] as? Bool {
@@ -2458,8 +2510,8 @@ nonisolated enum UndoContractReplay {
                     failures.append("recoveryCases '\(name)': undo came to \(outcome), not \(undo)")
                 }
             }
-            if let wanted = int(testCase["leftLines"]), leftLines != wanted {
-                failures.append("recoveryCases '\(name)': \(leftLines) 'undo refused for a change left part way' lines, not \(wanted)")
+            if let wanted = int(testCase["leftLines"]), leftLines.value != wanted {
+                failures.append("recoveryCases '\(name)': \(leftLines.value) 'undo refused for a change left part way' lines, not \(wanted)")
             }
             if let pages = testCase["contentInTheList"] as? [String] {
                 // Both of each named page's recorded contents are in the
@@ -2696,7 +2748,7 @@ nonisolated enum UndoContractReplay {
                     namedPath = path
                     others = 0
                 }
-                if case .refused(.couldNotWrite(let path), _) = outcome {
+                if case .refused(.couldNotWrite(let path, _), _) = outcome {
                     namedPath = path
                     others = 0
                 }

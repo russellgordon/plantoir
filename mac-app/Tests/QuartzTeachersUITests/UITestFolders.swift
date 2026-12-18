@@ -1,5 +1,6 @@
 import CryptoKit
 import Darwin
+import Synchronization
 import XCTest
 
 /// The folders a UI test makes, and their removal when the test ends
@@ -40,12 +41,13 @@ import XCTest
 /// The work happens in `testCaseDidFinish`, after the test's `tearDown`
 /// (which reaps any stub launcher it started), whether the test passed,
 /// failed, threw or skipped.
-final class UITestFolders: NSObject, XCTestObservation {
+final class UITestFolders: NSObject, XCTestObservation, Sendable {
 
     // MARK: - Stored properties
 
-    /// The one observer, once registered.
-    nonisolated(unsafe) static var shared: UITestFolders? = nil
+    /// The one observer, once registered, under a lock the compiler checks
+    /// (#1094); read through `shared`.
+    private static let sharedSeam: Mutex<UITestFolders?> = Mutex(nil)
 
     /// The prefixes a folder this file may remove starts with.
     static let fixturePrefix: String = "cq4t-fixture-"
@@ -64,13 +66,36 @@ final class UITestFolders: NSObject, XCTestObservation {
     /// moment the app has gone.
     static let quitTimeout: TimeInterval = 30
 
-    /// Folders to remove when the running test finishes.
-    var pendingFolders: [URL] = []
+    /// What the running test has left to clear up, under a lock the
+    /// compiler checks (#1094).
+    struct Pending {
 
-    /// Apps launched during the running test, quit before its folders go.
-    var launchedApplications: [XCUIApplication] = []
+        // MARK: - Stored properties
+
+        /// Folders to remove when the running test finishes.
+        var folders: [URL] = []
+
+        /// Apps launched during the running test, quit before its folders go.
+        var applications: [XCUIApplication] = []
+    }
+
+    private let pending: Mutex<Pending> = Mutex(Pending())
 
     // MARK: - Computed properties
+
+    /// `sharedSeam`'s value.
+    static var shared: UITestFolders? {
+        get {
+            return sharedSeam.withLock { (stored: inout UITestFolders?) -> UITestFolders? in
+                return stored
+            }
+        }
+        set {
+            sharedSeam.withLock { (stored: inout UITestFolders?) -> Void in
+                stored = newValue
+            }
+        }
+    }
 
     /// The runner's temp folder, the only parent a removable folder has.
     static var temporaryFolderURL: URL {
@@ -110,7 +135,9 @@ final class UITestFolders: NSObject, XCTestObservation {
             return
         }
         register()
-        shared?.pendingFolders.append(folderURL)
+        shared?.pending.withLock { (state: inout Pending) -> Void in
+            state.folders.append(folderURL)
+        }
     }
 
     /// The preferences folder the app makes for a state folder: the rule of
@@ -132,7 +159,9 @@ final class UITestFolders: NSObject, XCTestObservation {
     /// are removed.
     static func quitWhenThisTestEnds(_ application: XCUIApplication) {
         register()
-        shared?.launchedApplications.append(application)
+        shared?.pending.withLock { (state: inout Pending) -> Void in
+            state.applications.append(application)
+        }
     }
 
     /// True for `/private/tmp/plantoir-state-preferences-` followed by
@@ -217,10 +246,13 @@ final class UITestFolders: NSObject, XCTestObservation {
     /// its observers and where `XCUIApplication` lives.
     @MainActor
     func quitThenRemove() {
-        let applications: [XCUIApplication] = launchedApplications
-        let folders: [URL] = pendingFolders
-        launchedApplications = []
-        pendingFolders = []
+        let taken: Pending = pending.withLock { (state: inout Pending) -> Pending in
+            let all: Pending = state
+            state = Pending()
+            return all
+        }
+        let applications: [XCUIApplication] = taken.applications
+        let folders: [URL] = taken.folders
 
         var everyAppHasGone: Bool = true
         for application in applications {

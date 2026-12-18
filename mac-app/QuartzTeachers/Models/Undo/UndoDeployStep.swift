@@ -42,10 +42,11 @@ nonisolated enum UndoDeployStep {
         "undoChangedSinceNext": "To change the website, deploy section {number} again.",
         "undoNotAnsweredTitle": "Section {number}\u{2019}s website could not be put back.",
         "undoNotAnsweredMessage": "{host} did not answer, so the website still shows this deploy. Nothing in your course was changed.",
-        "undoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Undo Deploy Section {number} again.",
+        "undoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Undo Deploy again.",
+        "undoBeforeUnknownMessage": "Plantoir could not tell what the website showed before this deploy, so it changed nothing.",
         "redoNotAnsweredTitle": "Section {number}\u{2019}s website could not be brought back to this deploy.",
         "redoNotAnsweredMessage": "{host} did not answer, so the website still shows what it showed before. Nothing in your course was changed.",
-        "redoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Redo Deploy Section {number} again."
+        "redoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Redo Deploy again."
     ]
 
     // MARK: - Verdicts
@@ -56,6 +57,10 @@ nonisolated enum UndoDeployStep {
         case alreadyBack
         case canRedo
         case alreadyRedone
+        /// The deploy could not read the version live before it, and the
+        /// website still shows this deploy: nothing to put back (Round 34
+        /// number 3).
+        case beforeUnknown
         case changedSince
     }
 
@@ -66,6 +71,9 @@ nonisolated enum UndoDeployStep {
         /// The host did not answer or turned the roll-back down: not a
         /// refusal, so the step stays at the head.
         case hostDidNotAnswer
+        /// The version live before the deploy could not be read when it
+        /// was made (Round 34 number 3): a refusal.
+        case beforeUnknown
     }
 
     /// What is known when the Edit menu's state is worked out
@@ -212,7 +220,7 @@ nonisolated enum UndoDeployStep {
         let before: UndoJSON? = op.valueBefore
         if live == op.valueAfter {
             if before == .string(unknownBefore) {
-                return .changedSince
+                return .beforeUnknown
             }
             return .canUndo
         }
@@ -309,6 +317,18 @@ nonisolated enum UndoDeployStep {
             prefix = "undoChangedSince"
         case .hostDidNotAnswer:
             prefix = redo ? "redoNotAnswered" : "undoNotAnswered"
+        case .beforeUnknown:
+            // Round 34 number 3's message, with no Next line, under the
+            // host alert's title (Round 37 number 15;
+            // `undo.deployStep.alerts.beforeUnknown`). Redo never reaches
+            // it: an Undo of such a step never moves it.
+            if redo {
+                return nil
+            }
+            let host: String = hostName(destination)
+            let title: String = fill(words["undoNotAnsweredTitle"] ?? "", number: section, host: host)
+            let message: String = fill(words["undoBeforeUnknownMessage"] ?? "", number: section, host: host)
+            return (title, message)
         }
         let host: String = hostName(destination)
         let title: String = fill(words[prefix + "Title"] ?? "", number: section, host: host)
@@ -337,7 +357,7 @@ nonisolated enum UndoDeployStep {
     /// the same Undo can be chosen again.
     static func alertClearsTheList(_ alert: Alert) -> Bool {
         switch alert {
-        case .changedSince:
+        case .changedSince, .beforeUnknown:
             return true
         case .hostDidNotAnswer:
             return false

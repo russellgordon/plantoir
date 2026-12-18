@@ -130,13 +130,9 @@ final class UndoReadAheadTests: XCTestCase {
     }
 
     func testGettingReadyForTheStartOfTheYearReadsAhead() async throws {
-        StartOfYearUndoRegistry.shared.forgetAll()
-        defer {
-            StartOfYearUndoRegistry.shared.forgetAll()
-        }
         let made = try StartOfYearTests.aSmallYear()
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady
+            course: made.course, sectionNumber: 1, workspaceURL: made.root
         )
         model.load()
         let readAhead: XCTestExpectation = expectingAReadAhead("Get Ready for the Start of the Year")

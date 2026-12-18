@@ -25,6 +25,10 @@ struct CourseSettingsView: View {
 
     @State var isShowingFoldersHelp: Bool = false
 
+    /// Create and Open while the Undo list is busy (#899 mac-c): greyed
+    /// with a small spinner until the page is made.
+    @State var howITeachWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
+
     /// A Save that stopped part way and could not be finished at once: the
     /// alert offering to put it back (#899, fix round one).
     @State var putBackOffer: SettingPutBackOffer?
@@ -591,7 +595,7 @@ struct CourseSettingsView: View {
     /// The course's How I Teach page, in Obsidian (#329): "Open" when the
     /// course has one, "Create and Open" when it has none — the page is then
     /// made with its settings and nothing else, never a starter text
-    /// (`HowITeachPage.startOrFind`). Shown for every course this form is
+    /// (`HowITeachPage.startOrFindOffTheMainActor`). Shown for every course this form is
     /// drawn for; a course kept for reference never reaches this form.
     /// Whether the page is there is read on every drawing, and the drawing
     /// is redone when the window becomes key (`marksWalkGeneration`), so a
@@ -601,11 +605,16 @@ struct CourseSettingsView: View {
         return VStack(alignment: .leading, spacing: 4) {
             LabeledContent(HowITeachButtonWording.rowLabel) {
                 Button(pageExists ? HowITeachButtonWording.openButton : HowITeachButtonWording.createButton) {
-                    openOrStartHowITeachPage()
+                    howITeachWait.start {
+                        await openOrStartHowITeachPage()
+                    }
                 }
-                .disabled(!FolderActions.obsidianIsInstalled)
+                .disabled(!FolderActions.obsidianIsInstalled || howITeachWait.isWaiting)
                 .help("Edit this course's pages in Obsidian")
                 .accessibilityIdentifier("howITeachButton")
+                // Greyed with the small spinner while the new page waits
+                // for the Undo list (#899 mac-c, u7-11b's wait in sight).
+                .greyedWithASpinner(whileWaiting: howITeachWait.isWaiting)
             }
             ExampleCaption(HowITeachButtonWording.caption)
                 .accessibilityIdentifier("howITeachCaption")
@@ -831,10 +840,10 @@ struct CourseSettingsView: View {
 
     /// Opens the course's How I Teach page, making an empty one first when
     /// there is none (#329).
-    func openOrStartHowITeachPage() {
+    func openOrStartHowITeachPage() async {
         howITeachProblem = nil
         do {
-            let page: (url: URL, created: Bool) = try HowITeachPage.startOrFind(for: course)
+            let page: (url: URL, created: Bool) = try await HowITeachPage.startOrFindOffTheMainActor(for: course)
             // Through the route's question (#995): a course Obsidian has never
             // seen is added only once the teacher agrees to close Obsidian.
             workspace?.openHowITeachPageInObsidian(page.url, course: course)
@@ -1691,6 +1700,9 @@ struct CourseSettingsView: View {
         do {
             try planned.step.make()
         } catch {
+            ActivityTrail.note(.actionMetAnError, CourseSettingsView.foldersNotMadeTrailLine(
+                name: name, courseCode: course.code, scope: scope, error: error
+            ))
             return FolderScaffold.Outcome()
         }
         return planned.outcome
@@ -1707,9 +1719,29 @@ struct CourseSettingsView: View {
         do {
             try await planned.step.makeOffTheMainActor()
         } catch {
+            ActivityTrail.note(.actionMetAnError, CourseSettingsView.foldersNotMadeTrailLine(
+                name: name, courseCode: course.code, scope: scope, error: error
+            ))
             return FolderScaffold.Outcome()
         }
         return planned.outcome
+    }
+
+    /// The trail's line when Add Folder's step is refused or fails (the
+    /// u7-11b-3 review, LOW 1): the list busy past its wait, or a write
+    /// that failed. The name stays in the list and nothing is made; the
+    /// teacher is told nothing new, so this line is what a support log
+    /// shows. The error by its kind alone (`ActivityTrail.errorKind`).
+    static func foldersNotMadeTrailLine(
+        name: String, courseCode: String, scope: FolderScope, error: Error
+    ) -> String {
+        return ActivityTrail.actionMetAnErrorLine(
+            action: "addFolder",
+            step: "making the folder " + name + " in " + courseCode,
+            about: scope.configurationKey,
+            errorKind: ActivityTrail.errorKind(error),
+            next: "No folder was made."
+        )
     }
 
     /// The folders a new name needs, planned into one step with their

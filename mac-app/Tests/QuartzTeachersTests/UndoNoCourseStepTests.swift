@@ -24,7 +24,7 @@ final class UndoNoCourseStepTests: XCTestCase {
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
-    var previousHook: ((_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)?
+    var previousHook: (@Sendable (_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)?
 
     static let shelfPath: String = "courses/.internal/reference-shelf.json"
 
@@ -106,23 +106,56 @@ final class UndoNoCourseStepTests: XCTestCase {
     func catchTheTrail() -> TrailCatch {
         let caught: TrailCatch = TrailCatch()
         UndoTrailHook.couldNotRecordLine = { action, course, section, change, why in
-            caught.lines.append(UndoTrail.couldNotRecordLine(action: action, course: course, section: section, change: change, why: why))
-            caught.courses.append(course)
-            caught.changes.append(change)
+            caught.note(
+                line: UndoTrail.couldNotRecordLine(action: action, course: course, section: section, change: change, why: why),
+                course: course,
+                change: change
+            )
         }
         return caught
     }
 
-    /// What the trail hook was given.
-    final class TrailCatch {
+    /// What the trail hook was given. The hook may run off the test's
+    /// thread, so what it was given is kept under a lock (#1094).
+    final class TrailCatch: Sendable {
 
         // MARK: - Stored properties
 
-        var lines: [String] = []
+        private let storedLines: UndoSeam<[String]> = UndoSeam([])
 
-        var courses: [String] = []
+        private let storedCourses: UndoSeam<[String]> = UndoSeam([])
 
-        var changes: [UndoUnrecordedChange] = []
+        private let storedChanges: UndoSeam<[UndoUnrecordedChange]> = UndoSeam([])
+
+        // MARK: - Computed properties
+
+        var lines: [String] {
+            return storedLines.value
+        }
+
+        var courses: [String] {
+            return storedCourses.value
+        }
+
+        var changes: [UndoUnrecordedChange] {
+            return storedChanges.value
+        }
+
+        // MARK: - Functions
+
+        /// Keeps one line the hook was given. Each append happens under its
+        /// own seam's lock, so two hooks at once lose nothing.
+        func note(line: String, course: String, change: UndoUnrecordedChange) {
+            storedLines.change { (all: inout [String]) -> Void in
+                all.append(line)
+            }
+            storedCourses.change { (all: inout [String]) -> Void in
+                all.append(course)
+            }
+            storedChanges.change { (all: inout [UndoUnrecordedChange]) -> Void in
+                all.append(change)
+            }
+        }
     }
 
     // MARK: - Functions

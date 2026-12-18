@@ -274,11 +274,13 @@ final class UndoSectionContentsTests: XCTestCase {
         }
         let snapshot: URL = root.appendingPathComponent("killed-courses", isDirectory: true)
         let courses: URL = coursesFolder
-        var moves: Int = 0
+        let moves: LockedValue<Int> = LockedValue(0)
         let hooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks(
             move: { (source: URL, destination: URL) throws in
-                moves += 1
-                if let killAt, moves == killAt {
+                moves.change { (count: inout Int) -> Void in
+                    count += 1
+                }
+                if let killAt, moves.value == killAt {
                     try FileManager.default.copyItem(at: courses, to: snapshot)
                     throw OneSectionFixture.Stop.here
                 }

@@ -450,6 +450,32 @@ enum SectionTimetableStore {
         _ plan: RememberTimetablePlan,
         by maker: UndoStepMaker = UndoStepMaker.sheet("rememberTimetable")
     ) throws {
+        do {
+            let step: JournaledStep = try rememberTimetableStep(plan, by: maker)
+            try step.make()
+        } catch {
+            throw rememberingProblem(error, plan: plan)
+        }
+    }
+
+    /// `applyRememberTimetable` from the timetable sheet's press (#899
+    /// mac-c): the same step, made off the main actor
+    /// (`makeOffTheMainActor()`), so the sheet stays open and answering
+    /// while another change holds the Undo list.
+    static func applyRememberTimetableOffTheMainActor(
+        _ plan: RememberTimetablePlan,
+        by maker: UndoStepMaker = UndoStepMaker.sheet("rememberTimetable")
+    ) async throws {
+        do {
+            let step: JournaledStep = try rememberTimetableStep(plan, by: maker)
+            try await step.makeOffTheMainActor()
+        } catch {
+            throw rememberingProblem(error, plan: plan)
+        }
+    }
+
+    /// The one step both forms make: the dates file, written whole.
+    static func rememberTimetableStep(_ plan: RememberTimetablePlan, by maker: UndoStepMaker) throws -> JournaledStep {
         var datesText: [String] = []
         for date in plan.dates {
             datesText.append(date.text)
@@ -461,34 +487,36 @@ enum SectionTimetableStore {
         values["source"] = plan.source
         values["recorded"] = plan.recorded.text
 
-        do {
-            // Key order is alphabetical, which neither reader minds — both
-            // look keys up by name.
-            let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            var data: Data = try JSONSerialization.data(withJSONObject: values, options: options)
-            data.append(contentsOf: [0x0A])
-            let step: JournaledStep = JournaledStep(
-                courseCode: plan.courseCode, fileInside: plan.fileURL, section: plan.sectionNumber, maker: maker
-            )
-            step.write(data, to: plan.fileURL)
-            try step.make()
-        } catch JournaledStepError.leftPartWay(let refusal, let fileName, let keptOriginals) {
+        // Key order is alphabetical, which neither reader minds — both
+        // look keys up by name.
+        let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        var data: Data = try JSONSerialization.data(withJSONObject: values, options: options)
+        data.append(contentsOf: [0x0A])
+        let step: JournaledStep = JournaledStep(
+            courseCode: plan.courseCode, fileInside: plan.fileURL, section: plan.sectionNumber, maker: maker
+        )
+        step.write(data, to: plan.fileURL)
+        return step
+    }
+
+    /// What a failed remembering is thrown as, by both forms.
+    static func rememberingProblem(_ error: Error, plan: RememberTimetablePlan) -> Error {
+        if case JournaledStepError.leftPartWay(let refusal, let fileName, let keptOriginals) = error {
             // The dates went in and what the file held could not be put
             // back over them: carried through as it is, so every caller says
             // what is true, never "NOT remembered" (the third review of U3a,
             // LOW 2). The assistant says it as part way
             // (`saidWhenTheStepStopped`); the sheet as remembered
             // (`Problem.savedWithWhatItHeldKept`).
-            throw JournaledStepError.leftPartWay(refusal, fileName: fileName, keptOriginals: keptOriginals)
-        } catch {
-            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                throw Problem.refusedForAnotherChange(
-                    plan.courseCode, plan.sectionNumber, error.localizedDescription,
-                    listIsBusy: RefusedForAnotherChange.listIsBusy(error)
-                )
-            }
-            throw Problem.couldNotWrite(plan.courseCode, plan.sectionNumber, error.localizedDescription)
+            return JournaledStepError.leftPartWay(refusal, fileName: fileName, keptOriginals: keptOriginals)
         }
+        if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+            return Problem.refusedForAnotherChange(
+                plan.courseCode, plan.sectionNumber, error.localizedDescription,
+                listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+            )
+        }
+        return Problem.couldNotWrite(plan.courseCode, plan.sectionNumber, error.localizedDescription)
     }
 
     /// "“a”, “b” and “c”" — for refusals that name what went wrong.

@@ -1,14 +1,6 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// A box `withObservationTracking`'s `@Sendable` change handler can write to.
-private final class RenameNoticeBox: @unchecked Sendable {
-
-    // MARK: - Stored properties
-
-    var happened: Bool = false
-}
-
 /// The menu bar greys Get Ready for the Start of the Year…, its Undo,
 /// Publish Pages That Links Lead To… and Copy a Page… while a Rename Folder
 /// holds the selected course (#1067, Russell 2026-12-07: "Yes, grey them
@@ -57,23 +49,23 @@ final class FolderRenameGreysMenuBarTests: XCTestCase {
         defer { fixture.tearDown() }
         let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
 
-        let noticedTheStart: RenameNoticeBox = RenameNoticeBox()
+        let noticedTheStart: LockedValue<Bool> = LockedValue(false)
         withObservationTracking {
             _ = workspace.longChangeIsUnderWay("ICS3U")
         } onChange: {
-            noticedTheStart.happened = true
+            noticedTheStart.value = true
         }
         let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(RestoreDuringAFolderRenameTests.claim(workspace))
-        XCTAssertTrue(noticedTheStart.happened, "the menu bar is told when the rename begins")
+        XCTAssertTrue(noticedTheStart.value, "the menu bar is told when the rename begins")
 
-        let noticedTheEnd: RenameNoticeBox = RenameNoticeBox()
+        let noticedTheEnd: LockedValue<Bool> = LockedValue(false)
         withObservationTracking {
             _ = workspace.longChangeIsUnderWay("ICS3U")
         } onChange: {
-            noticedTheEnd.happened = true
+            noticedTheEnd.value = true
         }
         CourseActivity.endFolderRename(claim)
-        XCTAssertTrue(noticedTheEnd.happened, "the menu bar is told the moment the rename ends")
+        XCTAssertTrue(noticedTheEnd.value, "the menu bar is told the moment the rename ends")
     }
 
     /// The sidebar sets the fact from that question, for the selected

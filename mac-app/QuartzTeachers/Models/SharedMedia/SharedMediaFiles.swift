@@ -42,7 +42,7 @@ nonisolated enum SharedMediaFiles {
 
     /// An open folder that relative paths are resolved from. Closed by
     /// `close()` or when the last reference goes.
-    final class Folder: @unchecked Sendable {
+    final class Folder: Sendable {
 
         // MARK: - Stored properties
 

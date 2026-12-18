@@ -535,7 +535,7 @@ def prompt(text: str, default: str | None = None) -> str:
         return ""
 
 # ---------- Netlify API helpers ----------
-def netlify_api(method: str, path: str, token: str, payload: dict | None = None, headers: dict | None = None, data: bytes | None = None) -> dict:
+def netlify_api(method: str, path: str, token: str, payload: dict | None = None, headers: dict | None = None, data: bytes | None = None, timeout: float = 60) -> dict:
     base = "https://api.netlify.com/api/v1"
     url = f"{base}{path}"
     req = urllib.request.Request(url, method=method)
@@ -551,7 +551,7 @@ def netlify_api(method: str, path: str, token: str, payload: dict | None = None,
         body = json.dumps(payload).encode("utf-8")
         req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, data=body, timeout=60) as resp:
+        with urllib.request.urlopen(req, data=body, timeout=timeout) as resp:
             raw = resp.read()
             if not raw:
                 return {}
@@ -1567,8 +1567,77 @@ def upload_one_page(folder: Path, course_dir: Path, section_dir: Path, section: 
         print("❌ The page could not be uploaded to Netlify.")
         print(f" Details: {e}")
         sys.exit(1)
+    waited = wait_until_netlify_can_publish(deploy_id, token)
+    if waited.outcome != "publishable":
+        print("❌ " + NETLIFY_WAIT_FAILED[waited.outcome])
+        if waited.details:
+            print(f" Details: {waited.details}")
+        sys.exit(1)
     print_what_the_deploy_replaced({"destination": "netlify", "site": site_id, "before": before,
                                     "beforeCreated": before_created, "after": deploy_id})
+
+# States in which Netlify publishes a draft when asked (#1071, measured on a
+# real site 2026-12-17: a draft whose files had all been uploaded read
+# "processing" and its restore was refused with 422; about 3 seconds later it
+# read "processed" and the restore was taken, as it was at "ready").
+NETLIFY_PUBLISHABLE_STATES = ("processed", "ready")
+
+# What upload_one_page prints when the wait does not end publishable: the
+# cause as it is, never one sentence for all (review of #899 Mac A, LOW on
+# 41cc7a912). The app reads only the exit status.
+NETLIFY_WAIT_FAILED = {
+    "tokenRefused": "Netlify refused the deploy token while taking in the page. Nothing more was done.",
+    "siteGone": "Netlify no longer has this section's website. Nothing more was done.",
+    "rejected": "Netlify rejected the page. Nothing more was done.",
+    "timedOut": "Netlify did not finish taking in the page. Nothing more was done.",
+}
+
+
+class NetlifyWait:
+    """What waiting for a one-page draft ended in: `outcome` is
+    "publishable" or a key of NETLIFY_WAIT_FAILED; `details` is the last
+    error or state seen (never the token)."""
+
+    def __init__(self, outcome: str, details: str = ""):
+        self.outcome = outcome
+        self.details = details
+
+
+def wait_until_netlify_can_publish(deploy_id: str, token: str, seconds: float = 60.0, pause: float = 1.0,
+                                   ask=None) -> NetlifyWait:
+    """#1071: the one page's version is named only once Netlify will make it
+    live, so the Undo's restore is never refused for a draft Netlify is still
+    taking in. A refused token (401, 403) or a site that is gone (404) ends
+    the wait at once; so do Netlify's final "error" and "rejected" states.
+
+    `seconds` is a ceiling chosen here, not a Netlify limit: about 3 seconds
+    was measured on a real site (2026-12-17). Each request is given only the
+    time left, so the whole wait never runs past it by more than a moment."""
+    if ask is None:
+        ask = netlify_api
+    deadline = time.monotonic() + seconds
+    last_details = ""
+    while True:
+        left = max(1.0, deadline - time.monotonic())
+        state = None
+        try:
+            state = (ask("GET", f"/deploys/{deploy_id}", token, timeout=left) or {}).get("state")
+        except Exception as e:
+            text = str(e)
+            last_details = text
+            if "Netlify API error 401" in text or "Netlify API error 403" in text:
+                return NetlifyWait("tokenRefused", text)
+            if "Netlify API error 404" in text:
+                return NetlifyWait("siteGone", text)
+        if state in NETLIFY_PUBLISHABLE_STATES:
+            return NetlifyWait("publishable")
+        if state is not None:
+            last_details = f"the draft's state was {state}"
+        if state in ("error", "rejected"):
+            return NetlifyWait("rejected", last_details)
+        if time.monotonic() >= deadline:
+            return NetlifyWait("timedOut", last_details)
+        time.sleep(pause)
 
 def main():
     p = argparse.ArgumentParser(

@@ -203,31 +203,53 @@ enum HowITeachPage {
     /// it is what is opened. A page made here leaves one line on the trail
     /// ("How I Teach page started"), and so does one that could not be made;
     /// finding a page writes nothing, as opening it from the toolbar does.
-    static func startOrFind(for course: Course, beforeWriting: () -> Void = {}) throws -> (url: URL, created: Bool) {
+    ///
+    /// Course Settings' Create and Open calls it (#899 mac-c): the step is
+    /// made off the main actor (`makeOffTheMainActor()`), so the window
+    /// keeps answering while another change holds the Undo list.
+    static func startOrFindOffTheMainActor(
+        for course: Course, beforeWriting: () -> Void = {}
+    ) async throws -> (url: URL, created: Bool) {
         if let existing = existingURL(for: course) {
             return (existing, false)
         }
         beforeWriting()
+        let planned: (step: JournaledStep, pageURL: URL) = newPageStep(for: course)
+        do {
+            try await planned.step.makeOffTheMainActor()
+        } catch {
+            return try notStarted(course, error: error)
+        }
+        return started(planned.pageURL, course: course)
+    }
+
+    /// One step through the door (#899, U3): a page that is not there
+    /// yet, so one that appears in the meantime is never written over.
+    static func newPageStep(for course: Course) -> (step: JournaledStep, pageURL: URL) {
         let pageURL: URL = newPageURL(for: course)
-        // One step through the door (#899, U3): a page that is not there
-        // yet, so one that appears in the meantime is never written over.
         let step: JournaledStep = JournaledStep(
             course: course, section: nil, maker: UndoStepMaker.sheet("startHowITeachPage"), holds: "course"
         )
         step.writeNew(Data(newPageSettings.utf8), to: pageURL)
-        do {
-            try step.make()
-        } catch {
-            if let appeared = existingURL(for: course) {
-                return (appeared, false)
-            }
-            ActivityTrail.note(
-                .howITeachPageStarted,
-                "\(course.code) · could not start the How I Teach page from Course Settings: "
-                    + error.localizedDescription
-            )
-            throw error
+        return (step, pageURL)
+    }
+
+    /// The step was not made: a page that appeared meanwhile is the
+    /// teacher's and is opened; otherwise the trail says so and it throws.
+    static func notStarted(_ course: Course, error: Error) throws -> (url: URL, created: Bool) {
+        if let appeared = existingURL(for: course) {
+            return (appeared, false)
         }
+        ActivityTrail.note(
+            .howITeachPageStarted,
+            "\(course.code) · could not start the How I Teach page from Course Settings: "
+                + error.localizedDescription
+        )
+        throw error
+    }
+
+    /// The page was made: the trail says so.
+    static func started(_ pageURL: URL, course: Course) -> (url: URL, created: Bool) {
         ActivityTrail.note(
             .howITeachPageStarted,
             "\(course.code) · started an empty How I Teach page from Course Settings"

@@ -1,9 +1,9 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// While a Rename folder's claim holds a course, the Links checklist offer,
-/// Get Ready's Go and Get Ready's Undo on that course are refused before
-/// anything is offered, noted, backed up, written or put back, with
+/// While a Rename folder's claim holds a course, the Links checklist offer
+/// and Get Ready's Go on that course are refused before anything is
+/// offered, noted, backed up or written, with
 /// `CourseActivity.folderRenameIsUnderWay(course:)`; the rename is asked
 /// before the deploy question at each place (#1065, the Mac half of #899's
 /// ruling of 2026-12-06).
@@ -22,7 +22,6 @@ final class FolderRenameRefusesLinksAndGetReadyTests: XCTestCase {
 
     override func setUp() async throws {
         CourseActivity.reset()
-        StartOfYearUndoRegistry.shared.forgetAll()
         previousTrail = ActivityTrail.store
         trailFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("folder-rename-links-trail-\(UUID().uuidString)")
@@ -31,7 +30,6 @@ final class FolderRenameRefusesLinksAndGetReadyTests: XCTestCase {
 
     override func tearDown() async throws {
         CourseActivity.reset()
-        StartOfYearUndoRegistry.shared.forgetAll()
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: trailFolder)
     }
@@ -47,7 +45,7 @@ final class FolderRenameRefusesLinksAndGetReadyTests: XCTestCase {
         let before: String = try String(contentsOf: made.day2, encoding: .utf8)
 
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady
+            course: made.course, sectionNumber: 1, workspaceURL: made.root
         )
         model.load()
         let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(
@@ -61,14 +59,12 @@ final class FolderRenameRefusesLinksAndGetReadyTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before, "nothing written")
         XCTAssertEqual(FolderRenameRefusesLinksAndGetReadyTests.zips(under: made.root.appendingPathComponent("courses")), [],
                        "nothing backed up")
-        XCTAssertNil(StartOfYearUndoRegistry.shared.entry(folderPath: folderPath, courseCode: "ICS3U", sectionNumber: 1),
-                     "no undo held")
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
         XCTAssertTrue(trail.contains("nothing was changed (folderRenameUnderWay)"), trail)
 
         // A rename and a deploy: the rename is asked first.
         let both: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady
+            course: made.course, sectionNumber: 1, workspaceURL: made.root
         )
         both.load()
         CourseActivity.beginPublish(folderPath: folderPath, courseCode: "ICS3U", sectionNumber: 1)
@@ -82,65 +78,6 @@ final class FolderRenameRefusesLinksAndGetReadyTests: XCTestCase {
         let bothTrail: String = ActivityTrail.store.activityText(includingPrompts: true)
         XCTAssertFalse(bothTrail.contains("(deployUnderWay)"), bothTrail)
         XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before, "nothing written")
-    }
-
-    // MARK: - Functions: Get Ready's Undo
-
-    /// RED on the tests-first commit, where the undo is offered and carried
-    /// out during a rename.
-    func testUndoIsRefusedWhileAFolderIsRenamedAndStaysHeld() async throws {
-        let made = try StartOfYearTests.aSmallYear()
-        defer { try? FileManager.default.removeItem(at: made.root) }
-        let folderPath: String = made.root.path
-        let renameSentence: String = CourseActivity.folderRenameIsUnderWay(course: "ICS3U")
-
-        let go: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady
-        )
-        go.load()
-        await go.goAhead()
-        guard case .done = go.stage else {
-            return XCTFail("Go did not finish: \(go.stage)")
-        }
-        let afterGo: String = try String(contentsOf: made.day2, encoding: .utf8)
-
-        let openedBefore: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .undo
-        )
-        openedBefore.load()
-        guard case .undoReady = openedBefore.stage else {
-            return XCTFail("no undo offered before the rename: \(openedBefore.stage)")
-        }
-
-        let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(
-            CourseActivity.beginFolderRename(folderPath: folderPath, courseCode: "ICS3U")
-        )
-        let openedDuring: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .undo
-        )
-        openedDuring.load()
-        guard case .problem(let openingSentence) = openedDuring.stage else {
-            return XCTFail("the undo was offered during a rename: \(openedDuring.stage)")
-        }
-        XCTAssertEqual(openingSentence, renameSentence, "opening")
-
-        await openedBefore.undo()
-        guard case .problem(let pressSentence) = openedBefore.stage else {
-            return XCTFail("the undo ran during a rename: \(openedBefore.stage)")
-        }
-        XCTAssertEqual(pressSentence, renameSentence, "Put Them Back")
-        XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), afterGo, "nothing put back")
-        XCTAssertNotNil(StartOfYearUndoRegistry.shared.entry(folderPath: folderPath, courseCode: "ICS3U", sectionNumber: 1),
-                        "the undo stays held")
-
-        CourseActivity.endFolderRename(claim)
-        let openedAfter: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .undo
-        )
-        openedAfter.load()
-        guard case .undoReady = openedAfter.stage else {
-            return XCTFail("no undo offered after the rename: \(openedAfter.stage)")
-        }
     }
 
     // MARK: - Functions: the Links checklist

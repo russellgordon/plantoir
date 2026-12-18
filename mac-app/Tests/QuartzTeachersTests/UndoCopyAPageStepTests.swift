@@ -405,9 +405,20 @@ final class UndoCopyAPageStepTests: XCTestCase {
 }
 
 /// What a test saw at `CoursePageCopier.beforeTheStepIsMade`.
-final class SeenAtTheSeam: @unchecked Sendable {
+final class SeenAtTheSeam: Sendable {
 
     // MARK: - Stored properties
 
-    var loopsWasThere: Bool = false
+    private let storedLoopsWasThere: UndoSeam<Bool> = UndoSeam(false)
+
+    // MARK: - Computed properties
+
+    var loopsWasThere: Bool {
+        get {
+            return storedLoopsWasThere.value
+        }
+        set {
+            storedLoopsWasThere.value = newValue
+        }
+    }
 }

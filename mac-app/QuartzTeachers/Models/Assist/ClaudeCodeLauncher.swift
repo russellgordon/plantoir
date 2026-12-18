@@ -41,7 +41,17 @@ nonisolated enum ClaudeCodeLauncher {
 
     /// A folder a test can name for `supportDirectory` explicitly. Nil in the
     /// app, where the real folder is always the answer.
-    nonisolated(unsafe) static var supportDirectoryOverride: URL?
+    nonisolated static let supportDirectoryOverrideSeam: LockedValue<URL?> = LockedValue(nil)
+
+    /// `supportDirectoryOverrideSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var supportDirectoryOverride: URL? {
+        get {
+            return supportDirectoryOverrideSeam.value
+        }
+        set {
+            supportDirectoryOverrideSeam.value = newValue
+        }
+    }
 
     /// The one throwaway folder for a whole test run, so a test that writes
     /// through one door and reads back through the other still finds it.

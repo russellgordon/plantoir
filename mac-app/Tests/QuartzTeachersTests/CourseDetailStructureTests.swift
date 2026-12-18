@@ -60,10 +60,10 @@ final class CourseDetailStructureTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    nonisolated(unsafe) private var rootURL: URL!
+    private var rootURL: URL!
 
     /// The trail a Save writes to, kept out of the real one.
-    nonisolated(unsafe) private var previousStore: ProblemReportStore?
+    private var previousStore: ProblemReportStore?
 
     // MARK: - Functions
 

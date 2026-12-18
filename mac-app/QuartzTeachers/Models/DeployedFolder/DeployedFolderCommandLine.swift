@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// `Plantoir --serve-deployed-folder <folder>` (#850): the same server the
 /// window's Open in Browser starts, with no window, for checks run from the
@@ -120,32 +121,39 @@ nonisolated enum DeployedFolderCommandLine {
 /// What the threads of `--serve-deployed-folder` share: whether its one line
 /// has been printed, and the server, held for as long as the process lives
 /// (the listener's handler holds it weakly).
-nonisolated final class CommandLineState: @unchecked Sendable {
+nonisolated final class CommandLineState: Sendable {
 
     // MARK: - Stored properties
 
-    private let lock: NSLock = NSLock()
-    private var linePrinted: Bool = false
-    private var server: DeployedFolderServer? = nil
+    /// Both under one `Mutex`, so the compiler checks every read and write
+    /// (#1094).
+    private struct Shared {
+
+        // MARK: - Stored properties
+
+        var linePrinted: Bool = false
+
+        var server: DeployedFolderServer? = nil
+    }
+
+    private let shared: Mutex<Shared> = Mutex(Shared())
 
     // MARK: - Functions
 
     /// True for the first caller only.
     func claimTheOneLine() -> Bool {
-        lock.lock()
-        defer {
-            lock.unlock()
+        return shared.withLock { (state: inout Shared) -> Bool in
+            if state.linePrinted {
+                return false
+            }
+            state.linePrinted = true
+            return true
         }
-        if linePrinted {
-            return false
-        }
-        linePrinted = true
-        return true
     }
 
     func keep(_ kept: DeployedFolderServer) {
-        lock.lock()
-        server = kept
-        lock.unlock()
+        shared.withLock { (state: inout Shared) -> Void in
+            state.server = kept
+        }
     }
 }

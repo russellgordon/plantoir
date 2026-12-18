@@ -483,7 +483,7 @@ final class UndoActionStepsTests: XCTestCase {
 
         let started: AssistFixture.Made = try section(surface: .local)
         recorded.append(try await record("startHowITeachPage", root: started.root) {
-            _ = try HowITeachPage.startOrFind(for: started.course)
+            _ = try await HowITeachPage.startOrFindOffTheMainActor(for: started.course)
         })
 
         let startOfYear: AssistFixture.Made = try startOfYearSection()
@@ -695,8 +695,9 @@ final class UndoActionStepsTests: XCTestCase {
     /// always did (none for Make Room, Add Classes and the class dates), and
     /// Undo Last Change puts every page it wrote back, byte for byte. The
     /// first review of U3a (LOW 11) added re-date, Publish Class for a Date,
-    /// How I Teach, the menu's Duplicate as Next Class and Undo Getting Ready
-    /// (`StartOfYearUndoRegistry`, below).
+    /// How I Teach and the menu's Duplicate as Next Class. Get Ready gains no
+    /// entry: Edit > Undo takes it back, through the step its Go wrote
+    /// (below; the sheet's own undo left in #899, mac-c).
     func testTodaysUndoAnswersExactlyAsBefore() async throws {
         let cases: [(tool: String, arguments: [String: Any], surface: AssistToolRunner.Surface, entries: Int)] = [
             ("publish_pages", ["pages": ["Unit 1, Day 2"]], .menu, 1),
@@ -732,15 +733,12 @@ final class UndoActionStepsTests: XCTestCase {
             ))
         }
 
-        // Undo Getting Ready: the sheet's own registry, not the runner's.
-        StartOfYearUndoRegistry.shared.forgetAll()
-        defer {
-            StartOfYearUndoRegistry.shared.forgetAll()
-        }
+        // Get Ready: Edit > Undo takes the sheet's Go back, every page byte
+        // for byte, through the step it wrote on this test's own list.
         let startOfYear: AssistFixture.Made = try startOfYearSection()
         let pagesBefore: [String: Data] = UndoActionStepsTests.pages(of: startOfYear.course)
         let go: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: startOfYear.course, sectionNumber: 1, workspaceURL: startOfYear.root, mode: .getReady
+            course: startOfYear.course, sectionNumber: 1, workspaceURL: startOfYear.root
         )
         go.load()
         await go.goAhead()
@@ -748,22 +746,19 @@ final class UndoActionStepsTests: XCTestCase {
             return XCTFail("getting ready was not done: \(go.stage)")
         }
         XCTAssertNotEqual(UndoActionStepsTests.pages(of: startOfYear.course), pagesBefore, "getting ready changed nothing")
-        let back: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: startOfYear.course, sectionNumber: 1, workspaceURL: startOfYear.root, mode: .undo
+        let ownList: URL = try XCTUnwrap(listFolders.last)
+        let journal: UndoJournal = UndoJournal(folderURL: ownList)
+        let workingRoot: URL = startOfYear.root
+        let outcome: UndoOutcome = await journal.undoNewestAndRederive(
+            resolveRoot: { _ in workingRoot }, places: UndoMemoryPlaces()
         )
-        back.load()
-        guard case .undoReady(_, _, let skipped) = back.stage else {
-            return XCTFail("no Undo Getting Ready offered: \(back.stage)")
+        guard case .undone = outcome else {
+            return XCTFail("Edit > Undo did not take Get Ready back: \(outcome)")
         }
-        XCTAssertEqual(skipped.count, 0)
-        await back.undo()
         XCTAssertEqual(
             UndoActionStepsTests.pages(of: startOfYear.course), pagesBefore,
-            "Undo Getting Ready did not put every page back"
+            "Edit > Undo did not put every page Get Ready wrote back"
         )
-        XCTAssertNil(StartOfYearUndoRegistry.shared.entry(
-            folderPath: startOfYear.root.path, courseCode: "ICS3U", sectionNumber: 1
-        ))
     }
 
     /// Runs an action, counts the undo entries it gains, and, when it gains
@@ -1148,7 +1143,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// alert names the kept file, never a blocking line (the first review of
     /// U3c, LOW 6). MUST FAIL with the part-way case answered as
     /// `.notRemembered`, as the sheet's blocking line was.
-    func testTheClassDatesSheetCarriesOnWhenTheDatesWentInPartWay() throws {
+    func testTheClassDatesSheetCarriesOnWhenTheDatesWentInPartWay() async throws {
         let today: AssistFixture.Made = try morning()
         let firstPlan: RememberTimetablePlan = try SectionTimetableStore.planRememberTimetable(
             dates: ["2026-09-08"], source: "", forSection: 1, in: today.course,
@@ -1173,7 +1168,8 @@ final class UndoActionStepsTests: XCTestCase {
             UndoKillPoints.beforeTheRename = nil
             UndoKillPoints.putBackFailsAt = nil
         }
-        guard case .rememberedKeeping(let remembered) = SectionScheduleSheet.save(plan, noun: .class) else {
+        let saved: SectionScheduleSheet.Remembering = await SectionScheduleSheet.saveOffTheMainActor(plan, noun: .class)
+        guard case .rememberedKeeping(let remembered) = saved else {
             XCTFail("the part-way save was not carried on as remembered")
             return
         }

@@ -401,9 +401,18 @@ nonisolated enum UndoHeldByZip {
 
     /// The list's prune (`UndoPruning.releaseUnneededHolds`): a zip in the
     /// held place named by a step whose content is no longer needed is
-    /// deleted for good, when it is still that very zip. A zip anywhere
-    /// else is the teacher's and is never deleted here.
-    static func releaseZipsInTheHeldPlace(of step: UndoStep, root: URL) {
+    /// deleted for good, when it is still that very zip: `heldBy`'s zip, or
+    /// the zip at the `from` of the step's own move of it (a removal's
+    /// archive whose removal was undone). A zip anywhere else is the
+    /// teacher's and is never deleted here.
+    ///
+    /// `neverWhollyMade`: the step failed, was rolled back or was
+    /// interrupted, so a zip at its move's `from` in the held place was
+    /// never listed for it (a removal refused as it is made, or settled back
+    /// by recovery): it is put back where `heldBy` names it, listed under
+    /// Archived as a refused removal's archive always was, never deleted
+    /// (Round 37 number 11).
+    static func releaseZipsInTheHeldPlace(of step: UndoStep, root: URL, neverWhollyMade: Bool = false) {
         for op in step.ops {
             var held: [(zip: String, identity: UndoFileIdentity)] = []
             // The leftOut zip of a `replaceContents` (#899 u7-5a), by the same
@@ -420,6 +429,15 @@ nonisolated enum UndoHeldByZip {
             }
             if let heldBy = op.heldBy {
                 held.append((zip: heldBy.zip, identity: heldBy.identity))
+                // Where the step's own move takes it from (Round 37 number
+                // 11: a removal's archive, held there while it is undone).
+                if let from = zipNow(of: op, in: step, direction: .forward), from != heldBy.zip {
+                    if neverWhollyMade {
+                        putBack(from, at: heldBy.zip, identity: heldBy.identity, root: root)
+                    } else {
+                        held.append((zip: from, identity: heldBy.identity))
+                    }
+                }
                 if let leftOut = heldBy.leftOut {
                     held.append((zip: leftOut.zip, identity: leftOut.identity))
                 }
@@ -438,6 +456,20 @@ nonisolated enum UndoHeldByZip {
                 try? FileManager.default.removeItem(atPath: keptPath)
             }
         }
+    }
+
+    /// Renames that very zip (`identity`) in the held place at `from` back
+    /// to `to`, when nothing is there; anything else is left as it is.
+    static func putBack(_ from: String, at to: String, identity: UndoFileIdentity, root: URL) {
+        if !isInTheHeldPlace(from) {
+            return
+        }
+        let fromPath: String = UndoPlacePath.join(root: root.path, relative: from)
+        let toPath: String = UndoPlacePath.join(root: root.path, relative: to)
+        if UndoFileIdentity.read(atPath: fromPath) != .file(identity) || UndoFileIdentity.read(atPath: toPath) != .absent {
+            return
+        }
+        try? FileManager.default.moveItem(atPath: fromPath, toPath: toPath)
     }
 
     /// Where the app carries Plantoir's figure add-ons

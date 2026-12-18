@@ -290,7 +290,7 @@ final class AssistRestoreSectionStepTests: XCTestCase {
             coursesDirectoryURL: made.fixture.coursesDirectoryURL
         )
         let seen: ThreadSeen = ThreadSeen()
-        nonisolated(unsafe) let hooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks(
+        let hooks: CourseRestorer.SectionSwapHooks = CourseRestorer.SectionSwapHooks(
             move: { (source: URL, destination: URL) throws in
                 try FileManager.default.moveItem(at: source, to: destination)
             },
@@ -348,27 +348,24 @@ final class AssistRestoreSectionStepTests: XCTestCase {
 }
 
 /// What a swap hook saw, written from whichever thread the restore ran on.
-final class ThreadSeen: @unchecked Sendable {
+final class ThreadSeen: Sendable {
 
     // MARK: - Stored properties
 
-    private let lock: NSLock = NSLock()
-
-    private var seen: [Bool] = []
+    /// Under a lock the compiler checks (#1094).
+    private let seen: LockedValue<[Bool]> = LockedValue([])
 
     // MARK: - Computed properties
 
     var onTheMainThread: [Bool] {
-        lock.lock()
-        defer { lock.unlock() }
-        return seen
+        return seen.value
     }
 
     // MARK: - Functions
 
     func record(_ isMainThread: Bool) {
-        lock.lock()
-        seen.append(isMainThread)
-        lock.unlock()
+        seen.change { (all: inout [Bool]) -> Void in
+            all.append(isMainThread)
+        }
     }
 }

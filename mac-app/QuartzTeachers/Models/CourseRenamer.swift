@@ -172,7 +172,17 @@ enum CourseRenamer {
 
     /// A test's seam: run once the rename's step is planned and before it
     /// is made (nil in the app).
-    nonisolated(unsafe) static var stepIsPlanned: (() -> Void)?
+    nonisolated static let stepIsPlannedSeam: LockedValue<(@Sendable () -> Void)?> = LockedValue(nil)
+
+    /// `stepIsPlannedSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var stepIsPlanned: (@Sendable () -> Void)? {
+        get {
+            return stepIsPlannedSeam.value
+        }
+        set {
+            stepIsPlannedSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 
@@ -365,7 +375,7 @@ enum CourseRenamer {
             do {
                 try step.make()
                 return .made(schedulesNotLetGo: notTurnedOff)
-            } catch JournaledStepError.refused(.couldNotWrite(let path), _)
+            } catch JournaledStepError.refused(.couldNotWrite(let path, _), _)
                 where path.hasPrefix(UndoOp.scheduledDeployFamily + ":") && tries <= plannedCount {
                 step.forgetExternal(path)
                 notTurnedOff.append(path)
@@ -508,6 +518,9 @@ enum CourseRenamer {
         case .undoKeepACopyForReference:
             return "Undo Keep a Copy for Reference removes the copy’s folder, "
                 + "which is currently open in Obsidian.\n\n" + removedReason
+        case .redoRemoveCourse:
+            return "Redo Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\n"
+                + removedReason
         }
     }
 

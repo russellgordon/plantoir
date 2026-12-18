@@ -597,7 +597,7 @@ final class HowITeachTests: XCTestCase {
 
     /// Every case in `howITeachPage.settingsButton.cases`, read from the
     /// contract and never retyped.
-    func testEverySettingsButtonCaseInTheContractHolds() throws {
+    func testEverySettingsButtonCaseInTheContractHolds() async throws {
         let button: [String: Any] = try XCTUnwrap(try HowITeachTests.contractRule()["settingsButton"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(button["cases"] as? [[String: Any]])
         XCTAssertGreaterThanOrEqual(cases.count, 6)
@@ -640,7 +640,7 @@ final class HowITeachTests: XCTestCase {
 
             switch try XCTUnwrap(testCase["expect"] as? String) {
             case "created":
-                let page: (url: URL, created: Bool) = try HowITeachPage.startOrFind(for: live)
+                let page: (url: URL, created: Bool) = try await HowITeachPage.startOrFindOffTheMainActor(for: live)
                 XCTAssertTrue(page.created, name)
                 XCTAssertEqual(page.url.lastPathComponent, HowITeachPage.fileName, name)
                 XCTAssertEqual(bytes(page.url), createdBytes, "\(name): exactly its settings, and nothing else")
@@ -650,7 +650,7 @@ final class HowITeachTests: XCTestCase {
                 XCTAssertEqual(lines(in: trail(), containing: "started an empty How I Teach page from Course Settings"),
                                1, "\(name): \(trail())")
             case "opened":
-                let page: (url: URL, created: Bool) = try HowITeachPage.startOrFind(for: live)
+                let page: (url: URL, created: Bool) = try await HowITeachPage.startOrFindOffTheMainActor(for: live)
                 let theirURL: URL = try XCTUnwrap(existingURL)
                 XCTAssertFalse(page.created, name)
                 XCTAssertEqual(page.url.lastPathComponent, theirURL.lastPathComponent, name)
@@ -660,7 +660,13 @@ final class HowITeachTests: XCTestCase {
                 XCTAssertEqual(try howITeachFiles(), filesBefore, "\(name): a second page was made")
                 XCTAssertFalse(trail().contains("How I Teach page"), "\(name): opening wrote a line: \(trail())")
             case "couldNotCreate":
-                XCTAssertThrowsError(try HowITeachPage.startOrFind(for: live), name)
+                var threw: Bool = false
+                do {
+                    _ = try await HowITeachPage.startOrFindOffTheMainActor(for: live)
+                } catch {
+                    threw = true
+                }
+                XCTAssertTrue(threw, "\(name): the page was started")
                 XCTAssertEqual(try howITeachFiles(), filesBefore, name)
                 XCTAssertEqual(lines(in: trail(), containing: "could not start the How I Teach page from Course Settings: "),
                                1, "\(name): \(trail())")
@@ -672,10 +678,10 @@ final class HowITeachTests: XCTestCase {
 
     /// A page that appears between the look and the write is the teacher's,
     /// and it is what is opened — never written over.
-    func testAPageThatAppearsInTheMeantimeIsNeverWrittenOver() throws {
+    func testAPageThatAppearsInTheMeantimeIsNeverWrittenOver() async throws {
         try prepare()
         let theirs: Data = Data("Written in Obsidian a moment ago.\n".utf8)
-        let page: (url: URL, created: Bool) = try HowITeachPage.startOrFind(for: live) {
+        let page: (url: URL, created: Bool) = try await HowITeachPage.startOrFindOffTheMainActor(for: live) {
             try? theirs.write(to: self.pageURL)
         }
         XCTAssertFalse(page.created)

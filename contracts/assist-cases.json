@@ -4702,32 +4702,6 @@
         "why" : "AUTHORED on the mac with #440. A card never passes through the settlers: 'Start a new unit' plans Unit 2, Day 1 although S3 would point the same sentence had the model answered it. It is the sentence S3 tells the teacher to type."
       },
       {
-        "expectTranscriptContains" : [
-          "teacher: make room for a class at Unit 1, Day 2",
-          "assistant: wording.makingRoomCannotBeUndone"
-        ],
-        "given" : {
-          "pending" : "make_room_for_classes",
-          "rememberedDates" : [
-            "2026-09-08",
-            "2026-09-09",
-            "2026-09-10",
-            "2026-09-11"
-          ],
-          "saying" : [
-            "make room for a class at Unit 1, Day 2"
-          ],
-          "visibleClasses" : [
-            "Unit 1, Day 1",
-            "Unit 1, Day 2",
-            "Unit 1, Day 3"
-          ]
-        },
-        "name" : "the make-room card says Undo will not take it back when other classes move (proposed from Windows, #530)",
-        "when" : "decline",
-        "why" : "PROPOSED from Windows with #530 (2026-10-16). Making room at Unit 1, Day 2 renames Day 2 and Day 3 (to Day 3 and Day 4) and moves them onto later class days, so the make-room records no undo entry, and the card is where a teacher can still say no: it must say wording.makingRoomCannotBeUndone BEFORE Go (class-planning.json -> duplication.undoRule says the same of the duplicate). Windows' assistant card left it out until #530; only the Section menu's card carried its FromTheMenu twin. The mac's makeRoomPlan has carried it on the card since the warning was written, so this is expected green there. Declined, so nothing is written."
-      },
-      {
         "expectEvents" : [
           "openInObsidian"
         ],

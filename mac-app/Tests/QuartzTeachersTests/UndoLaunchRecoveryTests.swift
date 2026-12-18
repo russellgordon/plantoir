@@ -24,7 +24,7 @@ final class UndoLaunchRecoveryTests: XCTestCase {
 
     var after: [String: Data] = [:]
 
-    var hooksBefore: (couldNotPutBack: ((String, Int?, UndoPhase, Int, [String]) -> Void)?, interrupted: ((String, Int?, UndoPhase, Int, Int) -> Void)?)? = nil
+    var hooksBefore: (couldNotPutBack: (@Sendable (String, Int?, UndoPhase, Int, [String]) -> Void)?, interrupted: (@Sendable (String, Int?, UndoPhase, Int, Int) -> Void)?)? = nil
 
     let said: LinesSaid = LinesSaid()
 
@@ -34,7 +34,7 @@ final class UndoLaunchRecoveryTests: XCTestCase {
     /// The folders a killed restore was copied into.
     var killedCopies: [URL] = []
 
-    var setAsideHookBefore: ((String, Int?, UndoPhase, Int, Int, Bool) -> Void)? = nil
+    var setAsideHookBefore: (@Sendable (String, Int?, UndoPhase, Int, Int, Bool) -> Void)? = nil
 
     /// Whether this test put its own set-aside hook in.
     var listenedToTheSetAside: Bool = false
@@ -289,28 +289,22 @@ final class UndoLaunchRecoveryTests: XCTestCase {
 }
 
 /// The trail lines a test heard, from whichever thread recovery said them on.
-final class LinesSaid: @unchecked Sendable {
+final class LinesSaid: Sendable {
 
     // MARK: - Stored properties
 
-    private let lock: NSLock = NSLock()
-
-    private var heard: [String] = []
+    private let heard: UndoSeam<[String]> = UndoSeam([])
 
     // MARK: - Functions
 
     func add(_ line: String) {
-        lock.lock()
-        heard.append(line)
-        lock.unlock()
+        heard.change { (all: inout [String]) -> Void in
+            all.append(line)
+        }
     }
 
     func lines() -> [String] {
-        lock.lock()
-        defer {
-            lock.unlock()
-        }
-        return heard
+        return heard.value
     }
 }
 
@@ -653,7 +647,7 @@ extension UndoLaunchRecoveryTests {
             WorkLeaseRegistry.reconcile()
         }
         try leaveAStepInFlight()
-        let rolledBackLineBefore: ((String, Int?, UndoPhase, Int) -> Void)? = UndoTrailHook.rolledBackLine
+        let rolledBackLineBefore: (@Sendable (String, Int?, UndoPhase, Int) -> Void)? = UndoTrailHook.rolledBackLine
         addTeardownBlock { @MainActor in
             UndoTrailHook.rolledBackLine = rolledBackLineBefore
         }

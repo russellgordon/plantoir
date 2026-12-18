@@ -24,12 +24,12 @@ final class DeployWhileItsSectionDeploysTests: XCTestCase {
 
     /// A scratch folder whose path holds a space, as the real
     /// "Application Support" does.
-    nonisolated(unsafe) private var root: URL = URL(fileURLWithPath: "/")
-    nonisolated(unsafe) private var previousTrail: ProblemReportStore = ActivityTrail.store
+    private var root: URL = URL(fileURLWithPath: "/")
+    private var previousTrail: ProblemReportStore = ActivityTrail.store
 
     // MARK: - Set up
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("deploy-while-it-deploys-\(UUID().uuidString)", isDirectory: true)
             .appendingPathComponent("Application Support", isDirectory: true)
@@ -41,7 +41,7 @@ final class DeployWhileItsSectionDeploysTests: XCTestCase {
         ScheduledDeploy.earlierDeployIsWorkingOverride = nil
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         ActivityTrail.store = previousTrail
         ScheduledDeploy.earlierDeployIsWorkingOverride = nil
         try? FileManager.default.removeItem(at: root.deletingLastPathComponent())

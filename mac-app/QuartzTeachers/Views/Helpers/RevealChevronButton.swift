@@ -87,7 +87,9 @@ final class ChevronNSButton: NSButton {
     // MARK: - Stored properties
 
     /// The window's mouse-down monitor, while the button is in a window.
-    nonisolated(unsafe) private var mouseDownMonitor: Any?
+    /// Main-actor only, as the button is; the deinit that removes it is
+    /// isolated to the main actor too (#1094).
+    private var mouseDownMonitor: Any?
 
     // MARK: - Initializer
 
@@ -170,7 +172,7 @@ final class ChevronNSButton: NSButton {
         }
     }
 
-    deinit {
+    isolated deinit {
         if let mouseDownMonitor {
             NSEvent.removeMonitor(mouseDownMonitor)
         }

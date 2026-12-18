@@ -168,10 +168,11 @@ final class UndoWebsiteOpFormatTests: XCTestCase {
             "undoChangedSinceNext": "To change the website, deploy section {number} again.",
             "undoNotAnsweredTitle": "Section {number}\u{2019}s website could not be put back.",
             "undoNotAnsweredMessage": "{host} did not answer, so the website still shows this deploy. Nothing in your course was changed.",
-            "undoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Undo Deploy Section {number} again.",
+            "undoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Undo Deploy again.",
+            "undoBeforeUnknownMessage": "Plantoir could not tell what the website showed before this deploy, so it changed nothing.",
             "redoNotAnsweredTitle": "Section {number}\u{2019}s website could not be brought back to this deploy.",
             "redoNotAnsweredMessage": "{host} did not answer, so the website still shows what it showed before. Nothing in your course was changed.",
-            "redoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Redo Deploy Section {number} again."
+            "redoNotAnsweredNext": "Check that you are connected to the internet, then choose Edit ▸ Redo Deploy again."
         ]
         for (key, text) in expected {
             let inContract: String = try XCTUnwrap(words[key] as? String, key)
@@ -202,6 +203,20 @@ final class UndoWebsiteOpFormatTests: XCTestCase {
         XCTAssertEqual(notAnswered["clearsTheList"] as? Bool, false)
         XCTAssertEqual(UndoDeployStep.alertClearsTheList(.changedSince), true)
         XCTAssertEqual(UndoDeployStep.alertClearsTheList(.hostDidNotAnswer), false)
+
+        // Round 34 number 3: the version before could not be read. Its own
+        // message, the host alert's title (Round 37 number 15), no Next line,
+        // a refusal that clears the list; Redo has no such alert.
+        let beforeUnknown: [String: Any] = try XCTUnwrap(alerts["beforeUnknown"] as? [String: Any])
+        XCTAssertEqual(beforeUnknown["title"] as? String, "undoNotAnsweredTitle")
+        XCTAssertEqual(beforeUnknown["message"] as? String, "undoBeforeUnknownMessage")
+        XCTAssertNil(beforeUnknown["next"])
+        XCTAssertEqual(beforeUnknown["clearsTheList"] as? Bool, true)
+        XCTAssertEqual(UndoDeployStep.alertClearsTheList(.beforeUnknown), true)
+        let shown = try XCTUnwrap(UndoDeployStep.alertWords(.beforeUnknown, redo: false, target: "website:ICS3U/section2/netlify"))
+        XCTAssertEqual(shown.title, "Section 2\u{2019}s website could not be put back.")
+        XCTAssertEqual(shown.message, "Plantoir could not tell what the website showed before this deploy, so it changed nothing.")
+        XCTAssertNil(UndoDeployStep.alertWords(.beforeUnknown, redo: true, target: "website:ICS3U/section2/netlify"))
     }
 
     // (6) Every new check and greyed row has a Swift reader that matches.

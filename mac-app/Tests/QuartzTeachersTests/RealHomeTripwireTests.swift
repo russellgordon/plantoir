@@ -132,6 +132,11 @@ final class RealHomeTripwireTests: XCTestCase {
         // and reads the real state the redirect test watches stay still. The
         // runner is sandboxed, hence the password database rather than `HOME`.
         "QuartzTeachersUITests/IsolatedLaunch.swift | getpwuid": 1,
+        // #1071's opt-in real-hosts test of Undo Deploy, skipped unless
+        // PLANTOIR_REAL_HOSTS=1 and never part of the suite: it publishes the
+        // throwaway course in its own working folder on this Mac, which the
+        // launcher's real credentials and container must reach.
+        "QuartzTeachersTests/UndoDeployRealHostsTests.swift | homeDirectoryForCurrentUser": 1,
     ]
 
     // MARK: - The product asks only the seam

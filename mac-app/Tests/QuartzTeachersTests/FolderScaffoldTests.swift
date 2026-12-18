@@ -205,6 +205,41 @@ final class FolderScaffoldTests: XCTestCase {
         }
     }
 
+    /// Add Folder's step refused (the list cannot be written, as a list busy
+    /// past its wait is refused) makes nothing and says nothing new to the
+    /// teacher, but the trail has a line, from the press's own form and the
+    /// older one alike (the u7-11b-3 review, LOW 1). MUST FAIL before it:
+    /// the refusal was swallowed with no line.
+    func testARefusedAddFolderLeavesATrailLineInBothForms() async throws {
+        let course: Course = try makeCourse(curriculumPages: [])
+        let view: CourseSettingsView = CourseSettingsView(course: course)
+        let root: URL = try XCTUnwrap(rootURL)
+        let notAFolder: URL = root.appendingPathComponent("not-a-list")
+        try Data("a file, not a folder".utf8).write(to: notAFolder)
+        let previousList: URL? = UndoJournalLocation.folderOverride
+        UndoJournalLocation.folderOverride = notAFolder.appendingPathComponent("undo", isDirectory: true)
+        defer {
+            UndoJournalLocation.folderOverride = previousList
+        }
+
+        let fromThePress: String? = await view.noticeAfterAddingAFolder("Labs", scope: .shared)
+        let fromTheOlderForm: String? = view.noticeAfterFolderChange("Labs", change: .added, scope: .shared)
+
+        XCTAssertNil(fromThePress)
+        XCTAssertNil(fromTheOlderForm)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: course.directoryURL.appendingPathComponent("Labs").path))
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        let start: String = "addFolder met an error making the folder Labs in ICS3U (shared_folders): "
+        var linesFound: Int = 0
+        for line in trail.components(separatedBy: "\n") {
+            if line.contains(start) && line.hasSuffix(". No folder was made.") {
+                linesFound += 1
+            }
+        }
+        XCTAssertEqual(linesFound, 2, trail)
+        XCTAssertFalse(trail.contains("created the folder Labs"), trail)
+    }
+
     /// A folder whose name YAML would misread gets a quoted title, so the
     /// build can read its index page (#506's review, S1).
     func testAFolderNamedWithAColonGetsAQuotedTitle() throws {

@@ -261,8 +261,11 @@ enum UndoCoreChecks {
             UndoContractReplay.draft(changes: changes, root: place.root, action: "publishPages"), in: journal
         )
         UndoKillPoints.stagingWriteFailsAt = nil
-        if outcome != .refused(.couldNotWrite(path: pages[1])) {
-            failures.append("the step came to \(outcome), not refused couldNotWrite naming b.md")
+        // The kill point fails the write as a full disk does (ENOSPC), so the
+        // refusal also says the disk is full (Round 33 number 1 of
+        // 2026-12-12-RULINGS-pm; Windows' UndoSwapTests made the same change).
+        if outcome != .refused(.couldNotWrite(path: pages[1], diskIsFull: true)) {
+            failures.append("the step came to \(outcome), not refused couldNotWrite naming b.md with the disk full")
         }
         var after: [String?] = []
         for page in pages {
@@ -633,17 +636,17 @@ enum UndoCoreChecks {
             try Data("not an identifier, a sync conflict's leftovers\n".utf8).write(to: url)
             let good: String = UUID().uuidString.lowercased()
             let third: String = UUID().uuidString.lowercased()
-            var replaced: Bool = false
-            var putBackTried: Bool = false
+            let replaced: UndoSeam<Bool> = UndoSeam(false)
+            let putBackTried: UndoSeam<Bool> = UndoSeam(false)
             UndoKillPoints.afterAnIdentifierFileIsRead = { place in
-                if place.standardizedFileURL == url.standardizedFileURL && !replaced {
-                    replaced = true
+                if place.standardizedFileURL == url.standardizedFileURL && !replaced.value {
+                    replaced.value = true
                     try? replace(url, with: good + "\n")
                 }
             }
             UndoKillPoints.beforeAnIdentifierFileIsPutBack = { place in
                 if place.standardizedFileURL == url.standardizedFileURL {
-                    putBackTried = true
+                    putBackTried.value = true
                     if thirdTakesTheName {
                         try? Data((third + "\n").utf8).write(to: url)
                     }
@@ -652,10 +655,10 @@ enum UndoCoreChecks {
             let answer: String? = try? UndoIdentifierFile.readOrCreate(at: url)
             UndoKillPoints.afterAnIdentifierFileIsRead = nil
             UndoKillPoints.beforeAnIdentifierFileIsPutBack = nil
-            if !replaced {
+            if !replaced.value {
                 failures.append("\(label): the seam between the read and the look never ran")
             }
-            if putBackTried {
+            if putBackTried.value {
                 failures.append("\(label): the good folder-id was moved aside (a put-back was needed)")
             }
             if answer != good {
@@ -686,16 +689,16 @@ enum UndoCoreChecks {
         let url: URL = folder.appendingPathComponent("folder-id")
         try Data("not an identifier, the first leftovers\n".utf8).write(to: url)
         let other: String = "not an identifier either, another process's leftovers\n"
-        var swapped: Bool = false
+        let swapped: UndoSeam<Bool> = UndoSeam(false)
         UndoKillPoints.beforeAnIdentifierFileIsSetAside = { place in
-            if place.standardizedFileURL == url.standardizedFileURL && !swapped {
-                swapped = true
+            if place.standardizedFileURL == url.standardizedFileURL && !swapped.value {
+                swapped.value = true
                 try? replace(url, with: other)
             }
         }
         _ = try? UndoIdentifierFile.readOrCreate(at: url)
         UndoKillPoints.beforeAnIdentifierFileIsSetAside = nil
-        if !swapped {
+        if !swapped.value {
             failures.append("the seam before the rename never ran")
         }
         let held: String? = try? String(contentsOf: url, encoding: .utf8)
@@ -732,10 +735,10 @@ enum UndoCoreChecks {
             if readingWhole {
                 UndoFoldCache.forget(place.journalFolder)
             }
-            var taken: Bool = false
+            let taken: UndoSeam<Bool> = UndoSeam(false)
             UndoKillPoints.afterTheSegmentsAreListed = { folder in
-                if folder.standardizedFileURL == place.journalFolder.standardizedFileURL && !taken {
-                    taken = true
+                if folder.standardizedFileURL == place.journalFolder.standardizedFileURL && !taken.value {
+                    taken.value = true
                     try? FileManager.default.moveItem(at: newestURL, to: awayURL)
                 }
             }
@@ -748,7 +751,7 @@ enum UndoCoreChecks {
                 }
             }
             UndoKillPoints.afterTheSegmentsAreListed = nil
-            if !taken {
+            if !taken.value {
                 failures.append("\(label): the seam after the listing never ran")
             }
             try? FileManager.default.moveItem(at: awayURL, to: newestURL)
@@ -764,10 +767,10 @@ enum UndoCoreChecks {
         UndoFoldCache.forget(place.journalFolder)
         try FileManager.default.moveItem(at: newestURL, to: journal.segmentURL(number: 2))
         try Data().write(to: newestURL)
-        var olderTaken: Bool = false
+        let olderTaken: UndoSeam<Bool> = UndoSeam(false)
         UndoKillPoints.afterTheSegmentsAreListed = { folder in
-            if folder.standardizedFileURL == place.journalFolder.standardizedFileURL && !olderTaken {
-                olderTaken = true
+            if folder.standardizedFileURL == place.journalFolder.standardizedFileURL && !olderTaken.value {
+                olderTaken.value = true
                 try? FileManager.default.removeItem(at: newestURL)
             }
         }
@@ -780,7 +783,7 @@ enum UndoCoreChecks {
             failures.append("an older segment gone after the listing threw \(error); it is passed over")
         }
         UndoKillPoints.afterTheSegmentsAreListed = nil
-        if !olderTaken {
+        if !olderTaken.value {
             failures.append("the seam after the listing never ran for the older segment")
         }
         return failures

@@ -942,18 +942,37 @@ nonisolated enum CoursePageCopier {
 
     /// Whether the last backup or copy ran on the main thread.
     ///
-    /// Written by every pass and READ by exactly one test, which is the whole
-    /// arrangement and is why it is `nonisolated(unsafe)` — the same seam
-    /// `ReferenceLock.lastPassRanOnTheMainThread` is, and for the same
-    /// reason: what is worth pinning is a fact about the running program, and
+    /// Written by every pass and READ by exactly one test, under a lock
+    /// (#1094) — the same seam `ReferenceLock.lastPassRanOnTheMainThread`
+    /// is, and for the same reason: what is worth pinning is a fact about the running program, and
     /// `@concurrent` is an annotation that can be lost in an edit without
     /// anything failing to compile. Nothing in the product reads it.
-    nonisolated(unsafe) static var lastPassRanOnTheMainThread: Bool?
+    nonisolated static let lastPassRanOnTheMainThreadSeam: LockedValue<Bool?> = LockedValue(nil)
+
+    /// `lastPassRanOnTheMainThreadSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var lastPassRanOnTheMainThread: Bool? {
+        get {
+            return lastPassRanOnTheMainThreadSeam.value
+        }
+        set {
+            lastPassRanOnTheMainThreadSeam.value = newValue
+        }
+    }
 
     /// Run after the copy's step is planned and before it is made (#899
     /// U4d-1): the seam a test puts a file at a planned page's place
     /// through, the way Obsidian could in that instant. Nil in the app.
-    nonisolated(unsafe) static var beforeTheStepIsMade: (@Sendable () -> Void)?
+    nonisolated static let beforeTheStepIsMadeSeam: LockedValue<(@Sendable () -> Void)?> = LockedValue(nil)
+
+    /// `beforeTheStepIsMadeSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var beforeTheStepIsMade: (@Sendable () -> Void)? {
+        get {
+            return beforeTheStepIsMadeSeam.value
+        }
+        set {
+            beforeTheStepIsMadeSeam.value = newValue
+        }
+    }
 
     /// Reads the thread from a SYNCHRONOUS context, which is the honest place
     /// to ask: `Thread.isMainThread` is unavailable from an async function.

@@ -1,25 +1,33 @@
 import Network
+import Synchronization
 import XCTest
 @testable import QuartzTeachers
 
 /// What a test tells the menu about the network, the tokens in Settings ▸
 /// Deploying and the clock, and where each was asked from.
-final class FakeDeployFacts: @unchecked Sendable {
+final class FakeDeployFacts: Sendable {
 
     // MARK: - Stored properties
 
-    private let guardLock: NSLock = NSLock()
+    /// What the test said and what the menu asked, under one lock: the
+    /// menu reads off the main actor while the test changes the facts.
+    struct State: Sendable {
 
-    private var connected: Bool? = true
+        // MARK: - Stored properties
 
-    private var tokensGone: Set<String> = []
+        var connected: Bool? = true
 
-    /// Fixed, a day after the earlier version was made, so no case runs out.
-    private var clock: Date = Date(timeIntervalSince1970: 1_796_169_600)
+        var tokensGone: Set<String> = []
 
-    private var askedOnTheMainThread: Bool = false
+        /// Fixed, a day after the earlier version was made, so no case runs out.
+        var clock: Date = Date(timeIntervalSince1970: 1_796_169_600)
 
-    private var asked: Int = 0
+        var askedOnTheMainThread: Bool = false
+
+        var asked: Int = 0
+    }
+
+    private let state: Mutex<State> = Mutex(State())
 
     // MARK: - Computed properties
 
@@ -27,13 +35,19 @@ final class FakeDeployFacts: @unchecked Sendable {
     var facts: UndoDeployFacts {
         return UndoDeployFacts(
             isConnected: { () -> Bool? in
-                return self.read { self.connected }
+                return self.read { (facts: State) -> Bool? in
+                    return facts.connected
+                }
             },
             hasToken: { (destination: String) -> Bool? in
-                return self.read { !self.tokensGone.contains(destination) }
+                return self.read { (facts: State) -> Bool? in
+                    return !facts.tokensGone.contains(destination)
+                }
             },
             now: { () -> Date in
-                return self.read { self.clock }
+                return self.read { (facts: State) -> Date in
+                    return facts.clock
+                }
             }
         )
     }
@@ -41,49 +55,44 @@ final class FakeDeployFacts: @unchecked Sendable {
     // MARK: - Functions
 
     func setConnected(_ value: Bool?) {
-        guardLock.lock()
-        connected = value
-        guardLock.unlock()
+        state.withLock { (facts: inout State) -> Void in
+            facts.connected = value
+        }
     }
 
     func takeTheToken(of destination: String) {
-        guardLock.lock()
-        tokensGone.insert(destination)
-        guardLock.unlock()
+        state.withLock { (facts: inout State) -> Void in
+            facts.tokensGone.insert(destination)
+        }
     }
 
     func setNow(_ date: Date) {
-        guardLock.lock()
-        clock = date
-        guardLock.unlock()
+        state.withLock { (facts: inout State) -> Void in
+            facts.clock = date
+        }
     }
 
     func anyOnTheMainThread() -> Bool {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (facts: inout State) -> Bool in
+            return facts.askedOnTheMainThread
         }
-        return askedOnTheMainThread
     }
 
     func timesAsked() -> Int {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return state.withLock { (facts: inout State) -> Int in
+            return facts.asked
         }
-        return asked
     }
 
-    private func read<Value>(_ reading: () -> Value) -> Value {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+    private func read<Value: Sendable>(_ reading: (State) -> Value) -> Value {
+        let onTheMainThread: Bool = Thread.isMainThread
+        return state.withLock { (facts: inout State) -> Value in
+            facts.asked += 1
+            if onTheMainThread {
+                facts.askedOnTheMainThread = true
+            }
+            return reading(facts)
         }
-        asked += 1
-        if Thread.isMainThread {
-            askedOnTheMainThread = true
-        }
-        return reading()
     }
 }
 

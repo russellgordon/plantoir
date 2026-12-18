@@ -447,15 +447,18 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
     func testLiveTheRenameWritesNoRecord() async throws {
         let course: Course = try buildCourse()
         let record: URL = recordURL
-        var seenWhileMaking: [Bool] = []
+        let seenWhileMaking: UndoSeam<[Bool]> = UndoSeam([])
         UndoKillPoints.beforeTheRename = { _, _ in
-            seenWhileMaking.append(FileManager.default.fileExists(atPath: record.path))
+            let recordIsThere: Bool = FileManager.default.fileExists(atPath: record.path)
+            seenWhileMaking.change { (all: inout [Bool]) in
+                all.append(recordIsThere)
+            }
         }
 
         try await renameTheWord("Unit", to: "Module", in: course)
 
-        XCTAssertFalse(seenWhileMaking.isEmpty, "the step was not made through the door")
-        XCTAssertFalse(seenWhileMaking.contains(true), "a live rename wrote a rename record")
+        XCTAssertFalse(seenWhileMaking.value.isEmpty, "the step was not made through the door")
+        XCTAssertFalse(seenWhileMaking.value.contains(true), "a live rename wrote a rename record")
         XCTAssertFalse(FileManager.default.fileExists(atPath: record.path))
     }
 
@@ -688,10 +691,10 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
         var before: [String: Data] = files(at: courseURL)
         let settingsBytesBefore: Data = try Data(contentsOf: configURL)
         let beforeSettings: NSDictionary? = try settingsValues(in: &before)
-        var reachedIt: Bool = false
+        let reachedIt: UndoSeam<Bool> = UndoSeam(false)
         UndoKillPoints.hook = { reached in
             if reached == point {
-                reachedIt = true
+                reachedIt.value = true
                 return true
             }
             return false
@@ -701,7 +704,7 @@ final class UndoUnitWordRenameStepTests: XCTestCase {
         } catch {
         }
         UndoKillPoints.hook = nil
-        if !reachedIt {
+        if !reachedIt.value {
             return false
         }
         // Live, no rename record is written (#899 u7-19): the list's

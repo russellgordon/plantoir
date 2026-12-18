@@ -47,6 +47,10 @@ nonisolated enum UndoObsidianHold {
         case undoImportForReference
         /// Undo Keep a Copy for Reference: the copy's folder is taken away.
         case undoKeepACopyForReference
+        /// Redo Remove Course: the course's folder is taken away again
+        /// (#1092, Round 37 number 10). Its Undo puts the folder back and
+        /// asks nothing.
+        case redoRemoveCourse
     }
 
     /// Where the course's folder is once the step is taken.
@@ -135,6 +139,26 @@ nonisolated enum UndoObsidianHold {
                 }
                 return .closeObsidianFirst(Request(
                     question: questionForTakingOut(step),
+                    from: pathNow,
+                    after: .takenOut,
+                    openVaultPaths: openVaultPaths
+                ))
+            }
+            // A removed course's folder is taken out again only by a Redo;
+            // its Undo puts it back (#1092). Remove Course's step alone
+            // (`CourseArchiver.removeCourseAction`, main-actor): another
+            // step's removeTree at a course's place is not this question.
+            if op.knownKind == .removeTree && direction == .redo
+                && step.action?.key == "removeCourse", let path = op.path {
+                if !isACourseFolder(path) {
+                    continue
+                }
+                let pathNow: String = root.appendingPathComponent(path).path
+                if !FolderActions.openVaultWouldBeStranded(byMoving: pathNow, openVaultPaths: openVaultPaths) {
+                    continue
+                }
+                return .closeObsidianFirst(Request(
+                    question: .redoRemoveCourse,
                     from: pathNow,
                     after: .takenOut,
                     openVaultPaths: openVaultPaths

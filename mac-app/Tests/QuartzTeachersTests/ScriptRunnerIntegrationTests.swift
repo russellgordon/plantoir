@@ -16,21 +16,6 @@ final class ScriptRunnerIntegrationTests: XCTestCase {
         return environment["INTEGRATION_WORKSPACE"]
     }
 
-    /// The page contents with one known nondeterminism normalized away:
-    /// Quartz's OverflowList emits a random DOM id unless the toolchain's
-    /// stable-id patch has been applied by a setup.sh run in the current
-    /// container. Both CLI and GUI builds share that behaviour, so it must
-    /// not fail an equivalence comparison.
-    func normalizedContents(at url: URL) throws -> String {
-        var text: String = try String(contentsOf: url, encoding: .utf8)
-        text = text.replacingOccurrences(
-            of: #"class="explorer-ul overflow" id="[A-Za-z0-9]+""#,
-            with: #"class="explorer-ul overflow" id="NORMALIZED""#,
-            options: [.regularExpression]
-        )
-        return text
-    }
-
     @MainActor
     func testPreviewBuildMatchesCommandLineResult() async throws {
         guard let workspacePath = integrationWorkspacePath else {
@@ -59,7 +44,7 @@ final class ScriptRunnerIntegrationTests: XCTestCase {
             try await Task.sleep(for: .seconds(2))
         }
         XCTAssertEqual(cliProcess.terminationStatus, 0, "The command-line baseline build should succeed")
-        let baselineContents: String = try normalizedContents(at: indexURL)
+        let baselineContents: String = try String(contentsOf: indexURL, encoding: .utf8)
 
         // Now run the SAME script through the app's runner.
         let runner: ScriptRunner = ScriptRunner()
@@ -85,7 +70,7 @@ final class ScriptRunnerIntegrationTests: XCTestCase {
         )
 
         // The GUI-driven build must produce the same site as the CLI build.
-        let rebuiltContents: String = try normalizedContents(at: indexURL)
+        let rebuiltContents: String = try String(contentsOf: indexURL, encoding: .utf8)
         XCTAssertEqual(baselineContents, rebuiltContents, "App-driven build should be byte-identical to the CLI build")
     }
 

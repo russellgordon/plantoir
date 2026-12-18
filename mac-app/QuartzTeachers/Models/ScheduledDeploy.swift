@@ -186,7 +186,17 @@ enum ScheduledDeploy {
     /// was in the test's folder) and fire on its date at a script that is no
     /// longer there: a scheduled deploy failing for a reason nothing explains,
     /// caused by somebody running the suite weeks earlier.
-    nonisolated(unsafe) static var scheduledScriptsDirectoryOverride: URL?
+    nonisolated static let scheduledScriptsDirectoryOverrideSeam: LockedValue<URL?> = LockedValue(nil)
+
+    /// `scheduledScriptsDirectoryOverrideSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var scheduledScriptsDirectoryOverride: URL? {
+        get {
+            return scheduledScriptsDirectoryOverrideSeam.value
+        }
+        set {
+            scheduledScriptsDirectoryOverrideSeam.value = newValue
+        }
+    }
 
     /// Where the one-shot scripts live.
     ///
@@ -427,13 +437,23 @@ enum ScheduledDeploy {
     /// set, so a test that forgets `FakeLaunchControl` fails rather than
     /// reaching the teacher's own agents.
     ///
-    /// `nonisolated(unsafe)` so that the run fired by launchd — which is
-    /// `nonisolated` and never becomes an app — can ask where the agents are
-    /// through the same two functions everything else uses, rather than
-    /// carrying a second answer to that question. It is written by tests, on
-    /// one thread, before anything reads it; `ActivityTrail.store` is
-    /// replaceable on the same terms and for the same reason.
-    nonisolated(unsafe) static var launchAgentsDirectoryOverride: URL?
+    /// Under a lock and `nonisolated` (#1094), so that the run fired by
+    /// launchd — which is `nonisolated` and never becomes an app — can ask
+    /// where the agents are through the same two functions everything else
+    /// uses, rather than carrying a second answer to that question. It is
+    /// written by tests; `ActivityTrail.store` is replaceable on the same
+    /// terms and for the same reason.
+    nonisolated static let launchAgentsDirectoryOverrideSeam: LockedValue<URL?> = LockedValue(nil)
+
+    /// `launchAgentsDirectoryOverrideSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var launchAgentsDirectoryOverride: URL? {
+        get {
+            return launchAgentsDirectoryOverrideSeam.value
+        }
+        set {
+            launchAgentsDirectoryOverrideSeam.value = newValue
+        }
+    }
 
     /// Where the agents are.
     ///
@@ -2042,8 +2062,10 @@ enum ScheduledDeploy {
         // #1071 D6b: what the run's folder legs keep what they replace in
         // (kept folder's path, destination's path), and the file its build
         // reports its preflight's changes in, as an app deploy's.
-        // Filled on this thread only, inside the reading just below.
-        nonisolated(unsafe) var runsFolderLegs: [String: String] = [:]
+        // Filled on this thread only, inside the reading just below; kept in
+        // a lock so the main-actor reading may fill it with the compiler's
+        // check (#1094).
+        let runsFolderLegs: LockedValue<[String: String]> = LockedValue([:])
         var runsReportFile: URL?
         if let section, let jobLabel = ScheduledDeploy.label(fromScriptPath: script) {
             let runsWorkingFolder: URL = workingFolderURL(forCourseDirectory: section.courseDirectory)
@@ -2061,7 +2083,9 @@ enum ScheduledDeploy {
                     cloudflareAccountID: accountID,
                     keepingFolderLegsIn: { (destinationPath: String) -> URL in
                         let kept: URL = UndoDeployRecord.newKeptPlace(forWorkingFolder: runsWorkingFolder)
-                        runsFolderLegs[kept.path] = destinationPath
+                        runsFolderLegs.change { (legs: inout [String: String]) -> Void in
+                            legs[kept.path] = destinationPath
+                        }
                         return kept
                     },
                     buildReportFile: runsReportFile
@@ -2193,7 +2217,7 @@ enum ScheduledDeploy {
                     job: label, courseCode: section.courseCode, courseDirectory: section.courseDirectory,
                     section: section.sectionNumber, logText: logText, fragmentsBefore: fragmentsBeforeRunning,
                     fingerprint: fingerprintBeforeRunning, stampDestinations: stampDestinations,
-                    folderLegs: runsFolderLegs, buildReportFile: runsReportFile
+                    folderLegs: runsFolderLegs.value, buildReportFile: runsReportFile
                 )
             }
             recordTheRun(
@@ -2596,7 +2620,17 @@ enum ScheduledDeploy {
     nonisolated static let longestWaitForTheEarlierDeploy: TimeInterval = 1800
 
     /// Stands in for the process table in tests; nil reads the real one.
-    nonisolated(unsafe) static var earlierDeployIsWorkingOverride: ((String) -> Bool)?
+    nonisolated static let earlierDeployIsWorkingOverrideSeam: LockedValue<(@Sendable (String) -> Bool)?> = LockedValue(nil)
+
+    /// `earlierDeployIsWorkingOverrideSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var earlierDeployIsWorkingOverride: (@Sendable (String) -> Bool)? {
+        get {
+            return earlierDeployIsWorkingOverrideSeam.value
+        }
+        set {
+            earlierDeployIsWorkingOverrideSeam.value = newValue
+        }
+    }
 
     /// Waits while this section's EARLIER deploy is still working, before
     /// this run starts its own (GitHub #439).
@@ -3928,23 +3962,20 @@ nonisolated protocol LaunchControlRunning: Sendable {
 /// refused a job (#899 u7-9): setting a deploy for later goes through the
 /// step, whose op says only that the job was not set, and the teacher is
 /// told launchd's own words.
-nonisolated final class LaunchdRefusalNoting: LaunchControlRunning, @unchecked Sendable {
+nonisolated final class LaunchdRefusalNoting: LaunchControlRunning, Sendable {
 
     // MARK: - Stored properties
 
     let runner: LaunchControlRunning
 
-    private let lock: NSLock = NSLock()
-
-    private var noted: String? = nil
+    /// What launchd last said, under a lock the compiler checks (#1094).
+    private let noted: LockedValue<String?> = LockedValue(nil)
 
     // MARK: - Computed properties
 
     /// What launchd said when it last refused a job, or nil.
     var refusal: String? {
-        lock.lock()
-        defer { lock.unlock() }
-        return noted
+        return noted.value
     }
 
     // MARK: - Initializer
@@ -3958,9 +3989,7 @@ nonisolated final class LaunchdRefusalNoting: LaunchControlRunning, @unchecked S
     func bootstrap(plistURL: URL) -> String? {
         let said: String? = runner.bootstrap(plistURL: plistURL)
         if let said {
-            lock.lock()
-            noted = said
-            lock.unlock()
+            noted.value = said
         }
         return said
     }

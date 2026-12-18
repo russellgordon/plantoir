@@ -410,8 +410,20 @@ nonisolated final class JournaledStep {
     // MARK: - Functions: planning
 
     /// Called as each read ahead starts, so a test can see that a sheet
-    /// reads ahead (the second review of U3a, LOW 4). Nil in the app.
-    nonisolated(unsafe) static var readAheadHook: (@Sendable () -> Void)?
+    /// reads ahead (the second review of U3a, LOW 4). Nil in the app. A
+    /// read ahead runs off the main actor while a test sets this on it, so
+    /// it is kept in an `UndoSeam` (#1094).
+    static let readAheadHookSeam: UndoSeam<(@Sendable () -> Void)?> = UndoSeam(nil)
+
+    /// `readAheadHookSeam`'s value, read and written under its lock.
+    static var readAheadHook: (@Sendable () -> Void)? {
+        get {
+            return readAheadHookSeam.value
+        }
+        set {
+            readAheadHookSeam.value = newValue
+        }
+    }
 
     /// The step being planned right now, while `whilePlanning` runs: the
     /// readers a plan is built from (`AssistSectionGraph.read`,
@@ -419,7 +431,23 @@ nonisolated final class JournaledStep {
     /// several times in one step (a whole unit published class by class)
     /// sees what it planned a moment ago, as it saw what it had written
     /// before U3. Nil otherwise; on the main actor, where the actions run.
-    nonisolated(unsafe) static var planning: JournaledStep?
+    ///
+    /// Kept per thread (#1094): `whilePlanning` runs its body at once on the
+    /// thread that called it, so the reads that should see the plan are on
+    /// that thread. A reader on another thread (`AssistSectionGraph` is not
+    /// tied to the main actor) reads the disk, rather than racing to read a
+    /// step another thread is setting and clearing.
+    static var planning: JournaledStep? {
+        get {
+            return Thread.current.threadDictionary[JournaledStep.planningKey] as? JournaledStep
+        }
+        set {
+            Thread.current.threadDictionary[JournaledStep.planningKey] = newValue
+        }
+    }
+
+    /// Where `planning` is kept in a thread's own dictionary.
+    static let planningKey: String = "PlantoirJournaledStepBeingPlanned"
 
     /// Runs `body` with this step as the one being planned.
     func whilePlanning<Result>(_ body: () throws -> Result) rethrows -> Result {
@@ -1586,8 +1614,10 @@ nonisolated final class JournaledStep {
         switch refusal {
         case .changedSince(let firstPath, _):
             path = firstPath
-        case .fileIsInUse(let named), .cannotTellNow(let named), .couldNotWrite(let named), .contentMissing(let named):
+        case .fileIsInUse(let named), .cannotTellNow(let named), .couldNotWrite(let named, _), .contentMissing(let named):
             path = named
+        case .websiteBeforeUnknown:
+            path = ""
         case .notReadable:
             path = ""
         }

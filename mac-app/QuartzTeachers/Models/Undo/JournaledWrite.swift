@@ -211,11 +211,19 @@ nonisolated enum UndoRefusal: Equatable, Sendable {
     /// permission). Nothing was swapped and nothing of the step is left
     /// beside any page (`undo.rule.stagedThenSwapped`; the Fable sweep of
     /// U1, F1). Never `fileIsInUse`, which would tell the teacher a file is
-    /// open somewhere when it is not.
-    case couldNotWrite(path: String)
+    /// open somewhere when it is not. `diskIsFull` when the write was turned
+    /// down for want of room, so Edit > Undo can say so (Round 33 number 1,
+    /// #899 Mac A).
+    case couldNotWrite(path: String, diskIsFull: Bool = false)
 
     /// Content the step needs is missing from the list.
     case contentMissing(path: String)
+
+    /// A web host's leg whose deploy could not read the version live
+    /// before it, with the website still showing the deploy: nothing to put
+    /// back, so nothing changed (Round 34 number 3; verdict `beforeUnknown`).
+    /// Never succeeds, so an Undo clears the list as for `changedSince`.
+    case websiteBeforeUnknown(target: String)
 
     /// The step holds an op this version cannot read.
     case notReadable
@@ -1182,86 +1190,238 @@ nonisolated enum UndoKillPoints {
     /// died there would stop: no reversal, no tidying, no journal event. A
     /// harness may instead end its own process there with `SIGKILL`. Set
     /// only by tests and the harness.
-    nonisolated(unsafe) static var hook: ((UndoKillPoint) -> Bool)?
+    static let hookSeam: UndoSeam<(@Sendable (UndoKillPoint) -> Bool)?> = UndoSeam(nil)
 
     /// Answers true to make the swap at this index fail as a file another
     /// program holds would (Windows' fact 5): the swaps already made are
     /// reversed and the file is named.
-    nonisolated(unsafe) static var fileInUseAtSwap: ((Int) -> Bool)?
+    static let fileInUseAtSwapSeam: UndoSeam<(@Sendable (Int) -> Bool)?> = UndoSeam(nil)
 
     /// Answers true to make the staging write at this index fail as a full
     /// disk does: the staged file is CREATED, then writing into it fails
     /// (measured by the Fable sweep of U1 on a 3 MB disk image: the file is
     /// left at 0 bytes). Set only by tests.
-    nonisolated(unsafe) static var stagingWriteFailsAt: ((Int) -> Bool)?
+    static let stagingWriteFailsAtSeam: UndoSeam<(@Sendable (Int) -> Bool)?> = UndoSeam(nil)
 
     /// Answers true to make a read of the list fail as a failing disk or a
     /// network home that drops mid-read does (`UndoFileReads`). Set only by
     /// tests.
-    nonisolated(unsafe) static var readOfTheListFails: (() -> Bool)?
+    static let readOfTheListFailsSeam: UndoSeam<(@Sendable () -> Bool)?> = UndoSeam(nil)
 
     /// Answers true to make making the list's lines durable fail, as a disk
     /// that refuses both `F_FULLFSYNC` and `fsync` does
     /// (`UndoJournalWriter.sync`): the lines already appended stay written.
     /// Set only by tests.
-    nonisolated(unsafe) static var syncFails: (() -> Bool)?
+    static let syncFailsSeam: UndoSeam<(@Sendable () -> Bool)?> = UndoSeam(nil)
 
     /// Answers true to make opening this file of the list (a segment, a
     /// blob, or a working folder's identifier file) fail as a failing disk,
     /// a permission or too many open files does (`UndoFileReads.openFile`):
     /// never as a file that is gone. Set only by tests.
-    nonisolated(unsafe) static var openFails: ((URL) -> Bool)?
+    static let openFailsSeam: UndoSeam<(@Sendable (URL) -> Bool)?> = UndoSeam(nil)
 
     /// Answers an error number to make keeping the original at this index
     /// fail as the copy a volume without hard links falls back to does
     /// (`UndoSwap.keep`); nil lets it go ahead. Set only by tests.
-    nonisolated(unsafe) static var keepingTheOriginalFails: ((Int) -> Int32?)?
+    static let keepingTheOriginalFailsSeam: UndoSeam<(@Sendable (Int) -> Int32?)?> = UndoSeam(nil)
 
     /// Called with a file's index and the name its original is about to be
     /// kept under, after that name was found free and before the original
     /// is kept there: a test puts a file at that name, as another Mac
     /// syncing the folder could in that instant (the first review of U3c,
     /// LOW 4). Set only by tests.
-    nonisolated(unsafe) static var beforeKeepingTheOriginal: ((Int, URL) -> Void)?
+    static let beforeKeepingTheOriginalSeam: UndoSeam<(@Sendable (Int, URL) -> Void)?> = UndoSeam(nil)
 
     /// Called with a file's index and place just after its original is kept
     /// and before the new content is renamed in: a test edits the file IN
     /// PLACE there, as another program racing the swap would. Set only by
     /// tests.
-    nonisolated(unsafe) static var beforeTheRename: ((Int, URL) -> Void)?
+    static let beforeTheRenameSeam: UndoSeam<(@Sendable (Int, URL) -> Void)?> = UndoSeam(nil)
 
     /// Answers true to make putting a file back fail at this index while a
     /// swap is being reversed, as a file another program holds does on
     /// Windows. Set only by tests.
-    nonisolated(unsafe) static var putBackFailsAt: ((Int) -> Bool)?
+    static let putBackFailsAtSeam: UndoSeam<(@Sendable (Int) -> Bool)?> = UndoSeam(nil)
 
     /// Called with the list's folder once its segments are listed and
     /// before any of them is opened: a test takes a segment away there, as
     /// a sync service or a person could in that instant (#1004). Set only
     /// by tests.
-    nonisolated(unsafe) static var afterTheSegmentsAreListed: ((URL) -> Void)?
+    static let afterTheSegmentsAreListedSeam: UndoSeam<(@Sendable (URL) -> Void)?> = UndoSeam(nil)
 
     /// Answers an error number to make cloning this file into the list's
     /// content store refused, as another volume or a file system without
     /// clones refuses it (#899 U4c-5b): the file is then copied. Nil lets
     /// the clone go ahead. Set only by tests.
-    nonisolated(unsafe) static var cloneIntoTheStoreRefused: ((URL) -> Int32?)?
+    static let cloneIntoTheStoreRefusedSeam: UndoSeam<(@Sendable (URL) -> Int32?)?> = UndoSeam(nil)
 
     /// Called with an identifier file's place once its bytes were read and
     /// found to hold no identifier, before anything else looks at the name:
     /// a test puts a good file there, as another process could in that
     /// instant (#1004). Set only by tests.
-    nonisolated(unsafe) static var afterAnIdentifierFileIsRead: ((URL) -> Void)?
+    static let afterAnIdentifierFileIsReadSeam: UndoSeam<(@Sendable (URL) -> Void)?> = UndoSeam(nil)
 
     /// Called with an identifier file's place after the last look that it
     /// is still the file read and before it is renamed aside (#1004). Set
     /// only by tests.
-    nonisolated(unsafe) static var beforeAnIdentifierFileIsSetAside: ((URL) -> Void)?
+    static let beforeAnIdentifierFileIsSetAsideSeam: UndoSeam<(@Sendable (URL) -> Void)?> = UndoSeam(nil)
 
     /// Called with an identifier file's place just before a file set aside
     /// from it is put back: a test takes the name there, as a third process
     /// could (#1004). Set only by tests.
-    nonisolated(unsafe) static var beforeAnIdentifierFileIsPutBack: ((URL) -> Void)?
+    static let beforeAnIdentifierFileIsPutBackSeam: UndoSeam<(@Sendable (URL) -> Void)?> = UndoSeam(nil)
+
+    // MARK: - Computed properties
+
+    /// `hookSeam`'s value, read and written under its lock.
+    static var hook: (@Sendable (UndoKillPoint) -> Bool)? {
+        get {
+            return hookSeam.value
+        }
+        set {
+            hookSeam.value = newValue
+        }
+    }
+
+    /// `fileInUseAtSwapSeam`'s value, read and written under its lock.
+    static var fileInUseAtSwap: (@Sendable (Int) -> Bool)? {
+        get {
+            return fileInUseAtSwapSeam.value
+        }
+        set {
+            fileInUseAtSwapSeam.value = newValue
+        }
+    }
+
+    /// `stagingWriteFailsAtSeam`'s value, read and written under its lock.
+    static var stagingWriteFailsAt: (@Sendable (Int) -> Bool)? {
+        get {
+            return stagingWriteFailsAtSeam.value
+        }
+        set {
+            stagingWriteFailsAtSeam.value = newValue
+        }
+    }
+
+    /// `readOfTheListFailsSeam`'s value, read and written under its lock.
+    static var readOfTheListFails: (@Sendable () -> Bool)? {
+        get {
+            return readOfTheListFailsSeam.value
+        }
+        set {
+            readOfTheListFailsSeam.value = newValue
+        }
+    }
+
+    /// `syncFailsSeam`'s value, read and written under its lock.
+    static var syncFails: (@Sendable () -> Bool)? {
+        get {
+            return syncFailsSeam.value
+        }
+        set {
+            syncFailsSeam.value = newValue
+        }
+    }
+
+    /// `openFailsSeam`'s value, read and written under its lock.
+    static var openFails: (@Sendable (URL) -> Bool)? {
+        get {
+            return openFailsSeam.value
+        }
+        set {
+            openFailsSeam.value = newValue
+        }
+    }
+
+    /// `keepingTheOriginalFailsSeam`'s value, read and written under its lock.
+    static var keepingTheOriginalFails: (@Sendable (Int) -> Int32?)? {
+        get {
+            return keepingTheOriginalFailsSeam.value
+        }
+        set {
+            keepingTheOriginalFailsSeam.value = newValue
+        }
+    }
+
+    /// `beforeKeepingTheOriginalSeam`'s value, read and written under its lock.
+    static var beforeKeepingTheOriginal: (@Sendable (Int, URL) -> Void)? {
+        get {
+            return beforeKeepingTheOriginalSeam.value
+        }
+        set {
+            beforeKeepingTheOriginalSeam.value = newValue
+        }
+    }
+
+    /// `beforeTheRenameSeam`'s value, read and written under its lock.
+    static var beforeTheRename: (@Sendable (Int, URL) -> Void)? {
+        get {
+            return beforeTheRenameSeam.value
+        }
+        set {
+            beforeTheRenameSeam.value = newValue
+        }
+    }
+
+    /// `putBackFailsAtSeam`'s value, read and written under its lock.
+    static var putBackFailsAt: (@Sendable (Int) -> Bool)? {
+        get {
+            return putBackFailsAtSeam.value
+        }
+        set {
+            putBackFailsAtSeam.value = newValue
+        }
+    }
+
+    /// `afterTheSegmentsAreListedSeam`'s value, read and written under its lock.
+    static var afterTheSegmentsAreListed: (@Sendable (URL) -> Void)? {
+        get {
+            return afterTheSegmentsAreListedSeam.value
+        }
+        set {
+            afterTheSegmentsAreListedSeam.value = newValue
+        }
+    }
+
+    /// `cloneIntoTheStoreRefusedSeam`'s value, read and written under its lock.
+    static var cloneIntoTheStoreRefused: (@Sendable (URL) -> Int32?)? {
+        get {
+            return cloneIntoTheStoreRefusedSeam.value
+        }
+        set {
+            cloneIntoTheStoreRefusedSeam.value = newValue
+        }
+    }
+
+    /// `afterAnIdentifierFileIsReadSeam`'s value, read and written under its lock.
+    static var afterAnIdentifierFileIsRead: (@Sendable (URL) -> Void)? {
+        get {
+            return afterAnIdentifierFileIsReadSeam.value
+        }
+        set {
+            afterAnIdentifierFileIsReadSeam.value = newValue
+        }
+    }
+
+    /// `beforeAnIdentifierFileIsSetAsideSeam`'s value, read and written under its lock.
+    static var beforeAnIdentifierFileIsSetAside: (@Sendable (URL) -> Void)? {
+        get {
+            return beforeAnIdentifierFileIsSetAsideSeam.value
+        }
+        set {
+            beforeAnIdentifierFileIsSetAsideSeam.value = newValue
+        }
+    }
+
+    /// `beforeAnIdentifierFileIsPutBackSeam`'s value, read and written under its lock.
+    static var beforeAnIdentifierFileIsPutBack: (@Sendable (URL) -> Void)? {
+        get {
+            return beforeAnIdentifierFileIsPutBackSeam.value
+        }
+        set {
+            beforeAnIdentifierFileIsPutBackSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 
@@ -1297,16 +1457,16 @@ nonisolated enum UndoTrailHook {
     /// A step could not be written down: the action's key, the course and
     /// section, what became of the change, and a word for why. Never page
     /// text.
-    nonisolated(unsafe) static var couldNotRecordLine: ((_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)?
+    static let couldNotRecordLineSeam: UndoSeam<(@Sendable (_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)?> = UndoSeam(nil)
 
     /// Recovery or a failed swap put files back: the course and section,
     /// what it ended, and how many files.
-    nonisolated(unsafe) static var rolledBackLine: ((_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int) -> Void)?
+    static let rolledBackLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int) -> Void)?> = UndoSeam(nil)
 
     /// Recovery found a step half applied with a file changed by hand in the
     /// way: the course and section, what it ended, how many files were put
     /// back and how many were in the way. The list was cleared.
-    nonisolated(unsafe) static var interruptedLine: ((_ course: String, _ section: Int?, _ phase: UndoPhase, _ putBack: Int, _ inTheWay: Int) -> Void)?
+    static let interruptedLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ putBack: Int, _ inTheWay: Int) -> Void)?> = UndoSeam(nil)
 
     /// Recovery could not put back a step left part way, because content it
     /// needs is gone from the list and no kept original beside its page
@@ -1314,7 +1474,7 @@ nonisolated enum UndoTrailHook {
     /// left part way, and the hidden name of every kept original still
     /// beside its page (never removed: the only copy of what it held). The
     /// list was cleared.
-    nonisolated(unsafe) static var couldNotPutBackLine: ((_ course: String, _ section: Int?, _ phase: UndoPhase, _ leftPartWay: Int, _ keptOriginals: [String]) -> Void)?
+    static let couldNotPutBackLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ leftPartWay: Int, _ keptOriginals: [String]) -> Void)?> = UndoSeam(nil)
 
     /// Recovery settled a step left part way (made, nothing taken effect, or
     /// put back) and kept beside a page a kept original that the list does
@@ -1326,7 +1486,7 @@ nonisolated enum UndoTrailHook {
     /// content (its blob gone, or the list would not take it); every other
     /// one differs from what the list recorded (the first review of U3c,
     /// LOW 2).
-    nonisolated(unsafe) static var keptAnOriginalLine: ((_ course: String, _ section: Int?, _ phase: UndoPhase, _ keptOriginals: [String], _ noLongerInTheList: [String]) -> Void)?
+    static let keptAnOriginalLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ keptOriginals: [String], _ noLongerInTheList: [String]) -> Void)?> = UndoSeam(nil)
 
     /// An Undo (`isUndo`) or a Redo put a page back from its kept original
     /// and the list would not take all it needs for the step: the course
@@ -1343,42 +1503,164 @@ nonisolated enum UndoTrailHook {
     /// apart (the part-two review of U4b, LOW 4). `pagesOfTheStep` is every
     /// page the step changes, by path, so a named page that shares its file
     /// name with any of them is named by its path (U4b2-4 review 1, LOW 1).
-    nonisolated(unsafe) static var keptWhatItReplacedLine: ((_ course: String, _ section: Int?, _ isUndo: Bool, _ keptOriginals: [String], _ keptOfWhatItHoldsNow: [String], _ putBackFromAKeptOriginal: [String], _ pagesOfTheStep: [String]) -> Void)?
+    static let keptWhatItReplacedLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ isUndo: Bool, _ keptOriginals: [String], _ keptOfWhatItHoldsNow: [String], _ putBackFromAKeptOriginal: [String], _ pagesOfTheStep: [String]) -> Void)?> = UndoSeam(nil)
 
     /// An Undo (`isUndo`) or a Redo was refused because the newest step is
     /// a gone process's that recovery has just tried and left: the course
     /// and section, and the refusal, which names the file. The list is kept.
-    nonisolated(unsafe) static var leftNewestLine: ((_ course: String, _ section: Int?, _ isUndo: Bool, _ refusal: UndoRefusal) -> Void)?
+    static let leftNewestLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ isUndo: Bool, _ refusal: UndoRefusal) -> Void)?> = UndoSeam(nil)
 
     /// Recovery found a teacher's folder set aside by a dead process and is
     /// about to put it back in its place though it changed while aside
     /// (with what changed; `keptAs` nil), or to keep it under the visible
     /// name `keptAs` beside its place because something else now holds
     /// that place. The course and section, its place, its hidden name.
-    nonisolated(unsafe) static var foundAFolderSetAsideLine: ((_ course: String, _ section: Int?, _ place: String, _ hiddenName: String, _ keptAs: String?, _ changes: String) -> Void)?
+    static let foundAFolderSetAsideLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ place: String, _ hiddenName: String, _ keptAs: String?, _ changes: String) -> Void)?> = UndoSeam(nil)
 
     /// U4b3 kept-original-named: recovery is about to keep a page a step
     /// that stopped removed or moved away, found only in its hidden kept
     /// original, under the visible name `keptAs` beside its place, because
     /// something else now holds that place. The course and section, the
     /// place and the visible name, both inside the working folder.
-    nonisolated(unsafe) static var keptAPageLine: ((_ course: String, _ section: Int?, _ place: String, _ keptAs: String) -> Void)?
+    static let keptAPageLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ place: String, _ keptAs: String) -> Void)?> = UndoSeam(nil)
 
     /// #899, ahead of U5: a restore replacing a course closed a step left
     /// in flight there (`UndoRestoreSetAside`), so recovery never judges the
     /// restored files against it. The course and section, which work had
     /// stopped, how many files the step names, and whether the list could
     /// be reached at all (`closed` false: nothing was closed).
-    nonisolated(unsafe) static var setAsideByARestoreLine: ((_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool) -> Void)?
+    static let setAsideByARestoreLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool) -> Void)?> = UndoSeam(nil)
 
     /// `course restore kept files` for an Undo or Redo of a restore (#899
     /// u7-5b, the review of u7-5a, L1): what it kept in Backups, a path
     /// inside the working folder, and whether because no archive held it.
-    nonisolated(unsafe) static var restoreKeptFilesLine: ((_ course: String, _ keptAt: String, _ noArchive: Bool) -> Void)?
+    static let restoreKeptFilesLineSeam: UndoSeam<(@Sendable (_ course: String, _ keptAt: String, _ noArchive: Bool) -> Void)?> = UndoSeam(nil)
 
     /// `course restore stopped part way` for an Undo or Redo of a restore,
     /// or its settle at the next reading: where the copy was kept.
-    nonisolated(unsafe) static var restoreStoppedPartWayLine: ((_ course: String, _ keptAt: String, _ atTheNextReading: Bool) -> Void)?
+    static let restoreStoppedPartWayLineSeam: UndoSeam<(@Sendable (_ course: String, _ keptAt: String, _ atTheNextReading: Bool) -> Void)?> = UndoSeam(nil)
+
+    // MARK: - Computed properties
+
+    /// `couldNotRecordLineSeam`'s value, read and written under its lock.
+    static var couldNotRecordLine: (@Sendable (_ action: String, _ course: String, _ section: Int?, _ change: UndoUnrecordedChange, _ why: String) -> Void)? {
+        get {
+            return couldNotRecordLineSeam.value
+        }
+        set {
+            couldNotRecordLineSeam.value = newValue
+        }
+    }
+
+    /// `rolledBackLineSeam`'s value, read and written under its lock.
+    static var rolledBackLine: (@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int) -> Void)? {
+        get {
+            return rolledBackLineSeam.value
+        }
+        set {
+            rolledBackLineSeam.value = newValue
+        }
+    }
+
+    /// `interruptedLineSeam`'s value, read and written under its lock.
+    static var interruptedLine: (@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ putBack: Int, _ inTheWay: Int) -> Void)? {
+        get {
+            return interruptedLineSeam.value
+        }
+        set {
+            interruptedLineSeam.value = newValue
+        }
+    }
+
+    /// `couldNotPutBackLineSeam`'s value, read and written under its lock.
+    static var couldNotPutBackLine: (@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ leftPartWay: Int, _ keptOriginals: [String]) -> Void)? {
+        get {
+            return couldNotPutBackLineSeam.value
+        }
+        set {
+            couldNotPutBackLineSeam.value = newValue
+        }
+    }
+
+    /// `keptAnOriginalLineSeam`'s value, read and written under its lock.
+    static var keptAnOriginalLine: (@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ keptOriginals: [String], _ noLongerInTheList: [String]) -> Void)? {
+        get {
+            return keptAnOriginalLineSeam.value
+        }
+        set {
+            keptAnOriginalLineSeam.value = newValue
+        }
+    }
+
+    /// `keptWhatItReplacedLineSeam`'s value, read and written under its lock.
+    static var keptWhatItReplacedLine: (@Sendable (_ course: String, _ section: Int?, _ isUndo: Bool, _ keptOriginals: [String], _ keptOfWhatItHoldsNow: [String], _ putBackFromAKeptOriginal: [String], _ pagesOfTheStep: [String]) -> Void)? {
+        get {
+            return keptWhatItReplacedLineSeam.value
+        }
+        set {
+            keptWhatItReplacedLineSeam.value = newValue
+        }
+    }
+
+    /// `leftNewestLineSeam`'s value, read and written under its lock.
+    static var leftNewestLine: (@Sendable (_ course: String, _ section: Int?, _ isUndo: Bool, _ refusal: UndoRefusal) -> Void)? {
+        get {
+            return leftNewestLineSeam.value
+        }
+        set {
+            leftNewestLineSeam.value = newValue
+        }
+    }
+
+    /// `foundAFolderSetAsideLineSeam`'s value, read and written under its lock.
+    static var foundAFolderSetAsideLine: (@Sendable (_ course: String, _ section: Int?, _ place: String, _ hiddenName: String, _ keptAs: String?, _ changes: String) -> Void)? {
+        get {
+            return foundAFolderSetAsideLineSeam.value
+        }
+        set {
+            foundAFolderSetAsideLineSeam.value = newValue
+        }
+    }
+
+    /// `keptAPageLineSeam`'s value, read and written under its lock.
+    static var keptAPageLine: (@Sendable (_ course: String, _ section: Int?, _ place: String, _ keptAs: String) -> Void)? {
+        get {
+            return keptAPageLineSeam.value
+        }
+        set {
+            keptAPageLineSeam.value = newValue
+        }
+    }
+
+    /// `setAsideByARestoreLineSeam`'s value, read and written under its lock.
+    static var setAsideByARestoreLine: (@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool) -> Void)? {
+        get {
+            return setAsideByARestoreLineSeam.value
+        }
+        set {
+            setAsideByARestoreLineSeam.value = newValue
+        }
+    }
+
+    /// `restoreKeptFilesLineSeam`'s value, read and written under its lock.
+    static var restoreKeptFilesLine: (@Sendable (_ course: String, _ keptAt: String, _ noArchive: Bool) -> Void)? {
+        get {
+            return restoreKeptFilesLineSeam.value
+        }
+        set {
+            restoreKeptFilesLineSeam.value = newValue
+        }
+    }
+
+    /// `restoreStoppedPartWayLineSeam`'s value, read and written under its lock.
+    static var restoreStoppedPartWayLine: (@Sendable (_ course: String, _ keptAt: String, _ atTheNextReading: Bool) -> Void)? {
+        get {
+            return restoreStoppedPartWayLineSeam.value
+        }
+        set {
+            restoreStoppedPartWayLineSeam.value = newValue
+        }
+    }
 
     // MARK: - Functions
 

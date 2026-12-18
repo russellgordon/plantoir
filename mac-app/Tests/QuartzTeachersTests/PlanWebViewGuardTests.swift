@@ -30,7 +30,7 @@ final class PlanWebViewGuardTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    nonisolated(unsafe) private var root: URL!
+    private var root: URL!
 
     /// Where the fixtures live: a folder WebKit's page process does not open
     /// by itself, or a picture "outside the planning folder" would load and
@@ -45,12 +45,12 @@ final class PlanWebViewGuardTests: XCTestCase {
 
     // MARK: - Functions
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         root = PlanWebViewGuardTests.fixturesFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         try? FileManager.default.removeItem(at: root)
         // The folder the runs share, once no run is left in it.
         let shared: URL = root.deletingLastPathComponent()

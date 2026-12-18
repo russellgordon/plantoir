@@ -209,15 +209,17 @@ final class UndoKeptCloneTests: XCTestCase {
     /// step is recorded exactly as with clones.
     func testWhereACloneIsRefusedTheFileIsCopied() throws {
         let files: [String: Data] = try buildTheStagedFolder()
-        var refusedFiles: [URL] = []
+        let refusedFiles: UndoSeam<[URL]> = UndoSeam([])
         UndoKillPoints.cloneIntoTheStoreRefused = { url in
-            refusedFiles.append(url)
+            refusedFiles.change { (all: inout [URL]) in
+                all.append(url)
+            }
             return EXDEV
         }
 
         try takeInTheStagedFolder()
 
-        XCTAssertEqual(refusedFiles.count, files.count, "a clone was not tried for every file")
+        XCTAssertEqual(refusedFiles.value.count, files.count, "a clone was not tried for every file")
         let records: [Int: UndoStepRecord] = try journal().read().records
         XCTAssertEqual(records.count, 1)
         for (path, data) in files {

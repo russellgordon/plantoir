@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Where the app keeps its lists, and how a list reaches the trail.
 ///
@@ -18,13 +19,32 @@ nonisolated enum UndoJournalLocation {
 
     // MARK: - Stored properties
 
+    /// What `folderOverride` holds. A test sets the override on the main
+    /// actor while the app's own Undo menu reads it off the main actor
+    /// (`UndoMenuReading.judgedAnswers`): unguarded, a read overlapping a
+    /// write took a URL already freed (the 2026-12-17 gate's two crashes, in
+    /// `noFolderURL` and in `UndoFoldCache.read`), so it is kept in a
+    /// `Mutex`.
+    private static let storedFolderOverride: Mutex<URL?> = Mutex(nil)
+
+    // MARK: - Computed properties
+
     /// A test that acts in ONE working folder points its list somewhere of
     /// its own (an unwritable place, to prove a failing list never touches
     /// the action): every list is then that one folder. Nil in the app, and
-    /// in a test of two working folders.
-    nonisolated(unsafe) static var folderOverride: URL?
-
-    // MARK: - Computed properties
+    /// in a test of two working folders. Safe to read from any thread.
+    static var folderOverride: URL? {
+        get {
+            return storedFolderOverride.withLock { (override: inout URL?) -> URL? in
+                return override
+            }
+        }
+        set {
+            storedFolderOverride.withLock { (override: inout URL?) -> Void in
+                override = newValue
+            }
+        }
+    }
 
     /// `Library/Application Support/Plantoir/undo` under the home
     /// `RealHome.forFiles` answers: the real one in the app, the `--state-dir`
@@ -146,106 +166,102 @@ nonisolated enum UndoTrail {
 
     /// Set once, the first time the app's list is made (the core review's M7:
     /// it used to be set again on every publish).
-    nonisolated(unsafe) private static var installed: Bool = false
-
-    private static let guardLock: NSLock = NSLock()
+    private static let installed: Mutex<Bool> = Mutex(false)
 
     // MARK: - Functions
 
     static func install() {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
-        }
-        if installed {
-            return
-        }
-        installed = true
-        UndoTrailHook.interruptedLine = { course, section, phase, putBack, inTheWay in
-            ActivityTrail.note(
-                .undoRolledBack,
-                UndoTrail.interruptedLine(course: course, section: section, phase: phase, putBack: putBack, inTheWay: inTheWay)
-            )
-        }
-        UndoTrailHook.couldNotRecordLine = { action, course, section, change, why in
-            ActivityTrail.note(
-                .undoCouldNotRecordAStep,
-                UndoTrail.couldNotRecordLine(action: action, course: course, section: section, change: change, why: why)
-            )
-        }
-        UndoTrailHook.foundAFolderSetAsideLine = { course, section, place, hiddenName, keptAs, changes in
-            ActivityTrail.note(
-                .undoFoundAFolderSetAside,
-                UndoTrail.foundAFolderSetAsideLine(course: course, section: section, place: place, hiddenName: hiddenName, keptAs: keptAs, changes: changes)
-            )
-        }
-        UndoTrailHook.keptAPageLine = { course, section, place, keptAs in
-            ActivityTrail.note(
-                .undoKeptAPageUnderAVisibleName,
-                UndoTrail.keptAPageLine(course: course, section: section, place: place, keptAs: keptAs)
-            )
-        }
-        UndoTrailHook.restoreKeptFilesLine = { course, keptAt, noArchive in
-            var why: ActivityTrail.KeptBecause = ActivityTrail.KeptBecause.notInTheArchive
-            if noArchive {
-                why = ActivityTrail.KeptBecause.noArchive
+        installed.withLock { (isInstalled: inout Bool) -> Void in
+            if isInstalled {
+                return
             }
-            ActivityTrail.note(
-                .courseRestoreKeptFiles, ActivityTrail.courseRestoreKeptFilesLine(keptAt: keptAt, why: why),
-                course: course, section: 0
-            )
-        }
-        UndoTrailHook.restoreStoppedPartWayLine = { course, keptAt, atTheNextReading in
-            ActivityTrail.note(
-                .courseRestoreStoppedPartWay,
-                ActivityTrail.courseRestoreStoppedPartWayLine(keptAt: keptAt, atTheNextReading: atTheNextReading),
-                course: course, section: 0
-            )
-        }
-        UndoTrailHook.setAsideByARestoreLine = { course, section, phase, files, stillJudged, closed in
-            ActivityTrail.note(
-                .undoSetAsideByARestore,
-                UndoTrail.setAsideByARestoreLine(
-                    course: course, section: section, phase: phase, files: files, stillJudged: stillJudged, closed: closed
+            isInstalled = true
+            UndoTrailHook.interruptedLine = { course, section, phase, putBack, inTheWay in
+                ActivityTrail.note(
+                    .undoRolledBack,
+                    UndoTrail.interruptedLine(course: course, section: section, phase: phase, putBack: putBack, inTheWay: inTheWay)
                 )
-            )
-        }
-        UndoTrailHook.rolledBackLine = { course, section, phase, files in
-            ActivityTrail.note(
-                .undoRolledBack,
-                UndoTrail.rolledBackLine(course: course, section: section, phase: phase, files: files)
-            )
-        }
-        UndoTrailHook.couldNotPutBackLine = { course, section, phase, leftPartWay, keptOriginals in
-            ActivityTrail.note(
-                .undoCouldNotPutBack,
-                UndoTrail.couldNotPutBackLine(course: course, section: section, phase: phase, leftPartWay: leftPartWay, keptOriginals: keptOriginals)
-            )
-        }
-        UndoTrailHook.keptAnOriginalLine = { course, section, phase, keptOriginals, noLongerInTheList in
-            ActivityTrail.note(
-                .undoKeptAnOriginal,
-                UndoTrail.keptAnOriginalLine(
-                    course: course, section: section, phase: phase,
-                    keptOriginals: keptOriginals, noLongerInTheList: noLongerInTheList
+            }
+            UndoTrailHook.couldNotRecordLine = { action, course, section, change, why in
+                ActivityTrail.note(
+                    .undoCouldNotRecordAStep,
+                    UndoTrail.couldNotRecordLine(action: action, course: course, section: section, change: change, why: why)
                 )
-            )
-        }
-        UndoTrailHook.keptWhatItReplacedLine = { course, section, isUndo, keptOriginals, keptOfWhatItHoldsNow, putBackFromAKeptOriginal, pagesOfTheStep in
-            ActivityTrail.note(
-                .undoKeptWhatItReplaced,
-                UndoTrail.keptWhatItReplacedLine(
-                    course: course, section: section, isUndo: isUndo,
-                    keptOriginals: keptOriginals, keptOfWhatItHoldsNow: keptOfWhatItHoldsNow,
-                    putBackFromAKeptOriginal: putBackFromAKeptOriginal, pagesOfTheStep: pagesOfTheStep
+            }
+            UndoTrailHook.foundAFolderSetAsideLine = { course, section, place, hiddenName, keptAs, changes in
+                ActivityTrail.note(
+                    .undoFoundAFolderSetAside,
+                    UndoTrail.foundAFolderSetAsideLine(course: course, section: section, place: place, hiddenName: hiddenName, keptAs: keptAs, changes: changes)
                 )
-            )
-        }
-        UndoTrailHook.leftNewestLine = { course, section, isUndo, refusal in
-            ActivityTrail.note(
-                .undoRefusedForAChangeLeftPartWay,
-                UndoTrail.leftNewestLine(course: course, section: section, isUndo: isUndo, refusal: refusal)
-            )
+            }
+            UndoTrailHook.keptAPageLine = { course, section, place, keptAs in
+                ActivityTrail.note(
+                    .undoKeptAPageUnderAVisibleName,
+                    UndoTrail.keptAPageLine(course: course, section: section, place: place, keptAs: keptAs)
+                )
+            }
+            UndoTrailHook.restoreKeptFilesLine = { course, keptAt, noArchive in
+                var why: ActivityTrail.KeptBecause = ActivityTrail.KeptBecause.notInTheArchive
+                if noArchive {
+                    why = ActivityTrail.KeptBecause.noArchive
+                }
+                ActivityTrail.note(
+                    .courseRestoreKeptFiles, ActivityTrail.courseRestoreKeptFilesLine(keptAt: keptAt, why: why),
+                    course: course, section: 0
+                )
+            }
+            UndoTrailHook.restoreStoppedPartWayLine = { course, keptAt, atTheNextReading in
+                ActivityTrail.note(
+                    .courseRestoreStoppedPartWay,
+                    ActivityTrail.courseRestoreStoppedPartWayLine(keptAt: keptAt, atTheNextReading: atTheNextReading),
+                    course: course, section: 0
+                )
+            }
+            UndoTrailHook.setAsideByARestoreLine = { course, section, phase, files, stillJudged, closed in
+                ActivityTrail.note(
+                    .undoSetAsideByARestore,
+                    UndoTrail.setAsideByARestoreLine(
+                        course: course, section: section, phase: phase, files: files, stillJudged: stillJudged, closed: closed
+                    )
+                )
+            }
+            UndoTrailHook.rolledBackLine = { course, section, phase, files in
+                ActivityTrail.note(
+                    .undoRolledBack,
+                    UndoTrail.rolledBackLine(course: course, section: section, phase: phase, files: files)
+                )
+            }
+            UndoTrailHook.couldNotPutBackLine = { course, section, phase, leftPartWay, keptOriginals in
+                ActivityTrail.note(
+                    .undoCouldNotPutBack,
+                    UndoTrail.couldNotPutBackLine(course: course, section: section, phase: phase, leftPartWay: leftPartWay, keptOriginals: keptOriginals)
+                )
+            }
+            UndoTrailHook.keptAnOriginalLine = { course, section, phase, keptOriginals, noLongerInTheList in
+                ActivityTrail.note(
+                    .undoKeptAnOriginal,
+                    UndoTrail.keptAnOriginalLine(
+                        course: course, section: section, phase: phase,
+                        keptOriginals: keptOriginals, noLongerInTheList: noLongerInTheList
+                    )
+                )
+            }
+            UndoTrailHook.keptWhatItReplacedLine = { course, section, isUndo, keptOriginals, keptOfWhatItHoldsNow, putBackFromAKeptOriginal, pagesOfTheStep in
+                ActivityTrail.note(
+                    .undoKeptWhatItReplaced,
+                    UndoTrail.keptWhatItReplacedLine(
+                        course: course, section: section, isUndo: isUndo,
+                        keptOriginals: keptOriginals, keptOfWhatItHoldsNow: keptOfWhatItHoldsNow,
+                        putBackFromAKeptOriginal: putBackFromAKeptOriginal, pagesOfTheStep: pagesOfTheStep
+                    )
+                )
+            }
+            UndoTrailHook.leftNewestLine = { course, section, isUndo, refusal in
+                ActivityTrail.note(
+                    .undoRefusedForAChangeLeftPartWay,
+                    UndoTrail.leftNewestLine(course: course, section: section, isUndo: isUndo, refusal: refusal)
+                )
+            }
         }
     }
 
@@ -426,7 +442,7 @@ nonisolated enum UndoTrail {
             why = "\(path) is in use by another program"
         case .cannotTellNow(let path):
             why = "\(path) could not be read just now"
-        case .couldNotWrite(let path):
+        case .couldNotWrite(let path, _):
             why = "nothing could be written beside \(path) (the disk may be full)"
         case .changedSince(let path, _):
             why = "\(path) changed while it was being put back"
@@ -434,6 +450,8 @@ nonisolated enum UndoTrail {
             why = "what it needs for \(path) is no longer in the list"
         case .notReadable:
             why = "it holds something this version cannot read"
+        case .websiteBeforeUnknown(let target):
+            why = "what \(target) showed before the deploy was never read"
         }
         return UndoTrail.prefix(course: course, section: section)
             + "\(which) was refused: a change that stopped part way could not be put back yet, because \(why). "
@@ -626,9 +644,19 @@ nonisolated enum UndoTrashLocation {
 
     /// A test hands in a Trash of its own (one that fails as a drive with
     /// no Trash does, say). Nil in the app.
-    nonisolated(unsafe) static var override: UndoTrashing?
+    static let overrideSeam: UndoSeam<UndoTrashing?> = UndoSeam(nil)
 
     // MARK: - Computed properties
+
+    /// `overrideSeam`'s value, read and written under its lock.
+    static var override: UndoTrashing? {
+        get {
+            return overrideSeam.value
+        }
+        set {
+            overrideSeam.value = newValue
+        }
+    }
 
     static var forThisProcess: UndoTrashing {
         if let override {

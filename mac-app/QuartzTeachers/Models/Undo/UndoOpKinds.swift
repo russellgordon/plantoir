@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 // The op kinds U2 defines (#899): what each one's content is, how it is
 // checked against what is there now, and how it is moved one way or the
@@ -1980,6 +1981,10 @@ nonisolated extension UndoExternalPlaces {
 
 /// The app's own preferences (`PlantoirDefaults.shared`, the one store, which follows `--state-dir`), named
 /// `preference:<key>`.
+///
+/// Stays `@unchecked Sendable` (#1094): its one stored property is a `let`
+/// holding a `UserDefaults`, which Apple documents as thread-safe but the
+/// SDK does not mark `Sendable`; nothing else is stored.
 nonisolated struct UndoAppPreferences: UndoExternalPlaces, @unchecked Sendable {
 
     // MARK: - Stored properties
@@ -2058,30 +2063,26 @@ nonisolated enum UndoMaintainers {
     /// list's thread or inside its lock (the hard review of U2b, MEDIUM 5).
     typealias Runner = @Sendable (UndoOp, URL) async -> Void
 
-    nonisolated(unsafe) private static var runners: [String: Runner] = [:]
-
-    private static let guardLock: NSLock = NSLock()
+    private static let runners: Mutex<[String: Runner]> = Mutex([:])
 
     // MARK: - Functions
 
     static func register(_ maintainer: String, _ runner: @escaping Runner) {
-        guardLock.lock()
-        runners[maintainer] = runner
-        guardLock.unlock()
+        runners.withLock { (registered: inout [String: Runner]) -> Void in
+            registered[maintainer] = runner
+        }
     }
 
     static func forget(_ maintainer: String) {
-        guardLock.lock()
-        runners[maintainer] = nil
-        guardLock.unlock()
+        runners.withLock { (registered: inout [String: Runner]) -> Void in
+            registered[maintainer] = nil
+        }
     }
 
     static func runner(for maintainer: String) -> Runner? {
-        guardLock.lock()
-        defer {
-            guardLock.unlock()
+        return runners.withLock { (registered: inout [String: Runner]) -> Runner? in
+            return registered[maintainer]
         }
-        return runners[maintainer]
     }
 
     /// Whether every one of these ops has a runner.

@@ -41,8 +41,9 @@ nonisolated enum UnitTestHostWindows {
     /// under it and for the window growing.
     static let margin: CGFloat = 4000
 
-    /// Set once, by `installIfThisIsTheUnitTestHost()`.
-    nonisolated(unsafe) static var isInstalled: Bool = false
+    /// Set once, by `installIfThisIsTheUnitTestHost()`, which runs on the
+    /// main actor, and read only there (#1094).
+    @MainActor static var isInstalled: Bool = false
 
     // MARK: - Functions
 

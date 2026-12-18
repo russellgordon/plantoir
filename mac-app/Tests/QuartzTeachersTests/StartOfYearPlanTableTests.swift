@@ -26,13 +26,11 @@ final class StartOfYearPlanTableTests: XCTestCase {
         trailFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("start-of-year-table-trail-\(UUID().uuidString)")
         ActivityTrail.store = ProblemReportStore(folderURL: trailFolder)
-        StartOfYearUndoRegistry.shared.forgetAll()
     }
 
     override func tearDown() async throws {
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: trailFolder)
-        StartOfYearUndoRegistry.shared.forgetAll()
     }
 
     // MARK: - The rows
@@ -471,7 +469,7 @@ final class StartOfYearPlanTableTests: XCTestCase {
 
     static func model(_ made: AssistFixture.Made, scheduledDeploy: Date? = nil) -> StartOfYearSheetModel {
         return StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady,
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
             today: { return CalendarDay(year: 2026, month: 9, day: 8)! },
             backUp: { _, _, _ in
                 throw CocoaError(.fileWriteNoPermission)

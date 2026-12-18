@@ -545,10 +545,12 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         _ = try FolderIdentityFile.identifier(forWorkingFolder: fixture.rootURL)
         let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
         let asItWas: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
-        let previousHook: ((String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
-        var changes: [UndoUnrecordedChange] = []
+        let previousHook: (@Sendable (String, String, Int?, UndoUnrecordedChange, String) -> Void)? = UndoTrailHook.couldNotRecordLine
+        let changes: UndoSeam<[UndoUnrecordedChange]> = UndoSeam([])
         UndoTrailHook.couldNotRecordLine = { (_: String, _: String, _: Int?, change: UndoUnrecordedChange, _: String) in
-            changes.append(change)
+            changes.change { (all: inout [UndoUnrecordedChange]) in
+                all.append(change)
+            }
         }
         defer { UndoTrailHook.couldNotRecordLine = previousHook }
         try? FileManager.default.removeItem(at: listFolder)
@@ -556,7 +558,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         await workspace.restoreBackup(try WholeCourseRestoreDoorTests.backup(fixture))
         try FileManager.default.removeItem(at: listFolder)
         XCTAssertEqual(workspace.backupProblem, JournaledStepError.couldNotRecordTheStep.localizedDescription)
-        XCTAssertEqual(changes, [.nothingWasChanged], "the trail says nothing was changed")
+        XCTAssertEqual(changes.value, [.nothingWasChanged], "the trail says nothing was changed")
         XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), asItWas, "nothing moved")
     }
 

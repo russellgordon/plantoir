@@ -21,8 +21,15 @@ final class PageTablesSheetTests: XCTestCase {
     /// (07da7b4be, macOS 26.6; the record is the piece's closing comment).
     /// A sheet opens at its fitted size, so these are the sizes a teacher saw.
     static let soyWorstCaseHeight: CGFloat = 606
-    static let soyTwentyClassesHeight: CGFloat = 478
-    static let soyFewPagesHeight: CGFloat = 466
+    /// 478 on dev; 454 since Round 33 number 3 of 2026-12-12-RULINGS-pm
+    /// (2026-12-17) took away the sheet's own Undo and with it the plan's last
+    /// note, "This undo is kept only while Plantoir is open. Quitting ends
+    /// it." (`undoEndsWhenYouQuit`, dropped on both platforms): one line of
+    /// secondary text and its spacing, 24 pt, and nothing else. The three
+    /// rows lose the same line (466 to 442); the worst case's notes are
+    /// already at their cap, so it still opens at 606.
+    static let soyTwentyClassesHeight: CGFloat = 454
+    static let soyFewPagesHeight: CGFloat = 442
     static let planOfTwentyOnePagesHeight: CGFloat = 454
     static let hidePlanOfTwoRowsHeight: CGFloat = 214
     static let finishedTextHeight: CGFloat = 124
@@ -39,7 +46,6 @@ final class PageTablesSheetTests: XCTestCase {
     override func tearDown() async throws {
         SectionMenuActivity.reset()
         SectionSchedulePrompt.shared.stopAsking()
-        StartOfYearUndoRegistry.shared.forgetAll()
         try await super.tearDown()
     }
 

@@ -85,6 +85,15 @@ nonisolated enum EditUndoForTheWindow: Equatable, Sendable {
     case greyed
     /// Nothing moved, and the menu says these words (Round 21).
     case refused(EditUndoMessage)
+    /// Cancel was chosen at the Obsidian question: nothing moved, the menu
+    /// says nothing, and the window says so (Round 37 number 3); the item's
+    /// title as the menu drew it.
+    case cancelled(title: String)
+    /// Nothing moved: the step was refused and is still on the list, but
+    /// no words are ruled for why (a file of Plantoir's own, a step this
+    /// version cannot read). The menu says nothing; so does the window,
+    /// never "nothing to undo" (the review of Mac A, M1).
+    case refusedWithoutWords
     /// Nothing moved, and the menu says nothing (not available, nothing to
     /// undo, another step newest).
     case movedNothing
@@ -292,6 +301,10 @@ final class EditUndoCommandsModel {
     /// for Delete Website; and the host that deletes it.
     @ObservationIgnored let askAboutTheNewWebsite: @MainActor (_ title: String, _ message: String) async -> Bool
 
+    /// The alert when that website could not be deleted (Round 35 number
+    /// 1), answering true for Try Again.
+    @ObservationIgnored let tellTheNewWebsiteWasNotDeleted: @MainActor (_ title: String, _ message: String) async -> Bool
+
     @ObservationIgnored let newWebsiteHost: @MainActor () async -> UndoWebsiteHost
 
     @ObservationIgnored private var listening: Task<Void, Never>?
@@ -345,6 +358,9 @@ final class EditUndoCommandsModel {
         askAboutTheNewWebsite: @escaping @MainActor (_ title: String, _ message: String) async -> Bool = { (_: String, _: String) async -> Bool in
             return false
         },
+        tellTheNewWebsiteWasNotDeleted: @escaping @MainActor (_ title: String, _ message: String) async -> Bool = { (_: String, _: String) async -> Bool in
+            return false
+        },
         newWebsiteHost: @escaping @MainActor () async -> UndoWebsiteHost = { () async -> UndoWebsiteHost in
             return UndoNoWebsiteHost()
         }
@@ -364,6 +380,7 @@ final class EditUndoCommandsModel {
         self.windowChosenIn = windowChosenIn
         self.showSection = showSection
         self.askAboutTheNewWebsite = askAboutTheNewWebsite
+        self.tellTheNewWebsiteWasNotDeleted = tellTheNewWebsiteWasNotDeleted
         self.newWebsiteHost = newWebsiteHost
     }
 
@@ -462,6 +479,9 @@ final class EditUndoCommandsModel {
             },
             askAboutTheNewWebsite: { (title: String, message: String) async -> Bool in
                 return EditUndoCommandsModel.showTheNewWebsiteQuestion(title: title, message: message)
+            },
+            tellTheNewWebsiteWasNotDeleted: { (title: String, message: String) async -> Bool in
+                return EditUndoCommandsModel.showTheNewWebsiteWasNotDeleted(title: title, message: message)
             },
             newWebsiteHost: { () async -> UndoWebsiteHost in
                 return UndoWebsiteHostOverHTTPS(cloudflareAccountID: AppSettings.shared.cloudflareAccountID)
@@ -681,7 +701,7 @@ final class EditUndoCommandsModel {
             let closeAndMove: Bool = await askToCloseObsidian(request, direction)
             if !closeAndMove {
                 await menuState.refresh()
-                return EditUndoForTheWindow.movedNothing
+                return EditUndoForTheWindow.cancelled(title: title)
             }
             // Judged once more after yes, before Obsidian is quit: the
             // question may have stayed open while another change landed
@@ -789,6 +809,9 @@ final class EditUndoCommandsModel {
         }
         if let refusalWords {
             return EditUndoForTheWindow.refused(refusalWords)
+        }
+        if case .refused = outcome {
+            return EditUndoForTheWindow.refusedWithoutWords
         }
         return EditUndoForTheWindow.movedNothing
     }
@@ -901,7 +924,7 @@ final class EditUndoCommandsModel {
         let host: UndoWebsiteHost = await newWebsiteHost()
         _ = await UndoNewWebsiteAfterRollOver.afterTheUndo(
             step: step, leftApart: leftApart, root: root, course: course, section: section,
-            ask: askAboutTheNewWebsite, host: host
+            ask: askAboutTheNewWebsite, tellNotDeleted: tellTheNewWebsiteWasNotDeleted, host: host
         )
     }
 
@@ -918,6 +941,21 @@ final class EditUndoCommandsModel {
         let keepButton: NSButton = alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.keepButton)
         deleteButton.hasDestructiveAction = true
         deleteButton.keyEquivalent = ""
+        keepButton.keyEquivalent = "\u{1b}"
+        return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+    }
+
+    /// The alert when the new website could not be deleted (Round 35 number
+    /// 1, Round 37 number 8). Apple's "Alerts": "place the button people are
+    /// most likely to choose on the trailing side", the default there; the
+    /// way out on the leading side, answering Escape. Neither is
+    /// destructive: Keep Website changes nothing. True only for Try Again.
+    static func showTheNewWebsiteWasNotDeleted(title: String, message: String) -> Bool {
+        let alert: NSAlert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.tryAgainButton)
+        let keepButton: NSButton = alert.addButton(withTitle: UndoNewWebsiteAfterRollOver.keepButton)
         keepButton.keyEquivalent = "\u{1b}"
         return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
     }
@@ -1139,6 +1177,127 @@ nonisolated enum EditUndoWording {
         return listUnreadableParts(direction, action: action).sentence
     }
 
+    /// `editUndoCouldNotBeChanged` or `editRedoCouldNotBeChanged`, as title
+    /// and message (Round 33 number 1): a teacher's page or folder that could
+    /// not be changed.
+    static func couldNotBeChangedParts(_ direction: UndoDirection, action: String, page: String) -> EditUndoMessage {
+        let item: String = UndoMenuTitles.word(direction)
+        return EditUndoMessage(
+            title: "Plantoir could not \(verb(direction)) \(action), because “\(page)” could not be changed.",
+            message: "Wait a moment, then choose Edit > \(item) again."
+        )
+    }
+
+    /// The same as one sentence.
+    static func couldNotBeChanged(_ direction: UndoDirection, action: String, page: String) -> String {
+        return couldNotBeChangedParts(direction, action: action, page: page).sentence
+    }
+
+    /// `editUndoSettingsCouldNotBeChanged` or its Redo: the course's
+    /// settings file, never named by its file name.
+    static func settingsCouldNotBeChangedParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+        let item: String = UndoMenuTitles.word(direction)
+        return EditUndoMessage(
+            title: "Plantoir could not \(verb(direction)) \(action), because this course's settings could not be changed.",
+            message: "Wait a moment, then choose Edit > \(item) again."
+        )
+    }
+
+    /// The same as one sentence.
+    static func settingsCouldNotBeChanged(_ direction: UndoDirection, action: String) -> String {
+        return settingsCouldNotBeChangedParts(direction, action: action).sentence
+    }
+
+    /// The Mac's words for `{disk}` in `editUndoDiskFull` (undo.wording's
+    /// `diskFullDisk.mac`, Round 33 number 1: "this Mac's disk").
+    static let diskFullDisk: String = "this Mac's disk"
+
+    /// `editUndoDiskFull` or `editRedoDiskFull`, "this Mac's disk", as
+    /// title and message.
+    static func diskFullParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+        let item: String = UndoMenuTitles.word(direction)
+        return EditUndoMessage(
+            title: "Plantoir could not \(verb(direction)) \(action), because \(diskFullDisk) is full.",
+            message: "Make some room, then choose Edit > \(item) again."
+        )
+    }
+
+    /// The same as one sentence.
+    static func diskFull(_ direction: UndoDirection, action: String) -> String {
+        return diskFullParts(direction, action: action).sentence
+    }
+
+    /// Whether a path is the course's settings file.
+    static func isTheCourseSettings(_ path: String) -> Bool {
+        return URL(fileURLWithPath: path).lastPathComponent == "course_config.json"
+    }
+
+    /// The extensions of the files Plantoir keeps for itself in a course
+    /// (its stylesheets, scripts and records), never named to a teacher.
+    static let plantoirsOwnExtensions: [String] = ["css", "scss", "js", "mjs", "ts", "json"]
+
+    /// Whether a path is one the teacher can see and knows by its name (the
+    /// review of Mac A, M1): a page, a folder, a picture, a video or any
+    /// other file of theirs, with no part hidden by a leading dot. A place
+    /// that is not a file (a setting, a website) and a file Plantoir keeps
+    /// for itself are never named.
+    static func isTheTeachersOwn(_ path: String) -> Bool {
+        if path.contains(":") && !path.hasPrefix("/") {
+            return false
+        }
+        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: true)
+        guard let last = parts.last else {
+            return false
+        }
+        for part in parts {
+            if part.hasPrefix(".") {
+                return false
+            }
+        }
+        let fileExtension: String = URL(fileURLWithPath: String(last)).pathExtension.lowercased()
+        for plantoirsOwn in plantoirsOwnExtensions {
+            if fileExtension == plantoirsOwn {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// Round 33 number 1: what a refusal other than a change since says. A
+    /// full disk says so; the course's settings are "this course's
+    /// settings"; any file or folder of the teacher's is named (a page
+    /// without ".md", any other file as the Finder shows it); a file of
+    /// Plantoir's own, and a step this version cannot read, say nothing
+    /// (the trail line names it; their words are Russell's to give).
+    static func couldNotGoAhead(_ refusal: UndoRefusal, _ direction: UndoDirection, action: String) -> EditUndoMessage? {
+        var path: String = ""
+        switch refusal {
+        case .couldNotWrite(let place, let diskIsFull):
+            if diskIsFull {
+                return diskFullParts(direction, action: action)
+            }
+            path = place
+        case .fileIsInUse(let place):
+            path = place
+        case .cannotTellNow(let place):
+            path = place
+        case .contentMissing(let place):
+            path = place
+        case .changedSince, .notReadable, .websiteBeforeUnknown:
+            return nil
+        }
+        if path.isEmpty {
+            return nil
+        }
+        if isTheCourseSettings(path) {
+            return settingsCouldNotBeChangedParts(direction, action: action)
+        }
+        if !isTheTeachersOwn(path) {
+            return nil
+        }
+        return couldNotBeChangedParts(direction, action: action, page: pageName(path))
+    }
+
     /// `undoRenameCourseObsidianDidNotClose` or its Redo; for the steps
     /// that take a folder away, the same sentence with the action's own name
     /// (no ruled words of their own: parked, #899 u7-25).
@@ -1162,6 +1321,8 @@ nonisolated enum EditUndoWording {
             return "Import for Reference"
         case .undoKeepACopyForReference:
             return "Keep a Copy for Reference"
+        case .redoRemoveCourse:
+            return "Remove Course"
         }
     }
 
@@ -1180,7 +1341,8 @@ nonisolated enum EditUndoWording {
         return nil
     }
 
-    /// A page as the sentence names it: its file name, without ".md".
+    /// A page as the sentence names it: its file name, without ".md"; any
+    /// other file or folder by its whole name, extension kept.
     static func pageName(_ path: String) -> String {
         let fileName: String = URL(fileURLWithPath: path).lastPathComponent
         if fileName.lowercased().hasSuffix(".md") {
@@ -1207,7 +1369,7 @@ nonisolated enum EditUndoWording {
         switch outcome {
         case .refused(let refusal, let clearedTheList):
             guard case .changedSince(let firstPath, _) = refusal else {
-                return nil
+                return couldNotGoAhead(refusal, direction, action: action)
             }
             let parts: EditUndoMessage = refusedChangedSinceParts(direction, action: action, page: pageName(firstPath))
             if clearedTheList {
@@ -1239,9 +1401,12 @@ nonisolated enum EditUndoWording {
         case .changedSince(let firstPath, _):
             path = firstPath
             alert = UndoDeployStep.Alert.changedSince
+        case .websiteBeforeUnknown(let target):
+            path = target
+            alert = UndoDeployStep.Alert.beforeUnknown
         case .cannotTellNow(let place):
             path = place
-        case .couldNotWrite(let place):
+        case .couldNotWrite(let place, _):
             path = place
         default:
             return .notAWebsite
@@ -1270,12 +1435,17 @@ nonisolated enum EditUndoWording {
                 return "\(path) is in use by another program"
             case .cannotTellNow(let path):
                 return "\(path) could not be read just now"
-            case .couldNotWrite(let path):
+            case .couldNotWrite(let path, let diskIsFull):
+                if diskIsFull {
+                    return "nothing could be written to \(path), because the disk is full"
+                }
                 return "nothing could be written to \(path)"
             case .contentMissing(let path):
                 return "what \(path) held before is no longer kept"
             case .notReadable:
                 return "the step could not be read by this version"
+            case .websiteBeforeUnknown(let target):
+                return "\(target) could not be put back, because what it showed before the deploy was never read"
             }
         case .anotherChangeIsUnderWay:
             return "another change was under way"

@@ -249,7 +249,17 @@ enum CourseRestorer {
     /// Tests only: called with the staging folder once Restore from
     /// Archived has unpacked into it and before its step, the moment a
     /// kill would leave it behind. Nil everywhere else.
-    nonisolated(unsafe) static var whileStaged: ((URL) -> Void)? = nil
+    nonisolated static let whileStagedSeam: LockedValue<(@Sendable (URL) -> Void)?> = LockedValue(nil)
+
+    /// `whileStagedSeam`'s value, read and written under its lock (#1094).
+    nonisolated static var whileStaged: (@Sendable (URL) -> Void)? {
+        get {
+            return whileStagedSeam.value
+        }
+        set {
+            whileStagedSeam.value = newValue
+        }
+    }
 
     /// Restores one archived item. The content is live again, and the list
     /// of archived things does not include it.
@@ -1040,12 +1050,14 @@ enum CourseRestorer {
     /// How a one-section restore moves a file, and what it does at each
     /// `SwapPoint`. `real` everywhere but the tests, which make a move fail
     /// part way, or stop the restore between staging and the swap.
-    nonisolated struct SectionSwapHooks {
+    /// `Sendable`, so a test's hooks can go with a restore run off the main
+    /// actor (#1094).
+    nonisolated struct SectionSwapHooks: Sendable {
 
         // MARK: - Stored properties
 
-        let move: (URL, URL) throws -> Void
-        let reached: (SwapPoint) throws -> Void
+        let move: @Sendable (URL, URL) throws -> Void
+        let reached: @Sendable (SwapPoint) throws -> Void
 
         // MARK: - Computed properties
 
