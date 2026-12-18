@@ -37,3 +37,16 @@ VM A, runs/s4b-5 at e336fc918: 12 classes (the 7 new tests, `UndoReplaceContents
 - Undo of a restore of a course kept for reference leaves it unlocked (S4a's line).
 - The backup renamed by hand before Redo: Redo greyed (identity).
 - A backup outside the working folder (never in the app, where Backups is inside it; only older tests do it): no step, the restore goes ahead as before. Trail: the restore's own line, no step on the list.
+
+## Second writer (from 22:20, hard stop 01:00)
+
+Tests first b7247b93e (built; red at runtime in s4b-6 and s4b-7's red check, 3 of 10) and fcf10fc39 (the two-op test).
+
+- Item 1: recovery settles the course's unfinished restore (`RestoreSettle`) before judging an arrival's `createTree` (`UndoRestoreBackupStep.IsAnArrival`, `UndoReplaceContents.SettleTheCourses` takes the arrival's createTree too). Test `AKilledArrivalIsAllOrNone`: the step in flight at `record swapping`, the record's `journalStep` naming it at the move, a kill at every point (folder and list copied at the point, put back after, owner and process gone, recovery, the next reading): all or none, no staging with a record, no step in flight. Its last point is after the close: an arrival keeps no set-aside copy, so no hook falls between `done` and the close.
+- Must-fail row 4 (stayed green): the swap's set-aside ran on the app's list, not the test's, so the step was never in reach. `RestoreWholeCourse(…, undo)` now hands the swap the same list the step is on (in the app both were already the working folder's own). Row 4 unchanged; it should now go red.
+- Item 2: Redo of an arrival from a small backup puts its pictures back from the store before the listing check (`UndoHeldByZip.PutBackPictures`, the mac's `putBackPictures`). Test `RedoOfASmallBackupPutsItsPicturesBack` (also asserts the `storeHeld` op). Over a course: `RedoOfASmallBackupOverTheCoursePutsItsPicturesBack` (the S4a review's owed test; the path was already there).
+- Item 3: recovery puts a mixed step's course contents back by the restore the other way before the swap (`UndoRecovery`, the mac's 1246); stopped or refused leaves the step in flight. Test `UndoReplaceContentsTests.ATwoOpStepKilledAtEachPointIsAllOrNone` (3 points). The mac's "other part refused at the swap" test not copied.
+- Item 4: `UndoReplaceContents.Perform` writes `course restore stopped part way` on a stop and `course restore kept files` for what it kept (the S4a review's LOW 1). Test `WhatARedoKeepsInBackupsIsOnTheTrail`. The settle's lines were already written by `RestoreSettle` (`ActivityTrail.NoteSettled`).
+- Item 5, S4a review: LOW 1 (above), LOW 2 (the in-lock set-aside gets recovery's trail: `Seams.HeldListTrail`), LOW 3 (the archived route notes the engine's kinds: ran out of space, a move failed, stopped part way), LOW 5 (S4a's notes corrected), LOW 6 (two stale comments). LOW 4 (test 12's record shape) not done. S3 review: LOW 3's comment fixed; its dead branch kept (ModelTests pins its words). S3 LOW 2's and 4's tests not done.
+- Must-fail rows 11 to 16 added (16 rows), not run.
+- Guest script `vm-tools/guest/949-s4b-failtext.ps1`: a failed test's message from the last `winvm suite` run.
