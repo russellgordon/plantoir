@@ -3327,6 +3327,11 @@ public sealed partial class AssistWorkspace
                     step.Write(full, updated);
                     if (classPaths.Contains(date.RelativePath)) classes++; else materials++;
                 }
+                // The leftovers before the timetable, so the step's files are
+                // in the contract's order with Windows' own timetable file last
+                // (rollOverKeepingTheWebsite; #949 S7b1).
+                if (isARollover)
+                    LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
                 if (plan.AllMeetings.Count > 0)
                 {
                     try
@@ -3343,8 +3348,6 @@ public sealed partial class AssistWorkspace
                         throw new IOException(TimetableMemory.WhyTheClassDatesCouldNotBeRead(error), error);
                     }
                 }
-                if (isARollover)
-                    LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
                 step.KeepsTheFrontPageTrue(section, SectionIndex.PathFor(course, section));
             }
             finally { PlanningThrough = null; }
