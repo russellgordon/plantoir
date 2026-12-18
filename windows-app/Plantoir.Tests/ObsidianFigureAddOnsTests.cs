@@ -231,6 +231,11 @@ public sealed class ObsidianFigureAddOnsTests : IDisposable
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, $"Lesson {i}.md"), $"# Lesson {i}\n\nSome words about tikz.\n\n```python\nprint({i})\n```\n");
         }
+        // The pages were written a moment ago, and Windows security inspects a new file the first
+        // time it is opened: for an ordinary user on the test PC that first pass alone cost twice the
+        // limit (#1107), while a second pass cost what an administrator's did. A teacher's pages are
+        // not new each time, so the first pass is read here, untimed, and the scan itself is timed.
+        Assert.Empty(ObsidianFigureAddOns.KindsUsed(course, AllKinds));
         var watch = Stopwatch.StartNew();
         Assert.Empty(ObsidianFigureAddOns.KindsUsed(course, AllKinds));
         watch.Stop();
