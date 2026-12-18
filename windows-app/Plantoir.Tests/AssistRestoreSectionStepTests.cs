@@ -114,7 +114,7 @@ public sealed class AssistRestoreSectionStepTests : IDisposable
 
     /// <summary>The window's restore as its button runs it, with this test's list.</summary>
     private CourseRestorer.SectionPutBack Restore(string zip, UndoForThisProcess list, CourseRestorer.SectionSwapHooks? hooks = null) =>
-        AssistSectionRestore.RestoreSayingWhatWasKept(zip, Code, Section, Courses,
+        CourseRestorer.RestoreSectionSayingWhatWasKept(Section, new BackupItem(Code, DateTime.Now, zip), Courses,
             () => new UndoListForARestore(list.Journal, list.Trail, UndoDoor.FinishWait), hooks, asOneStep: true, undo: list);
 
     private string HeldPlace => Path.Combine(Folder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));

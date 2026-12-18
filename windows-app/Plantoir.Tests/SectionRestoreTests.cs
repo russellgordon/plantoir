@@ -293,7 +293,7 @@ public sealed class SectionRestoreTests : IDisposable
             AssistWording.SharedPageWhoseSettingCouldNotBePutBack("{section}"));
         Assert.Equal(wording["sharedPagesWhoseSettingsCouldNotBePutBack"]!.ToString(),
             AssistWording.SharedPagesWhoseSettingsCouldNotBePutBack(2, "{section}"));
-        Assert.EndsWith(AssistWording.SharedPagesWhoseSettingsCouldNotBePutBack(3, "1"),
+        Assert.EndsWith(AssistWording.SharedPagesWhoseSettingsCouldNotBePutBack(3, "1") + " " + AssistSectionRestore.EditUndoTakesItBack,
             AssistSectionRestore.DoneMessage("ICS3U", 1, 3));
         Assert.Equal("left the settings of 1 page as they were while putting the section back: no room at the top for a new setting",
             Plantoir.Core.Scripting.ActivityTrail.PageSettingsLeftAsTheyWereLine("putting the section back", 1));

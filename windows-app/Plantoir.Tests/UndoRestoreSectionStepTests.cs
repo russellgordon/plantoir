@@ -300,10 +300,12 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         string zip = MakeTheBackup(InTheBackup);
         var item = new BackupItem(Code, DateTime.Now, zip);
         MenuSectionRestore.Result result = MenuSectionRestore.Run(Section, item, TheCourseNow(), OneSectionRestore.ReadFacts(zip), Courses, () => null);
-        Assert.True(result.Finished, result.Message);
+        Assert.True(result.Finished, "not finished: " + result.Title + " / " + result.Message);
         UndoDoor door = UndoLists.Current.ForWorkingFolder(Folder).Door();
-        Assert.True(door.JudgeForTheMenu(true).IsEnabled, "the restore is a step on the folder's list");
-        Assert.Equal(UndoOutcomeKind.Undone, door.Undo().Kind);
+        var judged = door.JudgeForTheMenu(true);
+        Assert.True(judged.IsEnabled, "the restore is a step on the folder's list: " + judged + " / trail: " + string.Join(" | ", _undoTrail));
+        UndoOutcome undone = door.Undo();
+        Assert.True(undone.Kind == UndoOutcomeKind.Undone, "undo: " + undone);
         Assert.Equal(AsItIsNow["section2/Day 1.md"], File.ReadAllText(Path.Combine(Course, "section2", "Day 1.md")));
     }
 }
