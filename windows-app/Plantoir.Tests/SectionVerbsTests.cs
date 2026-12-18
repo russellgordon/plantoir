@@ -12,7 +12,7 @@ namespace Plantoir.Tests;
 /// <summary>
 /// The Section menu's runner for one window (#489, the mac's
 /// <c>SectionVerbsTests</c>): the calls it builds in code, the one runner entry
-/// they go through, Undo Last Change's place, the trail's "ran from a menu"
+/// they go through, the trail's "ran from a menu"
 /// lines, and the claim the in-app assistant meets.
 /// </summary>
 [Collection(SharedActivityState.Name)]

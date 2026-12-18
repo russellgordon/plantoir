@@ -174,39 +174,6 @@ public sealed class UndoFilesContractTests : IDisposable
                      UndoVerdict.Of(path, new UndoHistory.FileState(null, "the page as the change left it")));
     }
 
-    /// <summary>
-    /// The start-of-year undo sheet sorts pages by the undo's own verdict
-    /// before the teacher agrees, and the undo agrees with it: a page already
-    /// back is in neither list and is not counted as put back.
-    /// </summary>
-    [Fact]
-    public void TheStartOfYearUndoSortsPagesByTheSameVerdict()
-    {
-        string folder = MakeFolder();
-        string untouched = Path.Combine(folder, "a.md"), back = Path.Combine(folder, "b.md"), edited = Path.Combine(folder, "c.md");
-        File.WriteAllText(untouched, "after a");
-        File.WriteAllText(back, "before b");
-        File.WriteAllText(edited, "after c, edited since");
-        var written = new Dictionary<string, (string Before, string After)>
-        {
-            [untouched] = ("before a", "after a"), [back] = ("before b", "after b"), [edited] = ("before c", "after c"),
-        };
-
-        var (wouldPutBack, wouldLeave) = AssistWorkspace.WhatAnUndoWouldDo(written);
-        Assert.Equal(new[] { untouched }, wouldPutBack);
-        Assert.Equal(new[] { edited }, wouldLeave);
-
-        var (putBack, left) = AssistWorkspace.UndoStartOfYear(written);
-        Assert.Equal(wouldPutBack, putBack);
-        Assert.Equal(wouldLeave, left);
-        Assert.Equal("before a", File.ReadAllText(untouched));
-        Assert.Equal("before b", File.ReadAllText(back));
-        Assert.Equal("after c, edited since", File.ReadAllText(edited));
-
-        File.WriteAllText(edited, "before c");
-        Assert.Equal((0, 0), (AssistWorkspace.WhatAnUndoWouldDo(written).PutBack.Count, AssistWorkspace.WhatAnUndoWouldDo(written).LeftAsTheyAre.Count));
-    }
-
     private static UndoHistory.Entry Change(Dictionary<string, UndoHistory.FileState> files) =>
         new("published 2 pages", DateTime.Now, files);
 

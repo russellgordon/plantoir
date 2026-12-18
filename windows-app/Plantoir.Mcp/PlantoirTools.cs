@@ -2316,25 +2316,18 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     // ---- Shared ----------------------------------------------------------
 
     /// <summary>
-    /// After every call, in the request filter every client meets: where the
-    /// change at the top of the undo list was made, recorded per undo entry
-    /// from the call's own course and section, and — on the Section menu's
-    /// server only (#489) — sent in <c>_meta</c> as
-    /// <see cref="AssistWorkspace.LastChangeKey"/> and
-    /// <see cref="AssistWorkspace.ChangesToUndoKey"/>, so the window greys Undo
-    /// Last Change everywhere but the section the last change was made to —
-    /// and <see cref="AssistWorkspace.ChangedKey"/>, whether this call changed
-    /// anything at all.
+    /// After every call, in the request filter every client meets: on the
+    /// Section menu's server only (#489), sent in <c>_meta</c> as
+    /// <see cref="AssistWorkspace.ChangesToUndoKey"/>, how many changes the
+    /// server's list holds, and <see cref="AssistWorkspace.ChangedKey"/>,
+    /// whether this call changed anything at all, for the window's trail line.
     /// </summary>
-    public static CallToolResult AfterCall(AssistWorkspace workspace, UndoHistory.Entry? topBefore,
-                                           string? course, int? section, CallToolResult result)
+    public static CallToolResult AfterCall(AssistWorkspace workspace, UndoHistory.Entry? topBefore, CallToolResult result)
     {
         // Read for every client, so the no-undo-entry note never outlives its call.
         bool changed = workspace.TakeWhetherTheCallChangedAnything(topBefore);
-        workspace.NoteWhereTheLastChangeWasMade(topBefore, course, section);
         if (!workspace.SpeaksFromTheMenu) return result;
         result.Meta ??= new JsonObject();
-        result.Meta[AssistWorkspace.LastChangeKey] = workspace.LastChangePlace;
         result.Meta[AssistWorkspace.ChangesToUndoKey] = workspace.History?.Entries.Count ?? 0;
         result.Meta[AssistWorkspace.ChangedKey] = changed;
         return result;

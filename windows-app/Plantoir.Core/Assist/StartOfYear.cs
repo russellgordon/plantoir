@@ -255,14 +255,6 @@ public static class StartOfYearWording
     public const string BackupFailed = "Plantoir could not save a copy of {course} first, so nothing was changed.";
     public const string WriteFailed = "Plantoir could not finish putting the pages into draft. The backup “{backup}” holds the course as it was before you pressed the button.";
     public const string NoFirstClass = "{course} Section {section} has no numbered {noun} yet, so there is no first {noun} to keep. Nothing was changed.";
-    public const string UndoTitle = "Undo Getting {course} Section {section} Ready?";
-    public const string UndoIntro = "Going back to how they were before you got this section ready for the start of the year: {pages}. Nothing changes for students until you deploy.";
-    public const string UndoSkipped = "Changed after that, so staying as they are: {pages}.";
-    public const string UndoButton = "Put Them Back";
-    public const string Undone = "Put back as they were: {pages}.";
-    public const string UndoLeftSome = "Left as they are, because they changed after the section was got ready: {pages}. The backup “{backup}” holds them as they were.";
-    public const string UndoHasEnded = "This can no longer be undone here: the section has been deployed, or its pages have changed, since.";
-    public const string BackupHoldsIt = "The backup “{backup}” holds the course as it was before.";
 
     /// <summary>
     /// After Go, under the message (Round 33 number 3 of 2026-12-12-RULINGS-pm,
@@ -271,8 +263,6 @@ public static class StartOfYearWording
     /// </summary>
     public static string FinishedText(string message, string backupName) =>
         message + "\n\n" + TakeThisBack.Replace("{backup}", backupName, StringComparison.Ordinal);
-    /// <summary>The undo sheet and its result when every page is already as it was (#564, mac #555), never "0 pages".</summary>
-    public const string UndoAllAlreadyBack = "Everything is already as it was before this change.";
     /// <summary>Go stopped part way (#899 W8c-2a, the mac's restore offer): what the sheet says, then <see cref="RestoreOffer"/>.</summary>
     public const string StoppedPartWay = "Plantoir stopped part way through putting the pages into draft, so Section {section} of {course} now has some pages in draft and some as they were.";
     public const string RestoreOffer = "Restore Course puts {course} back as it was before you pressed Put These into Draft, from the backup “{backup}”. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.";
@@ -295,10 +285,7 @@ public static class StartOfYearWording
         ["scheduledDeploy"] = ScheduledDeployTemplate, ["firstClassIsHidden"] = FirstClassIsHiddenTemplate,
         ["goButton"] = GoButton, ["nothingToDo"] = NothingToDoTemplate, ["done"] = Done, ["takeThisBack"] = TakeThisBack,
         ["changedSinceShown"] = ChangedSinceShown, ["deployUnderWay"] = DeployUnderWay, ["backupFailed"] = BackupFailed,
-        ["writeFailed"] = WriteFailed, ["noFirstClass"] = NoFirstClass, ["undoTitle"] = UndoTitle, ["undoIntro"] = UndoIntro,
-        ["undoSkipped"] = UndoSkipped, ["undoButton"] = UndoButton, ["undone"] = Undone, ["undoLeftSome"] = UndoLeftSome,
-        ["undoHasEnded"] = UndoHasEnded, ["backupHoldsIt"] = BackupHoldsIt,
-        ["undoAllAlreadyBack"] = UndoAllAlreadyBack,
+        ["writeFailed"] = WriteFailed, ["noFirstClass"] = NoFirstClass,
         ["stoppedPartWay"] = StoppedPartWay, ["restoreOffer"] = RestoreOffer,
         ["leaveAsItIsButton"] = LeaveAsItIsButton, ["restoreCourseButton"] = RestoreCourseButton,
         ["wheel"] = Wheel,

@@ -175,18 +175,8 @@ builder.Services.AddMcpServer(options =>
             workspace.MenuOfTheChange = Plantoir.Core.Models.SubjectMenuLayout.Menu.Section;
             workspace.MenuCourseOfTheCall = null;
         }
-        return PlantoirTools.AfterCall(workspace, topBefore, Text(arguments, "course"), Number(arguments, "section"), result);
+        return PlantoirTools.AfterCall(workspace, topBefore, result);
     }));
-
-static string? Text(Dictionary<string, System.Text.Json.JsonElement>? arguments, string key) =>
-    arguments is not null && arguments.TryGetValue(key, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
-        ? value.GetString() : null;
-
-static int? Number(Dictionary<string, System.Text.Json.JsonElement>? arguments, string key) =>
-    arguments is not null && arguments.TryGetValue(key, out var value)
-        ? value.ValueKind == System.Text.Json.JsonValueKind.Number && value.TryGetInt32(out int n) ? n
-          : value.ValueKind == System.Text.Json.JsonValueKind.String && int.TryParse(value.GetString(), out int m) ? m : null
-        : null;
 
 try { await builder.Build().RunAsync(); }
 finally

@@ -148,18 +148,6 @@ public class SectionMenuServerTests : IDisposable
     }
 
     [Fact]
-    public async Task TheLastChangeIsPlaced()
-    {
-        var workspace = Menu();
-        var tools = new PlantoirTools(workspace);
-
-        var before = workspace.TopOfTheUndoList;
-        await tools.PublishPages("ICS3U", 1, NoProgress, default, new[] { "section1/All Classes/Unit 1, Day 2" }, preview: false);
-        workspace.NoteWhereTheLastChangeWasMade(before, "ics3u", 1);
-        Assert.Equal("ICS3U/1", workspace.LastChangePlace);
-    }
-
-    [Fact]
     public async Task ANameNoLongerThereIsSaidInTheMenusWords_ByTheNameTicked()
     {
         var tools = new PlantoirTools(Menu());

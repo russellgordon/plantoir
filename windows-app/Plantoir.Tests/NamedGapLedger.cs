@@ -446,17 +446,6 @@ internal static class NamedGapLedger
     internal const string ObsidianVaultCases = "shared-rules.json → obsidianAddOnsForFigures.vaultCases";
 
     /// <summary>
-    /// <c>class-planning.json</c> → <c>duplicatingAsTheNextClass.cases</c>, by
-    /// case <c>name</c>: a case whose <c>expectUndoEntries</c> this app does
-    /// not record, because the entry is the old in-memory list's and Windows'
-    /// final form is the journal step (W7 for #899). A held case must still
-    /// record NO entry here, and everything else it says is asserted exactly
-    /// (<c>AddClassContractTests.TheMenusCopyIsTheContracts</c>). Wired in by
-    /// #927 (2026-11-20).
-    /// </summary>
-    internal const string MenuCopyUndoEntries = "class-planning.json → duplicatingAsTheNextClass (expectUndoEntries)";
-
-    /// <summary>
     /// <c>shared-rules.json</c> → <c>undo.recoveryCases</c>, by case <c>name</c>:
     /// a case that needs a key this replay does not check yet (U2b's
     /// <c>withAMove</c>, <c>withATree</c>, <c>withAPreference</c>,
@@ -627,7 +616,6 @@ internal static class NamedGapLedger
     private const string Reason1092MacB = "the mac's Mac B for #1092 (2026-12-17, Round 37 number 10): Remove Course, and Redo Remove Course, ask before a course open in Obsidian is taken away (the rename's test of open), in place of Remove Course's own question; titled undoObsidianHoldTitle, buttons removeCourseObsidianHoldButton (Redo: undoObsidianHoldRedoButton) and Cancel; on yes Obsidian is quit before anything is written, the archive included; still running: removeCourseObsidianDidNotClose or redoRemoveCourseObsidianDidNotClose, titled renameCourseObsidianDidNotCloseTitle, nothing changed. Windows builds it as S6 (UndoObsidianHold's Redo of a removeCourse step's removeTree, and its sidebar's Remove Course); until then none of these is said here";
     private const string Reason899U7_28 = "the mac's u7-28 for #899 (2026-12-17): after an Undo of Roll Over to a New Year whose new website was deployed since, one alert in Russell's words (Round 22 number 1; shared-rules.json -> undo.wording: undoRollOverNewWebsiteTitle, undoRollOverNewWebsiteMessage, Keep Website and Delete Website), Keep Website changing nothing and Delete Website deleting the website on its host and putting last year's record back; the trail writes the answer under 'undid or redid a change'; Windows' copy of U7 asks it, and until then says none of the four";
     private const string Reason899U7 = "the mac's u7-9 for #899 (2026-12-13): setting a deploy for later (scheduleDeploy, made by the sheet or either assistant) and cancelling one (cancelScheduledDeploy, made by the menu or either assistant) are each ONE section step whose one op is the external target scheduledDeploy:<label>, standing apart: a set from not set (or, setting the section again, from the earlier job) to the new job, a cancel from the job to not set; Undo puts the schedule back as it was (a job whose moment has passed is left apart and named), Redo does it again; a step of external ops alone names no file (undo-action-steps.json's scheduleDeploy, scheduleDeployReplacing and cancelScheduledDeploy, whose traces have no hashed path and no hand edit); Windows' copy of U7 makes its Task Scheduler task the same step and replays these (documentation 12); until then this replay makes no such step";
-    private const string Reason899MenuCopy = "the menu's copy of a class as the next class (#927, the mac's #897 piece A) is ONE undo entry on the mac's old in-memory list; the night-3 ruling (no new action gets an entry in the old lists, no interim states) leaves it to the journal step the mac's U3a defines, so Windows records no entry for it on the old list, and Undo Last Change does not take the copy back: it takes back the change BEFORE the copy, the menu's last change with an entry (an Add Class… as the next class, say, whose page it removes unless edited since; the course copy saved before the copy is the way back). Since W7b2-3 the copy IS that journal step (duplicateAsTheNextClass, made by the menu); Edit ▸ Undo offering it is W11b's, and until then no Windows control takes it back";
 
     /// <summary>
     /// The outside doors the contract names that this app does not have,
@@ -939,12 +927,6 @@ internal static class NamedGapLedger
              "GitHub #696, the paste rule (deployTokens.paste), in deploy.ps1's shape"),
         Owed(SectionProblemKinds, 936, V200, Reason936, "phetSimulationsNotReady"),
         // #927 (2026-11-20): the menu's copy records no entry on the old list.
-        Owed(MenuCopyUndoEntries, 899, V200, Reason899MenuCopy,
-             "the copy is the section's next class, and nothing else moves",
-             "a course-level page with the same title is not the source",
-             "a class page with no numbers in its name can be duplicated",
-             "a numbered course's copy is its next number",
-             "a source carrying a per-section publish key still gives a hidden copy"),
         Owed(LeaseLivenessCases, 956, V200, Reason829,
              "#829: a deploy typed in Terminal - bash, its start in whole seconds - is alive while that bash runs"),
         // Stack 14 (dev 39d83a0a7), folded into the same hold on 2026-11-18.

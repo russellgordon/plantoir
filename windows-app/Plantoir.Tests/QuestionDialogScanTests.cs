@@ -116,7 +116,7 @@ public class QuestionDialogScanTests
         ["Views/AssistWindow.xaml.cs"] = 1,        // put a section back (D1)
         ["Views/FormBuilders.cs"] = 1,             // Remove a Course Settings list entry
         ["Views/SidebarPane.xaml.cs"] = 2,         // Remove; (Remove the scheduled deploy asks nothing since #949 S6b, Round 37 number 9); the no-Recycle-Bin question every delete of one file asks (TheTeacherChoseDeleteForGood: Delete Backup, All Backups with one chosen, Delete Archive; #899 W9d and W9e: the confirmations gone)
-        ["Views/StartOfYearDialog.cs"] = 2,        // Get Ready's go-ahead (D39); its undo when nothing would go back
+        ["Views/StartOfYearDialog.cs"] = 1,        // Get Ready's go-ahead (D39); its undo sheet went in #949 E10b
     };
 
     [Fact]
@@ -207,18 +207,5 @@ public class QuestionDialogScanTests
     {
         string prompts = File.ReadAllText(Path.Combine(AppFolder, "Services", "UpdatePrompts.cs"));
         Assert.DoesNotContain("KeyDown", prompts);
-    }
-
-    /// <summary>
-    /// Undo Getting Ready cannot be pressed when nothing would go back, as on
-    /// the mac (<c>.defaultButton(isEnabled: !putBack.isEmpty)</c>; the #979
-    /// review), and its no-default question is asked after the enablement, so
-    /// the helper keeps the style EnablePrimary chose.
-    /// </summary>
-    [Fact]
-    public void UndoGettingReadyIsGreyedWhenNothingWouldGoBack()
-    {
-        string dialog = File.ReadAllText(Path.Combine(AppFolder, "Views", "StartOfYearDialog.cs"));
-        Assert.Matches(@"DialogButtons\.EnablePrimary\(dialog, wouldPutBack\.Count > 0\);\s*if \(wouldPutBack\.Count == 0\) DialogButtons\.AskWithNoDefault\(dialog\);", dialog);
     }
 }

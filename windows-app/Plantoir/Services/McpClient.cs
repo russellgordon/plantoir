@@ -73,7 +73,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     /// menu's words and saves a copy before every change. NOT registered in
     /// <see cref="Plantoir.Core.Assist.WindowServers"/>: that list tells the
     /// assistant window's lease apart from an outside session's, and this
-    /// server holds none. Its undo list is the window's Undo Last Change.
+    /// server holds none. Edit ▸ Undo takes its changes back; it has no undo of its own in the window.
     /// </summary>
     public static async Task<McpClient?> StartForTheMenu(string serverPath, string workspacePath,
                                                          CancellationToken cancellation = default)

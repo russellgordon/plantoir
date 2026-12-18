@@ -61,7 +61,7 @@ public sealed class SectionVerbs : IAsyncDisposable
     /// <summary>Whether one of this window's functions is running right now.</summary>
     public bool IsRunning => Volatile.Read(ref _running) > 0;
 
-    /// <summary>Raised when <see cref="LastChange"/> or <see cref="IsRunning"/> changes, on whatever thread.</summary>
+    /// <summary>Raised when <see cref="IsRunning"/> changes, on whatever thread.</summary>
     public event Action? Changed;
 
     // ---- The calls, built in code ------------------------------------------------

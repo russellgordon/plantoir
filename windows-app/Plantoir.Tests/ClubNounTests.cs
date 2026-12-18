@@ -307,12 +307,6 @@ public sealed class ClubNounTests : IDisposable
     }
 
     /// <summary>
-    /// Undo Last Change's nothing-to-undo from the menu on a club's section
-    /// names the Section or Meetings menu: the window sends the section's
-    /// course in the call's <c>_meta</c> (#1027). MUST FAIL with the sentence
-    /// read in the ordinary noun.
-    /// </summary>
-    /// <summary>
     /// #1027's review, low 5: the window's <c>_meta</c> keys are read as text
     /// or not at all. A number or an object under either key reads as absent
     /// (the Section menu, the class form) rather than throwing before the call

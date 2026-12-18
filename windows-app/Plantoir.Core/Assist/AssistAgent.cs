@@ -73,8 +73,8 @@ public interface IHearsTheMenu
 
     /// <summary>
     /// The course of the section the item was chosen on (#1027), or null to
-    /// send none: a sentence with no course of its own, Undo Last Change's
-    /// nothing-to-undo, names the menus as that course's menu bar titles them.
+    /// send none: a sentence with no course of its own names the menus as
+    /// that course's menu bar titles them.
     /// </summary>
     string? CourseOfTheNextCalls { get; set; }
 }

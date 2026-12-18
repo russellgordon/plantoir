@@ -5390,8 +5390,8 @@ public sealed partial class AssistWorkspace
         {
             changedAny = true;
             // Beside the pages, never part of today's change (the kept record
-            // of Publish Class for a Date, as on the mac): Undo Last Change
-            // leaves it, as it did.
+            // of Publish Class for a Date, as on the mac): the outside
+            // assistants' undo_last_change leaves it, as it did.
             if (!step.TodaysUndoKeeps(path)) continue;
             _undo?.Touch(path, before, beforeBytes);
             _undo?.Wrote(path, after);
