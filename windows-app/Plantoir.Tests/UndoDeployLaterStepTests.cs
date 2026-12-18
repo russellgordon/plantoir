@@ -209,9 +209,32 @@ public sealed class UndoDeployLaterStepTests : IDisposable
         Assert.Equal(Target, (string?)TheOp(steps[1])["target"]);
     }
 
-    /// <summary>6. Task Scheduler refusing records nothing and leaves no job file; the words are today's.</summary>
+    /// <summary>
+    /// 6. Task Scheduler accepting the reading, then refusing the real
+    /// registration at the op's write: no step, no job file, no task (the
+    /// reading one included), and Task Scheduler's words, as today.
+    /// </summary>
     [Fact]
     public void ATaskSchedulerRefusalRecordsNothingAndChangesNothing()
+    {
+        UndoForThisProcess list = List();
+        _scheduler.RefusesToCreate.Add(TaskName);
+
+        string? problem = Set(list, Ahead(2));
+
+        Assert.NotNull(problem);
+        Assert.Contains("Windows would not accept the scheduled task: ERROR: Access is denied.", problem);
+        Assert.Equal(2, _scheduler.Created.Count);   // the reading, then the real task: the refusal came at the op's write
+        Assert.Empty(Steps());
+        Assert.False(IsSet());
+        Assert.Empty(_scheduler.Tasks);   // the reading task gone too
+        Assert.False(File.Exists(JobFile));
+        Assert.Empty(Directory.GetFiles(_scheduler.Directory));
+    }
+
+    /// <summary>6b. Task Scheduler refusing the reading itself: nothing written, the same words.</summary>
+    [Fact]
+    public void ATaskSchedulerRefusalAtTheReadingRecordsNothing()
     {
         UndoForThisProcess list = List();
         _scheduler.CreatingFails = true;
@@ -220,10 +243,10 @@ public sealed class UndoDeployLaterStepTests : IDisposable
 
         Assert.NotNull(problem);
         Assert.Contains("Windows would not accept the scheduled task: ERROR: Access is denied.", problem);
+        Assert.Single(_scheduler.Created);
         Assert.Empty(Steps());
-        Assert.False(IsSet());
+        Assert.Empty(_scheduler.Tasks);
         Assert.False(File.Exists(JobFile));
-        Assert.Empty(Directory.GetFiles(_scheduler.Directory));
     }
 
     /// <summary>7. The sidebar and the tools set and cancel only as a step (source text, the mac's must-fail row 9).</summary>
@@ -284,5 +307,57 @@ public sealed class UndoDeployLaterStepTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
         Assert.False(IsSet());
         Assert.Empty(_scheduler.Tasks);   // nothing else left registered along the way
+    }
+
+    private static string TokenIn(string definition)
+    {
+        var token = System.Text.RegularExpressions.Regex.Match(definition, TaskScheduling.TokenArgument + " ([0-9a-f]{32})");
+        Assert.True(token.Success, "the definition carries a token");
+        return token.Groups[1].Value;
+    }
+
+    /// <summary>
+    /// 10. The reading task carries a throwaway token of its own, never the
+    /// job's (ruling 8): left behind, its run is refused at the token check.
+    /// The recorded after, and the task the op's write registers, carry the
+    /// job's token.
+    /// </summary>
+    [Fact]
+    public void TheReadingTaskCarriesATokenThatCannotDeploy()
+    {
+        _scheduler.Normalises = AsTaskSchedulerGivesItBack;
+        UndoForThisProcess list = List();
+
+        Assert.Null(Set(list, Ahead(2)));
+
+        string jobToken = ScheduledRun.ReadJob(JobFile)!.Token;
+        Assert.Equal(2, _scheduler.CreatedXml.Count);
+        Assert.NotEqual(jobToken, TokenIn(_scheduler.CreatedXml[0]));   // the reading's
+        Assert.Equal(jobToken, TokenIn(_scheduler.CreatedXml[1]));      // the real task's
+        Assert.Equal(jobToken, TokenIn(_scheduler.Definitions[TaskName]));
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);   // the after is still what stands
+    }
+
+    /// <summary>
+    /// 11. A reading task that will not be removed: the set goes on (its
+    /// throwaway token cannot deploy) and the support log says it is left.
+    /// </summary>
+    [Fact]
+    public void AReadingTaskThatCannotBeRemovedIsSaidInTheSupportLog()
+    {
+        _scheduler.RefusesToDeleteStartingWith = TaskScheduling.NamePrefix + "reading ";
+        UndoForThisProcess list = List();
+
+        Assert.Null(Set(list, Ahead(2)));
+        Assert.True(IsSet());
+
+        string left = Assert.Single(_scheduler.Tasks.Keys, name => name != TaskName);
+        Assert.StartsWith(TaskScheduling.NamePrefix + "reading ", left);
+        Assert.NotEqual(ScheduledRun.ReadJob(JobFile)!.Token, TokenIn(_scheduler.CreatedXml[0]));
+        string trail = File.ReadAllText(TrailFile);
+        Assert.Contains("met an error removing", trail);   // the general "action met an error" line (#1083)
+        Assert.Contains(left, trail);
+        Assert.Contains("ERROR: Access is denied.", trail);
+        _scheduler.Tasks.Remove(left);
     }
 }
