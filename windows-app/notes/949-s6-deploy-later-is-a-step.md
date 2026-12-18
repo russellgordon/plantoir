@@ -12,3 +12,37 @@ Branch `issue/949-s6-deploy-later-is-a-step`, from 0a90e0c37. Writer: Opus (Wind
 - Not a step (unchanged, `notAStep`): `ScheduledRun.cs` 515 (the run's tidy, D6), `ScheduledDeployRemoval` via `CancelFor` (S2), `PlantoirTools` 1843's rollover turn-off (S7b), `cancel_scheduled_deploy` with nothing set (no step, its existing answer).
 - Writer scan: `TaskScheduling.cs` is `door:` with its reason; no `waitsFor` left for U7 there.
 - No interface change, no new words. INTERIM-OK: none needed (no interim state built).
+
+## Runs
+
+- s6-1 (head 718307bb5, red at tests-first d0f969629): RED-CHECK 6 of 7 failed at the tests-first commit (the one that passed was test 6, the refusal: the old path also left nothing). Green: 508 of 514 in 21 classes, 5 failed: `TheAssistantsSetAndCancelAreTheSameSteps` (test fault: course target `folder`, the contract's is `local_folder`; nothing was scheduled), `UndoWriterScanTests` x2 (the `deploy.ps1` literal moved into the new file; `door:` is only for `Plantoir.Core/Undo/`, so both entries are `notAStep` with their reasons), and `QuestionDialogScanTests.EveryQuestionWithNoDefaultUsesTheHelper` / `DialogTitleScanTests.EveryDialogIsCounted`, both on `Views/AssistWindow.xaml.cs`, a file this branch does not touch (`git diff 0a90e0c37 --stat`): from the base, explained and unrelated.
+- s6-2 (head 80f14a9de): 72 passed of 73, 0 failed, 1 skipped, in `UndoDeployLaterStepTests` (8 of 8), `UndoWriterScanTests`, `ScheduledDeployTests`, `ScheduledRunTests`, `AssistantReadsSettingsAtTheCallTests`. The other 16 classes of s6-1 were green there and nothing they read changed since.
+
+## Must-fail rows
+
+`vm-tools/guest/949-s6-mustfail.json`, 8 rows, every `old` found exactly once at the head (checked by script); not run by the writer. Rows 1 and 2 of the brief (the sidebar calling `Schedule` / `Cancel` directly) cannot compile now that both are `internal`; rows 1 and 2 here break the same thing one level down (the step's `Make` replaced by the direct call), caught by tests 1 and 2. Row 6 and row 8 break the assistants' set and cancel (test 5), row 7 makes the run's tidy a step (test 8).
+
+## Not done (its own piece: S6b)
+
+- The contract replay: `UndoActionStepsOnWindows` (scheduleDeploy, scheduleDeployReplacing, cancelScheduledDeploy), the 18 traces action-283 to action-300 and the five `UndoStepCases` are still held under `Reason899U7` in `NamedGapLedger.cs`; the replay does not make these steps yet. Their values are the mac's `{plist, script}`; they would be laid in Windows' `{xml, job}` form as Win-29 did for action-277 to 282.
+- Round 37 number 9 (Remove Scheduled Deploy no longer asks first on Windows): not done. `ConfirmCancelScheduledDeploy`'s question, `ScheduledDeployRemovalWording.Question/Message/RemoveButton/CancelButton`, their tests and the two dialog census counts for `SidebarPane.xaml.cs` go in S6b, with the HIG's Alerts section read live then (not read in this piece, since nothing a person sees changed here).
+- `RefusedForAnotherChange`'s `deployLaterSet` / `deployLaterCancelled` are now said; the ledger's `Reason899U7_22` member list still names them as held (S6b releases the line).
+
+## Unproven
+
+- Real Task Scheduler: the set's after is the definition as written (`AsAFile(TaskXml)`), as the mac's is the plist as written. Win-30 measured COM's reading differs from the pipe's in line ends; whether Task Scheduler gives back what `TaskXml` registered byte for byte is not measured. If it does not, Undo of a set on a real machine says the task changed since. Every test here runs on the fake scheduler.
+
+## Questions for Russell
+
+1. (For the director, before S6b) Should the set's recorded after be the definition Task Scheduler reads back once registered, rather than the one written, if the VM shows they differ? That needs a door hook (after read at the write), which no step has yet.
+
+## Set aside (very unlikely; none built)
+
+- A task set before #309 under the old name (`TaskScheduling.OldNameFor`, outside `NamePrefix`): the cancel reads it as cannot tell and the step is refused; trail/alert "Windows would not remove the scheduled task: ..." with the door's words. How reached: a deploy for later set before #309 and never set again.
+- The set's earlier task cannot be read (definition unreadable or its program gone): the before is recorded as not set and the door refuses the step; "The scheduled deploy could not be written down: ...". How reached: the program moved by hand while a task stands.
+- The job file written and the registration refused and the job then cannot be taken back (`PutBack` fails): no step recorded, a job file left. How reached: the scheduled folder read-only between two calls.
+- A set and a cancel on two threads at once: the thread-static refusal words are per thread, so each reads its own; no case found that crosses. How reached: two windows pressing at the same instant.
+
+## Self-check
+
+One invariant; tests first seen red (s6-1 RED-CHECK); own classes plus the readers of the changed files only; 8 must-fail rows, none run; no interim state, no new words, no interface change; no real scheduled task in any test (FakeScheduler); no real site.
