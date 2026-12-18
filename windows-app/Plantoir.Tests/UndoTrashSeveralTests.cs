@@ -390,22 +390,44 @@ internal sealed class UndoBinForSeveral(UndoStandInRecycleBin bin) : IUndoRecycl
     }
 }
 
-/// <summary>Holds the list's lock from another process's journal (its own memory) until disposed.</summary>
+/// <summary>
+/// Holds a list's lock on a thread of its own until disposed (#1110). The
+/// holder never waits for a pool thread, so tests running beside it cannot
+/// starve it; it takes the lock with a long wait, so a lock request the
+/// system refuses for a while under load (#1077) is asked again rather
+/// than given up after the live 2 seconds; and if it ends without taking
+/// the lock, its own failure is what the test reports. The bounds are
+/// guards against hanging for ever, never what the test waits on.
+/// </summary>
 internal sealed class UndoLockHolder : IDisposable
 {
     // ---- Stored properties ---------------------------------------------------------
 
+    /// <summary>How long the holder asks for the lock before giving up.</summary>
+    internal static readonly TimeSpan TakeWait = TimeSpan.FromMinutes(2);
+
+    /// <summary>A guard only: longer than <see cref="TakeWait"/>, so a holder that gives up reports its own failure first.</summary>
+    private static readonly TimeSpan HangGuard = TimeSpan.FromMinutes(5);
+
     private readonly ManualResetEventSlim _taken = new();
     private readonly ManualResetEventSlim _release = new();
-    private readonly Thread _thread;
+    private readonly Task _holder;
 
     // ---- Initializer ---------------------------------------------------------------
 
     internal UndoLockHolder(UndoJournal journal)
     {
-        _thread = new Thread(() => journal.WithLock(_ => { _taken.Set(); _release.Wait(); })) { IsBackground = true };
-        _thread.Start();
-        Assert.True(_taken.Wait(TimeSpan.FromSeconds(30)), "the other holder never got the lock");
+        _holder = Task.Factory.StartNew(() => journal.WithLock(_ => { _taken.Set(); _release.Wait(); }, TakeWait),
+                                        CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        WaitHandle[] takenOrEnded = [_taken.WaitHandle, ((IAsyncResult)_holder).AsyncWaitHandle];
+        int first = WaitHandle.WaitAny(takenOrEnded, HangGuard);
+        if (_taken.IsSet) return;
+        _release.Set();
+        if (first == WaitHandle.WaitTimeout)
+            Assert.Fail("the other holder neither took the lock nor gave up in " + HangGuard.TotalMinutes + " minutes");
+        // It ended without the lock: its own exception says why.
+        _holder.GetAwaiter().GetResult();
+        Assert.Fail("the other holder ended without taking the lock");
     }
 
     // ---- Functions -----------------------------------------------------------------
@@ -413,6 +435,8 @@ internal sealed class UndoLockHolder : IDisposable
     public void Dispose()
     {
         _release.Set();
-        _thread.Join();
+        _holder.GetAwaiter().GetResult();
+        _taken.Dispose();
+        _release.Dispose();
     }
 }
