@@ -339,7 +339,8 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         UndoForThisProcess list = List();
         Restore(zip, list);
         Assert.True(list.Door().JudgeForTheMenu(true).IsEnabled, "the restore's Undo, before the edit");
-        File.AppendAllText(Path.Combine(Course, SharedPage.Replace('/', Path.DirectorySeparatorChar)), "Edited since.\n");
+        // The line the restore wrote is edited since (its key taken out), so its Undo cannot put the page back.
+        File.WriteAllText(Path.Combine(Course, SharedPage.Replace('/', Path.DirectorySeparatorChar)), "---\ntitle: Notes\n---\nEdited since.\n");
         Assert.False(list.Door().JudgeForTheMenu(true).IsEnabled);
     }
 }

@@ -111,7 +111,8 @@ internal static class SectionRestoreStepKills
                 RestoreRecord.WriteTo(record, recordPath);
             }
             UndoJournal afterTheKill = Journal(listFolder, everyProcessIsGone: true);
-            afterTheKill.WithLock(writer => { UndoRecovery.Run(writer, afterTheKill, true, false, null, null, null); });
+            // As the door recovers (RecoverThenPrune): the prune in the same hold releases what a step closed with nothing done held.
+            afterTheKill.WithLock(writer => { UndoRecovery.Run(writer, afterTheKill, true, false, null, null, null); afterTheKill.Prune(writer, null); });
 
             Assert.True(Records(courses).Count == 0, "no record left: " + label);
             var door = new UndoDoor(Journal(listFolder, everyProcessIsGone: false));

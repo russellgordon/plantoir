@@ -92,7 +92,7 @@ Start 04:53; hard stop 06:53. Branch as above, from f4f894577. S5b head held: 4e
 
 ### Set aside (S5d)
 
-- The three above stand. Plus: a restore whose list cannot take the step still says "To take this back, choose Edit > Undo." in the chat (as the Mac's), though there is then nothing to undo. Reached only by a list that cannot be written. Trail: "undo could not record a step".
+- The three above stand. (The fix round took out the line about a list that cannot take the step: it was not the Mac's behaviour, which refuses, and is now fixed; see "Fix round".)
 
 ### Runs (S5d, VM A)
 
@@ -104,3 +104,11 @@ Start 04:53; hard stop 06:53. Branch as above, from f4f894577. S5b head held: 4e
 ## Fix round (review 2026-12-18-review-949-s5c-s5d)
 
 Start 05:23; hard stop 06:53. Base 0a90e0c37.
+
+- MEDIUM 1: the two `catch (UndoStepRefusedException) { step = null; }` blocks are gone; the refusal reaches `MenuSectionRestore.Run`'s alert and the window's Problem line, as the whole-course restore's does. `Begin`'s `return null` (a backup or archive outside the working folder) is now "undo could not record a step" with "the list could not be written" (the door's `WordFor` word, the Mac's `couldNotRecordTheStep`), then the refusal; `Begin` returns `string`. Both `AListThatCannotTakeTheStepWritesCouldNotRecord` tests assert the restore is refused, the course is as it was, one could-not-record line and an empty held place.
+- The three menu tests that had their restore refused (`APageThatCouldNotTakeAKeyIsCountedOnTheTrail`, `ASectionRestoreThatKeptNothingWritesNoKeptFilesLine`, `...KeptAGitFolder...`): not a set-up fault but a PRODUCT FAULT. A backup whose section listing is the same as the live one named the listing blob twice, `UndoFormat` (`sides.SetEquals(listedBlobs) && listedBlobs.Count == sides.Count`) reads that as not readable, and `BeginOnly` refused (DIAG run `s5c-f1`: `NotReadable`). Fixed on both routes (`TheSidesBlobs`: each named once). The tests are unchanged.
+- MEDIUM 2: `SectionRestoreStepKills.AKillAtEveryMomentIsAllOrNone` (new file), run by `AKillAtEveryMomentIsAllOrNone` in both `UndoRestoreSectionStepTests` and `AssistRestoreSectionStepTests`. Hook points added (nothing when unused): `SwapPoint.StepBegun` after the begin, `SwapPoint.ASharedPageWritten` after each planned page (`WritePlannedKeys(…, afterEachPage)`). The restore runs once; at every moment but `Staged` the working folder and the list are copied (zips hard linked, so each keeps its file number); then each copy is put in place, owners made gone, `UndoRecovery.Run`, and judged as the review sets out (more than 8 moments, page moments equal the planned pages, every move's record names the step, all or none, Undo of the one step gives the course as it was, no held zip in the none case).
+- `ASharedPageEditedSinceGreysUndo` (menu). Not done: `testRestoreSectionWithTheListHeldSaysTheSentenceThatNamesNoCourse` (budget); owed.
+- Must-fail row 14 re-aimed at `AssistRestoreSectionStepTests.AListThatCannotTakeTheStepWritesCouldNotRecord` (a refusal where no prune runs). New rows 18-21: the refusal turned to a go-ahead; the menu's and the window's record not naming the step (kill tests); the shared pages left out of the step. 21 rows. Not run.
+- LOW 3 done: a `CannotTellNow` from `Listings` keeps its own refusal (its zips let go), not "the step's zips could not be written". LOW 1 (the settle's old walks) left as listed.
+- The coordinator's addition: `QuestionDialogScanTests` (AssistWindow's entry removed: no `AskWithNoDefault` there now) and `DialogTitleScanTests` (AssistWindow 2 -> 1: the download offer stays).
