@@ -78,3 +78,8 @@ Rows 9 to 12 added (12 in all): 9 the after as written, 10 the reading task left
 - The reading task cannot be removed after it is read (removed by hand at that instant, or the service stopped): a task named `Plantoir deploy reading <guid>` is left; its run finds no job and does nothing (ruling 8). Trail: none; how reached: Task Scheduler stopping between two calls.
 - Plantoir quits between registering the reading task and removing it: the same leftover. How reached: a crash in that instant.
 - The read-back cannot be read (COM and the pipe both fail): the after is the text as written, and a later Undo says changed since. How reached: Task Scheduler stopping between the register and the read.
+
+### Runs (S6b)
+
+- s6b-1 (head feb8ae8b0, red at a444f3fcb): RED-CHECK 1 of 9 failed at tests-first, the new test 9. Green 125 of 129 in 13 classes, 3 failed: the two `AssistWindow.xaml.cs` scans (base, S5c's) and `ReferenceRefusalTests.ARunThatFiresRefusesAndCancellingIsAlwaysAllowed` (test fault from S6: its fake task had no definition, so the cancel step read it as cannot tell; the test now gives it one whose program is there, as Task Scheduler always does).
+- s6b-2 (head 7e64ccc8b): 700 passed of 703 in 30 classes (the brief's classes, s6-2's, and every class that scans a file changed here), 2 failed, both the `AssistWindow.xaml.cs` scans (base, left out), 1 skipped.
