@@ -187,3 +187,7 @@ Tables: product 55 -> 9, tests 39 -> 2 (37 here plus the first piece's).
 ## `@preconcurrency` counted (Round 38 number 6, #899 Mac E, 2026-12-18)
 
 Russell: "We want to use approachable concurrency as intended by Apple." `@preconcurrency` also quiets a data-race check for what it marks (an import or a conformance), so the tripwire counts it as a third spelling (pattern `@preconcurrency\b`), zero allowed in `QuartzTeachers/` and `Tests/` (0 today; neither table gains a row). Checked by `testAnOptOutIsCountedInCodeAndNotInAComment` (`899-mac-e-mustfail.json` row 8).
+
+## P1: every box a thread waits on, and every observer token, checkably `Sendable` (2026-12-18)
+
+Started 07:39; hard stop 09:29.

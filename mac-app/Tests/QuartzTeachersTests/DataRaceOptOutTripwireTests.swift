@@ -127,6 +127,25 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
         XCTAssertTrue(DataRaceOptOutTripwireTests.optOutSpellings.contains("@preconcurrency"))
     }
 
+    // MARK: - `@preconcurrency` is allowed nowhere
+
+    /// #1094 P1: neither table may ever allow a `@preconcurrency`, so both
+    /// products stay at zero.
+    func testNeitherTableAllowsAPreconcurrency() {
+        var allowed: [String] = []
+        for (key, _) in DataRaceOptOutTripwireTests.productAllowances {
+            if key.hasSuffix("| @preconcurrency") {
+                allowed.append(key)
+            }
+        }
+        for (key, _) in DataRaceOptOutTripwireTests.testAllowances {
+            if key.hasSuffix("| @preconcurrency") {
+                allowed.append(key)
+            }
+        }
+        XCTAssertEqual(allowed, [], "`@preconcurrency` is allowed nowhere (#1094). " + DataRaceOptOutTripwireTests.whatToDoInstead)
+    }
+
     // MARK: - Functions
 
     /// Compiles the pattern of every spelling, once.
