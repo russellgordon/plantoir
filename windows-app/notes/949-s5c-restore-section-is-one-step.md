@@ -92,7 +92,7 @@ Start 04:53; hard stop 06:53. Branch as above, from f4f894577. S5b head held: 4e
 
 ### Set aside (S5d)
 
-- The three above stand. Plus: a restore whose list cannot take the step still says "To take this back, choose Edit > Undo." in the chat (as the Mac's), though there is then nothing to undo. Reached only by a list that cannot be written. Trail: "undo could not record a step".
+- The three above stand. (The fix round took out the line about a list that cannot take the step: it was not the Mac's behaviour, which refuses, and is now fixed; see "Fix round".)
 
 ### Runs (S5d, VM A)
 
@@ -100,3 +100,27 @@ Start 04:53; hard stop 06:53. Branch as above, from f4f894577. S5b head held: 4e
 - `s5d-2` at d66835388 (10 classes): 104 of 111, 6 failed: five test faults (a backup named so `BackupItem.From` does not read it; the done-line pages test; the menu's Run test), fixed.
 - `s5d-3` at 40a54c52a (22 classes): 290 of 292, 1 failed (the menu's Run test used a teacher's backup: "not made for Section 2"), fixed.
 - `s5d-4` at 7394e86e9 (S5b's 0e1e22cc4 merged in; the same 22 classes): 291 of 292, 0 failed, 1 skipped. Classes: UndoRestoreSectionStepTests, UndoSectionContentsTests, MenuSectionRestoreTests, MenuSectionRestoreClickTests, SectionSwapTests, SectionRestoreTests, UndoRestoreSetAsideSectionTests, UndoWriterScanTests, NamedGapLedgerTests, OneSectionRestoreContractTests, RestoreRefusesADifferentCourseTests, UndoReplaceContentsSectionShapeTests, ARefusedCopyTests, UnitWordRenameRefusesAtTheClickTests, AssistantRefusesDuringARenameTests, PictureNamesWindowsAllowsTests, ContractTests, AssistTests, AssistRestoreSectionStepTests, FolderRenameShownTests, UndoHeldByZipTests, UndoRemoveCourseStepTests. (`AssistSectionRestoreTests` does not exist.)
+
+## Fix round (review 2026-12-18-review-949-s5c-s5d)
+
+Start 05:23; hard stop 06:53. Base 0a90e0c37.
+
+- MEDIUM 1: the two `catch (UndoStepRefusedException) { step = null; }` blocks are gone; the refusal reaches `MenuSectionRestore.Run`'s alert and the window's Problem line, as the whole-course restore's does. `Begin`'s `return null` (a backup or archive outside the working folder) is now "undo could not record a step" with "the list could not be written" (the door's `WordFor` word, the Mac's `couldNotRecordTheStep`), then the refusal; `Begin` returns `string`. Both `AListThatCannotTakeTheStepWritesCouldNotRecord` tests assert the restore is refused, the course is as it was, one could-not-record line and an empty held place.
+- The three menu tests that had their restore refused (`APageThatCouldNotTakeAKeyIsCountedOnTheTrail`, `ASectionRestoreThatKeptNothingWritesNoKeptFilesLine`, `...KeptAGitFolder...`): not a set-up fault but a PRODUCT FAULT. A backup whose section listing is the same as the live one named the listing blob twice, `UndoFormat` (`sides.SetEquals(listedBlobs) && listedBlobs.Count == sides.Count`) reads that as not readable, and `BeginOnly` refused (DIAG run `s5c-f1`: `NotReadable`). Fixed on both routes (`TheSidesBlobs`: each named once). The tests are unchanged.
+- MEDIUM 2: `SectionRestoreStepKills.AKillAtEveryMomentIsAllOrNone` (new file), run by `AKillAtEveryMomentIsAllOrNone` in both `UndoRestoreSectionStepTests` and `AssistRestoreSectionStepTests`. Hook points added (nothing when unused): `SwapPoint.StepBegun` after the begin, `SwapPoint.ASharedPageWritten` after each planned page (`WritePlannedKeys(…, afterEachPage)`). The restore runs once; at every moment but `Staged` the working folder and the list are copied (zips hard linked, so each keeps its file number); then each copy is put in place, owners made gone, `UndoRecovery.Run`, and judged as the review sets out (more than 8 moments, page moments equal the planned pages, every move's record names the step, all or none, Undo of the one step gives the course as it was, no held zip in the none case).
+- `ASharedPageEditedSinceGreysUndo` (menu). Not done: `testRestoreSectionWithTheListHeldSaysTheSentenceThatNamesNoCourse` (budget); owed.
+- Must-fail row 14 re-aimed at `AssistRestoreSectionStepTests.AListThatCannotTakeTheStepWritesCouldNotRecord` (a refusal where no prune runs). New rows 18-21: the refusal turned to a go-ahead; the menu's and the window's record not naming the step (kill tests); the shared pages left out of the step. 21 rows. Not run.
+- LOW 3 done: a `CannotTellNow` from `Listings` keeps its own refusal (its zips let go), not "the step's zips could not be written". LOW 1 (the settle's old walks) left as listed.
+- The coordinator's addition: `QuestionDialogScanTests` (AssistWindow's entry removed: no `AskWithNoDefault` there now) and `DialogTitleScanTests` (AssistWindow 2 -> 1: the download offer stays).
+- Runs (VM B): `s5c-f1` at bec0c7b18 (4 classes, DIAG): 47 of 49, 2 failed, the refusal `NotReadable` (the listing blob named twice, above). `s5c-f2` at 765186f14 (the 22 classes of `s5d-4` plus QuestionDialogScanTests and DialogTitleScanTests): 315 of 318, 2 failed: the window's kill test (zips held after a kill at StepBegun, because the test ran recovery without the prune the door runs in the same hold; harness fixed, not the product) and the shared-page test (it appended a line, which the step's line ops do not see; it now edits the restored line). `s5c-f3` at 125d3f3ba (the same 24): 317 of 318, 0 failed, 1 skipped.
+
+## Fix round 2 (review MEDIUM 3 and LOW 4)
+
+Started 05:47; hard stop 06:37.
+
+- Contract (`file-formats.json` -> `undoJournal.opKinds.replaceContents`): "blobs holds the two listings and nothing else"; no vector holds a listing named twice. The Mac writes `[before.listingSha, after.listingSha]` and its reader accepts `[a, a]`.
+- Reader (`UndoFormat.cs`): the `listedBlobs.Count == sides.Count` condition is gone; every listed blob must be one of the two listings, as the Mac reads it. Nothing else used the count.
+- Writer (`UndoRestoreSectionStep.cs`): `TheSidesBlobs` taken out; both routes write `[before, after]` again, the Mac's bytes.
+- Tests: `UndoFormatTests.AReplaceContentsWhoseTwoSidesListTheSameReadsAsReadable` (course and section), `UndoRestoreFromBackupStepTests.ARestoreOfAnUnchangedCourseMakesItsStep` (wrong since S4b), `UndoRestoreSectionStepTests.ARestoreOfAnUnchangedSectionMakesItsStep`. Must-fail rows 22 and 23.
+- LOW 4: `SectionRestoreStepKills` tells one step or none by counting the steps on the list; with one, its Undo must be offered.
+- Runs: s5c-g1 (build error, a name clash in the kill test), s5c-g2 (226 of 228, the format test's section outside paths not the contract's shape), s5c-g3 at f26a5ee51: 227 of 228, 0 failed, 1 skipped (13 classes).

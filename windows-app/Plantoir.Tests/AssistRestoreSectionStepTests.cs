@@ -260,7 +260,7 @@ public sealed class AssistRestoreSectionStepTests : IDisposable
         Assert.EndsWith(AssistWording.SharedPagesWhoseSettingsCouldNotBePutBack(2, "2") + " " + ending, withPages);
     }
 
-    /// <summary>(7) A list that cannot take the step: the restore goes ahead with none, "undo could not record a step" written, and no held zip left.</summary>
+    /// <summary>(7; fix round) A list that cannot take the step refuses the restore, as the mac's: the section is as it was, "undo could not record a step" written, and no held zip left.</summary>
     [Fact]
     public void AListThatCannotTakeTheStepWritesCouldNotRecord()
     {
@@ -268,8 +268,8 @@ public sealed class AssistRestoreSectionStepTests : IDisposable
         string zip = MakeTheBackup(InTheBackup);
         Directory.CreateDirectory(Path.GetDirectoryName(ListFolder)!);
         File.WriteAllText(ListFolder, "a file where the list's folder goes");
-        Restore(zip, List());
-        Assert.Equal(InTheBackup["section2/Day 1.md"], File.ReadAllText(Path.Combine(Course, "section2", "Day 1.md")));
+        Assert.ThrowsAny<Exception>(() => Restore(zip, List()));
+        Assert.Equal(AsItIsNow, ContentsOfTheCourse());
         UndoTrailLine line = Assert.Single(_undoTrail, found => found.Event == ActivityTrail.Event.UndoCouldNotRecordAStep);
         Assert.Contains("restoreSectionInTheAssistant", line.Words, StringComparison.Ordinal);
         Assert.Empty(ZipsInTheHeldPlace());
@@ -281,5 +281,16 @@ public sealed class AssistRestoreSectionStepTests : IDisposable
     {
         Assert.Equal("A copy from before this conversation changed anything is saved — Restore Section 2 puts the section back.",
             AssistWording.RestoreSectionPutsItBack("2"));
+    }
+
+    /// <summary>(Fix round; the mac's testAKillAtEveryMomentIsAllOrNone) A kill at every moment of the assistant window's restore, the step begun to the last page: after recovery, all or none.</summary>
+    [Fact]
+    public void AKillAtEveryMomentIsAllOrNone()
+    {
+        WriteAll(Course, AsItIsNow);
+        string zip = MakeTheBackup(InTheBackup);
+        SectionRestoreStepKills.AKillAtEveryMomentIsAllOrNone(_root, Folder, ListFolder, plannedPages: 1,
+            hooks => Restore(zip, List(), hooks), ContentsOfTheCourse,
+            Path.Combine(Folder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar)));
     }
 }

@@ -115,6 +115,15 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         return zip;
     }
 
+    /// <summary>The zips in the held place (courses/_backups/.plantoir-undo-held), none when it is not there.</summary>
+    internal static List<string> FilesInTheHeldPlace(string workingFolder)
+    {
+        string held = Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
+        var found = new List<string>();
+        if (Directory.Exists(held)) found.AddRange(Directory.EnumerateFiles(held, "*", SearchOption.AllDirectories));
+        return found;
+    }
+
     private Course TheCourseNow() => new(Code, Course, CourseConfiguration.Load(Path.Combine(Course, "course_config.json")));
 
     /// <summary>The menu's restore as Restore Section 2 runs it: the safety archive first, then the restore with this test's list.</summary>
@@ -165,6 +174,28 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         Assert.Equal(CourseArchiver.RelativeTo(Folder, zip), (string?)op["after"]!["zip"]);
         string before = (string)op["before"]!["zip"]!;
         Assert.True(File.Exists(Path.Combine(Folder, before.Replace('/', Path.DirectorySeparatorChar))), "the safety archive is the step's before");
+    }
+
+    /// <summary>
+    /// #949 S5c (review MEDIUM 3): Restore Section N from a backup the section
+    /// has not changed since, on the menu's route, makes its step and is not
+    /// refused. Both sides list the same, so the op names that listing twice,
+    /// as the Mac writes it, and the list reads it back.
+    /// </summary>
+    [Fact]
+    public void ARestoreOfAnUnchangedSectionMakesItsStep()
+    {
+        WriteAll(Course, InTheBackup);
+        string zip = MakeTheBackup(InTheBackup);
+        Restore(zip, List());
+        JsonObject op = Assert.Single(OpsOfKind(TheStep(), UndoOp.ReplaceContents));
+        string listing = (string)op["before"]!["listingSha"]!;
+        Assert.Equal(listing, (string?)op["after"]!["listingSha"]);
+        JsonArray blobs = op["blobs"]!.AsArray();
+        Assert.Equal(2, blobs.Count);
+        Assert.Equal(listing, (string?)blobs[0]);
+        Assert.Equal(listing, (string?)blobs[1]);
+        Assert.Equal(InTheBackup, ContentsOfTheCourse());
     }
 
     /// <summary>(2) The shared page whose key the restore puts back is in the step, beside the section's op.</summary>
@@ -277,7 +308,7 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         Assert.True(sawTheSections, "the section's own node_modules is held");
     }
 
-    /// <summary>(8, S5d) A list that cannot take the step: the restore goes ahead with none, and "undo could not record a step" is written.</summary>
+    /// <summary>(8, S5d; fix round) A list that cannot take the step refuses the restore, as the mac's: the section is as it was, "undo could not record a step" is written, and no zip is left held.</summary>
     [Fact]
     public void AListThatCannotTakeTheStepWritesCouldNotRecord()
     {
@@ -285,8 +316,9 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         string zip = MakeTheBackup(InTheBackup);
         Directory.CreateDirectory(Path.GetDirectoryName(ListFolder)!);
         File.WriteAllText(ListFolder, "a file where the list's folder goes");
-        Restore(zip, List());
-        Assert.Equal(InTheBackup["section2/Day 1.md"], File.ReadAllText(Path.Combine(Course, "section2", "Day 1.md")));
+        Assert.ThrowsAny<Exception>(() => Restore(zip, List()));
+        Assert.Equal(AsItIsNow, ContentsOfTheCourse());
+        Assert.Empty(FilesInTheHeldPlace(Folder));
         UndoTrailLine line = Assert.Single(_undoTrail, found => found.Event == ActivityTrail.Event.UndoCouldNotRecordAStep);
         Assert.Contains("restoreFromBackup", line.Words, StringComparison.Ordinal);
         Assert.Contains("Nothing was changed.", line.Words, StringComparison.Ordinal);
@@ -307,5 +339,30 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         UndoOutcome undone = door.Undo();
         Assert.True(undone.Kind == UndoOutcomeKind.Undone, "undo: " + undone);
         Assert.Equal(AsItIsNow["section2/Day 1.md"], File.ReadAllText(Path.Combine(Course, "section2", "Day 1.md")));
+    }
+
+    /// <summary>(Fix round; the mac's testAKillAtEveryMomentIsAllOrNone) A kill at every moment of the menu's restore, the step begun to the last page: after recovery, all or none.</summary>
+    [Fact]
+    public void AKillAtEveryMomentIsAllOrNone()
+    {
+        WriteAll(Course, AsItIsNow);
+        string zip = MakeTheBackup(InTheBackup);
+        SectionRestoreStepKills.AKillAtEveryMomentIsAllOrNone(_root, Folder, ListFolder, plannedPages: 1,
+            hooks => Restore(zip, List(), hooks), ContentsOfTheCourse,
+            Path.Combine(Folder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar)));
+    }
+
+    /// <summary>(Fix round; the mac's testASharedPageEditedSinceGreysUndo) The shared page edited after the restore greys its Undo.</summary>
+    [Fact]
+    public void ASharedPageEditedSinceGreysUndo()
+    {
+        WriteAll(Course, AsItIsNow);
+        string zip = MakeTheBackup(InTheBackup);
+        UndoForThisProcess list = List();
+        Restore(zip, list);
+        Assert.True(list.Door().JudgeForTheMenu(true).IsEnabled, "the restore's Undo, before the edit");
+        // The line the restore wrote is edited since (its key taken out), so its Undo cannot put the page back.
+        File.WriteAllText(Path.Combine(Course, SharedPage.Replace('/', Path.DirectorySeparatorChar)), "---\ntitle: Notes\n---\nEdited since.\n");
+        Assert.False(list.Door().JudgeForTheMenu(true).IsEnabled);
     }
 }

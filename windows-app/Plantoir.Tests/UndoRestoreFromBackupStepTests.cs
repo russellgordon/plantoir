@@ -144,6 +144,28 @@ public sealed class UndoRestoreFromBackupStepTests : IDisposable
         Assert.Equal(InTheBackup, ContentsOfTheCourse());
     }
 
+    /// <summary>
+    /// #949 S5c (review MEDIUM 3): a restore from a backup the course has not
+    /// changed since makes its step and is not refused. Both sides list the
+    /// same, so the op names that listing twice, as the Mac writes it, and the
+    /// list reads it back.
+    /// </summary>
+    [Fact]
+    public void ARestoreOfAnUnchangedCourseMakesItsStep()
+    {
+        WriteAll(Course, InTheBackup);
+        string zip = MakeTheBackup();
+        Restore(zip, List());
+        JsonObject op = TheOnlyOp(TheStep(), "replaceContents");
+        string listing = (string)op["before"]!["listingSha"]!;
+        Assert.Equal(listing, (string?)op["after"]!["listingSha"]);
+        JsonArray blobs = op["blobs"]!.AsArray();
+        Assert.Equal(2, blobs.Count);
+        Assert.Equal(listing, (string?)blobs[0]);
+        Assert.Equal(listing, (string?)blobs[1]);
+        Assert.Equal(InTheBackup, ContentsOfTheCourse());
+    }
+
     /// <summary>(2) Undo puts the course back exactly, in the same folder; Redo restores the backup again; the backup stays in Backups.</summary>
     [Fact]
     public void UndoPutsTheCourseBackAndRedoRestoresAgain()
