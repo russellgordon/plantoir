@@ -60,6 +60,8 @@ internal sealed class UndoRestoreBackupStep
     internal string? Begin(string payload, bool isAnArrival)
     {
         if (!isAnArrival && _archive is null) return null;
+        // A backup outside the working folder cannot be named by a step: no step (set aside; Backups is inside it).
+        if (!IsInsideTheWorkingFolder(_backup)) return null;
         string courseFolder = Path.Combine(_root, "courses", _code);
         JsonObject op;
         var blobs = new List<byte[]>();
@@ -154,6 +156,12 @@ internal sealed class UndoRestoreBackupStep
         }
         _door.CloseBegun(seq, "failed", "begin", "actionStopped");
         LetGoOfTheLeftOutZip();
+    }
+
+    private bool IsInsideTheWorkingFolder(string full)
+    {
+        string relative = Path.GetRelativePath(_root, full);
+        return !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative);
     }
 
     private JsonObject Side(string zip, string inZip, string listingSha) => new()

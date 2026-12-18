@@ -185,12 +185,12 @@ public sealed class UndoRestoreFromBackupStepTests : IDisposable
         Assert.False(list.Door().JudgeForTheMenu(false).IsEnabled);
     }
 
-    /// <summary>(5) A restore that does not go ahead (a backup of another course) makes no step.</summary>
+    /// <summary>(5) A restore that does not go ahead (a backup that holds no copy of the course) makes no step.</summary>
     [Fact]
     public void ARefusedRestoreMakesNoStep()
     {
         WriteAll(Course, AsItIsNow);
-        string source = Path.Combine(_root, "other", Code);
+        string source = Path.Combine(_root, "other", "MDM4U");
         WriteAll(source, new Dictionary<string, string> { ["course_config.json"] = "{\n  \"course_code\" : \"MDM4U\"\n}\n" });
         string backups = CourseArchiver.BackupsDirectory(Courses, Code);
         Directory.CreateDirectory(backups);
