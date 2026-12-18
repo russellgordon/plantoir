@@ -110,3 +110,8 @@ The 30 of `s6b-2`: UndoDeployLaterStepTests, UndoActionTraceContractTests, UndoS
 
 ### Runs (fix round)
 - s6f-1 (head a95b37fbd, red at tests-first 800f008f0): RED-CHECK 2 of 12 failed at tests-first (tests 10 and 11; 6 and 6b pass there, as the old code already refused rightly, only untested). Green: 34 passed of 35, 0 failed, 1 skipped, in UndoDeployLaterStepTests, UndoWriterScanTests, ScheduledDeployTests.
+- s6f-2 (head 5c7c5f2b6): 757 passed of 760 in the 34 classes above, 2 failed, both the `AssistWindow.xaml.cs` scans (base, left out), 1 skipped.
+
+### Part B, the contract replay: NOT started
+
+Less than 35k of the 80k budget was left after part A's green run. Every `Reason899U7` row stays: the three `UndoActionStepsOnWindows` steps (scheduleDeploy, scheduleDeployReplacing, cancelScheduledDeploy), the 18 traces action-283 to action-300 and the five `UndoStepCases`. What it needs is as S6b says.
