@@ -6493,13 +6493,10 @@ implied:
 - **Go does not stop and restart the preview.** The pages are written; a
   preview that is showing keeps showing the old state until the next build.
 
-The undo ends at the next deploy started from THIS app (`SectionDetailView`
-ends it as the publish begins), at a scheduled deploy — the one set at the time
-of the act reaching its moment, or the section's outcome record showing a run
-since (`StartOfYearSessionUndo.EndedByAScheduledDeploy`, read when the undo
-sheet opens) — at the next change to the section's pages from anywhere (the
-section's plan code no longer matches the one taken after the write), and at
-quit (it lives in memory only).
+Get Ready has no undo of its own (#949 E10b, Round 33 number 3): Edit ▸ Undo
+takes it back through the one step Go writes, and after that the backup
+(`startOfYear.wording.takeThisBack`). The per-section undo sheet, its session
+record and its nine sentences are gone, as on the Mac (#899 Mac C).
 
 The plan code is SHA-256 over every page of the section, path and bytes, eight
 hex digits. Rejected: a code over the plan's own entries only — a page the plan
@@ -11819,11 +11816,9 @@ does the same — so a page saved with a mark still matches its copy.
 this press found them all already back); written and left → `undidPartly`;
 nothing written and something left → `couldNotUndo`; nothing at all →
 `nothingToUndo`. No new AssistWording sentence. `NoteAChangeWithNoUndoEntry`
-fires exactly on `undidPartly`. The start-of-year undo sheet previews by the
-same verdict (`AssistWorkspace.WhatAnUndoWouldDo`): put back under
-`undoIntro`, staying under `undoSkipped`, a page already back in neither, and
-`startOfYear.wording.undoAllAlreadyBack` when both are empty. (Before this it
-listed every written file, with no preview of what stays.)
+fires exactly on `undidPartly`. (The start-of-year undo sheet that once
+previewed by the same verdict went in #949 E10b, with its words: Edit ▸ Undo
+takes Get Ready back, Round 33 number 3.)
 
 The preview: `AssistToolRunner` restarts the preview whenever it stopped one
 for an edit tool, whatever the tool wrote, so an undo that writes nothing

@@ -536,13 +536,6 @@
    },
    "windows": null
   },
-  "putThemBack": {
-   "label": "Put Them Back",
-   "mac": {
-    "say": "shared-rules#startOfYear.wording.undoButton"
-   },
-   "windows": null
-  },
   "whyColumn": {
    "label": "Why",
    "mac": {

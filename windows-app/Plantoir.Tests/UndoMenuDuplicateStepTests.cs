@@ -74,7 +74,7 @@ public sealed class UndoMenuDuplicateStepTests : IDisposable
         Assert.Equal((string?)op["afterSha"], UndoCheck.Sha(File.ReadAllBytes(full)));
         Assert.Single(WindowsActionsOnTheMacFixture.BeginKeys(ListFolder));
         Assert.Equal(AssistWording.DuplicatedFromTheMenu("Unit 1, Day 1", "Unit 2, Day 2", "2026-09-18"), answered);
-        // No entry on today's in-memory undo (the night-3 ruling, NamedGapLedger.MenuCopyUndoEntries).
+        // No entry on the outside assistants' in-memory undo (the night-3 ruling; Edit ▸ Undo's step is the way back).
         Assert.Empty(_history.Entries);
     }
 

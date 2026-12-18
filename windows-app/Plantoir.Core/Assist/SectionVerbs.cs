@@ -7,7 +7,7 @@ namespace Plantoir.Core.Assist;
 /// <summary>
 /// The Section menu's nine functions, run for ONE main window (#489, the
 /// mac's <c>SectionVerbs</c>, #457 batch B): Publish Pages…, Hide Pages…,
-/// Publish Class for a Date…, Rebuild Preview, Undo Last Change, Add Next
+/// Publish Class for a Date…, Rebuild Preview, Add Next
 /// Class, Re-date Classes…, Make Room for Classes… — and Class Dates…, which
 /// opens the class dates dialog and needs nothing here.
 /// </summary>
@@ -58,17 +58,10 @@ public sealed class SectionVerbs : IAsyncDisposable
     /// <summary>The working folder this window's functions act on.</summary>
     public string Folder => _folder;
 
-    /// <summary>Where the last change made from the menu in this window was made, <c>CODE/N</c>; null for none.</summary>
-    public string? LastChange { get; private set; }
-
-    /// <summary>Whether Undo Last Change applies to this section (<c>subjectMenus</c> → <c>lastChangeIsHere</c>).</summary>
-    public bool LastChangeIsIn(string courseCode, int section) =>
-        LastChange is { } place && string.Equals(place, $"{courseCode}/{section}", StringComparison.OrdinalIgnoreCase);
-
     /// <summary>Whether one of this window's functions is running right now.</summary>
     public bool IsRunning => Volatile.Read(ref _running) > 0;
 
-    /// <summary>Raised when <see cref="LastChange"/> or <see cref="IsRunning"/> changes, on whatever thread.</summary>
+    /// <summary>Raised when <see cref="IsRunning"/> changes, on whatever thread.</summary>
     public event Action? Changed;
 
     // ---- The calls, built in code ------------------------------------------------
@@ -129,9 +122,6 @@ public sealed class SectionVerbs : IAsyncDisposable
 
     /// <summary><c>rebuild_preview</c>: answered by the window, which stops and starts the preview.</summary>
     public static JsonObject RebuildPreview(string course, int section) => Call("rebuild_preview", Place(course, section));
-
-    /// <summary><c>undo_last_change</c>: the last change made from the menu in this window.</summary>
-    public static JsonObject UndoLastChange() => Call("undo_last_change", new JsonObject());
 
     /// <summary>
     /// Add Class…, as the next class in this unit: <c>add_next_class</c> with
@@ -330,7 +320,6 @@ public sealed class SectionVerbs : IAsyncDisposable
                     $"{item} — could not be done: {error.Message}", course, section);
                 return AssistToolAnswer.Same(CouldNotBeDone);
             }
-            if (answer.CarriesLastChange) LastChange = answer.LastChange;
             if (answer.ChangesToUndo is { } now) _changesToUndo = now;
             if (writes)
                 ActivityTrail.Note(ActivityTrail.Event.RanFromAMenu,
@@ -396,34 +385,12 @@ public sealed class SectionVerbs : IAsyncDisposable
     /// stops growing (2B's implementation review, M1). The depth is kept as the
     /// fallback for an answer that does not carry the key.</para>
     ///
-    /// <para>Undo Last Change has three endings (#550, the mac's #531). The
-    /// entry came off — the depth went DOWN — is "took the last change back":
-    /// <c>UndoHistory.Undo</c> removes the entry exactly when nothing was
-    /// left alone — a file an earlier press already put back no longer
-    /// counts against it (#564) — so a whole undo always lowers the depth by one at any depth
-    /// (the cap of twenty trims only when an entry is added). Some files went
-    /// back and the entry stayed (the server noted a change, the depth did
-    /// not move) is "took part of the last change back". Anything else changed
-    /// nothing. It used to count an answer containing "is put back" as a
-    /// whole undo, and the partial sentence contains those words too, so a
-    /// partial undo read as a whole one.</para>
     /// </remarks>
     internal static string Ending(string tool, AssistToolAnswer answer, int? before, int? after, string course, int section)
     {
         if (tool.Equals("rebuild_preview", StringComparison.OrdinalIgnoreCase))
             return answer.Summary == AssistWording.PreviewIsRebuilding(course, section.ToString()) ? "rebuilt" : "not rebuilt";
-        bool undo = tool.Equals("undo_last_change", StringComparison.OrdinalIgnoreCase);
         bool? changed = answer.Changed;
-        if (undo)
-        {
-            if (before is { } was && after is { } now)
-            {
-                if (now < was) return "took the last change back";
-                return changed == true ? "took part of the last change back" : "changed nothing";
-            }
-            // No depth to go by: what the server says, as a whole undo.
-            return changed == true ? "took the last change back" : "changed nothing";
-        }
         if (changed is null && before is { } earlier && after is { } later) changed = later > earlier;
         return changed == false ? "changed nothing" : "carried out";
     }
@@ -433,11 +400,6 @@ public sealed class SectionVerbs : IAsyncDisposable
         var server = _server;
         _server = null;
         _changesToUndo = null;
-        if (LastChange is not null)
-        {
-            LastChange = null;
-            Changed?.Invoke();
-        }
         if (server is IAsyncDisposable disposable)
         {
             try { await disposable.DisposeAsync(); } catch { }

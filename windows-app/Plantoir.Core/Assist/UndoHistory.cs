@@ -218,9 +218,7 @@ public sealed class UndoHistory
 /// <summary>
 /// What an undo does with one saved file (#564, the mac's
 /// <c>AssistUndoVerdict</c>, #555; the rows are <c>contracts/assist-cases.json</c>
-/// → <c>undoFiles.files</c>). ONE rule, asked by <see cref="UndoHistory.Undo"/>
-/// and by the start-of-year undo sheet before the teacher agrees, so the sheet
-/// can never list a page differently from how the undo treats it.
+/// → <c>undoFiles.files</c>). ONE rule, asked by <see cref="UndoHistory.Undo"/>.
 /// </summary>
 public static class UndoVerdict
 {

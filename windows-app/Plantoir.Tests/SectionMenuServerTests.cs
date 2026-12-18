@@ -147,23 +147,24 @@ public class SectionMenuServerTests : IDisposable
         Assert.Contains("_menu-section1_shared-media.zip (", trail);   // small since #912 W13a
     }
 
+    /// <summary>
+    /// #949 E10b: the menu's server no longer says where the last change was
+    /// made (the old <c>plantoir.app/lastChange</c>, read only by the removed
+    /// Undo Last Change); it still says whether the call changed anything.
+    /// </summary>
     [Fact]
-    public async Task UndoSpeaksFromTheMenu_AndTheLastChangeIsPlaced()
+    public async Task TheMenusServerNoLongerSaysWhereTheLastChangeWasMade()
     {
         var workspace = Menu();
         var tools = new PlantoirTools(workspace);
 
-        Assert.Equal(AssistWording.NothingToUndoFromTheMenu(ClassNoun.Class), tools.UndoLastChange().Summary());
-
         var before = workspace.TopOfTheUndoList;
-        await tools.PublishPages("ICS3U", 1, NoProgress, default, new[] { "section1/All Classes/Unit 1, Day 2" }, preview: false);
-        workspace.NoteWhereTheLastChangeWasMade(before, "ics3u", 1);
-        Assert.Equal("ICS3U/1", workspace.LastChangePlace);
+        var result = await tools.PublishPages("ICS3U", 1, NoProgress, default, new[] { "section1/All Classes/Unit 1, Day 2" }, preview: false);
+        result = PlantoirTools.AfterCall(workspace, before, result);
 
-        string undone = tools.UndoLastChange().Summary();
-        Assert.StartsWith("Undone. Earlier, you ", undone);
-        Assert.Contains("publish: false", Read(1, "All Classes", "Unit 1, Day 2"));
-        Assert.Null(workspace.LastChangePlace);
+        Assert.NotNull(result.Meta);
+        Assert.True(result.Meta!.ContainsKey(AssistWorkspace.ChangedKey));
+        Assert.False(result.Meta.ContainsKey("plantoir.app/lastChange"));
     }
 
     [Fact]

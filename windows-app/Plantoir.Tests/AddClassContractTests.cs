@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Core.Undo;
 using static Plantoir.Core.Models.SubjectMenuRules;
 
 namespace Plantoir.Tests;
@@ -114,7 +115,7 @@ public sealed class AddClassContractTests
 
     // ---- The menu's copy, through the menu's server ----------------------------
 
-    private static AssistWorkspace MenuCourse(string folder, JsonNode c)
+    private static AssistWorkspace MenuCourse(string folder, JsonNode c, UndoForThisProcess? list = null)
     {
         var naming = ClassPlanningContractTests.NamingOf(c, "word");
         var timetable = c["timetable"]!.AsArray().Select(d => DateOnly.Parse(d!.ToString())).ToList();
@@ -132,7 +133,7 @@ public sealed class AddClassContractTests
             string text = File.ReadAllText(source);
             File.WriteAllText(source, text.Replace("publish: true\n", "publish: true\n" + string.Join("\n", extra.Select(l => l!.ToString())) + "\n"));
         }
-        return new AssistWorkspace(folder, new FakeLauncher(), undo: new UndoHistory()) { Surface = AssistSurface.Menu };
+        return new AssistWorkspace(folder, new FakeLauncher(), undo: new UndoHistory()) { Surface = AssistSurface.Menu, UndoList = list };
     }
 
     private static List<string> Files(string folder) =>
@@ -143,25 +144,27 @@ public sealed class AddClassContractTests
     /// <c>duplicatingAsTheNextClass.cases</c>, every one, through the menu's
     /// server (the plan, then the write): the copy's title, date, words and
     /// visibility, that nothing else on disk moved, and a refusal before
-    /// anything is written. <c>expectUndoEntries</c> is held by case
-    /// (<see cref="NamedGapLedger.MenuCopyUndoEntries"/>): a held case must
-    /// still record no entry. MUST FAIL with the copy planned by the
-    /// assistant's duplicate (after its source) or a course-level page taken
-    /// for the source.
+    /// anything is written. <c>expectUndoEntries</c> is replayed on Edit ▸
+    /// Undo's list (#949 E10b): that many <c>duplicateAsTheNextClass</c> steps,
+    /// none on the outside assistants' old list (<c>UndoHistory</c>), and
+    /// Edit ▸ Undo of the one step takes the copy away, leaving the disk as it
+    /// was. MUST FAIL with the copy planned by the assistant's duplicate (after
+    /// its source) or a course-level page taken for the source.
     /// </summary>
     [Fact]
     public void TheMenusCopyIsTheContracts()
     {
         var cases = ContractLoader.LoadJson("class-planning.json")["duplicatingAsTheNextClass"]!["cases"]!.AsArray();
         Assert.Equal(6, cases.Count);
-        NamedGapLedger.StillNamed(NamedGapLedger.MenuCopyUndoEntries, cases.Select(c => c!["name"]!.ToString()));
         foreach (var c in cases)
         {
             string name = c!["name"]!.ToString();
             string folder = Directory.CreateTempSubdirectory("contract-menu-copy").FullName;
+            string listFolder = Directory.CreateTempSubdirectory("contract-menu-copy-undo").FullName;
             try
             {
-                var workspace = MenuCourse(folder, c);
+                var list = new UndoForThisProcess(listFolder, null);
+                var workspace = MenuCourse(folder, c, list);
                 var tools = new Plantoir.Mcp.PlantoirTools(workspace);
                 string source = c["source"]!.ToString();
                 var before = Files(folder);
@@ -175,7 +178,8 @@ public sealed class AddClassContractTests
                     var written = tools.DuplicateAsTheNextClassFromTheMenu("ICS3U", 1, source, planning: false);
                     Assert.Equal(planned.Summary(), written.Summary());
                     Assert.True(before.SequenceEqual(Files(folder)), $"{name}: a refusal wrote something");
-                    Assert.Equal(c["expectUndoEntries"]!.GetValue<int>(), workspace.History!.Entries.Count);
+                    Assert.Equal(c["expectUndoEntries"]!.GetValue<int>(), WindowsActionsOnTheMacFixture.AppliedBegins(listFolder).Count);
+                    Assert.Empty(workspace.History!.Entries);
                     continue;
                 }
 
@@ -201,13 +205,18 @@ public sealed class AddClassContractTests
                 Assert.True(before.SequenceEqual(after.Where(f => !f.StartsWith(copyPath + "\n"))), $"{name}: something else moved");
                 Assert.Equal(before.Count + 1, after.Count);
 
-                int expectedEntries = c["expectUndoEntries"]!.GetValue<int>();
-                if (NamedGapLedger.Holding(NamedGapLedger.MenuCopyUndoEntries, name) is not null)
-                    Assert.True(workspace.History!.Entries.Count == 0, $"{name} is held as recording no undo entry, and recorded one: delete the entry");
-                else
-                    Assert.Equal(expectedEntries, workspace.History!.Entries.Count);
+                var steps = WindowsActionsOnTheMacFixture.AppliedBegins(listFolder);
+                Assert.Equal(c["expectUndoEntries"]!.GetValue<int>(), steps.Count);
+                Assert.Equal("duplicateAsTheNextClass", (string?)steps[0]["step"]!["action"]!["key"]);
+                Assert.Empty(workspace.History!.Entries);
+                Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+                Assert.True(before.SequenceEqual(Files(folder)), $"{name}: Edit ▸ Undo did not take the copy away");
             }
-            finally { try { Directory.Delete(folder, recursive: true); } catch { } }
+            finally
+            {
+                try { Directory.Delete(folder, recursive: true); } catch { }
+                try { Directory.Delete(listFolder, recursive: true); } catch { }
+            }
         }
     }
 

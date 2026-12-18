@@ -284,11 +284,6 @@ public static class StartOfYearDialog
         }
 
         string backupName = Path.GetFileName(outcome.BackupPath ?? "");
-        DateTime? scheduled = null;
-        try { scheduled = TaskScheduling.NextRun(folder, course.Code, section); } catch { }
-        StartOfYearSessionUndo.Remember(folder, course.Code, section, new StartOfYearSessionUndo.Entry(
-            outcome.Written, outcome.BackupPath ?? "", workspace.PlanStartOfYear(course.Code, section).Code,
-            DateTime.Now, scheduled));
         return StartOfYearWording.FinishedText(outcome.Message, backupName);
     }
 
@@ -296,94 +291,6 @@ public static class StartOfYearDialog
     /// <summary>A UI test's: Go stops part way (<see cref="AssistWorkspace.StopsPartWayForUiTests"/>). Set only by the Debug build's <c>--start-of-year-stops-part-way-for-tests</c>.</summary>
     public static bool StopsPartWayForUiTests { get; set; }
 #endif
-
-    /// <summary>The undo sheet: lists what would go back, and what changed since and stays.</summary>
-    public static async Task<string?> UndoAsync(string folder, Course course, int section,
-                                                Func<ContentDialog, Task<ContentDialogResult?>> show,
-                                                Func<bool> folderMovedMeanwhile)
-    {
-        if (StartOfYearSessionUndo.For(folder, course.Code, section) is not { } entry) return null;
-        string backupName = Path.GetFileName(entry.BackupPath);
-        var workspace = new AssistWorkspace(folder, new NoLauncher(), undo: new UndoHistory())
-            { Surface = AssistSurface.LocalWindow };   // in-process: Plantoir's own, never an outside assistant (fix round ruling 7)
-
-        // A scheduled deploy since the act ends it — the schedule read again
-        // now, as the sheet opens — and so does the next change to the
-        // section's pages from anywhere.
-        DateTime? lastScheduledRun = null;
-        try { lastScheduledRun = ScheduledPublishOutcome.Read(course.Code, section, folder)?.When; } catch { }
-        DateTime? scheduledNow = null;
-        try { scheduledNow = TaskScheduling.NextRun(folder, course.Code, section); } catch { }
-        if (StartOfYearSessionUndo.EndedByAScheduledDeploy(entry, DateTime.Now, lastScheduledRun, scheduledNow)
-            || !string.Equals(workspace.PlanStartOfYear(course.Code, section).Code, entry.SectionCodeAfter, StringComparison.Ordinal))
-        {
-            StartOfYearSessionUndo.End(folder, course.Code, section);
-            return StartOfYearWording.UndoHasEnded + " " + StartOfYearWording.Fill(StartOfYearWording.BackupHoldsIt, ("backup", backupName));
-        }
-        // Never while a Rename folder holds the course (#899 W8b-19a4c), asked
-        // before the deploy; the undo is not ended (asked again once it ends).
-        if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renaming)
-            return renaming;
-        if (CourseActivity.IsPublishing(folder, course.Code))
-            return StartOfYearWording.Fill(StartOfYearWording.DeployUnderWay, ("course", course.Code));
-
-        // Named as the plan names them (#389): title, and folder only when two share it.
-        var pages = workspace.StartOfYearPages(workspace.Course(course.Code), section);
-        var naming = StartOfYearPlan.Make(pages);
-        string NameOf(string path) => pages.FirstOrDefault(p => string.Equals(p.Id, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
-            is { } page ? naming.NameOf(page) : StartOfYearWording.PageName(Path.GetFileNameWithoutExtension(path));
-        // Sorted by the undo's own rule before the teacher agrees (#564): what
-        // would go back, what changed since and stays, and a page already as
-        // it was in neither list — so the sheet's count is the result's.
-        var (wouldPutBack, wouldLeave) = AssistWorkspace.WhatAnUndoWouldDo(entry.Written);
-        var lines = new List<string>
-        {
-            wouldPutBack.Count == 0 && wouldLeave.Count == 0
-                ? StartOfYearWording.UndoAllAlreadyBack
-                : StartOfYearWording.Fill(StartOfYearWording.UndoIntro, ("pages", StartOfYearWording.PagesCounted(wouldPutBack.Count))),
-        };
-        lines.AddRange(wouldPutBack.Select(path => "• " + NameOf(path)));
-        if (wouldLeave.Count > 0)
-        {
-            lines.Add("");
-            lines.Add(StartOfYearWording.Fill(StartOfYearWording.UndoSkipped, ("pages", StartOfYearWording.PagesCounted(wouldLeave.Count))));
-            lines.AddRange(wouldLeave.Select(path => "• " + NameOf(path)));
-        }
-        var text = new TextBlock { Text = string.Join("\n", lines), TextWrapping = TextWrapping.Wrap };
-        var dialog = new ContentDialog
-        {
-            Title = StartOfYearWording.Fill(StartOfYearWording.UndoTitle, ("course", course.Code), ("section", section.ToString())),
-            Content = new ScrollViewer { Content = text, MaxHeight = 480 },
-            PrimaryButtonText = StartOfYearWording.UndoButton,
-            CloseButtonText = "Cancel",
-            // The mac's undo sheet: Undo is the default while it would put a
-            // page back (.defaultButton(isEnabled: !putBack.isEmpty)), and
-            // greyed otherwise; a Cancel is never the default (#979).
-            DefaultButton = ContentDialogButton.Primary,
-        };
-        // And Undo cannot be pressed when nothing would go back, as on the mac
-        // (its isEnabled; the #979 review): pressing it then changed nothing
-        // and only ended the undo. EnablePrimary first, since the helper keeps
-        // the button's style as it finds it.
-        DialogButtons.EnablePrimary(dialog, wouldPutBack.Count > 0);
-        if (wouldPutBack.Count == 0) DialogButtons.AskWithNoDefault(dialog);
-        AutomationProperties.SetAutomationId(dialog, "startOfYearUndoDialog");
-        if (await show(dialog) != ContentDialogResult.Primary || folderMovedMeanwhile()) return null;
-        // Asked again at the press: a rename may have begun in another window
-        // while the sheet was up. Nothing is put back; the undo stays.
-        if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renamingNow)
-            return renamingNow;
-
-        var (putBack, left) = AssistWorkspace.UndoStartOfYear(entry.Written);
-        StartOfYearSessionUndo.End(folder, course.Code, section);
-        AssistWorkspace.NoteStartOfYearUndone(course.Code, section, StartOfYearAskedFrom.TheApp, putBack.Count, left.Count);
-        if (putBack.Count == 0 && left.Count == 0) return StartOfYearWording.UndoAllAlreadyBack;
-        string said = StartOfYearWording.Fill(StartOfYearWording.Undone, ("pages", StartOfYearWording.PagesCounted(putBack.Count)));
-        if (left.Count > 0)
-            said += " " + StartOfYearWording.Fill(StartOfYearWording.UndoLeftSome,
-                ("pages", string.Join(", ", left.Select(NameOf))), ("backup", backupName));
-        return said;
-    }
 
     /// <summary>Getting ready launches nothing; anything that tries is refused.</summary>
     private sealed class NoLauncher : ILauncherRunner

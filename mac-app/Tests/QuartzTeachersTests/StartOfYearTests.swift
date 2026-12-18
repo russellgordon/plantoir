@@ -253,16 +253,6 @@ final class StartOfYearTests: XCTestCase {
 
     // MARK: - The sentences
 
-    /// The old per-section undo sheet's words (#96). The Mac removed that
-    /// sheet in #899 (mac-c): Edit > Undo takes Get Ready back. Windows'
-    /// dialog still says them until its E10 removes its own; the contract
-    /// keeps them for it, and they leave this list when they leave the
-    /// contract.
-    static let saidOnlyByWindows: [String] = [
-        "undoTitle", "undoIntro", "undoSkipped", "undoAllAlreadyBack", "undoButton",
-        "undone", "undoLeftSome", "undoHasEnded", "backupHoldsIt",
-    ]
-
     func testTheWordingIsTheContractsWording() throws {
         let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
         let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
@@ -307,14 +297,11 @@ final class StartOfYearTests: XCTestCase {
             "restoreCourseButton": StartOfYearWording.restoreCourseButton,
             "noFirstClass": StartOfYearWording.noFirstClass(course: "{course}", section: "{section}", noun: "{noun}"),
         ]
-        var ourKeysAndWindowsOwn: [String] = []
+        var ourKeys: [String] = []
         for key in ours.keys {
-            ourKeysAndWindowsOwn.append(key)
+            ourKeys.append(key)
         }
-        for key in StartOfYearTests.saidOnlyByWindows {
-            ourKeysAndWindowsOwn.append(key)
-        }
-        XCTAssertEqual(ourKeysAndWindowsOwn.sorted(), wording.keys.sorted(), "The app and the contract name different sentences")
+        XCTAssertEqual(ourKeys.sorted(), wording.keys.sorted(), "The app and the contract name different sentences")
         for (key, sentence) in ours {
             XCTAssertEqual(sentence, wording[key], key)
         }

@@ -45,11 +45,12 @@ public sealed class UndoStartOfYearStepTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    private AssistWorkspace Open(UndoSeams? seams = null, AssistSurface surface = AssistSurface.LocalWindow) =>
+    private AssistWorkspace Open(UndoSeams? seams = null, AssistSurface surface = AssistSurface.LocalWindow,
+                                 UndoForThisProcess? list = null) =>
         new(Folder, new FakeLauncher(), undo: _today)
         {
             Surface = surface,
-            UndoList = new UndoForThisProcess(ListFolder, null),
+            UndoList = list ?? new UndoForThisProcess(ListFolder, null),
             UndoSeams = seams,
         };
 
@@ -182,20 +183,30 @@ public sealed class UndoStartOfYearStepTests : IDisposable
         Assert.DoesNotContain(StartOfYearWording.Done[..StartOfYearWording.Done.IndexOf('{')], outcome.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>Undo Getting Ready after a success puts back every page the act wrote, the front page included, and leaves none.</summary>
+    /// <summary>
+    /// Edit ▸ Undo after the sheet's Go puts back every page the act wrote,
+    /// byte for byte (#949 E10b: Get Ready's own
+    /// undo sheet is gone, Round 33 number 3; the Mac's Mac C re-pointed its twin the same way).
+    /// </summary>
     [Fact]
-    public void UndoGettingReadyAfterASuccessAnswersAsBefore()
+    public void EditUndoAfterTheSheetsGoPutsEveryPageBack()
     {
         var before = PagesNow();
-        StartOfYearOutcome outcome = Go(Open(), StartOfYearAskedFrom.TheApp);
+        var list = new UndoForThisProcess(ListFolder, null);
+        StartOfYearOutcome outcome = Go(Open(list: list), StartOfYearAskedFrom.TheApp);
         Assert.True(outcome.Changed, outcome.Message);
         foreach (string path in RecordedPaths()) Assert.True(outcome.Written.ContainsKey(UndoDoor.FullPath(Folder, path)), path);
 
-        var (putBack, left) = AssistWorkspace.UndoStartOfYear(outcome.Written);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
 
-        Assert.Empty(left);
-        Assert.Equal(outcome.Written.Count, putBack.Count);
-        AssertSamePages(before, PagesNow());
+        // Every page the act wrote, byte for byte. The front page is the
+        // step's recompute (re-derived by sectionFrontPage from the pages as
+        // they are now), not a file the step puts back, so it is not compared
+        // with the fixture's hand-laid copy here.
+        var now = PagesNow();
+        before.Remove("index");
+        now.Remove("index");
+        AssertSamePages(before, now);
     }
 
     /// <summary>

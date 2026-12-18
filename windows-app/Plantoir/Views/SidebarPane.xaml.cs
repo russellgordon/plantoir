@@ -1293,20 +1293,12 @@ public sealed partial class SidebarPane : UserControl
         // links checklist.
         var startOfYearGroup = new List<MenuFlyoutItem>();
 
-        // Get Ready for the Start of the Year (#355, mac #96), and its undo
-        // BESIDE it — never in its place — while one is held for this section.
+        // Get Ready for the Start of the Year (#355, mac #96); Edit ▸ Undo
+        // takes it back (#949 E10).
         var getReadyItem = MenuItem(Plantoir.Core.Assist.StartOfYearWording.MenuItem, "\uE787",
                                     Selecting(row, () => _ = OpenStartOfYear(course, number)));
         menu.Items.Add(getReadyItem);
         startOfYearGroup.Add(getReadyItem);
-        if (Workspace.WorkspacePath is { } undoIn
-            && Plantoir.Core.Assist.StartOfYearSessionUndo.For(undoIn, course.Code, number) is not null)
-        {
-            var undoItem = MenuItem(Plantoir.Core.Assist.StartOfYearWording.UndoMenuItem, "\uE7A7",
-                                    Selecting(row, () => _ = UndoStartOfYear(course, number)));
-            menu.Items.Add(undoItem);
-            startOfYearGroup.Add(undoItem);
-        }
         // The links checklist on demand (#392, linksChecklist.offeredWhen.onDemand):
         // whenever an offer exists, so Not Now is not a one-way door.
         if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, number) is not null)
@@ -2511,15 +2503,6 @@ public sealed partial class SidebarPane : UserControl
                                           ?? new List<int>(),
             IsPreviewing: section => PreviewsOfTheCourse().Any(lease => lease.SectionNumber == section),
             StartPreview: section => App.WindowFor(folder)?.ShowPreviewFor(courseCode, section));
-    }
-
-    /// <summary>"Undo Getting Ready for the Start of the Year…".</summary>
-    private async Task UndoStartOfYear(Course course, int section)
-    {
-        if (Workspace.WorkspacePath is not { } folder) return;
-        string? said = await StartOfYearDialog.UndoAsync(folder, course, section, ShowDialogSafelyAsync,
-                                                         () => TheFolderMovedUnderThisConfirmation(folder));
-        await SayAfterStartOfYear(said);
     }
 
     private async Task SayAfterStartOfYear(string? said)

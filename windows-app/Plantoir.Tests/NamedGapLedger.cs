@@ -446,17 +446,6 @@ internal static class NamedGapLedger
     internal const string ObsidianVaultCases = "shared-rules.json → obsidianAddOnsForFigures.vaultCases";
 
     /// <summary>
-    /// <c>class-planning.json</c> → <c>duplicatingAsTheNextClass.cases</c>, by
-    /// case <c>name</c>: a case whose <c>expectUndoEntries</c> this app does
-    /// not record, because the entry is the old in-memory list's and Windows'
-    /// final form is the journal step (W7 for #899). A held case must still
-    /// record NO entry here, and everything else it says is asserted exactly
-    /// (<c>AddClassContractTests.TheMenusCopyIsTheContracts</c>). Wired in by
-    /// #927 (2026-11-20).
-    /// </summary>
-    internal const string MenuCopyUndoEntries = "class-planning.json → duplicatingAsTheNextClass (expectUndoEntries)";
-
-    /// <summary>
     /// <c>shared-rules.json</c> → <c>undo.recoveryCases</c>, by case <c>name</c>:
     /// a case that needs a key this replay does not check yet (U2b's
     /// <c>withAMove</c>, <c>withATree</c>, <c>withAPreference</c>,
@@ -623,13 +612,10 @@ internal static class NamedGapLedger
     // the Windows copy of U7
     private const string Reason1071D4c = "the mac's #1071 D4c (2026-12-17): deploy.sh takes --one-page <folder> (launcherFlags.deployExtras), Plantoir's own way to upload the one page an Undo of a section's first deploy stands in for the class site; deploy.ps1 parses it with Windows' copy of #1071 (with Reason899U7's Undo copy)";
     private const string Reason1071D2 = "the mac's #1071 D2 (2026-12-17): the Undo list's format holds a deploy (shared-rules.json -> undo.deployStep): the external family website, the op kind folderDeploy, the scheduleRan line that takes a Schedule Deploy step off the list when its deploy runs (fold row done -> ranOut), the website check and greyed rows and the deploySection step shapes; Windows reads none of it until its copy of #1071 (with Reason899U7's Undo copy)";
-    private const string Reason899U7_21 = "the mac's u7-21 for #899 (2026-12-17): Section > Undo Last Change and Section > Undo Getting Ready for the Start of the Year leave the Section menu and the row's context menu, because Edit > Undo takes back a change made from any menu, Get Ready among them (the shape of 2026-11-13); the contract's subjectMenus drops both items, their place in the layout and the situation keys lastChangeIsHere and hasStartOfYearUndo, and startOfYear.wording drops undoMenuItem; Windows takes them out in its own copy of u7-21, once its Edit > Undo is built, so each is held here as still present";
     private const string Reason899MacBS7c = "the mac's Mac B for #899 (2026-12-17, Round 35 number 1 with Round 37 number 8): when Delete Website fails after an Undo of Roll Over to a New Year, the alert undoRollOverNewWebsiteNotDeletedTitle with undoRollOverNewWebsiteNotDeletedMessage ({host} from undoRollOverNewWebsiteNotDeletedHost: Netlify or Cloudflare), buttons Try Again (default, asks the host again; a second failure shows the same alert) and Keep Website (Escape; nothing more said). Windows builds it as S7c; until then none of these is said here";
     private const string Reason1092MacB = "the mac's Mac B for #1092 (2026-12-17, Round 37 number 10): Remove Course, and Redo Remove Course, ask before a course open in Obsidian is taken away (the rename's test of open), in place of Remove Course's own question; titled undoObsidianHoldTitle, buttons removeCourseObsidianHoldButton (Redo: undoObsidianHoldRedoButton) and Cancel; on yes Obsidian is quit before anything is written, the archive included; still running: removeCourseObsidianDidNotClose or redoRemoveCourseObsidianDidNotClose, titled renameCourseObsidianDidNotCloseTitle, nothing changed. Windows builds it as S6 (UndoObsidianHold's Redo of a removeCourse step's removeTree, and its sidebar's Remove Course); until then none of these is said here";
     private const string Reason899U7_28 = "the mac's u7-28 for #899 (2026-12-17): after an Undo of Roll Over to a New Year whose new website was deployed since, one alert in Russell's words (Round 22 number 1; shared-rules.json -> undo.wording: undoRollOverNewWebsiteTitle, undoRollOverNewWebsiteMessage, Keep Website and Delete Website), Keep Website changing nothing and Delete Website deleting the website on its host and putting last year's record back; the trail writes the answer under 'undid or redid a change'; Windows' copy of U7 asks it, and until then says none of the four";
-    private const string Reason899U7_27 = "the mac's u7-27 for #899 (2026-12-17): with Section > Undo Last Change gone from the menus (u7-21), its own path goes too: the menu's sentences for an undo (undidFromTheMenu, undidPartlyFromTheMenu, couldNotUndoFromTheMenu, undoIsStillAvailableFromTheMenu, nothingToUndoFromTheMenu and its club twin), its answer's title (menuUndoLastChangeTitle) and the trail ending each press names (undoFiles.presses expectEnding) leave the contract; the outside assistants' undo_last_change and its conversation sentences stay; Windows takes them out in its own copy of u7-21, once its Edit > Undo is built, so each is held here as still present";
     private const string Reason899U7 = "the mac's u7-9 for #899 (2026-12-13): setting a deploy for later (scheduleDeploy, made by the sheet or either assistant) and cancelling one (cancelScheduledDeploy, made by the menu or either assistant) are each ONE section step whose one op is the external target scheduledDeploy:<label>, standing apart: a set from not set (or, setting the section again, from the earlier job) to the new job, a cancel from the job to not set; Undo puts the schedule back as it was (a job whose moment has passed is left apart and named), Redo does it again; a step of external ops alone names no file (undo-action-steps.json's scheduleDeploy, scheduleDeployReplacing and cancelScheduledDeploy, whose traces have no hashed path and no hand edit); Windows' copy of U7 makes its Task Scheduler task the same step and replays these (documentation 12); until then this replay makes no such step";
-    private const string Reason899MenuCopy = "the menu's copy of a class as the next class (#927, the mac's #897 piece A) is ONE undo entry on the mac's old in-memory list; the night-3 ruling (no new action gets an entry in the old lists, no interim states) leaves it to the journal step the mac's U3a defines, so Windows records no entry for it on the old list, and Undo Last Change does not take the copy back: it takes back the change BEFORE the copy, the menu's last change with an entry (an Add Class… as the next class, say, whose page it removes unless edited since; the course copy saved before the copy is the way back). Since W7b2-3 the copy IS that journal step (duplicateAsTheNextClass, made by the menu); Edit ▸ Undo offering it is W11b's, and until then no Windows control takes it back";
 
     /// <summary>
     /// The outside doors the contract names that this app does not have,
@@ -899,13 +885,6 @@ internal static class NamedGapLedger
         // (action-283 to action-300) and the five step cases are made by
         // Windows' own set and cancel on the stand-in Task Scheduler, each
         // value in Windows' {xml, job} form, so none is held.
-        Owed(SubjectMenuItemsStillHere, 899, V200, Reason899U7_21, "undoGettingReady", "undoLastChange"),
-        Owed(SubjectMenuSituationKeysStillHere, 899, V200, Reason899U7_21, "hasStartOfYearUndo", "lastChangeIsHere"),
-        Owed(StartOfYearWordingStillHere, 899, V200, Reason899U7_21, "undoMenuItem"),
-        Owed(AssistWordingStillHere, 899, V200, Reason899U7_27,
-             "couldNotUndoFromTheMenu", "menuUndoLastChangeTitle", "nothingToUndoFromTheMeetingsMenu",
-             "nothingToUndoFromTheMenu", "undidFromTheMenu", "undidPartlyFromTheMenu", "undoIsStillAvailableFromTheMenu"),
-        Owed(UndoPressFieldsStillHere, 899, V200, Reason899U7_27, "expectEnding"),
         // u7-8: Back Up Now's row runs on Windows since #949 S1 (UndoBackUpNowIsNotAStepTests).
         // Every trace of a step this replay does not make yet (New Course's,
         // action-163 to action-168, are replayed since Win-6, Install Example
@@ -939,12 +918,6 @@ internal static class NamedGapLedger
              "GitHub #696, the paste rule (deployTokens.paste), in deploy.ps1's shape"),
         Owed(SectionProblemKinds, 936, V200, Reason936, "phetSimulationsNotReady"),
         // #927 (2026-11-20): the menu's copy records no entry on the old list.
-        Owed(MenuCopyUndoEntries, 899, V200, Reason899MenuCopy,
-             "the copy is the section's next class, and nothing else moves",
-             "a course-level page with the same title is not the source",
-             "a class page with no numbers in its name can be duplicated",
-             "a numbered course's copy is its next number",
-             "a source carrying a per-section publish key still gives a hidden copy"),
         Owed(LeaseLivenessCases, 956, V200, Reason829,
              "#829: a deploy typed in Terminal - bash, its start in whole seconds - is alive while that bash runs"),
         // Stack 14 (dev 39d83a0a7), folded into the same hold on 2026-11-18.

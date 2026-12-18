@@ -25278,7 +25278,6 @@
     "backup": "A FRESH backup of the course for this act, and if it cannot be made nothing is written (wording.backupFailed; over MCP AssistWording.startOfYearNeedsABackup). From the app it is the teacher's (they pressed the button); over MCP it is the assistant's. Backup file names are unchanged (course-management.json).",
     "undo": {
       "whole": "Whole-file copies, and the assistant's skip rule: a file changed since is left as it is and named.",
-      "app": "The app holds one undo per section, shared by every window on the working folder, offered BESIDE the menu item (never in its place) and always as a sheet that lists what would go back. It ends at the section's next deploy (started from this app, or a scheduled deploy - the one set at the time reaching its moment, or any whose log shows a run since the change; the schedule is re-read when the undo sheet opens), at the next change to the section's pages from anywhere, and when Plantoir quits. The finished sheet has no Undo button of its own (Round 33 number 3, 2026-12-17): it says wording.takeThisBack, since Edit > Undo takes Get Ready back. Go and the undo both refuse while this app is deploying the course (wording.deployUnderWay). Not seen: a deploy by an outside assistant, or deploy.sh run from a terminal. After that, the backup is the way back.",
       "mcp": "undo_last_change, for as long as that MCP session lasts.",
       "separate": "The app's undo, the assistant window's 'undo that' and an outside assistant's undo_last_change are three stores; none reaches another."
     },
@@ -25980,16 +25979,7 @@
       "restoreOffer": "Restore Course puts {course} back as it was before you pressed Put These into Draft, from the backup “{backup}”. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.",
       "leaveAsItIsButton": "Leave As It Is",
       "restoreCourseButton": "Restore Course",
-      "noFirstClass": "{course} Section {section} has no numbered {noun} yet, so there is no first {noun} to keep. Nothing was changed.",
-      "undoTitle": "Undo Getting {course} Section {section} Ready?",
-      "undoIntro": "Going back to how they were before you got this section ready for the start of the year: {pages}. Nothing changes for students until you deploy.",
-      "undoSkipped": "Changed after that, so staying as they are: {pages}.",
-      "undoAllAlreadyBack": "Everything is already as it was before this change.",
-      "undoButton": "Put Them Back",
-      "undone": "Put back as they were: {pages}.",
-      "undoLeftSome": "Left as they are, because they changed after the section was got ready: {pages}. The backup “{backup}” holds them as they were.",
-      "undoHasEnded": "This can no longer be undone here: the section has been deployed, or its pages have changed, since.",
-      "backupHoldsIt": "The backup “{backup}” holds the course as it was before."
+      "noFirstClass": "{course} Section {section} has no numbered {noun} yet, so there is no first {noun} to keep. Nothing was changed."
     },
     "rejected": [
       {

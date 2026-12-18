@@ -3286,9 +3286,6 @@ public sealed partial class SectionDetailView : UserControl
             // claim, which it gives back on Unloaded — mid-deploy.
             run.EndPublish();   // anything a previous deploy left (never expected)
             run.Hold(CourseActivity.BeginPublish(workspacePath, _course.Code, _sectionNumber));
-            // The section's next deploy ends the app's undo of getting it ready
-            // for the start of the year (#355, startOfYear.undo.app).
-            Plantoir.Core.Assist.StartOfYearSessionUndo.End(workspacePath, _course.Code, _sectionNumber);
             // Handed over to the run, which gives them back in EndPublish. A
             // deploy builds and then uploads, and both end together, so the
             // build claim can simply run its whole length.

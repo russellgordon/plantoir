@@ -44,7 +44,7 @@ public class SectionVerbsUiTests
     }
 
     [UiFact]
-    public void PublishPagesTicksPlansAndPublishes_ThenUndoLastChangePutsItBack()
+    public void PublishPagesTicksPlansAndPublishes()
     {
         using var app = new DrivenApp(courses =>
         {
@@ -56,10 +56,10 @@ public class SectionVerbsUiTests
         Assert.Contains("publish: false", before);
         app.SelectSection(Code, 1);
 
-        // Undo Last Change is greyed until a change has been made here.
+        // The Section menu has no Undo of its own (#949 E10).
         var items = MenuBar.Open(app, "Section", "sectionPublishPages");
         Assert.True(items["sectionPublishPages"].IsEnabled, "Section > Publish Pages… was greyed on a live section");
-        Assert.False(items["sectionUndoLastChange"].IsEnabled, "Undo Last Change was live before any change");
+        Assert.False(items.ContainsKey("sectionUndoLastChange"), "the Section menu has an Undo of its own (#949 E10)");
         MenuBar.Close();
 
         // ---- Publish Pages…: tick, Continue, read the plan, Publish.
@@ -85,16 +85,6 @@ public class SectionVerbsUiTests
         // --state-dir since #641, so it lands in this run's trail too.
         Assert.Contains($"{Code}/1 · the Section menu backed up the course as ", MenuBar.Trail(app));
 
-        // ---- Undo Last Change is live now, and puts the page back.
-        var again = MenuBar.Open(app, "Section", "sectionUndoLastChange");
-        Assert.True(again["sectionUndoLastChange"].IsEnabled, "Undo Last Change stayed greyed after a change made here");
-        MenuBar.Close();
-        EndToEnd.PressMenuBarItem(app, "Section", "sectionUndoLastChange");
-        var undone = WaitFor(app, "sectionVerbResult", "what Undo Last Change did");
-        Assert.StartsWith("Undone.", undone.Name);
-        MenuBar.CloseDialog(app);
-        Assert.Equal(before, File.ReadAllText(Page(app, "Unit 1, Day 1")));
-        Assert.Contains($"{Code}/1 · Section ▸ Undo Last Change — took the last change back", MenuBar.Trail(app));
     }
 
     /// <summary>With <c>PLANTOIR_UI_CAPTURE_DIR</c> set, a picture of the screen for the hand-back; otherwise nothing.</summary>
