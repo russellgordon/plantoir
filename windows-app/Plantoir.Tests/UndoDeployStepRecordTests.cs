@@ -62,7 +62,7 @@ public sealed class UndoDeployStepRecordTests : IDisposable
     /// <summary>The contract's website target, its placeholders filled.</summary>
     private static string ContractTarget(string course, int section, string destination)
     {
-        using var rules = JsonDocument.Parse(File.ReadAllText(Contracts.GetContractPath("shared-rules.json")));
+        using var rules = JsonDocument.Parse(File.ReadAllText(ContractLoader.GetContractPath("shared-rules.json")));
         string websiteOp = rules.RootElement.GetProperty("undo").GetProperty("deployStep").GetProperty("websiteOp").GetString()!;
         const string pattern = "website:<course>/section<N>/<destination>";
         Assert.Contains(pattern, websiteOp, StringComparison.Ordinal);
@@ -273,7 +273,7 @@ public sealed class UndoDeployStepRecordTests : IDisposable
     [Fact]
     public void TheButtonsRunnerMakesTheStepAfterItsLastLeg()
     {
-        string source = File.ReadAllText(Path.Combine(Contracts.RepositoryRoot, "windows-app", "Plantoir.Core", "Scripting",
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Scripting",
                                                       "MultiDestinationDeployRunner.cs"));
         int loop = source.IndexOf("for (int index = 0; index < Legs.Count; index++)", StringComparison.Ordinal);
         int call = source.IndexOf("RecordTheDeploysStep(course, sectionNumber, publishedFingerprint", StringComparison.Ordinal);
@@ -293,7 +293,7 @@ public sealed class UndoDeployStepRecordTests : IDisposable
     {
         UndoForThisProcess list = List();
         Record(NewStep(list), [Netlify(true)]);
-        string contract = File.ReadAllText(Contracts.GetContractPath("shared-rules.json"));
+        string contract = File.ReadAllText(ContractLoader.GetContractPath("shared-rules.json"));
         const string row = "{\"action\": \"deploySection\", \"undo\": \"";
         int start = contract.IndexOf(row, StringComparison.Ordinal) + row.Length;
         Assert.True(start > row.Length);
