@@ -229,8 +229,41 @@ internal static class UndoHeldByZip
         if (heldBy.AddOns is { Count: > 0 } addOns
             && !Plantoir.Core.Models.ObsidianFigureAddOns.PutBack(addOns, made, Plantoir.Core.Models.ObsidianFigureAddOns.CarriedPath))
             return UndoHeldByAnswer.CannotTellNow;
+        // A small backup's pictures (#949 S4b, the mac's putBackPictures): from
+        // the shared store, which the step holds them in, before the listing is
+        // checked; a whole zip carries no list and passes on.
+        if (!PutBackPictures(unzipFolder, made, Path.GetFileName(ZipReadAt(step, heldBy, backward)), root))
+            return UndoHeldByAnswer.CannotTellNow;
         staged = made;
         return UndoHeldByAnswer.Available;
+    }
+
+    /// <summary>
+    /// Fills a folder made from a small backup with the pictures its list
+    /// names, from the shared store, as the restore does, the store's lock let
+    /// go once they are in (the mac's <c>putBackPictures</c>). True for a zip
+    /// that carries no list. False when none can be found or the store cannot
+    /// be read, so the step is greyed.
+    /// </summary>
+    private static bool PutBackPictures(string unzipFolder, string staged, string zipName, string root)
+    {
+        var store = new Plantoir.Core.SharedMedia.SharedMediaStore(Path.Combine(root, "courses"));
+        Plantoir.Core.SharedMedia.SharedMediaRestore? mediaRestore = null;
+        try
+        {
+            store.PutPicturesBack(unzipFolder, staged, currentCourseFolder: null, zipName,
+                (Plantoir.Core.SharedMedia.SharedMediaRestore holding) => mediaRestore = holding);
+            Plantoir.Core.SharedMedia.SharedMediaStore.RefuseUnlessItsMediaWasPutBack(unzipFolder, zipName);
+        }
+        catch (Exception error) when (error is Plantoir.Core.SharedMedia.SharedMediaProblem or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+        finally
+        {
+            mediaRestore?.End();
+        }
+        return true;
     }
 
     /// <summary>Removes every unzip folder of the step and its owner file; never the place.</summary>

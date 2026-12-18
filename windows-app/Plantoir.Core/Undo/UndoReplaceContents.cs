@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Undo;
 
@@ -181,7 +182,18 @@ internal static class UndoReplaceContents
                 if (staged is null || ListingSha(staged) != side.ListingSha) throw new RestoreSwap.Failure.Unreadable(ContentsDifferReason);
             },
         };
-        RestoreSwap.Restore(zip, code, courses, theHooks, archivedFirst: archive, journalStep: journalStep);
+        RestoreSwap.Restored restored;
+        try { restored = RestoreSwap.Restore(zip, code, courses, theHooks, archivedFirst: archive, journalStep: journalStep); }
+        catch (RestoreSwap.Failure.StoppedPartWay stopped)
+        {
+            // Nothing of the teacher's stays hidden with nothing said: the same
+            // line a restore writes (#949 S4b; the mac's, the review of u7-5a, L1).
+            ActivityTrail.Note(ActivityTrail.Event.CourseRestoreStoppedPartWay,
+                ActivityTrail.CourseRestoreStoppedPartWayLine(stopped.KeptAt), code, 0);
+            throw;
+        }
+        // What it kept in Backups: the restore's own course restore kept files lines.
+        WholeCourseRestoreTrail.NoteWhatWasKept(restored, code);
     }
 
     /// <summary>The staged contents made as the side held them: leftOut's zip unzipped over them (laid out as the main zip is) and Plantoir's add-ons made from the app's carried copy.</summary>
@@ -230,9 +242,12 @@ internal static class UndoReplaceContents
     internal static void SettleTheCourses(UndoStep step, string root, UndoJournalWriter writer)
     {
         string courses = Path.Combine(root, "courses");
+        // #949 S4b: so is an arrival from Backups, whose one move a settle may put back.
+        bool isAnArrival = UndoRestoreBackupStep.IsAnArrival(step);
         foreach (UndoOp op in step.Ops)
         {
-            if (op.Kind != ReplaceContentsKind || op.Path is not { } path) continue;
+            bool restoresTheCourse = op.Kind == ReplaceContentsKind || (isAnArrival && op.Kind == UndoOp.CreateTree);
+            if (!restoresTheCourse || op.Path is not { } path) continue;
             RestoreSettle.Settle(courses, DateTime.UtcNow, new RestoreSettle.Seams { HeldList = writer }, path.Split('/')[1]);
         }
     }

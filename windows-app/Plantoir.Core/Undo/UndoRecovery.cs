@@ -433,8 +433,10 @@ internal static class UndoRecovery
             }
             // #949 S4a: a course whose contents the step replaces is settled by
             // RestoreSettle first (a restore of the Undo's own, stopped part way),
-            // so its listing judges the op whole after or whole before.
-            if (UndoReplaceContents.HoldsOne(record.Step)) UndoReplaceContents.SettleTheCourses(record.Step, root, writer);
+            // so its listing judges the op whole after or whole before. So is an
+            // arrival from Backups (S4b), whose one move a settle may put back.
+            if (UndoReplaceContents.HoldsOne(record.Step) || UndoRestoreBackupStep.IsAnArrival(record.Step))
+                UndoReplaceContents.SettleTheCourses(record.Step, root, writer);
             bool keepsAFileTrue = KeepsAFileTrue(record.Step);
             // Never settled with its re-derivation skipped (the hard review of U2b, MEDIUM 5).
             if (keepsAFileTrue && !CanRederive(record.Step, maintainers)) continue;

@@ -20,6 +20,9 @@ internal sealed class UndoRestoreBackupStep
 {
     // MARK: - Stored properties
 
+    /// <summary>The step's action.</summary>
+    internal const string ActionKey = "restoreFromBackup";
+
     private readonly string _root;
     private readonly string _code;
     private readonly string _backup;
@@ -110,7 +113,7 @@ internal sealed class UndoRestoreBackupStep
         }
         var draft = new UndoOpsDraft
         {
-            ActionKey = "restoreFromBackup",
+            ActionKey = UndoRestoreBackupStep.ActionKey,
             MadeBy = "menu",
             WorkingFolder = _root,
             Course = _code,
@@ -138,6 +141,22 @@ internal sealed class UndoRestoreBackupStep
         LetGoOfTheLeftOutZip();
         if (begun.Kind == UndoOutcomeKind.AnotherChangeIsUnderWay) throw new UndoStepAnotherChangeException(begun.ListIsBusy);
         throw Refused(begun.Refusal ?? new UndoRefusal(UndoRefusalKind.CouldNotWrite));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="step"/> is Restore from Backup's arrival (the
+    /// mac's <c>isAnArrival</c>): a <c>restoreFromBackup</c> step with a
+    /// <c>createTree</c> of one course, held by its backup.
+    /// </summary>
+    internal static bool IsAnArrival(UndoStep step)
+    {
+        if (step.ActionKey != ActionKey) return false;
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Kind != UndoOp.CreateTree || op.HeldBy is null || op.Path is not { } path) continue;
+            if (path.StartsWith("courses/", StringComparison.Ordinal) && !path["courses/".Length..].Contains('/')) return true;
+        }
+        return false;
     }
 
     /// <summary>The close after the restore: <c>applied</c>, or how it stopped.</summary>

@@ -68,5 +68,40 @@
   "old": "            blobs.Add(tree.Listing.Bytes);\n",
   "new": "",
   "test": "FullyQualifiedName~Plantoir.Tests.UndoArrivalFromBackupsStepTests.AnArrivalIsOneCreateTreeHeldByTheBackupWhereItIs"
+ },
+ {
+  "name": "11 recovery judges an arrival before settling its restore",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRecovery.cs",
+  "old": "            if (UndoReplaceContents.HoldsOne(record.Step) || UndoRestoreBackupStep.IsAnArrival(record.Step))\n",
+  "new": "            if (UndoReplaceContents.HoldsOne(record.Step))\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoArrivalFromBackupsStepTests.AKilledArrivalIsAllOrNone"
+ },
+ {
+  "name": "12 the settle skips an arrival's createTree",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "            bool restoresTheCourse = op.Kind == ReplaceContentsKind || (isAnArrival && op.Kind == UndoOp.CreateTree);\n",
+  "new": "            bool restoresTheCourse = op.Kind == ReplaceContentsKind;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoArrivalFromBackupsStepTests.AKilledArrivalIsAllOrNone"
+ },
+ {
+  "name": "13 Redo puts no small backup's pictures back",
+  "file": "windows-app/Plantoir.Core/Undo/UndoHeldByZip.cs",
+  "old": "        if (!PutBackPictures(unzipFolder, made, Path.GetFileName(ZipReadAt(step, heldBy, backward)), root))\n            return UndoHeldByAnswer.CannotTellNow;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoArrivalFromBackupsStepTests.RedoOfASmallBackupPutsItsPicturesBack"
+ },
+ {
+  "name": "14 a Redo's restore says nothing of what it kept",
+  "file": "windows-app/Plantoir.Core/Undo/UndoReplaceContents.cs",
+  "old": "        WholeCourseRestoreTrail.NoteWhatWasKept(restored, code);\n",
+  "new": "        _ = restored;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromBackupStepTests.WhatARedoKeepsInBackupsIsOnTheTrail"
+ },
+ {
+  "name": "15 the swapping record does not name the step",
+  "file": "windows-app/Plantoir.Core/Models/RestoreSwap.cs",
+  "old": "        if (hooks.BeginTheStep is { } beginTheStep) record.JournalStep = beginTheStep(payload, isAnArrival) ?? record.JournalStep;\n",
+  "new": "        if (hooks.BeginTheStep is { } beginTheStep) beginTheStep(payload, isAnArrival);\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoArrivalFromBackupsStepTests.AKilledArrivalIsAllOrNone"
  }
 ]

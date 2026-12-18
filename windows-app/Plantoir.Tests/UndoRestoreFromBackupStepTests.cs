@@ -429,7 +429,8 @@ public sealed class UndoArrivalFromBackupsStepTests : IDisposable
                     return begunAs;
                 },
             };
-            RestoreSwap.Restored restored = CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, hooks, step: step);
+            RestoreSwap.Restored restored = CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, hooks,
+                theList: () => new UndoListForARestore(list.Journal, list.Trail, UndoDoor.FinishWait), step: step);
             pointsInTheRestore = pointsSeen;
             Assert.True(inFlightAtTheSwappingRecord, "the step's begin is on the list before the swapping record");
             Assert.True(theRecordNamedTheStepAtTheMove, "the restore's record carries the step");
@@ -504,7 +505,12 @@ public sealed class UndoArrivalFromBackupsStepTests : IDisposable
             Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, folder)));
         foreach (string file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
         {
-            try { File.Copy(file, Path.Combine(to, Path.GetRelativePath(from, file)), overwrite: true); }
+            try
+            {
+                using var source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var copy = new FileStream(Path.Combine(to, Path.GetRelativePath(from, file)), FileMode.Create, FileAccess.Write);
+                source.CopyTo(copy);
+            }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
     }

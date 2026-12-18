@@ -579,8 +579,13 @@ public static class CourseRestorer
             BeginTheStep = (payload, isAnArrival) => BeginTheRestoresStep(step, payload, isAnArrival, item.CourseCode),
         };
         // RestoreBackup's one call, told whether the course was archived first and when, so a stop says where it is.
+        // The list the step is on is the list the swap holds and sets aside in (in the app, both are the working
+        // folder's own; a test's list is handed in), so the swap can tell its own step from the rest.
+        Func<UndoListForARestore>? theList = undo is null
+            ? null
+            : () => new UndoListForARestore(undo.Journal, undo.Trail, UndoDoor.FinishWait);
         var restored = RestoreWholeCourseFrom(item.FilePath, item.CourseCode, coursesDirectory, hooks,
-            archivedFirst: archivedFirst, archiveBegan: archiveBegan, step: step);
+            archivedFirst: archivedFirst, archiveBegan: archiveBegan, theList: theList, step: step);
         ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup,
             RestoredTrailLine(item, archivedFirst, coursesDirectory));
         return restored;
