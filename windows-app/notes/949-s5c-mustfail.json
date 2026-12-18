@@ -1,0 +1,65 @@
+[
+ {
+  "name": "1 no step begun",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                try { staging.Record.JournalStep = step.Begin(courseDir, payload, plan.Pages); }",
+  "new": "                try { staging.Record.JournalStep = null; }",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSectionStepTests.TheRestoreIsOneStepOfTheSection"
+ },
+ {
+  "name": "2 shared pages left out of the step",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRestoreSectionStep.cs",
+  "old": "        foreach (CourseRestorer.PlannedPage page in pages)\n        {",
+  "new": "        foreach (CourseRestorer.PlannedPage page in Array.Empty<CourseRestorer.PlannedPage>())\n        {",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSectionStepTests.TheSharedPageIsInTheStep"
+ },
+ {
+  "name": "3 step named for the whole course",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRestoreSectionStep.cs",
+  "old": "            Holds = \"section\",",
+  "new": "            Holds = \"course\",",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSectionStepTests.TheRestoreIsOneStepOfTheSection"
+ },
+ {
+  "name": "4 outside list not the restore's",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRestoreSectionStep.cs",
+  "old": "        foreach (string path in UndoReplaceContents.OutsidePaths(_code, _section)) outside.Add(path);",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSectionStepTests.TheRestoreIsOneStepOfTheSection"
+ },
+ {
+  "name": "5 own step set aside by its swap",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                    ownStep: () => step?.Seq);",
+  "new": "                    ownStep: () => null);",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSectionStepTests.TheStepIsNotSetAsideByItsOwnSwap"
+ },
+ {
+  "name": "6 never closed",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "            step?.Close(null);\n            (int NotPutBack",
+  "new": "            (int NotPutBack",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSectionStepTests.TheStepIsNotSetAsideByItsOwnSwap"
+ },
+ {
+  "name": "7 a failed swap closed applied",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRestoreSectionStep.cs",
+  "old": "        _door.CloseBegun(seq, \"failed\", \"begin\", \"actionStopped\");",
+  "new": "        _door.CloseBegun(seq, \"applied\");",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSectionStepTests.AFailedSwapClosesTheStepFailed"
+ },
+ {
+  "name": "8 shared pages not written in the lock",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                        written = WritePlannedKeys(plan.Pages);",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSectionStepTests.TheSharedPageIsInTheStep"
+ },
+ {
+  "name": "9 the section's before listing taken from the backup",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRestoreSectionStep.cs",
+  "old": "        UndoTreeListing? listingBefore = UndoReplaceContents.SectionListing(courseFolder, _section);",
+  "new": "        UndoTreeListing? listingBefore = UndoReplaceContents.SectionListing(payload, _section);",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSectionStepTests.UndoAndRedoAreByteForByte"
+ }
+]

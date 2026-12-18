@@ -149,6 +149,9 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         var outside = new List<string>();
         foreach (JsonNode? path in op["outside"]!.AsArray()) outside.Add((string)path!);
         Assert.Equal(UndoReplaceContents.OutsidePaths(Code, Section), outside);
+        // The contract's list is the files brought back from the backup: the links checklist (discarded) is not one.
+        Assert.DoesNotContain("courses/" + Code + "/.publish_state/section2.links-checklist.json", outside);
+        Assert.Contains("courses/" + Code + "/.publish_state/section2.published-pages", outside);
         Assert.Equal(CourseArchiver.RelativeTo(Folder, zip), (string?)op["after"]!["zip"]);
         string before = (string)op["before"]!["zip"]!;
         Assert.True(File.Exists(Path.Combine(Folder, before.Replace('/', Path.DirectorySeparatorChar))), "the safety archive is the step's before");
