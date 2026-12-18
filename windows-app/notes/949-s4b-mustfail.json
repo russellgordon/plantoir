@@ -110,5 +110,12 @@
   "old": "                            try { UndoReplaceContents.Perform(op, startedFromBefore, root, $\"{journal.ComputerId()}-{step.Seq}\"); }\n",
   "new": "                            try { }\n",
   "test": "FullyQualifiedName~Plantoir.Tests.UndoReplaceContentsTests.ATwoOpStepKilledAtEachPointIsAllOrNone"
+ },
+ {
+  "name": "17 the restore's step is closed with no point after done before the close",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "        hooks.BeforeTheStepIsClosed?.Invoke();\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoArrivalFromBackupsStepTests.AKilledArrivalIsAllOrNone"
  }
 ]

@@ -234,6 +234,8 @@ public sealed class UndoRestoreFromBackupStepTests : IDisposable
         WriteAll(Course, new Dictionary<string, string> { ["Media/diagram.png"] = "the diagram\n" });
         string zip = new SharedMediaStore(Courses).WriteSmallBackup(Course, Code, "ICS3U_backup_2026-11-13_201500_menu-section1_shared-media.zip").ZipPath;
         WriteAll(Course, AsItIsNow);
+        // The picture only in the store: the live course keeps no copy the restore or the Redo could find instead.
+        CourseRestorer.DeleteTree(Path.Combine(Course, "Media"));
         UndoForThisProcess list = List();
         Restore(zip, list);
         Dictionary<string, string> restored = ContentsOfTheCourse();
@@ -396,7 +398,7 @@ public sealed class UndoArrivalFromBackupsStepTests : IDisposable
     /// (4, done-items 1 and 4) The step is in flight before the
     /// <c>swapping</c> record, and the record names it (<c>journalStep</c>).
     /// A kill at every point of an arrival (each record, the move, and
-    /// once the restore and its close are over), with the restore's owner and the step's process gone:
+    /// after <c>done</c> with the step not yet closed), with the restore's owner and the step's process gone:
     /// recovery settles the course's unfinished restore first, then judges
     /// the createTree, and the next reading settles what is left. Either no
     /// step and no course, or the step on the list and the course as it
@@ -421,6 +423,7 @@ public sealed class UndoArrivalFromBackupsStepTests : IDisposable
             string? begunAs = null;
             bool inFlightAtTheSwappingRecord = false;
             bool theRecordNamedTheStepAtTheMove = false;
+            bool reachedBeforeTheClose = false;
             void KillHere()
             {
                 if (pointsSeen == killPoint)
@@ -444,6 +447,9 @@ public sealed class UndoArrivalFromBackupsStepTests : IDisposable
                     KillHere();
                 },
                 AfterDoneBeforeTheKeep = KillHere,
+                // The last point: done written, the step still in flight (an arrival keeps no set-aside copy, so
+                // AfterDoneBeforeTheKeep is not reached); recovery settles the record, then judges the step applied.
+                BeforeTheStepIsClosed = () => { reachedBeforeTheClose = true; KillHere(); },
                 BeginTheStep = (payload, isAnArrival) =>
                 {
                     begunAs = step.Begin(payload, isAnArrival);
@@ -452,18 +458,21 @@ public sealed class UndoArrivalFromBackupsStepTests : IDisposable
             };
             RestoreSwap.Restored restored = CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, hooks,
                 theList: () => new UndoListForARestore(list.Journal, list.Trail, UndoDoor.FinishWait), step: step);
-            // The last point: after the done record and the close. An arrival keeps no set-aside copy, so no hook
-            // falls between its done record and the close (AfterDoneBeforeTheKeep is reached only with a copy).
-            KillHere();
             pointsInTheRestore = pointsSeen;
             Assert.True(inFlightAtTheSwappingRecord, "the step's begin is on the list before the swapping record");
             Assert.True(theRecordNamedTheStepAtTheMove, "the restore's record carries the step");
+            Assert.True(reachedBeforeTheClose, "a point after done with the step not yet closed");
             Dictionary<string, string> arrived = ContentsOf(Course);
 
-            // The process gone: the folder and the list as the kill left them.
+            // The process gone: the folder and the list as the kill left them. The backup itself is never changed by
+            // the restore, so it stays the very file it was (a copy would be another file, its identity not the one
+            // the step's createTree is held by, and Undo greyed).
+            string theBackupKept = Path.Combine(_root, "the backup, kept");
+            File.Move(zip, theBackupKept);
             DeleteIfThere(Folder);
             DeleteIfThere(ListFolder);
             CopyWhatCanBeRead(Path.Combine(killed, "wf"), Folder);
+            File.Move(theBackupKept, zip, overwrite: true);
             if (Directory.Exists(Path.Combine(killed, "undo"))) CopyWhatCanBeRead(Path.Combine(killed, "undo"), ListFolder);
             DeleteIfThere(killed);
             MakeEveryRestoreRecordsOwnerGone();

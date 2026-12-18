@@ -659,6 +659,7 @@ public static class CourseRestorer
             }
             throw;
         }
+        hooks.BeforeTheStepIsClosed?.Invoke();
         step?.Close(null);
         WholeCourseRestoreTrail.NoteWhatWasKept(restored, courseCode);
         return restored;

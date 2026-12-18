@@ -50,3 +50,6 @@ Tests first b7247b93e (built; red at runtime in s4b-6 and s4b-7's red check, 3 o
 - Item 5, S4a review: LOW 1 (above), LOW 2 (the in-lock set-aside gets recovery's trail: `Seams.HeldListTrail`), LOW 3 (the archived route notes the engine's kinds: ran out of space, a move failed, stopped part way), LOW 5 (S4a's notes corrected), LOW 6 (two stale comments). LOW 4 (test 12's record shape) not done. S3 review: LOW 3's comment fixed; its dead branch kept (ModelTests pins its words). S3 LOW 2's and 4's tests not done.
 - Must-fail rows 11 to 16 added (16 rows), not run.
 - Guest script `vm-tools/guest/949-s4b-failtext.ps1`: a failed test's message from the last `winvm suite` run.
+
+## Fix writer (from 02:51, hard stop 03:51)
+
