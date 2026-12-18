@@ -564,7 +564,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         NoteWhatWentOut(course, sectionNumber, recorded);
     }
 
-    /// <summary>The trail's line for the stamp: recorded, or deployed and not noted down.</summary>
+    /// <summary>The trail's line for the stamp, for this run's legs that succeeded.</summary>
     private void NoteWhatWentOut(Course course, int sectionNumber, bool recorded)
     {
         var destinationNames = new List<string>();
@@ -572,11 +572,21 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         {
             if (leg.Succeeded) destinationNames.Add(DeployCommand.DestinationDescription(leg.Destination));
         }
+        NoteWhatWentOut(course.Code, sectionNumber, destinationNames, recorded);
+    }
+
+    /// <summary>
+    /// The trail's line for the stamp: recorded, or deployed and not noted
+    /// down (the mac's <c>noteWhatWentOut</c>). The one sentence for both
+    /// loops, the Deploy button's and the assistant window's (#1071 D2a).
+    /// </summary>
+    internal static void NoteWhatWentOut(string courseCode, int sectionNumber, IReadOnlyList<string> destinationNames, bool recorded)
+    {
         string joined = JoinedWithAnd(destinationNames);
         string sentence = recorded
-            ? $"recorded {course.Code}-S{sectionNumber}'s pages as deployed to {joined}"
-            : $"deployed {course.Code}-S{sectionNumber} to {joined}, but could not note it down — the window will still say Edited";
-        ActivityTrail.Note(ActivityTrail.Event.SectionContentMarkedPublished, sentence, course.Code, sectionNumber);
+            ? $"recorded {courseCode}-S{sectionNumber}'s pages as deployed to {joined}"
+            : $"deployed {courseCode}-S{sectionNumber} to {joined}, but could not note it down — the window will still say Edited";
+        ActivityTrail.Note(ActivityTrail.Event.SectionContentMarkedPublished, sentence, courseCode, sectionNumber);
     }
 
     // ---- Turning an outcome into words ------------------------------------

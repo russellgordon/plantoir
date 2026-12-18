@@ -1818,11 +1818,19 @@ public sealed partial class AssistWorkspace
                 NewUndoStep(UndoDeployOffer.DeployActionKey, course.Code, section), course.Code, course.DirectoryPath,
                 section, stepLegs, fragmentsBefore, publishedFingerprint);
             bool everyLegSucceeded = stepLegs.All(leg => leg.Succeeded);
-            if (answer is UndoDeployStepAnswer.NoStep or UndoDeployStepAnswer.RefusedNothingChanged
-                && publishedFingerprint is not null && everyLegSucceeded)
+            bool stampPlanned = publishedFingerprint is not null && everyLegSucceeded;
+            // The trail says what became of the stamp, in the Deploy button's
+            // words (the mac's assistant runs the button's runner, so writes both).
+            var destinationNames = stepLegs.Where(leg => leg.Succeeded).Select(leg => leg.Description).ToList();
+            if (answer is UndoDeployStepAnswer.Made && stampPlanned)
+            {
+                MultiDestinationDeployRunner.NoteWhatWentOut(course.Code, section, destinationNames, recorded: true);
+            }
+            else if (answer is UndoDeployStepAnswer.NoStep or UndoDeployStepAnswer.RefusedNothingChanged && stampPlanned)
             {
                 var destinationTypes = stepLegs.Select(leg => leg.DestinationType).ToList();
-                SectionPublishState.RecordPublish(course.DirectoryPath, section, publishedFingerprint, destinationTypes);
+                bool recorded = SectionPublishState.RecordPublish(course.DirectoryPath, section, publishedFingerprint!, destinationTypes);
+                MultiDestinationDeployRunner.NoteWhatWentOut(course.Code, section, destinationNames, recorded);
             }
         }
 

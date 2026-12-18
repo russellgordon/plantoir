@@ -15,7 +15,7 @@ Branch `issue/949-d2a-app-deploy-is-a-step` from 6ea84bea1 (D1b's head; the dire
 ## Where Windows differs from the brief, and why
 
 - Edit ▸ Undo's title: the contract's `undo.menuTitleCases` deploySection row reads "Undo Deploy", not "Undo Deploy Section 1" (D1b found the same). The test reads the row and compares; nothing changed in `UndoMenuAnswer.cs`.
-- The assistant window's deploy now writes the stamp (in the step), as the button and the mac's assistant (same sequencer) do; before D2a this loop wrote no stamp at all. Its "recorded … as deployed" trail line is not written (that loop never wrote one): see Questions.
+- The assistant window's deploy now writes the stamp (in the step), as the button and the mac's assistant (same sequencer) do; before D2a this loop wrote no stamp at all. Its "recorded … as deployed" trail line is written too since the fix round.
 - No kill test is written for the deploy's step: a step killed after its begin holds website ops that read cannot tell, and recovery's handling of those is D3a/D4a's; unproven here.
 - No interface is changed (no word a teacher sees), so no HIG section applied; the trail lines are the mac's.
 - The writer scan allows `door` only for `Plantoir.Core/Undo/` files, so MultiDestinationDeployRunner's line is `notAStep` (its writing calls are the launcher runs themselves; its run is recorded as one step), not `door` as the brief said; AssistWorkspace's line stays `waitsFor: W7` for its other writers and names the deploy loop as through the door.
@@ -36,10 +36,25 @@ Branch `issue/949-d2a-app-deploy-is-a-step` from 6ea84bea1 (D1b's head; the dire
 - The Deploy button's runner path is proved by the shared function's tests and a source-order test (`TheButtonsRunnerMakesTheStepAfterItsLastLeg`), not by a run of RunAsync (its legs are real ScriptRunner processes); ScriptRunner's collection of the line is not run in a test. Row 1 catches the order on the assistants' loop only.
 - No kill test (above).
 
+## Fix round (review 2026-12-18-review-1071-d2a.md)
+
+Start: 07:34. Hard stop: 09:04.
+
+- MEDIUM 1: `MultiDestinationDeployRunner.NoteWhatWentOut(courseCode, section, destinationNames, recorded)` is static (the instance one builds the names from `Legs`); the assistants' loop calls it after `Made` with the stamp planned (`recorded: true`) and after its fallback `RecordPublish`, with that call's answer. The Deploy button's words, unchanged.
+- MEDIUM 2: the runner's scan entry is `waitsFor: W8` again, naming #1071 D2c (the build before a deploy still writes course_config.json and folder notes itself). `waitsFor: #1071` is refused by `EveryReasonIsOneOfTheThreeKinds` (`^waitsFor: W(7|8|9|11a)`), so the W8 form the review offers.
+- MEDIUM 3: (12) `TheDeployButtonsRunIsOneStepBelowWhatWasMadeDuringTheUpload` runs `RunAsync` on a one-thread context with a fake deploy.ps1 that prints the line; a savePage step made as the upload starts sits below the deploy's; the website op, the stamp and the trail line are asserted. (13) `TheRunnerKeepsTheLineForTheStepAndOutOfTheConsole` (`ScriptRunner.ReceiveOutput`). Must-fail row 9 records a step before the button's upload.
+- LOW 1: (a) written, `AnAppEndedDuringTheUploadLeavesNothingOnTheList` (the launcher throws after writing a fragment). (b), a kill after the begin and recovery, is NOT written.
+- LOW 2: the comment says the step assert cannot fail and the stamp assert is the one that does.
+- LOW 3: StopQuestionsContractTests and BuiltBeforeDeployingTrailTests added to the run.
+- Also: the class is now in the `SharedActivityState` collection (it sets the process-wide trail path).
+
+## For D4a
+
+- The begin does not mark which ops were already made (here, on both platforms). Once a website can be read, a step killed after its begin reads as mixed (website and fragment at `after`, stamp at `before`), and recovery's put-back (`OpsToPutBack`, UndoRecovery.cs) would roll the website back and delete the fragment: it would silently undo a deploy that went out, contacting the host as the app opens. D4a must complete a begun deploy forward and never put back its already-made ops; its kill test (review LOW 1 (b): `Stops("afterBegin")` on the step `RecordTheDeploysStep` makes, then `UndoRecovery.Run`) should check that the fragment stays and no already-made op is put back. Not fixed in D2a, by the brief.
+
 ## Questions for Russell
 
-- The brief's "Undo Deploy Section 1" against the contract's "Undo Deploy" (Round 20): the contract's words are kept; is "Section 1" meant anywhere?
-- The assistant window's deploy now writes the stamp (in its step), which that loop never did; should it also write the "recorded … as deployed" trail line the button writes?
+- None: the review settled both from the contract and the mac ("Undo Deploy"; both trail lines written).
 
 ## Set aside (Round 30: the line that would show each)
 
