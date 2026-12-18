@@ -25,6 +25,8 @@ Branch `issue/949-d2a-app-deploy-is-a-step` from 6ea84bea1 (D1b's head; the dire
 - d2a-1 (0428f7b95): test build failed (helper named `Contracts`, a test fault).
 - d2a-2 (568bf0c81): 213 of 215, 1 failed: `UndoWriterScanTests.EveryReasonIsOneOfTheThreeKinds` (the scan's `door` rule above).
 - d2a-3 (c80d33f9d): 239 passed of 240, 0 failed, 1 skipped. Classes: UndoDeployStepRecordTests, MultiDestinationDeployRunnerTests, SectionPublishStateTests, UndoDeployOfferTests, UndoWriterScanTests, NamedGapLedgerTests, ContractTests, UndoDoorTests, UndoActionStepTests, UndoRestoreFromBackupStepTests, UndoRestoreSectionStepTests, UndoDeployStepTests, ClassesDatedLaterAtDeployTests, ReferenceRefusalTests, LauncherRunnerCaptureTests, BuildMachineLinesTests, FingerprintRuleTests, DeployWhileItsSectionDeploysTests, AssistTests, UndoStepContractTests. (`AssistToolRunnerTests` named in the brief is no class on Windows.)
+- d2af-1 (c04bb7a9f): test build failed (`Workspace` named the test's own helper; a test fault).
+- d2af-2 (af5dde972): 274 passed of 275, 0 failed, 1 skipped. The 20 classes above plus StopQuestionsContractTests and BuiltBeforeDeployingTrailTests.
 - RED at the tests-first commit is by compile; not run here (the clerk's --red run shows it).
 
 ## Must-fail rows
