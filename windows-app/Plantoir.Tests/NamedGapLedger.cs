@@ -894,10 +894,11 @@ internal static class NamedGapLedger
         // the Windows rename too, its schedule laid in Windows' {xml, job}
         // form, and are not held either (Win-29).
         // u7-9: a deploy set for later, set again and cancelled, each one
-        // section step of one external op and no file. Not converted here, so
-        // held by name, and their traces (action-283 to action-300) too;
-        // positional, re-checked after each make_undo_traces.py.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U7, "scheduleDeploy", "scheduleDeployReplacing", "cancelScheduledDeploy"),
+        // section step of one external op and no file. Converted on Windows
+        // by #949 S6 and replayed since S6c: the steps, their traces
+        // (action-283 to action-300) and the five step cases are made by
+        // Windows' own set and cancel on the stand-in Task Scheduler, each
+        // value in Windows' {xml, job} form, so none is held.
         Owed(SubjectMenuItemsStillHere, 899, V200, Reason899U7_21, "undoGettingReady", "undoLastChange"),
         Owed(SubjectMenuSituationKeysStillHere, 899, V200, Reason899U7_21, "hasStartOfYearUndo", "lastChangeIsHere"),
         Owed(StartOfYearWordingStillHere, 899, V200, Reason899U7_21, "undoMenuItem"),
@@ -905,17 +906,7 @@ internal static class NamedGapLedger
              "couldNotUndoFromTheMenu", "menuUndoLastChangeTitle", "nothingToUndoFromTheMeetingsMenu",
              "nothingToUndoFromTheMenu", "undidFromTheMenu", "undidPartlyFromTheMenu", "undoIsStillAvailableFromTheMenu"),
         Owed(UndoPressFieldsStillHere, 899, V200, Reason899U7_27, "expectEnding"),
-        Owed(UndoStepCases, 899, V200, Reason899U7,
-             "a deploy set for later is one step: Undo takes the job away",
-             "a cancelled deploy for later is one step: Undo sets the job again while its moment is ahead",
-             "setting the section again replaces its job: Undo brings back the earlier job",
-             "Undo of a cancel once the job's moment has passed leaves it apart and names it",
-             "launchd refuses the job as it is set: nothing is recorded and nothing is left"),
         // u7-8: Back Up Now's row runs on Windows since #949 S1 (UndoBackUpNowIsNotAStepTests).
-        Owed(UndoActionTraces, 899, V200, Reason899U7,
-             "action-283", "action-284", "action-285", "action-286", "action-287", "action-288",
-             "action-289", "action-290", "action-291", "action-292", "action-293", "action-294",
-             "action-295", "action-296", "action-297", "action-298", "action-299", "action-300"),
         // Every trace of a step this replay does not make yet (New Course's,
         // action-163 to action-168, are replayed since Win-6, Install Example
         // Course's, action-169 to action-174, since Win-12): the shelf's five

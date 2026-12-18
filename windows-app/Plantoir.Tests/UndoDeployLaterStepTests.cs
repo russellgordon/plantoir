@@ -279,7 +279,7 @@ public sealed class UndoDeployLaterStepTests : IDisposable
     /// rest re-laid. A fixed point: what it gives back, registered again, is
     /// given back unchanged.
     /// </summary>
-    private static string AsTaskSchedulerGivesItBack(string name, string written)
+    internal static string AsTaskSchedulerGivesItBack(string name, string written)
     {
         string body = System.Text.RegularExpressions.Regex.Replace(written, "\r\n  <RegistrationInfo>.*?</RegistrationInfo>", "",
             System.Text.RegularExpressions.RegexOptions.Singleline);

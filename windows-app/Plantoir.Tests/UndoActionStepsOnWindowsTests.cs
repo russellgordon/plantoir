@@ -40,6 +40,7 @@ internal static class WindowsActionsOnTheMacFixture
         "newCourse", "installExampleCourse", "copyAPage", "addSection", "renameUnitWord",
         "preview", "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth", "renameCourse",
         "renameCourseWithASchedule",
+        "scheduleDeploy", "scheduleDeployReplacing", "cancelScheduledDeploy",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -157,6 +158,13 @@ internal static class WindowsActionsOnTheMacFixture
         if (recorded.GetProperty("name").GetString() == "installExampleCourse")
         {
             LayTheStagedCourse(workingFolder, recorded, ReferenceStaging.StagingName(ExampleClaim));
+            return;
+        }
+        // A deploy for later is set or cancelled on a section that can be
+        // deployed (#949 S6c): its schedules are laid apart, by LayTheSchedules.
+        if (recorded.GetProperty("name").GetString() is "scheduleDeploy" or "scheduleDeployReplacing" or "cancelScheduledDeploy")
+        {
+            LayTheDeployableSection(workingFolder);
             return;
         }
         if (recorded.GetProperty("name").GetString() == "addFolder")
@@ -437,7 +445,7 @@ internal static class WindowsActionsOnTheMacFixture
         "the mac's {plist, script} value is not compared: Windows' {xml, job} carries the fresh token TaskScheduling.Schedule draws for each setting, which the plist does not hold";
 
     /// <summary>A schedule a recorded mac plist names: its course, section and moment.</summary>
-    internal sealed record MacSchedule(string Course, int Section, DateTimeOffset When);
+    internal sealed record MacSchedule(string Course, int Section, DateTimeOffset When, IReadOnlyList<string> To);
 
     /// <summary>
     /// The schedule a recorded external names when it is a scheduled publish
@@ -445,11 +453,19 @@ internal static class WindowsActionsOnTheMacFixture
     /// arguments (<c>--scheduled-section</c> folder, course, section) and
     /// <c>PLANTOIR_SCHEDULED_FOR</c>; null for any other external.
     /// </summary>
-    internal static MacSchedule? MacScheduleOf(JsonElement external)
+    internal static MacSchedule? MacScheduleOf(JsonElement external) =>
+        MacScheduleIn(external, "before") ?? MacScheduleIn(external, "after");
+
+    /// <summary>
+    /// The schedule one side (<c>before</c> or <c>after</c>) of a recorded
+    /// external holds in the mac's <c>{plist, script}</c> form, or null (#949
+    /// S6c: a set's after, a cancel's before, a replace's both).
+    /// </summary>
+    internal static MacSchedule? MacScheduleIn(JsonElement external, string side)
     {
         string target = external.GetProperty("target").GetString()!;
         if (!target.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal)) return null;
-        if (!external.TryGetProperty("before", out JsonElement before) || before.ValueKind != JsonValueKind.Object) return null;
+        if (!external.TryGetProperty(side, out JsonElement before) || before.ValueKind != JsonValueKind.Object) return null;
         var keys = new List<string>();
         foreach (JsonProperty member in before.EnumerateObject()) keys.Add(member.Name);
         keys.Sort(StringComparer.Ordinal);
@@ -463,10 +479,14 @@ internal static class WindowsActionsOnTheMacFixture
         foreach (System.Xml.Linq.XElement element in document.Descendants("string")) strings.Add(element.Value);
         int sectionArgument = strings.IndexOf("--scheduled-section");
         string? moment = null;
+        string promisedTo = "[]";
         foreach (System.Xml.Linq.XElement key in document.Descendants("key"))
         {
             if (key.Value == "PLANTOIR_SCHEDULED_FOR" && key.ElementsAfterSelf().FirstOrDefault() is { } value) moment = value.Value;
+            if (key.Value == "PLANTOIR_SCHEDULED_TO" && key.ElementsAfterSelf().FirstOrDefault() is { } to) promisedTo = to.Value;
         }
+        var promised = new List<string>();
+        foreach (JsonElement destination in JsonDocument.Parse(promisedTo).RootElement.EnumerateArray()) promised.Add(destination.GetString()!);
         if (sectionArgument < 0 || sectionArgument + 3 >= strings.Count || moment is null)
             throw new InvalidOperationException($"{target}: the recorded plist names no section or no moment");
         // The mac's order is `--scheduled-section <folder> <CODE> <N>`: a
@@ -474,7 +494,7 @@ internal static class WindowsActionsOnTheMacFixture
         if (!strings[sectionArgument + 1].StartsWith('/'))
             throw new InvalidOperationException($"{target}: the recorded plist's --scheduled-section is not followed by a folder: {strings[sectionArgument + 1]}");
         return new MacSchedule(strings[sectionArgument + 2], int.Parse(strings[sectionArgument + 3], System.Globalization.CultureInfo.InvariantCulture),
-            DateTimeOffset.Parse(moment, System.Globalization.CultureInfo.InvariantCulture));
+            DateTimeOffset.Parse(moment, System.Globalization.CultureInfo.InvariantCulture), promised);
     }
 
     /// <summary>
@@ -490,13 +510,19 @@ internal static class WindowsActionsOnTheMacFixture
     {
         var laid = new Dictionary<string, string>(StringComparer.Ordinal);
         if (!recorded.TryGetProperty("externals", out JsonElement externals)) return laid;
+        // The program a task names must be there, or its definition is cannot
+        // tell (Win-25 fix round 2); a task the step itself sets names it too.
         string program = Path.Combine(scheduler.Directory, "Plantoir.exe");
         File.WriteAllBytes(program, []);
+        TaskScheduling.RunnerExecutableForTests = program;
         foreach (JsonElement external in externals.EnumerateArray())
         {
-            if (MacScheduleOf(external) is not { } schedule) continue;
+            // Only what stands before the step is laid: a set's after is the step's own.
+            if (MacScheduleIn(external, "before") is not { } schedule) continue;
             string name = scheduler.AddNew(workingFolder, schedule.Course, schedule.Section, schedule.When);
-            scheduler.Definitions[name] = TaskScheduling.TaskXml(program, name, schedule.When.LocalDateTime);
+            // In Task Scheduler's own form when the stand-in gives it back so (#949 S6c).
+            string definition = TaskScheduling.TaskXml(program, name, schedule.When.LocalDateTime);
+            scheduler.Definitions[name] = scheduler.Normalises is { } normalise ? normalise(name, definition) : definition;
             string target = UndoScheduledDeployPlaces.Family + name;
             UndoExternalReading reading = new UndoScheduledDeployPlaces().Read(target);
             if (reading.Value?.Spelled() is not { } spelled)
@@ -510,18 +536,31 @@ internal static class WindowsActionsOnTheMacFixture
     /// After an Undo of the step, each schedule laid is held again on the
     /// stand-in byte for byte as laid; after a Redo, none is (review M1).
     /// </summary>
-    internal static void TheSchedulesAre(string where, IReadOnlyDictionary<string, string> laid, bool heldAsLaid)
+    internal static void TheSchedulesAre(string where, IReadOnlyDictionary<string, string> laid, bool heldAsLaid,
+                                         IReadOnlyDictionary<string, string>? made = null)
     {
-        foreach (var (target, spelled) in laid)
+        // After an Undo, what was laid stands and a schedule the step set is
+        // gone; after the action or a Redo, what the step set stands (#949 S6c:
+        // byte for byte as Task Scheduler gave it back) and the rest is gone.
+        IReadOnlyDictionary<string, string> standing = heldAsLaid ? laid : made ?? new Dictionary<string, string>();
+        var targets = new List<string>(laid.Keys);
+        if (made is not null)
+        {
+            foreach (string target in made.Keys)
+            {
+                if (!targets.Contains(target)) targets.Add(target);
+            }
+        }
+        foreach (string target in targets)
         {
             UndoExternalReading reading = new UndoScheduledDeployPlaces().Read(target);
-            if (!heldAsLaid)
+            if (!standing.TryGetValue(target, out string? spelled))
             {
-                Assert.True(reading.NotSet, $"{where}: {target} is still set after the action or its Redo ({(reading.CannotTell ? "cannot tell" : "holding a value")})");
+                Assert.True(reading.NotSet, $"{where}: {target} is still set ({(reading.CannotTell ? "cannot tell" : "holding a value")})");
                 continue;
             }
             byte[]? have = reading.Value?.Spelled() is { } now ? Encoding.UTF8.GetBytes(now) : null;
-            SameBytes(where, target, "schedule after the Undo", Encoding.UTF8.GetBytes(spelled), have);
+            SameBytes(where, target, heldAsLaid ? "schedule after the Undo" : "schedule the step set", Encoding.UTF8.GetBytes(spelled), have);
         }
     }
 
@@ -537,11 +576,12 @@ internal static class WindowsActionsOnTheMacFixture
     /// target and both sides byte for byte, and null is returned.
     /// </summary>
     internal static string? MatchTheExternal(string stepName, JsonElement recorded, JsonObject windows, string workingFolder,
-                                             IReadOnlyDictionary<string, string> laid)
+                                             IReadOnlyDictionary<string, string> laid, Dictionary<string, string>? made = null)
     {
         string recordedTarget = recorded.GetProperty("target").GetString()!;
         string windowsTarget = (string)windows["target"]!;
         MacSchedule? schedule = MacScheduleOf(recorded);
+        MacSchedule? setTo = MacScheduleIn(recorded, "after");
         string wantTarget = schedule is null
             ? recordedTarget
             : UndoScheduledDeployPlaces.Family + TaskScheduling.NameFor(schedule.Course, schedule.Section, workingFolder);
@@ -558,6 +598,24 @@ internal static class WindowsActionsOnTheMacFixture
                           Encoding.UTF8.GetBytes(windows[side]!.ToJsonString()));
                 continue;
             }
+            // A schedule the step sets (#949 S6c): Windows' own value for its
+            // own job (file-formats.json -> undoJournal.opKinds.external), so
+            // its after is what Task Scheduler and the job file hold just
+            // after the action, read through Windows' own place, byte for
+            // byte; and its job is the recorded one's course, section, moment
+            // and destinations.
+            if (setTo is not null && side == "after")
+            {
+                Assert.True(windows[side] is JsonObject, $"{stepName}: {recordedTarget}: Windows' op holds no after");
+                UndoExternalReading now = new UndoScheduledDeployPlaces().Read(wantTarget);
+                if (now.Value?.Spelled() is not { } held)
+                    throw new InvalidOperationException($"{stepName}: {recordedTarget}: {wantTarget} cannot be read back after the action");
+                SameBytes(stepName, recordedTarget, "after, as Task Scheduler gives it back", Encoding.UTF8.GetBytes(JsonNode.Parse(held)!.ToJsonString()),
+                          Encoding.UTF8.GetBytes(windows[side]!.ToJsonString()));
+                TheJobIs(stepName, recordedTarget, windows[side]!.AsObject(), wantTarget, workingFolder, setTo);
+                if (made is not null) made[wantTarget] = held;
+                continue;
+            }
             // Both sides spelled by the same serializer, so only the values
             // themselves can differ; never trimmed or normalised.
             byte[]? want = recorded.TryGetProperty(side, out JsonElement value) ? Encoding.UTF8.GetBytes(JsonNode.Parse(value.GetRawText())!.ToJsonString()) : null;
@@ -565,6 +623,74 @@ internal static class WindowsActionsOnTheMacFixture
             SameBytes(stepName, recordedTarget, side, want, have);
         }
         return schedule is null ? null : $"{recordedTarget}: {MacScheduleValueSkipped}";
+    }
+
+    /// <summary>
+    /// The job a set's Windows value holds is the recorded schedule's (#949
+    /// S6c): its task name, working folder, course, section, moment and the
+    /// destinations it promises, and the definition carries the job's token.
+    /// </summary>
+    private static void TheJobIs(string stepName, string recordedTarget, JsonObject value, string wantTarget, string workingFolder, MacSchedule schedule)
+    {
+        string where = $"{stepName}: {recordedTarget}'s after";
+        Assert.True(value["job"] is not null, $"{where} holds no job");
+        JsonObject job = JsonNode.Parse(Convert.FromBase64String((string)value["job"]!))!.AsObject();
+        Assert.Equal(wantTarget[UndoScheduledDeployPlaces.Family.Length..], (string?)job["taskName"]);
+        Assert.Equal(workingFolder, (string?)job["workingFolder"]);
+        Assert.Equal(schedule.Course, (string?)job["course"]);
+        Assert.Equal(schedule.Section, (int?)job["section"]);
+        Assert.Equal(schedule.When, DateTimeOffset.Parse((string)job["scheduledFor"]!, System.Globalization.CultureInfo.InvariantCulture));
+        var promised = new List<string>();
+        foreach (JsonNode? destination in job["promised"]!.AsArray()) promised.Add((string)destination!);
+        Assert.True(schedule.To.SequenceEqual(promised), $"{where} promises {string.Join(", ", promised)}");
+        byte[] definition = Convert.FromBase64String((string)value["xml"]!);
+        using var definitionReader = new StreamReader(new MemoryStream(definition), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        string text = definitionReader.ReadToEnd();
+        Assert.Contains(TaskScheduling.TokenArgument + " " + (string)job["token"]!, text);
+    }
+
+    /// <summary>The destination a recorded plist's <c>PLANTOIR_SCHEDULED_TO</c> names, as the sheet promises it.</summary>
+    private static CourseConfiguration.DeployDestination DestinationNamed(string described) => described switch
+    {
+        "Netlify" => new CourseConfiguration.DeployDestination("netlify", ""),
+        "Cloudflare Pages" => new CourseConfiguration.DeployDestination("cloudflare_pages", ""),
+        _ => new CourseConfiguration.DeployDestination("local_folder", described),
+    };
+
+    /// <summary>
+    /// The sheet's Schedule Deploy and the sidebar's Cancel Scheduled Deploy
+    /// (#949 S6c), on the workspace's list and door, with what the mac's
+    /// recording gave its own: ICS3U section 1, the recorded moment and
+    /// destinations.
+    /// </summary>
+    private static string RunTheDeployForLater(string stepName, AssistWorkspace workspace)
+    {
+        JsonElement recorded = Recorded(stepName);
+        string action = recorded.GetProperty("action").GetString()!;
+        JsonElement external = recorded.GetProperty("externals")[0];
+        if (stepName == "cancelScheduledDeploy")
+        {
+            MacSchedule cancelled = MacScheduleIn(external, "before")!;
+            return TaskScheduling.CancelScheduledDeployAsAStep(workspace.FolderPath, cancelled.Course, cancelled.Section,
+                workspace.NewUndoStep(action, cancelled.Course, cancelled.Section, madeBy: "menu")) ?? "cancelled";
+        }
+        MacSchedule schedule = MacScheduleIn(external, "after")!;
+        var promised = new List<CourseConfiguration.DeployDestination>();
+        foreach (string described in schedule.To) promised.Add(DestinationNamed(described));
+        return TaskScheduling.ScheduleDeployAsAStep(workspace.FolderPath, schedule.Course, schedule.Section, schedule.When.LocalDateTime, promised,
+            workspace.NewUndoStep(action, schedule.Course, schedule.Section, madeBy: "sheet")) ?? "set";
+    }
+
+    /// <summary>A section that can be deployed: its course, its settings, the launcher's marker and the deploy script.</summary>
+    private static void LayTheDeployableSection(string workingFolder)
+    {
+        string course = Path.Combine(workingFolder, "courses", Course);
+        Directory.CreateDirectory(Path.Combine(course, "section1"));
+        File.WriteAllText(Path.Combine(course, "course_config.json"),
+            "{\"course_code\":\"ICS3U\",\"course_name\":\"Introduction to Computer Science\",\"num_sections\":1,\"section_numbers\":[1],\"deploy_target\":\"netlify\",\"per_section_folders\":[\"All Classes\"],\"per_section_files\":[]}");
+        File.WriteAllText(Path.Combine(course, "section1", "index.md"), "# Section 1\n");
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        File.WriteAllText(Path.Combine(workingFolder, "deploy.ps1"), "# stub");
     }
 
     /// <summary>Two values byte for byte; a difference names the op's target and each side's first differing byte.</summary>
@@ -856,6 +982,8 @@ internal static class WindowsActionsOnTheMacFixture
         // Rename Course is the menu's Rename, given the code the mac's
         // CourseRenamer.rename was given, on the workspace's list and door
         // (#899 Win-26).
+        if (stepName is "scheduleDeploy" or "scheduleDeployReplacing" or "cancelScheduledDeploy")
+            return RunTheDeployForLater(stepName, workspace);
         if (stepName is "renameCourse" or "renameCourseWithASchedule")
         {
             string courseDirectory = Path.Combine(workspace.FolderPath, "courses", Course);
@@ -1271,6 +1399,8 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         // A step with externals: its schedules on the stand-in scheduler, in
         // Windows' own form (#899 Win-29).
         using FakeScheduler? scheduler = recorded.TryGetProperty("externals", out _) ? new FakeScheduler(_root) : null;
+        // Task Scheduler gives back its own form of a definition (#949 S6c).
+        if (scheduler is not null) scheduler.Normalises = UndoDeployLaterStepTests.AsTaskSchedulerGivesItBack;
         Dictionary<string, string> laid = scheduler is not null
             ? WindowsActionsOnTheMacFixture.LayTheSchedules(scheduler, Folder, recorded)
             : new Dictionary<string, string>();

@@ -115,3 +115,7 @@ The 30 of `s6b-2`: UndoDeployLaterStepTests, UndoActionTraceContractTests, UndoS
 ### Part B, the contract replay: NOT started
 
 Less than 35k of the 80k budget was left after part A's green run. Every `Reason899U7` row stays: the three `UndoActionStepsOnWindows` steps (scheduleDeploy, scheduleDeployReplacing, cancelScheduledDeploy), the 18 traces action-283 to action-300 and the five `UndoStepCases`. What it needs is as S6b says.
+
+## S6c, the contract replay
+
+Start 06:14 (2026-12-18). Hard stop 07:54. Writer: Fable (Windows writer).
