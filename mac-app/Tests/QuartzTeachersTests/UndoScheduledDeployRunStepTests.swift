@@ -238,6 +238,27 @@ final class UndoScheduledDeployRunStepTests: XCTestCase {
         XCTAssertFalse(trail.contains("recording a deploy set for later to a folder"), trail)
     }
 
+    /// #1098: a folder leg that ran BEFORE a web-host leg still puts the
+    /// website op first in the run's step (shared-rules.json ->
+    /// undo.deployStep.step).
+    func testAFolderLegThatRanFirstStillRecordsTheWebsiteOpFirst() throws {
+        let leg = try aFolderLegRan()
+        UndoScheduledDeployRun.record(
+            job: UndoScheduledDeployRunStepTests.job, courseCode: "ICS3U", courseDirectory: courseURL, section: 1,
+            logText: leg.line + "\n" + UndoScheduledDeployRunStepTests.netlifyLine + "\n", fragmentsBefore: [],
+            fingerprint: "fp", stampDestinations: ["local_folder", "netlify"],
+            folderLegs: [leg.kept.path: leg.site.deletingLastPathComponent().path]
+        )
+        let deploy: UndoStepRecord = try XCTUnwrap(try onTheList().last)
+        var kinds: [String] = []
+        for op in deploy.step.ops {
+            if op.knownKind == .external || op.knownKind == .folderDeploy {
+                kinds.append(op.kind)
+            }
+        }
+        XCTAssertEqual(kinds, [UndoOpKind.external.rawValue, UndoOpKind.folderDeploy.rawValue], "the website op, then the folder's")
+    }
+
     /// (D6b 2) The build's report, named by the run, lands as ops of the
     /// run's step: the settings member and the page, the file removed.
     func testTheBuildsReportLandsInTheRunsStep() throws {
