@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Undo;
 using Plantoir.Core.Models;
 using Xunit;
 
@@ -133,13 +134,15 @@ public sealed class FutureDatedClassesContractTests : IDisposable
         string path = LaterClassesKept.PathFor(courseDirectory, 1);
         string before = File.ReadAllText(path);
 
-        var undo = new UndoHistory();
-        undo.Begin("rolled over");
-        LinksChecklist.ReleasePublishedPages(courseDirectory, 1, new DateTime(2027, 1, 30, 7, 0, 0), undo);
-        undo.End();
+        File.WriteAllText(Path.Combine(_folder, Plantoir.Core.Models.Workspace.MarkerLauncher), "# marker");
+        File.WriteAllText(Path.Combine(courseDirectory, "course_config.json"),
+            "{\"course_code\":\"ICS3U\",\"course_name\":\"A course\",\"num_sections\":1,\"section_numbers\":[1],\"per_section_folders\":[\"All Classes\"],\"per_section_files\":[]}");
+        var list = new UndoForThisProcess(Path.Combine(_folder, "undo-list"), null);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher()) { UndoList = list };
+        workspace.ReleasePublishedPagesForARollover(workspace.Course("ICS3U"), 1);
 
         Assert.False(File.Exists(path));
-        undo.Undo();
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
         Assert.Equal(before, File.ReadAllText(path));
     }
 }

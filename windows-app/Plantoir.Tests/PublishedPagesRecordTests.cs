@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Undo;
 using Xunit;
 
 namespace Plantoir.Tests;
@@ -62,23 +63,33 @@ public class PublishedPagesRecordTests : IDisposable
         Assert.False(Directory.Exists(folder) && Directory.GetFiles(folder).Length > 0);
     }
 
+    /// <summary>
+    /// Every rollover releases the record and the answer in a rollOver step
+    /// (#949 S7b1): the fragment moved into its kept folder, the answer
+    /// removed, and one Undo of the step puts both back.
+    /// </summary>
     [Fact]
     public void EveryRolloverReleasesTheRecordAndTheAnswerAndCanPutThemBack()
     {
         string course = Path.Combine(_root, "courses", "ICS3U");
         string record = Path.Combine(course, ".publish_state", "section1.published-pages");
         Directory.CreateDirectory(record);
+        File.WriteAllText(Path.Combine(_root, Plantoir.Core.Models.Workspace.MarkerLauncher), "# marker");
+        File.WriteAllText(Path.Combine(course, "course_config.json"),
+            "{\"course_code\":\"ICS3U\",\"course_name\":\"A course\",\"num_sections\":1,\"section_numbers\":[1],\"per_section_folders\":[\"All Classes\"],\"per_section_files\":[]}");
         File.WriteAllText(Path.Combine(record, "20260901T000000Z-folder.json"), "{}");
-        LinksChecklist.WriteAnswered(course, 1, new[] { "Concepts/Notes" }, Array.Empty<string>(), DateTime.UtcNow);
+        File.WriteAllText(LinksChecklist.AnsweredPathFor(course, 1), """{"offered": [], "leftUnticked": []}""");
+        var list = new UndoForThisProcess(Path.Combine(_root, "undo"), null);
+        var workspace = new AssistWorkspace(_root, new FakeLauncher()) { UndoList = list, MomentOfTheRollover = new DateTime(2026, 9, 30, 8, 0, 0) };
 
-        var released = LinksChecklist.ReleasePublishedPages(course, 1, new DateTime(2026, 9, 30, 8, 0, 0));
+        workspace.ReleasePublishedPagesForARollover(workspace.Course("ICS3U"), 1);
 
         Assert.Empty(Directory.GetFiles(record));
-        Assert.True(Directory.Exists(record), "the folder itself is kept so the undo can write the fragments back");
         Assert.False(File.Exists(LinksChecklist.AnsweredPathFor(course, 1)));
-        Assert.Single(Directory.GetFiles(released!));
+        Assert.Single(Directory.GetFiles(record + ".previous-2026-09-30_080000"));
 
-        LinksChecklist.PutPublishedPagesBack(course, 1, released!);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
         Assert.Single(Directory.GetFiles(record));
+        Assert.True(File.Exists(LinksChecklist.AnsweredPathFor(course, 1)));
     }
 }
