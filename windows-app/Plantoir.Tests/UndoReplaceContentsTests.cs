@@ -386,15 +386,15 @@ public sealed class UndoReplaceContentsTests : IDisposable
     {
         UndoJournal journal = Journal();
         MakeTheStep(journal, withLeftOut: true);
-        ulong folderNumber = UndoFileIdentity.ReadingAt(Course).Identity!.FileNumber;
+        DateTime folderMade = Directory.GetCreationTimeUtc(Course);   // the folder itself never moves
         Assert.True(new UndoDoor(journal).JudgeForTheMenu(true).IsEnabled);
         Assert.Equal(UndoOutcomeKind.Undone, new UndoDoor(journal).Undo().Kind);
         var expectedBefore = new Dictionary<string, string>(ContentsBefore) { [LeftOutPage] = "left out\n" };
         Assert.Equal(expectedBefore, ContentsOfTheCourse());
-        Assert.Equal(folderNumber, UndoFileIdentity.ReadingAt(Course).Identity!.FileNumber);
+        Assert.Equal(folderMade, Directory.GetCreationTimeUtc(Course));
         Assert.Equal(UndoOutcomeKind.Redone, new UndoDoor(journal).Redo().Kind);
         Assert.Equal(ContentsAfter, ContentsOfTheCourse());
-        Assert.Equal(folderNumber, UndoFileIdentity.ReadingAt(Course).Identity!.FileNumber);
+        Assert.Equal(folderMade, Directory.GetCreationTimeUtc(Course));
         Assert.True(File.Exists(UndoDoor.FullPath(Folder, BeforeZip)));
         Assert.True(File.Exists(UndoDoor.FullPath(Folder, AfterZip)));
     }
