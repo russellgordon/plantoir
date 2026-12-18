@@ -324,7 +324,8 @@ public class RolloverWebsiteTests : IDisposable
                                   website: "same", rollover: "yes");
 
         Assert.False(File.Exists(fragment), "a rollover releases the record");
-        Assert.Empty(undo.Entries);
+        foreach (UndoHistory.Entry entry in undo.Entries)
+            Assert.DoesNotContain(entry.Files.Keys, path => path.Contains(".publish_state"));
         Assert.Equal(Plantoir.Core.Undo.UndoOutcomeKind.Undone, list.Door().Undo().Kind);
         Assert.True(File.Exists(fragment), "one undo puts the record back with the dates");
     }

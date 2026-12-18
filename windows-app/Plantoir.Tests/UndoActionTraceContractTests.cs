@@ -273,8 +273,15 @@ public sealed class UndoActionTraceContractTests
                     var expected = call.GetProperty("ops").EnumerateArray().Select(op => op.GetString()!).ToList();
                     if (measured.OwnFile is { } ownOp)
                     {
+                        // Among the files' ops, as the step makes them: after
+                        // the last file op, so before a move that carries no
+                        // edit (#949 S7b1, rollOverKeepingTheWebsite); with no
+                        // file op, before the first recompute.
+                        var fileKinds = new HashSet<string> { UndoOp.EditLine, UndoOp.WriteFile, UndoOp.EditJson, UndoOp.ReplaceText };
+                        int lastFileOp = expected.FindLastIndex(kind => fileKinds.Contains(kind));
                         int firstRecompute = expected.IndexOf(UndoOp.Recompute);
-                        expected.Insert(firstRecompute < 0 ? expected.Count : firstRecompute, ownOp.Op);
+                        int at = lastFileOp >= 0 ? lastFileOp + 1 : firstRecompute < 0 ? expected.Count : firstRecompute;
+                        expected.Insert(at, ownOp.Op);
                     }
                     Assert.True(expected.SequenceEqual(LastBeginsOpKinds(scribe)),
                                 $"{where}: ops {string.Join(",", LastBeginsOpKinds(scribe))}");

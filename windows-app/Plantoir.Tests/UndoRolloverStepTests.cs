@@ -152,7 +152,10 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.DoesNotContain(ops, op => op.StartsWith(UndoOp.MoveApart) || op.StartsWith(UndoOp.SetAside));
         Assert.False(File.Exists(Fragment) || File.Exists(Answered) || File.Exists(KeptClasses));
         Assert.True(File.Exists(Path.Combine(Kept, Path.GetFileName(Fragment))));
-        Assert.Empty(history.Entries);
+        // Today's Undo keeps its own entry for the dates (the mac's
+        // ...TodaysUndoKeepsItsTwoEntries); none of the leftovers is on it.
+        foreach (UndoHistory.Entry entry in history.Entries)
+            Assert.DoesNotContain(entry.Files.Keys, path => path.Contains(".publish_state"));
     }
 
     /// <summary>One Undo puts every file back byte for byte, the made folder taken away; Redo makes it all again.</summary>
