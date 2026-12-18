@@ -523,15 +523,28 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
-    /// The rollover's release of the published-pages record (#392), recorded
-    /// in this workspace's undo history so "undo that" puts it back.
+    /// The rollover's release of the published-pages record (#392) when the
+    /// dates are already right, so no re-date step is made: a <c>rollOver</c>
+    /// step of its own holding only the release (#949 S7b1), never an entry
+    /// on the old list. Nothing to release: no step.
     /// </summary>
     public void ReleasePublishedPagesForARollover(Course course, int section)
     {
-        using var recording = UndoHistory.Record(_undo, $"released section {section}'s record of published pages");
-        LinksChecklist.ReleasePublishedPages(course.DirectoryPath, section, DateTime.Now, _undo);
-        recording.Done();
+        // A refusal goes to the caller as before this step existed: no
+        // sentence of its own (parked in the S7b1 notes).
+        var step = NewUndoStep("rollOver", course.Code, section);
+        LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
+        if (!step.ChangesAnything) return;
+        MakeTheUndoStep(step);
     }
+
+    /// <summary>
+    /// The moment a rollover's kept names are stamped with: null in the app
+    /// (now); a test fixes it to lay or compare a kept name (the mac's
+    /// <c>DeployCommand.momentForATest</c>). Per workspace, set before use on
+    /// the workspace's own thread, so nothing is shared between threads.
+    /// </summary>
+    internal DateTime? MomentOfTheRollover { get; set; }
 
     // ---- The trail (activityTrail.mustRecord) ----------------------------
 

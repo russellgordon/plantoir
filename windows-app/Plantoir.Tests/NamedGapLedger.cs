@@ -781,10 +781,9 @@ internal static class NamedGapLedger
         // door is asked (part three, review 1, LOW 2): they can pass only once
         // that guard is taken out for moves (W7c). Rename folder's steps and
         // their traces (folderMoves) pass since W8b-15b and W8b-16.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899W7U3b, "rollOverOntoANewWebsite", "rollOverKeepingTheWebsite"),
+        Owed(UndoActionStepsOnWindows, 899, V200, Reason899W7U3b, "rollOverOntoANewWebsite"),
         Owed(UndoActionTraces, 899, V200, Reason899W7U3b,
-             "action-121", "action-122", "action-123", "action-124", "action-125", "action-126",
-             "action-127", "action-128", "action-129", "action-130", "action-131", "action-132"),
+             "action-121", "action-122", "action-123", "action-124", "action-125", "action-126"),
         // ---- U3c (the mac's U3c for #899, 2026-11-20): its 4 trail events, 12
         // stackCases and 10 recoveryCases were held here under a reason then
         // named Reason899W4c (later named Reason899U4aContentGone, which held

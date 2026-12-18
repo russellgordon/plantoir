@@ -1,3 +1,87 @@
+# #949 S7b, split: S7b1 (written, unproven) and S7b2 (brief only)
+
+S7b1 started 09:19 (2026-12-18), hard stop 10:59; stopped early on the run's
+wind-down. Tests NOT run, tree NOT compiled (no Windows build here).
+
+## S7b1 brief
+
+The rollover's leftovers go into its ONE `rollOver` step exactly as
+`contracts/undo-action-steps.json` → `rollOverKeepingTheWebsite` records
+them: each published-pages fragment a plain `move` (standsApart false), the
+checklist answers (and #475's kept classes) a `writeFile` removal. Proves
+that row and traces action-127 to 132. Must-fail rows: brief's 3
+(`ReleasePublishedPages` still records on `UndoHistory`) and 6 (a rollover
+keeping the website gains a record op). Classes: UndoActionStepsOnWindowsTests,
+UndoActionTraceContractTests, NamedGapLedgerTests, UndoWriterScanTests,
+ContractTests, PublishedPagesRecordTests, FutureDatedClassesContractTests,
+RollOverFromTheMenuTests, RolloverWebsiteTests, RollOverCouldNotTellTests,
+UndoMoveApartTests, UndoLeftApartTests.
+
+### Where S7b1 stopped
+
+Done (unproven): `LinksChecklist.PlanReleaseOfPublishedPages(step, …)`
+replaces `ReleasePublishedPages` (no `_undo`); `PutPublishedPagesBack`
+removed (test-only writer); `ApplyReDate` plans the release inside its step
+before the front page; `ReleasePublishedPagesForARollover` (dates already
+right) makes a `rollOver` step of its own, none when nothing changes;
+`AssistWorkspace.MomentOfTheRollover` (per-workspace clock seam, no shared
+state); writer scan entry for LinksChecklist.cs removed (0 writes now);
+replay converts `rollOverKeepingTheWebsite` (Converted, Lay with the moves'
+`from`, Run at 2026-09-08 07:00 with website "same", Windows' own timetable
+file, own file's kind inserted before the first `move`); ledger lets go
+that row and action-127 to 132.
+Not done: `PublishedPagesRecordTests.EveryRolloverReleasesTheRecord…` and
+`FutureDatedClassesContractTests.TheKeptRecordGoesOnRollover_UnderTheSameUndo`
+still call the removed `ReleasePublishedPages`: the tree does NOT compile
+until they go through a step (workspace with `UndoList`, then
+`list.Door().Undo()`). Unchecked: whether the trace replay's Windows-action
+path accepts the own timetable file for 127 to 132 (reDateClasses' traces
+may use the recorded draft instead); whether a file move into the
+not-yet-made `previous-<stamp>/` folder makes its folder (UndoSwap 612
+suggests yes). Not written: `UndoRolloverStepTests`, kill tests, the rows
+file. Parked: a refusal of the dates-already-right release has no sentence
+of its own (propagates as before).
+
+## S7b2 brief (for a cold start)
+
+Invariant: a rollover onto a new website is one `rollOver` step: dates,
+timetable, the leftovers (S7b1), each record `ReleaseSite` moves as a
+`moveApart`, and a deploy set for later turned off as its `external`
+`scheduledDeploy:<task>` op (contract `rollOverOntoANewWebsite`, stackCases
+`rollOverTurningOffASchedule`).
+- Files: `Plantoir.Core/Undo/UndoActionStep.cs` (`MoveAFile` takes a kind,
+  `move`/`moveApart`/`setAside`, carried into `RecordableFileMoves`; no new
+  link code); `Plantoir.Core/Assist/AssistWorkspace.cs` (`ReleaseSite`
+  2980 becomes a planner into the step; `ApplyReDate` gains the website
+  choice); `Plantoir.Mcp/PlantoirTools.cs` callers 1315 (RollOverSection),
+  1516 (ReDateClasses), `SettleTheWebsiteAfterARollover` 1647 and
+  `SettleTheWebsiteFromTheMenu`, `TurnOffAnyScheduledPublish` 1849 (plan
+  as `TaskScheduling.CancelScheduledDeployAsAStep` does: `SetExternal(target,
+  places.Read(target).Value, null)` into the SAME step).
+- Order today: `ApplyReDate` makes the step, THEN the website is settled.
+  Move the decision first: work out new/same and run the records' refusals
+  ("could not tell", "still pinned", #899 night-2w, said exactly as today)
+  BEFORE `ApplyReDate`, pass the release plan in, and keep the reply's
+  sentences after. Mac shape: `AssistToolRunner.swift` ~5927,
+  `DeployCommand.planSiteRelease`, `KeptNames` (never two ops on one place).
+- Legacy `.netlify_site.json` lives in the build root, outside the working
+  folder: cannot be an op; leave it to S7b3 (waits for a ruling).
+- Clock seam: `MomentOfTheRollover` (S7b1) for the kept names
+  (`previous-2026-09-08_070000`).
+- Tests first: `UndoRolloverStepTests` (one step holding dates, records,
+  leftovers, turned-off task; Undo all back; a deploy writes a new record:
+  records left apart and named, rest back, step before still undoable; two
+  hosts; menu and assistant make the same step; nothing on `UndoHistory`),
+  run beside RollOverFromTheMenuTests, RolloverWebsiteTests,
+  RollOverCouldNotTellTests, RolloverLegacyMarkerInTheBuildRootTests,
+  UndoActionStepContractTests, UndoActionTraceContractTests, UndoMoveApartTests,
+  UndoLeftApartTests, UndoWriterScanTests, NamedGapLedgerTests (convert
+  `rollOverOntoANewWebsite`; let go action-121 to 126, `Reason899W28Rollover`,
+  `Reason899W7U3b` once unnamed; take out the W7c guard for moves).
+- Must-fail rows 1, 2, 4, 5 of the old brief. Kill tests: making stopped at
+  each `beforeSwap`, and an Undo stopped in the group, settled all or none
+  (S7a's `UndoMoveApartTests` shape).
+
 # #949 S7b: Roll Over to a New Year is one step (Windows)
 
 Started 09:17 (2026-12-18); hard stop 11:07 (110 minutes). Writer: Fable 5.2.

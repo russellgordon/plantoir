@@ -3211,8 +3211,11 @@ public sealed partial class AssistWorkspace
         // none, each read through the step at plan time, and the front page
         // kept true by its rule after the step (recompute, sectionFrontPage),
         // never written as a file of it. A rollover makes the same step under
-        // its own key; the record it releases (below) stays outside it until
-        // the rollover is one step (W7c).
+        // its own key, and holds the published-pages record's release too
+        // (#949 S7b1: the fragments moved, the checklist's answers removed),
+        // so one Undo puts the dates AND the record back; a separate entry
+        // would let the first undo restore last year's record over this
+        // year's dates.
         // The timetable the teacher committed to is written down IN this
         // step, after the pages (#899 W7b1 review 2, M1: one teacher action
         // is one step, as the re-date is on the mac): they have just done the
@@ -3264,6 +3267,8 @@ public sealed partial class AssistWorkspace
                         throw new IOException(TimetableMemory.WhyTheClassDatesCouldNotBeRead(error), error);
                     }
                 }
+                if (isARollover)
+                    LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
                 step.KeepsTheFrontPageTrue(section, SectionIndex.PathFor(course, section));
             }
             finally { PlanningThrough = null; }
@@ -3285,14 +3290,6 @@ public sealed partial class AssistWorkspace
             NoteAChangeWithNoUndoEntry();
             throw new AssistRefusal(StoppedPartWay("the section's class dates", error, section));
         }
-
-        // A ROLLOVER releases the published-pages record and the checklist's
-        // answers (#392), INSIDE this undo entry as the issue asks: one
-        // "undo that" puts the dates AND the record back. A separate entry
-        // would let the first undo restore last year's record over this
-        // year's dates.
-        if (isARollover)
-            LinksChecklist.ReleasePublishedPages(course.DirectoryPath, section, DateTime.Now, _undo);
 
         recording.Done();
 

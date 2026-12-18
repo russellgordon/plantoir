@@ -25,7 +25,7 @@ namespace Plantoir.Core.Assist;
 /// checklist. Never from Section ▸ Publish Pages…, which asks nothing: a class
 /// published there for a preview check must still be asked about at Deploy
 /// (<c>file-formats.json</c> → <c>laterClassesKept.writtenBy</c>). Removed on rollover, with the
-/// checklist's answer (<see cref="LinksChecklist.ReleasePublishedPages"/>).
+/// checklist's answer (<see cref="LinksChecklist.PlanReleaseOfPublishedPages"/>).
 /// A record that cannot be read costs the question once more, nothing else.
 /// Publish Class for a Date plans the record inside its ONE step (#899 W7a):
 /// a record planned and then unwritable at the swap refuses the whole
