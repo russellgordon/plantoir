@@ -1715,13 +1715,43 @@ public sealed partial class AssistWorkspace
         // does not), so a reuse here is never the last word.
         string? buildReason = BuildFreshness.WhyRebuild(course, section, BuildOutputLocation.BuildsRootFor(_folder));
         LaunchOutcome? build = null;
+        // Before the build (#1071 D2a, as the Deploy button's runner): the
+        // fingerprint the stamp records, and the fragments' names, so those
+        // the run makes are recorded in the deploy's step.
+        string? publishedFingerprint = null;
+        try
+        {
+            var excluded = SectionPublishState.SelfPublishingSubpaths(course.DirectoryPath, destinations);
+            publishedFingerprint = SectionPublishState.Fingerprint(course.DirectoryPath, section, excluded);
+        }
+        catch { /* a fingerprinting failure must never stop the deploy itself */ }
+        var fragmentsBefore = UndoDeployRecord.FragmentNames(course.DirectoryPath, section);
+        PreflightReport? deployPreflight = null;
         if (buildReason is not null)
         {
             progress?.Report($"Building Section {section} of {course.Code}…");
             // A DEPLOY's build leg: --for-deploy (#828, mac #729).
-            var ran = await _launcher.Run("preview",
-                                          PreviewCommand.BuildOnlyArguments(_folder, course.Code, section, forADeploy: true, nonInteractive: true),
+            // The in-app assistant's build writes nothing itself (#1071 D2c):
+            // its report is held and planned last into the deploy's step. An
+            // outside assistant's deploy makes no step (Round 27), so its
+            // build passes no report and writes as before.
+            deployPreflight = IsOutside ? null : PreflightReport.ForADeploy(_folder, course);
+            LaunchOutcome ran;
+            try
+            {
+                ran = await _launcher.Run("preview",
+                                          PreviewCommand.BuildOnlyArguments(_folder, course.Code, section, forADeploy: true, nonInteractive: true,
+                                                                            reportFile: deployPreflight?.FilePath),
                                           _folder, progress, cancellation);
+            }
+            catch
+            {
+                deployPreflight?.Finish();
+                throw;
+            }
+            // Held before the file is finished: Hold reads it once.
+            deployPreflight?.HoldAfterTheRun(ran.PreflightChangesLine, ran.HeldStepTrailLines);
+            deployPreflight?.Finish();
             if (ran.NeededAnAnswer)
                 // The build leg's question is the deploy's, not a destination's:
                 // no destination was reached (the #132 lesson - keep the legs apart).
@@ -1779,6 +1809,7 @@ public sealed partial class AssistWorkspace
         var askedAt = new List<Models.CourseConfiguration.DeployDestination>();
         var refusals = new List<FailureExplainer.SectionDeployRefusal>();
         bool anyFailedOtherwise = false;
+        var stepLegs = new List<UndoDeployLeg>();
         foreach (var destination in destinations)
         {
             // unattended: --non-interactive, so a question refuses with exit 3
@@ -1787,11 +1818,47 @@ public sealed partial class AssistWorkspace
             progress?.Report($"Deploying to {Models.DeployCommand.DestinationDescription(destination)}…");
             var deployed = await _launcher.Run("deploy", arguments, _folder, progress, cancellation);
             outcomeLegs.Add((destination, deployed.Succeeded));
+            stepLegs.Add(new UndoDeployLeg(destination.Type, Models.DeployCommand.DestinationDescription(destination),
+                                           deployed.Succeeded, UndoDeployRecord.LastLineIn(deployed.DeployReplacedLines)));
             if (deployed.NeededAnAnswer) askedAt.Add(destination);
             if (!deployed.Succeeded)
             {
                 if (FailureExplainer.SectionDeployRefusalOf(deployed.Message) is { } refusal) refusals.Add(refusal);
                 else anyFailedOtherwise = true;
+            }
+        }
+
+        // After the last leg, the deploy as ONE step (#1071 D2a): the same
+        // function the Deploy button's runner calls. An outside assistant's
+        // deploy makes no step and stamps nothing, as before (Round 27).
+        if (!IsOutside)
+        {
+            (PreviewReportStep.Report? heldReport, IReadOnlyList<string> heldTrailLines) =
+                deployPreflight?.TakeHeld() ?? (null, Array.Empty<string>());
+            UndoDeployStepAnswer answer = UndoDeployRecord.RecordTheDeploysStep(
+                NewUndoStep(UndoDeployOffer.DeployActionKey, course.Code, section), course.Code, course.DirectoryPath,
+                section, stepLegs, fragmentsBefore, publishedFingerprint, heldReport, course, out bool reportLanded);
+            // The build's held lines and sentences, only once its report
+            // landed in the step (#1071 D2c); dropped silently otherwise.
+            if (reportLanded)
+            {
+                foreach (string line in heldTrailLines) BuildMachineLines.Record(line);
+                foreach (string sentence in heldReport!.Console) progress?.Report(sentence);
+            }
+            bool everyLegSucceeded = stepLegs.All(leg => leg.Succeeded);
+            bool stampPlanned = publishedFingerprint is not null && everyLegSucceeded;
+            // The trail says what became of the stamp, in the Deploy button's
+            // words (the mac's assistant runs the button's runner, so writes both).
+            var destinationNames = stepLegs.Where(leg => leg.Succeeded).Select(leg => leg.Description).ToList();
+            if (answer is UndoDeployStepAnswer.Made && stampPlanned)
+            {
+                MultiDestinationDeployRunner.NoteWhatWentOut(course.Code, section, destinationNames, recorded: true);
+            }
+            else if (answer is UndoDeployStepAnswer.NoStep or UndoDeployStepAnswer.RefusedNothingChanged && stampPlanned)
+            {
+                var destinationTypes = stepLegs.Select(leg => leg.DestinationType).ToList();
+                bool recorded = SectionPublishState.RecordPublish(course.DirectoryPath, section, publishedFingerprint!, destinationTypes);
+                MultiDestinationDeployRunner.NoteWhatWentOut(course.Code, section, destinationNames, recorded);
             }
         }
 
@@ -5483,7 +5550,8 @@ public readonly record struct LaunchOutcome(
     int? ExitCode = null,
     LinksChecklistMarker? LinksChecklist = null,
     string? PreflightChangesLine = null,
-    IReadOnlyList<string>? HeldStepTrailLines = null)
+    IReadOnlyList<string>? HeldStepTrailLines = null,
+    IReadOnlyList<string>? DeployReplacedLines = null)
 {
     // PreflightChangesLine: the run's one PLANTOIR_PREFLIGHT_CHANGES: line
     // (#899 Win-19), for the caller that named the report file to hand over
