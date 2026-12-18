@@ -343,7 +343,7 @@ public sealed class UndoDeployStepRecordTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_folder, DeployCommand.ScriptName), $"Write-Output '{NetlifyLine}'\r\nexit 0\r\n");
         Course? course = null;
-        foreach (Course found in Workspace.DiscoverCourses(_folder))
+        foreach (Course found in Plantoir.Core.Models.Workspace.DiscoverCourses(_folder))
         {
             if (found.Code == "ICS3U") course = found;
         }

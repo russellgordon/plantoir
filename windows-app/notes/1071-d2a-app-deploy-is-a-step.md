@@ -30,6 +30,7 @@ Branch `issue/949-d2a-app-deploy-is-a-step` from 6ea84bea1 (D1b's head; the dire
 ## Must-fail rows
 
 `vm-tools/guest/1071-d2a-mustfail.json`, 8 rows, each `old` found exactly once at c80d33f9d: 1 a step made before the upload; 2 a failed leg's op recorded; 3 the outside assistants' deploy makes a step; 4 the stamp written outside the step; 5 the assistants' loop makes no step; 6 a step made with no leg succeeded; 7 the door plans the ops already made forward; 8 a leg with no line not said. Not run by me.
+Fix round: 9 the button's step made before its upload (fails test 12, and the source-order test 10); 10 the assistants' recorded line dropped (fails test 6); 11 the runner does not keep the line (fails test 13). Rows 1 to 8 unchanged; each old found once at c04bb7a9f.
 
 ## Unproven
 
@@ -57,6 +58,8 @@ Start: 07:34. Hard stop: 09:04.
 - None: the review settled both from the contract and the mac ("Undo Deploy"; both trail lines written).
 
 ## Set aside (Round 30: the line that would show each)
+
+- The assistants' fallback (the door refused, the stamp written directly) is not driven by a test: the assistant's step always has a working folder, and nothing in a test makes its door refuse with nothing changed. Its line is the same static call; shown by the trail's "recording the deploy as a change Undo can take back" line followed by the stamp's line.
 
 - An Undo chosen while a deploy of the same section is still uploading goes ahead on the earlier step; the deploy's step lands on top when it finishes. Shown by the journal's lines in their order.
 - A leg that succeeded with no `PLANTOIR_DEPLOY_REPLACED:` line: that leg records nothing. Shown by the trail's "reading what the deploy replaced" line.
