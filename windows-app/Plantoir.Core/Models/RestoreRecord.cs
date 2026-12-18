@@ -24,8 +24,17 @@ public sealed class RestoreRecord
     public const string Done = "done";
     public const string Stopped = "stopped";
 
+    /// <summary>The kind of a one-section restore's record (#899 u7-6a, #949 S5a; file-formats.json → restoreRecord.fields.kind).</summary>
+    public const string SectionKind = "section";
+
+    /// <summary>The routes of a one-section restore (file-formats.json → restoreRecord.fields.route).</summary>
+    public const string MenuRoute = "menu";
+    public const string AssistantRoute = "assistant";
+
     [JsonPropertyName("version")] public int Version { get; set; } = 1;
     [JsonPropertyName("kind")] public string Kind { get; set; } = "course";
+    [JsonPropertyName("section")] public int? Section { get; set; }
+    [JsonPropertyName("route")] public string? Route { get; set; }
     [JsonPropertyName("course")] public string Course { get; set; } = "";
     [JsonPropertyName("backup")] public string Backup { get; set; } = "";
     /// <summary><c>backups</c> or <c>archived</c>; null (absent) reads as backups.</summary>

@@ -182,6 +182,9 @@ public static class RestoreSettle
         /// #873 R2w). Read by the sentence only.
         /// </summary>
         public string? KeptUnderCourse { get; init; }
+
+        /// <summary>The section a one-section restore's record names (#949 S5a); null for a whole restore.</summary>
+        public int? Section { get; init; }
     }
 
     // MARK: - Functions
