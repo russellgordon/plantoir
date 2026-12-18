@@ -1250,14 +1250,17 @@ class AWorkspaceInUse:
 
     def launchers(self, lines: list) -> None:
         """Each row a command line (pid 7001, 7002… under 1), or [pid,
-        parent, command line] so a case can say who started what."""
+        parent, command line] so a case can say who started what. Every
+        number is listed as pretend_pid gives it, so none can be this run's
+        own or a real ancestor's (#1106, #1108)."""
+        from test_preview_while_deploying import pretend_pid
         text = ""
         pid = 7001
         for line in lines:
             if isinstance(line, list):
-                text += f"{line[0]} {line[1]} {line[2]}\n"
+                text += f"{pretend_pid(line[0])} {pretend_pid(line[1])} {line[2]}\n"
             else:
-                text += f"{pid} 1 {line}\n"
+                text += f"{pretend_pid(pid)} 1 {line}\n"
             pid += 1
         (self.fake / "ps").write_text(text, encoding="utf-8")
 
@@ -1521,6 +1524,28 @@ class WordsForTheWait(unittest.TestCase):
                 self.assertEqual(said, [stopped_sentence(items), f"{leftover_trail_entry()['marker']['prefix']} setup {items}"])
 
 
+class TheMadeUpNumbersHere(unittest.TestCase):
+    """#1106's rule for this file's own table: no made-up row can carry a
+    number a real process can have (macOS gives none above 99,999), so the
+    run's own $$ or a real ancestor never stands in for a case's process."""
+
+    def test_every_made_up_row_is_beyond_any_real_number(self):
+        rows = [ITS_LAUNCHER, THE_PUBLISHES_LAUNCHER, [6101, 1, "x"], [4242, 7001, "y"]]
+        for case in in_use_rules()["whatCountsAsRunning"]["cases"]:
+            for row in case.get("launchers", []):
+                rows.append(row)
+        with tempfile.TemporaryDirectory() as scratch:
+            pretend = AWorkspaceInUse(Path(scratch))
+            pretend.launchers(rows)
+            listed = (pretend.fake / "ps").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(listed), len(rows))
+        for line in listed:
+            fields = line.split(" ")
+            self.assertGreater(int(fields[0]), 99_999, line)
+            if fields[1] != "1" and fields[1] != "0":
+                self.assertGreater(int(fields[1]), 99_999, line)
+
+
 @unittest.skipUnless(HAS_BASH, "no bash here that can run a program")
 class WhatCountsAsRunning(unittest.TestCase):
 
@@ -1545,7 +1570,13 @@ class WhatCountsAsRunning(unittest.TestCase):
                 # since been given (MF-2): the proof must not consult it.
                 activity = pretend.mac.courses / ".internal" / "activity"
                 activity.mkdir(parents=True, exist_ok=True)
-                (activity / case["leaseFile"]).write_text("", encoding="utf-8")
+                # Named with the number the table lists for that process.
+                from test_preview_while_deploying import pretend_pid
+                lease_name = case["leaseFile"]
+                for row in case.get("launchers", []):
+                    if isinstance(row, list):
+                        lease_name = lease_name.replace(f".{row[0]}.", f".{pretend_pid(row[0])}.")
+                (activity / lease_name).write_text("", encoding="utf-8")
             if setup is not None:
                 setup(pretend)
             result, calls = pretend.run(
@@ -1656,8 +1687,20 @@ class TheRemake(unittest.TestCase):
                 pending.append(pool.submit(self.remake, launcher, looks, setup))
             answers = []
             for future in pending:
-                answers.append(future.result())
+                # A run that failed (its 60-second timeout, say) is kept as
+                # its answer, so the case's own subTest fails, naming it, and
+                # the other cases are still checked.
+                try:
+                    answers.append(future.result())
+                except Exception as problem:
+                    answers.append(problem)
         return answers
+
+    def unpacked(self, answer) -> tuple:
+        """A run's (result, calls), or the failure it met, raised here."""
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     # Filled once, by the_ten_minute_runs.
     TEN_MINUTE_RUNS = {}
@@ -1707,11 +1750,14 @@ class TheRemake(unittest.TestCase):
         prefix = in_use_trail_entry()["marker"]["prefix"]
         answers = self.the_ten_minute_runs()["sequences"]
         replayed = 0
+        replayed_names = []
         for case in rules["sequences"]["cases"]:
             for launcher in LAUNCHERS:
-                result, calls = answers[replayed]
+                answer = answers[replayed]
                 replayed += 1
+                replayed_names.append(case["name"])
                 with self.subTest(case=case["name"], launcher=launcher):
+                    result, calls = self.unpacked(answer)
                     said = self.said(result)
                     waited = case["waited"]
                     self.assertEqual(len(sleeps(calls)), waited // rules["waiting"]["lookEverySeconds"], calls)
@@ -1770,8 +1816,15 @@ class TheRemake(unittest.TestCase):
                                       .replace("{doing}", doing_words("publish", "ICS4U/2")), said)
                         self.assertIn(refusal[1], said)
                         self.assertEqual(markers, [f"{prefix} work {waited} {place_of(launcher)} publish:ICS4U/2 terminal"])
-        # Every sequence the contract lists, under every launcher (#1108).
-        self.assertEqual(replayed, len(rules["sequences"]["cases"]) * len(LAUNCHERS))
+        # Every sequence the contract lists, under every launcher (#1108):
+        # the contract file read again here, on its own, not the list the
+        # loop walked, so a case left out of the replay is caught.
+        contract = json.loads((REPOSITORY_ROOT / "contracts" / "app-rules.json").read_text(encoding="utf-8"))
+        expected_names = []
+        for case in contract["previewPorts"]["whenTheWorkspaceIsInUse"]["sequences"]["cases"]:
+            for launcher in LAUNCHERS:
+                expected_names.append(case["name"])
+        self.assertEqual(replayed_names, expected_names)
         self.assertEqual(replayed, len(answers))
 
     def test_a_publish_set_for_later_is_never_ended(self):
@@ -1781,8 +1834,8 @@ class TheRemake(unittest.TestCase):
         answers = self.the_ten_minute_runs()["scheduled"]
         for index in range(len(LAUNCHERS)):
             launcher = LAUNCHERS[index]
-            result, calls = answers[index]
             with self.subTest(launcher=launcher):
+                result, calls = self.unpacked(answers[index])
                 self.assertEqual(result.returncode, in_use_rules()["sentences"]["exitCode"], output_of(result))
                 self.assert_nothing_was_touched(calls, result)
                 self.assertIn(in_use_rules()["sentences"]["whenWorkDidNotFinish"][0]
