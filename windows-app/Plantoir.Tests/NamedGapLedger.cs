@@ -1030,6 +1030,7 @@ internal static class NamedGapLedger
              "removeCourseObsidianQuestion", "redoRemoveCourseObsidianQuestion",
              "removeCourseObsidianHoldButton", "removeCourseObsidianDidNotClose",
              "redoRemoveCourseObsidianDidNotClose", "removeCourseObsidianWhy"),
+        // #949 Mac B (2026-12-17, Round 37 number 11): an undone Remove Course or Remove Section takes its archive off Archived into the held place, Redo lists it again (shared-rules.json -> scheduledDeployCancellation.order, file-formats.json -> opKinds.removeTree, the Round 37 sentences, prose only, no new key or case); Windows builds it as E3g.
         // #899 u7-28 (2026-12-17): the website question's four sentences, held by name (the sweep of tree 35, LOW 7).
         Owed(UndoWordingHeldHere, 899, V200, Reason899U7_28,
              "undoRollOverNewWebsiteTitle", "undoRollOverNewWebsiteMessage",
