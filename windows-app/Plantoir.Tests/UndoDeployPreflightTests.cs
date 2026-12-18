@@ -125,7 +125,8 @@ public sealed class UndoDeployPreflightTests : IDisposable
         var paths = new List<string>();
         foreach (UndoOp op in step.Step.Ops)
         {
-            if (op.Kind == UndoOp.WriteFile) paths.Add(op.Path!);
+            // Every op that names a file, whatever its kind (a page's write is planned from its read).
+            if (op.Path is { } path) paths.Add(path);
         }
         return paths;
     }
