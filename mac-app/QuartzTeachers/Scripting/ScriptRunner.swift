@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import OSLog
+import Synchronization
 
 /// Runs one of the toolchain's shell scripts and streams its output.
 ///
@@ -253,6 +254,11 @@ class ScriptRunner {
     /// How often buffered output reaches the interface.
     nonisolated private static let flushInterval: TimeInterval = 0.15
 
+    /// A test's hook, run on the reading thread before each read of the
+    /// script's output, so a test can hold the reader back past the
+    /// script's exit (#1099). Nil, and so nothing, outside a test.
+    nonisolated static let beforeEachOutputReadForTests: Mutex<(@Sendable () -> Void)?> = Mutex(nil)
+
     // MARK: - Computed properties
 
     /// True when the last run finished with exit code 0.
@@ -491,6 +497,7 @@ class ScriptRunner {
         newProcess.standardError = newTerminal.slaveHandle
 
         newTerminal.masterHandle.readabilityHandler = { handle in
+            ScriptRunner.runTheReadHookForTests()
             let data: Data = handle.availableData
             if data.isEmpty {
                 return
@@ -682,6 +689,14 @@ class ScriptRunner {
             return milestones.count
         }
         return reachedMilestoneCount
+    }
+
+    /// Runs the test's hook, if a test set one.
+    nonisolated static func runTheReadHookForTests() {
+        let hook: (@Sendable () -> Void)? = beforeEachOutputReadForTests.withLock { storedHook in
+            return storedHook
+        }
+        hook?()
     }
 
     /// Takes a chunk from the reading queue and schedules a flush.
