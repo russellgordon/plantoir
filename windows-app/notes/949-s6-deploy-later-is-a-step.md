@@ -75,11 +75,38 @@ Rows 9 to 12 added (12 in all): 9 the after as written, 10 the reading task left
 
 ### Set aside (very unlikely; none built)
 
-- The reading task cannot be removed after it is read (removed by hand at that instant, or the service stopped): a task named `Plantoir deploy reading <guid>` is left; its run finds no job and does nothing (ruling 8). Trail: none; how reached: Task Scheduler stopping between two calls.
-- Plantoir quits between registering the reading task and removing it: the same leftover. How reached: a crash in that instant.
+- The reading task cannot be removed after it is read (removed by hand at that instant, or the service stopped): a task named `Plantoir deploy reading <guid>` is left. Corrected in the fix round: it carries a throwaway token of its own, never the job's, so when it fires its run is refused at ruling 8's token check, whether or not `Make` has written the job since; the set goes on. Trail: "ICS3U/1 · setting a deploy for later met an error removing the task it read the definition through, Plantoir deploy reading <guid>: <Task Scheduler's words>. Its token is not the job's, so it runs no deploy." (the general `action met an error` line, #1083). How reached: Task Scheduler stopping between two calls.
+- Plantoir quits between registering the reading task and removing it: the same leftover, the same throwaway token, no trail line. How reached: a crash in that instant.
 - The read-back cannot be read (COM and the pipe both fail): the after is the text as written, and a later Undo says changed since. How reached: Task Scheduler stopping between the register and the read.
 
 ### Runs (S6b)
 
 - s6b-1 (head feb8ae8b0, red at a444f3fcb): RED-CHECK 1 of 9 failed at tests-first, the new test 9. Green 125 of 129 in 13 classes, 3 failed: the two `AssistWindow.xaml.cs` scans (base, S5c's) and `ReferenceRefusalTests.ARunThatFiresRefusesAndCancellingIsAlwaysAllowed` (test fault from S6: its fake task had no definition, so the cancel step read it as cannot tell; the test now gives it one whose program is there, as Task Scheduler always does).
 - s6b-2 (head 7e64ccc8b): 700 passed of 703 in 30 classes (the brief's classes, s6-2's, and every class that scans a file changed here), 2 failed, both the `AssistWindow.xaml.cs` scans (base, left out), 1 skipped.
+
+## Fix round
+
+Start 05:56 (2026-12-18). Hard stop 07:36. Writer: Fable (Windows writer). Review: `vm-tools/briefs/2026-12-18-review-949-s6.md`.
+
+### Part A, the review
+
+- MEDIUM 1: `FakeScheduler.RefusesToCreate` (by name). Test 6 `ATaskSchedulerRefusalRecordsNothingAndChangesNothing` now refuses only the task's name: the reading is accepted (two `/Create`s), the op's write refused; no step, no job, no task left (the reading one included), Task Scheduler's words. New 6b `ATaskSchedulerRefusalAtTheReadingRecordsNothing` keeps the refusal at the reading (`CreatingFails`). Must-fail row 5 now reaches `Write`'s `TakeTheJobBack` through test 6.
+- LOW 1: the reading is registered with a throwaway token of its own, swapped for the job's in the read-back as the URI is (`AsTaskSchedulerGivesItBack`); `RemoveByName(reading)`'s answer is said in the support log (`action met an error`, line in Set aside above), and the set goes on, since the leftover cannot deploy. Tests 10 `TheReadingTaskCarriesATokenThatCannotDeploy` and 11 `AReadingTaskThatCannotBeRemovedIsSaidInTheSupportLog` (`FakeScheduler.RefusesToDeleteStartingWith`). Set aside line corrected.
+- LOW 2: NOT changed (no sentence in the contract or the rulings for a removal step Plantoir's own Undo list refuses). See Questions, number 2.
+- LOW 3, owed: `TaskScheduling.Schedule` (internal, no product caller) is still exercised by 23 test call sites (`ScheduledDeployTests` and others); the step's own copy of the #261 replaced-deploy trail line and the pre-#309 old-name retirement is untested. Its own piece: point those tests at `ScheduleDeployAsAStep` with a test list, then delete `Schedule`.
+- LOW 4: the writer scan's reason for `TaskScheduling.cs` now says Cancel is internal (the tidy, S2 and S7b through `CancelFor`) and Schedule has no product caller.
+
+### Must-fail rows (fix round)
+
+15 in all. Changed: 5 (name only; it now bites through test 6), 9, 10 and 11 (`old` re-aimed at the rewritten `AsTaskSchedulerGivesItBack`). New: 13 (the read-back keeps the reading's token) and 14 (the reading carries the job's token), both caught by test 10; 15 (a reading task left is not said), caught by test 11. Each `old` found once at the head (script); none run.
+
+### Questions for Russell (fix round)
+
+2. Remove Scheduled Deploy refused by Plantoir's own Undo list (not by Windows: the definition cannot be read, it changed between the read and the removal, or the list could not be written): the alert "That couldn't be cancelled" now says "Windows would not remove the scheduled task: " followed by the list's own words (for example "Windows would not remove the scheduled task: the list of changes could not be written"), which blames Windows. The Mac says "The scheduled deploy could not be removed: …" there, but that sentence is in no contract or ruling. Use the Mac's sentence on Windows for this case (my recommendation), keeping "Windows would not remove the scheduled task: …" for Task Scheduler's own refusals?
+
+### The final run's classes
+
+The 30 of `s6b-2`: UndoDeployLaterStepTests, UndoActionTraceContractTests, UndoStepContractTests, UndoLeftApartTests, UndoWriterScanTests, ScheduledDeployTests, NamedGapLedgerTests, RefusedForAnotherChangeTests, ScheduledRunTests, AssistantReadsSettingsAtTheCallTests, QuestionDialogScanTests, DialogTitleScanTests, RemovalQuestionsContractTests, ReferenceInterfaceTests, ConfirmationFolderGuardTests, ReferenceRefusalTests, AssistantRefusesDuringARenameTests, UndoActionStepsOnWindowsTests, DefaultButtonScanTests, AcceleratorDialogGateTests, BackgroundFinishFolderTests, CourseRenameUnderWayTests, FolderRenameShownTests, FolderRenameButtonsTests, ObsidianNeverClosedUnaskedTests, ObsidianOpenRouteTests, ObsidianRouteSourceTests, OpenMenuFollowsTheCourseTests, QuitConfirmationTests, UndoNothingStartsWhileUndoingTests. Added in the fix round: UndoScheduledDeployPlaceTests, ScheduleReplacesTests, ScheduledDeployCancellationTests, TaskDefinitionTests (they use `FakeScheduler`, changed here). The two `AssistWindow.xaml.cs` scans fail on the base (S5c fixes them) and are left out of the count.
+
+### Runs (fix round)
+- s6f-1 (head a95b37fbd, red at tests-first 800f008f0): RED-CHECK 2 of 12 failed at tests-first (tests 10 and 11; 6 and 6b pass there, as the old code already refused rightly, only untested). Green: 34 passed of 35, 0 failed, 1 skipped, in UndoDeployLaterStepTests, UndoWriterScanTests, ScheduledDeployTests.
