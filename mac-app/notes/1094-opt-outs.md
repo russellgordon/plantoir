@@ -191,3 +191,47 @@ Russell: "We want to use approachable concurrency as intended by Apple." `@preco
 ## P1: every box a thread waits on, and every observer token, checkably `Sendable` (2026-12-18)
 
 Started 07:39; hard stop 09:29.
+
+What was done:
+
+- `UndoLockRequest`, `UndoWebsiteAnswerBox`, `UndoStandInOutput` (app) and
+  `RenameHold`, `EveryPlanHold` (tests): each keeps its `NSCondition` for
+  waiting and signalling, and its `var`s moved into one `Sendable` struct
+  `State` held as `let state: Mutex<State>`. The mutex is taken only while
+  the condition is locked, never across a wait (the `while` test is its own
+  short `withLock` through a private `hasFinished`/`hasEnded`/`isOpenNow`),
+  so the order is always condition, then mutex. `signal` and `broadcast`
+  are unchanged. `UndoLockRequest` decides grant or abandon under the
+  condition exactly as before; `flock` stays outside it; the descriptor is
+  closed by the request's thread when abandoned, by the caller when the
+  kernel refused, and by `UndoLock` when granted. `RenameHold`'s
+  `wasOnTheMainThread`, read by one test, is now a get-only computed
+  property under the same two locks.
+- `Models/NotificationTokens.swift` (new): `Sendable`, a
+  `Mutex<[any NSObjectProtocol]>` made by `init(_: sending ...)`;
+  `removeAll()` removes each observer under the lock and empties the list,
+  so a second call does nothing. `UndoMenuState.arrivals` and
+  `ScheduledPublishWatcher.appComingBackToTheFront` register synchronously
+  in the builder as before, then hand the tokens to it; `onTermination`
+  calls `removeAll()`.
+- Tripwire: tables app 9 -> 4 (`PlantoirDefaults`, `SpecialFolderRenamer`,
+  `UndoOpKinds`, `UndoScheduledDeployRun`), tests 2 -> `[:]`.
+  `@preconcurrency` was already counted (Mac E); added
+  `testNeitherTableAllowsAPreconcurrency` and the opening comment now says
+  three spellings.
+- Tests: `ConditionBoxesTests` (9 tests). Rows: `1094-p1-mustfail.json`
+  (4 rows, not run here).
+- Race found: none. Every `var` was already touched only under the
+  condition; the compiler now proves it.
+
+The design compiled as written; no warnings in the changed files.
+
+Runs (own derived data, through `xlock.sh`): `ConditionBoxesTests` and
+`DataRaceOptOutTripwireTests` 13/13; the brief's named classes 360 run, 0
+failed, 3 skipped (two real-host opt-ins, one release check);
+`UndoJournalCoreTests` (where `UndoCoreChecks` runs) 18/18. The brief's
+`UndoRedoGreyedChangedSinceTests` does not exist on this base, so it was not
+run. The four rows' breaks, applied together, compile (`build-for-testing`);
+the rows themselves were not run.
+
+Set aside: none.
