@@ -1618,6 +1618,14 @@ class WhatCountsAsRunning(unittest.TestCase):
                 self.assertEqual(self.answer(result), "a preview|ICS4U/1", output_of(result))
 
 
+def a_publish_set_for_later_is_running(pretend: "AWorkspaceInUse") -> None:
+    """launchd's runner for a publish of ICS4U 2 set for later (#378 MF-4)."""
+    runner = ("/Applications/Plantoir.app/Contents/MacOS/Plantoir --run-scheduled-deploy "
+              "/Users/t/Library/Application Support/Plantoir/scheduled/ca.russellgordon.Plantoir.deploy.ICS4U.section2.3975d2cd.sh "
+              "--scheduled-section /Users/t/Work ICS4U 2")
+    pretend.launchers([[6101, 1, runner]])
+
+
 @unittest.skipUnless(HAS_BASH, "no bash here that can run a program")
 class TheRemake(unittest.TestCase):
 
@@ -1651,6 +1659,41 @@ class TheRemake(unittest.TestCase):
                 answers.append(future.result())
         return answers
 
+    # Filled once, by the_ten_minute_runs.
+    TEN_MINUTE_RUNS = {}
+
+    def the_ten_minute_runs(self) -> dict:
+        """The two tests that replay waits of ten minutes, every contract
+        sequence and the publish set for later, under every launcher: made
+        once, all side by side, and each test then checks its own (#1108)."""
+        if not TheRemake.TEN_MINUTE_RUNS:
+            # The longest waits are started first, so none is left to start
+            # last; the answers are put back in the contract's order.
+            longest_first = []
+            for launcher in LAUNCHERS:
+                longest_first.append((600, "scheduled", launcher, ["other work"], a_publish_set_for_later_is_running))
+            place = 0
+            for case in in_use_rules()["sequences"]["cases"]:
+                for launcher in LAUNCHERS:
+                    longest_first.append((case["waited"], place, launcher, case["looks"], None))
+                    place += 1
+            longest_first.sort(key=lambda run: -run[0])
+            runs = []
+            for waited, where, launcher, looks, setup in longest_first:
+                runs.append((launcher, looks, setup))
+            answers = self.remake_each(runs)
+            sequences = [None] * place
+            scheduled = []
+            for index in range(len(longest_first)):
+                where = longest_first[index][1]
+                if where == "scheduled":
+                    scheduled.append(answers[index])
+                else:
+                    sequences[where] = answers[index]
+            TheRemake.TEN_MINUTE_RUNS["sequences"] = sequences
+            TheRemake.TEN_MINUTE_RUNS["scheduled"] = scheduled
+        return TheRemake.TEN_MINUTE_RUNS
+
     def said(self, result: subprocess.CompletedProcess) -> list:
         return result.stdout.decode("utf-8").splitlines()
 
@@ -1662,11 +1705,7 @@ class TheRemake(unittest.TestCase):
         rules = in_use_rules()
         sentences = rules["sentences"]
         prefix = in_use_trail_entry()["marker"]["prefix"]
-        runs = []
-        for case in rules["sequences"]["cases"]:
-            for launcher in LAUNCHERS:
-                runs.append((launcher, case["looks"], None))
-        answers = self.remake_each(runs)
+        answers = self.the_ten_minute_runs()["sequences"]
         replayed = 0
         for case in rules["sequences"]["cases"]:
             for launcher in LAUNCHERS:
@@ -1739,17 +1778,7 @@ class TheRemake(unittest.TestCase):
         """MF-4 (#378): launchd's runner is still running, so its publish is
         waited for the whole ten minutes and refused — never stopped — even
         in the instant after its deploy.sh has exited."""
-        runner = ("/Applications/Plantoir.app/Contents/MacOS/Plantoir --run-scheduled-deploy "
-                  "/Users/t/Library/Application Support/Plantoir/scheduled/ca.russellgordon.Plantoir.deploy.ICS4U.section2.3975d2cd.sh "
-                  "--scheduled-section /Users/t/Work ICS4U 2")
-
-        def scheduled(pretend: AWorkspaceInUse) -> None:
-            pretend.launchers([[6101, 1, runner]])
-
-        runs = []
-        for launcher in LAUNCHERS:
-            runs.append((launcher, ["other work"], scheduled))
-        answers = self.remake_each(runs)
+        answers = self.the_ten_minute_runs()["scheduled"]
         for index in range(len(LAUNCHERS)):
             launcher = LAUNCHERS[index]
             result, calls = answers[index]
