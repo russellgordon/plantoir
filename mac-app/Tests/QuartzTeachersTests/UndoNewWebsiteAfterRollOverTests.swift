@@ -286,8 +286,12 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         XCTAssertEqual(answer, .deleted)
         XCTAssertEqual(host.asked(), ["netlify/this-year", "netlify/this-year", "netlify/this-year"])
         XCTAssertEqual(told.count, 4, "the alert twice, once per failure")
-        XCTAssertEqual(told[0], told[2], "a second failure shows the same alert")
-        XCTAssertEqual(told[1], told[3], "a second failure shows the same alert")
+        // Compared only when both alerts were told, so a Try Again that
+        // never goes round fails here rather than stopping the suite.
+        if told.count == 4 {
+            XCTAssertEqual(told[0], told[2], "a second failure shows the same alert")
+            XCTAssertEqual(told[1], told[3], "a second failure shows the same alert")
+        }
         XCTAssertEqual(text(UndoNewWebsiteAfterRollOverTests.markerPath, made), UndoNewWebsiteAfterRollOverTests.lastYear)
     }
 
