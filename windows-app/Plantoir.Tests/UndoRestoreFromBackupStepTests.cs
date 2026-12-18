@@ -395,8 +395,8 @@ public sealed class UndoArrivalFromBackupsStepTests : IDisposable
     /// <summary>
     /// (4, done-items 1 and 4) The step is in flight before the
     /// <c>swapping</c> record, and the record names it (<c>journalStep</c>).
-    /// A kill at every point of an arrival (each record, the move, after
-    /// <c>done</c>), with the restore's owner and the step's process gone:
+    /// A kill at every point of an arrival (each record, the move, and
+    /// once the restore and its close are over), with the restore's owner and the step's process gone:
     /// recovery settles the course's unfinished restore first, then judges
     /// the createTree, and the next reading settles what is left. Either no
     /// step and no course, or the step on the list and the course as it
@@ -452,6 +452,9 @@ public sealed class UndoArrivalFromBackupsStepTests : IDisposable
             };
             RestoreSwap.Restored restored = CourseRestorer.RestoreWholeCourseFrom(zip, Code, Courses, hooks,
                 theList: () => new UndoListForARestore(list.Journal, list.Trail, UndoDoor.FinishWait), step: step);
+            // The last point: after the done record and the close. An arrival keeps no set-aside copy, so no hook
+            // falls between its done record and the close (AfterDoneBeforeTheKeep is reached only with a copy).
+            KillHere();
             pointsInTheRestore = pointsSeen;
             Assert.True(inFlightAtTheSwappingRecord, "the step's begin is on the list before the swapping record");
             Assert.True(theRecordNamedTheStepAtTheMove, "the restore's record carries the step");
