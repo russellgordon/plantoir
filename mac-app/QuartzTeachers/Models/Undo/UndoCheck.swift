@@ -1461,7 +1461,7 @@ nonisolated enum UndoSwap {
                 } else {
                     makeTheFolder(for: target.place)
                     if !UndoPlacePath.renameExclusively(from.path, onto: target.place) {
-                        refusal = .fileIsInUse(path: namedAs)
+                        refusal = UndoSwap.refusal(forAFailedChangeOf: namedAs, failure: errno)
                     } else {
                         followTheMove(from: from, to: target.placeURL)
                         for inside in fromReading.foldersLeftOut {
@@ -1479,7 +1479,7 @@ nonisolated enum UndoSwap {
                 } else if let stagedURL = staged[index], UndoPlacePath.renameExclusively(stagedURL.path, onto: target.place) {
                     staged[index] = nil
                 } else {
-                    refusal = .fileIsInUse(path: target.relativePath)
+                    refusal = UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: errno)
                 }
             case .takeInTree(let stagedFolder, let listingSha, let rule):
                 // The pair once more (#899 U4c-1): nothing at the place, then
@@ -1494,7 +1494,7 @@ nonisolated enum UndoSwap {
                 } else {
                     makeTheFolder(for: target.place)
                     if !UndoPlacePath.renameExclusively(stagedFolder.path, onto: target.place) {
-                        refusal = .fileIsInUse(path: target.relativePath)
+                        refusal = UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: errno)
                     } else {
                         // Read once where it now is (row 1's review, LOW 2):
                         // a folder that cannot be read just now cannot be
@@ -1625,7 +1625,7 @@ nonisolated enum UndoSwap {
                         makeTheFolder(for: target.place)
                     }
                     if !UndoPlacePath.renameExclusively(from, onto: target.place) {
-                        refusal = .fileIsInUse(path: target.relativePath)
+                        refusal = UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: errno)
                     }
                 }
             }
@@ -1804,10 +1804,13 @@ nonisolated enum UndoSwap {
         }
         UndoKillPoints.beforeTheRename?(index, target.url)
         var wentIn: Bool = true
+        var failure: Int32 = 0
         if let stagedURL = staged[index] {
             wentIn = UndoPlacePath.rename(stagedURL.path, onto: target.place)
             if wentIn {
                 staged[index] = nil
+            } else {
+                failure = errno
             }
         } else {
             wentIn = (try? FileManager.default.removeItem(at: target.url)) != nil
@@ -1817,7 +1820,7 @@ nonisolated enum UndoSwap {
                 try? FileManager.default.removeItem(at: originalURL)
                 originals[index] = nil
             }
-            return .fileIsInUse(path: target.relativePath)
+            return UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: failure)
         }
         guard let originalURL = originals[index] else {
             return nil
@@ -2023,6 +2026,17 @@ nonisolated enum UndoSwap {
     /// take a new file, rather than that a file is held.
     static func isRoomOrPermission(_ failure: Int32) -> Bool {
         return failure == ENOSPC || failure == EDQUOT || failure == EROFS || failure == EACCES || failure == EPERM
+    }
+
+    /// The refusal for a change of `path` that the system turned down with
+    /// `failure` (Round 38 number 1, #899 Mac E): a locked or read-only
+    /// file, no permission or a full disk is `couldNotWrite`, never said to
+    /// be in use by another program; any other failure is `fileIsInUse`.
+    static func refusal(forAFailedChangeOf path: String, failure: Int32) -> UndoRefusal {
+        if isRoomOrPermission(failure) {
+            return .couldNotWrite(path: path, diskIsFull: failure == ENOSPC || failure == EDQUOT)
+        }
+        return .fileIsInUse(path: path)
     }
 
     /// Keeps the original under a second name: a hard link where the volume

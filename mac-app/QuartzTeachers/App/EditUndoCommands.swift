@@ -761,7 +761,7 @@ final class EditUndoCommandsModel {
             if let reason = EditUndoWording.reason(of: outcome) {
                 EditUndoCommandsModel.noteTheRefusal(judged, reason: reason, clearedTheList: EditUndoWording.clearedTheList(outcome))
             }
-            refusalWords = EditUndoWording.whatToSay(outcome, direction, judged: judged)
+            refusalWords = EditUndoWording.whatToSay(outcome, direction, judged: judged, openVaultPaths: FolderActions.openVaultPathsNow)
         }
         if moved && movedSeq != judged.seq {
             // The course shown is the moved step's (u7-14c): a step other
@@ -1208,6 +1208,72 @@ nonisolated enum EditUndoWording {
         return settingsCouldNotBeChangedParts(direction, action: action).sentence
     }
 
+    /// `undo.wording.inUseProgram.obsidian`: the one program the Mac can
+    /// name honestly (Round 38 number 1), when a vault open in Obsidian
+    /// holds the file.
+    static let obsidianProgramName: String = "Obsidian"
+
+    /// `undo.wording.inUseSettingsChangeAction.words`: a plain "Undo" or
+    /// "Redo" (a Settings change) says this for the action's name.
+    static let settingsChangeAction: String = "this change"
+
+    /// `editUndoInUseByAProgram` or its Redo, as title and message: a file
+    /// in use by a program Plantoir can name (Round 38 number 1).
+    static func inUseByAProgramParts(_ direction: UndoDirection, action: String, program: String) -> EditUndoMessage {
+        let item: String = UndoMenuTitles.word(direction)
+        return EditUndoMessage(
+            title: "Plantoir could not \(verb(direction)) \(action), because \(program) is using one of this course's files.",
+            message: "Close \(program), then choose Edit > \(item) again."
+        )
+    }
+
+    /// The same as one sentence.
+    static func inUseByAProgram(_ direction: UndoDirection, action: String, program: String) -> String {
+        return inUseByAProgramParts(direction, action: action, program: program).sentence
+    }
+
+    /// `editUndoInUseByAnotherProgram` or its Redo: a file in use by a
+    /// program Plantoir cannot name. A name is never guessed.
+    static func inUseByAnotherProgramParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+        let item: String = UndoMenuTitles.word(direction)
+        return EditUndoMessage(
+            title: "Plantoir could not \(verb(direction)) \(action), because another program is using one of this course's files.",
+            message: "Close any program that has this course open, then choose Edit > \(item) again."
+        )
+    }
+
+    /// The same as one sentence.
+    static func inUseByAnotherProgram(_ direction: UndoDirection, action: String) -> String {
+        return inUseByAnotherProgramParts(direction, action: action).sentence
+    }
+
+    /// Whether a vault open in Obsidian holds this file (a path inside the
+    /// working folder): then Obsidian is the program to name.
+    static func isInsideAVaultOpenInObsidian(_ path: String, workingFolderPath: String?, openVaultPaths: [String]) -> Bool {
+        guard let workingFolderPath else {
+            return false
+        }
+        let filePath: String = URL(fileURLWithPath: workingFolderPath).appendingPathComponent(path).standardizedFileURL.path
+        for vaultPath in openVaultPaths {
+            let vault: String = URL(fileURLWithPath: vaultPath).standardizedFileURL.path
+            if filePath.hasPrefix(vault + "/") {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// The in-use sentence for a file that is not the teacher's own:
+    /// Obsidian when it holds the file, otherwise "another program".
+    static func inUseParts(
+        _ direction: UndoDirection, action: String, path: String, workingFolderPath: String?, openVaultPaths: [String]
+    ) -> EditUndoMessage {
+        if isInsideAVaultOpenInObsidian(path, workingFolderPath: workingFolderPath, openVaultPaths: openVaultPaths) {
+            return inUseByAProgramParts(direction, action: action, program: obsidianProgramName)
+        }
+        return inUseByAnotherProgramParts(direction, action: action)
+    }
+
     /// The Mac's words for `{disk}` in `editUndoDiskFull` (undo.wording's
     /// `diskFullDisk.mac`, Round 33 number 1: "this Mac's disk").
     static let diskFullDisk: String = "this Mac's disk"
@@ -1269,8 +1335,19 @@ nonisolated enum EditUndoWording {
     /// without ".md", any other file as the Finder shows it); a file of
     /// Plantoir's own, and a step this version cannot read, say nothing
     /// (the trail line names it; their words are Russell's to give).
-    static func couldNotGoAhead(_ refusal: UndoRefusal, _ direction: UndoDirection, action: String) -> EditUndoMessage? {
+    /// Round 38 number 1: a file in use that is not the teacher's own says
+    /// who is using it (`inUseParts`); a cause that is plainly not another
+    /// program (`couldNotWrite`: locked, read only, no permission) never
+    /// does, and still says nothing for such a file.
+    static func couldNotGoAhead(
+        _ refusal: UndoRefusal,
+        _ direction: UndoDirection,
+        action: String,
+        workingFolderPath: String? = nil,
+        openVaultPaths: [String] = []
+    ) -> EditUndoMessage? {
         var path: String = ""
+        var isInUse: Bool = false
         switch refusal {
         case .couldNotWrite(let place, let diskIsFull):
             if diskIsFull {
@@ -1279,6 +1356,7 @@ nonisolated enum EditUndoWording {
             path = place
         case .fileIsInUse(let place):
             path = place
+            isInUse = true
         case .cannotTellNow(let place):
             path = place
         case .contentMissing(let place):
@@ -1293,6 +1371,9 @@ nonisolated enum EditUndoWording {
             return settingsCouldNotBeChangedParts(direction, action: action)
         }
         if !isTheTeachersOwn(path) {
+            if isInUse {
+                return inUseParts(direction, action: action, path: path, workingFolderPath: workingFolderPath, openVaultPaths: openVaultPaths)
+            }
             return nil
         }
         return couldNotBeChangedParts(direction, action: action, page: pageName(path))
@@ -1354,7 +1435,9 @@ nonisolated enum EditUndoWording {
     /// The sentence said for an outcome that did not move, or nil where
     /// none is ruled: not available and nothing to undo (ruling 10), the
     /// other refusals, a plain item, a busy course not known (parked).
-    static func whatToSay(_ outcome: UndoOutcome, _ direction: UndoDirection, judged: UndoMenuJudgedAnswer) -> EditUndoMessage? {
+    static func whatToSay(
+        _ outcome: UndoOutcome, _ direction: UndoDirection, judged: UndoMenuJudgedAnswer, openVaultPaths: [String] = []
+    ) -> EditUndoMessage? {
         switch websiteWords(outcome, direction) {
         case .notAWebsite:
             break
@@ -1364,12 +1447,24 @@ nonisolated enum EditUndoWording {
             return words
         }
         guard let action = actionName(fromTitle: judged.title) else {
-            return nil
+            // A plain "Undo" or "Redo" (a Settings change) says only the
+            // in-use sentences, "this change" for its name (Round 38
+            // number 1); its other refusals have no ruled words.
+            guard case .refused(.fileIsInUse(let path), _) = outcome else {
+                return nil
+            }
+            return inUseParts(
+                direction, action: settingsChangeAction, path: path,
+                workingFolderPath: judged.workingFolderPath, openVaultPaths: openVaultPaths
+            )
         }
         switch outcome {
         case .refused(let refusal, let clearedTheList):
             guard case .changedSince(let firstPath, _) = refusal else {
-                return couldNotGoAhead(refusal, direction, action: action)
+                return couldNotGoAhead(
+                    refusal, direction, action: action,
+                    workingFolderPath: judged.workingFolderPath, openVaultPaths: openVaultPaths
+                )
             }
             let parts: EditUndoMessage = refusedChangedSinceParts(direction, action: action, page: pageName(firstPath))
             if clearedTheList {

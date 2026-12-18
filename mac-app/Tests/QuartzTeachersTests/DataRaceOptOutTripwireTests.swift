@@ -20,11 +20,13 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    /// The two ways to tell the compiler not to check a data race, by the
-    /// name the tables use.
+    /// The three ways to tell the compiler not to check a data race, by the
+    /// name the tables use (`@preconcurrency` since Round 38 number 6:
+    /// zero allowed, on both sides).
     static let optOutSpellings: [String] = [
         "nonisolated(unsafe)",
         "@unchecked Sendable",
+        "@preconcurrency",
     ]
 
     /// What each name in `optOutSpellings` matches in code. The compiler
@@ -35,6 +37,7 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
     static let optOutPatterns: [String: String] = [
         "nonisolated(unsafe)": #"nonisolated\s*\(\s*unsafe\s*\)"#,
         "@unchecked Sendable": #"@unchecked\b"#,
+        "@preconcurrency": #"@preconcurrency\b"#,
     ]
 
     /// The expression for each name in `optOutSpellings`, compiled once

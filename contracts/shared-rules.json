@@ -55977,10 +55977,11 @@
       "undoKeepACopyForReferenceObsidianDidNotClose": "Plantoir did not undo Keep a Copy for Reference, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
       "removeCourseObsidianQuestion": "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?",
       "redoRemoveCourseObsidianQuestion": "Redo Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?",
+      "removeCourseObsidianQuestionWithScheduledDeploys": "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed.\n\n{scheduledDeploys}\n\nProceed, closing Obsidian for you?",
       "removeCourseObsidianHoldButton": "Close Obsidian and Remove",
       "removeCourseObsidianDidNotClose": "Plantoir did not remove this course, because Obsidian is still open. Close Obsidian, then choose Remove Course again.",
       "redoRemoveCourseObsidianDidNotClose": "Plantoir did not redo Remove Course, because Obsidian is still open. Close Obsidian, then choose Edit > Redo again.",
-      "removeCourseObsidianWhy": "#1092, Round 37 number 10 of 2026-12-12-RULINGS-pm (2026-12-17, \"Ask both times\"): Remove Course, and Redo Remove Course, ask only when the course is open in Obsidian (FolderActions.openVaultWouldBeStranded, the rename's test), titled undoObsidianHoldTitle; Redo's button is undoObsidianHoldRedoButton, Cancel on Escape on both. In place of Remove Course's own question, never after it. On yes Obsidian is quit first and nothing is written, the archive included, until it has gone; still running: removeCourseObsidianDidNotClose (title renameCourseObsidianDidNotCloseTitle) and nothing is changed. Redo's sentence follows redoRenameCourseObsidianDidNotClose's pattern.",
+      "removeCourseObsidianWhy": "#1092, Round 37 number 10 of 2026-12-12-RULINGS-pm (2026-12-17, \"Ask both times\"): Remove Course, and Redo Remove Course, ask only when the course is open in Obsidian (FolderActions.openVaultWouldBeStranded, the rename's test), titled undoObsidianHoldTitle; Redo's button is undoObsidianHoldRedoButton, Cancel on Escape on both. In place of Remove Course's own question, never after it. On yes Obsidian is quit first and nothing is written, the archive included, until it has gone; still running: removeCourseObsidianDidNotClose (title renameCourseObsidianDidNotCloseTitle) and nothing is changed. Redo's sentence follows redoRenameCourseObsidianDidNotClose's pattern. Round 38 number 2 (2026-12-18): removeCourseObsidianQuestionWithScheduledDeploys. When the course has a deploy set for later in this working folder (the same condition as the plain \"Remove …?\" question's warning), Remove Course's Obsidian question is this in place of removeCourseObsidianQuestion; {scheduledDeploys} is the plain question's own sentence, scheduledDeployCancellation's wording.confirmationCourseRemovedOneSection or confirmationCourseRemovedSeveralSections, filled the same way. Without one, removeCourseObsidianQuestion as it is. Redo Remove Course's question (redoRemoveCourseObsidianQuestion) is not changed: not ruled.",
       "editUndoRefusedChangedSince": "Plantoir did not undo {action}, because “{page}” has been changed since then. Nothing was changed.",
       "editRedoRefusedChangedSince": "Plantoir did not redo {action}, because “{page}” has been changed since then. Nothing was changed.",
       "editUndoEarlierChangesGone": "Earlier changes can no longer be undone. To get an earlier version back, restore the course from a backup.",
@@ -55992,6 +55993,20 @@
       "editRedoCouldNotBeChanged": "Plantoir could not redo {action}, because “{page}” could not be changed. Wait a moment, then choose Edit > Redo again.",
       "editUndoSettingsCouldNotBeChanged": "Plantoir could not undo {action}, because this course's settings could not be changed. Wait a moment, then choose Edit > Undo again.",
       "editRedoSettingsCouldNotBeChanged": "Plantoir could not redo {action}, because this course's settings could not be changed. Wait a moment, then choose Edit > Redo again.",
+      "editUndoInUseByAProgram": "Plantoir could not undo {action}, because {program} is using one of this course's files. Close {program}, then choose Edit > Undo again.",
+      "editRedoInUseByAProgram": "Plantoir could not redo {action}, because {program} is using one of this course's files. Close {program}, then choose Edit > Redo again.",
+      "editUndoInUseByAnotherProgram": "Plantoir could not undo {action}, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again.",
+      "editRedoInUseByAnotherProgram": "Plantoir could not redo {action}, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.",
+      "inUseProgram": {
+        "placeholder": "{program}",
+        "obsidian": "Obsidian",
+        "why": "Round 38 number 1 of 2026-12-12-RULINGS-pm (2026-12-18), approved word for word: an Undo or Redo stopped because a file that is not one of the teacher's own pages, folders or files (editUndoCouldNotBeChanged names those) is in use says who is using it, editUndoInUseByAProgram when the program is known, editUndoInUseByAnotherProgram when it is not; never a guessed name, and never \"a file in this course could not be changed\". The Mac knows one program honestly: Obsidian, when a vault open in Obsidian holds the file (FolderActions.openVaultPathsNow, the Obsidian hold's own reading). Windows names the program its own detection finds (Round 37 number 7: OneDrive and the like). A cause that is plainly not another program (a locked or read-only file, no permission, a full disk) never says either sentence: on the Mac such a failed change is couldNotWrite (UndoSwap.refusal(forAFailedChangeOf:failure:)); a full disk says editUndoDiskFull; the rest have no ruled sentence yet."
+      },
+      "inUseSettingsChangeAction": {
+        "placeholder": "{action}",
+        "words": "this change",
+        "why": "Round 38 number 1: a Settings change's plain \"Undo\" or \"Redo\" (an item with no action's name) says editUndoInUseByAProgram or editUndoInUseByAnotherProgram with these words for {action}. On the Mac a Settings change writes only this Mac's preferences, so it is not reached there today; the rule is the same on both platforms."
+      },
       "editUndoDiskFull": "Plantoir could not undo {action}, because {disk} is full. Make some room, then choose Edit > Undo again.",
       "editRedoDiskFull": "Plantoir could not redo {action}, because {disk} is full. Make some room, then choose Edit > Redo again.",
       "diskFullDisk": {
@@ -56004,14 +56019,14 @@
       "undoRollOverNewWebsiteMessage": "Section {section} of {course} is back as it was before Roll Over. The new website you deployed is still online, and this section still uses it. Last year's website was not changed.\n\nIf you delete the new website, links students have saved to it will stop working, and Undo can't bring it back.",
       "undoRollOverNewWebsiteKeepButton": "Keep Website",
       "undoRollOverNewWebsiteDeleteButton": "Delete Website",
-      "undoRollOverNewWebsiteNotDeletedTitle": "The new website wasn't deleted",
+      "undoRollOverNewWebsiteNotDeletedTitle": "The new website wasn't deleted.",
       "undoRollOverNewWebsiteNotDeletedMessage": "{host} didn't answer, so the website you deployed for Section {section} is still online. Check your internet connection. To delete it yourself, open {host} and delete the website there.",
       "undoRollOverNewWebsiteTryAgainButton": "Try Again",
       "undoRollOverNewWebsiteNotDeletedHost": {
         "placeholder": "{host}",
         "netlify": "Netlify",
         "cloudflare_pages": "Cloudflare",
-        "why": "Round 35 number 1 with Round 37 number 8 of 2026-12-12-RULINGS-pm (2026-12-17): when Delete Website fails after an Undo of Roll Over to a New Year, this alert, titled undoRollOverNewWebsiteNotDeletedTitle (letter for letter, no ending stop), with the buttons undoRollOverNewWebsiteTryAgainButton (the default, on the trailing side) and undoRollOverNewWebsiteKeepButton (the way out, on the leading side, answering Escape). Try Again asks the host to delete the website again; a second failure shows the same alert. Keep Website leaves the website and the section's record as they are and says nothing more. The host is named by the destination of the record the website came from: Netlify's words are Russell's, Cloudflare's follow them (Round 37 number 8, told). One alert for every way the deletion fails (no answer, no token, the host turned it down): the trail line says which, as 'offered, not deleted (<why>)'."
+        "why": "Round 35 number 1 with Round 37 number 8 of 2026-12-12-RULINGS-pm (2026-12-17): when Delete Website fails after an Undo of Roll Over to a New Year, this alert, titled undoRollOverNewWebsiteNotDeletedTitle (letter for letter; its full stop, Round 38 number 4), with the buttons undoRollOverNewWebsiteTryAgainButton (the default, on the trailing side) and undoRollOverNewWebsiteKeepButton (the way out, on the leading side, answering Escape). Try Again asks the host to delete the website again; a second failure shows the same alert. Keep Website leaves the website and the section's record as they are and says nothing more. The host is named by the destination of the record the website came from: Netlify's words are Russell's, Cloudflare's follow them (Round 37 number 8, told). One alert for every way the deletion fails (no answer, no token, the host turned it down): the trail line says which, as 'offered, not deleted (<why>)'."
       }
     },
     "deployStep": {
