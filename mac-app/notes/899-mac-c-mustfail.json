@@ -1,0 +1,46 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift",
+  "find": "            next: \"No folder was made.\"\n",
+  "replace": "            next: \"No folder was made. (unsaid)\"\n",
+  "classes": [
+   "FolderScaffoldTests"
+  ],
+  "mustFail": "testARefusedAddFolderLeavesATrailLineInBothForms",
+  "breaks": "a refused Add Folder leaves no line the test can find (stands for the swallowed refusal)"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/LinksChecklist/LinksChecklistPublisher.swift",
+  "find": "            try await step.makeOffTheMainActor()\n        } catch {\n            return .refused(sentence(forRefused:",
+  "replace": "            try step.make()\n        } catch {\n            return .refused(sentence(forRefused:",
+  "classes": [
+   "LinksChecklistSafetyCopyTests"
+  ],
+  "mustFail": "testPublishWaitsForTheListInSightOnceTheCopyIsSaved",
+  "breaks": "the links checklist's pages wait for the Undo list on the main actor"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/SectionTimetable.swift",
+  "find": "            try await step.makeOffTheMainActor()\n        } catch {\n            throw rememberingProblem",
+  "replace": "            try step.make()\n        } catch {\n            throw rememberingProblem",
+  "classes": [
+   "SheetWaitsInSightTests"
+  ],
+  "mustFail": "testRememberTheseDatesStaysOpenGreyedThenRemembersOnceAndCloses",
+  "breaks": "Remember These Dates waits for the Undo list on the main actor"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/HowITeachPage.swift",
+  "find": "            try await planned.step.makeOffTheMainActor()\n",
+  "replace": "            try planned.step.make()\n",
+  "classes": [
+   "SheetWaitsInSightTests"
+  ],
+  "mustFail": "testCreateAndOpenHowITeachStaysGreyedThenMakesThePageOnce",
+  "breaks": "Create and Open waits for the Undo list on the main actor"
+ }
+]
