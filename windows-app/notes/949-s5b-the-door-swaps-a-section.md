@@ -57,6 +57,7 @@ Start 04:42; hard stop 05:42.
 - LOW 2 fixed (doc comments of `ReadOutside` and `ReadAddOns`).
 - LOW 1 left: a section swap's left-out keep writes no `course restore kept files` line (`CourseRestorer.cs` `SwapASectionForUndo`); more than a line, and in S5c's area.
 - LOW 3 left: no test of the section stopped-part-way line and the settled `done` keep's line; the round trip tested as read only. Owed by S5c.
+- Runs (VM B): `s5b-f1` never started (parked by the script); `s5b-f2` at 4e193af50, the eleven final classes: 280 passed of 281, 0 failed, 1 skipped.
 
 ## Questions for Russell
 
