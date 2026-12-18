@@ -330,6 +330,23 @@ final class SheetWaitsInSightTests: XCTestCase {
         XCTAssertEqual(try stepsOnTheList(), 1, "the change is made once")
     }
 
+    /// 10. Course Settings' Create and Open for the How I Teach page:
+    /// greyed while the list is busy, then the page is made once (#899
+    /// mac-c). MUST FAIL with the page made on the main actor.
+    func testCreateAndOpenHowITeachStaysGreyedThenMakesThePageOnce() async throws {
+        let course: Course = try course()
+        var created: Bool = false
+
+        let seen: SheetSeen = try await pressWhileTheListIsBusy {
+            created = try await HowITeachPage.startOrFindOffTheMainActor(for: course).created
+        }
+
+        XCTAssertEqual(seen.lines, ["probe: sheet open, button greyed", "made, closed"])
+        XCTAssertTrue(created)
+        XCTAssertNotNil(HowITeachPage.existingURL(for: course))
+        XCTAssertEqual(try stepsOnTheList(), 1, "the change is made once")
+    }
+
     /// 3. A press while one waits does nothing, and the button comes back
     /// once the action has ended, even when it threw. MUST FAIL with the
     /// second-press guard gone.
@@ -369,6 +386,8 @@ final class SheetWaitsInSightTests: XCTestCase {
              "canAdd && !addWait.isWaiting)"),
             ("Views/Wizard/SetSchoolYearSheet.swift", "SetSchoolYearSheet.writeJudgedOffTheMainActor(",
              "SetSchoolYearSheet.writeJudged(", "entryProblem == nil && !setWait.isWaiting)"),
+            ("Views/CourseSettings/CourseSettingsView.swift", "HowITeachPage.startOrFindOffTheMainActor(",
+             "HowITeachPage.startOrFind(for: course)", "|| howITeachWait.isWaiting)"),
             ("Views/Section/SectionScheduleSheet.swift", "SectionScheduleSheet.saveOffTheMainActor(",
              "switch SectionScheduleSheet.save(", ".defaultButton(isEnabled: !rememberWait.isWaiting)"),
         ]

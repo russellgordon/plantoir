@@ -25,6 +25,10 @@ struct CourseSettingsView: View {
 
     @State var isShowingFoldersHelp: Bool = false
 
+    /// Create and Open while the Undo list is busy (#899 mac-c): greyed
+    /// with a small spinner until the page is made.
+    @State var howITeachWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
+
     /// A Save that stopped part way and could not be finished at once: the
     /// alert offering to put it back (#899, fix round one).
     @State var putBackOffer: SettingPutBackOffer?
@@ -601,11 +605,16 @@ struct CourseSettingsView: View {
         return VStack(alignment: .leading, spacing: 4) {
             LabeledContent(HowITeachButtonWording.rowLabel) {
                 Button(pageExists ? HowITeachButtonWording.openButton : HowITeachButtonWording.createButton) {
-                    openOrStartHowITeachPage()
+                    howITeachWait.start {
+                        await openOrStartHowITeachPage()
+                    }
                 }
-                .disabled(!FolderActions.obsidianIsInstalled)
+                .disabled(!FolderActions.obsidianIsInstalled || howITeachWait.isWaiting)
                 .help("Edit this course's pages in Obsidian")
                 .accessibilityIdentifier("howITeachButton")
+                // Greyed with the small spinner while the new page waits
+                // for the Undo list (#899 mac-c, u7-11b's wait in sight).
+                .greyedWithASpinner(whileWaiting: howITeachWait.isWaiting)
             }
             ExampleCaption(HowITeachButtonWording.caption)
                 .accessibilityIdentifier("howITeachCaption")
@@ -831,10 +840,10 @@ struct CourseSettingsView: View {
 
     /// Opens the course's How I Teach page, making an empty one first when
     /// there is none (#329).
-    func openOrStartHowITeachPage() {
+    func openOrStartHowITeachPage() async {
         howITeachProblem = nil
         do {
-            let page: (url: URL, created: Bool) = try HowITeachPage.startOrFind(for: course)
+            let page: (url: URL, created: Bool) = try await HowITeachPage.startOrFindOffTheMainActor(for: course)
             // Through the route's question (#995): a course Obsidian has never
             // seen is added only once the teacher agrees to close Obsidian.
             workspace?.openHowITeachPageInObsidian(page.url, course: course)
