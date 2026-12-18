@@ -48,10 +48,15 @@ Subtests replayed, whole file: 533 before, 533 after.
 
 | | before | after |
 |---|---|---|
-| main Mac, whole file | 149 to 170 s | about 57 s |
-| second Mac, whole file | 484 s (565 to 590 s in verify.sh) | 108 s |
+| main Mac, whole file | 149 to 170 s | 47 to 50 s |
+| second Mac, whole file | 484 s (565 to 590 s in verify.sh) | 113 to 142 s |
 
-Ten runs after: see the hand-back.
+Ten runs after, all OK. Main Mac: 50 49 49 48 48 49 49 48 47 48 s.
+Second Mac: 117 119 118 142 129 113 116 113 116 118 s. During those runs
+Sophos's scan extension, event monitor, CryptoGuard and detection processes
+were the top four on that Mac at about 100 to 130 % CPU each, so its floor
+is Sophos's checking of the launcher's own programs (awk, cat, ps), which
+the test cannot remove without running less of the launcher's real code.
 
 Must-fail (scratch copy, not committed), `test_every_contract_sequence`:
 first case (contract waited 0 to 2), middle case 5 of 9 (600 to 598), last
@@ -67,7 +72,8 @@ speed. Now the launcher (its real `note_on_the_trail`) writes at least 100
 lines and goes on until the stand-in, having trimmed 21 times, leaves a file
 saying enough (capped at 20,000 lines). No sleeps, no retries. The product
 code does not depend on speed. 50 runs of the whole file on the main Mac:
-25 plain, 25 with two `yes` processes: all passed.
+25 plain, 25 with two `yes` processes: all passed. The same on the second
+Mac: 25 + 25, all passed.
 
 ## Set aside
 
