@@ -77,3 +77,12 @@ Mac A review H2, M1, the deploy.py LOW; Mac B items 2 (Round 37 number 11), 3 (#
 
 ### Set aside
 - None new for these items. A deletion failing for a reason other than no answer shows the same words; log: "offered, not deleted (<why>)".
+
+## Done: the red Mac gate on 6b0470847 (fifth writer, started 21:23, hard stop 22:45)
+
+- The two "unexpected exit" stops were crashes, not timeouts: `Plantoir-2026-12-17-200631.ips` (SIGSEGV in `UndoFoldCache.read`, on `journal.folderURL.standardizedFileURL`) and `-200908.ips` (SIGTRAP in `UndoJournalLocation.noFolderURL`). In both, the app's own `UndoMenuState.refresh()` ran `UndoMenuReading.judgedAnswers` off the main actor (a refresh point, a holds change) while the test's `tearDown` set `UndoJournalLocation.folderOverride` and removed folders on the main actor. The override was an unguarded `nonisolated(unsafe) static var URL?`; a read overlapping a write took a URL already freed. It is now kept under a lock (`UndoAppSeams.swift`). Test first: `UndoListPerFolderTests.testTheListsPlaceIsReadWholeWhileATestChangesIt`, must-fail row 13 (crashes unguarded, same stack as the gate's second crash; mac-proof prints it NOT-RUN because a crash leaves no "failed" line, the log's "Failing tests:" names it).
+- Row 9: `false && await` does not compile; the row now sets `tryingToDelete = false` and discards the alert's answer. It then went red and crashed on `told[2]`; the test compares the alerts only when four were told.
+- The Swift gate's 40 idle minutes: see the hand-back; nothing changed.
+
+### Set aside
+- `ActivityTrail.store` is also a `nonisolated(unsafe)` static a test sets on the main actor while off-main code may write a line; no crash names it.
