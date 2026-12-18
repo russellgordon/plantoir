@@ -76,7 +76,7 @@ final class UndoOpKindsTests: XCTestCase {
         defer {
             store.removePersistentDomain(forName: suiteName)
         }
-        let places: UndoAppPreferences = UndoAppPreferences(store: store)
+        let places: UndoAppPreferences = UndoAppPreferences(store: .suite(name: suiteName))
         let key: String = "aPreference"
         store.set("before", forKey: key)
         let journal: UndoJournal = UndoJournal(folderURL: scratchURL.appendingPathComponent("undo", isDirectory: true))
@@ -89,7 +89,7 @@ final class UndoOpKindsTests: XCTestCase {
         XCTAssertEqual(store.string(forKey: key), "before")
         XCTAssertEqual(journal.redoNewest(places: places), .redone(seq: 1))
         XCTAssertEqual(store.string(forKey: key), "after")
-        XCTAssertNil(PlantoirDefaults.shared.object(forKey: key), "the app's own store is never touched")
+        XCTAssertNil(UserDefaults.standard.object(forKey: key), "the app's own store is never touched")
     }
 
     /// U4b2-9 (the part-two review of U4b, LOW 2): an edit spelled with
