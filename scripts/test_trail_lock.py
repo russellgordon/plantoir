@@ -72,6 +72,32 @@ def run_notes(launcher: str, home: Path, sentences: list, trail_dir=None) -> sub
     )
 
 
+def run_notes_until_enough(launcher: str, home: Path, at_least: int, at_most: int) -> subprocess.Popen:
+    """Starts bash writing "launcher line N" with the launcher's own function,
+    N from 0, until it has written `at_least` lines AND the file `enough` is
+    in `home` (or `at_most` lines, so a stand-in that never says enough
+    cannot hang the test). Says on stdout how many it wrote. The stand-in for
+    the app makes `enough` once it has trimmed as often as the test needs, so
+    the count of trims made while the launcher writes is the test's, not the
+    machine's speed (#1109)."""
+    program = function_named(launcher_text(launcher), "note_on_the_trail")
+    program = "set -euo pipefail\n" + program
+    program += "n=0\n"
+    program += f"while [ \"$n\" -lt {at_most} ] && {{ [ \"$n\" -lt {at_least} ] || [ ! -f \"$HOME/enough\" ]; }}; do\n"
+    program += "  note_on_the_trail \"launcher line $n\"\n"
+    program += "  n=$((n + 1))\n"
+    program += "done\n"
+    program += "echo \"$n\"\n"
+    environment = {"HOME": str(home), "PATH": os.environ.get("PATH", "")}
+    return subprocess.Popen(
+        [BASH, "-c", program],
+        cwd=str(home),
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+
 class TheThreeLaunchersCarryOneAppend(unittest.TestCase):
 
     def test_the_function_is_the_same_in_all_three(self):
@@ -234,13 +260,15 @@ class TheAppendWaitsForTheTrim(unittest.TestCase):
     def test_a_launcher_racing_a_trimming_app_keeps_every_line(self):
         """A stand-in for the app appends and trims under the folder lock as
         fast as it can — with limits small enough that it trims every few
-        lines — while each launcher writes 100 lines. The stand-in keeps every
-        line it trims away, so a launcher line is either still in the file or
-        was trimmed: one in neither place was lost. Measured with the launcher
-        from before #238, which appended without the lock: lines lost in every
-        run."""
+        lines — while each launcher writes at least 100 lines, and goes on
+        writing until the stand-in has trimmed more than 20 times, however
+        fast or slow either is (#1109: on a slow run 100 lines were over
+        after 19 trims). The stand-in keeps every line it trims away, so a
+        launcher line is either still in the file or was trimmed: one in
+        neither place was lost. Measured with the launcher from before #238,
+        which appended without the lock: lines lost in every run."""
         most, kept = 40, 20
-        count = 100
+        trims_needed = 21
         for launcher in LAUNCHERS:
             with tempfile.TemporaryDirectory() as scratch:
                 home = Path(scratch)
@@ -248,7 +276,7 @@ class TheAppendWaitsForTheTrim(unittest.TestCase):
                 folder.mkdir(parents=True)
                 trail = folder / "activity.txt"
                 trail.write_text("", encoding="utf-8")
-                process = run_notes(launcher, home, [f"launcher line {n}" for n in range(count)])
+                process = run_notes_until_enough(launcher, home, at_least=100, at_most=20000)
                 trimmed_away = []
                 trims = 0
                 while process.poll() is None:
@@ -264,10 +292,15 @@ class TheAppendWaitsForTheTrim(unittest.TestCase):
                             shorter.write_text("\n".join(lines[len(lines) - kept:]), encoding="utf-8")
                             os.replace(shorter, trail)
                             trims += 1
+                            if trims == trims_needed:
+                                (home / "enough").write_text("", encoding="utf-8")
                     finally:
                         fcntl.flock(lock, fcntl.LOCK_UN)
                         os.close(lock)
-                self.assertEqual(process.returncode, 0, launcher)
+                written, problems = process.communicate(timeout=30)
+                self.assertEqual(process.returncode, 0, launcher + ": " + problems.decode("utf-8", "replace"))
+                count = int(written.decode("utf-8").strip())
+                self.assertGreaterEqual(count, 100, launcher)
                 self.assertGreater(trims, 20, "too few trims to prove anything")
                 seen = set()
                 for line in trimmed_away + trail.read_text(encoding="utf-8").split("\n"):
