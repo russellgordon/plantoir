@@ -76,6 +76,15 @@ Tests first 354a40141 (`StartOfYearTests.GetReadyHasNoUndoOfItsOwn`); code 3021a
 - `UndoStartOfYearStepTests.UndoGettingReadyAfterASuccessAnswersAsBefore` became `EditUndoAfterTheSheetsGoPutsEveryPageBack` (through `list.Door().Undo()`, byte for byte, as the Mac's Mac C re-pointed its twin).
 - `SubjectMenuLayoutTests.TheFinishedGetReadySheetHasNoUndoButton` also checks no `SecondaryButtonText` (row 4 now inserts a literal, since `UndoButton` no longer compiles).
 
+### Classes run
+
+- e10b-1 at 3021a1e92: no summary came back (empty copy); not counted.
+- e10b-2 at e60f86265: the tests did not build (`SmallBackupSentenceTests` named `UndoLeftSome` and `BackupHoldsIt`; removed, 06916399d).
+- e10b-3 at 06916399d, 38 classes (E10's 20 plus `StartOfYearSheetTests`, `StartOfYearCloseTests`, `UndoStartOfYearStepTests`, `FolderRenameRefusalTests`, `AddClassContractTests`, `UndoMenuDuplicateStepTests`, `AssistScenarioTests`, `ARefusedCopyTests`, `BackupOccasionTests`, `MissingSectionTests`, `OutsideAssistantWhilePreviewingTests`, `ReferenceRefusalTests`, `StateDirHandOnTests`, `AssistantRefusesDuringARenameTests`, `AssistSurfaceContractTests`, `OpenMenuFollowsTheCourseTests`, `SmallBackupSentenceTests`, `SectionDeployRunSourceTests`): 496 of 501, 1 skipped. Failures: the two base scans (`Views/AssistWindow.xaml.cs`, not counted); `OpenMenuFollowsTheCourseTests.TheSectionMenuListsGetReadyItsUndoThenTheLinksChecklist` (broken by E10's removal of the row's undo item, not in E10's run; now `TheSectionMenuListsGetReadyThenTheLinksChecklist`); `UndoStartOfYearStepTests.EditUndoAfterTheSheetsGoPutsEveryPageBack` (the front page: see below).
+- e10b-4 at 02c01e5a2 (only test files changed since e10b-3): `UndoStartOfYearStepTests`, `OpenMenuFollowsTheCourseTests`, `SubjectMenuLayoutTests`, `SectionMenuServerTests`, `AddClassContractTests`, `StartOfYearTests`: 61 of 61.
+
+Front page: after Edit ▸ Undo of the sheet's Go, the section's `index.md` is re-derived by the step's `sectionFrontPage` recompute and is not byte for byte the fixture's hand-laid copy (the old sheet's undo wrote the saved text back). The test now compares the pages the act wrote; the front page is not compared. For the director: whether the Mac's twin compares the front page too (its notes say "every page byte for byte"); if so, Windows' re-derived front page may differ from the Mac's on this fixture.
+
 ### Must-fail rows
 
 Rows 6 to 10 added (5); row 4 changed to a literal. Not run by the writer.
