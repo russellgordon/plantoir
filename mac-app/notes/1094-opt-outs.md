@@ -235,3 +235,69 @@ run. The four rows' breaks, applied together, compile (`build-for-testing`);
 the rows themselves were not run.
 
 Set aside: none.
+
+## P2: preferences are named, never shared, off the main actor (2026-12-18)
+
+Started 07:54; hard stop 09:44.
+
+What was done:
+
+- `PlantoirDefaults.shared` (`nonisolated(unsafe)`): now `@MainActor static
+  let`, same value and identity, so every `===` guard and `@AppStorage` is
+  unchanged and `makeStore`'s note is still written once.
+- `UndoAppPreferences` (`@unchecked Sendable`): holds `let store:
+  PreferenceStore` (new `nonisolated enum`, `.theApps` or `.suite(name:)`,
+  in `PlantoirDefaults.swift`) and resolves it at each `read` and `write`
+  through `PlantoirDefaults.defaultsOffTheMainActor(_:)`; now checkably
+  `Sendable`. The resolution is a pure function of the state folder
+  (`defaultsOffTheMainActor(_:stateDirectory:)`): `UserDefaults.standard`
+  with none (the very object `shared` is), a new instance of the state
+  folder's path suite with one, a new instance of a test's suite.
+  `defaults(for:)` is the main-actor twin (`shared` for `.theApps`).
+- `AppSettings`: `init(store:windows:)`; keeps `defaults` as
+  `PlantoirDefaults.defaults(for: store)` (so `canRemember`'s `===` guard
+  holds); `UndoAppPreferences(store: store)` at both sites; follows
+  `didChangeNotification` with `object: nil`.
+- The compiler named one off-main reader: `AppDelegate`'s recovery host
+  maker (a `@Sendable` closure run on recovery's thread) now resolves
+  `.theApps` there. **Trap:** that read of the now-`@MainActor` `shared`
+  was only a WARNING in Swift 6 mode, not an error; P3 should grep its
+  build log for "can not be referenced from a Sendable closure".
+  `ScheduledDeploy.runScheduled`'s read is inside `MainActor.assumeIsolated`,
+  so it is on the main actor and was left as it is.
+- Tests: `TestDefaults.makeStore()` (and `open(_:)` for a test's own handle);
+  73 `AppSettings(defaults:)` and 5 `UndoAppPreferences(store:)` constructions
+  changed mechanically; `UndoOpKindsTests`' preference test uses
+  `.suite(name:)`. New `PreferenceStoreTests` (3 tests: the brief's 1 to 3).
+- Docs: `documentation/09-mac-app.md`, the state-folder section, one
+  paragraph "Off the main actor, a store is named, never shared".
+- Tripwire: app 4 -> 2. What remains is P3's (the `JournaledStep` hand-over):
+  `SpecialFolderRenamer.swift | @unchecked Sendable` (`StepHandedOver`) and
+  `UndoScheduledDeployRun.swift | nonisolated(unsafe)` (`stepToPlan`).
+  Tests 0, `@preconcurrency` 0.
+
+The one behaviour change (`object: nil`) is proved by
+`testSettingsShowsAChangeWrittenThroughAnotherInstanceOfItsStore` (row 2
+turns it red). What a teacher could notice: nothing; in a teacher's own copy
+of Plantoir, Settings already showed a setting changed by Undo, and still does.
+
+The design compiled as written; no new warnings in the changed files.
+
+Runs (derived data `cache/p1-dd`, through `xlock.sh`): the brief's classes,
+every class that constructs `AppSettings` or `UndoAppPreferences`, and three
+`AssistFixture` users (`PublishStoppedPartWayTests`, `HowITeachTests`,
+`RefusedBuildAnswersTests`): 587 run, 0 failed, 23 skipped (all
+`ProgressCancelKeysTests`, which press real keys only with
+`PLANTOIR_KEY_TESTS=1`). `UndoActionStepsFigureAddOns`, named in the brief,
+is no class on this base. Not run: `StateDirectoryUITests` (UI target, never
+run by a writer), and the other `AssistFixture` users (their change is one
+line in the fixture). Rows: `1094-p2-mustfail.json`, 3 rows, not run; their breaks, applied
+together, compile (`build-for-testing`), then were put back.
+
+Set aside (very unlikely, not built):
+
+- `AgentGuidance.declinedSignature`/`rememberDeclined`/`forgetDeclined`
+  default to `UserDefaults` `.standard` written as `.standard`, which the
+  preferences tripwire's literal `UserDefaults.standard` does not catch, so
+  under a state folder they write the real store. Not a data-race opt-out;
+  outside P2. Support log: none (no line is written for it).
