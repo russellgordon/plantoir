@@ -24,7 +24,9 @@ True at 7cdbda8fa, line numbers moved: `RestoreRecord` had no `section`/`route`;
 
 ## Runs
 
-(filled below)
+- `s5a-1` at 6123a60e1 (vma): RED-CHECK 5 of 5 red at 50977f09c. Classes 315 of 319 (1 skipped), 3 failed: `SectionRestoreSettleTests.AKillAtEveryPointIsSettledWhole`, `SectionRestoreTests.NoSectionDoorCallsTheStore`, `MenuSectionRestoreTests.AWayBackThatDoesNotFinishOnTheMenusRouteSaysTheArchiveIsInArchived`. The proof file carries no failure messages; not diagnosed (token cap reached). Leads: the menu way-back test holds the first entry moved aside, and the plan now orders children `StringComparer.Ordinal` (was the folder's own order); `NoSectionDoorCallsTheStore` scans the bodies of `RestoreStaging` and the routes (check what it forbids beyond SharedMedia names, lines 408-412); the kill test may trip on a record or newcomers left after a put-back.
+- `s5a-2` at 0aa26ba82 (sharpened tests): queued, result to `vm-tools/runs/s5a-2.proof.txt`; not read by the writer.
+- Not run: `RestoreSettleTests`, `RestoreWholeCourseContractTests`, `UndoRestoreSetAsideSectionTests`, `UndoWriterScanTests`, `NamedGapLedgerTests` passed in `s5a-1` (they are in its 315).
 
 ## Must-fail rows
 
