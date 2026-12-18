@@ -1258,6 +1258,9 @@ internal sealed class UndoActionStep
     /// <summary>A file's path inside the step's working folder, or null when it is not inside it.</summary>
     internal string? RelativePathOf(string fullPath) => RelativeOf(fullPath);
 
+    /// <summary>The step's working folder (null: made with none); a folder leg's kept folder is in its held place (#1071 D2b).</summary>
+    internal string? WorkingFolderPath => _root;
+
     private string? RelativeOf(string fullPath)
     {
         if (_root is null) return null;

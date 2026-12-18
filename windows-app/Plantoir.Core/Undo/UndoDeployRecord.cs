@@ -5,8 +5,14 @@ using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Undo;
 
-/// <summary>One leg of a deploy as its step reads it: its destination, whether it succeeded, its <c>PLANTOIR_DEPLOY_REPLACED:</c> line (null: none).</summary>
-internal sealed record UndoDeployLeg(string DestinationType, string Description, bool Succeeded, string? ReplacedLine);
+/// <summary>
+/// One leg of a deploy as its step reads it: its destination, whether it
+/// succeeded, its <c>PLANTOIR_DEPLOY_REPLACED:</c> line (null: none); for a
+/// folder leg (#1071 D2b) the folder it was told to keep what it replaced in
+/// (null: none) and the folder it copied the website into.
+/// </summary>
+internal sealed record UndoDeployLeg(string DestinationType, string Description, bool Succeeded, string? ReplacedLine,
+                                     string? KeptPlace = null, string? FolderDestination = null);
 
 /// <summary>What became of a deploy's step.</summary>
 internal enum UndoDeployStepAnswer
@@ -50,7 +56,127 @@ internal static class UndoDeployRecord
     /// <summary>What the trail says next when the door refused the step (the mac's words).</summary>
     internal const string RefusedNext = "The website was deployed; Edit ▸ Undo does not list this deploy.";
 
+    /// <summary>The name a folder leg's kept folder starts with (the mac's <c>keptFolderPrefix</c>).</summary>
+    internal const string KeptFolderPrefix = "deploy-";
+
+    /// <summary>The trail's step when a kept folder no op names could not be removed (the mac's words).</summary>
+    internal const string RemovingAKeptFolder = "removing a deploy's kept folder";
+
     // ---- Functions ----------------------------------------------------------
+
+    /// <summary>
+    /// A new folder for one deploy's folder leg to keep what it replaces in
+    /// (#1071 D2b, the mac's <c>newKeptPlace</c>): a name of its own directly
+    /// in the working folder's held place. deploy.ps1 makes it.
+    /// </summary>
+    internal static string NewKeptPlace(string workingFolder) =>
+        Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar),
+                     KeptFolderPrefix + Guid.NewGuid().ToString("D"));
+
+    /// <summary>
+    /// The <c>folderDeploy</c> op a folder leg's line makes (the mac's
+    /// <c>folderOp</c>), or null when it kept nothing (<c>"kept": null</c>) or
+    /// the kept folder is not the one this deploy named: then its Undo could
+    /// only guess.
+    /// </summary>
+    internal static JsonObject? FolderOpOf(string line, string keptPlace, string destination, string workingFolder, int section)
+    {
+        if (!IsTheLine(line)) return null;
+        JsonObject? read;
+        try { read = JsonNode.Parse(line.Trim()[(MarkerPrefix.Length + 1)..]) as JsonObject; }
+        catch (JsonException) { return null; }
+        if (read is null || TextOf(read, "destination") != "local_folder" || TextOf(read, "kept") is not { } kept) return null;
+        string keptFull;
+        string placeFull;
+        string destinationFull;
+        try
+        {
+            keptFull = Path.GetFullPath(kept);
+            placeFull = Path.GetFullPath(keptPlace);
+            destinationFull = Path.GetFullPath(destination);
+        }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        if (!string.Equals(keptFull.TrimEnd('\\', '/'), placeFull.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)) return null;
+        string heldFolder = UndoHeldByZip.HeldPlace + "/" + Path.GetFileName(placeFull.TrimEnd('\\', '/'));
+        string expected = Path.GetFullPath(Path.Combine(workingFolder, heldFolder.Replace('/', Path.DirectorySeparatorChar)));
+        if (!UndoHeldByZip.IsInTheHeldPlace(heldFolder) || !string.Equals(expected, placeFull, StringComparison.OrdinalIgnoreCase)) return null;
+        var added = new List<string>();
+        if (read["added"] is JsonArray list)
+        {
+            foreach (JsonNode? item in list)
+            {
+                if (item is not JsonValue value || !value.TryGetValue(out string? path)) return null;
+                added.Add(path);
+            }
+        }
+        else
+        {
+            return null;
+        }
+        if (FilesAndHashes(placeFull) is not { } keptFiles) return null;
+        var written = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in keptFiles.Keys.Concat(added))
+        {
+            string full = Path.Combine(destinationFull, path.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(full) && ShaOf(full) is { } sha) written[path] = sha;
+        }
+        return UndoDeployStep.FolderDeployOp(destinationFull, section, heldFolder, keptFiles, written, added);
+    }
+
+    /// <summary>
+    /// Every file under <paramref name="folder"/>, by its path inside it
+    /// (<c>/</c> between names), and its SHA-256; null when the folder is not
+    /// there or cannot be listed whole (an entry that cannot be read, a file
+    /// that cannot be hashed, a link): never a short list, so a folderDeploy
+    /// op never leaves out a file it replaced (review of D2b, LOW 3).
+    /// </summary>
+    internal static Dictionary<string, string>? FilesAndHashes(string folder)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!Directory.Exists(folder)) return null;
+        try
+        {
+            foreach (string full in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            {
+                if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0) return null;
+                if (ShaOf(full) is not { } sha) return null;
+                result[Path.GetRelativePath(folder, full).Replace('\\', '/')] = sha;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        return result;
+    }
+
+    private static string? ShaOf(string path)
+    {
+        try { return UndoCheck.Sha(File.ReadAllBytes(path)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>
+    /// Removes each leg's kept folder that no recorded <c>folderDeploy</c> op
+    /// names (the mac's <c>removeKeptPlaces</c>): a leg that failed, a line
+    /// that did not match, <c>"kept": null</c>, a step the door refused.
+    /// Nothing else would ever remove it. Only a <c>deploy-</c> folder
+    /// directly in the held place is removed.
+    /// </summary>
+    internal static void RemoveKeptPlaces(IReadOnlyList<UndoDeployLeg> legs, IReadOnlySet<string> recorded, Action<string> note)
+    {
+        foreach (UndoDeployLeg leg in legs)
+        {
+            if (leg.KeptPlace is not { } keptPlace || recorded.Contains(keptPlace)) continue;
+            string? parent = Path.GetDirectoryName(keptPlace.TrimEnd('\\', '/'));
+            if (parent is null || !string.Equals(Path.GetFileName(parent), ".plantoir-undo-held", StringComparison.Ordinal)
+                || !Path.GetFileName(keptPlace).StartsWith(KeptFolderPrefix, StringComparison.Ordinal)) continue;
+            if (!Directory.Exists(keptPlace)) continue;
+            try { Directory.Delete(keptPlace, recursive: true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                note(ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, RemovingAKeptFolder,
+                     UndoDeployOffer.DeployActionKey, ActivityTrail.ErrorKind(error), "The folder is left as it was."));
+            }
+        }
+    }
 
     /// <summary>Whether a line printed by a run is the deploy's replaced line.</summary>
     internal static bool IsTheLine(string line) => line.TrimStart().StartsWith(MarkerPrefix + " ", StringComparison.Ordinal);
@@ -124,7 +250,8 @@ internal static class UndoDeployRecord
     /// <c>website</c> op per web-host leg that succeeded, from its line; each
     /// fragment the run made, as a made <c>writeFile</c>; and, when every leg
     /// succeeded, the publish stamp, planned through the door with the rest.
-    /// No leg succeeded: no step. A folder leg records nothing here (D2b).
+    /// No leg succeeded: no step. A folder leg that kept what it replaced is
+    /// one <c>folderDeploy</c> op (D2b); every kept folder no op names is removed.
     /// </summary>
     internal static UndoDeployStepAnswer RecordTheDeploysStep(
         UndoActionStep step, string courseCode, string courseDirectory, int section,
@@ -171,8 +298,16 @@ internal static class UndoDeployRecord
                 allSucceeded = false;
             }
         }
-        if (!anySucceeded) return UndoDeployStepAnswer.NoStep;
+        var recordedKeptPlaces = new HashSet<string>(StringComparer.Ordinal);
+        if (!anySucceeded)
+        {
+            RemoveKeptPlaces(legs, recordedKeptPlaces, note);
+            return UndoDeployStepAnswer.NoStep;
+        }
 
+        // The contract's order (undo.deployStep.step): every website op (leg
+        // order), then every folderDeploy op (leg order), then the fragments
+        // (review of D2b, LOW 1).
         foreach (UndoDeployLeg leg in legs)
         {
             if (!leg.Succeeded || !UndoDeployStep.WebHosts.Contains(leg.DestinationType)) continue;
@@ -186,6 +321,27 @@ internal static class UndoDeployRecord
                 continue;
             }
             step.RecordAlreadyMade(op);
+        }
+        foreach (UndoDeployLeg leg in legs)
+        {
+            // A folder leg (#1071 D2b): one folderDeploy op naming its kept folder, or nothing.
+            if (leg.Succeeded && leg.DestinationType == "local_folder" && leg.KeptPlace is { } keptPlace
+                && leg.FolderDestination is { } folderDestination && leg.ReplacedLine is { } folderLine
+                && step.WorkingFolderPath is { } workingFolder
+                && FolderOpOf(folderLine, keptPlace, folderDestination, workingFolder, section) is { } folderOp)
+            {
+                step.RecordAlreadyMade(folderOp);
+                recordedKeptPlaces.Add(keptPlace);
+                continue;
+            }
+            if (leg.Succeeded && leg.DestinationType == "local_folder")
+            {
+                // "kept": null (a full disk), a line that names another folder,
+                // or a kept folder that cannot be listed whole: Undo could only guess.
+                if (leg.KeptPlace is not null)
+                    note(ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, ReadingWhatItReplaced,
+                         UndoDeployOffer.DeployActionKey, null, "Edit ▸ Undo does not take back the deploy to " + leg.Description + "."));
+            }
         }
 
         var madeFragments = new List<string>();
@@ -239,7 +395,11 @@ internal static class UndoDeployRecord
             note(ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, RecordingWhatTheBuildFound,
                  UndoDeployOffer.DeployActionKey, null, TheReportWasDroppedNext));
         }
-        if (step.AlreadyMadeCount == 0 && !stampPlanned && !reportPlanned) return UndoDeployStepAnswer.NoStep;
+        if (step.AlreadyMadeCount == 0 && !stampPlanned && !reportPlanned)
+        {
+            RemoveKeptPlaces(legs, recordedKeptPlaces, note);
+            return UndoDeployStepAnswer.NoStep;
+        }
 
         try
         {
@@ -250,13 +410,17 @@ internal static class UndoDeployRecord
                     course!.Configuration.FinishRecord(plannedSettings, PreviewReportStep.SettingsChangeOf(heldReport!), course.ConfigFilePath);
                 reportLanded = true;
             }
+            RemoveKeptPlaces(legs, recordedKeptPlaces, note);
             return UndoDeployStepAnswer.Made;
         }
         catch (Exception error) when (error is IOException or InvalidOperationException)
         {
             note(ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, RecordingTheDeploy,
                  UndoDeployOffer.DeployActionKey, ActivityTrail.ErrorKind(error), RefusedNext));
-            return TheDoorChangedNothing(error) ? UndoDeployStepAnswer.RefusedNothingChanged : UndoDeployStepAnswer.LeftPartWay;
+            // A step left in flight holds its kept folders; one the door refused names none.
+            bool changedNothing = TheDoorChangedNothing(error);
+            RemoveKeptPlaces(legs, changedNothing ? new HashSet<string>() : recordedKeptPlaces, note);
+            return changedNothing ? UndoDeployStepAnswer.RefusedNothingChanged : UndoDeployStepAnswer.LeftPartWay;
         }
     }
 

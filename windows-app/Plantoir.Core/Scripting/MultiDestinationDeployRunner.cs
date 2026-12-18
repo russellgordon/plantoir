@@ -40,6 +40,13 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         public bool Succeeded { get; internal set; }
 
         /// <summary>
+        /// A folder leg's own folder in the held place, where deploy.ps1
+        /// keeps what it replaces (#1071 D2b); null for a web leg. Set on the
+        /// window's thread before the leg runs, read there after the last leg.
+        /// </summary>
+        internal string? KeptPlace { get; set; }
+
+        /// <summary>
         /// True only when this leg's SHARED build step failed (attempted on
         /// the first leg only, and only when the site was stale) — kept
         /// distinct from a DEPLOY failure so the teacher hears "could not be
@@ -446,7 +453,12 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                     runner.Milestones = DeployOnlyMilestones(destination.Type);
                 }
 
-                var arguments = DeployCommand.Arguments(course.Code, sectionNumber, destination, cloudflareAccountID);
+                // A folder leg keeps what it replaces in a folder of its own in
+                // the held place (#1071 D2b, the mac's newKeptPlace); its step
+                // names it, or it is removed once the run is over.
+                if (destination.Type == "local_folder") leg.KeptPlace = Undo.UndoDeployRecord.NewKeptPlace(workingDirectory);
+                var arguments = DeployCommand.Arguments(course.Code, sectionNumber, destination, cloudflareAccountID,
+                                                        keepReplacedIn: leg.KeptPlace);
                 // The same check before the deploy's Run (#1009's fourth review).
                 if (WasCancelled) break;
                 runner.Run(DeployCommand.ScriptName, arguments, workingDirectory, keepTranscript: buildsFirst);
@@ -530,7 +542,11 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         foreach (var leg in Legs)
         {
             legs.Add(new Undo.UndoDeployLeg(leg.Destination.Type, DeployCommand.DestinationDescription(leg.Destination),
-                                            leg.Succeeded, Undo.UndoDeployRecord.LastLineIn(leg.Runner.DeployReplacedLines)));
+                                            leg.Succeeded, Undo.UndoDeployRecord.LastLineIn(leg.Runner.DeployReplacedLines),
+                                            leg.KeptPlace,
+                                            leg.Destination.Type == "local_folder"
+                                                ? DeployedFolderOffer.SectionFolder(leg.Destination.Path, workingFolder, sectionNumber)
+                                                : null));
         }
         var step = new Undo.UndoActionStep(new Undo.UndoStepMaker("sheet", Undo.UndoDeployOffer.DeployActionKey),
                                            workingFolder, course.Code, sectionNumber, lists: UndoListsOfATest);
