@@ -90,17 +90,6 @@ nonisolated struct FolderRenamePlan: Sendable {
     }
 }
 
-/// A planned step handed to the task that makes it off the main actor.
-/// Unchecked, and safe for one reason only: the planner hands the step over
-/// and does not touch it again until the task has finished
-/// (`SpecialFolderRenamer.make`).
-nonisolated struct StepHandedOver: @unchecked Sendable {
-
-    // MARK: - Stored properties
-
-    let step: JournaledStep
-}
-
 /// Something that stopped a rename before it could start.
 struct FolderRenameProblem: LocalizedError {
 
@@ -777,12 +766,11 @@ enum SpecialFolderRenamer {
     /// letting the second stand for the first would make a forward move a
     /// case of its own in the contract.
     ///
-    /// The step is handed over whole: the caller plans it, then touches it
-    /// no more until this returns.
+    /// The step goes to the task as it is: a step is `Sendable`, its plan
+    /// under its own lock (#1094). The caller plans it, then awaits this.
     nonisolated static func make(_ step: JournaledStep) async throws {
-        let handed: StepHandedOver = StepHandedOver(step: step)
         try await Task.detached(priority: .userInitiated) {
-            try handed.step.make()
+            try step.make()
         }.value
     }
 

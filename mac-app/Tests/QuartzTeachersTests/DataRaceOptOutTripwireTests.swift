@@ -54,12 +54,8 @@ final class DataRaceOptOutTripwireTests: XCTestCase {
         + "If one truly cannot be avoided, ask Russell before writing it (#1094)."
 
     /// Opt-outs the PRODUCT still has, by file (path under `QuartzTeachers/`)
-    /// and spelling, with how many: the counts after #1094 P2 (2026-12-18), to
-    /// be lowered as #1094 removes them. Never raise one.
-    static let productAllowances: [String: Int] = [
-        "Models/SpecialFolderRenamer.swift | @unchecked Sendable": 1,
-        "Models/Undo/UndoScheduledDeployRun.swift | nonisolated(unsafe)": 1,
-    ]
+    /// and spelling: none since #1094 P3 (2026-12-18). Never add one.
+    static let productAllowances: [String: Int] = [:]
 
     /// Opt-outs the TESTS still have, by file (path under `Tests/`) and
     /// spelling: none since #1094 P1. Never add one.

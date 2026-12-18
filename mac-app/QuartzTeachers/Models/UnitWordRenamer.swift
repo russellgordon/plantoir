@@ -266,9 +266,8 @@ nonisolated enum UnitWordRenamer {
 
         // The pages, off the main actor: a course's pages are read again here,
         // and on an iCloud-backed vault an evicted page downloads on read.
-        let handed: StepHandedOver = StepHandedOver(step: step)
         let pages: UnitWordPlannedPages = try await Task.detached(priority: .userInitiated) {
-            return try UnitWordRenamer.planPages(plan, facts: courseFacts, into: handed.step)
+            return try UnitWordRenamer.planPages(plan, facts: courseFacts, into: step)
         }.value
 
         // The word, in the same step.

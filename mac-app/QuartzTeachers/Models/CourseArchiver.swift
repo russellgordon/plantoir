@@ -251,19 +251,18 @@ enum CourseArchiver {
             maker: UndoStepMaker(madeBy: "menu", action: removeCourseAction), holds: "course"
         )
         step.places = places
-        let handed: StepHandedOver = StepHandedOver(step: step)
         // The folder's listing, read and hashed off the main actor, with
         // what the archive leaves out held for the step (Round 14).
         let leftOutZip: URL? = try await holdingWhatTheArchiveLeavesOut(
             of: courseURL, heldBy: archiveURL, rule: .courseFolder, course: course,
-            coursesDirectoryURL: coursesDirectoryURL, into: handed
+            coursesDirectoryURL: coursesDirectoryURL, into: step
         )
         // Listed under Archived exactly while the course is removed (Round
         // 37 number 11): held out of sight until the step's own move.
         let heldArchiveURL: URL
         do {
             heldArchiveURL = try await holdingTheArchiveForItsMove(
-                archiveURL, coursesDirectoryURL: coursesDirectoryURL, into: handed
+                archiveURL, coursesDirectoryURL: coursesDirectoryURL, into: step
             )
         } catch {
             CourseArchiver.letGoOfLeftOut(leftOutZip, after: error)
@@ -284,7 +283,7 @@ enum CourseArchiver {
         )
         do {
             try await Task.detached(priority: .userInitiated) {
-                try handed.step.make()
+                try step.make()
             }.value
         } catch {
             shelfLock.release()
@@ -336,7 +335,6 @@ enum CourseArchiver {
             maker: UndoStepMaker(madeBy: "menu", action: removeSectionAction), holds: "course"
         )
         step.places = places
-        let handed: StepHandedOver = StepHandedOver(step: step)
         // A section whose folder is already gone has only its settings to
         // change. What the archive leaves out is held for the step (Round 14).
         var leftOutZip: URL?
@@ -344,13 +342,13 @@ enum CourseArchiver {
         if FileManager.default.fileExists(atPath: sectionURL.path) {
             leftOutZip = try await holdingWhatTheArchiveLeavesOut(
                 of: sectionURL, heldBy: archiveURL, rule: .everyItem, course: course,
-                coursesDirectoryURL: coursesDirectoryURL, into: handed
+                coursesDirectoryURL: coursesDirectoryURL, into: step
             )
             // Listed under Archived exactly while the section is removed
             // (Round 37 number 11), as for a whole course.
             do {
                 heldArchiveURL = try await holdingTheArchiveForItsMove(
-                    archiveURL, coursesDirectoryURL: coursesDirectoryURL, into: handed
+                    archiveURL, coursesDirectoryURL: coursesDirectoryURL, into: step
                 )
             } catch {
                 CourseArchiver.letGoOfLeftOut(leftOutZip, after: error)
@@ -378,7 +376,7 @@ enum CourseArchiver {
                 step.setExternal(deploy.target, from: deploy.value, to: nil)
             }
             try await Task.detached(priority: .userInitiated) {
-                try handed.step.make()
+                try step.make()
             }.value
             course.configuration.finishRecord(plannedSettings, leaveTheSectionOut)
         } catch {
@@ -558,7 +556,7 @@ enum CourseArchiver {
         rule: UndoTreeListing.Rule,
         course: Course,
         coursesDirectoryURL: URL,
-        into handed: StepHandedOver
+        into step: JournaledStep
     ) async throws -> URL? {
         let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
         CourseActivity.beginCopy(folderPath: workingFolderURL.path, courseCode: course.code, displayCode: course.displayCode)
@@ -567,7 +565,7 @@ enum CourseArchiver {
         }
         return try await Task.detached(priority: .userInitiated) {
             return try CourseArchiver.takeOut(
-                folderURL, heldBy: archiveURL, rule: rule, workingFolderURL: workingFolderURL, into: handed.step
+                folderURL, heldBy: archiveURL, rule: rule, workingFolderURL: workingFolderURL, into: step
             )
         }.value
     }
@@ -598,12 +596,12 @@ enum CourseArchiver {
     /// `holdTheArchiveForItsMove` off the main actor: the move's plan reads
     /// the whole archive, which can take a moment for a large course.
     private static func holdingTheArchiveForItsMove(
-        _ archiveURL: URL, coursesDirectoryURL: URL, into handed: StepHandedOver
+        _ archiveURL: URL, coursesDirectoryURL: URL, into step: JournaledStep
     ) async throws -> URL {
         let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
         return try await Task.detached(priority: .userInitiated) {
             return try CourseArchiver.holdTheArchiveForItsMove(
-                archiveURL, workingFolderURL: workingFolderURL, into: handed.step
+                archiveURL, workingFolderURL: workingFolderURL, into: step
             )
         }.value
     }

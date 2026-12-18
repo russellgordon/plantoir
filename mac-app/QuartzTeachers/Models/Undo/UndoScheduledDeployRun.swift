@@ -196,8 +196,9 @@ nonisolated enum UndoScheduledDeployRun {
             return
         }
         // The run is the app's own process, on its main thread, and the
-        // step is this function's caller's alone.
-        nonisolated(unsafe) let stepToPlan: JournaledStep = step
+        // step is this function's caller's alone. The step is captured as it
+        // is: it is `Sendable`, its plan under its own lock (#1094), so the
+        // compiler checks this capture and no wrapper is needed.
         let planned: Bool = MainActor.assumeIsolated {
             guard let configuration = try? CourseConfiguration(
                 contentsOf: courseDirectory.appendingPathComponent("course_config.json")
@@ -210,7 +211,7 @@ nonisolated enum UndoScheduledDeployRun {
                 return false
             }
             do {
-                _ = try PreviewSettingsStep.plan(report, reads: reads, in: course, into: stepToPlan)
+                _ = try PreviewSettingsStep.plan(report, reads: reads, in: course, into: step)
                 return true
             } catch {
                 return false
