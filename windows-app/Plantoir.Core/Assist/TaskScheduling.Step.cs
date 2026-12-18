@@ -46,7 +46,12 @@ public static partial class TaskScheduling
             promised.Select(DeployCommand.DestinationDescription).ToList(),
             token);
         byte[] jobBytes = Encoding.UTF8.GetBytes(ScheduledRun.WriteJob(job));
-        byte[] definition = [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(TaskXml(runner, taskName, when, token))];
+        var (definition, refusedAtTheReading) = AsTaskSchedulerGivesItBack(taskName, TaskXml(runner, taskName, when, token));
+        if (refusedAtTheReading is { } refusedFirst)
+        {
+            ForgetTheList();
+            return CouldNotBeSet(courseCode, section, when, replacing, replacedMoment, $"Windows would not accept the scheduled task: {refusedFirst}");
+        }
         string target = UndoScheduledDeployPlaces.Family + taskName;
         UndoExternalReading before = new UndoScheduledDeployPlaces().Read(target);
         var after = new UndoJson.Members(new Dictionary<string, UndoJson>(StringComparer.Ordinal)
@@ -124,6 +129,39 @@ public static partial class TaskScheduling
         ForgetTheList();
         return null;
     }
+
+    /// <summary>
+    /// The definition as Task Scheduler gives it back once registered (#949
+    /// S6b): measured on VM A, 2026-12-18, it is never the text registered
+    /// (its own RegistrationInfo naming the task, elements re-laid and
+    /// re-indented, defaults dropped, the user as a SID), and what it gives
+    /// back, registered again, is given back unchanged. So the step's after is
+    /// that form, and Undo's "changed since" compares like with like: the text
+    /// is registered once under a reading name of its own (never the task's,
+    /// which may hold the earlier task of a replace), read back, and removed;
+    /// the name in its URI becomes the task's. Refused: Task Scheduler's words,
+    /// nothing else written. Not readable back: the text as written.
+    /// </summary>
+    private static (byte[] File, string? Refused) AsTaskSchedulerGivesItBack(string taskName, string written)
+    {
+        string reading = $"{NamePrefix}reading {Guid.NewGuid():N}";
+        if (RegisterExactly(reading, AsAFile(written)) is { } refused) return (AsAFile(written), refused);
+        try
+        {
+            var (given, text, lossless) = DefinitionOf(reading);
+            if (!given || (!lossless && !DefinitionCanBeTrusted(text))) return (AsAFile(written), null);
+            string asRead = $"<URI>\\{System.Security.SecurityElement.Escape(reading)}</URI>";
+            string asTheTask = $"<URI>\\{System.Security.SecurityElement.Escape(taskName)}</URI>";
+            return (AsAFile(text.Replace(asRead, asTheTask, StringComparison.Ordinal)), null);
+        }
+        finally
+        {
+            RemoveByName(reading);
+        }
+    }
+
+    /// <summary>A definition as the file that registers it: UTF-16 with its byte-order mark.</summary>
+    private static byte[] AsAFile(string text) => [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(text)];
 
     /// <summary>Schedule's two refusals before anything is read: no launcher, or no program of its own.</summary>
     private static string? WhyItCannotBeSet(string workingFolder, string courseCode, int section, DateTime when)
