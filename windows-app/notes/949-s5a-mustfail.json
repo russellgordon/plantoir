@@ -1,0 +1,58 @@
+[
+ {
+  "name": "1 the record is written after the first move",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                hooks.Move(from, to);\n                done.Add((from, to));\n",
+  "new": "                if (index == 0) File.Delete(Path.Combine(Path.GetDirectoryName(staging.Aside)!, RestoreRecord.FileName));\n                hooks.Move(from, to);\n                done.Add((from, to));\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.SectionRestoreSettleTests.TheRecordIsWrittenBeforeTheFirstMove"
+ },
+ {
+  "name": "2 no swapping record at all: a kill mid-swap is left unsettled",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "        staging.Record!.Moves = planned;\n        staging.WriteRecord(RestoreRecord.Swapping);\n",
+  "new": "        staging.Record!.Moves = planned;\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.SectionRestoreSettleTests.AKillAtEveryPointIsSettledWhole"
+ },
+ {
+  "name": "3 the settle ignores kind section at done: finished as a whole course",
+  "file": "windows-app/Plantoir.Core/Models/RestoreSettle.cs",
+  "old": "            case RestoreSettleRule.Action.Finish when record is not null && IsASections(record):\n",
+  "new": "            case RestoreSettleRule.Action.Finish when record is not null && IsASections(record) && record.Kind == \"course\":\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.SectionRestoreSettleTests.AKillAtEveryPointIsSettledWhole"
+ },
+ {
+  "name": "4 a section's done settled without its after-commit work: the keys stay as they were",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "            if (isTheMenus) RestorePerSectionKeysFromTheMenu(sectionNumber, courseDir, payload);\n",
+  "new": "            if (isTheMenus) { }\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.SectionRestoreSettleTests.AKillAtEveryPointIsSettledWhole"
+ },
+ {
+  "name": "5 the settle keeps a section's set-aside copy under the course's name",
+  "file": "windows-app/Plantoir.Core/Models/RestoreSettle.cs",
+  "old": "        var kept = CourseRestorer.KeepTheSetAsideFiles(aside, record.Section!.Value, record.Course, courses);\n        if (!kept.IsStillInStaging) RestoreSwap.RemoveStaging(staging);\n        return new Settled(record.Course, record.From, action, says, kept.Path, kept.HoldsSomethingToOpen, null, SettingsAreBack(course));\n",
+  "new": "        var whole = RestoreSwap.KeepTheSetAside(staging, record.Course, courses, DateTime.Now.ToString(ArchivedItem.StampFormat, System.Globalization.CultureInfo.InvariantCulture));\n        return new Settled(record.Course, record.From, action, says, whole.Path, whole.HoldsSomethingToOpen, null, SettingsAreBack(course));\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.SectionRestoreSettleTests.AStoppedSectionRecordKeepsItsSetAsideCopyUnderTheSectionsName"
+ },
+ {
+  "name": "6 a way back that cannot finish removes the set-aside copy",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                try { staging.WriteRecord(RestoreRecord.Stopped); } catch { }\n                throw new WayBackDidNotFinish();\n",
+  "new": "                try { staging.WriteRecord(RestoreRecord.Stopped); } catch { }\n                throw new RestoreException(\"stopped\");\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.SectionRestoreSettleTests.AWayBackThatFailsKeepsTheSetAsideCopy"
+ },
+ {
+  "name": "7 the files outside the section are not in the record (nor moved out)",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "            if (file.Treatment == OneSectionRestore.Treatment.LeftAsItIs) continue;\n            string relative = file.PathFor(sectionNumber);\n            string live = Path.Combine(courseDir, relative);\n            if (!File.Exists(live) && !Directory.Exists(live)) continue;\n            moves.Add(",
+  "new": "            if (file.PathFor(sectionNumber).Length > 0) continue;\n            string relative = file.PathFor(sectionNumber);\n            string live = Path.Combine(courseDir, relative);\n            if (!File.Exists(live) && !Directory.Exists(live)) continue;\n            moves.Add(",
+  "test": "FullyQualifiedName~Plantoir.Tests.SectionRestoreSettleTests.TheRecordIsWrittenBeforeTheFirstMove"
+ },
+ {
+  "name": "8 the backup's outside files left out of the record and the swap",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "            if (file.Treatment != OneSectionRestore.Treatment.FromTheBackup) continue;\n            string relative = file.PathFor(sectionNumber);\n            string backedUp = Path.Combine(payload, relative);\n            if (!File.Exists(backedUp) && !Directory.Exists(backedUp)) continue;\n            moves.Add(",
+  "new": "            if (file.PathFor(sectionNumber).Length > 0) continue;\n            string relative = file.PathFor(sectionNumber);\n            string backedUp = Path.Combine(payload, relative);\n            if (!File.Exists(backedUp) && !Directory.Exists(backedUp)) continue;\n            moves.Add(",
+  "test": "FullyQualifiedName~Plantoir.Tests.SectionRestoreSettleTests.TheRecordIsWrittenBeforeTheFirstMove"
+ }
+]
