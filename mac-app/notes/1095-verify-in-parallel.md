@@ -40,7 +40,14 @@ No `verify.ps1` exists; Windows' `PythonToolchainTests` discovers the files itse
 
 ## Proof
 
-(filled in below as the runs end)
+All on the second Mac (bench), `/bin/bash` 3.2.57.
+
+- **Pooled section alone, three times** (a harness that runs step 0.6 and the 40 pooled checks' own lines, from a `git archive` of 5292ca1f2): `VERIFY_JOBS=4` 64, 63 and 62 s, 40 PASS each time, no FAIL; `VERIFY_JOBS=1` 152 s, the same 40 PASS lines in the same order. No check failed beside the others, so none moved to the in-sequence list.
+- **Whole run `p1095a`** at 58c46f44e (`nightq.sh … verify`): verify.sh 2,300 s against `vtime1`'s 2,408 s at 164792a1d (all42 and macd: 2,390 to 2,520 s). 329 PASS, 0 FAIL, 0 SKIP, exit 0 (all42: 329 PASS). With measured numbers masked, the sorted unique PASS/FAIL/SKIP lines are the same set as all42's but for one browser line (Print's fallback, `print_fallback.mjs`) whose sub-results came in a different order inside the line; that check is untouched by this change. The step-0.5 stretch (before the first header) took 1,270 s; `test_port_blocks.py` alone was 590 s of it (565 s in `vtime1`).
+- The saving is about 100 s a run, not the 12 to 15 minutes the timing report hoped for: the in-sequence rule keeps most of the stretch in sequence, `test_port_blocks.py` alone 565 to 590 s of it, and the launcher, process-table and port checks around it. The pool takes the 40 files' 152 s down to about 63 s; the six discovered files' share is a few seconds more.
+- `verify-timing.py runs/p1095a/verify-timed.log`: sections — before the first header 1,270 s, the self-check question stretch 399 s, the rendered check 289 s, the rest under a minute each; longest silences — port blocks 590 s, rendered sabotage runs 164 s, runnable code in a browser 146 s, the rendered check 84 s, the pool (ended by site_health's line) 63 s, marking redaction 52 s, `test_deploy_while_its_section_deploys.py` 47 s.
+- **Must-fail `p1095mf`** at 2f5bf8955 (branch `issue/1095-mustfail`, deleted after): `assert False` at the top of `test_course_names.py` (pooled) and `test_site_health.py` (in sequence). Both FAIL lines appear, with their tracebacks, at the same places as their PASS lines in `p1095a` (2nd and 90th check line; 329th in the Result block for site_health), and the run's exit is 1. 2,193 s.
+- **A third FAIL in `p1095mf`, not caused by the change:** `test_trail_lock.py` (in sequence, so alone on the machine; the pool had ended 16 minutes earlier), `test_a_launcher_racing_a_trimming_app_keeps_every_line`: "19 not greater than 20 : too few trims to prove anything". The test counts how many trims a stand-in app managed during a race, so a slow moment fails it; it passed in `p1095a`, `vtime1` and all42. A count that depends on speed, worth an issue of its own; not touched here.
 
 ## Set aside (very unlikely; nothing built)
 
