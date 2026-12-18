@@ -1691,6 +1691,9 @@ struct CourseSettingsView: View {
         do {
             try planned.step.make()
         } catch {
+            ActivityTrail.note(.actionMetAnError, CourseSettingsView.foldersNotMadeTrailLine(
+                name: name, courseCode: course.code, scope: scope, error: error
+            ))
             return FolderScaffold.Outcome()
         }
         return planned.outcome
@@ -1707,9 +1710,29 @@ struct CourseSettingsView: View {
         do {
             try await planned.step.makeOffTheMainActor()
         } catch {
+            ActivityTrail.note(.actionMetAnError, CourseSettingsView.foldersNotMadeTrailLine(
+                name: name, courseCode: course.code, scope: scope, error: error
+            ))
             return FolderScaffold.Outcome()
         }
         return planned.outcome
+    }
+
+    /// The trail's line when Add Folder's step is refused or fails (the
+    /// u7-11b-3 review, LOW 1): the list busy past its wait, or a write
+    /// that failed. The name stays in the list and nothing is made; the
+    /// teacher is told nothing new, so this line is what a support log
+    /// shows. The error by its kind alone (`ActivityTrail.errorKind`).
+    static func foldersNotMadeTrailLine(
+        name: String, courseCode: String, scope: FolderScope, error: Error
+    ) -> String {
+        return ActivityTrail.actionMetAnErrorLine(
+            action: "addFolder",
+            step: "making the folder " + name + " in " + courseCode,
+            about: scope.configurationKey,
+            errorKind: ActivityTrail.errorKind(error),
+            next: "No folder was made."
+        )
     }
 
     /// The folders a new name needs, planned into one step with their
