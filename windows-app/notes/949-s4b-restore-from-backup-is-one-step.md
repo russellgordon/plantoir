@@ -18,7 +18,7 @@ Brief: `vm-tools/briefs/2026-12-17-win-S4b-restore-from-backup-is-one-step.md`. 
 - S4a's leftovers: recovery's put-back of a mixed step's contents (mac `UndoRecovery` 1254), the two-op tests, the small-backup pictures test on Redo.
 - The trail lines `course restore kept files` / `course restore stopped part way` for an Undo or Redo of a restore: not checked here.
 - The test of the record's `journalStep` at `swapping` and of the begin before the first move (the mac's kill-point test); the VM look (window capture) not taken.
-- The S4a review file did not exist when looked for: no findings taken.
+- The S4a review (`vm-tools/briefs/2026-12-17-review-949-s4a.md`, read at 22:20): HIGH 0, MEDIUM 0, so nothing to fix here; its six LOWs left as listed there (1 no trail lines for what an Undo's own restore keeps, 2 the in-lock set-aside passes `trail: null`, 3 every other failure noted as "could not finish", 4 test 12's hand-made record, 5 S4a's notes contradict themselves, 6 stale comments).
 
 ## Tests
 
