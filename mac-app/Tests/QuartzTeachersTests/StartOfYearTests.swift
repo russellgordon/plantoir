@@ -19,14 +19,12 @@ final class StartOfYearTests: XCTestCase {
         trailFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("start-of-year-trail-\(UUID().uuidString)")
         ActivityTrail.store = ProblemReportStore(folderURL: trailFolder)
-        StartOfYearUndoRegistry.shared.forgetAll()
         CourseActivity.reset()
     }
 
     override func tearDown() async throws {
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: trailFolder)
-        StartOfYearUndoRegistry.shared.forgetAll()
         FakePreview.shared.forget()
         SectionWindowControllers.shared.forgetAll()
         // A run a test left counted (a break that never ends it) is let go
@@ -255,6 +253,16 @@ final class StartOfYearTests: XCTestCase {
 
     // MARK: - The sentences
 
+    /// The old per-section undo sheet's words (#96). The Mac removed that
+    /// sheet in #899 (mac-c): Edit > Undo takes Get Ready back. Windows'
+    /// dialog still says them until its E10 removes its own; the contract
+    /// keeps them for it, and they leave this list when they leave the
+    /// contract.
+    static let saidOnlyByWindows: [String] = [
+        "undoTitle", "undoIntro", "undoSkipped", "undoAllAlreadyBack", "undoButton",
+        "undone", "undoLeftSome", "undoHasEnded", "backupHoldsIt",
+    ]
+
     func testTheWordingIsTheContractsWording() throws {
         let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
         let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
@@ -298,17 +306,15 @@ final class StartOfYearTests: XCTestCase {
             "leaveAsItIsButton": StartOfYearWording.leaveAsItIsButton,
             "restoreCourseButton": StartOfYearWording.restoreCourseButton,
             "noFirstClass": StartOfYearWording.noFirstClass(course: "{course}", section: "{section}", noun: "{noun}"),
-            "undoTitle": StartOfYearWording.undoTitle(course: "{course}", section: "{section}"),
-            "undoIntro": StartOfYearWording.undoIntro(pages: "{pages}"),
-            "undoSkipped": StartOfYearWording.undoSkipped(pages: "{pages}"),
-            "undoAllAlreadyBack": StartOfYearWording.undoAllAlreadyBack,
-            "undoButton": StartOfYearWording.undoButton,
-            "undone": StartOfYearWording.undone(pages: "{pages}"),
-            "undoLeftSome": StartOfYearWording.undoLeftSome(pages: "{pages}", backup: "{backup}"),
-            "undoHasEnded": StartOfYearWording.undoHasEnded,
-            "backupHoldsIt": StartOfYearWording.backupHoldsIt(backup: "{backup}"),
         ]
-        XCTAssertEqual(ours.keys.sorted(), wording.keys.sorted(), "The app and the contract name different sentences")
+        var ourKeysAndWindowsOwn: [String] = []
+        for key in ours.keys {
+            ourKeysAndWindowsOwn.append(key)
+        }
+        for key in StartOfYearTests.saidOnlyByWindows {
+            ourKeysAndWindowsOwn.append(key)
+        }
+        XCTAssertEqual(ourKeysAndWindowsOwn.sorted(), wording.keys.sorted(), "The app and the contract name different sentences")
         for (key, sentence) in ours {
             XCTAssertEqual(sentence, wording[key], key)
         }
@@ -564,7 +570,7 @@ final class StartOfYearTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: made.root) }
         let before: String = try String(contentsOf: made.day2, encoding: .utf8)
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady
+            course: made.course, sectionNumber: 1, workspaceURL: made.root
         )
         model.load()
         CourseActivity.beginPublish(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1)
@@ -1149,13 +1155,13 @@ final class StartOfYearTests: XCTestCase {
 
     // MARK: - The app's act
 
-    func testGoMakesTheTeachersBackupStopsAndStartsThePreviewAndHoldsTheUndo() async throws {
+    func testGoMakesTheTeachersBackupAndStopsAndStartsThePreview() async throws {
         let made = try StartOfYearTests.aSmallYear()
         defer { try? FileManager.default.removeItem(at: made.root) }
         FakePreview.shared.register(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1, running: true)
 
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady,
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
             today: { return CalendarDay(year: 2026, month: 9, day: 8)! }
         )
         model.load()
@@ -1169,12 +1175,6 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(PageVisibilityReader.answer(in: try String(contentsOf: made.day2, encoding: .utf8), forSection: 1), .hidden)
         XCTAssertTrue(StartOfYearTests.trail().contains("from the app"), StartOfYearTests.trail())
         XCTAssertTrue(StartOfYearTests.trail().contains("preview rebuilt"))
-
-        // The same folder spelled another way finds the same undo.
-        let otherSpelling: String = FolderIdentity.canonicalPath(made.root.path)
-        XCTAssertNotNil(StartOfYearUndoRegistry.shared.entry(
-            folderPath: otherSpelling, courseCode: "ics3u", sectionNumber: 1
-        ))
     }
 
     func testNoPreviewRunningIsNeitherStoppedNorStarted() async throws {
@@ -1182,7 +1182,7 @@ final class StartOfYearTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: made.root) }
         FakePreview.shared.register(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1, running: false)
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady
+            course: made.course, sectionNumber: 1, workspaceURL: made.root
         )
         model.load()
         await model.goAhead()
@@ -1196,7 +1196,7 @@ final class StartOfYearTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: made.root) }
         let asked: OccasionsAsked = OccasionsAsked()
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady,
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
             backUp: { _, _, occasion in
                 asked.occasions.append(occasion)
                 throw CocoaError(.fileWriteNoPermission)
@@ -1220,7 +1220,7 @@ final class StartOfYearTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: made.root) }
         let before: String = try String(contentsOf: made.day2, encoding: .utf8)
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady,
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
             backUp: { _, _, _ in throw CocoaError(.fileWriteNoPermission) }
         )
         model.load()
@@ -1237,7 +1237,7 @@ final class StartOfYearTests: XCTestCase {
         let made = try StartOfYearTests.aSmallYear()
         defer { try? FileManager.default.removeItem(at: made.root) }
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady
+            course: made.course, sectionNumber: 1, workspaceURL: made.root
         )
         model.load()
         try AssistFixture.write(page: "Unit 1, Day 3", publish: "true", body: "Three.", in: made.course)
@@ -1250,122 +1250,6 @@ final class StartOfYearTests: XCTestCase {
         XCTAssertEqual(fresh.classChangeCount, 2)
         XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before)
         XCTAssertTrue(StartOfYearTests.trail().contains("(changedSinceShown)"))
-    }
-
-    func testTheUndoSheetPutsEverythingBack() async throws {
-        let made = try StartOfYearTests.aSmallYear()
-        defer { try? FileManager.default.removeItem(at: made.root) }
-        let before: String = try String(contentsOf: made.day2, encoding: .utf8)
-        let go: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady
-        )
-        go.load()
-        await go.goAhead()
-
-        let back: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .undo
-        )
-        back.load()
-        guard case .undoReady(_, let putBack, let skipped) = back.stage else {
-            return XCTFail("no undo offered: \(back.stage)")
-        }
-        XCTAssertEqual(skipped.count, 0)
-        XCTAssertGreaterThanOrEqual(putBack.count, 2)
-        await back.undo()
-        XCTAssertEqual(try String(contentsOf: made.day2, encoding: .utf8), before)
-        XCTAssertNil(StartOfYearUndoRegistry.shared.entry(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1))
-        XCTAssertTrue(StartOfYearTests.trail().contains("undid getting ready for the start of the year from the app"))
-    }
-
-    func testADeployEndsTheUndo() async throws {
-        let made = try StartOfYearTests.aSmallYear()
-        defer { try? FileManager.default.removeItem(at: made.root) }
-        let go: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady
-        )
-        go.load()
-        await go.goAhead()
-        XCTAssertNotNil(StartOfYearUndoRegistry.shared.entry(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1))
-        CourseActivity.beginPublish(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1)
-        CourseActivity.endPublish(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1)
-        XCTAssertNil(StartOfYearUndoRegistry.shared.entry(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1))
-    }
-
-    func testAVisibilityChangeSinceEndsTheUndo() async throws {
-        let made = try StartOfYearTests.aSmallYear()
-        defer { try? FileManager.default.removeItem(at: made.root) }
-        let go: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady
-        )
-        go.load()
-        await go.goAhead()
-        // Day 2 published again, by hand.
-        let hidden: String = try String(contentsOf: made.day2, encoding: .utf8)
-        try hidden.replacingOccurrences(of: "publish: false", with: "publish: true")
-            .write(to: made.day2, atomically: true, encoding: .utf8)
-
-        let back: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .undo
-        )
-        back.load()
-        guard case .problem(let sentence) = back.stage else {
-            return XCTFail("undo still offered: \(back.stage)")
-        }
-        XCTAssertTrue(sentence.hasPrefix(StartOfYearWording.undoHasEnded), sentence)
-        XCTAssertNil(StartOfYearUndoRegistry.shared.entry(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1))
-    }
-
-    func testAScheduledDeployWhoseMomentHasPassedEndsTheUndo() {
-        let change: AssistChange = AssistChange(
-            whatHappened: "x", courseCode: "ICS3U", sectionNumber: 1, rebuildsThePreview: true, files: []
-        )
-        let moment: Date = Date(timeIntervalSince1970: 1_000)
-        StartOfYearUndoRegistry.shared.record(
-            StartOfYearUndoRegistry.Entry(change: change, backupFileName: "b.zip", visibilityAfter: "", scheduledDeploy: moment),
-            folderPath: "/tmp/somewhere", courseCode: "ICS3U", sectionNumber: 1
-        )
-        XCTAssertNotNil(StartOfYearUndoRegistry.shared.entry(
-            folderPath: "/tmp/somewhere", courseCode: "ICS3U", sectionNumber: 1, now: Date(timeIntervalSince1970: 999)
-        ))
-        XCTAssertNil(StartOfYearUndoRegistry.shared.entry(
-            folderPath: "/tmp/somewhere", courseCode: "ICS3U", sectionNumber: 1, now: Date(timeIntervalSince1970: 1_001)
-        ))
-    }
-
-    /// #555 plan review S3: the undo sheet sorts files by the undo's own
-    /// rule, so a page already as it was before the change is neither "to be
-    /// put back" nor "left alone" — and a created page still on disk as a
-    /// folder is left alone, never already back. MUST FAIL on the code before
-    /// #555, which listed the already-back page and the gone page as left alone.
-    func testTheUndoSheetSortsFilesByTheUndosOwnRule() throws {
-        let folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("SheetSort-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let untouched: URL = folder.appendingPathComponent("untouched.md")
-        let back: URL = folder.appendingPathComponent("back.md")
-        let edited: URL = folder.appendingPathComponent("edited.md")
-        let gone: URL = folder.appendingPathComponent("gone.md")
-        let folderNow: URL = folder.appendingPathComponent("folder.md")
-        try "after".write(to: untouched, atomically: true, encoding: .utf8)
-        try "before".write(to: back, atomically: true, encoding: .utf8)
-        try "after, edited".write(to: edited, atomically: true, encoding: .utf8)
-        try FileManager.default.createDirectory(at: folderNow, withIntermediateDirectories: true)
-        let files: [AssistSavedFile] = [
-            AssistSavedFile(fileURL: untouched, before: "before", after: "after"),
-            AssistSavedFile(fileURL: back, before: "before", after: "after"),
-            AssistSavedFile(fileURL: edited, before: "before", after: "after"),
-            AssistSavedFile(fileURL: gone, before: nil, after: "after"),
-            AssistSavedFile(fileURL: folderNow, before: nil, after: "after"),
-        ]
-        let change: AssistChange = AssistChange(
-            whatHappened: "x", courseCode: "ICS3U", sectionNumber: 1, rebuildsThePreview: true, files: files
-        )
-        let entry: StartOfYearUndoRegistry.Entry = StartOfYearUndoRegistry.Entry(
-            change: change, backupFileName: "b.zip", visibilityAfter: "", scheduledDeploy: nil
-        )
-        let sorted: (putBack: [URL], skipped: [URL]) = StartOfYearPreparation.whatAnUndoWouldDo(entry)
-        XCTAssertEqual(sorted.putBack, [untouched])
-        XCTAssertEqual(sorted.skipped, [edited, folderNow])
     }
 
     // MARK: - Fixtures

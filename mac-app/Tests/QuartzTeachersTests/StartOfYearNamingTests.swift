@@ -1,69 +1,12 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// How the start-of-year plan, its sheet and its undo name a page (#362): by
+/// How the start-of-year plan and its sheet name a page (#362): by
 /// its title, with its folder within the course only when another page has
 /// the same title — never a path to the file.
 final class StartOfYearNamingTests: XCTestCase {
 
-    // MARK: - Stored properties
-
-    private var root: URL = URL(fileURLWithPath: "/")
-
-    // MARK: - Set up
-
-    override func setUp() async throws {
-        root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("start-of-year-naming-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-    }
-
-    override func tearDown() async throws {
-        try? FileManager.default.removeItem(at: root)
-    }
-
-    // MARK: - Functions
-
-    private func write(_ relative: String, title: String?) throws -> URL {
-        let url: URL = root.appendingPathComponent(relative)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        var text: String = "About it."
-        if let title {
-            text = "---\ntitle: \(title)\n---\n\n" + text
-        }
-        try text.write(to: url, atomically: true, encoding: .utf8)
-        return url
-    }
-
     // MARK: - Tests
-
-    /// The undo sheet listed bare paths (`courses/ICS3U/Concepts/Watt.md`)
-    /// with no title at all.
-    func testTheUndoListNamesEachFileByItsTitle() throws {
-        let course: URL = root.appendingPathComponent("courses/ICS3U")
-        let watt: URL = try write("courses/ICS3U/Concepts/Watt.md", title: "Watt")
-        let portfolios: URL = try write("courses/ICS3U/Portfolios/index.md", title: nil)
-        let notesA: URL = try write("courses/ICS3U/Warm-Ups/Notes.md", title: "Notes")
-        let notesB: URL = try write("courses/ICS3U/section1/Resources/My Notes.md", title: "notes ")
-        let notesTop: URL = try write("courses/ICS3U/Notes Again.md", title: "Notes")
-        let gone: URL = course.appendingPathComponent("Concepts/Gone Page.md")
-
-        let names: [String] = StartOfYearPageNaming.names(
-            ofFilesAt: [watt, portfolios, notesA, notesB, notesTop, gone],
-            courseDirectoryURL: course, courseCode: "ICS3U"
-        )
-        XCTAssertEqual(names, [
-            StartOfYearWording.pageName(page: "Watt"),
-            StartOfYearWording.pageName(page: "Portfolios"),
-            StartOfYearWording.pageNameInFolder(page: "Notes", folder: "Warm-Ups"),
-            StartOfYearWording.pageNameInFolder(page: "notes", folder: "section1/Resources"),
-            StartOfYearWording.pageNameInFolder(page: "Notes", folder: "ICS3U"),
-            StartOfYearWording.pageName(page: "Gone Page"),
-        ])
-        for name in names {
-            XCTAssertFalse(name.contains(".md") || name.contains("courses/"), name)
-        }
-    }
 
     /// Titles are compared as titles, not as link targets: "Input/Output"
     /// and "Output" are two titles (the graph's `normalized` would make them
@@ -118,7 +61,6 @@ final class StartOfYearNamingTests: XCTestCase {
         XCTAssertTrue(sheet.contains("plan.tableRows()"), "The sheet should build its rows through the plan")
         XCTAssertTrue(planner.contains("folder: StartOfYearPageNaming.folder("), "A row's folder should be named as #362 names it")
         XCTAssertTrue(planner.contains("why: draft.reason.sentence(first: first)"), "A row's reason should be the line's")
-        XCTAssertTrue(sheet.contains("StartOfYearPageNaming.names("), "The undo should name by title")
         XCTAssertTrue(planner.contains("\"• \" + line(for: draft"), "describe() should use the plan's builder")
     }
 }

@@ -213,32 +213,6 @@ nonisolated enum StartOfYearPageNaming {
         }
         return StartOfYearWording.pageName(page: title)
     }
-
-    /// The undo sheet's lists: each file by its title (read from the file as
-    /// it is now; the file name when it cannot be read), with its folder when
-    /// another file IN THE SAME LIST has the same title. The undo holds files,
-    /// not the section's graph, so the list is what there is to compare with.
-    static func names(ofFilesAt urls: [URL], courseDirectoryURL: URL, courseCode: String) -> [String] {
-        var titles: [String] = []
-        for url in urls {
-            if let text = try? String(contentsOf: url, encoding: .utf8) {
-                titles.append(AssistSectionGraph.displayName(forPageAt: url, in: text))
-            } else {
-                titles.append(AssistSectionGraph.displayName(forPageAt: url, in: ""))
-            }
-        }
-        let shared: Set<String> = titlesHeldByMoreThanOne(titles)
-        var names: [String] = []
-        var index: Int = 0
-        while index < urls.count {
-            names.append(name(
-                title: titles[index], fileURL: urls[index], sharedTitles: shared,
-                courseDirectoryURL: courseDirectoryURL, courseCode: courseCode
-            ))
-            index += 1
-        }
-        return names
-    }
 }
 
 /// Why a section cannot be got ready.

@@ -17675,28 +17675,17 @@ action (`CourseArchiver.backUpCourse(for: .beforeAnAction)`, a small backup:
 its file carries `_shared-media`, and the name it is listed by is unchanged) and
 refuse if that fails; stop the preview if one is running and no other program
 holds the course (#156 — then the preview is left up and the result says it
-was not rebuilt); write; hold the undo; write the trail line; start the preview
+was not rebuilt); write, as one step on the Undo list; write the trail line; start the preview
 again. **Why the app refuses without a backup when the assistant's ordinary
 writes do not:** this is the largest single write the app makes, on one press,
-usually weeks before anyone looks at the site, and the undo does not survive a
-quit — the backup is the only way back that does.
+usually weeks before anyone looks at the site, and the backup is the way back
+once Edit > Undo is past it.
 
-**The undo** is offered BESIDE the menu item ("Undo Getting Ready for the
-Start of the Year…"), never in its place, and from the result's own Undo…
-button. It is always a sheet listing what would go back and what changed since
-and will be left. `StartOfYearUndoRegistry` is process-wide, keyed by folder
-(`FolderIdentity`), course and section like `SectionWindowControllers`, so any
-window on the folder offers it. It ends at the section's next deploy
-(`CourseActivity.beginPublish` tells it), at a scheduled deploy (the one set at
-the time reaching its moment, or any whose log shows a run since the change —
-the schedule is re-read when the undo sheet opens), at the next change to the
-section's pages from anywhere (checked when the undo sheet opens), and when
-Plantoir quits. Go and Put Them Back both refuse while this app is deploying the
-course (`deployUnderWay`). A deploy by an outside assistant or `deploy.sh` from
-a terminal is not seen. It
-is offered once: a partial undo is not offered again, and names the backup.
-This undo, the assistant window's "undo that" and an outside assistant's
-`undo_last_change` are three separate stores.
+**The undo** is Edit > Undo (Round 33 number 3, 2026-12-17): Go's write is one
+step on the working folder's Undo list, and the finished sheet says
+`startOfYear.wording.takeThisBack` instead of offering an Undo button. The
+per-section undo sheet ("Put Them Back") and `StartOfYearUndoRegistry` were
+removed from the Mac in #899 (mac-c), once no control reached them.
 
 **After Get Ready, the links checklist (#379).** The first build after Get
 Ready still finds the links Get Ready left pointing at hidden pages (#333's

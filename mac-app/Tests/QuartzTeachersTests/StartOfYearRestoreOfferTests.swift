@@ -30,7 +30,6 @@ final class StartOfYearRestoreOfferTests: XCTestCase {
         listFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("start-of-year-offer-list-\(UUID().uuidString)", isDirectory: true)
         UndoJournalLocation.folderOverride = listFolder
-        StartOfYearUndoRegistry.shared.forgetAll()
     }
 
     override func tearDown() async throws {
@@ -40,7 +39,6 @@ final class StartOfYearRestoreOfferTests: XCTestCase {
         try? FileManager.default.removeItem(at: trailFolder)
         UndoJournalLocation.folderOverride = nil
         try? FileManager.default.removeItem(at: listFolder)
-        StartOfYearUndoRegistry.shared.forgetAll()
         FakePreview.shared.forget()
         SectionWindowControllers.shared.forgetAll()
         PreviewLeases.reset()
@@ -67,7 +65,7 @@ final class StartOfYearRestoreOfferTests: XCTestCase {
 
             var restoredFrom: [BackupItem] = []
             let model: StartOfYearSheetModel = StartOfYearSheetModel(
-                course: made.course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady,
+                course: made.course, sectionNumber: 1, workspaceURL: made.root,
                 restoreWholeCourse: { (item: BackupItem) async in
                     restoredFrom.append(item)
                 }
@@ -320,7 +318,7 @@ final class StartOfYearRestoreOfferTests: XCTestCase {
         let leaveStart: Range<String.Index> = try XCTUnwrap(source.range(of: "Button(StartOfYearWording.leaveAsItIsButton"))
         let restoreStart: Range<String.Index> = try XCTUnwrap(source.range(of: "Button(StartOfYearWording.restoreCourseButton"))
         let restoreEnd: Range<String.Index> = try XCTUnwrap(
-            source.range(of: "case .undone, .problem:", range: restoreStart.upperBound..<source.endIndex)
+            source.range(of: "case .problem:", range: restoreStart.upperBound..<source.endIndex)
         )
         let leaveDoes: String = String(source[leaveStart.upperBound..<restoreStart.lowerBound])
         let restoreDoes: String = String(source[restoreStart.upperBound..<restoreEnd.lowerBound])
@@ -438,7 +436,7 @@ final class StartOfYearRestoreOfferTests: XCTestCase {
         workspace.chooseWorkspace(at: made.root)
         workspace.reloadCourses()
         let model: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: course, sectionNumber: 1, workspaceURL: made.root, mode: .getReady,
+            course: course, sectionNumber: 1, workspaceURL: made.root,
             restoreWholeCourse: { (item: BackupItem) async in
                 await workspace.restoreBackup(item)
             }

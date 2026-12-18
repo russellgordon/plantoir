@@ -125,10 +125,8 @@ struct AssistChange: Equatable {
     }
 }
 
-/// What an undo does with one saved file (#555). One rule, asked by the
-/// undo itself (`AssistChangeHistory.undo()`) and by the start-of-year undo
-/// sheet before the teacher agrees (`StartOfYearPreparation.whatAnUndoWouldDo`),
-/// so the sheet can never list a page differently from how the undo treats it.
+/// What an undo does with one saved file (#555), asked by the undo itself
+/// (`AssistChangeHistory.undo()`).
 /// The rows are `contracts/assist-cases.json` → `undoFiles.files`.
 enum AssistUndoVerdict: String {
 

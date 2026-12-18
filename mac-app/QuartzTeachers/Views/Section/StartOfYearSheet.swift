@@ -2,26 +2,20 @@ import AppKit
 import SwiftUI
 import Observation
 
-/// What the start-of-the-year sheet is for: getting a section ready, or
-/// taking that back (#96). The undo is a preview sheet too, never one click.
-enum StartOfYearSheetMode: Equatable {
-    case getReady
-    case undo
-}
-
-/// A request to open the sheet, from the section's context menu.
+/// A request to open the sheet, from the section's context menu. Edit >
+/// Undo takes Get Ready back (Round 33 number 3); the sheet has no undo of
+/// its own.
 struct StartOfYearRequest: Identifiable {
 
     // MARK: - Stored properties
 
     let course: Course
     let sectionNumber: Int
-    let mode: StartOfYearSheetMode
 
     // MARK: - Computed properties
 
     var id: String {
-        return "\(course.code)-section\(sectionNumber)-\(mode == .undo ? "undo" : "ready")"
+        return "\(course.code)-section\(sectionNumber)-ready"
     }
 }
 
@@ -38,8 +32,6 @@ final class StartOfYearSheetModel {
         case ready(StartOfYearPlan)
         case working
         case done(StartOfYearPreparation.Done)
-        case undoReady(StartOfYearUndoRegistry.Entry, putBack: [URL], skipped: [URL])
-        case undone(StartOfYearPreparation.Undone, backupFileName: String)
         case problem(String)
 
         /// Go stopped part way: the offer to restore the course (#899).
@@ -51,7 +43,6 @@ final class StartOfYearSheetModel {
     let course: Course
     let sectionNumber: Int
     let workspaceURL: URL
-    private(set) var mode: StartOfYearSheetMode
 
     /// Said above the list when Go found the section had changed.
     var notice: String?
@@ -96,12 +87,7 @@ final class StartOfYearSheetModel {
     }
 
     var title: String {
-        switch mode {
-        case .getReady:
-            return StartOfYearWording.sheetTitle(course: course.displayCode, section: String(sectionNumber))
-        case .undo:
-            return StartOfYearWording.undoTitle(course: course.displayCode, section: String(sectionNumber))
-        }
+        return StartOfYearWording.sheetTitle(course: course.displayCode, section: String(sectionNumber))
     }
 
     // MARK: - Initializer
@@ -109,7 +95,6 @@ final class StartOfYearSheetModel {
     init(course: Course,
          sectionNumber: Int,
          workspaceURL: URL,
-         mode: StartOfYearSheetMode,
          today: @escaping () -> CalendarDay = { return CalendarDay.today() },
          backUp: @escaping (Course, URL, BackupOccasion) async throws -> URL = { course, coursesDirectoryURL, occasion in
              return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: coursesDirectoryURL, for: occasion)
@@ -123,7 +108,6 @@ final class StartOfYearSheetModel {
         self.course = course
         self.sectionNumber = sectionNumber
         self.workspaceURL = workspaceURL
-        self.mode = mode
         self.readToday = today
         self.backUp = backUp
         self.readScheduledDeploy = scheduledDeploy
@@ -134,46 +118,15 @@ final class StartOfYearSheetModel {
 
     /// Read the section and show what would happen.
     func load() {
-        switch mode {
-        case .getReady:
-            let scheduled: Date? = readScheduledDeploy(course, sectionNumber, workspaceURL)
-            switch StartOfYearPlanner.plan(
-                forSection: sectionNumber, in: course, workspaceURL: workspaceURL,
-                today: readToday(), scheduledDeploy: scheduled
-            ) {
-            case .failure(let problem):
-                stage = .problem(problem.sentence)
-            case .success(let plan):
-                stage = .ready(plan)
-            }
-        case .undo:
-            let registry: StartOfYearUndoRegistry = StartOfYearUndoRegistry.shared
-            guard let entry = registry.entry(
-                folderPath: workspaceURL.path, courseCode: course.code, sectionNumber: sectionNumber
-            ) else {
-                stage = .problem(StartOfYearWording.undoHasEnded)
-                return
-            }
-            registry.refreshSchedule(
-                folderPath: workspaceURL.path, courseCode: course.code, sectionNumber: sectionNumber,
-                workingFolder: workspaceURL
-            )
-            if registry.whyItEnded(entry, forSection: sectionNumber, in: course, workspaceURL: workspaceURL) != nil {
-                registry.forget(folderPath: workspaceURL.path, courseCode: course.code, sectionNumber: sectionNumber)
-                stage = .problem(
-                    StartOfYearWording.undoHasEnded + " "
-                        + StartOfYearWording.backupHoldsIt(backup: entry.backupFileName)
-                )
-                return
-            }
-            // A Rename folder holding the course refuses the undo without
-            // ending it: it is offered again once the rename ends (#1065).
-            if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
-                stage = .problem(CourseActivity.folderRenameIsUnderWay(course: course.displayCode))
-                return
-            }
-            let preview: (putBack: [URL], skipped: [URL]) = StartOfYearPreparation.whatAnUndoWouldDo(entry)
-            stage = .undoReady(entry, putBack: preview.putBack, skipped: preview.skipped)
+        let scheduled: Date? = readScheduledDeploy(course, sectionNumber, workspaceURL)
+        switch StartOfYearPlanner.plan(
+            forSection: sectionNumber, in: course, workspaceURL: workspaceURL,
+            today: readToday(), scheduledDeploy: scheduled
+        ) {
+        case .failure(let problem):
+            stage = .problem(problem.sentence)
+        case .success(let plan):
+            stage = .ready(plan)
         }
     }
 
@@ -284,39 +237,10 @@ final class StartOfYearSheetModel {
         StartOfYearPreparation.leaveAsItIs(stopped, workspaceURL: workspaceURL)
     }
 
-    /// Press "Put Them Back".
-    func undo() async {
-        guard case .undoReady(let entry, _, _) = stage else {
-            return
-        }
-        // A Rename folder that began while this sheet was open refuses the
-        // undo and leaves it held (#1065): nothing is forgotten or put back.
-        if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
-            stage = .problem(CourseActivity.folderRenameIsUnderWay(course: course.displayCode))
-            return
-        }
-        // A deploy that began while this sheet was open ends the undo; the
-        // sheet still holds the entry, so ask again rather than trusting it
-        // (the review's L3).
-        if CourseActivity.coursePublishIsRunning(folderPath: workspaceURL.path, courseCode: course.code)
-            || StartOfYearUndoRegistry.shared.entry(
-                folderPath: workspaceURL.path, courseCode: course.code, sectionNumber: sectionNumber
-            ) == nil {
-            stage = .problem(
-                StartOfYearWording.undoHasEnded + " " + StartOfYearWording.backupHoldsIt(backup: entry.backupFileName)
-            )
-            return
-        }
-        stage = .working
-        let undone: StartOfYearPreparation.Undone = await StartOfYearPreparation.undo(
-            entry, forSection: sectionNumber, in: course, workspaceURL: workspaceURL
-        )
-        stage = .undone(undone, backupFileName: entry.backupFileName)
-    }
 }
 
 /// The sheet: what getting a section ready would do, every page with its
-/// reason, and the result — or, in undo mode, what would go back (#96).
+/// reason, and the result (#96).
 ///
 /// The plan is a table since #589 — a row for every page going into draft,
 /// with its folder and why, the look #524 gave Publish Pages — between two
@@ -371,13 +295,12 @@ struct StartOfYearSheet: View {
 
     /// Everything under the table, at least, in the order it must be read
     /// before Go (`planNotes`): publishing from now on, the links left, the
-    /// pages with no room for a key, then already in draft, what stays and the
-    /// undo's limit, which the result and the undo sheet say again. The area
+    /// pages with no room for a key, then already in draft and what stays. The area
     /// also takes whatever height a short table leaves unused
     /// (`notesCap(for:)`), so a plan of a few rows shows its notes whole. In
     /// the worst case the first three end inside this floor (at 48, 80 and
     /// 120 pt), and the commonest sheet (a full table, nothing extra) shows
-    /// publishing, what stays and the undo's limit whole (104 pt). At 76 pt with the must-read
+    /// publishing and what stays whole (104 pt). At 76 pt with the must-read
     /// sentences LAST, publishing was clipped on every sheet (#589's fixes
     /// reviews, F1, R1, R2). Pinned by `testTheSentencesUnderTheTableAreInView`.
     static let tallestPlanNotes: CGFloat = 120
@@ -465,7 +388,7 @@ struct StartOfYearSheet: View {
         }
         // `.contain` BEFORE the identifier, or not at all (#366, the rule of
         // #353): SwiftUI applies an identifier on a stack to every element
-        // inside it, and the inner identifiers (startOfYearGo, startOfYearUndo)
+        // inside it, and the inner identifiers (startOfYearGo, startOfYearRestoreCourse)
         // never reach the tree — Cancel and Go both read
         // back as "startOfYearSheet". After the identifier it does nothing;
         // `ContainerIdentifierTripwireTests` checks the order.
@@ -513,32 +436,9 @@ struct StartOfYearSheet: View {
             }
             Text(StartOfYearWording.takeThisBack(backup: done.backupFileName))
                 .foregroundStyle(.secondary)
-        case .undoReady(_, let putBack, let skipped):
-            if putBack.isEmpty && skipped.isEmpty {
-                // Every page is already back (#555): neither list has anything.
-                Text(StartOfYearWording.undoAllAlreadyBack)
-            } else {
-                Text(StartOfYearWording.undoIntro(pages: StartOfYearWording.pages(putBack.count)))
-            }
-            fileList(putBack)
-            if !skipped.isEmpty {
-                StatusColour.warning.sentence(StartOfYearWording.undoSkipped(pages: StartOfYearWording.pages(skipped.count)))
-                fileList(skipped)
-            }
         case .stoppedPartWay(let stopped):
             ForEach(StartOfYearSheetModel.stoppedPartWaySentences(stopped), id: \.self) { (sentence: String) in
                 Text(sentence)
-            }
-        case .undone(let undone, let backup):
-            if undone.skipped.isEmpty && undone.putBack == 0 {
-                Text(StartOfYearWording.undoAllAlreadyBack)
-            } else if undone.skipped.isEmpty {
-                Text(StartOfYearWording.undone(pages: StartOfYearWording.pages(undone.putBack)))
-            } else {
-                Text(StartOfYearWording.undone(pages: StartOfYearWording.pages(undone.putBack)))
-                StatusColour.warning.sentence(StartOfYearWording.undoLeftSome(
-                    pages: StartOfYearWording.pages(undone.skipped.count), backup: backup
-                ))
             }
         }
     }
@@ -726,19 +626,6 @@ struct StartOfYearSheet: View {
         .coordinateSpace(.named("startOfYearPlanNotes"))
     }
 
-    /// The undo's lists: each file by its title, never its path (#362).
-    func fileList(_ urls: [URL]) -> some View {
-        let names: [String] = StartOfYearPageNaming.names(
-            ofFilesAt: urls, courseDirectoryURL: model.course.directoryURL, courseCode: model.course.code
-        )
-        return VStack(alignment: .leading, spacing: 4) {
-            ForEach(names.indices, id: \.self) { index in
-                Text("• " + names[index])
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     @ViewBuilder
     var buttons: some View {
         HStack {
@@ -766,18 +653,6 @@ struct StartOfYearSheet: View {
                 // button the default button." Escape is still Cancel.
                 .defaultButton(isEnabled: !plan.changesNothing, isTheDefault: false)
                 .accessibilityIdentifier("startOfYearGo")
-            case .undoReady(_, let putBack, _):
-                Button("Cancel", role: .cancel) {
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
-                Button(StartOfYearWording.undoButton) {
-                    Task { @MainActor in
-                        await model.undo()
-                    }
-                }
-                .defaultButton(isEnabled: !putBack.isEmpty)
-                .accessibilityIdentifier("startOfYearUndo")
             case .reading, .working:
                 Button("Cancel", role: .cancel) {
                     dismiss()
@@ -818,7 +693,7 @@ struct StartOfYearSheet: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("startOfYearRestoreCourse")
-            case .undone, .problem:
+            case .problem:
                 Button("Done") {
                     dismiss()
                 }

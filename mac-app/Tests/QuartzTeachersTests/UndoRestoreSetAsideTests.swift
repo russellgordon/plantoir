@@ -58,7 +58,7 @@ final class UndoRestoreSetAsideTests: XCTestCase {
             restoredCourse = course
         }
         let second: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: try XCTUnwrap(restoredCourse), sectionNumber: 1, workspaceURL: stopped.root, mode: .getReady,
+            course: try XCTUnwrap(restoredCourse), sectionNumber: 1, workspaceURL: stopped.root,
             restoreWholeCourse: { (_: BackupItem) async in }
         )
         second.load()

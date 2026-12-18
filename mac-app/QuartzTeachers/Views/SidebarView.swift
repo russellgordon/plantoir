@@ -630,7 +630,6 @@ struct SidebarView: View {
                     course: request.course,
                     sectionNumber: request.sectionNumber,
                     workspaceURL: workspaceURL,
-                    mode: request.mode,
                     restoreWholeCourse: { (item: BackupItem) async in
                         await workspace.restoreBackup(item)
                     }
@@ -1242,7 +1241,7 @@ struct SidebarView: View {
         let row: SidebarSelection = SidebarSelection.section(course.code, sectionNumber)
         Button(StartOfYearWording.menuItem, systemImage: "moon.zzz") {
             select(row)
-            startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber, mode: .getReady)
+            startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber)
         }
         .disabled(reason != nil)
         .accessibilityIdentifier("startOfYear-\(course.code)-section\(sectionNumber)")
@@ -2337,7 +2336,7 @@ struct SidebarView: View {
             }
         case .getReadyForTheStartOfTheYear:
             if let course, let sectionNumber {
-                startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber, mode: .getReady)
+                startOfYearRequest = StartOfYearRequest(course: course, sectionNumber: sectionNumber)
             }
         case .publishPagesLinksLeadTo:
             if let course, let sectionNumber {

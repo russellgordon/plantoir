@@ -46,7 +46,6 @@ final class PageTablesSheetTests: XCTestCase {
     override func tearDown() async throws {
         SectionMenuActivity.reset()
         SectionSchedulePrompt.shared.stopAsking()
-        StartOfYearUndoRegistry.shared.forgetAll()
         try await super.tearDown()
     }
 

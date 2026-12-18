@@ -229,45 +229,4 @@ nonisolated enum StartOfYearWording {
         return "\(course) Section \(section) has no numbered \(noun) yet, so there is no first \(noun) "
              + "to keep. Nothing was changed."
     }
-
-    // MARK: - Undoing it
-
-    static func undoTitle(course: String, section: String) -> String {
-        return "Undo Getting \(course) Section \(section) Ready?"
-    }
-
-    static func undoIntro(pages: String) -> String {
-        return "Going back to how they were before you got this section ready for the start of the "
-             + "year: \(pages). Nothing changes for students until you deploy."
-    }
-
-    static func undoSkipped(pages: String) -> String {
-        return "Changed after that, so staying as they are: \(pages)."
-    }
-
-    static let undoButton: String = "Put Them Back"
-
-    static func undone(pages: String) -> String {
-        return "Put back as they were: \(pages)."
-    }
-
-    static func undoLeftSome(pages: String, backup fileName: String) -> String {
-        let backup: String = BackupItem.nameAsShown(fileName)
-        return "Left as they are, because they changed after the section was got ready: \(pages). "
-             + "The backup “\(backup)” holds them as they were."
-    }
-
-    static let undoHasEnded: String =
-        "This can no longer be undone here: the section has been deployed, or its pages have "
-      + "changed, since."
-
-    static func backupHoldsIt(backup fileName: String) -> String {
-        let backup: String = BackupItem.nameAsShown(fileName)
-        return "The backup “\(backup)” holds the course as it was before."
-    }
-
-    /// The undo sheet, and its result, when every page is already as it was
-    /// before the change and none was changed since (#555): nothing to put
-    /// back and nothing left alone, so "0 pages" would read as a fault.
-    static let undoAllAlreadyBack: String = "Everything is already as it was before this change."
 }
