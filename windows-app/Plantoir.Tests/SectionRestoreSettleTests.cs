@@ -49,6 +49,8 @@ public sealed class SectionRestoreSettleTests : IDisposable
         File.WriteAllText(Path.Combine(CourseDir, "section2", "All Classes", "Unit 1, Day 1.md"), "Two.\n");
         File.WriteAllText(Path.Combine(CourseDir, "Notes", "Syllabus.md"),
             "---\ntitle: Syllabus\npublishForSection1: false\npublishForSection2: false\n---\nThe syllabus.\n");
+        Directory.CreateDirectory(Path.GetDirectoryName(Timetable)!);
+        File.WriteAllText(Timetable, "{\"days\": 4}\n");
     }
 
     public void Dispose()
@@ -58,6 +60,10 @@ public sealed class SectionRestoreSettleTests : IDisposable
 
     // MARK: - Functions
 
+    private string Timetable => Path.Combine(CourseDir, ".internal", "timetable", "section1.json");
+
+    private string Syllabus => Path.Combine(CourseDir, "Notes", "Syllabus.md");
+
     private string PagePath() => Path.Combine(CourseDir, "section1", "All Classes", "Unit 1, Day 1.md");
 
     private BackupItem BackUpThenChangeThePage()
@@ -65,6 +71,8 @@ public sealed class SectionRestoreSettleTests : IDisposable
         var course = new AssistWorkspace(_folder, _launcher).Course("ICS3U");
         string path = CourseArchiver.BackUpCourse(course, CoursesDir, new BackupOccasion.Assistant(1));
         File.WriteAllText(PagePath(), "---\ntitle: Unit 1, Day 1\npublish: true\n---\nChanged one.\n");
+        File.WriteAllText(Timetable, "{\"days\": 5}\n");
+        File.WriteAllText(Syllabus, "---\ntitle: Syllabus\npublishForSection1: true\npublishForSection2: false\n---\nThe syllabus.\n");
         return BackupItem.From(path, "ICS3U")!;
     }
 
@@ -134,6 +142,17 @@ public sealed class SectionRestoreSettleTests : IDisposable
 
         AssertTheRecordIsASections(atTheFirstMove, RestoreRecord.MenuRoute);
         Assert.Equal(moves, atTheFirstMove!.Moves.Count);
+        // The files outside the section are in the record: out from the course, and in from the backup.
+        bool outsideOut = false;
+        bool outsideIn = false;
+        foreach (var move in atTheFirstMove.Moves)
+        {
+            if (move.Out && move.From == "ICS3U/.internal/timetable/section1.json") outsideOut = true;
+            if (!move.Out && move.To == "ICS3U/.internal/timetable/section1.json") outsideIn = true;
+        }
+        Assert.True(outsideOut, "the timetable is not moved out in the record");
+        Assert.True(outsideIn, "the backup's timetable is not moved in in the record");
+        Assert.Contains("4", File.ReadAllText(Timetable));
         Assert.Contains("Original one.", File.ReadAllText(PagePath()));
         Assert.False(AnyRecordIsLeft());
     }
@@ -178,17 +197,17 @@ public sealed class SectionRestoreSettleTests : IDisposable
                 snapshots.Add(snapshot);
                 CourseRestorer.MoveEntry(source, destination);
             },
-            Reached = point =>
-            {
-                if (point != CourseRestorer.SwapPoint.PerSectionKeysPutBack) return;
-                string snapshot = Path.Combine(kills, "after the last move");
-                CopyFolder(_folder, snapshot);
-                snapshots.Add(snapshot);
-            },
+            Reached = _ => { },
         };
         try
         {
-            CourseRestorer.RestoreSectionFromTheMenu(1, item, CoursesDir, hooks);
+            CourseRestorer.RestoreSectionFromTheMenu(1, item, CoursesDir, hooks, keepingWhatWasReplaced: _ =>
+            {
+                // After the last move and its done record, before the section's keys are written.
+                string snapshot = Path.Combine(kills, "after the last move");
+                CopyFolder(_folder, snapshot);
+                snapshots.Add(snapshot);
+            });
             Assert.True(snapshots.Count >= 3);
 
             for (int index = 0; index < snapshots.Count; index++)
@@ -211,15 +230,21 @@ public sealed class SectionRestoreSettleTests : IDisposable
 
                 Assert.Single(settled);
                 string page = File.ReadAllText(Path.Combine(courses, "ICS3U", "section1", "All Classes", "Unit 1, Day 1.md"));
+                string syllabus = File.ReadAllText(Path.Combine(courses, "ICS3U", "Notes", "Syllabus.md"));
+                string timetable = File.ReadAllText(Path.Combine(courses, "ICS3U", ".internal", "timetable", "section1.json"));
                 if (isDone)
                 {
                     Assert.Equal(RestoreSettleRule.Action.Finish, settled[0].Action);
                     Assert.Contains("Original one.", page);
+                    Assert.Contains("publishForSection1: false", syllabus);
+                    Assert.Contains("4", timetable);
                 }
                 else
                 {
                     Assert.Equal(RestoreSettleRule.Action.PutBack, settled[0].Action);
                     Assert.Contains("Changed one.", page);
+                    Assert.Contains("publishForSection1: true", syllabus);
+                    Assert.Contains("5", timetable);
                 }
                 Assert.Equal(1, settled[0].Section);
                 Assert.Equal("Two.\n", File.ReadAllText(Path.Combine(courses, "ICS3U", "section2", "All Classes", "Unit 1, Day 1.md")));
