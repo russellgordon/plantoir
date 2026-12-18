@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
+using Plantoir.Core.SharedMedia;
 
 namespace Plantoir.Core.Undo;
 

@@ -1,0 +1,72 @@
+[
+ {
+  "name": "1 no step begun over a course",
+  "file": "windows-app/Plantoir.Core/Models/RestoreSwap.cs",
+  "old": "                if (hooks.BeginTheStep is { } beginTheStep) record.JournalStep = beginTheStep(payload, isAnArrival) ?? record.JournalStep;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromBackupStepTests.OverACourseItIsOneReplaceContentsStep"
+ },
+ {
+  "name": "2 no step begun as an arrival",
+  "file": "windows-app/Plantoir.Core/Models/RestoreSwap.cs",
+  "old": "                if (hooks.BeginTheStep is { } beginTheStep) record.JournalStep = beginTheStep(payload, isAnArrival) ?? record.JournalStep;\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoArrivalFromBackupsStepTests.AnArrivalIsOneCreateTreeHeldByTheBackupWhereItIs"
+ },
+ {
+  "name": "3 the step never closed applied",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRestoreBackupStep.cs",
+  "old": "            _door.CloseBegun(seq, \"applied\");\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromBackupStepTests.OverACourseItIsOneReplaceContentsStep"
+ },
+ {
+  "name": "4 the swap sets aside the restore's own step",
+  "file": "windows-app/Plantoir.Core/Models/CourseRestorer.cs",
+  "old": "                    ownStep: () => step?.Seq),\n",
+  "new": "                    ownStep: null),\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromBackupStepTests.UndoPutsTheCourseBackAndRedoRestoresAgain"
+ },
+ {
+  "name": "5 before names the backup, not the safety archive",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRestoreBackupStep.cs",
+  "old": "                [\"before\"] = Side(_archive!,",
+  "new": "                [\"before\"] = Side(_backup,",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromBackupStepTests.UndoPutsTheCourseBackAndRedoRestoresAgain"
+ },
+ {
+  "name": "6 the arrival's heldBy names no identity",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRestoreBackupStep.cs",
+  "old": "[\"identity\"] = CourseArchiver.IdentityOf(_backup),\n                    [\"inZip\"]",
+  "new": "[\"inZip\"]",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoArrivalFromBackupsStepTests.AnArrivalIsOneCreateTreeHeldByTheBackupWhereItIs"
+ },
+ {
+  "name": "7 holds a section, not the course",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRestoreBackupStep.cs",
+  "old": "            Holds = \"course\",\n",
+  "new": "            Holds = \"section\",\n",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromBackupStepTests.OverACourseItIsOneReplaceContentsStep"
+ },
+ {
+  "name": "9 a different course's backup makes a step",
+  "file": "windows-app/Plantoir.Core/Models/RestoreSwap.cs",
+  "old": "                CourseRestorer.RefuseADifferentCourse(payload, courseCode);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromBackupStepTests.ARefusedRestoreMakesNoStep"
+ },
+ {
+  "name": "10 the after listing read from the live course",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRestoreBackupStep.cs",
+  "old": "            UndoTreeListing? listingAfter = UndoReplaceContents.Listing(payload);",
+  "new": "            UndoTreeListing? listingAfter = UndoReplaceContents.Listing(courseFolder);",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromBackupStepTests.UndoPutsTheCourseBackAndRedoRestoresAgain"
+ },
+ {
+  "name": "11 the arrival's listing names no blob",
+  "file": "windows-app/Plantoir.Core/Undo/UndoRestoreBackupStep.cs",
+  "old": "            blobs.Add(tree.Listing.Bytes);\n",
+  "new": "",
+  "test": "FullyQualifiedName~Plantoir.Tests.UndoArrivalFromBackupsStepTests.AnArrivalIsOneCreateTreeHeldByTheBackupWhereItIs"
+ }
+]
