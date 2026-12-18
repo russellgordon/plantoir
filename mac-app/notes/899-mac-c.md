@@ -21,7 +21,7 @@ Tests: removed the ones that only tested the mode (`StartOfYearTests`: the undo 
    - the links checklist's Publish (`LinksChecklistPublisher.publish`: `makeOffTheMainActor`; new stage `.writing` after the copy, still greyed, the same wheel unspoken);
    - the timetable sheet's Remember These Dates (`applyRememberTimetableOffTheMainActor`, `SectionScheduleSheet.saveOffTheMainActor`; Back, Cancel, Escape do nothing while it waits);
    - Course Settings' How I Teach Create and Open (`HowITeachPage.startOrFindOffTheMainActor`).
-   Still on the main actor (at this head): `AppSettings.swift` 366; `ClassesDatedLater.swift` 175; `CourseRestorer.swift` 334, 419; `LinksChecklist/LinksChecklistOffer.swift` 288; `ObsidianFigureAddOns.swift` 646; `PreviewSettingsStep.swift` 387; `ReferenceShelfStore.swift` 231, 760, 862; `ScheduledDeploy.swift` 1604, 3447; `SiteHealthRepair.swift` 601; `TodaysClassOnTheFrontPage.swift` 140, 322; `Scripting/NewCourseCreator.swift` 566. Sync twins kept for tests and the assistant: `HowITeachPage.swift` 213, `SectionTimetable.swift` 455, `CourseConfiguration.swift` 1701, `SectionAdder.swift` 94, `CourseSettingsView.swift` 1701.
+   Still on the main actor (at this head): `AppSettings.swift` 366; `ClassesDatedLater.swift` 175; `CourseRestorer.swift` 334, 419; `LinksChecklist/LinksChecklistOffer.swift` 288; `ObsidianFigureAddOns.swift` 646; `PreviewSettingsStep.swift` 387; `ReferenceShelfStore.swift` 231, 760, 862; `ScheduledDeploy.swift` 1604, 3447; `SiteHealthRepair.swift` 601; `TodaysClassOnTheFrontPage.swift` 140, 322; `Scripting/NewCourseCreator.swift` 566. Sync twins kept for tests and the assistant: `SectionTimetable.swift` 455 (`applyRememberTimetable`, the assistant's, `AssistToolRunner`), `CourseConfiguration.swift` 1701, `SectionAdder.swift` 94, `CourseSettingsView.swift` 1701.
 3. Done: documentation 04's "It is described fully"; `ScriptRunnerIntegrationTests` drops the OverflowList id normalizer and its stale comment; documentation 12, no menu answer row held under `Reason949E1Judge` (E1f drove the last three). Sweep 35's LOWs 2, 3, 4 and 7 were closed by u7-11b-3; LOW 5 (apostrophes) was settled there as ruled (straight).
 
 ## Tests run
@@ -34,7 +34,17 @@ Tests: removed the ones that only tested the mode (`StartOfYearTests`: the undo 
 
 ## Must-fail rows
 
-`899-mac-c-mustfail.json`, 4 rows (riders 1 and 2), each `find` once. Not run by the writer.
+`899-mac-c-mustfail.json`, 5 rows (riders 1 and 2; row 5 the review's LOW 4), each `find` once. Not run by the writer.
+
+## The review's five LOWs (2026-12-18)
+
+1. Documentation 09's links checklist passage says `.writing`, `isWaitingForThePress`, the unspoken wheel and test 7.
+2. Help's Get Ready step: "To take it back, choose Edit > Undo." (the `takeThisBack` words, no deploy limit); `about` left ("its undo" is Edit > Undo's). Help's unittest files all pass.
+3. Documentation 09: the three undo clauses gone, "the undo names" dropped, Get Ready through Edit > Undo at the U3 section.
+4. The checklist's Publish runs through `ButtonWaitsForTheList` (`publishWait`), so a quit waits for it; `LinksChecklistSafetyCopyTests.testAQuitWaitsForAPublishThatIsWaiting` (test first, seen failing), must-fail row 5.
+5. `startOrFindOffTheMainActor` takes `beforeWriting`; the two tests (and every other caller) use the off-main forms; `HowITeachPage.startOrFind` and `SectionScheduleSheet.save` removed (no app caller). Steps table row updated.
+
+Run: 18 classes, 245 tests, 0 failures (the touched classes, `LinksChecklist*`, `HowITeachTests`, `UndoActionStepsTests`, `SheetWaitsInSightTests`, both tripwires).
 
 ## Set aside
 
