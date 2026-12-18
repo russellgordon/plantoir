@@ -46,3 +46,35 @@ Branch `issue/949-s6-deploy-later-is-a-step`, from 0a90e0c37. Writer: Opus (Wind
 ## Self-check
 
 One invariant; tests first seen red (s6-1 RED-CHECK); own classes plus the readers of the changed files only; 8 must-fail rows, none run; no interim state, no new words, no interface change; no real scheduled task in any test (FakeScheduler); no real site.
+
+## S6b
+
+Start 05:32 (2026-12-18). Hard stop 07:12. Writer: Fable (Windows writer). Tests first: a444f3fcb.
+
+### Job 1: does Task Scheduler give back a definition byte for byte? No.
+
+Measured on VM A, 2026-12-18, `vm-tools/guest/949-s6b-readback.ps1` (one task, "S6b readback probe TEST ONLY delete me", registered, read back through COM twice, registered again from its read-back, deleted in the same run; "left behind: no"): the text of `TaskXml`'s shape (961 characters with LF, 974 with CRLF) came back as 1,159 characters in both cases, never equal, not even with line ends folded. Task Scheduler adds `RegistrationInfo` with `<URI>\<task name></URI>`, re-lays and re-indents every element (Triggers after Settings), drops what is its default (`Enabled`, `ExecutionTimeLimit PT72H`, `RunLevel LeastPrivilege`), adds `IdleSettings`, and writes the user as a SID. Two reads gave the same text, and the read-back registered again gave itself back: a fixed point.
+
+So an Undo of a set on a real machine would have said the task changed since. Done (`TaskScheduling.Step.cs`, `AsTaskSchedulerGivesItBack`): before the step is recorded, the text is registered once under a reading name of its own (`Plantoir deploy reading <guid>`, never the task's name, which may hold the earlier task of a replace), read back, and removed in a `finally`; its URI's reading name becomes the task's, and that form is the op's after, so the op's write registers the fixed point and Undo compares like with like. No door change, no contract change. A refusal at the reading is Task Scheduler's words, as today, nothing written. Test 9 `ASetThatTaskSchedulerRewritesIsStillUndoneAndRedone` (the fake scheduler's new `Normalises`, made a fixed point that names the task, as measured).
+
+### Job 2: the contract replay: NOT done
+
+`Reason899U7`'s rows (the three steps, the 18 traces action-283 to action-300, the five step cases) are still held: the replay needs a schedule laid in Windows' `{xml, job}` form, the Windows action driven by name in `UndoActionStepsOnWindowsTests` and the traces' externals matched (`MatchTheExternal`), more than this piece's budget left. Its own piece. `Reason899U7_22` corrected: deployLaterSet and deployLaterCancelled are said since S6.
+
+### Job 3: Round 37 number 9: done
+
+Apple's HIG, Alerts, read live 2026-12-18 (developer.apple.com's page data; the page itself renders only its title): "Use alerts sparingly." "Avoid displaying alerts for common, undoable actions, even when they're destructive." Remove Scheduled Deploy is one Undo step, so it asks nothing: `ConfirmCancelScheduledDeploy` is `RemoveScheduledDeploy(course, number)`, no dialog; `ScheduledDeployRemovalWording` keeps only `MenuItem`; `RemovalQuestionsContractTests` reads only `menuItem` and checks no dialog (`RemovingAScheduledDeploy_AsksNothingFirst`); `DialogTitleScanTests` 17 to 16 and `QuestionDialogScanTests` 3 to 2 for `SidebarPane.xaml.cs`; `ReferenceInterfaceTests` names the new function. The contract's question words stay, said by neither app, until the Mac's issue takes them out (ledger comment at #1091 Mac B updated; no row holds them, so no gap row).
+
+### Job 4
+
+`QuestionDialogScanTests.EveryQuestionWithNoDefaultUsesTheHelper` and `DialogTitleScanTests.EveryDialogIsCounted` fail on the base on `Views/AssistWindow.xaml.cs` (S5c fixes them): not fixed here, left out of the count.
+
+### Must-fail rows
+
+Rows 9 to 12 added (12 in all): 9 the after as written, 10 the reading task left registered, 11 the reading name kept in the URI (each caught by test 9), 12 the question back (caught by `AsksNothingFirst`). Each `old` found once at the head; none run.
+
+### Set aside (very unlikely; none built)
+
+- The reading task cannot be removed after it is read (removed by hand at that instant, or the service stopped): a task named `Plantoir deploy reading <guid>` is left; its run finds no job and does nothing (ruling 8). Trail: none; how reached: Task Scheduler stopping between two calls.
+- Plantoir quits between registering the reading task and removing it: the same leftover. How reached: a crash in that instant.
+- The read-back cannot be read (COM and the pipe both fail): the after is the text as written, and a later Undo says changed since. How reached: Task Scheduler stopping between the register and the read.
