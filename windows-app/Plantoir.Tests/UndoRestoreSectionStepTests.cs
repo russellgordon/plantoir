@@ -298,7 +298,7 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
     {
         WriteAll(Course, AsItIsNow);
         string zip = MakeTheBackup(InTheBackup);
-        var item = new BackupItem(Code, DateTime.Now, zip);
+        var item = new BackupItem(Code, DateTime.Now, zip, new BackupMaker.Assistant(Section));
         MenuSectionRestore.Result result = MenuSectionRestore.Run(Section, item, TheCourseNow(), OneSectionRestore.ReadFacts(zip), Courses, () => null);
         Assert.True(result.Finished, "not finished: " + result.Title + " / " + result.Message);
         UndoDoor door = UndoLists.Current.ForWorkingFolder(Folder).Door();
