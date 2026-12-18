@@ -113,3 +113,13 @@ Start 05:23; hard stop 06:53. Base 0a90e0c37.
 - LOW 3 done: a `CannotTellNow` from `Listings` keeps its own refusal (its zips let go), not "the step's zips could not be written". LOW 1 (the settle's old walks) left as listed.
 - The coordinator's addition: `QuestionDialogScanTests` (AssistWindow's entry removed: no `AskWithNoDefault` there now) and `DialogTitleScanTests` (AssistWindow 2 -> 1: the download offer stays).
 - Runs (VM B): `s5c-f1` at bec0c7b18 (4 classes, DIAG): 47 of 49, 2 failed, the refusal `NotReadable` (the listing blob named twice, above). `s5c-f2` at 765186f14 (the 22 classes of `s5d-4` plus QuestionDialogScanTests and DialogTitleScanTests): 315 of 318, 2 failed: the window's kill test (zips held after a kill at StepBegun, because the test ran recovery without the prune the door runs in the same hold; harness fixed, not the product) and the shared-page test (it appended a line, which the step's line ops do not see; it now edits the restored line). `s5c-f3` at 125d3f3ba (the same 24): 317 of 318, 0 failed, 1 skipped.
+
+## Fix round 2 (review MEDIUM 3 and LOW 4)
+
+Started 05:47; hard stop 06:37.
+
+- Contract (`file-formats.json` -> `undoJournal.opKinds.replaceContents`): "blobs holds the two listings and nothing else"; no vector holds a listing named twice. The Mac writes `[before.listingSha, after.listingSha]` and its reader accepts `[a, a]`.
+- Reader (`UndoFormat.cs`): the `listedBlobs.Count == sides.Count` condition is gone; every listed blob must be one of the two listings, as the Mac reads it. Nothing else used the count.
+- Writer (`UndoRestoreSectionStep.cs`): `TheSidesBlobs` taken out; both routes write `[before, after]` again, the Mac's bytes.
+- Tests: `UndoFormatTests.AReplaceContentsWhoseTwoSidesListTheSameReadsAsReadable` (course and section), `UndoRestoreFromBackupStepTests.ARestoreOfAnUnchangedCourseMakesItsStep` (wrong since S4b), `UndoRestoreSectionStepTests.ARestoreOfAnUnchangedSectionMakesItsStep`. Must-fail rows 22 and 23.
+- LOW 4: `SectionRestoreStepKills` tells one step or none by counting the steps on the list; with one, its Undo must be offered.

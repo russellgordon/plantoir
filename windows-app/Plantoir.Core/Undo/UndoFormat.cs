@@ -1055,12 +1055,13 @@ internal static class UndoFormat
                 return !UndoJson.Same(op.ValueBefore, op.ValueAfter);
             case UndoOp.ReplaceContents:
                 // A course's own folder with no outside, or a section's own
-                // folder with its outside files (#949 S5b); blobs exactly the
-                // two listings (#949 S4a).
+                // folder with its outside files (#949 S5b); blobs the two
+                // listings and nothing else (#949 S4a), as the Mac reads them:
+                // a side the same as the other is named twice, [a, a].
                 if (!UndoReplaceContents.HasItsShape(op.Path!, op.ContentsOutside)) return false;
                 if (op.ContentsBefore is not { } beforeSide || op.ContentsAfter is not { } afterSide || listedBlobs is null) return false;
                 var sides = new HashSet<string>(StringComparer.Ordinal) { beforeSide.ListingSha, afterSide.ListingSha };
-                return sides.SetEquals(listedBlobs) && listedBlobs.Count == sides.Count;
+                return sides.SetEquals(listedBlobs);
             case UndoOp.CreateTree:
             case UndoOp.RemoveTree:
                 return op.ListingSha is not null && listedBlobs is not null && listedBlobs.Contains(op.ListingSha, StringComparer.Ordinal);

@@ -145,5 +145,19 @@
     "old": "foreach (CourseRestorer.PlannedPage page in pages)",
     "new": "foreach (CourseRestorer.PlannedPage page in Array.Empty<CourseRestorer.PlannedPage>())",
     "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSectionStepTests.ASharedPageEditedSinceGreysUndo"
+  },
+  {
+    "name": "22 a listing named twice read as unreadable (whole course)",
+    "file": "windows-app/Plantoir.Core/Undo/UndoFormat.cs",
+    "old": "                return sides.SetEquals(listedBlobs);",
+    "new": "                return sides.SetEquals(listedBlobs) && listedBlobs.Count == sides.Count;",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreFromBackupStepTests.ARestoreOfAnUnchangedCourseMakesItsStep"
+  },
+  {
+    "name": "23 a listing named twice read as unreadable (one section, menu)",
+    "file": "windows-app/Plantoir.Core/Undo/UndoFormat.cs",
+    "old": "                return sides.SetEquals(listedBlobs);",
+    "new": "                return sides.SetEquals(listedBlobs) && listedBlobs.Count == sides.Count;",
+    "test": "FullyQualifiedName~Plantoir.Tests.UndoRestoreSectionStepTests.ARestoreOfAnUnchangedSectionMakesItsStep"
   }
 ]

@@ -192,7 +192,7 @@ internal sealed class UndoRestoreSectionStep
             ["kind"] = UndoOp.ReplaceContents, ["path"] = Place,
             ["before"] = Side(archive, Path.GetFileName(Path.TrimEndingDirectorySeparator(courseFolder)), before.Sha),
             ["after"] = Side(_backup, Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)), after.Sha),
-            ["blobs"] = TheSidesBlobs(before.Sha, after.Sha),
+            ["blobs"] = new JsonArray(before.Sha, after.Sha),
         };
         // Only what lies inside this section: the swap moves nothing else (the mac's sectionPrefix filter).
         CourseArchiver.HeldBeside held = CourseArchiver.HoldWhatTheArchiveLeavesOut(courseFolder, archive, _root,
@@ -251,7 +251,7 @@ internal sealed class UndoRestoreSectionStep
                 ["kind"] = UndoOp.ReplaceContents, ["path"] = Place,
                 ["before"] = Side(beforeZip, _code, before.Sha),
                 ["after"] = Side(afterZip, _code, after.Sha),
-                ["blobs"] = TheSidesBlobs(before.Sha, after.Sha),
+                ["blobs"] = new JsonArray(before.Sha, after.Sha),
             };
             return (op, [before.Bytes, after.Bytes]);
         }
@@ -332,10 +332,6 @@ internal sealed class UndoRestoreSectionStep
         _leftOutZip = null;
         _heldSides.Clear();
     }
-
-    /// <summary>The two listings' blobs, each named once: a backup the same as the section now has one listing, and a blob named twice reads as not readable.</summary>
-    private static JsonArray TheSidesBlobs(string beforeSha, string afterSha) =>
-        beforeSha == afterSha ? new JsonArray(beforeSha) : new JsonArray(beforeSha, afterSha);
 
     private static UndoStepRefusedException Refused(UndoRefusal refusal) => new(refusal, "the list of changes could not take the step");
 }

@@ -176,6 +176,28 @@ public sealed class UndoRestoreSectionStepTests : IDisposable
         Assert.True(File.Exists(Path.Combine(Folder, before.Replace('/', Path.DirectorySeparatorChar))), "the safety archive is the step's before");
     }
 
+    /// <summary>
+    /// #949 S5c (review MEDIUM 3): Restore Section N from a backup the section
+    /// has not changed since, on the menu's route, makes its step and is not
+    /// refused. Both sides list the same, so the op names that listing twice,
+    /// as the Mac writes it, and the list reads it back.
+    /// </summary>
+    [Fact]
+    public void ARestoreOfAnUnchangedSectionMakesItsStep()
+    {
+        WriteAll(Course, InTheBackup);
+        string zip = MakeTheBackup(InTheBackup);
+        Restore(zip, List());
+        JsonObject op = Assert.Single(OpsOfKind(TheStep(), UndoOp.ReplaceContents));
+        string listing = (string)op["before"]!["listingSha"]!;
+        Assert.Equal(listing, (string?)op["after"]!["listingSha"]);
+        JsonArray blobs = op["blobs"]!.AsArray();
+        Assert.Equal(2, blobs.Count);
+        Assert.Equal(listing, (string?)blobs[0]);
+        Assert.Equal(listing, (string?)blobs[1]);
+        Assert.Equal(InTheBackup, ContentsOfTheCourse());
+    }
+
     /// <summary>(2) The shared page whose key the restore puts back is in the step, beside the section's op.</summary>
     [Fact]
     public void TheSharedPageIsInTheStep()

@@ -358,4 +358,29 @@ public sealed class UndoFormatTests
     [InlineData("courses/a.md/", false)]
     [InlineData("courses/a\0.md", false)]
     public void ThePathRule(string path, bool within) => Assert.Equal(within, UndoPath.IsWithinTheRules(path));
+    /// <summary>
+    /// #949 S5c (review MEDIUM 3): a restore from a backup the course or section
+    /// has not changed since has one listing on both sides. The Mac writes
+    /// <c>blobs</c> as <c>[before.listingSha, after.listingSha]</c>, so the
+    /// listing is named twice, and its reader asks only that blobs holds the two
+    /// listings and nothing else. Windows reads that op as the Mac does.
+    /// </summary>
+    [Theory]
+    [InlineData("courses/TST1O", "")]
+    [InlineData("courses/TST1O/section2", ",\"outside\":[\".internal/timetable/section2.json\",\".publish_state/section2.published-pages\",\".publish_state/section2.links-checklist-answered.json\",\".publish_state/section2.later-classes-kept.json\",\".publish_state/section2.front-page-not-today.json\"]")]
+    public void AReplaceContentsWhoseTwoSidesListTheSameReadsAsReadable(string path, string outside)
+    {
+        string listing = new('a', 64);
+        string other = new('c', 64);
+        string Side(string zip) => $"{{\"zip\":\"courses/_backups/TST1O/{zip}.zip\",\"identity\":{{\"size\":10,\"fileNumber\":7,\"modified\":1}},\"inZip\":\"TST1O\",\"listingSha\":\"{listing}\"}}";
+        string OpWith(string blobs) => $"{{\"kind\":\"replaceContents\",\"path\":\"{path}\",\"before\":{Side("a")},\"after\":{Side("b")}{outside},\"blobs\":{blobs}}}";
+        UndoOp ReadIt(string blobs) => UndoFormat.ReadOp(System.Text.Json.JsonDocument.Parse(OpWith(blobs)).RootElement);
+
+        UndoOp theMacs = ReadIt($"[\"{listing}\",\"{listing}\"]");
+        Assert.True(theMacs.Readable);
+        Assert.Equal(UndoOp.ReplaceContents, theMacs.Kind);
+        Assert.True(ReadIt($"[\"{listing}\"]").Readable);
+        Assert.False(ReadIt($"[\"{listing}\",\"{other}\"]").Readable);
+        Assert.False(ReadIt("[]").Readable);
+    }
 }
