@@ -49,6 +49,7 @@ public class SubjectMenuLayoutTests
         string sidebar = AppFile("Views", "SidebarPane.xaml.cs") + AppFile("Views", "SidebarPane.Menus.cs");
         Assert.DoesNotContain("StartOfYearWording.UndoMenuItem", sidebar);
         Assert.DoesNotContain("UndoStartOfYear(course", sidebar);
+        Assert.DoesNotContain("Undo Getting Ready", sidebar);
         Assert.DoesNotContain("Undo Getting Ready", File.ReadAllText(Path.Combine(CoreFolder, "Assist", "StartOfYear.cs")));
     }
 
