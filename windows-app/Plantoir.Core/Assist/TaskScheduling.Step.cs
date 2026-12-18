@@ -46,7 +46,7 @@ public static partial class TaskScheduling
             promised.Select(DeployCommand.DestinationDescription).ToList(),
             token);
         byte[] jobBytes = Encoding.UTF8.GetBytes(ScheduledRun.WriteJob(job));
-        var (definition, refusedAtTheReading) = AsTaskSchedulerGivesItBack(taskName, TaskXml(runner, taskName, when, token));
+        var (definition, refusedAtTheReading) = AsTaskSchedulerGivesItBack(taskName, runner, when, token, courseCode, section);
         if (refusedAtTheReading is { } refusedFirst)
         {
             ForgetTheList();
@@ -139,24 +139,35 @@ public static partial class TaskScheduling
     /// that form, and Undo's "changed since" compares like with like: the text
     /// is registered once under a reading name of its own (never the task's,
     /// which may hold the earlier task of a replace), read back, and removed;
-    /// the name in its URI becomes the task's. Refused: Task Scheduler's words,
-    /// nothing else written. Not readable back: the text as written.
+    /// the name in its URI becomes the task's. The reading carries a throwaway
+    /// token of its own (S6 fix round), swapped for the job's in the read-back
+    /// as the URI is: a reading task left behind runs no deploy (ruling 8's
+    /// token check). Refused: Task Scheduler's words, nothing else written.
+    /// Not readable back: the text as written.
     /// </summary>
-    private static (byte[] File, string? Refused) AsTaskSchedulerGivesItBack(string taskName, string written)
+    private static (byte[] File, string? Refused) AsTaskSchedulerGivesItBack(string taskName, string runner, DateTime when, string token,
+                                                                             string courseCode, int section)
     {
+        string written = TaskXml(runner, taskName, when, token);
         string reading = $"{NamePrefix}reading {Guid.NewGuid():N}";
-        if (RegisterExactly(reading, AsAFile(written)) is { } refused) return (AsAFile(written), refused);
+        string readingToken = Guid.NewGuid().ToString("N");
+        if (RegisterExactly(reading, AsAFile(TaskXml(runner, taskName, when, readingToken))) is { } refused) return (AsAFile(written), refused);
         try
         {
             var (given, text, lossless) = DefinitionOf(reading);
             if (!given || (!lossless && !DefinitionCanBeTrusted(text))) return (AsAFile(written), null);
             string asRead = $"<URI>\\{System.Security.SecurityElement.Escape(reading)}</URI>";
             string asTheTask = $"<URI>\\{System.Security.SecurityElement.Escape(taskName)}</URI>";
-            return (AsAFile(text.Replace(asRead, asTheTask, StringComparison.Ordinal)), null);
+            string asTheJob = text.Replace(asRead, asTheTask, StringComparison.Ordinal)
+                                  .Replace(readingToken, token, StringComparison.Ordinal);
+            return (AsAFile(asTheJob), null);
         }
         finally
         {
-            RemoveByName(reading);
+            if (RemoveByName(reading) is { } notRemoved)
+                ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError,
+                    $"setting a deploy for later met an error removing the task it read the definition through, {reading}: {notRemoved}. " +
+                    "Its token is not the job's, so it runs no deploy.", courseCode, section);
         }
     }
 
