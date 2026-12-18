@@ -144,7 +144,7 @@ public sealed class UndoStepContractTests : IDisposable
         UndoOutcome outcome = list.Door().Undo();
         Assert.Equal(stepCase.GetProperty("undo").GetString(), outcome.Word);
         if (leftApart) Assert.Equal(new[] { target }, outcome.LeftApart);
-        else Assert.True(outcome.LeftApart is null || !outcome.LeftApart.Any(), "nothing is left apart");
+        else Assert.Empty(outcome.LeftApart);
 
         string jobAfterUndo = stepCase.GetProperty("jobAfterUndo").GetString()!;
         if (jobAfterUndo == "notSet")

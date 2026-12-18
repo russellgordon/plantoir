@@ -608,12 +608,12 @@ internal static class WindowsActionsOnTheMacFixture
             {
                 Assert.True(windows[side] is JsonObject, $"{stepName}: {recordedTarget}: Windows' op holds no after");
                 UndoExternalReading now = new UndoScheduledDeployPlaces().Read(wantTarget);
-                if (now.Value?.Spelled() is not { } held)
+                if (now.Value?.Spelled() is not { } readBack)
                     throw new InvalidOperationException($"{stepName}: {recordedTarget}: {wantTarget} cannot be read back after the action");
-                SameBytes(stepName, recordedTarget, "after, as Task Scheduler gives it back", Encoding.UTF8.GetBytes(JsonNode.Parse(held)!.ToJsonString()),
+                SameBytes(stepName, recordedTarget, "after, as Task Scheduler gives it back", Encoding.UTF8.GetBytes(JsonNode.Parse(readBack)!.ToJsonString()),
                           Encoding.UTF8.GetBytes(windows[side]!.ToJsonString()));
                 TheJobIs(stepName, recordedTarget, windows[side]!.AsObject(), wantTarget, workingFolder, setTo);
-                if (made is not null) made[wantTarget] = held;
+                if (made is not null) made[wantTarget] = readBack;
                 continue;
             }
             // Both sides spelled by the same serializer, so only the values
@@ -1288,7 +1288,8 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         JsonElement recorded = step.GetProperty("externals")[0];
 
         WindowsActionsOnTheMacFixture.MacSchedule? schedule = WindowsActionsOnTheMacFixture.MacScheduleOf(recorded);
-        Assert.Equal(new WindowsActionsOnTheMacFixture.MacSchedule("ICS3U", 2, new DateTimeOffset(2099, 9, 8, 11, 0, 0, TimeSpan.Zero)), schedule);
+        Assert.NotNull(schedule);
+        Assert.Equal(("ICS3U", 2, new DateTimeOffset(2099, 9, 8, 11, 0, 0, TimeSpan.Zero)), (schedule.Course, schedule.Section, schedule.When));
 
         Directory.CreateDirectory(Folder);
         using var scheduler = new FakeScheduler(_root);
