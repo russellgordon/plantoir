@@ -488,7 +488,7 @@ enum ScheduledDeployCleanup {
     }
 
     static func failedRemoval(courseCode: String, planned: PlannedDeploys, error: Error) -> RemovalResult {
-        if case JournaledStepError.refused(.couldNotWrite(let path, _), _) = error,
+        if case JournaledStepError.refused(.couldNotWrite(let path, _, _), _) = error,
            path.hasPrefix(UndoOp.scheduledDeployFamily + ":") {
             var sections: [Int] = []
             for deploy in planned.deploys where deploy.target == path && !sections.contains(deploy.section) {

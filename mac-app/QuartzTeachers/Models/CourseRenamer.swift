@@ -375,7 +375,7 @@ enum CourseRenamer {
             do {
                 try step.make()
                 return .made(schedulesNotLetGo: notTurnedOff)
-            } catch JournaledStepError.refused(.couldNotWrite(let path, _), _)
+            } catch JournaledStepError.refused(.couldNotWrite(let path, _, _), _)
                 where path.hasPrefix(UndoOp.scheduledDeployFamily + ":") && tries <= plannedCount {
                 step.forgetExternal(path)
                 notTurnedOff.append(path)

@@ -1813,7 +1813,10 @@ nonisolated enum UndoSwap {
                 failure = errno
             }
         } else {
-            wentIn = (try? FileManager.default.removeItem(at: target.url)) != nil
+            // A delete reads its error number too, so a file locked in the
+            // Finder is not called in use (the review of Mac E, LOW 1).
+            failure = UndoSwap.removeAndTellWhyNot(target.url)
+            wentIn = failure == 0
         }
         if !wentIn {
             if let originalURL = originals[index] {
@@ -2028,13 +2031,47 @@ nonisolated enum UndoSwap {
         return failure == ENOSPC || failure == EDQUOT || failure == EROFS || failure == EACCES || failure == EPERM
     }
 
+    /// Removes `url`; 0 when it went, otherwise the error number the system
+    /// gave (-1 when it gave none), for `refusal(forAFailedChangeOf:failure:)`.
+    static func removeAndTellWhyNot(_ url: URL) -> Int32 {
+        do {
+            try FileManager.default.removeItem(at: url)
+            return 0
+        } catch {
+            let number: Int32 = errorNumber(of: error)
+            if number == 0 {
+                return -1
+            }
+            return number
+        }
+    }
+
+    /// The POSIX error number inside a thrown error: its own when it is a
+    /// POSIX error, otherwise the POSIX error underneath; 0 when there is none.
+    static func errorNumber(of error: Error) -> Int32 {
+        let thrown: NSError = error as NSError
+        if thrown.domain == NSPOSIXErrorDomain {
+            return Int32(thrown.code)
+        }
+        if let underneath = thrown.userInfo[NSUnderlyingErrorKey] as? NSError, underneath.domain == NSPOSIXErrorDomain {
+            return Int32(underneath.code)
+        }
+        return 0
+    }
+
     /// The refusal for a change of `path` that the system turned down with
     /// `failure` (Round 38 number 1, #899 Mac E): a locked or read-only
     /// file, no permission or a full disk is `couldNotWrite`, never said to
     /// be in use by another program; any other failure is `fileIsInUse`.
     static func refusal(forAFailedChangeOf path: String, failure: Int32) -> UndoRefusal {
         if isRoomOrPermission(failure) {
-            return .couldNotWrite(path: path, diskIsFull: failure == ENOSPC || failure == EDQUOT)
+            var problem: UndoWriteProblem = .notTold
+            if failure == EPERM {
+                problem = .locked
+            } else if failure == EACCES || failure == EROFS {
+                problem = .readOnly
+            }
+            return .couldNotWrite(path: path, diskIsFull: failure == ENOSPC || failure == EDQUOT, problem: problem)
         }
         return .fileIsInUse(path: path)
     }
