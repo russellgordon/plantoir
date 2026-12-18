@@ -197,6 +197,8 @@ explanation attached.
 
 #### Named gaps: the handover whose fix belongs to a LATER release
 
+**A row or sentence that one platform will never have is not a named gap** ([#1105](https://github.com/russellgordon/plantoir/issues/1105)): it is listed by name in that platform's own "only on the other platform" list, beside the test that walks its block (on Windows `SaidOnlyOnTheMac` in `UndoWordingHeldHereTests` and `ContractTests`, `MacOnlyCases` in `UndoStackContractTests`, `MacOnlyKeys` in `SharedMediaWordingContractTests`; on the mac `saidOnlyOnWindows`), never in `NamedGapLedger`, which holds only work owed at a later milestone. Each list asserts that every entry is still in the contract and is never said or replayed on that platform, so an entry cannot outlive its row and a row cannot be quietly built.
+
 The two shapes above both end in work: implement it, or fix the test that
 retyped a value. There is a third, met on 2026-09-18 while getting `dev` green
 for the v1.2.0 cut. The mac's unit-word rename ([#100](https://github.com/russellgordon/plantoir/issues/100))
