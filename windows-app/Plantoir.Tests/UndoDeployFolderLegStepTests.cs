@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
@@ -228,6 +229,8 @@ public sealed class UndoDeployFolderLegStepTests : IDisposable
             $k = [string]$args[$i + 1]
             $null = [IO.Directory]::CreateDirectory($k)
             [IO.File]::WriteAllText([IO.Path]::Combine($k, 'Day 1.html'), 'old page')
+            $t = [string]$args[[array]::IndexOf($args, '--to-folder') + 1]
+            [IO.File]::WriteAllText([IO.Path]::Combine($t, 'section1', 'Day 1.html'), 'deployed page')
             $j = ConvertTo-Json -InputObject $k -Compress
             Write-Output ('PLANTOIR_DEPLOY_REPLACED: {"destination":"local_folder","before":null,"after":null,"kept":' + $j + ',"added":["Day 2.html"]}')
             exit 0
@@ -259,6 +262,118 @@ public sealed class UndoDeployFolderLegStepTests : IDisposable
         Assert.Equal(Path.GetFullPath(HeldPlace), Path.GetFullPath(Path.GetDirectoryName(keptOnDisk)!));
         Assert.Equal("old page", File.ReadAllText(Path.Combine(keptOnDisk, "Day 1.html")));
         Assert.Equal(Sha("old page"), folderOp.KeptFiles!["Day 1.html"]);
+        // The destination recorded is the section folder deploy.ps1 copied into, fully qualified (review LOW 4).
+        Assert.Equal(Path.GetFullPath(SectionFolder), folderOp.Destination);
+        Assert.True(Path.IsPathFullyQualified(folderOp.Destination!));
+        Assert.Equal(Sha("deployed page"), folderOp.Written!["Day 1.html"]);
+    }
+
+    // ---- The assistant window's loop (review MEDIUM 1) --------------------------
+
+    /// <summary>A launcher that keeps the old page where --keep-replaced-in says, as deploy.ps1 does, and prints the line.</summary>
+    private sealed class KeepingLauncher : ILauncherRunner
+    {
+        internal List<IReadOnlyList<string>> DeployArguments { get; } = new();
+
+        Task<LaunchOutcome> ILauncherRunner.Run(string launcher, IReadOnlyList<string> arguments, string workingFolder,
+                                                IProgress<string>? progress, CancellationToken cancellation)
+        {
+            if (launcher != "deploy") return Task.FromResult(new LaunchOutcome(true, "built"));
+            DeployArguments.Add(arguments);
+            string? kept = null;
+            int flag = -1;
+            for (int index = 0; index < arguments.Count; index++)
+            {
+                if (arguments[index] == "--keep-replaced-in") flag = index;
+            }
+            if (flag >= 0)
+            {
+                kept = arguments[flag + 1];
+                Directory.CreateDirectory(kept);
+                File.WriteAllText(Path.Combine(kept, "Day 1.html"), "old page");
+            }
+            return Task.FromResult(new LaunchOutcome(true, "deployed", DeployReplacedLines: [LineFor(kept)]));
+        }
+    }
+
+    private void DeploysToTheFolder()
+    {
+        var config = new JsonObject
+        {
+            ["course_code"] = "ICS3U", ["course_name"] = "A course", ["deploy_target"] = "local_folder",
+            ["deploy_folder_path"] = DeployFolder, ["num_sections"] = 1, ["per_section_folders"] = new JsonArray("All Classes"),
+            ["per_section_files"] = new JsonArray(), ["section_numbers"] = new JsonArray(1),
+        };
+        File.WriteAllText(Path.Combine(CourseDirectory, "course_config.json"), config.ToJsonString());
+    }
+
+    /// <summary>(9) The assistant window's deploy to a folder passes the flag and its step holds the folderDeploy op.</summary>
+    [Fact]
+    public async Task TheAssistantWindowsFolderLegIsAFolderDeployOp()
+    {
+        DeploysToTheFolder();
+        UndoForThisProcess list = List();
+        var launcher = new KeepingLauncher();
+        await new AssistWorkspace(_folder, launcher, undo: new UndoHistory()) { Surface = AssistSurface.LocalWindow, UndoList = list }
+            .Deploy("ICS3U", 1);
+        Assert.Contains("--keep-replaced-in", Assert.Single(launcher.DeployArguments));
+        UndoOp op = Assert.Single(FolderOps(list));
+        Assert.Equal(Path.GetFullPath(SectionFolder), op.Destination);
+        Assert.True(UndoHeldByZip.IsInTheHeldPlace(op.KeptIn!));
+        string keptOnDisk = Path.Combine(_folder, op.KeptIn!.Replace('/', Path.DirectorySeparatorChar));
+        Assert.Equal("old page", File.ReadAllText(Path.Combine(keptOnDisk, "Day 1.html")));
+        Assert.Equal(Sha("old page"), op.KeptFiles!["Day 1.html"]);
+    }
+
+    /// <summary>(10) An outside assistant's deploy to a folder keeps nothing: no flag, nothing in the held place.</summary>
+    [Fact]
+    public async Task AnOutsideAssistantsFolderLegKeepsNothing()
+    {
+        DeploysToTheFolder();
+        var launcher = new KeepingLauncher();
+        await new AssistWorkspace(_folder, launcher, undo: new UndoHistory()) { Surface = AssistSurface.Outside, UndoList = List() }
+            .Deploy("ICS3U", 1);
+        Assert.DoesNotContain("--keep-replaced-in", Assert.Single(launcher.DeployArguments));
+        Assert.False(Directory.Exists(HeldPlace) && Directory.EnumerateDirectories(HeldPlace).Any());
+    }
+
+    // ---- What the op holds -----------------------------------------------------
+
+    /// <summary>(11) A kept folder that cannot be listed whole records no op and says so; never a short keptFiles (review LOW 3).</summary>
+    [Fact]
+    public void AKeptFolderThatCannotBeReadWholeRecordsNoOp()
+    {
+        UndoForThisProcess list = List();
+        string keptPlace = KeptPlaceHoldingTheOldPage();
+        string held = Path.Combine(keptPlace, "Day 3.html");
+        File.WriteAllText(held, "another old page");
+        using (new FileStream(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Record(NewStep(list), [FolderLeg(LineFor(keptPlace), keptPlace)]);
+        }
+        Assert.Empty(FolderOps(list));
+        Assert.Contains(_errors, error => error.Contains("reading what the deploy replaced", StringComparison.Ordinal)
+                                          && error.Contains("Edit ▸ Undo does not take back the deploy to a folder.", StringComparison.Ordinal));
+    }
+
+    /// <summary>(12) A folder leg listed before a web leg: the website op still comes first, as undo.deployStep.step orders them (review LOW 1).</summary>
+    [Fact]
+    public void TheWebsiteOpComesBeforeTheFolderOp()
+    {
+        UndoForThisProcess list = List();
+        string keptPlace = KeptPlaceHoldingTheOldPage();
+        const string netlify = "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"netlify\",\"site\":\"3f1c\",\"before\":null,\"after\":\"d-new\"}";
+        Assert.Equal(UndoDeployStepAnswer.Made,
+                     Record(NewStep(list), [FolderLeg(LineFor(keptPlace), keptPlace), new UndoDeployLeg("netlify", "Netlify", true, netlify)]));
+        var kinds = new List<string>();
+        foreach (UndoFoldedStep step in list.Journal.Read().Folded.Steps.Values)
+        {
+            foreach (UndoOp op in step.Step.Ops) kinds.Add(op.Kind);
+        }
+        int website = kinds.IndexOf(UndoOp.External);
+        int folder = kinds.IndexOf(UndoOp.FolderDeploy);
+        Assert.True(website >= 0 && folder >= 0, string.Join(",", kinds));
+        Assert.True(website < folder, string.Join(",", kinds));
     }
 
     /// <summary>Runs <see cref="MultiDestinationDeployRunner.RunAsync"/> on a one-thread context, as the window's thread runs it.</summary>
