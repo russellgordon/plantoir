@@ -70,7 +70,8 @@ nonisolated enum UndoRecovery {
         resolveRoot: (UndoWorkingFolder) -> URL?,
         places: UndoExternalPlaces = UndoAppPreferences(),
         leavingStepsThatRederive: Bool = true,
-        settlingStepsLeftHere: Bool = false
+        settlingStepsLeftHere: Bool = false,
+        settlingMovesGivenUpHere: Bool = false
     ) -> [UndoRecoveryResult] {
         writer.recoveredInThisHold = true
         var results: [UndoRecoveryResult] = []
@@ -109,7 +110,12 @@ nonisolated enum UndoRecovery {
             // #899 u7-10b): "Plantoir puts it back the next time this
             // working folder is opened".
             if writer.journal.processIsAlive(process) {
-                let leftHere: Bool = settlingStepsLeftHere && UndoStepsLeftHere.holds(record.step.seq, in: writer.journal)
+                // An Undo or Redo of a deploy's folder this process gave up
+                // on part way (#1111 part a2) is settled by the next Undo or
+                // Redo too: "recovery runs before every Undo and Redo".
+                let isAMove: Bool = record.phase == .undoing || record.phase == .redoing
+                let settlingHere: Bool = settlingStepsLeftHere || (settlingMovesGivenUpHere && isAMove)
+                let leftHere: Bool = settlingHere && UndoStepsLeftHere.holds(record.step.seq, in: writer.journal)
                 if !leftHere {
                     continue
                 }
@@ -137,6 +143,14 @@ nonisolated enum UndoRecovery {
             // lock, which drops its results, leaves it in flight for that
             // one (the second hard review of U2b, MEDIUM 1).
             if leavingStepsThatRederive && UndoRecovery.keepsAFileTrue(record.step) {
+                continue
+            }
+            // A folder move given up on here is moved back to where it
+            // started first, file by file; one that will not go back is left
+            // in flight, nothing settled, with the move's own refusal.
+            if UndoStepsLeftHere.holds(record.step.seq, in: writer.journal),
+               let folder = UndoFolderDeploy.putBackTheMovesGivenUp(of: record, root: root, mover: writer.journal.folderMover) {
+                writer.leftByRecovery[record.step.seq] = .couldNotWrite(path: folder)
                 continue
             }
             let key: String = UndoRefusedSwaps.key(for: record, in: writer.journal)

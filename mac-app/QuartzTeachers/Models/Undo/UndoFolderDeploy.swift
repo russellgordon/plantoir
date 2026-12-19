@@ -274,6 +274,28 @@ nonisolated enum UndoFolderDeploy {
         case couldNotRepair
     }
 
+    /// How one file's exchange went (#1111 part a2).
+    enum ExchangeResult: Equatable, Sendable {
+        /// Both sides went in.
+        case exchanged
+        /// Refused, the file left whole on the side it started from.
+        case refused
+        /// Refused, and putting the destination back was refused too: the
+        /// file is part moved, each of its contents whole where `leftover`
+        /// finds it.
+        case leftPartWay
+    }
+
+    /// How a move of a deploy's folder went (#1111 part a2).
+    enum MoveResult: Equatable, Sendable {
+        case moved
+        /// Refused at `path`; every file on the side it started from.
+        case refused(path: String)
+        /// Refused at `path`, and a put-back or an exchange-back refused
+        /// too: the folder is part moved.
+        case leftPartWay(path: String)
+    }
+
     /// Settles what a cut-off exchange left for `path` (in the list's lock,
     /// before a move).
     @discardableResult
@@ -307,8 +329,22 @@ nonisolated enum UndoFolderDeploy {
     /// moved back and the path that failed is returned; nil when every file
     /// went in.
     static func move(_ op: UndoOp, direction: UndoDirection, root: URL, mover: UndoFolderMover = UndoFolderMover.standard) -> String? {
+        switch moveSaying(op, direction: direction, root: root, mover: mover) {
+        case .moved:
+            return nil
+        case .refused(let path), .leftPartWay(let path):
+            return path
+        }
+    }
+
+    /// `move`, saying whether a refusal left every file on the side it
+    /// started from, or left the folder part moved (#1111 part a2): a
+    /// put-back or an exchange-back refused too. Then the step must stay in
+    /// flight, so no clean-up of the list deletes a held place that still
+    /// holds the only copy of a file.
+    static func moveSaying(_ op: UndoOp, direction: UndoDirection, root: URL, mover: UndoFolderMover = UndoFolderMover.standard) -> MoveResult {
         guard let destination = op.destination, let kept = keptPlace(of: op, root: root) else {
-            return op.destination ?? ""
+            return .refused(path: op.destination ?? "")
         }
         let destinationURL: URL = URL(fileURLWithPath: destination, isDirectory: true)
         let leavingAfter: Bool = direction == .backward
@@ -326,7 +362,7 @@ nonisolated enum UndoFolderDeploy {
                     noteTheLeftoversRepaired(repaired)
                 }
                 noteALeftoverNotRepaired()
-                return path
+                return .refused(path: path)
             }
         }
         if repaired > 0 {
@@ -340,13 +376,26 @@ nonisolated enum UndoFolderDeploy {
             if holding(at: atDestination) == wanted.destination && holding(at: atKept) == wanted.kept {
                 continue
             }
-            if !exchange(atDestination, atKept, mover: mover) {
+            let exchanged: ExchangeResult = exchange(atDestination, atKept, mover: mover)
+            if exchanged != .exchanged {
+                // Every earlier file is exchanged back; one that will not go
+                // back leaves the folder part moved (review of #1111 part a,
+                // L4: its result was thrown away).
+                var everyFileBack: Bool = exchanged == .refused
                 var index: Int = moved.count - 1
                 while index >= 0 {
-                    _ = exchange(destinationURL.appendingPathComponent(moved[index]), kept.appendingPathComponent(moved[index]), mover: mover)
+                    let back: ExchangeResult = exchange(
+                        destinationURL.appendingPathComponent(moved[index]), kept.appendingPathComponent(moved[index]), mover: mover
+                    )
+                    if back != .exchanged {
+                        everyFileBack = false
+                    }
                     index -= 1
                 }
-                return path
+                if everyFileBack {
+                    return .refused(path: path)
+                }
+                return .leftPartWay(path: path)
             }
             moved.append(path)
         }
@@ -355,7 +404,46 @@ nonisolated enum UndoFolderDeploy {
         } else {
             removeEmptyFoldersOfRemovedFiles(of: op, in: destinationURL)
         }
+        return .moved
+    }
+
+    /// Before a step this process gave up on part way is settled (#1111
+    /// part a2): every folder it was moving goes back to the side the move
+    /// started from, each file judged on its own and its leftovers settled
+    /// first, so no spare copy stays in the deploy's folder. `state` alone
+    /// reads a part-moved folder as moved, so a settle that trusted it would
+    /// close a given-up Redo as redone. Nil when every folder is back;
+    /// otherwise the deploy's folder that would not go back.
+    static func putBackTheMovesGivenUp(of record: UndoStepRecord, root: URL, mover: UndoFolderMover) -> String? {
+        let back: UndoDirection
+        switch record.phase {
+        case .undoing:
+            back = .forward
+        case .redoing:
+            back = .backward
+        default:
+            return nil
+        }
+        for op in record.step.ops where op.knownKind == .folderDeploy {
+            switch moveSaying(op, direction: back, root: root, mover: mover) {
+            case .moved:
+                continue
+            case .refused(let path), .leftPartWay(let path):
+                if let destination = op.destination, !destination.isEmpty {
+                    return destination
+                }
+                return path
+            }
+        }
         return nil
+    }
+
+    /// Whether a step moves a deploy's folder.
+    static func movesAFolder(_ step: UndoStep) -> Bool {
+        for op in step.ops where op.knownKind == .folderDeploy {
+            return true
+        }
+        return false
     }
 
     /// Exchanges what `first` (in the destination) and `second` (in the
@@ -368,7 +456,7 @@ nonisolated enum UndoFolderDeploy {
     /// place, so a kill leaves a side with spare copies, or the destination
     /// done and the held place's copy still to go in: `leftover` settles
     /// both.
-    static func exchange(_ first: URL, _ second: URL, mover: UndoFolderMover = UndoFolderMover.standard) -> Bool {
+    static func exchange(_ first: URL, _ second: URL, mover: UndoFolderMover = UndoFolderMover.standard) -> ExchangeResult {
         let manager: FileManager = FileManager.default
         let firstHolds: Bool = manager.fileExists(atPath: first.path)
         let secondHolds: Bool = manager.fileExists(atPath: second.path)
@@ -388,40 +476,43 @@ nonisolated enum UndoFolderDeploy {
         } catch {
             try? manager.removeItem(at: firstCopy)
             try? manager.removeItem(at: secondCopy)
-            return false
+            return .refused
         }
         if stopsAt?(.afterTheCopies, first) == true {
-            return false
+            return .refused
         }
         if secondHolds {
             if !mover.rename(firstCopy, first) {
                 try? manager.removeItem(at: firstCopy)
                 try? manager.removeItem(at: secondCopy)
-                return false
+                return .refused
             }
         } else {
             if !mover.remove(first) {
                 try? manager.removeItem(at: secondCopy)
-                return false
+                return .refused
             }
         }
         if stopsAt?(.afterTheFirstRename, first) == true {
-            return false
+            return .refused
         }
         // The destination is done; from here a failure leaves a leftover
         // `leftover` settles, never a lost file.
         if firstHolds {
             if mover.rename(secondCopy, second) {
-                return true
+                return .exchanged
             }
         } else if mover.remove(second) {
-            return true
+            return .exchanged
         }
         // The held place would not take its side (#1111): the destination
         // gets its own file back, so this file is left on the side it
-        // started from and the move reports failure as before.
-        putTheDestinationBack(first, from: secondCopy, destinationHeldAFile: firstHolds, mover: mover)
-        return false
+        // started from and the move reports failure as before. A put-back
+        // refused too leaves the file part moved (#1111 part a2).
+        if putTheDestinationBack(first, from: secondCopy, destinationHeldAFile: firstHolds, mover: mover) {
+            return .refused
+        }
+        return .leftPartWay
     }
 
     /// After an exchange's first rename went in and the held place's was
@@ -430,10 +521,13 @@ nonisolated enum UndoFolderDeploy {
     /// whole beside the destination, renamed in, and only then removed.
     /// When it held nothing, what it holds now is a copy of the held file,
     /// which is still there, and is removed. A put-back refused removes
-    /// nothing: the copy beside the destination stays too, in the deploy's
-    /// folder, where no clean-up of the list deletes it, and `leftover`
-    /// reads the state as a cut after the first rename.
-    @discardableResult
+    /// nothing of the teacher's: when the copy beside the destination could
+    /// not be made, the only copy of the destination's old file is
+    /// `secondCopy`, in the held place; when the rename was refused, it is
+    /// there and beside the destination too. Either way `leftover` reads the
+    /// state as a cut after the first rename, and the move answers left part
+    /// way (#1111 part a2), so the step stays in flight and no clean-up of
+    /// the list deletes the held place; settling it moves the file back.
     static func putTheDestinationBack(_ first: URL, from secondCopy: URL, destinationHeldAFile: Bool, mover: UndoFolderMover) -> Bool {
         let manager: FileManager = FileManager.default
         if !destinationHeldAFile {
