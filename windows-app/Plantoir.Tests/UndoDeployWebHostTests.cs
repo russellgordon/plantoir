@@ -18,6 +18,7 @@ internal sealed class FakeWebsiteHost : IUndoWebsiteHost
 
     internal Func<bool>? LockIsFree { get; set; }
     internal Action? AtEveryRollBack { get; set; }
+    /// <summary>Readings (never a roll-back) asked while the list's lock was held.</summary>
     internal int CallsWhileTheLockWasHeld { get; private set; }
 
     internal void Show(string destination, string site, UndoWebsiteLive live) { lock (_guard) _shows[destination + "/" + site] = live; }
@@ -32,7 +33,7 @@ internal sealed class FakeWebsiteHost : IUndoWebsiteHost
         lock (_guard)
         {
             _calls.Add(call);
-            if (!free) CallsWhileTheLockWasHeld++;
+            if (!free && !call.StartsWith("makeLive", StringComparison.Ordinal)) CallsWhileTheLockWasHeld++;
         }
     }
 
@@ -300,6 +301,9 @@ public sealed class UndoDeployWebHostTests : IDisposable
     public async Task NoHostIsReadWhileTheListsLockIsHeld()
     {
         Deployed(true, NetlifyOp(), CloudflareOp());
+        // The probe sees the lock when it is held.
+        _scribe.Journal.WithLock(_ => Assert.False(TheLockIsFree()));
+        Assert.True(TheLockIsFree());
         _host.LockIsFree = TheLockIsFree;
         Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
         int readings = 0;
@@ -309,8 +313,7 @@ public sealed class UndoDeployWebHostTests : IDisposable
             if (call.StartsWith("liveAhead", StringComparison.Ordinal)) readings++;
         }
         Assert.Equal(2, readings);
-        // Only the roll-backs themselves are asked with the lock held: never a reading.
-        Assert.Equal(_host.RollBacks().Count, _host.CallsWhileTheLockWasHeld);
+        Assert.Equal(0, _host.CallsWhileTheLockWasHeld);
     }
 
     // ---- 5. The seam's default ------------------------------------------------------
