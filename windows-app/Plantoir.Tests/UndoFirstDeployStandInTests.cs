@@ -294,10 +294,7 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         Assert.Equal(named, JsonSerializerOf(_scribe.Fold().Steps[1].StoodIn));
 
         // The menu's asking and the move agree: Redo Deploy is offered, and moves.
-        (UndoRedoAsked Asked, UndoFoldedStep Record) found = UndoRedoChangedSince.Candidate(_scribe.Journal)!.Value;
-        UndoRedoHostAnswer? answer = await UndoRedoChangedSince.AskAsync(found.Asked, _scribe.Journal, _host);
-        Assert.NotNull(answer);
-        Assert.Null(answer!.Reason);
+        Assert.Null(await UndoRedoChangedSince.ReasonFromTheHostAsync(_scribe.Fold().Steps[1], _host));
         Assert.Equal(UndoOutcomeKind.Redone, (await Redo()).Kind);
         Assert.Equal(new UndoWebsiteLive.Version("d-new"), _host.Shown("netlify", "s-1"));
     }
@@ -308,9 +305,7 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         Deployed(FirstDeploy(Netlify, "site", "s-1", "d-new"));
         Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
         _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-teacher"));
-        (UndoRedoAsked Asked, UndoFoldedStep Record) found = UndoRedoChangedSince.Candidate(_scribe.Journal)!.Value;
-        UndoRedoHostAnswer? answer = await UndoRedoChangedSince.AskAsync(found.Asked, _scribe.Journal, _host);
-        Assert.NotNull(answer!.Reason);
+        Assert.NotNull(await UndoRedoChangedSince.ReasonFromTheHostAsync(_scribe.Fold().Steps[1], _host));
         Assert.Equal(UndoOutcomeKind.Refused, (await Redo()).Kind);
     }
 
