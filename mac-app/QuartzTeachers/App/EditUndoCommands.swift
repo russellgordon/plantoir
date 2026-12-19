@@ -1283,7 +1283,9 @@ nonisolated enum EditUndoWording {
     /// system said so, the plain fallback when the cause cannot be told
     /// (Round 38 number 8: a write not told why, a file that could not be
     /// read just now, the re-review of Mac E), Round 39 number 7's words
-    /// for a step whose kept files are gone, and nothing for the other
+    /// for a step whose kept files are gone (that `.contentMissing` case
+    /// is reached only by a Settings change's plain item: every other
+    /// step is answered earlier, by `couldNotGoAhead`), and nothing for the other
     /// refusals (their words are Russell's to give). A Settings change's
     /// plain item (`isAPlainItem`) writes only this Mac's preferences: a
     /// write not told why or a read not possible now still says nothing

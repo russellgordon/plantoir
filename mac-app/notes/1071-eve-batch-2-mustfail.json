@@ -9,7 +9,7 @@
   ],
   "mustFail": [
    "testAStepWhoseKeptFilesAreGoneSaysSo",
-   "testAPageThatCannotBeReadNowOrWhoseContentIsGoneSaysItCouldNotBeChanged"
+   "testAPageThatCannotBeReadNowSaysItCouldNotBeChangedAndOneWhoseContentIsGoneSaysItsKeptFilesAreDeleted"
   ],
   "breaks": "a teacher's page (and the course's settings) still say \"could not be changed\""
  },
@@ -89,7 +89,7 @@
    "TheWordsApprovedOn1217Tests"
   ],
   "mustFail": [
-   "testAPageThatCannotBeReadNowOrWhoseContentIsGoneSaysItCouldNotBeChanged",
+   "testAPageThatCannotBeReadNowSaysItCouldNotBeChangedAndOneWhoseContentIsGoneSaysItsKeptFilesAreDeleted",
    "testAFileOfPlantoirsOwnThatCannotBeReadNowSaysThePlainFallback"
   ],
   "breaks": "a file that cannot be read just now (cannotTellNow) is given the kept-files sentence too"

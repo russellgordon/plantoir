@@ -217,10 +217,10 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         )
     }
 
-    /// A page that cannot be read now is named the same way; one whose
-    /// kept content is gone says that the files kept for Undo have been
-    /// deleted (Round 39 number 7).
-    func testAPageThatCannotBeReadNowOrWhoseContentIsGoneSaysItCouldNotBeChanged() throws {
+    /// A page that cannot be read now is named the same way ("could not
+    /// be changed"); one whose kept content is gone says instead that the
+    /// files kept for Undo have been deleted (Round 39 number 7).
+    func testAPageThatCannotBeReadNowSaysItCouldNotBeChangedAndOneWhoseContentIsGoneSaysItsKeptFilesAreDeleted() throws {
         let sentence: String = "Plantoir could not undo Publish Pages, because “Lesson 3” could not be changed. Wait a moment, then choose Edit > Undo again."
         XCTAssertEqual(said(.cannotTellNow(path: "courses/ICS3U/Lesson 3.md"), .backward), sentence)
         XCTAssertEqual(
