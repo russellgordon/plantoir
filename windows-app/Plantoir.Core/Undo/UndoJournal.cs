@@ -442,7 +442,10 @@ internal sealed class UndoJournal
             if (folded.IsOnTheList || !folded.Readable) continue;
             UndoStep step = folded.Step;
             // #949 S1: a zip in the held place goes for good with its step.
-            if (UndoHeldByZip.NamesHeldZips(step) && ReachedRoot(step) is { } heldRoot) UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, heldRoot, namedOnTheList);
+            // #949 E3g: a step never wholly made renames a removal's held archive back into Archived instead.
+            bool neverWhollyMade = folded.State is UndoStepState.Failed or UndoStepState.RolledBack or UndoStepState.Interrupted;
+            if (UndoHeldByZip.NamesHeldZips(step) && ReachedRoot(step) is { } heldRoot)
+                UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, heldRoot, namedOnTheList, neverWhollyMade);
             foreach (UndoOp op in step.Ops)
             {
                 if (op.Kind != UndoOp.StoreHeld) continue;

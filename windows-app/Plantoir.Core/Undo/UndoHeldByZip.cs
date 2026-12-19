@@ -345,8 +345,16 @@ internal static class UndoHeldByZip
         return named;
     }
 
-    /// <summary>The list's prune, once a step leaves the list: its zips in the held place are deleted for good, only if still those very zips.</summary>
-    internal static void ReleaseZipsInTheHeldPlace(UndoStep step, string root, IReadOnlySet<string>? namedOnTheList = null)
+    /// <summary>
+    /// The list's prune, once a step leaves the list: its zips in the held
+    /// place are deleted for good, only if still those very zips:
+    /// <c>heldBy</c>'s zip, and the zip at the <c>from</c> of the step's own
+    /// move of it (#949 E3g, Round 37 number 11: a removal's archive, held
+    /// there while its removal is undone). A zip anywhere else is the
+    /// teacher's and is never deleted here.
+    /// </summary>
+    /// <param name="neverWhollyMade">The step failed, was rolled back or was interrupted: a zip at its move's <c>from</c> in the held place was never listed for it, so it is renamed back to <c>heldBy</c>'s zip (listed under Archived, as a refused removal's archive always was), never deleted (the mac's <c>putBack</c>).</param>
+    internal static void ReleaseZipsInTheHeldPlace(UndoStep step, string root, IReadOnlySet<string>? namedOnTheList = null, bool neverWhollyMade = false)
     {
         foreach (UndoOp op in step.Ops)
         {
@@ -362,6 +370,13 @@ internal static class UndoHeldByZip
             }
             if (op.HeldBy is not { } heldBy) continue;
             var held = new List<(string Zip, UndoTrashIdentity Identity)> { (heldBy.Zip, heldBy.Identity) };
+            // Where the step's own move takes it from (a removal's archive, held there while its removal is undone).
+            string from = ZipReadAt(step, heldBy, backward: false);
+            if (!string.Equals(from, heldBy.Zip, StringComparison.Ordinal))
+            {
+                if (neverWhollyMade) PutBack(from, heldBy.Zip, heldBy.Identity, root);
+                else held.Add((from, heldBy.Identity));
+            }
             if (heldBy.LeftOut is { } leftOut) held.Add((leftOut.Zip, leftOut.Identity));
             foreach ((string zip, UndoTrashIdentity identity) in held)
             {
@@ -373,5 +388,15 @@ internal static class UndoHeldByZip
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             }
         }
+    }
+
+    /// <summary>Renames that very zip (<paramref name="identity"/>) in the held place at <paramref name="from"/> back to <paramref name="to"/>, when nothing is there; anything else is left as it is (the mac's <c>putBack</c>).</summary>
+    private static void PutBack(string from, string to, UndoTrashIdentity identity, string root)
+    {
+        if (!IsInTheHeldPlace(from) || !IsAPlainRelativePath(to)) return;
+        if (IdentityAnswer(root, from, identity) != UndoHeldByAnswer.Available) return;
+        if (UndoFileIdentity.ReadingAt(UndoDoor.FullPath(root, to)).Kind != UndoIdentityReadingKind.Absent) return;
+        try { File.Move(UndoDoor.FullPath(root, from), UndoDoor.FullPath(root, to)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 }

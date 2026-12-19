@@ -419,9 +419,12 @@ public static class CourseArchiver
                                        HeldBeside held, List<(string Target, UndoJson Value, int Section)> deploys)
     {
         bool keepTheHeldZip = false;
+        string? heldArchive = null;
         try
         {
-            step.TakeOutTree(folderPath, HeldBy(workingFolder, archivePath, Path.GetFileName(Path.TrimEndingDirectorySeparator(folderPath)), held));
+            JsonObject heldBy = HeldBy(workingFolder, archivePath, Path.GetFileName(Path.TrimEndingDirectorySeparator(folderPath)), held);
+            heldArchive = HoldTheArchiveForItsMove(step, workingFolder, archivePath);
+            step.TakeOutTree(folderPath, heldBy);
             foreach ((string target, UndoJson value, _) in deploys) step.SetExternal(target, value, null);
             try
             {
@@ -441,16 +444,64 @@ public static class CourseArchiver
             }
             catch (Exception error) when (error is UndoStepLeftPartWayException or UndoStepCouldNotFinishException or UndoStepStoppedByATestException)
             {
-                // Stopped part way: recovery settles it and the prune that follows deletes the held zip.
+                // Stopped part way: recovery settles it, the archive's move with
+                // it, and the prune that follows deletes the held zip (and, for a
+                // step settled back, renames the archive back into Archived).
                 keepTheHeldZip = true;
                 throw;
             }
         }
-        catch when (!keepTheHeldZip && held.Zip is not null)
+        catch when (!keepTheHeldZip)
         {
-            try { File.Delete(held.Zip); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            if (heldArchive is not null) PutTheArchiveBack(heldArchive, archivePath);
+            if (held.Zip is not null)
+            {
+                try { File.Delete(held.Zip); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            }
             throw;
         }
+    }
+
+    /// <summary>
+    /// #949 E3g (Round 37 number 11, the mac's <c>holdTheArchiveForItsMove</c>;
+    /// <c>file-formats.json → undoJournal.opKinds.removeTree</c>, the Mac B
+    /// sentence): the removal's archive is renamed into the held place under
+    /// the same name BEFORE the step is recorded, and the step plans its own
+    /// move of it back to its place in Archived, done with the step. So the
+    /// archive is listed under Archived exactly while the folder is removed:
+    /// Undo moves it into the held place (read at <c>heldBy</c>'s zip first),
+    /// Redo reads it at the move's <c>from</c> and moves it back. A plan that
+    /// refuses puts it back at once.
+    /// </summary>
+    private static string HoldTheArchiveForItsMove(UndoActionStep step, string workingFolder, string archivePath)
+    {
+        string heldPlace = Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(heldPlace);
+        string heldArchive = Path.Combine(heldPlace, Path.GetFileName(archivePath));
+        File.Move(archivePath, heldArchive);
+        try
+        {
+            step.MoveAFile(heldArchive, archivePath);
+        }
+        catch
+        {
+            PutTheArchiveBack(heldArchive, archivePath);
+            throw;
+        }
+        return heldArchive;
+    }
+
+    /// <summary>
+    /// A removal's archive put back in Archived when its step was not made
+    /// (refused, or the list not written): renamed back when it is in the
+    /// held place and nothing is at its place in Archived (the mac's
+    /// <c>putTheArchiveBack</c>). A step stopped part way is recovery's.
+    /// </summary>
+    private static void PutTheArchiveBack(string heldArchive, string archivePath)
+    {
+        if (!File.Exists(heldArchive) || File.Exists(archivePath) || Directory.Exists(archivePath)) return;
+        try { File.Move(heldArchive, archivePath); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     private static void NoteTheDeploysTurnedOff(List<(string Target, UndoJson Value, int Section)> deploys, string courseCode, string because)
