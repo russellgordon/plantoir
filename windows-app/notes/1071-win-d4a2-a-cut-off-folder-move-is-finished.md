@@ -151,3 +151,36 @@ Tests first: 6caedef7f and 44bc5b7e6.
   UndoWebsiteRecoveryTests, UndoRecovery*, UndoHeldByZipTests, UndoMenuAnswerCasesTests, EditUndoMenuTests,
   UndoMenuDuplicateStepTests: 528 passed, 1 skipped (pre-existing), of 529.
 - Must-fail rows: `vm-tools/guest/1071-wd4a2fixc-mustfail.json`, 5.
+
+## Fix D (review of fix B, MEDIUM 1, L1, L2): recovery puts back every file it can verify
+Started 22:22, hard stop 23:37 (75 minutes). Branch `issue/949-d4a2-fix-d-recovery-puts-back-what-it-can` from f89c29734 (fix C).
+Tests first: 58687e59e (seen red in vma: 7 of 35 in `UndoDeployFolderTests`, the five new and the two changed for L2).
+
+- Recovery puts a folder deploy back FILE BY FILE (`UndoFolderDeploy.PutBackEachFileJudged`, from
+  `UndoRecovery.Settle`): only the files `StatesOfEachFile` judged at the end are exchanged back; a file
+  changed by hand (neither side) is never moved, copied over or deleted. The other ops of the step go by the
+  plan as before. Then, as `undo.rule.recovery` says for any file NEITHER: interrupted (changedByHand),
+  naming each file in the way by its path WITHIN the deploy folder (`PathInTheDeployFolder`), the list
+  cleared, the existing interrupted trail line. `couldNotPutBack` no longer lists a folder file already put back.
+- The contract is silent on one case (parked): a Redo (or the deploy itself) cut part way, then a page it had
+  ALREADY moved changed by hand: the teacher's old page is then only in the held place and the clearing would
+  delete it. Recovery puts back every other file, then leaves the step in flight (refusal ChangedSince naming
+  the deploy folder, existing words), so nothing clears that copy (`FileWhoseOldPageIsOnlyHeld`). An Undo cut
+  the same way holds no old page only in the held place that its start did not already hold there: cleared
+  as the contract says (the deploy's own copy of the changed page goes with the held place).
+- L1: `NamesThePlace` matches by name only, nothing hashed; each file is hashed once per recovery (by
+  `StatesOfEachFile`), no cache to go stale.
+- L2: by the contract ("one trail line"), the settle's "finishing a folder deploy's move that was cut off"
+  line is folded into recovery's own closing line when recovery writes one; when the step is left in flight
+  (or nothing else is written) it is said as before. Two tests changed to count all lines.
+- Tests (`UndoDeployFolderTests`): `ARedoCutThenAPageItHadNotReachedChangedPutsBackEveryOtherFile`,
+  `ARedoCutThenAPageItHadMovedChangedPutsBackEveryOtherFileAndKeepsTheOldPage`,
+  `AnUndoCutThenAPageItHadNotReachedChangedPutsForwardEveryOtherFile`,
+  `AnUndoCutThenAPageItHadMovedChangedPutsForwardEveryOtherFile`, `ARecoveredCutWritesOneTrailLine`.
+- At d6ff09414 (vma): UndoDeployFolderTests, UndoDeployFolderLegStepTests, UndoDeployWebHostTests,
+  EditUndoInUseByAProgramTests, UndoCheckContractTests, UndoWriterScanTests, NamedGapLedgerTests,
+  UndoWebsiteRecoveryTests, UndoRecoveryContractTests, UndoRecoveryHoldsTests, UndoRecoveryReviewFixesTests,
+  UndoRecoveryTests, UndoRecoveryTrailTests, UndoHeldByZipTests, UndoMenuAnswerCasesTests, EditUndoMenuTests,
+  UndoMenuDuplicateStepTests, UndoCarryingMoveTests: 563 passed, 1 skipped (pre-existing), of 564.
+- Must-fail rows: `vm-tools/guest/1071-wd4a2fixd-mustfail.json`, 5 (the brief's stale-cache row is replaced by
+  one for the interrupted event's path: no cache was built).
