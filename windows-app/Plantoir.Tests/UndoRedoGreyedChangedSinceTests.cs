@@ -216,6 +216,7 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         EditUndoMenu menu = Menu();
         _host.Holds = true;
         await menu.Refresh();
+        Assert.Equal(1, menu.AskingsUnanswered);
         await _host.Reached(0);
         // The list moves on while the host is asked: a Redo and a second Undo.
         _scribe.Event(1, "redoing");
@@ -224,6 +225,7 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         _scribe.Event(1, "undone");
         Show("d-old");
         await menu.Refresh();
+        Assert.Equal(2, menu.AskingsUnanswered);
         await _host.Reached(1);
         _host.LetGo(0);
         _host.LetGo(1);
@@ -240,8 +242,8 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         EditUndoMenu menu = Menu();
         _host.Holds = true;
         await menu.Refresh();
-        await _host.Reached(0);
         Assert.Equal(1, menu.AskingsUnanswered);
+        await _host.Reached(0);
         _host.LetGo(0);
         await menu.HostAnswered();
         Assert.Equal(0, menu.AskingsUnanswered);
@@ -254,10 +256,12 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         EditUndoMenu menu = Menu();
         _host.Holds = true;
         await menu.Refresh();
+        Assert.Equal(1, menu.AskingsUnanswered);
         await _host.Reached(0);
         Show("d-old");
         menu.NoteCameToTheFront();
         await menu.Refresh();
+        Assert.Equal(2, menu.AskingsUnanswered);
         await _host.Reached(1);
         // The newer asking answers first: the menu is judged again with it.
         var newerLanded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -294,6 +298,7 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         await menu.Refresh();
         UndoMenuItem redo = RedoOf(menu);
         Assert.True(redo.IsEnabled, "offered until the answer comes");
+        Assert.Equal(1, menu.AskingsUnanswered);
         await _host.Reached(0);
         _host.Holds = false;
         var trail = new List<UndoTrailLine>();
