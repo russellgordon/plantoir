@@ -64,18 +64,15 @@ Tests-first order was lost for the product code already written (c3bc54219);
   recompute; it now goes after the last file op (before a move that carries
   no edit), which leaves every other trace's order as it was. All six pass.
 - Unchecked point 2 (a move into the not-yet-made `previous-<stamp>/`):
-  the move makes its folder (yes); Undo puts the file back but LEAVES THE
-  EMPTIED FOLDER behind (not taken away as the contract's trace says; the
-  trace replay does not measure folders). Not built; parked.
+  the move makes its folder (yes); Undo puts the file back and leaves the
+  emptied folder behind, THE SAME AS THE MAC (the trace's `afterUndoingAll`
+  names only files; S7b1 review, L3). Nothing to build.
 - Must-fail rows: `vm-tools/guest/949-s7b1-mustfail.json`, 6 rows, never run.
 
 ### Parked (S7b1)
 
-- Undo of a rollover leaves an empty hidden folder `previous-<stamp>` behind
-  in the course's publish state; the mac's trace takes it away.
-- A last-year page record copy the teacher deleted by hand: today the whole
-  Undo of the rollover is refused (as for any plain move changed since); the
-  brief wanted the rest put back. Test written and skipped, a ruling first.
+- (Settled by the S7b1 review: a kept copy deleted by hand refuses the whole
+  Undo, the same as the mac; the skipped test is removed, L2.)
 - A refusal of the dates-already-right release (no sentence of its own): the
   teacher would see the general "could not ..." reply of Roll Over to a New
   Year when the class dates were already right and the release of last
@@ -200,3 +197,44 @@ No interface change, no words. Thread safety: nothing written.
 ## Set aside
 
 None.
+
+## S7b2a: the records in the step (2026-12-18 evening)
+
+Started 19:05, hard stop 21:05 (100 minutes, plus 20 for the S7b1 review's
+M1). Base S7b1's head 7bef5993a. Tests first: 78a7d7e82.
+
+- S7b1 review M1, copy the mac: today's in-memory undo keeps the rollover's
+  leftovers and records with the dates (the two removals mirrored again;
+  each move with `todaysUndoKeepsIt: true` told to `_undo` after the step is
+  made, `MakeTheUndoStep`); the dates-already-right release records its own
+  entry ("set aside the record of pages published last year", or "started a
+  new website for Section N" with records, the mac's names). L2: skipped
+  test removed. L3: notes corrected above. L1 not done (budget).
+- `MoveAFile(from, to, kind, todaysUndoKeepsIt)`; `PlanSiteRelease(step, …)`
+  plans each record the release walks as `moveApart` (a folder or unreadable
+  file filed couldNotRead first, as before; the build root's legacy marker,
+  outside the working folder, skipped: S7b3's); `KeptNames` chooses never a
+  place twice nor one on disk (`.2`, `.3`). `ReleaseSite` is a one-step
+  wrapper for a release asked alone (tests); no rollover calls it.
+- Both callers decide the website first (`TheWebsiteReleased`, the same
+  choices as the settle, the menu's reuse-its-address included) and pass a
+  `WebsiteRelease` holder into `ApplyReDate` or the dates-already-right
+  release; the settle reads it after and says today's sentences.
+- Replay converts `rollOverOntoANewWebsite`; ledger lets go its row,
+  action-121 to 126 and `Reason899W7U3b`.
+- Must-fail rows: `vm-tools/guest/949-s7b2a-mustfail.json` (7); S7b1's row 1
+  re-aimed (and rows 3 and 4 re-anchored on the changed lines).
+
+### Where S7b2a stopped (token budget passed; NOT proven)
+
+VM A at 7134c6c1a, the 15 classes: 606 passed, 12 failed, 1 skipped of 619.
+Every `UndoRolloverStepTests` case passes (the new ones and M1's turned
+assertions). Left failing, for the next writer: `UndoWriterScanTests` (the
+AssistWorkspace.cs entry: count and W7c clause), `RolloverLegacyMarkerInTheBuildRootTests.TheLegacyMarkerInTheBuildRootIsReleased`
+(the planner now skips the build root's marker: S7b3's; the test needs the
+director's word), `RollOverCouldNotTellTests.ARecordThatCouldNotBeMovedStillSaysItCouldNotBeMovedOff`
+and `RolloverWebsiteTests.RollOverSectionDoesNotSayNeverPublished...` (an
+unmovable record now refuses the whole rollover at Make: the brief's rule;
+the tests expect the old part-way sentence), `RolloverWebsiteTests.TheRecordIsReleasedInsideTheReDatesOwnUndoEntry`
+(entry contents after M1), the replay row `rollOverOntoANewWebsite` and
+traces action-121 to 126 (messages not read). Red not seen at 78a7d7e82.
