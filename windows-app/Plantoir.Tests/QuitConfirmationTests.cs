@@ -158,13 +158,16 @@ public class QuitConfirmationTests
     /// The launcher check, asked of Windows' real process list: a powershell
     /// running this folder's preview.ps1 counts, the same folder's --stop run
     /// does not, and a folder whose name holds wildcard and regex characters
-    /// is matched literally.
+    /// is matched literally; so is one whose name holds a curly apostrophe,
+    /// which PowerShell reads as a single quote (#1112).
     /// </summary>
-    [Fact]
-    public void ALauncherForTheFolderIsSeenAndItsOwnStopIsNot()
+    [Theory]
+    [InlineData("C++ 26(27) [quit]")]
+    [InlineData("Mr O’Brien’s ‘quit’ it's café `$x; a&b ")]
+    public void ALauncherForTheFolderIsSeenAndItsOwnStopIsNot(string name)
     {
         if (!OperatingSystem.IsWindows()) return;
-        string folder = Path.Combine(Path.GetTempPath(), "C++ 26(27) [quit]" + Guid.NewGuid().ToString("N")[..6]);
+        string folder = Path.Combine(Path.GetTempPath(), name + Guid.NewGuid().ToString("N")[..6]);
         Directory.CreateDirectory(folder);
         string script = Path.Combine(folder, "preview.ps1");
         File.WriteAllText(script, "Start-Sleep -Seconds 60");
