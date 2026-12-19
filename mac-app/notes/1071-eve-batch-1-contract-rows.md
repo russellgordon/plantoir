@@ -37,3 +37,8 @@ Started 20:58, hard stop 21:48 (50 minutes). Brief `vm-tools/briefs/2026-12-18-e
 ### Runs (fix round)
 - Mac (xlock, `.dd`): with must-fail row 4 applied by hand, `UndoSweepFindingsTests` red at the new `saidOnlyOnWindows` assertion (line 357) only; restored. Then UndoSweepFindingsTests, RemoveCourseAsksAboutObsidianTests, ScheduledDeployCleanupTests, UndoOpKindsTests: 99 tests, 0 failures. `Plantoir --write-contracts contracts`: no byte changed.
 - Windows (VM B, checkout read back as c73528d60): the five classes' filter (`~ContractTests` matches every contract class): 1995 passed of 1995. Row 7 applied in a local probe commit 4c69f1209 (never pushed, ref deleted): `UndoWordingHeldHereTests` red, 1 of 1. VM parked and unlocked.
+
+## Second round (re-review M2, L6, L7), started 21:38, hard stop 22:08
+- M2: `folderLeg` now says how a name is read: "The part of a name after deploy- is read this way: if the whole of it is a UUID (8-4-4-4-12 hexadecimal digits, either case), the name has no <pid>; otherwise, if it is <x>-<UUID>, <x> is the <pid>; a name of any other shape is kept." Echoed in `keptPlaceSweepCasesHow` (new process value `otherShape`) and `opKinds.folderDeploy`. Case 8's and 12's `why` name their shapes (their names already are a bare UUID and `x42-<UUID>`). New case 13: `deploy-foo`, kept.
+- L7: the Windows parenthesis says "given no name and any kind but import".
+- L6: nothing here; batch 5 removes its ledger row by hand (the hold misses concatenated, raw and verbatim literals).
