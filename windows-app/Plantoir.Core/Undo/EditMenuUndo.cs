@@ -13,6 +13,12 @@ public sealed class EditMenuItemShown
 
     public bool IsEnabled => Item.IsEnabled;
 
+    /// <summary>#1071 D5a: the line saying why a greyed Undo Deploy or Redo Deploy cannot be chosen; null: none.</summary>
+    public string? Reason => Item.Reason;
+
+    /// <summary>#1071 D5a2 (Round 40 number 3): the separate greyed line drawn directly under a greyed item, its reason letter for letter; null: no line (a free item, or greyed with no reason).</summary>
+    public string? LineUnder => IsEnabled ? null : Reason;
+
     // ---- Initializer -----------------------------------------------------------------
 
     internal EditMenuItemShown(UndoMenuItem item)
@@ -101,6 +107,9 @@ public sealed class EditMenuUndo
         Models.CourseActivity.PublishChanged += () => ListGivenBack?.Invoke();
         Models.CourseActivity.FolderRenameChanged += () => ListGivenBack?.Invoke();
         Assist.AssistActivity.Changed += () => ListGivenBack?.Invoke();
+        // #1071 D5a: the network came or went (Undo Deploy greyed while
+        // offline): judged again on the system's event, never on a timer.
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += (sender, change) => ListGivenBack?.Invoke();
     }
 
     internal EditMenuUndo(EditUndoMenu menu, Action<UndoTrailLine>? trail)
@@ -119,6 +128,20 @@ public sealed class EditMenuUndo
 
     /// <summary>The front folder's list judged again, off the UI thread.</summary>
     public Task Refresh() => _menu.Refresh();
+
+    /// <summary>
+    /// #1071 D5b: the host answered about the Redo Deploy offered and the menu
+    /// was judged again with its answer; raised on the thread pool, so the
+    /// window draws it on its own thread.
+    /// </summary>
+    public event Action? JudgedAgainByTheHost
+    {
+        add => _menu.JudgedAgainByTheHost += value;
+        remove => _menu.JudgedAgainByTheHost -= value;
+    }
+
+    /// <summary>#1071 D5b: this window came to the front (its <c>Activated</c>): the next refresh asks the host again about a Redo Deploy.</summary>
+    public void NoteCameToTheFront() => _menu.NoteCameToTheFront();
 
     /// <summary>Both items as drawn now: the front window's folder and course decide " (CODE)"; a focused text box gives its own plain items.</summary>
     public (EditMenuItemShown Undo, EditMenuItemShown Redo) Shown(string? frontFolder, string? frontCourse, EditUndoTextBox? focused)

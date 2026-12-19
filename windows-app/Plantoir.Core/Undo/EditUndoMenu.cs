@@ -76,7 +76,9 @@ public sealed record EditUndoTextBox(bool CanUndo, bool CanRedo, Action Undo, Ac
 /// ready, so the menu never waits. A choice moves exactly the step it named.
 /// </summary>
 internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string?, UndoForThisProcess> listFor, EditUndoObsidian? obsidian = null,
-                                    IProgramUsingAFile? programs = null, Func<IUndoWebsiteHost>? website = null)
+                                    IProgramUsingAFile? programs = null, Func<IUndoWebsiteHost>? website = null,
+                                    UndoDeployFacts? deployFacts = null, bool asksTheHostForRedo = true,
+                                    UndoRedoHostAsking? redoAsking = null)
 {
     // ---- Stored properties ---------------------------------------------------------
 
@@ -87,6 +89,12 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     private string? _judgedFolder;
 
     private long _refreshes;
+
+    /// <summary>#1071 D5b: the Redo Deploy the last kept answer offered, as it would be asked about (null: none).</summary>
+    private UndoRedoAsked? _judgedRedo;
+
+    /// <summary>#1071 D5b: the host's kept answers and the askings, shared with this menu's <see cref="ForFolder"/> copies.</summary>
+    private readonly UndoRedoHostAsking _redoAsking = redoAsking ?? new UndoRedoHostAsking();
 
     /// <summary>The answers the items were last drawn from: an overtaken choice's trail line names the step's course, section and bare title from it.</summary>
     private UndoMenuJudgedAnswers _drawn = UndoMenuJudgedAnswers.BothGreyed;
@@ -112,7 +120,8 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     /// <summary>The app's lists, by the front window's folder.</summary>
     internal static EditUndoMenu ForTheApp(Func<string?> frontWorkingFolder, EditUndoObsidian? obsidian = null) =>
-        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian, website: () => UndoWebsiteHostOverHttps.ForTheApp());
+        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian, website: () => UndoWebsiteHostOverHttps.ForTheApp(),
+            deployFacts: UndoDeployFacts.Live, asksTheHostForRedo: !UndoDeployFacts.IsTheTestHost);
 
     /// <summary>
     /// A new host for one move to read and roll websites back through (#1071 D3a2):
@@ -124,7 +133,25 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     internal IUndoWebsiteHost WebsiteHost => website?.Invoke() ?? new UndoNoWebsiteHost();
 
     /// <summary>#949 E5: the same lists and Obsidian half, judged for one folder (the assistant window's), whatever is in front.</summary>
-    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs, website);
+    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs, website, deployFacts, asksTheHostForRedo, _redoAsking);
+
+    /// <summary>#1071 D5b: whether a Redo Deploy's website is asked about: never under the test host with the app's own host, never with no host given.</summary>
+    internal bool AsksTheHostForRedo => asksTheHostForRedo && website is not null;
+
+    /// <summary>#1071 D5b: an answer from the host landed and the menu was judged again with it (raised off the UI thread).</summary>
+    internal event Action? JudgedAgainByTheHost;
+
+    /// <summary>#1071 D5b: Plantoir came to the front; the next refresh asks the host again.</summary>
+    internal void NoteCameToTheFront() => _redoAsking.NoteCameToTheFront();
+
+    /// <summary>#1071 D5b: how many askings of the host have not answered yet.</summary>
+    internal int AskingsUnanswered => _redoAsking.Unanswered;
+
+    /// <summary>#1071 D5b: returns once every asking has answered and the menu with it (for a test).</summary>
+    internal Task HostAnswered() => _redoAsking.Answered();
+
+    /// <summary>#1071 D5a: the facts a deploy's greying reads (the app's: <see cref="UndoDeployFacts.Live"/>); none given, it knows nothing and never greys.</summary>
+    internal UndoDeployFacts DeployFacts => deployFacts ?? UndoDeployFacts.KnowsNothing;
 
     /// <summary>
     /// A refresh point (a change to the list made here, a window activated or
@@ -142,18 +169,54 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             // The list opened off this thread too: opening it reads the
             // folder's identity file, which a cloud folder may have to fetch
             // (E1a's review, MEDIUM 1).
-            answers = await UndoMenuReading.JudgeOffTheUiThread(() => listFor(folder).Door());
+            answers = await UndoMenuReading.JudgeOffTheUiThread(() => listFor(folder).Door(), DeployFacts);
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {
             answers = UndoMenuJudgedAnswers.BothGreyed;
         }
+        // #1071 D5b: a Redo Deploy offered: which one, read off this thread,
+        // so the host's answer is used only for it. The host is not asked here.
+        (UndoRedoAsked Asked, UndoJournal Journal)? redoNow = null;
+        if (AsksTheHostForRedo && answers.Redo.IsEnabled && answers.Redo.Seq is { } redoSeq)
+            redoNow = await RedoDeployOffered(folder, redoSeq);
         lock (_guard)
         {
             if (number != _refreshes) return;
-            _last = answers;
+            _last = _redoAsking.WithTheAnswer(answers, redoNow?.Asked);
             _judgedFolder = folder;
+            _judgedRedo = redoNow?.Asked;
         }
+        _redoAsking.RefreshKept();
+        if (redoNow is { } offered) _redoAsking.AskIfNotAsked(offered.Asked, offered.Journal, WebsiteHost, Landed);
+    }
+
+    /// <summary>The Redo Deploy with a web-host leg the list offers now, when it is step <paramref name="seq"/>; read on the thread pool, without the list's lock.</summary>
+    private async Task<(UndoRedoAsked Asked, UndoJournal Journal)?> RedoDeployOffered(string? folder, long seq)
+    {
+        try
+        {
+            return await Task.Run<(UndoRedoAsked Asked, UndoJournal Journal)?>(() =>
+            {
+                UndoJournal journal = listFor(folder).Journal;
+                if (UndoRedoChangedSince.Candidate(journal) is not { } found || found.Asked.Seq != seq) return null;
+                return (found.Asked, journal);
+            });
+        }
+        catch (Exception error) when (error is UndoJournalException or UndoListUnreadableException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>An answer kept for <paramref name="asked"/>: when it is the Redo still offered, the menu is judged again with it.</summary>
+    private async Task Landed(UndoRedoAsked asked)
+    {
+        UndoRedoAsked? judged;
+        lock (_guard) judged = _judgedRedo;
+        if (asked != judged) return;
+        await Refresh().ConfigureAwait(false);
+        JudgedAgainByTheHost?.Invoke();
     }
 
     /// <summary>Both items as the menu shows them as it opens, the course in brackets decided from the front window now.</summary>

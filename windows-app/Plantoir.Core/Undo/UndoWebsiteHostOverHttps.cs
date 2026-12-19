@@ -99,6 +99,30 @@ internal static class UndoCredentialManager
     [DllImport("advapi32", SetLastError = true)]
     private static extern void CredFree(IntPtr buffer);
 
+    /// <summary>Credential Manager's "Element not found".</summary>
+    private const int ErrorNotFound = 1168;
+
+    /// <summary>
+    /// #1071 D5a: whether a generic credential is there and holds anything,
+    /// its blob never copied (presence only); null when it cannot be told
+    /// (not Windows, or the store answered with another error).
+    /// </summary>
+    internal static bool? IsSaved(string target)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        if (!CredRead(target, CredTypeGeneric, 0, out IntPtr pointer))
+            return Marshal.GetLastWin32Error() == ErrorNotFound ? false : null;
+        try
+        {
+            Credential credential = Marshal.PtrToStructure<Credential>(pointer);
+            return credential.CredentialBlob != IntPtr.Zero && credential.CredentialBlobSize > 0;
+        }
+        finally
+        {
+            CredFree(pointer);
+        }
+    }
+
     /// <summary>The secret, or null when there is none or it cannot be read (not Windows included).</summary>
     internal static string? ReadGeneric(string target)
     {

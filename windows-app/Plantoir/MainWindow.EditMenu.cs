@@ -46,6 +46,12 @@ public sealed partial class MainWindow
 
     private MenuFlyoutItem _editRedoItem = null!;
 
+    /// <summary>#1071 D5a2: the greyed line under Undo saying why it is greyed, as the sidebar's note under Add Section; collapsed when there is none.</summary>
+    private readonly MenuFlyoutItem _editUndoLine = new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed };
+
+    /// <summary>#1071 D5a2: the same line under Redo, fed only from Redo's own answer.</summary>
+    private readonly MenuFlyoutItem _editRedoLine = new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed };
+
     /// <summary>The two items as last drawn: a choice hands back the one drawn, so the step moved is the one its title named.</summary>
     private (EditMenuItemShown Undo, EditMenuItemShown Redo)? _editShown;
 
@@ -68,7 +74,10 @@ public sealed partial class MainWindow
     {
         var edit = EditMenu.Items;
         _editUndoItem = Add(edit, "Undo", "editUndo", null, Key(VirtualKey.Z, VirtualKeyModifiers.Control, "Ctrl+Z"), () => ChooseEditItem(backward: true));
+        // #1071 D5a2 (Round 40 number 3): each item's reason line directly under it.
+        edit.Add(_editUndoLine);
         _editRedoItem = Add(edit, "Redo", "editRedo", null, Key(VirtualKey.Y, VirtualKeyModifiers.Control, "Ctrl+Y"), () => ChooseEditItem(backward: false));
+        edit.Add(_editRedoLine);
         _editUndoItem.IsEnabled = false;
         _editRedoItem.IsEnabled = false;
 
@@ -92,7 +101,14 @@ public sealed partial class MainWindow
         // just left). HIGH 2: judged again when the folder changes or becomes Ready.
         _editUndo = new EditMenuUndo(TheWindowsOwnFolder, TheEditMenusObsidian());
         EditMenuUndo.ListGivenBack += EditListGivenBack;
-        Activated += (_, _) => JudgeTheEditMenuAgain();
+        // #1071 D5b: coming to the front asks the host again about a Redo
+        // Deploy offered; its answer, when it lands, is drawn here.
+        Activated += (_, _) =>
+        {
+            _editUndo.NoteCameToTheFront();
+            JudgeTheEditMenuAgain();
+        };
+        _editUndo.JudgedAgainByTheHost += EditJudgedAgainByTheHost;
         Workspace.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)
@@ -107,6 +123,7 @@ public sealed partial class MainWindow
         {
             Workspace.UndoResultShownHere -= ShowTheUndoResultHere;
             EditMenuUndo.ListGivenBack -= EditListGivenBack;
+            _editUndo.JudgedAgainByTheHost -= EditJudgedAgainByTheHost;
             FocusManager.GettingFocus -= KeyboardMoving;
         };
         JudgeTheEditMenuAgain();
@@ -120,6 +137,17 @@ public sealed partial class MainWindow
     {
         if (IsClosed) return;
         DispatcherQueue.TryEnqueue(JudgeTheEditMenuAgain);
+    }
+
+    /// <summary>#1071 D5b: the host's answer judged in, on the thread pool: drawn on this window's thread.</summary>
+    private void EditJudgedAgainByTheHost()
+    {
+        if (IsClosed) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsClosed || _editUndo is null) return;
+            ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
+        });
     }
 
     /// <summary>A refresh point: the front folder's list judged off this thread, then drawn here.</summary>
@@ -147,6 +175,21 @@ public sealed partial class MainWindow
         _editUndoItem.IsEnabled = undo.IsEnabled;
         _editRedoItem.Text = redo.Title;
         _editRedoItem.IsEnabled = redo.IsEnabled;
+        ShowTheLineUnder(_editUndoItem, _editUndoLine, undo.LineUnder);
+        ShowTheLineUnder(_editRedoItem, _editRedoLine, redo.LineUnder);
+    }
+
+    /// <summary>
+    /// #1071 D5a2: the greyed line under an item, drawn as the sidebar draws its
+    /// note under Add Section (a disabled item, collapsed when there is none).
+    /// A screen reader gets the same words as the greyed item's description.
+    /// </summary>
+    private static void ShowTheLineUnder(MenuFlyoutItem item, MenuFlyoutItem line, string? text)
+    {
+        line.Text = text ?? "";
+        line.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+        if (text is null) item.ClearValue(AutomationProperties.FullDescriptionProperty);
+        else AutomationProperties.SetFullDescription(item, text);
     }
 
     /// <summary>

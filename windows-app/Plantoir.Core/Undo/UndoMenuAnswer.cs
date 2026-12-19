@@ -36,6 +36,9 @@ internal sealed record UndoMenuJudged
     /// <summary>Greyed because something else holds the step's lease (the mac's <c>heldElsewhere</c>): the title still names the step.</summary>
     internal bool IsHeldElsewhere { get; init; }
 
+    /// <summary>#1071 D5a: the one line under a greyed Undo Deploy or Redo Deploy (<c>undo.deployStep.greyed</c>); null for every other answer (ruling 10's plain grey and round 4's titled grey keep none).</summary>
+    internal string? Reason { get; init; }
+
     // ---- Functions -------------------------------------------------------------------
 
     /// <summary>Greyed and plain (ruling 10: "Do not name the step or say why").</summary>
@@ -62,10 +65,10 @@ internal sealed record UndoMenuJudged
     internal UndoMenuItem Shown(UndoMenuFront front)
     {
         string word = UndoMenuTitles.Word(Backward);
-        if (Name is null) return new UndoMenuItem(word, IsEnabled, IsEnabled ? Seq : null);
+        if (Name is null) return new UndoMenuItem(word, IsEnabled, IsEnabled ? Seq : null, Reason);
         string title = word + " " + Name;
         if (Course is not null && !front.Shows(WorkingFolder, Course)) title += " (" + Course + ")";
-        return new UndoMenuItem(title, IsEnabled, IsEnabled ? Seq : null);
+        return new UndoMenuItem(title, IsEnabled, IsEnabled ? Seq : null, Reason);
     }
 }
 
@@ -75,8 +78,8 @@ internal sealed record UndoMenuJudgedAnswers(UndoMenuJudged Undo, UndoMenuJudged
     internal static UndoMenuJudgedAnswers BothGreyed => new(UndoMenuJudged.GreyedPlain(true), UndoMenuJudged.GreyedPlain(false));
 }
 
-/// <summary>One item as shown: its title, greyed or not, and the step a choice moves.</summary>
-internal sealed record UndoMenuItem(string Title, bool IsEnabled, long? Seq);
+/// <summary>One item as shown: its title, greyed or not, the step a choice moves, and the line saying why it is greyed (#1071 D5a; null: none).</summary>
+internal sealed record UndoMenuItem(string Title, bool IsEnabled, long? Seq, string? Reason = null);
 
 /// <summary>What the front window shows: its working folder and course (both null: no window in front).</summary>
 internal sealed record UndoMenuFront(string? WorkingFolder, string? Course)
@@ -231,30 +234,34 @@ internal static class UndoMenuReading
         lists.ForWorkingFolder(frontWorkingFolder);
 
     /// <summary>Both answers for one list, run on the thread pool, never the caller's.</summary>
-    internal static Task<UndoMenuJudgedAnswers> JudgeOffTheUiThread(Func<UndoDoor> door) =>
-        Task.Run(() => Judge(door()));
+    internal static Task<UndoMenuJudgedAnswers> JudgeOffTheUiThread(Func<UndoDoor> door, UndoDeployFacts? deployFacts = null) =>
+        Task.Run(() => Judge(door(), deployFacts));
 
     /// <summary>
     /// #949 E2 (the mac's <c>heldElsewhere</c>): an enabled answer whose
     /// step's lease something else holds is greyed, its title still naming
-    /// the step; any other answer as judged.
+    /// the step; any other answer as judged. A deploy greyed with its reason
+    /// (#1071 D5a) whose lease is held is greyed as held, with no line, as
+    /// the mac's <c>heldElsewhere</c> comes before its deploy greying.
     /// </summary>
     internal static UndoMenuJudged WithHolds(UndoMenuJudged judged, UndoHoldsInThisCopy holds)
     {
+        if (judged.Reason is not null && judged.Lease is { } greyedLease)
+            return UndoLeaseCheck.IsHeld(greyedLease, holds) ? judged with { Reason = null, IsHeldElsewhere = true } : judged;
         if (!judged.IsEnabled || judged.Lease is not { } lease) return judged;
         if (!UndoLeaseCheck.IsHeld(lease, holds)) return judged;
         return judged with { IsEnabled = false, IsHeldElsewhere = true };
     }
 
     /// <summary>Both answers, on the calling thread.</summary>
-    internal static UndoMenuJudgedAnswers Judge(UndoDoor door)
+    internal static UndoMenuJudgedAnswers Judge(UndoDoor door, UndoDeployFacts? deployFacts = null)
     {
         ThreadSeam?.Invoke(Environment.CurrentManagedThreadId);
         try
         {
             // What this copy holds is read once, after the list (#949 E2).
-            UndoMenuJudged undo = door.JudgeForTheMenu(backward: true);
-            UndoMenuJudged redo = door.JudgeForTheMenu(backward: false);
+            UndoMenuJudged undo = door.JudgeForTheMenu(backward: true, deployFacts);
+            UndoMenuJudged redo = door.JudgeForTheMenu(backward: false, deployFacts);
             UndoHoldsInThisCopy holds = UndoHoldsInThisCopy.Now();
             return new UndoMenuJudgedAnswers(WithHolds(undo, holds), WithHolds(redo, holds));
         }
@@ -275,9 +282,11 @@ internal sealed partial class UndoDoor
     /// Greyed plain: nothing, not available, under way, not readable, a folder
     /// not reached. Greyed and named: a page changed since (round 4).
     /// Otherwise enabled and named; a refusal the move would give for a file
-    /// in use is the move's to say.
+    /// in use is the move's to say. #1071 D5a: a deploy that would be enabled
+    /// is greyed, still named, with its one line when the facts known now
+    /// stop it (<see cref="UndoDeployGreying"/>); with no facts given, none do.
     /// </summary>
-    internal UndoMenuJudged JudgeForTheMenu(bool backward)
+    internal UndoMenuJudged JudgeForTheMenu(bool backward, UndoDeployFacts? deployFacts = null)
     {
         UndoReading reading = _journal.Read();
         // A step this process left part way by a refused Undo or Redo stays
@@ -305,8 +314,11 @@ internal sealed partial class UndoDoor
         if (plan is UndoCheck.PlanResult.NotReadable or UndoCheck.PlanResult.FolderCannotBeReached)
             return UndoMenuJudged.GreyedPlain(backward);
         ClassNoun noun = UndoMenuTitles.NounOf(root, step.Course);
-        if (plan is UndoCheck.PlanResult.Ready) return UndoMenuJudged.Titled(backward, step, isEnabled: true, noun, root);
-        if (RefusalOf(plan).Kind == UndoRefusalKind.ChangedSince) return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun, root);
+        if (plan is not UndoCheck.PlanResult.Ready && RefusalOf(plan).Kind == UndoRefusalKind.ChangedSince)
+            return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun, root);
+        // Known beforehand (#1071 D5a): a web-host leg that cannot be moved greys it, titled, with its line.
+        if (UndoDeployGreying.Reason(step, backward, deployFacts ?? UndoDeployFacts.KnowsNothing, root) is { } reason)
+            return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun, root) with { Reason = reason };
         return UndoMenuJudged.Titled(backward, step, isEnabled: true, noun, root);
     }
 

@@ -273,6 +273,53 @@ public sealed class UndoWebsiteHostOverHttpsTests
     }
 
     /// <summary>
+    /// #1071 D3a2's re-review (D5a's rider): through the move itself, one Undo
+    /// Deploy makes exactly one host, and its read-ahead and its roll-back are
+    /// asked of that same one (the tests above read the host directly, so they
+    /// prove a new host per read, not one per move).
+    /// </summary>
+    [Fact]
+    public async Task OneUndoDeployMakesExactlyOneHostAndUsesItForTheReadAndTheSwap()
+    {
+        using var scribe = new UndoScribe();
+        var ops = new JsonArray
+        {
+            new JsonObject
+            {
+                ["kind"] = "external", ["target"] = "website:TST1O/section1/netlify",
+                ["before"] = new JsonObject { ["site"] = "s-1", ["version"] = "d-old" },
+                ["after"] = new JsonObject { ["site"] = "s-1", ["version"] = "d-new" },
+            },
+        };
+        JsonObject begin = scribe.BeginLine(1, ops, "A");
+        begin["step"]!["action"] = new JsonObject { ["key"] = UndoDeployOffer.DeployActionKey, ["arguments"] = new JsonObject() };
+        begin["step"]!["madeAt"] = UndoMoment.Format(DateTimeOffset.UtcNow);
+        scribe.Append(begin);
+        scribe.Event(1, "applied");
+        string folder = (string)scribe.WorkingFolder("A")["pathAtTheTime"]!;
+
+        var made = new List<FakeWebsiteHost>();
+        IUndoWebsiteHost MakeOne()
+        {
+            var host = new FakeWebsiteHost();
+            host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-new"));
+            lock (made) made.Add(host);
+            return host;
+        }
+        var menu = new EditUndoMenu(() => folder, _ => new UndoForThisProcess(scribe.JournalFolder, null), website: MakeOne);
+        await menu.Refresh();
+        UndoMenuItem undo = menu.Shown(new UndoMenuFront(folder, "TST1O")).Undo;
+        Assert.True(undo.IsEnabled);
+        EditUndoChoice choice = await menu.Choose(true, undo, null);
+
+        Assert.True(choice.MovedTheStep);
+        FakeWebsiteHost only = Assert.Single(made);
+        List<string> calls = only.Calls();
+        Assert.Contains("liveAhead netlify s-1", calls);
+        Assert.Equal(["makeLive netlify s-1 d-old"], only.RollBacks());
+    }
+
+    /// <summary>
     /// #1071 D3a2 fix: the next move asks Credential Manager again. A token
     /// replaced between two moves (deploy.ps1 does that) is the one the second
     /// move sends, and a read that failed at the first move is read again at
