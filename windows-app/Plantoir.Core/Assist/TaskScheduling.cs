@@ -926,7 +926,13 @@ public static partial class TaskScheduling
                 // ScheduledHealthFindings reads into the trail's 'cloudflare
                 // project made again'. If the capture cannot be set up, the
                 // leg runs plainly and hands over only its exit code.
-                string commandLineArgs = string.Join(" ", arguments.Select(a => "\"" + a + "\""));
+                //
+                // Each argument quoted the way powershell.exe -File reads it
+                // back (ScriptRunner.QuotedArgument, #749), never only wrapped
+                // in quotes: a folder saved as E:\ or C:\Sites\pub one\ would
+                // escape its own closing quote and the leg would fail every
+                // night (the review of D6a2, M1).
+                string commandLineArgs = string.Join(" ", arguments.Select(ScriptRunner.QuotedArgument));
                 lines.Add("$replaced = @()");
                 lines.Add("if ($healthDir) {");
                 lines.Add($"  $deployLog = Join-Path $healthDir ({PsQuote(SafeName(taskName))} + '-deploy-' + [Guid]::NewGuid().ToString('N') + '.log')");
