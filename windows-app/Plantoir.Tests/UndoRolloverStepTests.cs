@@ -475,6 +475,9 @@ public sealed class UndoRolloverStepTests : IDisposable
         history.Undo();
         Assert.Equal(leftoverBytes, File.ReadAllBytes(Leftover));
         Assert.False(File.Exists(KeptLeftover));
+        // The page record's entry is left alone: still set aside, still there.
+        Assert.False(File.Exists(Answered));
+        Assert.Equal("set aside the record of pages published last year", Assert.Single(history.Entries).Description);
     }
 
     /// <summary>
@@ -505,6 +508,117 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal(2, leftovers.Files.Count);
         Assert.Contains(Leftover, leftovers.Files.Keys);
         Assert.Contains(KeptLeftover, leftovers.Files.Keys);
+    }
+
+    // ---- A re-dating rollover onto a new website: the mac's two entries (#949 S7b fix) ----
+
+    /// <summary>
+    /// A rollover that RE-DATES the section and goes onto a new website, from
+    /// the window: one step on disk, while today's undo keeps the mac's two
+    /// entries in its order, the re-date's (<c>AssistToolRunner.swift</c>
+    /// 5516) then "started a new website" (<c>finishTheWebsite</c>, 5998)
+    /// holding the records; the mac's
+    /// <c>testARolloverFromTheWindowIsOneStepAndTodaysUndoKeepsItsTwoEntries</c>.
+    /// MUST FAIL with one entry, the records left in the re-date's, or the two swapped.
+    /// </summary>
+    [Fact]
+    public void ARedatingRolloverOntoANewWebsiteKeepsTheMacsTwoEntriesForToday()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        var history = new UndoHistory();
+        RollOver(Workspace(history: history), website: "new");
+
+        Assert.Single(Steps());
+        Assert.Equal(2, history.Entries.Count);
+        UndoHistory.Entry reDate = history.Entries[0];
+        UndoHistory.Entry website = history.Entries[1];
+        Assert.StartsWith("re-dated ICS3U Section 1 onto block ", reDate.Description);
+        Assert.Equal("started a new website for Section 1", website.Description);
+        Assert.Contains(Day2, reDate.Files.Keys);
+        Assert.Contains(Answered, reDate.Files.Keys);
+        Assert.DoesNotContain(Netlify, reDate.Files.Keys);
+        Assert.DoesNotContain(KeptNetlify, reDate.Files.Keys);
+        Assert.Equal(2, website.Files.Count);
+        Assert.Contains(Netlify, website.Files.Keys);
+        Assert.Contains(KeptNetlify, website.Files.Keys);
+    }
+
+    /// <summary>
+    /// The same with a stale leftover set aside: its two halves are in the
+    /// website's entry with the records, never in the re-date's (the mac's
+    /// release.savedFiles, 5998-6006). The mac has no test of its own for
+    /// this. MUST FAIL with the leftover left in the re-date's entry.
+    /// </summary>
+    [Fact]
+    public void ALeftoverSetAsideInARedatingRolloverIsInTheNewWebsitesEntryForToday()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        File.WriteAllText(Leftover, LeftoverText);
+        var history = new UndoHistory();
+        RollOver(Workspace(history: history), website: "new");
+
+        Assert.Equal(2, history.Entries.Count);
+        UndoHistory.Entry reDate = history.Entries[0];
+        UndoHistory.Entry website = history.Entries[1];
+        Assert.DoesNotContain(Leftover, reDate.Files.Keys);
+        Assert.DoesNotContain(KeptLeftover, reDate.Files.Keys);
+        Assert.Equal("started a new website for Section 1", website.Description);
+        Assert.Equal(4, website.Files.Count);
+        Assert.Contains(Leftover, website.Files.Keys);
+        Assert.Contains(KeptLeftover, website.Files.Keys);
+    }
+
+    /// <summary>
+    /// Undoing only the newest entry of a re-dating rollover onto a new
+    /// website puts the records and the leftover back byte for byte and
+    /// leaves the re-date as it is; undoing the other too puts every file
+    /// back. The mac has no test of its own for this. MUST FAIL with the
+    /// records undone with the re-date, or the re-date undone first.
+    /// </summary>
+    [Fact]
+    public void UndoingTheWebsitesEntryOfARedatingRolloverLeavesTheReDate_AndBothPutAllBack()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        File.WriteAllText(Leftover, LeftoverText);
+        var before = Contents();
+        byte[] recordBytes = File.ReadAllBytes(Netlify);
+        byte[] leftoverBytes = File.ReadAllBytes(Leftover);
+        var history = new UndoHistory();
+        RollOver(Workspace(history: history), website: "new");
+        string reDatedDay2 = File.ReadAllText(Day2);
+
+        history.Undo();
+        Assert.Equal(recordBytes, File.ReadAllBytes(Netlify));
+        Assert.Equal(leftoverBytes, File.ReadAllBytes(Leftover));
+        Assert.False(File.Exists(KeptNetlify));
+        Assert.False(File.Exists(KeptLeftover));
+        Assert.Equal(reDatedDay2, File.ReadAllText(Day2));
+        Assert.False(File.Exists(Answered));
+        Assert.StartsWith("re-dated ICS3U Section 1", Assert.Single(history.Entries).Description);
+
+        history.Undo();
+        Assert.Empty(history.Entries);
+        Assert.Equal(before, Contents());
+    }
+
+    /// <summary>
+    /// From the menu the mac keeps ONE entry for the same rollover, the
+    /// website's files in it (5488-5510, recordsItsOwnChange false): not split.
+    /// </summary>
+    [Fact]
+    public void FromTheMenuARedatingRolloverOntoANewWebsiteIsOneEntryForToday()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        var history = new UndoHistory();
+        RollOver(Workspace(AssistSurface.Menu, history: history), website: "new");
+
+        UndoHistory.Entry only = Assert.Single(history.Entries);
+        Assert.Contains(Netlify, only.Files.Keys);
+        Assert.Contains(Day2, only.Files.Keys);
     }
 
     /// <summary>
