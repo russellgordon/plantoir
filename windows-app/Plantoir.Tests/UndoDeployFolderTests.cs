@@ -442,7 +442,10 @@ public sealed class UndoDeployFolderTests : IDisposable
 
         var places = new UndoMovePlaces(_scribe.Places, _host);
         await places.ReadAheadAsync(_scribe.Fold().Steps[1].Step);
-        _scribe.Door(places: places).Recover();
+        UndoRecoveryRun run = _scribe.Door(places: places).Recover();
+        string left = "";
+        foreach ((long seq, UndoRefusal refusal) in run.Left ?? new Dictionary<long, UndoRefusal>()) left += seq + ":" + refusal.Kind + ":" + refusal.Path + " ";
+        Assert.True(run.Settled.Count == 1, $"settled {run.Settled.Count}, left {left}, not run {run.NotRun}, state {_scribe.Fold().Steps[1].State}");
 
         // The Undo that died is rolled back: the deploy stands as it was, nothing left beside it.
         Assert.Equal(deployed, Files(_site));
