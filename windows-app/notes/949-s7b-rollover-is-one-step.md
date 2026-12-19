@@ -238,3 +238,37 @@ unmovable record now refuses the whole rollover at Make: the brief's rule;
 the tests expect the old part-way sentence), `RolloverWebsiteTests.TheRecordIsReleasedInsideTheReDatesOwnUndoEntry`
 (entry contents after M1), the replay row `rollOverOntoANewWebsite` and
 traces action-121 to 126 (messages not read). Red not seen at 78a7d7e82.
+
+### S7b2a finished (2026-12-18 evening, second writer)
+
+Started 19:14, hard stop 20:44 (90 minutes). Base e30cd28eb. Tests only;
+no product code changed.
+
+- Replay row `rollOverOntoANewWebsite` and action-121 to 126: the
+  replays did not know a `moveApart` op (read as a file with no path) nor
+  the traces' `deploy` call (a new record written outside any step) and
+  `leftApart`; taught all three (`UndoActionStepsOnWindowsTests`,
+  `UndoActionTraceContractTests`). The product's step was right.
+- `UndoWriterScanTests`: `AssistWorkspace.cs` 2 -> 1, the W7c clause
+  replaced by the records as `moveApart` ops of the one step.
+- Today's undo: `TheRecordIsReleasedInsideTheReDatesOwnUndoEntry` now
+  asserts the mac's: the record rides in the re-date's own entry beside
+  its pages.
+- A record read but not movable: the mac refuses the whole rollover too
+  (`DeployCommand.swift` 486-489 files only an unreadable record apart,
+  `step.move` false only when it cannot be read; `AssistToolRunner.swift`
+  `makeTheRolloverStep` 5836-5852 throws the step's refusal). The two
+  tests re-aimed: whole rollover refused, "Nothing was changed: " and the
+  record's name (`AssistWorkspace.NothingWasChanged`), every file of the
+  course byte for byte as before
+  (`ARecordThatCouldNotBeMovedRefusesTheWholeRollover`).
+- `TheLegacyMarkerInTheBuildRootIsReleased`: a named gap by its Skip
+  text ("comes into the working folder with S7b3a"); the ledger holds
+  contract keys only, so no row. S7b3a removes the Skip.
+- L1: the kill tests run at swaps 1 to 6 (making) and 1 to 4 (Undo: it
+  has four swaps; 5 and 6 came to Undone).
+- S7b1's rows 2 and 5 re-anchored (the fragment's move gained
+  `todaysUndoKeepsIt` and the kind parameter); S7b2a's 7 rows aim true.
+
+Proven in VM A at the head below: the 17 classes, 782 passed, 2 skipped
+(the named gap and one older skip), 0 failed, of 784.
