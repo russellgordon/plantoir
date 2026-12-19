@@ -359,6 +359,26 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
         Assert.Null(handedOver.Legs[1].ReplacedLine);
     }
 
+    /// <summary>
+    /// (D6a2 6) A leg failed and the one that succeeded made no op (a folder
+    /// leg with no kept place, D6b): no step, and no stamp written directly
+    /// either, since not every leg succeeded.
+    /// </summary>
+    [Fact]
+    public void NoStampIsWrittenDirectlyWhenALegFailed()
+    {
+        string legs = Path.Combine(_folder, "mixed.legs");
+        Hand(legs, "fingerprint\tfp-run", "leg\t0\t0", "leg\t1\t1");
+        var course = new Course("ICS3U", CourseDirectory, CourseConfiguration.FromBytes(File.ReadAllBytes(Path.Combine(CourseDirectory, "course_config.json"))));
+        var job = new ScheduledRun.Job(Job, _folder, "ICS3U", 1, _clock, []);
+        UndoDeployStepAnswer answer = ScheduledRunLegs.RecordAndRemove(legs, job, course,
+            [new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "out")), new CourseConfiguration.DeployDestination("netlify", "")],
+            new HashSet<string>(), new UndoLists(Path.Combine(_folder, "mixed-lists"), null));
+        Assert.Equal(UndoDeployStepAnswer.NoStep, answer);
+        Assert.False(File.Exists(SectionPublishState.StampPath(CourseDirectory, 1)));
+        Assert.False(File.Exists(legs));
+    }
+
     /// <summary>(D6a2 4) The legs file is removed even when the wrapper throws.</summary>
     [Fact]
     public void TheLegsFileIsRemovedAfterAThrow()
