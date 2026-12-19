@@ -543,6 +543,8 @@ public sealed class UndoDeployFolderTests : IDisposable
         Deployed();
         Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
         UndoMenuJudged undoBefore = Menu(backward: true);
+        UndoMenuJudged redoBefore = Menu(backward: false);
+        Assert.True(redoBefore.IsEnabled);
         string heldIndex = Path.Combine(KeptPlace, "index.html");
         UndoOutcome refused;
         UndoOutcome again;
@@ -555,7 +557,7 @@ public sealed class UndoDeployFolderTests : IDisposable
             UndoMenuJudged redo = Menu(backward: false);
             Assert.True(redo.IsEnabled, "Edit > Redo stays live for a step this process left part way");
             Assert.Equal(1, redo.Seq);
-            Assert.Equal(Deploy, redo.Name);
+            Assert.Equal(redoBefore.Name, redo.Name);
             UndoMenuJudged undo = Menu(backward: true);
             Assert.Equal(undoBefore.IsEnabled, undo.IsEnabled);
             Assert.Equal(undoBefore.Seq, undo.Seq);
@@ -580,6 +582,8 @@ public sealed class UndoDeployFolderTests : IDisposable
     {
         Deployed();
         UndoMenuJudged redoBefore = Menu(backward: false);
+        UndoMenuJudged undoBefore = Menu(backward: true);
+        Assert.True(undoBefore.IsEnabled);
         string heldIndex = Path.Combine(KeptPlace, "index.html");
         UndoOutcome refused;
         UndoOutcome again;
@@ -594,7 +598,7 @@ public sealed class UndoDeployFolderTests : IDisposable
             UndoMenuJudged undo = Menu(backward: true);
             Assert.True(undo.IsEnabled, "Edit > Undo stays live for a step this process left part way");
             Assert.Equal(1, undo.Seq);
-            Assert.Equal(Deploy, undo.Name);
+            Assert.Equal(undoBefore.Name, undo.Name);
             UndoMenuJudged redo = Menu(backward: false);
             Assert.Equal(redoBefore.IsEnabled, redo.IsEnabled);
             Assert.Equal(redoBefore.Seq, redo.Seq);
