@@ -184,6 +184,46 @@ public sealed class UndoDeployWebHostTests : IDisposable
         Assert.Equal(PageBefore, _scribe.Page("A", Page));
     }
 
+    /// <summary>
+    /// The mac's <c>testAfterUndoDeployTheRecordOffersNoDeploy</c> (D3a1's
+    /// review, LOW 2): after Undo Deploy the deploy's fragment is set aside,
+    /// so the website record no longer holds the deploy, and an Undo of a
+    /// change the deploy carried offers no deploy.
+    /// </summary>
+    [Fact]
+    public async Task AfterUndoDeployTheRecordOffersNoDeploy()
+    {
+        const string Fragment = "courses/TST1O/.publish_state/section1.published-pages/20261218T190000Z-netlify.json";
+        byte[] fragmentBytes = "{\"version\":\"1\",\"course\":\"TST1O\",\"section\":1,\"buildId\":\"b\",\"places\":[\"index\"]}"u8.ToArray();
+        _scribe.WritePage("A", Fragment, fragmentBytes);
+        var ops = new JsonArray();
+        foreach (JsonNode? op in _scribe.OpsFor(Fragment, null, fragmentBytes)) ops.Add(op!.DeepClone());
+        ops.Add(NetlifyOp());
+        _scribe.Append(_scribe.BeginLine(1, ops, "A"));
+        _scribe.Event(1, "applied");
+        _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-new"));
+        string recordFolder = UndoWebsite.RecordFolder(_scribe.FullPath("A", "courses/TST1O"), 1);
+        UndoWebsiteMove move = new("courses/TST1O/index.md", VisibleBefore: true, VisibleAfter: false);
+        Assert.Equal(UndoWebsiteAnswer.OfferToDeploy, OfferFor(recordFolder, move));
+
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+
+        Assert.Empty(RecordIn(recordFolder));
+        Assert.Equal(UndoWebsiteAnswer.NoOffer, OfferFor(recordFolder, move));
+    }
+
+    private static List<UndoWebsiteFragment> RecordIn(string recordFolder)
+    {
+        var record = new List<UndoWebsiteFragment>();
+        if (!Directory.Exists(recordFolder)) return record;
+        foreach (string file in Directory.EnumerateFiles(recordFolder))
+            record.Add(new UndoWebsiteFragment(Path.GetFileName(file), UndoWebsite.ReadPlaces(file)));
+        return record;
+    }
+
+    private static UndoWebsiteAnswer OfferFor(string recordFolder, UndoWebsiteMove move) =>
+        UndoWebsite.Answer([move], changesMoreThanVisibility: false, RecordIn(recordFolder), ["netlify"], []);
+
     private static string? UndoTestSupportText(byte[]? bytes) => bytes is null ? null : System.Text.Encoding.UTF8.GetString(bytes);
 
     // ---- 2. The three refusals ------------------------------------------------------

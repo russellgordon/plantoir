@@ -362,7 +362,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         }
     }
 
-    /// <summary>The step's pages just before it moves (#949 E6); a list or file that cannot be read gives no offer.</summary>
+    /// <summary>The step this move names, read outside every lock so its websites can be read ahead (#1071 D3a1); null when the list cannot be read.</summary>
     private static UndoStep? HeadStep(UndoForThisProcess list, long seq, bool backward)
     {
         try
@@ -376,6 +376,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         }
     }
 
+    /// <summary>The step's pages just before it moves (#949 E6); a list or file that cannot be read gives no offer.</summary>
     private static UndoDeployOffer.Before? ReadBefore(UndoForThisProcess list, string? folder, long seq, bool backward)
     {
         try
