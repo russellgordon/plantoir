@@ -126,6 +126,15 @@ internal static class EditUndoWording
     /// <summary><c>undo.wording.editRedoCouldNotTellWhy</c>.</summary>
     internal const string RedoCouldNotTellWhy = "Plantoir could not redo {action}. Choose Edit > Redo again.";
 
+    // Round 39 number 7 of 2026-12-12-RULINGS-pm (2026-12-18), both platforms:
+    // a step whose kept files are gone (contentMissing), whatever file it names.
+
+    /// <summary><c>undo.wording.editUndoKeptFilesDeleted</c>: the files Plantoir keeps for Undo are gone.</summary>
+    internal const string UndoKeptFilesDeleted = "Plantoir could not undo {action}, because the files it keeps for Undo have been deleted from this working folder. To get an earlier version back, restore the course from a backup.";
+
+    /// <summary><c>undo.wording.editRedoKeptFilesDeleted</c>.</summary>
+    internal const string RedoKeptFilesDeleted = "Plantoir could not redo {action}, because the files it keeps for Undo have been deleted from this working folder. To get an earlier version back, restore the course from a backup.";
+
     /// <summary><c>undo.wording.inUseSettingsChangeAction.words</c>: a Settings change's plain item, in place of an action's name.</summary>
     internal const string SettingsChangeAction = "this change";
 
