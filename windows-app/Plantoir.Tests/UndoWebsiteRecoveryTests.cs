@@ -267,4 +267,39 @@ public sealed class UndoWebsiteRecoveryTests : IDisposable
             return host.LiveAheadAsync(destination, site);
         }
     }
+
+    // ---- #1071 D4c2: a cut-off Undo of a first deploy is judged by its one page ------
+
+    /// <summary>A section's first deploy, then an Undo by a process now gone, cut off after its one page went live; <paramref name="named"/> on the undoing line.</summary>
+    private void FirstDeployUndoCutOff(bool named)
+    {
+        _scribe.WritePage("A", "courses/TST1O/Section 1/Classes/first.md", "---\ntitle: first\n---\nnew\n"u8.ToArray());
+        var ops = new JsonArray { new JsonObject { ["kind"] = "external", ["target"] = Netlify, ["before"] = null, ["after"] = Version("d-new") } };
+        _scribe.Append(_scribe.BeginLine(1, ops, "A", pid: UndoScribe.AProcessThatIsGone));
+        _scribe.Event(1, "applied");
+        var undoing = new JsonObject { ["process"] = _scribe.Process(UndoScribe.AProcessThatIsGone) };
+        if (named) undoing["stoodIn"] = new JsonObject { [Netlify] = Version("one-page-1") };
+        _scribe.Event(1, "undoing", undoing);
+        _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("one-page-1"));
+        UndoWebsiteRecovery.UseHost(() => _host);
+    }
+
+    [Fact]
+    public async Task ACutOffUndoIsJudgedByTheStoodInItsLinesName()
+    {
+        FirstDeployUndoCutOff(named: true);
+        await Settle();
+        Assert.Equal(UndoStepState.Undone, State());
+        Assert.Equal(1, _scribe.Offer().Redo.Seq);
+        Assert.Empty(_host.RollBacks());
+    }
+
+    [Fact]
+    public async Task ACutOffUndoWhoseLinesNameNoOnePageIsNotGuessed()
+    {
+        FirstDeployUndoCutOff(named: false);
+        await Settle();
+        Assert.NotEqual(UndoStepState.Undone, State());
+        Assert.Empty(_host.RollBacks());
+    }
 }
