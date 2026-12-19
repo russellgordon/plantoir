@@ -202,6 +202,8 @@ public sealed class UndoKeptPlaceSweepTests : IDisposable
         File.WriteAllText(readOnly, "png");
         File.SetAttributes(readOnly, FileAttributes.ReadOnly);
         File.SetAttributes(Path.Combine(leftover, "Day 1.html"), FileAttributes.ReadOnly);
+        MakeKeptFolder(scribe, AnotherStepsName);
+        StepNaming(scribe, 1, AnotherStepsName);
         try
         {
             scribe.Prune();
