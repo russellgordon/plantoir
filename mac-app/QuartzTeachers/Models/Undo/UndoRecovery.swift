@@ -146,12 +146,23 @@ nonisolated enum UndoRecovery {
                 continue
             }
             // A folder move given up on here is moved back to where it
-            // started first, file by file; one that will not go back is left
-            // in flight, nothing settled, with the move's own refusal.
-            if UndoStepsLeftHere.holds(record.step.seq, in: writer.journal),
-               let folder = UndoFolderDeploy.putBackTheMovesGivenUp(of: record, root: root, mover: writer.journal.folderMover) {
-                writer.leftByRecovery[record.step.seq] = .couldNotWrite(path: folder)
-                continue
+            // started first, each file judged by its hash (#1111 part a3): a
+            // page changed by hand since is never moved, and the settle below
+            // closes the step as the contract says. One that will not go
+            // back is left in flight, nothing settled, with the move's own
+            // refusal; one whose teacher's old page is now only in the held
+            // place is left in flight too, so the held place is kept.
+            if UndoStepsLeftHere.holds(record.step.seq, in: writer.journal) {
+                switch UndoFolderDeploy.putBackTheMovesGivenUp(of: record, root: root, mover: writer.journal.folderMover) {
+                case .everyFileThatCanBeVerifiedIsBack:
+                    break
+                case .notPutBack(let folder):
+                    writer.leftByRecovery[record.step.seq] = .couldNotWrite(path: folder)
+                    continue
+                case .oldPageOnlyHeld(let folder):
+                    writer.leftByRecovery[record.step.seq] = .changedSince(firstPath: folder, others: 0)
+                    continue
+                }
             }
             let key: String = UndoRefusedSwaps.key(for: record, in: writer.journal)
             if !trySwapsNow && !UndoRefusedSwaps.isDue(key, now: now) {

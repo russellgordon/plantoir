@@ -348,25 +348,8 @@ nonisolated enum UndoFolderDeploy {
         }
         let destinationURL: URL = URL(fileURLWithPath: destination, isDirectory: true)
         let leavingAfter: Bool = direction == .backward
-        var repaired: Int = 0
-        for path in filePaths(of: op) {
-            let answer: SettleAnswer = settleTheLeftover(
-                of: op, path: path, destination: destinationURL.appendingPathComponent(path),
-                kept: kept.appendingPathComponent(path)
-            )
-            if answer == .repaired {
-                repaired += 1
-            }
-            if answer == .couldNotRepair {
-                if repaired > 0 {
-                    noteTheLeftoversRepaired(repaired)
-                }
-                noteALeftoverNotRepaired()
-                return .refused(path: path)
-            }
-        }
-        if repaired > 0 {
-            noteTheLeftoversRepaired(repaired)
+        if let refusedPath = settleEveryLeftover(of: op, destinationURL: destinationURL, kept: kept) {
+            return .refused(path: refusedPath)
         }
         var moved: [String] = []
         for path in filePaths(of: op) {
@@ -407,14 +390,137 @@ nonisolated enum UndoFolderDeploy {
         return .moved
     }
 
+    /// What the put-back of a step this process gave up on came to (#1111
+    /// part a3).
+    enum PutBackAnswer: Equatable, Sendable {
+        /// Every file that can be verified is back where the move started;
+        /// a file changed by hand since is left exactly where it is, and the
+        /// settle that follows decides (`undo.rule.recovery`).
+        case everyFileThatCanBeVerifiedIsBack
+        /// A file would not go back: the deploy's folder named, the step
+        /// left in flight.
+        case notPutBack(folder: String)
+        /// A file changed by hand whose teacher's old page is now only in
+        /// the held place (a Redo that had moved it): the step is left in
+        /// flight, so the held place is kept (Windows' fix D exception).
+        case oldPageOnlyHeld(folder: String)
+    }
+
+    /// What the judged put-back of one op came to.
+    struct JudgedPutBack: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        /// `.moved` when every file that can be verified went back.
+        var result: MoveResult
+        /// The paths (inside the deploy's folder) on neither side: changed
+        /// by hand since, never touched.
+        var changedByHand: [String]
+    }
+
+    /// Puts the op back this way FILE BY FILE (#1111 part a3, Windows'
+    /// `PutBackEachFileJudged`): each file is judged by its content hash
+    /// after its leftovers are settled; a file already on the side wanted is
+    /// left; a file on the side the move was heading to is exchanged back;
+    /// a file on neither side is the teacher's newer work and is never
+    /// moved, overwritten or taken into the held place. A refusal stops at
+    /// once and moves nothing back the other way, so a cause still there
+    /// rewrites no file of the deploy's folder (review of part a2, L2).
+    /// Shared so the recovery at the next start can call it (#1111 point 2).
+    static func putBackEachFileJudged(_ op: UndoOp, direction: UndoDirection, root: URL, mover: UndoFolderMover) -> JudgedPutBack {
+        guard let destination = op.destination, let kept = keptPlace(of: op, root: root) else {
+            return JudgedPutBack(result: .refused(path: op.destination ?? ""), changedByHand: [])
+        }
+        let destinationURL: URL = URL(fileURLWithPath: destination, isDirectory: true)
+        if let refusedPath = settleEveryLeftover(of: op, destinationURL: destinationURL, kept: kept) {
+            return JudgedPutBack(result: .refused(path: refusedPath), changedByHand: [])
+        }
+        let leavingAfter: Bool = direction == .backward
+        var changedByHand: [String] = []
+        var putBack: Int = 0
+        for path in filePaths(of: op) {
+            let atDestination: URL = destinationURL.appendingPathComponent(path)
+            let atKept: URL = kept.appendingPathComponent(path)
+            let holdsAtDestination: Holding = holding(at: atDestination)
+            let holdsAtKept: Holding = holding(at: atKept)
+            let wanted = side(of: op, path: path, afterTheDeploy: !leavingAfter)
+            let leaving = side(of: op, path: path, afterTheDeploy: leavingAfter)
+            if holdsAtDestination == wanted.destination && holdsAtKept == wanted.kept {
+                continue
+            }
+            if holdsAtDestination != leaving.destination || holdsAtKept != leaving.kept {
+                changedByHand.append(path)
+                continue
+            }
+            if exchange(atDestination, atKept, mover: mover) != .exchanged {
+                if putBack == 0 {
+                    return JudgedPutBack(result: .refused(path: path), changedByHand: changedByHand)
+                }
+                return JudgedPutBack(result: .leftPartWay(path: path), changedByHand: changedByHand)
+            }
+            putBack += 1
+        }
+        if direction == .backward {
+            removeEmptyAddedFolders(of: op, in: destinationURL)
+        } else {
+            removeEmptyFoldersOfRemovedFiles(of: op, in: destinationURL)
+        }
+        return JudgedPutBack(result: .moved, changedByHand: changedByHand)
+    }
+
+    /// The first file changed by hand whose teacher's old page (the op's
+    /// kept bytes for it) is now only in the held place, though the move
+    /// started with it in the deploy's folder (a Redo cut part way):
+    /// releasing the held place would delete it. Nil when there is none.
+    static func fileWhoseOldPageIsOnlyHeld(_ op: UndoOp, startedFromBefore: Bool, root: URL, changedByHand: [String]) -> String? {
+        guard startedFromBefore, let kept = keptPlace(of: op, root: root), let keptFiles = op.keptFiles else {
+            return nil
+        }
+        for path in changedByHand {
+            guard let sha = keptFiles[path] else {
+                continue
+            }
+            if holding(at: kept.appendingPathComponent(path)) == .file(sha) {
+                return path
+            }
+        }
+        return nil
+    }
+
+    /// Settles every file's cut-off exchange, with one trail line; the path
+    /// whose leftover could not be settled, or nil.
+    static func settleEveryLeftover(of op: UndoOp, destinationURL: URL, kept: URL) -> String? {
+        var repaired: Int = 0
+        for path in filePaths(of: op) {
+            let answer: SettleAnswer = settleTheLeftover(
+                of: op, path: path, destination: destinationURL.appendingPathComponent(path),
+                kept: kept.appendingPathComponent(path)
+            )
+            if answer == .repaired {
+                repaired += 1
+            }
+            if answer == .couldNotRepair {
+                if repaired > 0 {
+                    noteTheLeftoversRepaired(repaired)
+                }
+                noteALeftoverNotRepaired()
+                return path
+            }
+        }
+        if repaired > 0 {
+            noteTheLeftoversRepaired(repaired)
+        }
+        return nil
+    }
+
     /// Before a step this process gave up on part way is settled (#1111
-    /// part a2): every folder it was moving goes back to the side the move
-    /// started from, each file judged on its own and its leftovers settled
-    /// first, so no spare copy stays in the deploy's folder. `state` alone
+    /// parts a2 and a3): every folder it was moving goes back to the side
+    /// the move started from, each file judged on its own
+    /// (`putBackEachFileJudged`), so no spare copy stays in the deploy's
+    /// folder and no page changed by hand since is moved. `state` alone
     /// reads a part-moved folder as moved, so a settle that trusted it would
-    /// close a given-up Redo as redone. Nil when every folder is back;
-    /// otherwise the deploy's folder that would not go back.
-    static func putBackTheMovesGivenUp(of record: UndoStepRecord, root: URL, mover: UndoFolderMover) -> String? {
+    /// close a given-up Redo as redone.
+    static func putBackTheMovesGivenUp(of record: UndoStepRecord, root: URL, mover: UndoFolderMover) -> PutBackAnswer {
         let back: UndoDirection
         switch record.phase {
         case .undoing:
@@ -422,20 +528,26 @@ nonisolated enum UndoFolderDeploy {
         case .redoing:
             back = .backward
         default:
-            return nil
+            return .everyFileThatCanBeVerifiedIsBack
         }
+        let startedFromBefore: Bool = record.phase == .redoing
         for op in record.step.ops where op.knownKind == .folderDeploy {
-            switch moveSaying(op, direction: back, root: root, mover: mover) {
+            var folder: String = ""
+            if let destination = op.destination {
+                folder = destination
+            }
+            let judged: JudgedPutBack = putBackEachFileJudged(op, direction: back, root: root, mover: mover)
+            switch judged.result {
             case .moved:
-                continue
+                break
             case .refused(let path), .leftPartWay(let path):
-                if let destination = op.destination, !destination.isEmpty {
-                    return destination
-                }
-                return path
+                return .notPutBack(folder: folder.isEmpty ? path : folder)
+            }
+            if fileWhoseOldPageIsOnlyHeld(op, startedFromBefore: startedFromBefore, root: root, changedByHand: judged.changedByHand) != nil {
+                return .oldPageOnlyHeld(folder: folder)
             }
         }
-        return nil
+        return .everyFileThatCanBeVerifiedIsBack
     }
 
     /// Whether a step moves a deploy's folder.
