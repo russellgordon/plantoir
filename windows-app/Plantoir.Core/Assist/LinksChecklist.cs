@@ -256,11 +256,12 @@ public static class LinksChecklist
             }
         }
         string answered = AnsweredPathFor(courseDirectory, section);
-        if (step.Exists(answered)) step.Remove(answered);
+        if (step.Exists(answered)) step.Remove(answered, todaysUndoKeepsIt: false);
+        // Neither is ever on the old list (UndoHistory): the step alone undoes them.
         // The classes kept at their dates (#475, laterClassesKept) are last
         // term's answer too, released with it, in the same step.
         string kept = LaterClassesKept.PathFor(courseDirectory, section);
-        if (step.Exists(kept)) step.Remove(kept);
+        if (step.Exists(kept)) step.Remove(kept, todaysUndoKeepsIt: false);
         return moved;
     }
 
