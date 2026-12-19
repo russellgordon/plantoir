@@ -425,4 +425,35 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal(heldText, File.ReadAllText(heldCopy));
         Assert.True(TrailSays("could not finish a folder deploy's move that was cut off"), "one trail line names the leg");
     }
+
+    /// <summary>
+    /// D4a1's review, LOW 1: the exchange's SECOND rename (the old file into
+    /// the held place) fails on a Redo, leaving the teacher's only copy of the
+    /// replaced file under a copy's name. It counts as a move cut off there:
+    /// the copy is kept, the next Redo settles it first and goes in, never
+    /// "changed since".
+    /// </summary>
+    [Fact]
+    public async Task AFailedSecondRenameIsSettledLikeACutAndNothingIsLost()
+    {
+        Deployed();
+        Dictionary<string, string> deployed = Files(_site);
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        string heldIndex = Path.Combine(KeptPlace, "index.html");
+        File.SetAttributes(heldIndex, FileAttributes.ReadOnly);
+
+        UndoOutcome refused = await Choose(backward: false);
+        Assert.Equal(UndoRefusalKind.CouldNotWrite, refused.Refusal!.Kind);
+        string onlyCopy = UndoFolderDeploy.CopyPlace(heldIndex);
+        Assert.Equal("old index\n", File.ReadAllText(onlyCopy));
+
+        File.SetAttributes(heldIndex, FileAttributes.Normal);
+        UndoOp op = Assert.Single(_scribe.Fold().Steps[1].Step.Ops);
+        Assert.NotEqual(UndoFolderDeploy.VerdictKind.ChangedSince, UndoFolderDeploy.VerdictOf(op, backward: false, _root).Kind);
+        Assert.Equal(UndoOutcomeKind.Redone, (await Choose(backward: false)).Kind);
+        Assert.Equal(deployed, Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.Equal("old index\n", File.ReadAllText(heldIndex));
+        Assert.True(TrailSays("finishing a folder deploy's move that was cut off"), "one trail line names the leg");
+    }
 }
