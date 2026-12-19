@@ -317,7 +317,7 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
 
             UndoFoldedStep step = Assert.Single(DeployStepsOn(list));
             Assert.Equal("menu", step.Step.MadeBy);
-            Assert.Contains(step.Step.Ops, op => op.Kind == "website");
+            Assert.Contains(step.Step.Ops, op => op.Kind == UndoOp.External && op.Target == "website:ICS3U/section1/netlify");
             Assert.Equal("fp-run", SectionPublishState.ReadStamp(Path.Combine(work, "courses", "ICS3U"), 1)!.Fingerprint);
             Assert.Equal(UndoStepState.RanOut, list.Journal.Read().Folded.Steps[1].State);
             Assert.False(File.Exists(Assert.Single(seen)));

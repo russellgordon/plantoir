@@ -611,7 +611,8 @@ public class ScheduledRunTests : IDisposable
         };
 
         Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(TaskScheduling.JobPath(name), world));
-        Assert.Contains("'local_folder'", written);
+        // The folder's leg, by its destination (the old sentinel's type list went with #1071 D6a2).
+        Assert.Contains(site, written);
         Assert.DoesNotContain("'netlify'", written);
         Assert.Contains("was set to deploy to Netlify", File.ReadAllText(_trail));
     }
