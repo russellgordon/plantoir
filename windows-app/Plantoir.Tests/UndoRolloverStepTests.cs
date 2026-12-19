@@ -87,11 +87,11 @@ public sealed class UndoRolloverStepTests : IDisposable
             MomentOfTheRollover = new DateTime(2026, 9, 8, 7, 0, 0),
         };
 
-    private static string RollOver(AssistWorkspace workspace)
+    private static string RollOver(AssistWorkspace workspace, string website = "same")
     {
         CallToolResult answered = new PlantoirTools(workspace)
             .ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default, pages: null, meetings: null,
-                           firstDay: "", startYear: 0, website: "same", rollover: "yes")
+                           firstDay: "", startYear: 0, website: website, rollover: "yes")
             .GetAwaiter().GetResult();
         return string.Join("\n", answered.Content.OfType<TextContentBlock>().Select(block => block.Text));
     }
@@ -276,5 +276,143 @@ public sealed class UndoRolloverStepTests : IDisposable
 
         var settled = Contents();
         Assert.True(settled.SequenceEqual(before) || settled.SequenceEqual(after), "the undo split");
+    }
+
+    // ---- Onto a new website: the records in the same step (#949 S7b2a) ----------
+
+    private string Netlify => Path.Combine(Course, ".netlify_sites", "section1.json");
+    private string Cloudflare => Path.Combine(Course, ".cloudflare_sites", "section1.json");
+    private string KeptNetlify => Path.Combine(Course, ".netlify_sites", $"section1.previous-{Stamp}.json");
+    private string KeptCloudflare => Path.Combine(Course, ".cloudflare_sites", $"section1.previous-{Stamp}.json");
+
+    private void LastYearsRecords(bool onTwoHosts = false)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Netlify)!);
+        File.WriteAllText(Netlify, """{"site_id": "last-year"}""");
+        if (!onTwoHosts) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(Cloudflare)!);
+        File.WriteAllText(Cloudflare, """{"project": "last-year"}""");
+    }
+
+    [Theory]
+    [InlineData(AssistSurface.LocalWindow)]
+    [InlineData(AssistSurface.Menu)]
+    public void ARolloverOntoANewWebsiteIsOneStepHoldingItsRecords(AssistSurface surface)
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        var history = new UndoHistory();
+        RollOver(Workspace(surface, history: history), website: "new");
+
+        JsonObject step = Assert.Single(Steps());
+        Assert.Equal("rollOver", (string?)step["action"]!["key"]);
+        List<string> ops = OpsOf(step);
+        string record = Assert.Single(ops, op => op.StartsWith(UndoOp.MoveApart + " "));
+        Assert.StartsWith($"moveApart courses/ICS3U/.netlify_sites/section1.json courses/ICS3U/.netlify_sites/section1.previous-{Stamp}.json", record);
+        Assert.Single(ops, op => op.StartsWith(UndoOp.Move + " "));
+        Assert.True(ops.IndexOf(record) > ops.FindIndex(op => op.StartsWith(UndoOp.Move + " ")), "the record after the fragments");
+        Assert.False(File.Exists(Netlify));
+        Assert.True(File.Exists(KeptNetlify));
+        foreach (UndoHistory.Entry entry in history.Entries)
+            Assert.DoesNotContain(entry.Files.Keys, path => path.Contains("_sites"));
+    }
+
+    [Fact]
+    public void TheMenuAndTheAssistantsMakeTheSameStepOntoANewWebsite()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        RollOver(Workspace(), website: "new");
+        List<string> fromTheWindow = OpsOf(Assert.Single(Steps()));
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
+
+        RollOver(Workspace(AssistSurface.Menu), website: "new");
+        List<JsonObject> rollOvers = Steps().Where(step => (string?)step["action"]!["key"] == "rollOver").ToList();
+        Assert.Equal(fromTheWindow, OpsOf(rollOvers[^1]));
+    }
+
+    [Fact]
+    public void AnUndoWithNoDeployPutsTheRecordBack()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        var before = Contents();
+        RollOver(Workspace(), website: "new");
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
+        Assert.Equal(before, Contents());
+    }
+
+    [Fact]
+    public void AnUndoAfterADeployTakesBackTheRestAndLeavesBothRecords()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        string day2Before = File.ReadAllText(Day2);
+        RollOver(Workspace(), website: "new");
+        File.WriteAllText(Netlify, """{"site_id": "this-year"}""");   // the first deploy of the new year
+
+        _scribe.Door().Undo();
+
+        Assert.Equal(day2Before, File.ReadAllText(Day2));
+        Assert.True(File.Exists(Fragment), "the rest is taken back");
+        Assert.Contains("this-year", File.ReadAllText(Netlify));
+        Assert.Contains("last-year", File.ReadAllText(KeptNetlify));
+    }
+
+    [Fact]
+    public void RecordsOnTwoHostsStayApartTogetherWhenOnlyOneWasDeployed()
+    {
+        LastYearsRecords(onTwoHosts: true);
+        RollOver(Workspace(), website: "new");
+        Assert.Equal(2, OpsOf(Assert.Single(Steps())).Count(op => op.StartsWith(UndoOp.MoveApart + " ")));
+        File.WriteAllText(Netlify, """{"site_id": "this-year"}""");
+
+        _scribe.Door().Undo();
+
+        Assert.False(File.Exists(Cloudflare), "a group stands apart together");
+        Assert.True(File.Exists(KeptCloudflare) && File.Exists(KeptNetlify));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void ARolloverOntoANewWebsiteStoppedWhileBeingMadeIsSettledWhole(int stopBefore)
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        var before = Contents();
+        var seams = new UndoSeams { StopsHere = (at, where) => at == "beforeSwap" && where == stopBefore };
+        try { RollOver(Workspace(seams: seams, pid: UndoScribe.AProcessThatIsGone), website: "new"); } catch (Exception) { }
+
+        _scribe.Door().Recover();
+
+        bool allBack = File.Exists(Netlify) && File.Exists(Fragment) && !File.Exists(KeptNetlify);
+        bool allMade = !File.Exists(Netlify) && !File.Exists(Fragment) && File.Exists(KeptNetlify);
+        Assert.True(allBack || allMade, "the rollover split");
+        if (allBack) Assert.Equal(before, Contents());
+    }
+
+    [Fact]
+    public void AKeptNameIsNeverOneAlreadyOnDisk()
+    {
+        LastYearsRecords();
+        File.WriteAllText(KeptNetlify, "theirs");
+        RollOver(Workspace(), website: "new");
+
+        Assert.Equal("theirs", File.ReadAllText(KeptNetlify));
+        Assert.Contains("last-year", File.ReadAllText(Path.Combine(Course, ".netlify_sites", $"section1.previous-{Stamp}.2.json")));
+        Assert.False(File.Exists(Netlify));
+    }
+
+    [Fact]
+    public void ARecordThatCannotBeReadIsSaidAndTheRestIsOneStep()
+    {
+        LastYearsRecords();
+        Directory.CreateDirectory(Cloudflare);   // a folder where the record would be
+        RollOver(Workspace(), website: "new");
+
+        JsonObject step = Assert.Single(Steps());
+        Assert.Single(OpsOf(step), op => op.StartsWith(UndoOp.MoveApart + " "));
+        Assert.True(File.Exists(KeptNetlify) && Directory.Exists(Cloudflare));
     }
 }
