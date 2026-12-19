@@ -27,6 +27,9 @@ public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, s
     /// <summary>#949 E6: the sections the move left out of step with their websites, for the offer to deploy (null: none asked).</summary>
     public UndoDeployDecision? DeployOffer { get; init; }
 
+    /// <summary>#949 S7c1: the question about the new website after an Undo of Roll Over, asked before the offer to deploy (null: none asked).</summary>
+    public UndoNewWebsiteQuestion? NewWebsiteQuestion { get; init; }
+
     /// <summary>
     /// Nothing moved and the reason has ruled words (#949 E3: a change since,
     /// still working, the list unreadable; Round 28 number 4, Obsidian did not
@@ -133,6 +136,7 @@ public sealed class EditMenuUndo
         {
             Said = choice.Said,
             DeployOffer = choice.DeployOffer,
+            NewWebsiteQuestion = choice.NewWebsiteQuestion,
         };
     }
 
@@ -158,6 +162,7 @@ public sealed class EditMenuUndo
         {
             Said = choice.Said,
             DeployOffer = choice.DeployOffer,
+            NewWebsiteQuestion = choice.NewWebsiteQuestion,
             Title = item.Title,
             ChoseCancel = choice.ChoseCancel,
             QuestionCouldNotBeShown = choice.QuestionCouldNotBeShown,

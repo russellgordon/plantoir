@@ -19,6 +19,9 @@ internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved
     /// <summary>#949 E6: the sections the move left out of step with their websites, for the offer to deploy.</summary>
     internal UndoDeployDecision? DeployOffer { get; init; }
 
+    /// <summary>#949 S7c1: the question about the new website after an Undo of Roll Over (null: none asked).</summary>
+    internal UndoNewWebsiteQuestion? NewWebsiteQuestion { get; init; }
+
     /// <summary>#949 E5's review (LOW 1): the teacher chose Cancel at the Obsidian question, so nothing moved.</summary>
     internal bool ChoseCancel { get; init; }
 
@@ -304,8 +307,10 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndidOrRedidAChange, judged.Course, judged.Section,
                 EditUndoWording.MovedLine(judged, outcome.Outcome.LeftApart.Count)));
             UndoDeployDecision? offer = before is null ? null : await DecideTheOffer(before, outcome.Outcome.Kind == UndoOutcomeKind.Undone);
+            UndoNewWebsiteQuestion? newWebsite = UndoNewWebsiteAfterRollOver.QuestionAfter(before, outcome.Outcome, judged.Course, judged.Section,
+                                                                                         () => WebsiteHost);
             await Refresh();
-            return new EditUndoChoice(outcome.Outcome, judged, folder) { ReadBeforeTheMove = before, DeployOffer = offer };
+            return new EditUndoChoice(outcome.Outcome, judged, folder) { ReadBeforeTheMove = before, DeployOffer = offer, NewWebsiteQuestion = newWebsite };
         }
         // Nothing moved (#949 E3): one trail line for every reason but not
         // available and nothing to undo, and the ruled words where a reason

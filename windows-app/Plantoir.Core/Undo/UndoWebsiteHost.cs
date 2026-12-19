@@ -31,6 +31,15 @@ internal interface IUndoWebsiteHost
     bool MakeLive(string destination, string site, string version);
 
     Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site);
+
+    /// <summary>
+    /// #949 S7c1 (the mac's <c>whyTheSiteWasNotDeleted</c>): asks the host to
+    /// delete the site; null when it is deleted (one already gone counts),
+    /// else why not for the support log, never a token or an address. A host
+    /// that cannot delete calls nothing and says "the host did not delete it".
+    /// </summary>
+    Task<string?> WhyTheSiteWasNotDeletedAsync(string destination, string site) =>
+        Task.FromResult<string?>("the host did not delete it");
 }
 
 /// <summary>No host: it answers nothing and calls nothing, so every website op is cannot tell and its Undo is refused, the list kept.</summary>
@@ -42,6 +51,8 @@ internal sealed class UndoNoWebsiteHost : IUndoWebsiteHost
 
     public Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site) =>
         Task.FromResult<UndoWebsiteLive>(new UndoWebsiteLive.NotAnswered());
+
+    public Task<string?> WhyTheSiteWasNotDeletedAsync(string destination, string site) => Task.FromResult<string?>("did not answer");
 }
 
 /// <summary>
