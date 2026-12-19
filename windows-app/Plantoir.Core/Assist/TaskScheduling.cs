@@ -542,7 +542,10 @@ public static partial class TaskScheduling
         Path.Combine(ScheduledScriptsDirectory(), SafeName(taskName) + ".job.json");
 
     /// <summary>Single-quotes a value for PowerShell, escaping any embedded quote.</summary>
-    private static string PsQuote(string value) => "'" + value.Replace("'", "''") + "'";
+    internal static string PsQuote(string value) => "'" + value.Replace("'", "''") + "'";
+
+    /// <summary>The encoding the wrapper script is written in.</summary>
+    internal static readonly System.Text.Encoding WrapperEncoding = new System.Text.UTF8Encoding(false);
 
     /// <summary>
     /// Writes the wrapper: fingerprint the section first (via the bundled
@@ -1035,7 +1038,7 @@ public static partial class TaskScheduling
             lines.Add("}");
 
             string scriptPath = WrapperScriptPath(taskName);
-            File.WriteAllLines(scriptPath, lines);
+            File.WriteAllLines(scriptPath, lines, WrapperEncoding);
             return scriptPath;
         }
         catch

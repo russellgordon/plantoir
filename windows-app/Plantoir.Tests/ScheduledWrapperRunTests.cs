@@ -157,7 +157,7 @@ public class ScheduledWrapperRunTests : IDisposable
         // answer: it is process-wide with no way back, so it would point every
         // later test in this process at a scratch folder.
         File.WriteAllText(runnable,
-            File.ReadAllText(script!).Replace(ScheduledPublishOutcome.Directory(), _root));
+            File.ReadAllText(script!).Replace(ScheduledPublishOutcome.Directory(), _root), TaskScheduling.WrapperEncoding);
 
         using var process = Process.Start(info)!;
         string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
@@ -307,6 +307,7 @@ public class ScheduledWrapperRunTests : IDisposable
     [InlineData("pub\\")]
     [InlineData("pub one")]
     [InlineData("pub one\\")]
+    [InlineData("Mr O’Brien’s ‘pub’ it's café `$x; a&b\\")]
     public void AFolderLegsPathReachesTheLauncherAsItWasSaved(string folderName)
     {
         if (!PowerShellIsAvailable) return;
@@ -325,6 +326,60 @@ public class ScheduledWrapperRunTests : IDisposable
         string[] lines = File.ReadAllLines(received);
         Assert.Equal(new[] { "5", saved }, lines);
         ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+    }
+
+    /// <summary>
+    /// A working folder whose name holds a curly apostrophe still builds and
+    /// deploys overnight (#1112). PowerShell reads ’ and ‘ as single-quote
+    /// marks, so a name quoted by doubling only the plain apostrophe ended
+    /// its string early and the wrapper did not parse.
+    /// </summary>
+    [Fact]
+    public void AWorkingFolderNamedWithACurlyApostropheStillDeploys()
+    {
+        if (!PowerShellIsAvailable) return;
+        const string name = "Mr O’Brien’s ‘work’ it's café `$x; a&b";
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder(name));
+
+        var (exitCode, output) = RunWrapper("Write-Host 'Static build complete.'\nexit 0", name);
+
+        Assert.True(exitCode == 0, output);
+        Assert.Contains("DEPLOY RAN", output);
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder(name));
+    }
+
+    /// <summary>
+    /// Every character a name can hold reaches the script as itself and is
+    /// never run as code (#1112): the value is read back from a script that
+    /// <see cref="TaskScheduling.PsQuote"/> quoted, written the way the
+    /// wrapper is written.
+    /// </summary>
+    [Theory]
+    [InlineData("O’Brien")]
+    [InlineData("‘pub’")]
+    [InlineData("‚a‛b")]
+    [InlineData("it's")]
+    [InlineData("say \"hi\" `$x $(exit 7); a&b | c")]
+    [InlineData("café à l’école\\")]
+    [InlineData("’; exit 7; ’")]
+    public void AQuotedValueReachesTheScriptAsTheSameCharacters(string value)
+    {
+        if (!PowerShellIsAvailable) return;
+        string received = Path.Combine(_root, "received-" + Guid.NewGuid().ToString("N") + ".txt");
+        string probe = Path.Combine(_root, "probe-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(probe,
+            "[IO.File]::WriteAllText(" + TaskScheduling.PsQuote(received) + ", " + TaskScheduling.PsQuote(value) + ", [Text.UTF8Encoding]::new($false))\r\nexit 0\r\n",
+            TaskScheduling.WrapperEncoding);
+
+        var info = ScheduledRun.WrapperStartInfo(probe);
+        info.RedirectStandardOutput = true;
+        info.RedirectStandardError = true;
+        using var process = Process.Start(info)!;
+        string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+        process.WaitForExit(60_000);
+
+        Assert.True(process.ExitCode == 0, output);
+        Assert.Equal(value, File.ReadAllText(received, new System.Text.UTF8Encoding(false)));
     }
 
     [Fact]
