@@ -33,3 +33,11 @@ Started 03:58; hard stop 04:58.
 - D4c3 LOW 2 tests, batch 3's test, E3g2's low, Fix D, Fix C, D3b, D4a1 L2/L3: NOT DONE (budget).
 - Russell's ruling of 2026-12-19 (wdlows3b, started 07:32, hard stop 07:52): on the no-line-handed-over path `ScheduledRunLegs.RecordAndRemove` now ends the trail line with the new `UndoDeployRecord.TheNextBuildFindsThemAgain`; `TheReportWasDroppedNext` and its other uses are unchanged (the preflight test's page-changed path keeps it).
 - The review's second low: DONE. `AReportWithNoLineHandedOverIsNotedAsDropped` checks the line is written exactly once, by the new constant, and does not hold `TheReportWasDroppedNext`; must-fail row 1 still matches the code, file unchanged.
+
+## Part 4 (wdlows4, branch issue/949-d-line-lows-4, base 4f12f1dde)
+
+Started 07:35; hard stop 08:15. VM A.
+
+- E3g2's low: DONE. `UndoJournal.ReleaseUnneededHolds` finds, for each held zip, the newest step in the list's files (on the list or not) naming it by heldBy, and `UndoHeldByZip.ReleaseZipsInTheHeldPlace` never puts back a `from` a NEWER step names (new parameter `namedByANewerStep`); that step's own release deletes it (S1). The clean-up only does less: an archive no listed or newer step names is put back as before. Test `UndoRemoveCourseStepTests.ARestoreLeavingTheListTakesItsArchiveEvenWithAnOlderRolledBackRemovalOfIt` (walk 2, then the list cleared): red with the fix reverted ("Item found in collection": the archive listed again under Archived); must-fail row 1 in `vm-tools/guest/949-wdlows4-mustfail.json`.
+- D4c3 LOW 2 (tests only): DONE. `UndoFirstDeployStandInTests.ALostAnswerAndAHostNotAnsweringTheReadBackIsTheHostAlertAndKeepsTheList` (CouldNotWrite, list kept, no stoodIn) and `ACloudflareSecondRoundWithALostAnswerRecordsTheNewPageAndRedoJudgesAgainstIt`. Both pass on the code as it is.
+- Batch 3's LOW 1 (test only): DONE. `EditUndoSaysWhyTests.KeptFilesGoneSayTheirSentenceThroughTheMenuAndClearTheList`: a real step whose kept content is deleted, chosen through `EditUndoMenu`, says `EditUndoWording.UndoKeptFilesDeleted` (by constant) and clears the list; the page is untouched.
