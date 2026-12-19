@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Nodes;
+using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 using Xunit;
 
@@ -83,18 +84,21 @@ public sealed class UndoDeployFolderTests : IDisposable
     }
 
     /// <summary>The folder op as D2b records it, the destination as the deploy left it, the replaced files in the held place.</summary>
-    private JsonObject FolderOp()
+    private JsonObject FolderOp() => FolderOp(_site, _keptIn);
+
+    private JsonObject FolderOp(string site, string keptIn)
     {
-        foreach ((string path, string text) in _deployed) Write(_site, path, text);
+        foreach ((string path, string text) in _deployed) Write(site, path, text);
         var keptFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+        string keptPlace = Path.Combine(_root, keptIn.Replace('/', Path.DirectorySeparatorChar));
         foreach (string path in new[] { "index.html", "lessons/one.html", "gone.html" })
         {
-            Write(KeptPlace, path, _before[path]);
+            Write(keptPlace, path, _before[path]);
             keptFiles[path] = Sha(_before[path]);
         }
         var written = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string path in new[] { "index.html", "lessons/one.html", "new.html", "extra/deep/page.html" }) written[path] = Sha(_deployed[path]);
-        return UndoDeployStep.FolderDeployOp(_site, 1, _keptIn, keptFiles, written, ["new.html", "extra/deep/page.html", "extra/deep", "extra"]);
+        return UndoDeployStep.FolderDeployOp(site, 1, keptIn, keptFiles, written, ["new.html", "extra/deep/page.html", "extra/deep", "extra"]);
     }
 
     private Dictionary<string, string> SiteBefore()
@@ -342,7 +346,7 @@ public sealed class UndoDeployFolderTests : IDisposable
     }
 
     /// <summary>Cuts the exchange of the destination's index.html off once at <paramref name="stop"/>, as a process killed there.</summary>
-    private static UndoSeams CutOnce(UndoFolderDeploy.ExchangeStop stop)
+    private static UndoSeams CutOnce(UndoFolderDeploy.ExchangeStop stop, string file = "index.html")
     {
         var cut = new StrongBox<bool>(false);
         return new UndoSeams
@@ -351,7 +355,7 @@ public sealed class UndoDeployFolderTests : IDisposable
             {
                 lock (cut)
                 {
-                    if (cut.Value || point != stop || Path.GetFileName(destinationFile) != "index.html") return false;
+                    if (cut.Value || point != stop || Path.GetFileName(destinationFile) != file) return false;
                     cut.Value = true;
                     return true;
                 }
@@ -514,5 +518,147 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Refused, refused.Kind);
         Assert.Equal(UndoStepState.Redoing, _scribe.Fold().Steps[1].State);
         Assert.Equal("old index\n", File.ReadAllText(UndoFolderDeploy.CopyPlace(heldIndex)));
+    }
+
+    // ---- A cut-off move recovered at the next start (#1071, D4a2 fix B) -------------
+
+    /// <summary>Recovery's lines that say what took effect was put back (<c>rolledBack</c>).</summary>
+    private int RolledBackLines()
+    {
+        int count = 0;
+        lock (_scribe.TrailLines)
+        {
+            foreach (UndoTrailLine line in _scribe.TrailLines)
+            {
+                if (line.Event == ActivityTrail.Event.UndoRolledBack) count += 1;
+            }
+        }
+        return count;
+    }
+
+    private UndoStepState StateNow => _scribe.Fold().Steps[1].State;
+
+    /// <summary>The next start: a new door's recovery of what a dead process left.</summary>
+    private void TheNextStart() => _scribe.Door().Recover();
+
+    /// <summary>
+    /// undo.recoveryCases, some of each: a Redo cut after some files is put
+    /// back file by file, the step on the Redo list, one rolledBack line.
+    /// </summary>
+    [Fact]
+    public async Task ARedoCutAfterSomeFilesIsPutBackAtTheNextStart()
+    {
+        DeployedBy(UndoScribe.AProcessThatIsGone);
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true, pid: UndoScribe.AProcessThatIsGone)).Kind);
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: false, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AProcessThatIsGone)).Kind);
+        Assert.Equal("old index\n", File.ReadAllText(UndoFolderDeploy.CopyPlace(Path.Combine(KeptPlace, "index.html"))));
+
+        TheNextStart();
+        Assert.Equal(SiteBefore(), Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.Equal(UndoStepState.Undone, StateNow);
+        Assert.Equal(1, RolledBackLines());
+    }
+
+    /// <summary>Some of each, an Undo: every file is the deployed one again, the step on the Undo list.</summary>
+    [Fact]
+    public async Task AnUndoCutAfterSomeFilesIsPutBackAtTheNextStart()
+    {
+        DeployedBy(UndoScribe.AProcessThatIsGone);
+        Dictionary<string, string> deployed = Files(_site);
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AProcessThatIsGone)).Kind);
+
+        TheNextStart();
+        Assert.Equal(deployed, Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.Contains(StateNow, new[] { UndoStepState.Applied, UndoStepState.Redone });
+        Assert.Equal(1, RolledBackLines());
+    }
+
+    /// <summary>None took effect: the first file cut after its copies; recorded as not made, nothing moved, the copies gone.</summary>
+    [Fact]
+    public async Task AnUndoCutBeforeAnyFileIsRecordedAsNotMade()
+    {
+        DeployedBy(UndoScribe.AProcessThatIsGone);
+        Dictionary<string, string> deployed = Files(_site);
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheCopies, "page.html"), UndoScribe.AProcessThatIsGone)).Kind);
+
+        TheNextStart();
+        Assert.Equal(deployed, Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.Equal(UndoStepState.Applied, StateNow);
+        Assert.Equal(0, RolledBackLines());
+    }
+
+    /// <summary>All took effect: the last file cut after its first rename; recorded as made, nothing moved back.</summary>
+    [Fact]
+    public async Task AnUndoCutAfterEveryFileIsRecordedAsMade()
+    {
+        DeployedBy(UndoScribe.AProcessThatIsGone);
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename, "new.html"), UndoScribe.AProcessThatIsGone)).Kind);
+
+        TheNextStart();
+        Assert.Equal(SiteBefore(), Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.Equal(UndoStepState.Undone, StateNow);
+        Assert.Equal(0, RolledBackLines());
+    }
+
+    /// <summary>A Redo cut between one file's copies and its renames: that file is whole on one side, its only copy never gone.</summary>
+    [Fact]
+    public async Task ARedoCutBetweenTheCopiesAndTheRenamesIsPutBackWhole()
+    {
+        DeployedBy(UndoScribe.AProcessThatIsGone);
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true, pid: UndoScribe.AProcessThatIsGone)).Kind);
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: false, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheCopies), UndoScribe.AProcessThatIsGone)).Kind);
+        Assert.Equal("old index\n", File.ReadAllText(At("index.html")));
+        Assert.Equal("new index\n", File.ReadAllText(Path.Combine(KeptPlace, "index.html")));
+
+        TheNextStart();
+        Assert.Equal(SiteBefore(), Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.Equal(UndoStepState.Undone, StateNow);
+        Assert.Equal(1, RolledBackLines());
+    }
+
+    /// <summary>A step a LIVE process holds is never recovered: the lease decides.</summary>
+    [Fact]
+    public async Task AStepALiveProcessHoldsIsNotTouched()
+    {
+        DeployedBy(UndoScribe.AnotherRunningProcess);
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AnotherRunningProcess)).Kind);
+        Dictionary<string, string> site = Files(_site);
+        List<string> copies = CopiesLeft();
+
+        TheNextStart();
+        Assert.Equal(site, Files(_site));
+        Assert.Equal(copies, CopiesLeft());
+        Assert.Equal(UndoStepState.Undoing, StateNow);
+    }
+
+    /// <summary>
+    /// A deploy to two folders is one step with two folder ops
+    /// (MultiDestinationDeployRunner): recovery judges each op's files under
+    /// its own places, never one shared entry.
+    /// </summary>
+    [Fact]
+    public void TwoFolderOpsOfOneStepAreJudgedEachOnItsOwn()
+    {
+        string secondSite = Path.Combine(_outside, "second");
+        string secondKeptIn = UndoHeldByZip.HeldPlace + "/deploy-" + Guid.NewGuid().ToString("N");
+        var ops = new JsonArray { FolderOp(), FolderOp(secondSite, secondKeptIn) };
+        _scribe.Append(_scribe.BeginLine(1, ops, "A"));
+        _scribe.Event(1, "applied");
+        UndoStep step = _scribe.Fold().Steps[1].Step;
+        Assert.Null(UndoFolderDeploy.Move(step.Ops[1], backward: true, _root));
+
+        int after = 0, before = 0;
+        foreach ((string _, UndoOpState state) in UndoRecovery.FileStates(step, _root))
+        {
+            if (state == UndoOpState.After) after += 1;
+            if (state == UndoOpState.Before) before += 1;
+        }
+        Assert.Equal(5, after);
+        Assert.Equal(5, before);
     }
 }
