@@ -1511,6 +1511,9 @@ nonisolated enum UndoPruning {
         }
         deleteUnneededContent(writer)
         releaseUnneededHolds(writer, resolveRoot: resolveRoot)
+        // The kept folders of deploys that belong to no step, once per
+        // working folder in this process (Round 39 number 5).
+        UndoKeptPlaceSweep.sweepOnce(writer, resolveRoot: resolveRoot)
         deleteUnneededSegments(writer, now: now, trustTheClock: trustTheClock)
     }
 

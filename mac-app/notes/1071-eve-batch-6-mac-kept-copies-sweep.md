@@ -1,0 +1,11 @@
+# #1071 eve batch 6 (Mac): kept copies no step owns go at the next start
+
+- Started 23:15; hard stop 00:55. Base 258c8f45e (batch 4's head).
+- Tests first (02748e4ad): `UndoKeptPlaceSweepTests`. RED with the sweep unwired: 6 tests, 4 failures (the Quit Anyway leftover stayed; the sweep ran at no prune; a new kept folder was `deploy-<UUID>`, read as no process). The contract rows passed already, as they call the sweep directly.
+- The change: `UndoKeptPlaceSweep` (new, `Models/Undo`), called by `UndoPruning.prune` after `releaseUnneededHolds`, so after the hold's recovery; `newKeptPlace` names `deploy-<pid>-<UUID>` with this process's id.
+- When: the first prune of each list (one per working folder) in a process that reaches the working folder; the mark is a `Mutex<Set<String>>` keyed by the list's folder path, set only once the working folder was reached (a prune that cannot reach it leaves the next prune to sweep). The working folder is the newest step's in the list.
+- What: each entry directly in `courses/_backups/.plantoir-undo-held/` that is a folder itself (not a file, not a link), whose name starts `deploy-`, that no op of any step the fold knows names in `keptIn` (every record, whatever its phase; compared in lower case), and whose name reads as no pid (whole rest a UUID) or as a decimal pid above 0 that `ProcessLiveness.ownerIsAlive(pid:recordedName:nil, recordedStart:nil)` answers not running. `<x>-<UUID>` with `<x>` not digits, a pid too long for `Int32`, and any other shape are kept. A removal that fails writes `ActivityTrail.actionMetAnErrorLine` as `removeKeptPlaces` does; the sweep goes on.
+- Row 3 of the cases (named by a step closed in flight) is replayed through the sweep alone: the real prune's `releaseUnneededHolds` removes that step's own folder by its own rule.
+- Green: UndoKeptPlaceSweepTests 7, UndoDeployFolderAndFirstTests 12, UndoOpKindsTests 39, UndoJournalContractTests 21, UndoWriterScanTests 8 (1 skipped, as before), UndoDeployStepTests 14, UndoScheduledDeployRunStepTests 11.
+- Must-fail rows (9, not run by the writer): `mac-app/notes/1071-eve-batch-6-mustfail.json`.
+- No contract change (no hold was on `keptPlaceSweepCases`); nothing said to the teacher.

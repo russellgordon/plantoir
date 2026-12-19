@@ -243,6 +243,20 @@ final class UndoKeptPlaceSweepTests: XCTestCase {
         XCTAssertTrue(exists(second))
     }
 
+    /// A prune in a hold that has not run recovery sweeps nothing (and
+    /// spends nothing of "once"): the next prune after a recovery sweeps.
+    func testTheSweepWaitsForRecoveryInTheSameHold() throws {
+        try writeStep(namingKeptFolder: nil, closedInFlight: false)
+        let leftover: URL = heldPlace.appendingPathComponent(keptName(pid: try aFinishedProcessID()), isDirectory: true)
+        try makeFolder(leftover)
+        try journal.withLock { (writer: UndoJournalWriter) -> Void in
+            UndoPruning.prune(writer)
+        }
+        XCTAssertTrue(exists(leftover))
+        try pruneNow()
+        XCTAssertFalse(exists(leftover))
+    }
+
     /// A new kept folder carries this process's id, read back by the sweep's
     /// own reading of names.
     func testANewKeptPlaceNamesItsProcess() throws {

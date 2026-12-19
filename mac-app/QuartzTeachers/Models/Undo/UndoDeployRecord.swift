@@ -109,12 +109,16 @@ nonisolated enum UndoDeployRecord {
     }
 
     /// A new folder for one deploy's folder leg to keep what it replaces
-    /// in: a name of its own directly in the working folder's held place.
-    /// `deploy.sh` makes it.
+    /// in: a name of its own directly in the working folder's held place,
+    /// `deploy-<pid>-<uuid>` with this process's id (the app, or its
+    /// scheduled run), so the sweep at a later start can tell whether the
+    /// deploy that made it may still be running (Round 39 number 5,
+    /// `UndoKeptPlaceSweep`). `deploy.sh` makes it.
     static func newKeptPlace(forWorkingFolder root: URL) -> URL {
+        let pid: Int32 = ProcessInfo.processInfo.processIdentifier
         return root
             .appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
-            .appendingPathComponent(keptFolderPrefix + UUID().uuidString, isDirectory: true)
+            .appendingPathComponent(keptFolderPrefix + String(pid) + "-" + UUID().uuidString, isDirectory: true)
     }
 
     /// The `folderDeploy` op a folder leg's line makes, or nil when it
