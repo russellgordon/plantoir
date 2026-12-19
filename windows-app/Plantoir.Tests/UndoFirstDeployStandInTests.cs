@@ -394,4 +394,144 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         Assert.Equal("Undo met an error naming the one page at its upload: IOException. The undone line names it instead.",
                      UndoDoor.NamingAtTheUploadFailedWords("IOException"));
     }
+
+    // ---- #1071 D4c3: the one page known when its answer was lost ------------------
+
+    [Fact]
+    public async Task ACloudflareUploadWhoseAnswerIsLostIsReadBackAndRecorded()
+    {
+        Deployed(FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        _host.LoseTheAnswer = true;
+        UndoOutcome outcome = await Undo();
+        Assert.Equal(UndoOutcomeKind.Undone, outcome.Kind);
+        string named = new JsonObject { [Cloudflare] = Version("project", "p-1", "one-page") }.ToJsonString();
+        List<JsonObject> undoings = LinesWritten().Where(line => (string?)line["event"] == "undoing").ToList();
+        Assert.Equal(2, undoings.Count);
+        Assert.Equal(named, StoodInOf(undoings[1]));
+        Assert.Equal(named, StoodInOf(LinesWritten().Single(line => (string?)line["event"] == "undone")));
+        Assert.True(NoPageIsLeft());
+        // Redo judges against it: offered, and the first deploy comes back.
+        Assert.Null(await UndoRedoChangedSince.ReasonFromTheHostAsync(_scribe.Fold().Steps[1], _host));
+        Assert.Equal(UndoOutcomeKind.Redone, (await Redo()).Kind);
+        Assert.Equal(new UndoWebsiteLive.Version("cf-new"), _host.Shown("cloudflare_pages", "p-1"));
+    }
+
+    [Fact]
+    public async Task ALostAnswerWithTheDeployStillLiveIsTheHostAlertAndKeepsTheList()
+    {
+        Deployed(FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        _host.LoseTheAnswer = true;
+        _host.TheLostUploadLands = false;
+        UndoOutcome outcome = await Undo();
+        Assert.False(outcome.ClearedTheList);
+        Assert.True(StepIsOnTheList());
+        Assert.Equal(UndoRefusalKind.CouldNotWrite, outcome.Refusal?.Kind);
+        Assert.DoesNotContain(LinesWritten(), line => line["stoodIn"] is not null);
+        Assert.Equal(new UndoWebsiteLive.Version("cf-new"), _host.Shown("cloudflare_pages", "p-1"));
+    }
+
+    [Fact]
+    public async Task ALostAnswerWithAnotherDeploymentLiveIsChangedSince()
+    {
+        // Live is neither the deploy nor a deployment with the one page's
+        // message: never taken for Plantoir's page.
+        Deployed(FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        _host.LoseTheAnswer = true;
+        _host.TheLostUploadLands = false;
+        _host.AtEveryStandIn = () => _host.Show("cloudflare_pages", "p-1", new UndoWebsiteLive.Version("d-teacher"));
+        UndoOutcome outcome = await Undo();
+        Assert.Equal(UndoRefusalKind.ChangedSince, outcome.Refusal?.Kind);
+        Assert.DoesNotContain(LinesWritten(), line => line["stoodIn"] is not null);
+        Assert.Contains("onePageLive cloudflare_pages p-1", _host.Calls());
+    }
+
+    [Fact]
+    public async Task ANetlifyStandInNeverAsksForTheOnePagesMessage()
+    {
+        // Netlify's draft is named before the swap: a lost answer there makes no draft, and nothing is asked.
+        Deployed(FirstDeploy(Netlify, "site", "s-1", "d-new"));
+        _host.LoseTheAnswer = true;
+        UndoOutcome outcome = await Undo();
+        Assert.NotEqual(UndoOutcomeKind.Undone, outcome.Kind);
+        Assert.DoesNotContain(_host.Calls(), call => call.StartsWith("onePageLive", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheOnePagesMessageIsReadFromCloudflaresAnswer()
+    {
+        Assert.Equal("Plantoir one page", UndoOnePage.CloudflareMessage);
+        static string Answer(string message) =>
+            "{\"result\":{\"canonical_deployment\":{\"id\":\"dep-1\",\"deployment_trigger\":{\"metadata\":{\"commit_message\":" + JsonSerializer.Serialize(message) + "}}}}}";
+        Assert.Equal("dep-1", UndoWebsiteHostOverHttps.OnePageVersion(Answer("Plantoir one page")));
+        Assert.Null(UndoWebsiteHostOverHttps.OnePageVersion(Answer("Week 3 notes")));
+        // Matched whole, never loosely.
+        Assert.Null(UndoWebsiteHostOverHttps.OnePageVersion(Answer("Plantoir one page, week 3")));
+        Assert.Null(UndoWebsiteHostOverHttps.OnePageVersion(Answer("plantoir one page")));
+        Assert.Null(UndoWebsiteHostOverHttps.OnePageVersion("{\"result\":{\"canonical_deployment\":{\"id\":\"dep-1\"}}}"));
+    }
+
+    [Fact]
+    public async Task ASecondRoundRecordsANewPageAndTheSecondRedoJudgesAgainstIt()
+    {
+        Deployed(FirstDeploy(Netlify, "site", "s-1", "d-new"));
+        Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
+        Assert.Equal(UndoOutcomeKind.Redone, (await Redo()).Kind);
+        _host.StandInVersion = "one-page-2";
+        Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
+        string second = new JsonObject { [Netlify] = Version("site", "s-1", "one-page-2") }.ToJsonString();
+        Assert.Equal(second, StoodInOf(LinesWritten().Last(line => (string?)line["event"] == "undone")));
+        Assert.Equal(second, JsonSerializerOf(_scribe.Fold().Steps[1].StoodIn));
+        Assert.Equal(new UndoWebsiteLive.Version("one-page-2"), _host.Shown("netlify", "s-1"));
+        Assert.Null(await UndoRedoChangedSince.ReasonFromTheHostAsync(_scribe.Fold().Steps[1], _host));
+        Assert.Equal(UndoOutcomeKind.Redone, (await Redo()).Kind);
+        Assert.Equal(new UndoWebsiteLive.Version("d-new"), _host.Shown("netlify", "s-1"));
+    }
+
+    [Fact]
+    public void TheRealHostWaitsOnTheJobWhenNoChildHoldsTheOutput()
+    {
+        // D4c1's review, LOW 2: the stub's grandchild is started with no
+        // handle of the launcher's, so the output ends with the stub; only the
+        // wait on the Job Object keeps the host until the grandchild has ended.
+        if (!OperatingSystem.IsWindows()) return;
+        Directory.CreateDirectory(_builds);
+        string top = Path.GetDirectoryName(_builds)!;
+        string marker = Path.Combine(top, "grandchild-saw-the-page.txt");
+        string looker = Path.Combine(top, "looker.ps1");
+        string stub = Path.Combine(top, "stub-launcher.cmd");
+        File.WriteAllText(looker, string.Join("\r\n",
+            "param($Stub, $Page, $Marker)",
+            "Wait-Process -Id $Stub -ErrorAction SilentlyContinue",
+            "if (Test-Path -LiteralPath (Join-Path $Page 'index.html')) { Set-Content -LiteralPath $Marker -Value 'held' } else { Set-Content -LiteralPath $Marker -Value 'gone' }",
+            ""));
+        File.WriteAllText(stub, string.Join("\r\n",
+            "@echo off",
+            "set \"ONEPAGE=%~7\"",
+            // Start-Process inherits no handle: the grandchild holds no pipe, but is in the job.
+            "powershell -NoProfile -NonInteractive -Command \"$stub = (Get-CimInstance Win32_Process -Filter ('ProcessId=' + $PID)).ParentProcessId; Start-Process -WindowStyle Hidden powershell -ArgumentList @('-NoProfile','-NonInteractive','-File','\"\"" + looker + "\"\"','-Stub',$stub,'-Page','\"\"' + $env:ONEPAGE + '\"\"','-Marker','\"\"" + marker + "\"\"')\"",
+            "echo " + UndoDeployRecord.MarkerPrefix + " {\"destination\":\"netlify\",\"site\":\"s-1\",\"after\":\"draft-1\",\"before\":null}",
+            "exit /b 0",
+            ""));
+        var host = new UndoWebsiteHostOverHttps(() => "", new UndoWebsiteSecrets(target => null),
+                                                launcher: new UndoOnePageLauncher("cmd.exe", ["/d", "/c", stub], (destination, refusal) => { }));
+        UndoOnePage page = UndoOnePage.For(Netlify, _scribe.FullPath("A", "."), folder => _builds)!;
+        Assert.True(page.Make());
+        try
+        {
+            Assert.Equal("draft-1", host.StandIn("netlify", "s-1", page));
+            Assert.True(File.Exists(marker), "the host returned before the stub's grandchild had ended");
+        }
+        finally
+        {
+            page.Remove();
+        }
+        Assert.Equal("held", File.ReadAllText(marker).Trim());
+    }
+
+    [Fact]
+    public void AJobThatWillNotEndWithPlantoirIsALineInTheSupportLog()
+    {
+        Assert.Null(UndoProcessTree.LineWhenTheLimitsAre(taken: true));
+        Assert.Equal("Undo could not make the upload end with Plantoir.", UndoProcessTree.LineWhenTheLimitsAre(taken: false));
+    }
 }

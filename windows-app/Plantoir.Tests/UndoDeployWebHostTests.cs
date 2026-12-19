@@ -86,8 +86,33 @@ internal sealed class FakeWebsiteHost : IUndoWebsiteHost
             if (!free) StandInsWhileTheLockWasHeld++;
             PagesUploaded.Add(files);
             if (StandInVersion is not { } version) return null;
+            if (LoseTheAnswer && !TheLostUploadLands) return null;
             if (destination != "netlify") _shows[destination + "/" + site] = new UndoWebsiteLive.Version(version);
-            return version;
+            // The real upload carries the one page's message.
+            _onePages.Add(version);
+            return LoseTheAnswer ? null : version;
+        }
+    }
+
+    // ---- #1071 D4c3: the one page known by its message -------------------------------
+
+    private readonly HashSet<string> _onePages = new(StringComparer.Ordinal);
+
+    /// <summary>The upload's answer never comes back (the launcher says nothing usable).</summary>
+    internal bool LoseTheAnswer { get; set; }
+    /// <summary>With <see cref="LoseTheAnswer"/>: whether the upload still went live (false: it never landed).</summary>
+    internal bool TheLostUploadLands { get; set; } = true;
+
+    /// <summary>A version that carries the one page's message.</summary>
+    internal void Mark(string version) { lock (_guard) _onePages.Add(version); }
+
+    public string? OnePageLive(string destination, string site)
+    {
+        Note("onePageLive " + destination + " " + site);
+        lock (_guard)
+        {
+            if (destination == "netlify") return null;
+            return _shows.GetValueOrDefault(destination + "/" + site) is UndoWebsiteLive.Version live && _onePages.Contains(live.Id) ? live.Id : null;
         }
     }
 }

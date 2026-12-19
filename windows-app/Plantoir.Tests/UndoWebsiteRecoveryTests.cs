@@ -301,5 +301,58 @@ public sealed class UndoWebsiteRecoveryTests : IDisposable
         await Settle();
         Assert.NotEqual(UndoStepState.Undone, State());
         Assert.Empty(_host.RollBacks());
+        // Netlify's draft is always named before its swap: its message is never asked.
+        Assert.DoesNotContain(_host.Calls(), call => call.StartsWith("onePageLive", StringComparison.Ordinal));
+    }
+
+    // ---- #1071 D4c3: a cut-off Cloudflare Undo known by the one page's message ------
+
+    private const string Cloudflare = "website:TST1O/section1/cloudflare_pages";
+
+    /// <summary>A Cloudflare first deploy, then an Undo by a process now gone, cut off mid-upload: no line names its page; <paramref name="live"/> is live.</summary>
+    private void CloudflareFirstDeployUndoCutOff(string live)
+    {
+        _scribe.WritePage("A", "courses/TST1O/Section 1/Classes/first.md", "---\ntitle: first\n---\nnew\n"u8.ToArray());
+        var after = new JsonObject { ["project"] = "p-1", ["version"] = "cf-new" };
+        var ops = new JsonArray { new JsonObject { ["kind"] = "external", ["target"] = Cloudflare, ["before"] = null, ["after"] = after } };
+        _scribe.Append(_scribe.BeginLine(1, ops, "A", pid: UndoScribe.AProcessThatIsGone));
+        _scribe.Event(1, "applied");
+        _scribe.Event(1, "undoing", new JsonObject { ["process"] = _scribe.Process(UndoScribe.AProcessThatIsGone) });
+        _host.Show("cloudflare_pages", "p-1", new UndoWebsiteLive.Version(live));
+        UndoWebsiteRecovery.UseHost(() => _host);
+    }
+
+    [Fact]
+    public async Task ACutOffCloudflareUndoIsKnownByTheOnePagesMessage()
+    {
+        CloudflareFirstDeployUndoCutOff("one-page-7");
+        _host.Mark("one-page-7");
+        await Settle();
+        Assert.Equal(UndoStepState.Undone, State());
+        Assert.Equal(1, _scribe.Offer().Redo.Seq);
+        Assert.Empty(_host.RollBacks());
+        Assert.Contains("onePageLive cloudflare_pages p-1", _host.Calls());
+    }
+
+    [Fact]
+    public async Task ACutOffCloudflareUndoWithoutTheMessageIsNotTakenForTheOnePage()
+    {
+        CloudflareFirstDeployUndoCutOff("one-page-7");
+        await Settle();
+        Assert.NotEqual(UndoStepState.Undone, State());
+        Assert.Empty(_host.RollBacks());
+    }
+
+    [Fact]
+    public async Task ANetlifyDraftNamedButNeverMadeLiveIsSettledAsNotUndone()
+    {
+        // D4c2's review, LOW 2 (b): the draft named, the deploy still live.
+        FirstDeployUndoCutOff(named: true);
+        _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-new"));
+        await Settle();
+        UndoFoldedStep step = _scribe.Fold().Steps[1];
+        Assert.Equal(UndoStepState.Done, step.State);
+        Assert.True(step.IsOnTheList);
+        Assert.Empty(_host.RollBacks());
     }
 }
