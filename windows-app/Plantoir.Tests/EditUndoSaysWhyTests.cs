@@ -187,7 +187,7 @@ public sealed class EditUndoSaysWhyTests : IDisposable
         var folder = new EditUndoFolder(_root, "A");
         const string relative = "courses/TST1O/section1/One.md";
         Directory.CreateDirectory(Path.GetDirectoryName(folder.Full(relative))!);
-        File.WriteAllText(folder.Full(relative), "# One\n", Encoding.UTF8);
+        File.WriteAllBytes(folder.Full(relative), Encoding.UTF8.GetBytes("# One\n"));
         UndoOutcome made = folder.List.Door().Perform(new UndoStepDraft
         {
             ActionKey = "copyAPage", MadeBy = "menu", WorkingFolder = folder.Folder, Course = "TST1O", Section = 1, Holds = "section",
