@@ -745,20 +745,27 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         UndoKillPoints.hook = nil
     }
 
-    /// The closed process's own exchanges of the first `count` files of the
-    /// folder op, through the mover, before it was closed.
-    func exchangeTheFirst(_ count: Int) throws {
-        let op: UndoOp = try folderOp()
-        var exchanged: Int = 0
-        for path in UndoFolderDeploy.filePaths(of: op) {
-            if exchanged == count {
-                break
-            }
+    /// Undo or Redo of the deploy stopped by a sudden close part way
+    /// through the folder: the process reached the folder (its last
+    /// target) and had moved its first `files` files (sorted, as it moves
+    /// them) when it was closed. Stood in by a close after the last swap,
+    /// then the files it had not reached exchanged back through the mover.
+    func cutAfter(_ direction: UndoDirection, files: Int) throws {
+        UndoKillPoints.hook = { (stop: UndoKillPoint) -> Bool in
+            return stop == .afterTheLastSwap
+        }
+        _ = try move(direction, with: UndoFolderMover.standard)
+        UndoKillPoints.hook = nil
+        XCTAssertEqual(try record().phase, direction == .backward ? .undoing : .redoing, "cut off in flight")
+        let paths: [String] = UndoFolderDeploy.filePaths(of: try folderOp())
+        var index: Int = files
+        while index < paths.count {
+            let path: String = paths[index]
             let result: UndoFolderDeploy.ExchangeResult = UndoFolderDeploy.exchange(
                 siteFolder.appendingPathComponent(path), try heldFile(path), mover: UndoFolderMover.standard
             )
-            XCTAssertEqual(result, .exchanged, "the closed process moved \(path)")
-            exchanged += 1
+            XCTAssertEqual(result, .exchanged, "\(path) not reached")
+            index += 1
         }
     }
 
@@ -778,7 +785,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
             }
         )
         let workingFolder: URL = root
-        await UndoLaunchRecovery.recoverHolding(next, resolveRoot: { (_: UndoWorkingFolder) -> URL? in
+        await UndoRecoveryLeases.recoverHolding(next, resolveRoot: { (_: UndoWorkingFolder) -> URL? in
             return workingFolder
         })
     }
@@ -797,9 +804,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
     func testARedoCutAfterOneFileIsPutBackAtTheNextStart() async throws {
         try await deploy()
         try await choose(.backward)
-        try cutJustAfterItsLine(.forward)
-        XCTAssertEqual(try record().phase, .redoing, "cut off in flight")
-        try exchangeTheFirst(1)
+        try cutAfter(.forward, files: 1)
         try await recoverAtTheNextStart()
         XCTAssertEqual(files(under: siteFolder), siteBefore, "every file is the teacher's old one")
         XCTAssertEqual(copiesLeft(), [], "no spare copy is left")
@@ -813,9 +818,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
     func testAnUndoCutAfterTwoFilesIsPutForwardAtTheNextStart() async throws {
         try await deploy()
         let deployed: [String: Data] = files(under: siteFolder)
-        try cutJustAfterItsLine(.backward)
-        XCTAssertEqual(try record().phase, .undoing, "cut off in flight")
-        try exchangeTheFirst(2)
+        try cutAfter(.backward, files: 2)
         try await recoverAtTheNextStart()
         XCTAssertEqual(files(under: siteFolder), deployed, "every file is the deployed one")
         XCTAssertEqual(copiesLeft(), [])
@@ -840,8 +843,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         try await deploy()
         let deployed: [String: Data] = files(under: siteFolder)
         try await choose(.backward)
-        try cutJustAfterItsLine(.forward)
-        try exchangeTheFirst(UndoFolderDeploy.filePaths(of: try folderOp()).count)
+        try cutAfter(.forward, files: 5)
         try await recoverAtTheNextStart()
         XCTAssertEqual(files(under: siteFolder), deployed, "the deploy's files stay")
         XCTAssertEqual(try record().phase, .done, "recorded as made")
@@ -854,8 +856,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
     func testARedoCutBetweenTheCopiesAndTheRenamesIsPutBackWhole() async throws {
         try await deploy()
         try await choose(.backward)
-        try cutJustAfterItsLine(.forward)
-        try exchangeTheFirst(1)
+        try cutAfter(.forward, files: 1)
         let second: String = try filePath(1)
         let stopped: UndoSeam<Bool> = UndoSeam(false)
         UndoFolderDeploy.stopsAt = { (point: UndoFolderDeploy.ExchangeStop, _: URL) -> Bool in
@@ -881,8 +882,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
     func testARedoCutThenAPageEditedByHandLeavesTheEditAtTheNextStart() async throws {
         try await deploy()
         try await choose(.backward)
-        try cutJustAfterItsLine(.forward)
-        try exchangeTheFirst(1)
+        try cutAfter(.forward, files: 1)
         var notReached: String = ""
         for path in UndoFolderDeploy.filePaths(of: try folderOp()).dropFirst() where siteBefore[path] != nil && notReached.isEmpty {
             notReached = path
@@ -900,8 +900,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
     func testACutMoveALiveProcessHoldsIsUntouched() async throws {
         try await deploy()
         try await choose(.backward)
-        try cutJustAfterItsLine(.forward)
-        try exchangeTheFirst(1)
+        try cutAfter(.forward, files: 1)
         let asLeft: [String: Data] = files(under: siteFolder)
         try await recoverAtTheNextStart(predecessorIsAlive: true)
         XCTAssertEqual(files(under: siteFolder), asLeft, "nothing moved")
