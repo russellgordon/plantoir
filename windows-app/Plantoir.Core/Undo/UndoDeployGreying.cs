@@ -32,7 +32,7 @@ internal sealed record UndoDeployFacts(
         : new(UndoDeployNetwork.IsConnected, UndoDeployTokens.IsSaved, () => DateTimeOffset.UtcNow);
 
     /// <summary>Whether this process is the test host (xUnit loaded), as the mac's <c>RealHome.isInsideTestBundle</c>.</summary>
-    private static bool IsTheTestHost
+    internal static bool IsTheTestHost
     {
         get
         {

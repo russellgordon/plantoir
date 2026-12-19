@@ -101,7 +101,14 @@ public sealed partial class MainWindow
         // just left). HIGH 2: judged again when the folder changes or becomes Ready.
         _editUndo = new EditMenuUndo(TheWindowsOwnFolder, TheEditMenusObsidian());
         EditMenuUndo.ListGivenBack += EditListGivenBack;
-        Activated += (_, _) => JudgeTheEditMenuAgain();
+        // #1071 D5b: coming to the front asks the host again about a Redo
+        // Deploy offered; its answer, when it lands, is drawn here.
+        Activated += (_, _) =>
+        {
+            _editUndo.NoteCameToTheFront();
+            JudgeTheEditMenuAgain();
+        };
+        _editUndo.JudgedAgainByTheHost += EditJudgedAgainByTheHost;
         Workspace.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)
@@ -116,6 +123,7 @@ public sealed partial class MainWindow
         {
             Workspace.UndoResultShownHere -= ShowTheUndoResultHere;
             EditMenuUndo.ListGivenBack -= EditListGivenBack;
+            _editUndo.JudgedAgainByTheHost -= EditJudgedAgainByTheHost;
             FocusManager.GettingFocus -= KeyboardMoving;
         };
         JudgeTheEditMenuAgain();
@@ -129,6 +137,17 @@ public sealed partial class MainWindow
     {
         if (IsClosed) return;
         DispatcherQueue.TryEnqueue(JudgeTheEditMenuAgain);
+    }
+
+    /// <summary>#1071 D5b: the host's answer judged in, on the thread pool: drawn on this window's thread.</summary>
+    private void EditJudgedAgainByTheHost()
+    {
+        if (IsClosed) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsClosed || _editUndo is null) return;
+            ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
+        });
     }
 
     /// <summary>A refresh point: the front folder's list judged off this thread, then drawn here.</summary>

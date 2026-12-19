@@ -126,6 +126,20 @@ public sealed class EditMenuUndo
     /// <summary>The front folder's list judged again, off the UI thread.</summary>
     public Task Refresh() => _menu.Refresh();
 
+    /// <summary>
+    /// #1071 D5b: the host answered about the Redo Deploy offered and the menu
+    /// was judged again with its answer; raised on the thread pool, so the
+    /// window draws it on its own thread.
+    /// </summary>
+    public event Action? JudgedAgainByTheHost
+    {
+        add => _menu.JudgedAgainByTheHost += value;
+        remove => _menu.JudgedAgainByTheHost -= value;
+    }
+
+    /// <summary>#1071 D5b: this window came to the front (its <c>Activated</c>): the next refresh asks the host again about a Redo Deploy.</summary>
+    public void NoteCameToTheFront() => _menu.NoteCameToTheFront();
+
     /// <summary>Both items as drawn now: the front window's folder and course decide " (CODE)"; a focused text box gives its own plain items.</summary>
     public (EditMenuItemShown Undo, EditMenuItemShown Redo) Shown(string? frontFolder, string? frontCourse, EditUndoTextBox? focused)
     {
