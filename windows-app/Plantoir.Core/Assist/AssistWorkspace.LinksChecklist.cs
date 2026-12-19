@@ -536,8 +536,17 @@ public sealed partial class AssistWorkspace
         // AssistRefusal both the window's and the menu's callers answer.
         var step = NewUndoStep("rollOver", course.Code, section);
         LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
-        SiteRelease? released = newWebsite is null ? null : PlanSiteRelease(step, course, section);
-        if (released is { ReleasedAnything: true }) PlanScheduledPublishesOff(step, course, section, newWebsite!);
+        SiteRelease? released = null;
+        try
+        {
+            released = newWebsite is null ? null : PlanSiteRelease(step, course, section);
+            if (released is { ReleasedAnything: true }) PlanScheduledPublishesOff(step, course, section, newWebsite!);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Planned after the bring-in: it is put back first (#949 S7b3b).
+            throw RefusalForARolloverThatStopped(error, "the section's record and website", section, released);
+        }
         if (step.ChangesAnything)
         {
             // Today's in-memory undo keeps the mac's TWO entries, in its
@@ -555,7 +564,8 @@ public sealed partial class AssistWorkspace
                 // A step left part way is said with publishStoppedPartWay and
                 // the mac's own literal (AssistToolRunner 5351), as ApplyReDate
                 // says "the section's class dates".
-                throw RefusalForAStepThatStopped(error, "the section's record and website", section);
+                // A refused step puts the bring-in back first (#949 S7b3b).
+                throw RefusalForARolloverThatStopped(error, "the section's record and website", section, released);
             }
             recording.DoneInTwo($"started a new website for Section {section}", TheRecordsMoved(step, released));
         }

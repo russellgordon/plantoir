@@ -151,7 +151,8 @@ public static class NetlifyRecords
     /// holds the whole record or nothing. Makes the folder when it is missing.
     /// False, with the written copy removed, when any part fails.
     /// </summary>
-    internal static bool PlaceWhole(byte[] bytes, string place)
+    /// <param name="diesAfterWriting">A test's kill point (<see cref="AssistWorkspace.BringInDiesAfterWriting"/>): asked with the copy written beside; true stops here, the copy left as a process that died would leave it.</param>
+    internal static bool PlaceWhole(byte[] bytes, string place, Func<string, bool>? diesAfterWriting = null)
     {
         string folder = Path.GetDirectoryName(place)!;
         string beside = Path.Combine(folder, HalfWrittenPrefix(place) + Guid.NewGuid().ToString("N")[..8]);
@@ -163,6 +164,7 @@ public static class NetlifyRecords
                 stream.Write(bytes);
                 stream.Flush(flushToDisk: true);
             }
+            if (diesAfterWriting?.Invoke(beside) == true) return false;
             File.Move(beside, place, overwrite: false);
             return true;
         }
