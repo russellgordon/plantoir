@@ -1,0 +1,42 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "        return FileManager.default.fileExists(atPath: heldURL.appendingPathComponent(name).path)",
+  "replace": "        return false",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": [
+   "testASecondRemovalInTheSameSecondAfterUndoTakesItsOwnName"
+  ],
+  "breaks": "#1114: the held place is not looked in"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "        if FileManager.default.fileExists(atPath: archivedURL.appendingPathComponent(name).path) {",
+  "replace": "        if false {",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": [
+   "testASecondArchiveInTheSameSecondNeverAddsToTheFirst"
+  ],
+  "breaks": "#1114: Archived is not looked in"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/CourseArchiver.swift",
+  "find": "        while nameIsInUse(name, archivedURL: archivedURL, heldURL: heldURL) {",
+  "replace": "        while false && nameIsInUse(name, archivedURL: archivedURL, heldURL: heldURL) {",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": [
+   "testASecondRemovalInTheSameSecondAfterUndoTakesItsOwnName",
+   "testASecondArchiveInTheSameSecondNeverAddsToTheFirst"
+  ],
+  "breaks": "#1114: the name is taken anyway when found in use"
+ }
+]

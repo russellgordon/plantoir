@@ -893,9 +893,15 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         }
         let first: String = try XCTUnwrap(listedUnderArchived().first)
         XCTAssertEqual(listedUnderArchived().count, 1)
-        // The course taken out by other means (a second Remove Course in
-        // the same second would name its archive the same; see the notes).
-        try FileManager.default.removeItem(at: courseURL)
+        // The course removed a second time, as on Windows: its archive
+        // takes a name of its own even in the same second (#1114).
+        let reread: Course = Course(
+            code: "ICS3U", directoryURL: courseURL,
+            configuration: try CourseConfiguration(contentsOf: courseURL.appendingPathComponent("course_config.json"))
+        )
+        let second: ScheduledDeployCleanup.RemovalResult = await removeCourse(reread)
+        XCTAssertTrue(second.didRemove, second.problem ?? "")
+        XCTAssertEqual(listedUnderArchived().count, 2, "the second archive has its own name")
         try restoreFromArchive(first)
         XCTAssertTrue(zipsInTheHeldPlace().contains(first), "the restore holds its archive in the held place")
         try prune()

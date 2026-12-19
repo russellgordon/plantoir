@@ -192,7 +192,9 @@ enum CourseArchiver {
         }
         return try await zipping(
             folderPath: course.directoryURL.path,
-            archiveName: timestampedName(prefix: course.code, moment: moment),
+            archiveName: unusedArchiveName(
+                prefix: course.code, moment: moment, courseCode: course.code, coursesDirectoryURL: coursesDirectoryURL
+            ),
             courseCode: course.code,
             coursesDirectoryPath: coursesDirectoryURL.path
         )
@@ -662,7 +664,10 @@ enum CourseArchiver {
         }
         return try await zipping(
             folderPath: sectionURL.path,
-            archiveName: timestampedName(prefix: "\(course.code)-section\(sectionNumber)"),
+            archiveName: unusedArchiveName(
+                prefix: "\(course.code)-section\(sectionNumber)", moment: Date(),
+                courseCode: course.code, coursesDirectoryURL: coursesDirectoryURL
+            ),
             courseCode: course.code,
             coursesDirectoryPath: coursesDirectoryURL.path
         )
@@ -992,13 +997,47 @@ enum CourseArchiver {
         )
     }
 
-    /// "ICS3U_2026-08-09_141530.zip", or with a suffix,
-    /// "ICS3U_backup_2026-08-09_141530_assistant-section1.zip".
+    /// "ICS3U_2026-08-09_141530.zip": the name of a new archive, made at
+    /// `moment`, that no archive already has (#1114).
+    ///
+    /// A name is taken when an archive of it is in Archived
+    /// (`courses/_backups/<CODE>/`) or in the held place of this working
+    /// folder's Undo list (`UndoHeldByZip.heldPlace`), where an undone
+    /// removal keeps its archive for Redo. `zip -r` ADDS to an archive that
+    /// is already there, so a name in use would change the only copy of a
+    /// removed course. A taken name steps on to the next second's, until
+    /// one is free: the name keeps the one shape every reader of the stamp
+    /// reads (Archived, Restore from Archive, the sort order). Windows waits
+    /// for the clock to reach that second instead; the Mac never waits.
     ///
     /// The moment is spelled by `ArchiveStamp`, which is also what reads it
     /// back — a writer with a formatter of its own is how the two came to
     /// disagree in the first place.
-    nonisolated private static func timestampedName(prefix: String, suffix: String = "", moment: Date = Date()) -> String {
-        return "\(prefix)_\(ArchiveStamp.text(for: moment))\(suffix).zip"
+    nonisolated static func unusedArchiveName(
+        prefix: String,
+        moment: Date,
+        courseCode: String,
+        coursesDirectoryURL: URL
+    ) -> String {
+        let archivedURL: URL = coursesDirectoryURL
+            .appendingPathComponent("_backups")
+            .appendingPathComponent(courseCode)
+        let heldURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+            .appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+        var stampedAt: Date = moment
+        var name: String = "\(prefix)_\(ArchiveStamp.text(for: stampedAt)).zip"
+        while nameIsInUse(name, archivedURL: archivedURL, heldURL: heldURL) {
+            stampedAt = stampedAt.addingTimeInterval(1)
+            name = "\(prefix)_\(ArchiveStamp.text(for: stampedAt)).zip"
+        }
+        return name
+    }
+
+    /// Whether an archive named `name` is in Archived or in the held place.
+    nonisolated private static func nameIsInUse(_ name: String, archivedURL: URL, heldURL: URL) -> Bool {
+        if FileManager.default.fileExists(atPath: archivedURL.appendingPathComponent(name).path) {
+            return true
+        }
+        return FileManager.default.fileExists(atPath: heldURL.appendingPathComponent(name).path)
     }
 }
