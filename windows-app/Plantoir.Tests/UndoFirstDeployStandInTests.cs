@@ -37,6 +37,8 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
 
     private void Deployed(params JsonObject[] websiteOps)
     {
+        // The working folder is there, as a deploy's always is.
+        _scribe.WritePage("A", "courses/TST1O/Section 1/Classes/first.md", "---\ntitle: first\n---\nnew\n"u8.ToArray());
         var ops = new JsonArray();
         foreach (JsonObject op in websiteOps) ops.Add(op);
         _scribe.Append(_scribe.BeginLine(1, ops, "A"));
