@@ -375,6 +375,12 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheCopies), UndoScribe.AProcessThatIsGone)).Kind);
         Assert.NotEmpty(CopiesLeft());
 
+        // Recovery settles the spare copies before it goes on.
+        var places = new UndoMovePlaces(_scribe.Places, _host);
+        await places.ReadAheadAsync(_scribe.Fold().Steps[1].Step);
+        _scribe.Door(places: places).Recover();
+        Assert.Empty(CopiesLeft());
+
         Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
         Assert.Equal(SiteBefore(), Files(_site));
         Assert.Empty(CopiesLeft());
