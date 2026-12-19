@@ -314,19 +314,13 @@ internal sealed partial class UndoDoor
         if (plan is UndoCheck.PlanResult.NotReadable or UndoCheck.PlanResult.FolderCannotBeReached)
             return UndoMenuJudged.GreyedPlain(backward);
         ClassNoun noun = UndoMenuTitles.NounOf(root, step.Course);
-        // Known beforehand (#1071 D5a): a web-host leg that cannot be moved greys it, titled, with its line.
-        string? reason = UndoDeployGreying.Reason(step, backward, deployFacts ?? UndoDeployFacts.KnowsNothing, root);
-        // A step left part way whose files read as changed since is greyed by
-        // the plan; a fact that also stops it still gives its line under the
-        // item (the sweep of int/49, point c: it showed none).
         if (plan is not UndoCheck.PlanResult.Ready && RefusalOf(plan).Kind == UndoRefusalKind.ChangedSince)
-            return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun, root) with { Reason = LeftPartWay(record) ? reason : null };
-        if (reason is not null)
+            return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun, root);
+        // Known beforehand (#1071 D5a): a web-host leg that cannot be moved greys it, titled, with its line.
+        if (UndoDeployGreying.Reason(step, backward, deployFacts ?? UndoDeployFacts.KnowsNothing, root) is { } reason)
             return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun, root) with { Reason = reason };
         return UndoMenuJudged.Titled(backward, step, isEnabled: true, noun, root);
     }
-
-    private static bool LeftPartWay(UndoFoldedStep record) => record.State is UndoStepState.Undoing or UndoStepState.Redoing;
 
     /// <summary>Whether a step in flight is one this process gave up on (<see cref="UndoRecovery.AbandonedKeyOf"/>).</summary>
     private bool GivenUpOnHere(UndoFoldedStep record) => GivenUpOnBy(_journal, record, OwnPid);
