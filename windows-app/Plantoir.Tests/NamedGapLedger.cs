@@ -597,8 +597,6 @@ internal static class NamedGapLedger
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
     private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
-    private const string Reason899W28Rollover = "the mac's U3b for #899: the step is the rollover (rollOverTurningOffASchedule), whose site markers are the op kind moveApart, which Windows' replay makes only with W7c; the scheduled publish left apart at Undo and Redo is built on Windows by Win-28";
-    private const string Reason899W7U3b = "the mac's U3b for #899 (2026-11-20): the rollover as one step, whose site markers are the op kind moveApart (judged as move, but an Undo or Redo that finds it changed since leaves it and goes on with the rest: Russell's ruling of 2026-11-19 on Q3, #959), and a step's moveApart ops move as a group, all left apart when any one is changed since (the director's decision of 2026-11-20); a leftover no deploy reads is the op kind setAside, judged as move and standing apart ON ITS OWN, never one of that group, and a deploy set for later put back whose job will start only at the next login is named in startsAtTheNextLogin with its own sentence, undoScheduleStartsAtTheNextLogin (U3b's fix round three, 2026-11-20; which record a deploy reads is undo.netlifyRecordCases, which W7 runs as well); Windows' W7 for #899 builds it (documentation 12, the W7 row); until it lands this app's reader takes moveApart for a kind it does not know, which the contract makes a barrier that is never acted on and never a reason to clear, so nothing it reads is guessed at";
     // the Windows copy of U4c
     // The Windows copy of the mac's #899 u7-22: a change refused because another is still being made.
     private const string Reason899U7_22 = "the mac's u7-22 for #899 (2026-12-15; Win-36 copies it): an action refused because the Undo list is held by another change to the course (the list's lock held, or a step left part way to settle first) says its own first paragraph from undo.wording.refusedForAnotherChange, names filled in, ending with endingForTheCourse when a step of the same course is left part way and with endingWhenTheListIsBusy when the list's lock is held (it covers every course, so no course is named; whenTheListIsBusy), then waitAMoment as a second short paragraph (Round 15 rulings 2 and 3, Round 18), and a restore refused for that reason writes restoreCourseTrailLine or restoreSectionTrailLine, or their WhenTheListIsBusy forms, to the activity trail; Win-36 (2026-12-16) says every sentence whose action makes an Undo step on Windows today (addSection, unitWord, both restores and their trail lines, renameCourse, copyPage, newCourse, timetable, renameFolder, saveCourseSettings, redateClasses, makeRoomForClasses; and addClass since #949 E7); removeCourse and removeSection since #949 S2 (the S2b review), and Restore from Archive's restoreCourse and restoreSection since S3, deployLaterSet and deployLaterCancelled since #949 S6 (Schedule Deploy and Remove Scheduled Deploy make their step); replaceReferenceCourse is said once Windows has Replace Reference Course (#826), so the member stays held";
@@ -767,21 +765,8 @@ internal static class NamedGapLedger
         // checkCases and eleven of its stackCases went from here on 2026-12-18.
         // The one about the next login, and its sentence undoScheduleStartsAtTheNextLogin, are MAC ONLY (#1105):
         // UndoStackContractTests.MacOnlyCases and ContractTests.SaidOnlyOnTheMac, never owed here.
-        // Win-28 (#899) builds the stand-apart rule for a scheduled publish at
-        // Undo and Redo (UndoLeftApartTests); this row's step is the
-        // rollover, whose marker ops are moveApart, which the replay does not
-        // make until W7c: held for the rollover alone.
-        Owed(UndoStackCases, 899, V200, Reason899W28Rollover,
-             "U3b: a deploy set for later that cannot be set again at Undo (launchd refuses it) is left as it is and named as left apart, as a record is; the rest is taken back and the Undo is never refused for it"),
-        // The rollover's traces (moves) below fail by the replay's own guard,
-        // which names the part of the step it does not make yet, before any
-        // door is asked (part three, review 1, LOW 2): they can pass only once
-        // that guard is taken out for moves (W7c). Rename folder's steps and
-        // their traces (folderMoves) pass since W8b-15b and W8b-16.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899W7U3b, "rollOverOntoANewWebsite", "rollOverKeepingTheWebsite"),
-        Owed(UndoActionTraces, 899, V200, Reason899W7U3b,
-             "action-121", "action-122", "action-123", "action-124", "action-125", "action-126",
-             "action-127", "action-128", "action-129", "action-130", "action-131", "action-132"),
+        // Its last row (the deploy set for later that cannot be set again at
+        // Undo, Reason899W28Rollover) went with #949 S7b2b on 2026-12-18.
         // ---- U3c (the mac's U3c for #899, 2026-11-20): its 4 trail events, 12
         // stackCases and 10 recoveryCases were held here under a reason then
         // named Reason899W4c (later named Reason899U4aContentGone, which held

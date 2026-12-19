@@ -227,58 +227,42 @@ public static class LinksChecklist
         offer.Rows.Any(row => !answeredOffered.Contains(Key(row.Place)));
 
     /// <summary>
-    /// Release the published-pages record on EVERY rollover of the section —
-    /// "same" website or "new" (#392 / mac PublishedPagesRecord.release; NOT in
-    /// ReleaseSite, which runs only for a new website): each fragment moves
-    /// into <c>section&lt;N&gt;.published-pages.previous-yyyy-MM-dd_HHmmss/</c>,
-    /// the folder itself is KEPT so an undo can write them back, and the
-    /// answered file goes — and so does the record of classes kept at their
-    /// dates (#475, <see cref="LaterClassesKept"/>). Every write is reported to <paramref name="undo"/>
-    /// so it joins the rollover's own undo entry when one is open.
+    /// Plans the release of the published-pages record into a rollover's ONE
+    /// step (#949 S7b1; the mac's <c>PublishedPagesRecord.release</c> into its
+    /// step, <c>contracts/undo-action-steps.json</c> → <c>rollOverKeepingTheWebsite</c>),
+    /// on EVERY rollover of the section, "same" website or "new" (#392; NOT
+    /// in ReleaseSite, which runs only for a new website): each fragment is a
+    /// plain <c>move</c> into <c>section&lt;N&gt;.published-pages.previous-yyyy-MM-dd_HHmmss/</c>
+    /// (never one of the records' <c>moveApart</c> group), the checklist's
+    /// answered file a removal, and so the record of classes kept at their
+    /// dates (#475, <see cref="LaterClassesKept"/>). Nothing is written here:
+    /// the step makes it all or none, and one Undo takes it back with the dates.
     /// </summary>
-    /// <returns>Where the fragments went, or null when there were none.</returns>
-    public static string? ReleasePublishedPages(string courseDirectory, int section, DateTime now, UndoHistory? undo = null)
+    /// <returns>Where the fragments go, or null when there are none.</returns>
+    internal static string? PlanReleaseOfPublishedPages(UndoActionStep step, string courseDirectory, int section, DateTime now)
     {
         string state = Path.Combine(courseDirectory, ".publish_state");
         string record = Path.Combine(state, $"section{section}.published-pages");
         string? moved = null;
         if (Directory.Exists(record))
         {
-            var fragments = Directory.GetFiles(record);
-            if (fragments.Length > 0)
+            var fragments = Directory.GetFiles(record).OrderBy(path => path, StringComparer.Ordinal).ToList();
+            if (fragments.Count > 0)
             {
                 moved = Path.Combine(state, $"section{section}.published-pages.previous-" +
                     now.ToString("yyyy-MM-dd_HHmmss", System.Globalization.CultureInfo.InvariantCulture));
-                Directory.CreateDirectory(moved);
                 foreach (string fragment in fragments)
-                {
-                    string text = File.ReadAllText(fragment);
-                    string to = Path.Combine(moved, Path.GetFileName(fragment));
-                    undo?.Touch(fragment, text);
-                    undo?.Touch(to, null);
-                    File.WriteAllText(to, text);
-                    File.Delete(fragment);
-                    undo?.Wrote(to, text);
-                    undo?.Wrote(fragment, null);
-                }
+                    step.MoveAFile(fragment, Path.Combine(moved, Path.GetFileName(fragment)), todaysUndoKeepsIt: true);
             }
         }
         string answered = AnsweredPathFor(courseDirectory, section);
-        if (File.Exists(answered))
-        {
-            undo?.Touch(answered, File.ReadAllText(answered));
-            File.Delete(answered);
-            undo?.Wrote(answered, null);
-        }
+        if (step.Exists(answered)) step.Remove(answered);
+        // Today's in-memory undo is told of each as well, as the mac's re-date
+        // change holds them (#949 S7b1 review, M1: copy the mac).
         // The classes kept at their dates (#475, laterClassesKept) are last
-        // term's answer too, released with it — under the same undo entry.
+        // term's answer too, released with it, in the same step.
         string kept = LaterClassesKept.PathFor(courseDirectory, section);
-        if (File.Exists(kept))
-        {
-            undo?.Touch(kept, File.ReadAllText(kept));
-            File.Delete(kept);
-            undo?.Wrote(kept, null);
-        }
+        if (step.Exists(kept)) step.Remove(kept);
         return moved;
     }
 
@@ -307,15 +291,6 @@ public static class LinksChecklist
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
         }
         return places;
-    }
-
-    /// <summary>The undo's other half, for a caller that is not undoing through <see cref="UndoHistory"/>.</summary>
-    public static void PutPublishedPagesBack(string courseDirectory, int section, string released)
-    {
-        string record = Path.Combine(courseDirectory, ".publish_state", $"section{section}.published-pages");
-        Directory.CreateDirectory(record);
-        foreach (string fragment in Directory.GetFiles(released))
-            File.Move(fragment, Path.Combine(record, Path.GetFileName(fragment)), overwrite: true);
     }
 
     public static string AnsweredPathFor(string courseDirectory, int section) =>

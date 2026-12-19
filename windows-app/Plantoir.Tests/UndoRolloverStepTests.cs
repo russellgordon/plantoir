@@ -1,0 +1,625 @@
+using System.Text.Json.Nodes;
+using ModelContextProtocol.Protocol;
+using Plantoir.Core.Assist;
+using Plantoir.Core.Undo;
+using Plantoir.Mcp;
+using Xunit;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// #949 S7b1: a rollover keeping its website is ONE <c>rollOver</c> step
+/// holding the dates, the timetable, the published-pages fragments (each a
+/// plain <c>move</c> into <c>section1.published-pages.previous-&lt;stamp&gt;/</c>)
+/// and the checklist's answers with the classes kept at their dates (each a
+/// <c>writeFile</c> removal), as <c>contracts/undo-action-steps.json</c> →
+/// <c>rollOverKeepingTheWebsite</c> records it. The mac's
+/// <c>UndoRolloverStepTests</c>, the cases that need no website record (those
+/// are S7b2's).
+/// </summary>
+[Collection(SharedActivityState.Name)]
+public sealed class UndoRolloverStepTests : IDisposable
+{
+    // ---- Stored properties ---------------------------------------------------------
+
+    private const string Stamp = "2026-09-08_070000";
+    private readonly UndoScribe _scribe = new();
+
+    // ---- Computed properties -------------------------------------------------------
+
+    private string Folder => _scribe.FullPath("A", "");
+    private string Course => Path.Combine(Folder, "courses", "ICS3U");
+    private string State => Path.Combine(Course, ".publish_state");
+    private string Record => Path.Combine(State, "section1.published-pages");
+    private string Kept => Path.Combine(State, "section1.published-pages.previous-" + Stamp);
+    private string Fragment => Path.Combine(Record, "20260601T120000Z-netlify.json");
+    private string Answered => LinksChecklist.AnsweredPathFor(Course, 1);
+    private string KeptClasses => LaterClassesKept.PathFor(Course, 1);
+    private string Day2 => Path.Combine(Course, "section1", "All Classes", "Unit 1, Day 2.md");
+
+    // ---- Initializer ---------------------------------------------------------------
+
+    public UndoRolloverStepTests()
+    {
+        File.WriteAllText(Path.Combine(Folder, Plantoir.Core.Models.Workspace.MarkerLauncher), "# marker");
+        File.WriteAllText(Path.Combine(Folder, "deploy.ps1"), "# marker");
+        Directory.CreateDirectory(Course);
+        File.WriteAllText(Path.Combine(Course, "course_config.json"), """
+            { "course_code": "ICS3U", "course_name": "A course", "deploy_target": "netlify",
+              "num_sections": 1, "per_section_folders": ["All Classes"], "per_section_files": [],
+              "section_numbers": [1] }
+            """);
+        // Two classes on one day and a remembered timetable: the rollover
+        // re-dates the second class.
+        Class("Unit 1, Day 1");
+        Class("Unit 1, Day 2");
+        TimetableMemory.Write(Folder, "ICS3U", 1, new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10) },
+                              "typed in by hand", new DateOnly(2026, 9, 8));
+    }
+
+    // ---- Functions -------------------------------------------------------------------
+
+    public void Dispose()
+    {
+        _scheduler?.Dispose();
+        TaskScheduling.ForgetTheList();
+        _scribe.Dispose();
+    }
+
+    private void Class(string title)
+    {
+        string full = Path.Combine(Course, "section1", "All Classes", title + ".md");
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, "---\ndraft: false\ncreated: 2026-09-08T07:00:00.000-0400\n---\nBody.\n");
+    }
+
+    /// <summary>Last year's leftovers: one fragment, the checklist's answers, the classes kept at their dates.</summary>
+    private void LastYearsLeftovers()
+    {
+        Directory.CreateDirectory(Record);
+        File.WriteAllText(Fragment, """{"places": ["Concepts/Worksheet"]}""");
+        File.WriteAllText(Answered, """{"offered": [], "leftUnticked": []}""");
+        File.WriteAllText(KeptClasses, """{"answeredAt": "2026-06-01T12:00:00Z", "kept": []}""");
+    }
+
+    private AssistWorkspace Workspace(AssistSurface surface = AssistSurface.LocalWindow, UndoSeams? seams = null,
+                                      long? pid = null, UndoHistory? history = null, IUndoExternalPlaces? places = null) =>
+        new(Folder, new FakeLauncher(), undo: history)
+        {
+            Surface = surface,
+            UndoList = new UndoForThisProcess(_scribe.JournalFolder, null, _scribe.Clock),
+            UndoDoorOfATest = _scribe.Door(seams, pid, places: places),
+            MomentOfTheRollover = new DateTime(2026, 9, 8, 7, 0, 0),
+        };
+
+    private static string RollOver(AssistWorkspace workspace, string website = "same")
+    {
+        CallToolResult answered = new PlantoirTools(workspace)
+            .ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default, pages: null, meetings: null,
+                           firstDay: "", startYear: 0, website: website, rollover: "yes")
+            .GetAwaiter().GetResult();
+        return string.Join("\n", answered.Content.OfType<TextContentBlock>().Select(block => block.Text));
+    }
+
+    private List<JsonObject> Steps()
+    {
+        var steps = new List<JsonObject>();
+        foreach (string segment in Directory.EnumerateFiles(_scribe.JournalFolder, "journal-*.jsonl").Order(StringComparer.Ordinal))
+            foreach (string line in File.ReadAllLines(segment))
+                if (JsonNode.Parse(line) is JsonObject read && (string?)read["event"] == "begin") steps.Add(read["step"]!.AsObject());
+        return steps;
+    }
+
+    private static List<string> OpsOf(JsonObject step)
+    {
+        var ops = new List<string>();
+        foreach (JsonNode? op in step["ops"]!.AsArray())
+            ops.Add($"{op!["kind"]} {op["path"] ?? op["from"]} {op["to"]} {op["standsApart"]}");
+        return ops;
+    }
+
+    /// <summary>
+    /// Every file of the course but the front page, which is recomputed, never
+    /// recorded. Folders are left out: an Undo leaves the emptied kept folder
+    /// <c>previous-&lt;stamp&gt;/</c> behind today (parked in the S7b1 notes).
+    /// </summary>
+    private SortedDictionary<string, string> Contents()
+    {
+        var contents = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in Directory.EnumerateFileSystemEntries(Course, "*", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(Course, path);
+            if (relative == Path.Combine("section1", "index.md")) continue;
+            if (!Directory.Exists(path)) contents[relative] = Convert.ToBase64String(File.ReadAllBytes(path));
+        }
+        return contents;
+    }
+
+    /// <summary>The one step, its ops in the contract's kinds; MUST FAIL with any leftover written outside it or onto the old list.</summary>
+    [Fact]
+    public void KeepingTheWebsiteIsOneStepHoldingTheDatesTimetableFragmentsAndAnswers()
+    {
+        LastYearsLeftovers();
+        var history = new UndoHistory();
+        RollOver(Workspace(history: history));
+
+        JsonObject step = Assert.Single(Steps());
+        Assert.Equal("rollOver", (string?)step["action"]!["key"]);
+        List<string> ops = OpsOf(step);
+        Assert.Contains(ops, op => op.StartsWith("editLine courses/ICS3U/section1/All Classes/Unit 1, Day 2.md"));
+        Assert.Contains("writeFile courses/ICS3U/.internal/timetable/section1.json  ", ops);
+        string move = Assert.Single(ops, op => op.StartsWith(UndoOp.Move + " "));
+        Assert.StartsWith("move courses/ICS3U/.publish_state/section1.published-pages/20260601T120000Z-netlify.json " +
+                          $"courses/ICS3U/.publish_state/section1.published-pages.previous-{Stamp}/20260601T120000Z-netlify.json", move);
+        Assert.DoesNotContain("true", move);
+        Assert.Contains("writeFile courses/ICS3U/.publish_state/section1.links-checklist-answered.json  ", ops);
+        Assert.Contains($"writeFile {Path.GetRelativePath(Folder, KeptClasses).Replace('\\', '/')}  ", ops);
+        Assert.DoesNotContain(ops, op => op.StartsWith(UndoOp.MoveApart) || op.StartsWith(UndoOp.SetAside));
+        Assert.False(File.Exists(Fragment) || File.Exists(Answered) || File.Exists(KeptClasses));
+        Assert.True(File.Exists(Path.Combine(Kept, Path.GetFileName(Fragment))));
+        // Today's Undo keeps the leftovers with the dates, as the mac's
+        // re-date change holds them (#949 S7b1 review, M1).
+        Assert.Contains(history.Entries, entry => entry.Files.Keys.Any(path => path == Answered)
+                                                  && entry.Files.Keys.Any(path => path == Fragment));
+    }
+
+    /// <summary>One Undo puts every file back byte for byte, the made folder taken away; Redo makes it all again.</summary>
+    [Fact]
+    public void OneUndoPutsAllBackByteForByte_AndRedoMakesItAgain()
+    {
+        LastYearsLeftovers();
+        var before = Contents();
+        RollOver(Workspace());
+        var after = Contents();
+        Assert.NotEqual(before, after);
+
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
+        Assert.Equal(before, Contents());
+        Assert.Equal(UndoOutcomeKind.Redone, _scribe.Door().Redo().Kind);
+        Assert.Equal(after, Contents());
+    }
+
+    /// <summary>The dates already right: the release is a rollOver step of its own; MUST FAIL with it made on the old list or not at all.</summary>
+    [Fact]
+    public void TheDatesAlreadyRightReleaseIsOneStepOfItsOwn()
+    {
+        LastYearsLeftovers();
+        var history = new UndoHistory();
+        var workspace = Workspace(history: history);
+        workspace.ReleasePublishedPagesForARollover(workspace.Course("ICS3U")!, 1);
+
+        JsonObject step = Assert.Single(Steps());
+        Assert.Equal("rollOver", (string?)step["action"]!["key"]);
+        Assert.Equal(new[] { UndoOp.WriteFile, UndoOp.WriteFile, UndoOp.Move },
+                     step["ops"]!.AsArray().Select(op => (string)op!["kind"]!).Where(kind => kind != UndoOp.Recompute));
+        Assert.Contains(Assert.Single(history.Entries).Files.Keys, path => path == Answered);
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
+        Assert.True(File.Exists(Fragment) && File.Exists(Answered) && File.Exists(KeptClasses));
+        Assert.Empty(Directory.GetFiles(Kept));
+    }
+
+    /// <summary>Nothing left from last year: no step at all.</summary>
+    [Fact]
+    public void TheDatesAlreadyRightReleaseOfNothingMakesNoStep()
+    {
+        var workspace = Workspace();
+        workspace.ReleasePublishedPagesForARollover(workspace.Course("ICS3U")!, 1);
+        Assert.Empty(Steps());
+    }
+
+    /// <summary>A fragment's kept copy deleted by hand is left alone; the dates and the answers go back.</summary>
+    [Fact]
+    public void TheMenuAndTheAssistantsMakeTheSameStep()
+    {
+        LastYearsLeftovers();
+        var before = Contents();
+        RollOver(Workspace());
+        List<string> fromTheWindow = OpsOf(Assert.Single(Steps()));
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
+        Assert.Equal(before, Contents());
+
+        RollOver(Workspace(AssistSurface.Menu));
+        List<JsonObject> rollOvers = Steps().Where(step => (string?)step["action"]!["key"] == "rollOver").ToList();
+        Assert.Equal(2, rollOvers.Count);
+        Assert.Equal(fromTheWindow, OpsOf(rollOvers[1]));
+    }
+
+    /// <summary>
+    /// Making the step stopped at a swap by a process then gone is settled by
+    /// recovery all or none: the second class's date, the fragment and the
+    /// answers all moved, or none.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void ARolloverStoppedWhileBeingMadeIsSettledWhole(int stopBefore)
+    {
+        LastYearsLeftovers();
+        var before = Contents();
+        var after = AfterACleanRolloverUndone("same");
+        var seams = new UndoSeams { StopsHere = (at, where) => at == "beforeSwap" && where == stopBefore };
+        try { RollOver(Workspace(seams: seams, pid: UndoScribe.AProcessThatIsGone)); } catch (Exception) { }
+
+        _scribe.Door().Recover();
+
+        // All made is every file as a clean rollover leaves it: the dates and
+        // the leftovers both (the S7b1 review's L1).
+        var settled = Contents();
+        Assert.True(settled.SequenceEqual(before) || settled.SequenceEqual(after), "the rollover split");
+    }
+
+    /// <summary>
+    /// What a clean rollover leaves in the course, then undone, so a test can
+    /// compare a stopped one against it. The emptied kept folder an Undo
+    /// leaves (parked in the S7b1 notes) is taken away, so the next kept name
+    /// is the same.
+    /// </summary>
+    private SortedDictionary<string, string> AfterACleanRolloverUndone(string website)
+    {
+        RollOver(Workspace(), website);
+        var after = Contents();
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
+        if (Directory.Exists(Kept) && Directory.GetFileSystemEntries(Kept).Length == 0) Directory.Delete(Kept);
+        return after;
+    }
+
+    /// <summary>An Undo stopped part way is settled all or none at the next start.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void AnUndoStoppedPartWayIsSettledWhole(int stopBefore)
+    {
+        LastYearsLeftovers();
+        var before = Contents();
+        RollOver(Workspace());
+        var after = Contents();
+        var seams = new UndoSeams { StopsHere = (at, where) => at == "beforeSwap" && where == stopBefore };
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, _scribe.Door(seams, UndoScribe.AProcessThatIsGone).Undo().Kind);
+
+        _scribe.Door().Recover();
+
+        var settled = Contents();
+        Assert.True(settled.SequenceEqual(before) || settled.SequenceEqual(after), "the undo split");
+    }
+
+    // ---- Onto a new website: the records in the same step (#949 S7b2a) ----------
+
+    private string Netlify => Path.Combine(Course, ".netlify_sites", "section1.json");
+    private string Cloudflare => Path.Combine(Course, ".cloudflare_sites", "section1.json");
+    private string KeptNetlify => Path.Combine(Course, ".netlify_sites", $"section1.previous-{Stamp}.json");
+    private string KeptCloudflare => Path.Combine(Course, ".cloudflare_sites", $"section1.previous-{Stamp}.json");
+
+    private void LastYearsRecords(bool onTwoHosts = false)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Netlify)!);
+        File.WriteAllText(Netlify, """{"site_id": "last-year"}""");
+        if (!onTwoHosts) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(Cloudflare)!);
+        File.WriteAllText(Cloudflare, """{"project": "last-year"}""");
+    }
+
+    [Theory]
+    [InlineData(AssistSurface.LocalWindow)]
+    [InlineData(AssistSurface.Menu)]
+    public void ARolloverOntoANewWebsiteIsOneStepHoldingItsRecords(AssistSurface surface)
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        var history = new UndoHistory();
+        RollOver(Workspace(surface, history: history), website: "new");
+
+        JsonObject step = Assert.Single(Steps());
+        Assert.Equal("rollOver", (string?)step["action"]!["key"]);
+        List<string> ops = OpsOf(step);
+        string record = Assert.Single(ops, op => op.StartsWith(UndoOp.MoveApart + " "));
+        Assert.StartsWith($"moveApart courses/ICS3U/.netlify_sites/section1.json courses/ICS3U/.netlify_sites/section1.previous-{Stamp}.json", record);
+        Assert.Single(ops, op => op.StartsWith(UndoOp.Move + " "));
+        Assert.True(ops.IndexOf(record) > ops.FindIndex(op => op.StartsWith(UndoOp.Move + " ")), "the record after the fragments");
+        Assert.False(File.Exists(Netlify));
+        Assert.True(File.Exists(KeptNetlify));
+        // Today's Undo keeps the record with the dates, as the mac's (#949 S7b1 review, M1).
+        Assert.Contains(history.Entries, entry => entry.Files.Keys.Any(path => path == Netlify));
+    }
+
+    [Fact]
+    public void TheMenuAndTheAssistantsMakeTheSameStepOntoANewWebsite()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        RollOver(Workspace(), website: "new");
+        List<string> fromTheWindow = OpsOf(Assert.Single(Steps()));
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
+
+        RollOver(Workspace(AssistSurface.Menu), website: "new");
+        List<JsonObject> rollOvers = Steps().Where(step => (string?)step["action"]!["key"] == "rollOver").ToList();
+        Assert.Equal(fromTheWindow, OpsOf(rollOvers[^1]));
+    }
+
+    [Fact]
+    public void AnUndoWithNoDeployPutsTheRecordBack()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        var before = Contents();
+        RollOver(Workspace(), website: "new");
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
+        Assert.Equal(before, Contents());
+    }
+
+    [Fact]
+    public void AnUndoAfterADeployTakesBackTheRestAndLeavesBothRecords()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        string day2Before = File.ReadAllText(Day2);
+        RollOver(Workspace(), website: "new");
+        File.WriteAllText(Netlify, """{"site_id": "this-year"}""");   // the first deploy of the new year
+
+        _scribe.Door().Undo();
+
+        Assert.Equal(day2Before, File.ReadAllText(Day2));
+        Assert.True(File.Exists(Fragment), "the rest is taken back");
+        Assert.Contains("this-year", File.ReadAllText(Netlify));
+        Assert.Contains("last-year", File.ReadAllText(KeptNetlify));
+    }
+
+    [Fact]
+    public void RecordsOnTwoHostsStayApartTogetherWhenOnlyOneWasDeployed()
+    {
+        LastYearsRecords(onTwoHosts: true);
+        RollOver(Workspace(), website: "new");
+        Assert.Equal(2, OpsOf(Assert.Single(Steps())).Count(op => op.StartsWith(UndoOp.MoveApart + " ")));
+        File.WriteAllText(Netlify, """{"site_id": "this-year"}""");
+
+        _scribe.Door().Undo();
+
+        Assert.False(File.Exists(Cloudflare), "a group stands apart together");
+        Assert.True(File.Exists(KeptCloudflare) && File.Exists(KeptNetlify));
+    }
+
+    /// <summary>Stopped at every swap of the step, the record's own included (the S7b2a review's L1).</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    public void ARolloverOntoANewWebsiteStoppedWhileBeingMadeIsSettledWhole(int stopBefore)
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        var before = Contents();
+        var after = AfterACleanRolloverUndone("new");
+        Assert.Equal(before, Contents());
+        var seams = new UndoSeams { StopsHere = (at, where) => at == "beforeSwap" && where == stopBefore };
+        try { RollOver(Workspace(seams: seams, pid: UndoScribe.AProcessThatIsGone), website: "new"); } catch (Exception) { }
+
+        _scribe.Door().Recover();
+
+        var settled = Contents();
+        Assert.True(settled.SequenceEqual(before) || settled.SequenceEqual(after), "the rollover split");
+    }
+
+    /// <summary>
+    /// The dates already right (the window's second turn answering "a new
+    /// one", or the menu): today's in-memory undo keeps the mac's TWO entries,
+    /// in the mac's order (<c>AssistToolRunner.swift</c> 5354 then 5998; the
+    /// mac's <c>testARolloverFromTheWindowIsOneStepAndTodaysUndoKeepsItsTwoEntries</c>).
+    /// MUST FAIL with one entry, or the two swapped.
+    /// </summary>
+    [Fact]
+    public void TheDatesAlreadyRightRolloverOntoANewWebsiteKeepsTheMacsTwoEntriesForToday()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        var history = new UndoHistory();
+        var workspace = Workspace(history: history);
+        workspace.ReleasePublishedPagesForARollover(workspace.Course("ICS3U")!, 1, new AssistWorkspace.WebsiteRelease());
+
+        Assert.Single(Steps());
+        Assert.Equal(2, history.Entries.Count);
+        UndoHistory.Entry pageRecord = history.Entries[0];
+        UndoHistory.Entry website = history.Entries[1];
+        Assert.Equal("set aside the record of pages published last year", pageRecord.Description);
+        Assert.Equal("started a new website for Section 1", website.Description);
+        Assert.Contains(Answered, pageRecord.Files.Keys);
+        Assert.DoesNotContain(Netlify, pageRecord.Files.Keys);
+        Assert.Equal(2, website.Files.Count);
+        Assert.Contains(Netlify, website.Files.Keys);
+        Assert.Contains(KeptNetlify, website.Files.Keys);
+    }
+
+    /// <summary>
+    /// The dates already right and last year's record open in another program
+    /// that lets others read it: the rollover is refused whole with the door's
+    /// "Nothing was changed: …", from the window and from the menu, and every
+    /// course file is as it was (the mac catches it there,
+    /// <c>AssistToolRunner.swift</c> 5347-5353). MUST FAIL with the refusal
+    /// left for no one to catch.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.LocalWindow)]
+    [InlineData(AssistSurface.Menu)]
+    public void ADatesAlreadyRightRolloverWhoseRecordCannotBeMovedSaysNothingWasChanged(AssistSurface surface)
+    {
+        LastYearsRecords();
+        RollOver(Workspace(surface), website: "same");
+        var before = Contents();
+
+        string said;
+        using (new FileStream(Netlify, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            said = RollOver(Workspace(surface), website: "new");
+        }
+
+        Assert.Contains(AssistWorkspace.NothingWasChanged(""), said);
+        Assert.Equal(before, Contents());
+    }
+
+    [Fact]
+    public void AKeptNameIsNeverOneAlreadyOnDisk()
+    {
+        LastYearsRecords();
+        File.WriteAllText(KeptNetlify, "theirs");
+        RollOver(Workspace(), website: "new");
+
+        Assert.Equal("theirs", File.ReadAllText(KeptNetlify));
+        Assert.Contains("last-year", File.ReadAllText(Path.Combine(Course, ".netlify_sites", $"section1.previous-{Stamp}.2.json")));
+        Assert.False(File.Exists(Netlify));
+    }
+
+    [Fact]
+    public void ARecordThatCannotBeReadIsSaidAndTheRestIsOneStep()
+    {
+        LastYearsRecords();
+        Directory.CreateDirectory(Cloudflare);   // a folder where the record would be
+        RollOver(Workspace(), website: "new");
+
+        JsonObject step = Assert.Single(Steps());
+        Assert.Single(OpsOf(step), op => op.StartsWith(UndoOp.MoveApart + " "));
+        Assert.True(File.Exists(KeptNetlify) && Directory.Exists(Cloudflare));
+    }
+
+    // ---- The deploy set for later, turned off in the same step (#949 S7b2b) -----------
+
+    private FakeScheduler? _scheduler;
+
+    private FakeScheduler Scheduler => _scheduler ??= new FakeScheduler(Folder);
+
+    /// <summary>Task Scheduler as the app reaches it, through the fake scheduler: never the real one.</summary>
+    private static IUndoExternalPlaces TaskSchedulerPlaces => new UndoAppExternalPlaces();
+
+    private string ScheduledDeploy(DateTimeOffset when)
+    {
+        string name = Scheduler.AddNew(Folder, "ICS3U", 1, when);
+        Scheduler.Definitions[name] = "<Task><Actions><Exec><Command>" + Path.Combine(Folder, "deploy.ps1") + "</Command></Exec></Actions></Task>";
+        return name;
+    }
+
+    private static List<JsonObject> ExternalOps(JsonObject step)
+    {
+        var externals = new List<JsonObject>();
+        foreach (JsonNode? op in step["ops"]!.AsArray())
+            if ((string?)op!["kind"] == "external") externals.Add(op.AsObject());
+        return externals;
+    }
+
+    /// <summary>The mac's testUndoSetsTheDeployForLaterAgainWhileItsMomentIsAhead; MUST FAIL with the task cancelled outside the step.</summary>
+    [Fact]
+    public void TheScheduleIsTurnedOffInTheStepAndUndoSetsItAgainWhileItsMomentIsAhead()
+    {
+        LastYearsRecords();
+        string name = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+
+        string said = RollOver(Workspace(places: TaskSchedulerPlaces), website: "new");
+
+        Assert.Contains(AssistWording.RolloverTurnedOffTheScheduledPublish, said);
+        JsonObject op = Assert.Single(ExternalOps(Assert.Single(Steps())));
+        Assert.Equal(UndoScheduledDeployPlaces.Family + name, (string?)op["target"]);
+        Assert.NotNull(op["before"]);
+        Assert.Null(op["after"]);
+        Assert.False(Scheduler.Tasks.ContainsKey(name));
+        Assert.False(File.Exists(Netlify));
+
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door(places: TaskSchedulerPlaces).Undo().Kind);
+        Assert.True(Scheduler.Tasks.ContainsKey(name), "set again while its moment is ahead");
+        Assert.True(File.Exists(Netlify));
+    }
+
+    /// <summary>The mac's testADeployForLaterWhoseMomentHasGoneByStaysOffAndIsNamed; MUST FAIL with Undo refused for it.</summary>
+    [Fact]
+    public void AScheduleWhoseMomentHasGoneByStaysOffAndIsNamed()
+    {
+        LastYearsRecords();
+        string name = ScheduledDeploy(DateTimeOffset.Now.AddMinutes(-30));
+        RollOver(Workspace(places: TaskSchedulerPlaces), website: "new");
+        Assert.Single(ExternalOps(Assert.Single(Steps())));
+
+        UndoOutcome undone = _scribe.Door(places: TaskSchedulerPlaces).Undo();
+
+        Assert.Equal(UndoOutcomeKind.Undone, undone.Kind);
+        Assert.Equal(new[] { UndoScheduledDeployPlaces.Family + name }, undone.LeftApart);
+        Assert.False(Scheduler.Tasks.ContainsKey(name));
+        Assert.True(File.Exists(Netlify), "the rest is taken back");
+    }
+
+    /// <summary>The mac's testADeployForLaterThatCannotBeRemovedIsLeftOutAndSaidSo; MUST FAIL with the rollover refused whole, or every external forgotten.</summary>
+    [Fact]
+    public void AScheduleThatCannotBeRemovedIsLeftOutAndSaidSo()
+    {
+        LastYearsRecords();
+        string kept = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        Scheduler.RefusesToDelete.Add(kept);
+
+        string said = RollOver(Workspace(places: TaskSchedulerPlaces), website: "new");
+
+        Assert.Contains(AssistWording.RolloverCouldNotTurnOffTheScheduledPublish, said);
+        Assert.DoesNotContain(AssistWording.RolloverTurnedOffTheScheduledPublish, said);
+        // The refused try is begun and taken back; the one made holds no schedule.
+        JsonObject step = Assert.Single(WindowsActionsOnTheMacFixture.AppliedBegins(_scribe.JournalFolder))["step"]!.AsObject();
+        Assert.Empty(ExternalOps(step));
+        Assert.False(File.Exists(Netlify), "the rest is made");
+        Assert.True(Scheduler.Tasks.ContainsKey(kept));
+    }
+
+    /// <summary>The mac's testUndoLeavesADeployForLaterThatLaunchdRefusesApartAndTakesBackTheRest.</summary>
+    [Fact]
+    public void UndoLeavesAScheduleTaskSchedulerRefusesApartAndTakesBackTheRest()
+    {
+        LastYearsRecords();
+        string day2Before = File.ReadAllText(Day2);
+        string name = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        RollOver(Workspace(places: TaskSchedulerPlaces), website: "new");
+        Scheduler.CreatingFails = true;
+
+        UndoOutcome undone = _scribe.Door(places: TaskSchedulerPlaces).Undo();
+
+        Assert.Equal(UndoOutcomeKind.Undone, undone.Kind);
+        Assert.Equal(new[] { UndoScheduledDeployPlaces.Family + name }, undone.LeftApart);
+        Assert.Equal(day2Before, File.ReadAllText(Day2));
+        Assert.True(File.Exists(Netlify));
+    }
+
+    /// <summary>The mac's testAStepLeftPartWayIsNeverTriedAgainAndIsSaidAsPartWay; MUST FAIL with the step retried.</summary>
+    [Fact]
+    public void AStepLeftPartWayIsNeverTriedAgainAndIsSaidAsPartWay()
+    {
+        LastYearsRecords();
+        string kept = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        Scheduler.RefusesToDelete.Add(kept);
+        var seams = new UndoSeams { PutBackFailsAt = index => index == 0 };
+
+        string said = RollOver(Workspace(seams: seams, places: TaskSchedulerPlaces), website: "new");
+
+        Assert.DoesNotContain("Nothing was changed", said);
+        Assert.Single(Steps());
+    }
+
+    /// <summary>The trail says a schedule was turned off only once the step is made; MUST FAIL with the line written before.</summary>
+    [Fact]
+    public void NoTrailLineForAScheduleWhenTheStepIsNotMade()
+    {
+        string trail = Path.Combine(_scribe.JournalFolder, "..", "trail.txt");
+        Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(trail);
+        try
+        {
+            LastYearsRecords();
+            ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+            var seams = new UndoSeams { StopsHere = (at, where) => at == "beforeSwap" && where == 1 };
+            try { RollOver(Workspace(seams: seams, pid: UndoScribe.AProcessThatIsGone, places: TaskSchedulerPlaces), website: "new"); }
+            catch (Exception) { }
+            string written = File.Exists(trail) ? File.ReadAllText(trail) : "";
+            Assert.DoesNotContain("turned off: the section was rolled over onto a new website", written);
+        }
+        finally { Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
+    }
+}

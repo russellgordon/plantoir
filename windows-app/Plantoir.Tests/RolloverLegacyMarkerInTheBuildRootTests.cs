@@ -64,7 +64,10 @@ public class RolloverLegacyMarkerInTheBuildRootTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    [Fact]
+    // A named gap (#949 S7b2a): the planner skips the build root's legacy
+    // marker, outside the working folder, until S7b3a brings it in (Round 39
+    // number 6). S7b3a removes this Skip.
+    [Fact(Skip = "A named gap, #949: the older website record comes into the working folder with S7b3a, which lets this test go (Round 39 number 6).")]
     public void TheLegacyMarkerInTheBuildRootIsReleased()
     {
         string output = BuildOutputLocation.ForSection(

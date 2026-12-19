@@ -523,15 +523,69 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
-    /// The rollover's release of the published-pages record (#392), recorded
-    /// in this workspace's undo history so "undo that" puts it back.
+    /// The rollover's release of the published-pages record (#392) when the
+    /// dates are already right, so no re-date step is made: a <c>rollOver</c>
+    /// step of its own holding only the release (#949 S7b1), never an entry
+    /// on the old list. Nothing to release: no step.
     /// </summary>
-    public void ReleasePublishedPagesForARollover(Course course, int section)
+    public void ReleasePublishedPagesForARollover(Course course, int section, WebsiteRelease? newWebsite = null)
     {
-        using var recording = UndoHistory.Record(_undo, $"released section {section}'s record of published pages");
-        LinksChecklist.ReleasePublishedPages(course.DirectoryPath, section, DateTime.Now, _undo);
-        recording.Done();
+        // A rollover onto a new website plans its records into this same
+        // step (#949 S7b2a). A refusal is said as the mac says it here
+        // (AssistToolRunner 5347-5353): "Nothing was changed: …", an
+        // AssistRefusal both the window's and the menu's callers answer.
+        var step = NewUndoStep("rollOver", course.Code, section);
+        LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
+        SiteRelease? released = newWebsite is null ? null : PlanSiteRelease(step, course, section);
+        if (released is { ReleasedAnything: true }) PlanScheduledPublishesOff(step, course, section, newWebsite!);
+        if (step.ChangesAnything)
+        {
+            // Today's in-memory undo keeps the mac's TWO entries, in its
+            // order: "set aside the record of pages published last year"
+            // (AssistToolRunner 5354), then "started a new website" holding
+            // the records (5998); the run file's ruling. Undo takes back the
+            // website first, then the page record.
+            using var recording = UndoHistory.Record(_undo, "set aside the record of pages published last year");
+            try
+            {
+                MakeTheRolloverStep(step, course.Code, newWebsite);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // A step left part way is said by the mac with its own phrase
+                // for "the section's record and website", which Windows has no
+                // constant for: parked for the director (S7b2 fix notes).
+                if (error is UndoStepLeftPartWayException) throw;
+                throw new AssistRefusal(NothingWasChanged(error));
+            }
+            recording.DoneInTwo($"started a new website for Section {section}", TheRecordsMoved(step, released));
+        }
+        if (newWebsite is not null) newWebsite.Released = released;
     }
+
+    /// <summary>The records' old and kept places, as today's undo was told of them: the mac's "started a new website" entry.</summary>
+    private static List<string> TheRecordsMoved(UndoActionStep step, SiteRelease? released)
+    {
+        var paths = new List<string>();
+        if (released is null) return paths;
+        var moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string record in released.Moved) moved.Add(Path.GetFullPath(record));
+        foreach (var (from, to) in step.MovesTodaysUndoKeeps)
+        {
+            if (!moved.Contains(Path.GetFullPath(from))) continue;
+            paths.Add(from);
+            paths.Add(to);
+        }
+        return paths;
+    }
+
+    /// <summary>
+    /// The moment a rollover's kept names are stamped with: null in the app
+    /// (now); a test fixes it to lay or compare a kept name (the mac's
+    /// <c>DeployCommand.momentForATest</c>). Per workspace, set before use on
+    /// the workspace's own thread, so nothing is shared between threads.
+    /// </summary>
+    internal DateTime? MomentOfTheRollover { get; set; }
 
     // ---- The trail (activityTrail.mustRecord) ----------------------------
 

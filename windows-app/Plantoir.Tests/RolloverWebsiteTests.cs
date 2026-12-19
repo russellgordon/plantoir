@@ -39,6 +39,17 @@ public class RolloverWebsiteTests : IDisposable
         _scheduler = new FakeScheduler(_folder);
     }
 
+    /// <summary>
+    /// A deploy set for later Task Scheduler can read back (#949 S7b2b: the
+    /// rollover reads it into its step; one whose program is not there is
+    /// cannot tell, and is said as not turned off).
+    /// </summary>
+    private void ScheduledDeploy()
+    {
+        string name = _scheduler.AddNew(_folder, "ICS3U", 1);
+        _scheduler.Definitions[name] = "<Task><Actions><Exec><Command>" + Path.Combine(_folder, "deploy.ps1") + "</Command></Exec></Actions></Task>";
+    }
+
     public void Dispose()
     {
         _scheduler.Dispose();
@@ -310,17 +321,38 @@ public class RolloverWebsiteTests : IDisposable
         Directory.CreateDirectory(record);
         string fragment = Path.Combine(record, "20260901T120000Z-netlify.json");
         File.WriteAllText(fragment, "{}");
+        // #949 S7b1: inside the rollover's ONE step, never on the old list.
         var undo = new UndoHistory();
-        var tools = new PlantoirTools(new AssistWorkspace(_folder, _launcher, undo: undo));
-        int before = undo.Entries.Count;
+        var list = new Plantoir.Core.Undo.UndoForThisProcess(Path.Combine(_folder, "undo-list"), null);
+        var tools = new PlantoirTools(new AssistWorkspace(_folder, _launcher, undo: undo)
+        {
+            Surface = AssistSurface.LocalWindow,
+            UndoList = list,
+        });
 
         await tools.ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default,
                                   pages: null, meetings: null, firstDay: "", startYear: 0,
                                   website: "same", rollover: "yes");
 
         Assert.False(File.Exists(fragment), "a rollover releases the record");
-        Assert.Equal(before + 1, undo.Entries.Count);
-        Assert.True(undo.Undo().Succeeded);
+        // Today's in-memory undo follows the mac (#949 S7b1 review M1): the
+        // record rides in the re-date's own entry, beside its pages
+        // (AssistToolRunner.swift, the window's rollover appends the released
+        // files to the re-date's change), so one "undo that" takes both back.
+        bool oneEntryHoldsTheDatesAndTheRecord = false;
+        foreach (UndoHistory.Entry entry in undo.Entries)
+        {
+            bool holdsAPage = false;
+            bool holdsTheRecord = false;
+            foreach (string path in entry.Files.Keys)
+            {
+                if (path.EndsWith(".md", StringComparison.Ordinal)) holdsAPage = true;
+                if (path.Contains(".publish_state", StringComparison.Ordinal) && path.EndsWith("20260901T120000Z-netlify.json", StringComparison.Ordinal)) holdsTheRecord = true;
+            }
+            if (holdsAPage && holdsTheRecord) oneEntryHoldsTheDatesAndTheRecord = true;
+        }
+        Assert.True(oneEntryHoldsTheDatesAndTheRecord, "today's undo keeps the record in the re-date's own entry, as the mac's does");
+        Assert.Equal(Plantoir.Core.Undo.UndoOutcomeKind.Undone, list.Door().Undo().Kind);
         Assert.True(File.Exists(fragment), "one undo puts the record back with the dates");
     }
 
@@ -385,7 +417,7 @@ public class RolloverWebsiteTests : IDisposable
     [Fact]
     public async Task StartingANewWebsiteTurnsOffAScheduledPublish()
     {
-        _scheduler.AddNew(_folder, "ICS3U", 1);
+        ScheduledDeploy();
 
         string said = await ReDate(rollover: "yes", website: "new");
 
@@ -400,7 +432,7 @@ public class RolloverWebsiteTests : IDisposable
     [Fact]
     public async Task AScheduledPublishThatCouldNotBeTurnedOffSaysSo()
     {
-        _scheduler.AddNew(_folder, "ICS3U", 1);
+        ScheduledDeploy();
         _scheduler.DeletingFails = true;
 
         string said = await ReDate(rollover: "yes", website: "new");
@@ -433,7 +465,7 @@ public class RolloverWebsiteTests : IDisposable
     [Fact]
     public async Task KeepingTheSameWebsiteLeavesAScheduledPublishAlone()
     {
-        _scheduler.AddNew(_folder, "ICS3U", 1);
+        ScheduledDeploy();
         await ReDate(rollover: "yes", website: "same");
         Assert.Empty(_scheduler.Deleted);
     }
@@ -574,16 +606,26 @@ public class RolloverWebsiteTests : IDisposable
     [Fact]
     public async Task RollOverSectionDoesNotSayNeverPublishedAboutASectionItCouldNotRelease()
     {
+        // #949 S7b2a: the record is found unmovable when the rollover's one
+        // step is made, so the whole rollover is refused with the door's own
+        // sentence and nothing is changed, as on the mac.
         string marker = Path.Combine(_folder, "courses", "ICS3U", ".netlify_sites", "section1.json");
-        using var held = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read);
+        SortedDictionary<string, string> before = EveryFileAndItsBytes(Path.Combine(_folder, "courses", "ICS3U"));
+        string said;
+        using (new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            said = await new PlantoirTools(Open()).RollOverSection(
+                "ICS3U", 1, timetable: ATimetableFile(), block: "F", cancellation: default,
+                pages: null, meetings: null, firstDay: "", startYear: 2026);
+        }
 
-        string said = await new PlantoirTools(Open()).RollOverSection(
-            "ICS3U", 1, timetable: ATimetableFile(), block: "F", cancellation: default,
-            pages: null, meetings: null, firstDay: "", startYear: 2026);
-
-        Assert.Contains(AssistWording.RolloverCouldNotStartANewWebsite(".netlify_sites/section1.json"),
-                        said);
+        Assert.Contains(AssistWorkspace.NothingWasChanged("“section1.json”"), said);
+        Assert.DoesNotContain(AssistWording.RolloverCouldNotStartANewWebsite(".netlify_sites/section1.json"), said);
         Assert.DoesNotContain(AssistWording.RolloverHadNoWebsiteYet, said);
+        SortedDictionary<string, string> after = EveryFileAndItsBytes(Path.Combine(_folder, "courses", "ICS3U"));
+        Assert.Equal(string.Join(" | ", before.Keys), string.Join(" | ", after.Keys));
+        foreach (KeyValuePair<string, string> file in before)
+            Assert.True(file.Value == after[file.Key], file.Key + " changed");
     }
 
     /// <summary>
@@ -597,7 +639,7 @@ public class RolloverWebsiteTests : IDisposable
     [Fact]
     public async Task RollOverSectionLeavesAScheduledPublishAloneWhenItCouldNotRelease()
     {
-        _scheduler.AddNew(_folder, "ICS3U", 1);
+        ScheduledDeploy();
         string marker = Path.Combine(_folder, "courses", "ICS3U", ".netlify_sites", "section1.json");
         using var held = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read);
 
@@ -763,5 +805,23 @@ public class RolloverWebsiteTests : IDisposable
         string full = Path.Combine(_folder, "courses", course, "section1", "All Classes", title + ".md");
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         File.WriteAllText(full, $"---\ndraft: false\ncreated: {date}T07:00:00.000-0400\n---\nBody.\n");
+    }
+
+    /// <summary>Every file under <paramref name="root"/> and its bytes, to show a refused rollover changed nothing.</summary>
+    private static SortedDictionary<string, string> EveryFileAndItsBytes(string root)
+    {
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            byte[] bytes;
+            using (var reading = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var copy = new MemoryStream())
+            {
+                reading.CopyTo(copy);
+                bytes = copy.ToArray();
+            }
+            files[Path.GetRelativePath(root, path)] = Convert.ToHexString(bytes);
+        }
+        return files;
     }
 }

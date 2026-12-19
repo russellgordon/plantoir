@@ -109,6 +109,19 @@ public sealed class UndoHistory
         /// Left without finishing, so nothing is remembered. A nested scope
         /// does nothing at all here: the outermost call owns the entry.
         /// </summary>
+        /// <summary>
+        /// Finish as TWO entries, as the mac's dates-already-right rollover
+        /// records them (#949 S7b2 fix): the files in <paramref name="laterPaths"/>
+        /// become a later entry named <paramref name="laterDescription"/>, the
+        /// rest stay in this one. An empty half is not remembered.
+        /// </summary>
+        public void DoneInTwo(string laterDescription, IReadOnlyCollection<string> laterPaths)
+        {
+            if (_settled || !_owns) return;
+            _settled = true;
+            _history!.EndInTwo(laterDescription, laterPaths);
+        }
+
         public void Dispose()
         {
             if (_settled || !_owns) return;
@@ -147,6 +160,30 @@ public sealed class UndoHistory
             _entries.Add(new Entry(_description, DateTime.Now, touched));
             while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
         }
+        _open = null;
+    }
+
+    /// <summary>
+    /// Finish recording as two entries: the files in <paramref name="laterPaths"/>
+    /// in a later one named <paramref name="laterDescription"/>, the rest in
+    /// the first. A half that changed nothing is not remembered.
+    /// </summary>
+    internal void EndInTwo(string laterDescription, IReadOnlyCollection<string> laterPaths)
+    {
+        if (_open is null) return;
+        var later = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string path in laterPaths) later.Add(path);
+        var first = new Dictionary<string, FileState>(StringComparer.OrdinalIgnoreCase);
+        var second = new Dictionary<string, FileState>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, state) in _open)
+        {
+            if (state.Before == state.After) continue;
+            if (later.Contains(path)) second[path] = state;
+            else first[path] = state;
+        }
+        if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first));
+        if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second));
+        while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
         _open = null;
     }
 

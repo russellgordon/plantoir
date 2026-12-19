@@ -273,8 +273,15 @@ public sealed class UndoActionTraceContractTests
                     var expected = call.GetProperty("ops").EnumerateArray().Select(op => op.GetString()!).ToList();
                     if (measured.OwnFile is { } ownOp)
                     {
+                        // Among the files' ops, as the step makes them: after
+                        // the last file op, so before a move that carries no
+                        // edit (#949 S7b1, rollOverKeepingTheWebsite); with no
+                        // file op, before the first recompute.
+                        var fileKinds = new HashSet<string> { UndoOp.EditLine, UndoOp.WriteFile, UndoOp.EditJson, UndoOp.ReplaceText };
+                        int lastFileOp = expected.FindLastIndex(kind => fileKinds.Contains(kind));
                         int firstRecompute = expected.IndexOf(UndoOp.Recompute);
-                        expected.Insert(firstRecompute < 0 ? expected.Count : firstRecompute, ownOp.Op);
+                        int at = lastFileOp >= 0 ? lastFileOp + 1 : firstRecompute < 0 ? expected.Count : firstRecompute;
+                        expected.Insert(at, ownOp.Op);
                     }
                     Assert.True(expected.SequenceEqual(LastBeginsOpKinds(scribe)),
                                 $"{where}: ops {string.Join(",", LastBeginsOpKinds(scribe))}");
@@ -335,6 +342,15 @@ public sealed class UndoActionTraceContractTests
                         WindowsActionsOnTheMacFixture.TheSchedulesAre(where, laid, heldAsLaid: outcome.Kind == UndoOutcomeKind.Undone, setByTheStep);
                     Assert.True(call.GetProperty("expect").GetString() == outcome.Word, $"{where}: came to {outcome.Word}");
                     if (call.TryGetProperty("seq", out JsonElement seq)) Assert.True(seq.GetInt64() == outcome.Seq, where);
+                    // Each website record left apart, a deploy's new one in
+                    // its place (#949 S7b2a, action-124 and 125).
+                    if (call.TryGetProperty("leftApart", out JsonElement leftApart))
+                    {
+                        var namedApart = new List<string>();
+                        foreach (JsonElement place in leftApart.EnumerateArray()) namedApart.Add(place.GetString()!);
+                        Assert.True(namedApart.Order(StringComparer.Ordinal).SequenceEqual(outcome.LeftApart.Order(StringComparer.Ordinal)),
+                                    $"{where}: left apart {string.Join(" | ", outcome.LeftApart)}");
+                    }
                     if (outcome.Word == "changedSince")
                     {
                         Assert.True(call.GetProperty("path").GetString() == outcome.Refusal?.Path, $"{where}: named {outcome.Refusal?.Path}");
@@ -366,6 +382,13 @@ public sealed class UndoActionTraceContractTests
                     scribe.WritePage("A", path, Encoding.UTF8.GetBytes(edited!));
                     break;
                 }
+                case "deploy":
+                    // A deploy after the rollover: a new website record where
+                    // the old one stood, written outside any step (#949
+                    // S7b2a, action-124 and 125).
+                    scribe.WritePage("A", call.GetProperty("path").GetString()!,
+                                     new UTF8Encoding(false).GetBytes(call.GetProperty("text").GetString()!));
+                    break;
                 case "note":
                     scribe.Note();
                     break;
@@ -494,9 +517,10 @@ public sealed class UndoActionTraceContractTests
         {
             foreach (JsonNode? op in ops)
             {
-                // A recompute names no file; a move names its from and to
-                // (LastBeginsFolderMoves).
-                if ((string?)op!["kind"] is UndoOp.Recompute or UndoOp.Move or UndoOp.External) continue;
+                // A recompute names no file; a move, a moveApart among them
+                // (#949 S7b2a), names its from and to (LastBeginsFolderMoves,
+                // LastBeginsFileMoves).
+                if ((string?)op!["kind"] is UndoOp.Recompute or UndoOp.Move or UndoOp.MoveApart or UndoOp.External) continue;
                 string path = (string)op["path"]!;
                 if (!paths.Contains(path)) paths.Add(path);
             }

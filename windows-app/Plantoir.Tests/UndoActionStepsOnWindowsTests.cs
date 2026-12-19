@@ -41,6 +41,7 @@ internal static class WindowsActionsOnTheMacFixture
         "preview", "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth", "renameCourse",
         "renameCourseWithASchedule",
         "scheduleDeploy", "scheduleDeployReplacing", "cancelScheduledDeploy",
+        "rollOverKeepingTheWebsite", "rollOverOntoANewWebsite",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -60,6 +61,10 @@ internal static class WindowsActionsOnTheMacFixture
         {
             ["reDateClasses"] = ("courses/ICS3U/.internal/timetable/section1.json", UndoOp.WriteFile,
                 "Windows' re-date has always written down the timetable it re-dated onto (source \"block <block>\"), so a block read from a school calendar is remembered for the next re-date; the mac's SectionReDatePlanner.apply writes none. It is a file of the re-date's own step, so one Undo puts the pages and the timetable back together"),
+            ["rollOverKeepingTheWebsite"] = ("courses/ICS3U/.internal/timetable/section1.json", UndoOp.WriteFile,
+                "the rollover is Windows' re-date under its own key (#949 S7b1), so it writes down the timetable as the re-date does, in the same step"),
+            ["rollOverOntoANewWebsite"] = ("courses/ICS3U/.internal/timetable/section1.json", UndoOp.WriteFile,
+                "the rollover is Windows' re-date under its own key (#949 S7b1), so it writes down the timetable as the re-date does, in the same step as its website records (#949 S7b2a)"),
         };
 
     /// <summary>
@@ -143,6 +148,16 @@ internal static class WindowsActionsOnTheMacFixture
         if (recorded.GetProperty("name").GetString() == "reDateClasses")
         {
             LayTheSectionNeedingReDating(workingFolder, recorded);
+            return;
+        }
+        // A rollover keeping the website (#949 S7b1): the re-date's section,
+        // and each file the step moves laid at its from, holding its content.
+        if (recorded.GetProperty("name").GetString() is "rollOverKeepingTheWebsite" or "rollOverOntoANewWebsite")
+        {
+            LayTheSectionNeedingReDating(workingFolder, recorded);
+            foreach (JsonElement move in recorded.GetProperty("moves").EnumerateArray())
+                WriteAt(workingFolder, move.GetProperty("from").GetString()!,
+                        new UTF8Encoding(false).GetBytes(move.GetProperty("content").GetString()!));
             return;
         }
         if (recorded.GetProperty("name").GetString() == "showTodaysClassOnTheFrontPage")
@@ -1027,6 +1042,8 @@ internal static class WindowsActionsOnTheMacFixture
             "addCurriculumMentions" => tools.AddCurriculumMentions(Course, 1, page: "Loops", codes: "A1.1"),
             "rememberTimetable" => tools.RememberTimetable(Course, 1, "2026-09-08; 2026-09-10; 2026-09-14"),
             "reDateClasses" => tools.ReDateClasses(Course, 1).GetAwaiter().GetResult(),
+            "rollOverKeepingTheWebsite" => RollOverKeepingTheWebsite(tools, workspace),
+            "rollOverOntoANewWebsite" => RollOverOntoANewWebsite(tools, workspace),
             "writeHowITeach" => tools.WriteHowITeach(Course, "I start every class with a question."),
             "getReadyForTheStartOfTheYear" => tools.PrepareForStartOfYear(Course, 1, workspace.PlanStartOfYear(Course, 1).Code),
             "makeRoomForClasses" => tools.MakeRoomForClasses(Course, 1, unit: 1, atDay: 2),
@@ -1035,6 +1052,27 @@ internal static class WindowsActionsOnTheMacFixture
             _ => throw new InvalidOperationException($"{stepName}: no Windows action is converted for it yet"),
         };
         return string.Join("\n", answered.Content.OfType<TextContentBlock>().Select(block => block.Text));
+    }
+
+    /// <summary>
+    /// The built-in assistant's rollover keeping last year's website, its
+    /// kept names stamped at the recorded moment (2026-09-08 07:00, the
+    /// contract's <c>previous-2026-09-08_070000</c>).
+    /// </summary>
+    private static CallToolResult RollOverKeepingTheWebsite(PlantoirTools tools, AssistWorkspace workspace)
+    {
+        workspace.MomentOfTheRollover = new DateTime(2026, 9, 8, 7, 0, 0);
+        return tools.ReDateClasses(Course, 1, website: "same", rollover: "yes").GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// The built-in assistant's rollover onto a new website (#949 S7b2a), at
+    /// the recorded moment: its website record released in the same step.
+    /// </summary>
+    private static CallToolResult RollOverOntoANewWebsite(PlantoirTools tools, AssistWorkspace workspace)
+    {
+        workspace.MomentOfTheRollover = new DateTime(2026, 9, 8, 7, 0, 0);
+        return tools.ReDateClasses(Course, 1, website: "new", rollover: "yes").GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -1444,9 +1482,11 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
             }
             // A folder moved whole names no file: its from, to and listing's hash (#899 W8b-15b).
             // A file's own move names its from, to and its bytes' hash (#899 Win-17).
-            if (kind == UndoOp.Move && op["sha"] is not null)
+            // A website record the rollover sets apart is a moveApart, a file's
+            // own move by its kind (#949 S7b2a).
+            if (kind is UndoOp.Move or UndoOp.MoveApart && op["sha"] is not null)
             {
-                fileMoves.Add((string)op["from"]! + " -> " + (string)op["to"]! + " " + (string)op["sha"]!);
+                fileMoves.Add(kind + " " + (string)op["from"]! + " -> " + (string)op["to"]! + " " + (string)op["sha"]!);
                 continue;
             }
             if (kind == UndoOp.Move)
@@ -1485,8 +1525,8 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         {
             foreach (JsonElement moved in recordedFileMoveList.EnumerateArray())
             {
-                if (moved.TryGetProperty("standsApart", out JsonElement apart) && apart.ValueKind == JsonValueKind.True) continue;
-                recordedFileMoves.Add(moved.GetProperty("from").GetString() + " -> " + moved.GetProperty("to").GetString()
+                bool standsApart = moved.TryGetProperty("standsApart", out JsonElement apart) && apart.ValueKind == JsonValueKind.True;
+                recordedFileMoves.Add((standsApart ? UndoOp.MoveApart : UndoOp.Move) + " " + moved.GetProperty("from").GetString() + " -> " + moved.GetProperty("to").GetString()
                                       + " " + UndoCheck.Sha(new UTF8Encoding(false).GetBytes(moved.GetProperty("content").GetString()!)));
             }
         }
@@ -1494,8 +1534,13 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         var recordedKinds = recorded.GetProperty("ops").EnumerateArray().Select(op => op.GetString()!).ToList();
         if (holdsOneMore)
         {
+            // A file's op, so after the files and before a move that
+            // carries no edit (opKinds.wholeOps' order), else before the
+            // first recompute.
+            int firstMove = recordedKinds.IndexOf(UndoOp.Move);
             int firstRecompute = recordedKinds.IndexOf(UndoOp.Recompute);
-            recordedKinds.Insert(firstRecompute < 0 ? recordedKinds.Count : firstRecompute, ownFile.Op);
+            int at = firstMove >= 0 ? firstMove : firstRecompute < 0 ? recordedKinds.Count : firstRecompute;
+            recordedKinds.Insert(at, ownFile.Op);
         }
         Assert.True(recordedKinds.SequenceEqual(kinds), $"{name}: ops {string.Join(",", kinds)}");
         var recordedRecomputes = new List<string>();

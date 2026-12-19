@@ -418,6 +418,14 @@ internal static class UndoTraceEdits
 internal sealed class UndoMemoryPlaces : IUndoExternalPlaces
 {
     private readonly Dictionary<string, UndoJson> _values = new(StringComparer.Ordinal);
+    private bool _refusesScheduledDeploys;
+
+    /// <summary>Every later write to a <c>scheduledDeploy:</c> target refused, as Task Scheduler refuses one (the cases' <c>theScheduleCannotBeSetNow</c>).</summary>
+    internal bool RefusesScheduledDeploys
+    {
+        get { lock (_values) return _refusesScheduledDeploys; }
+        set { lock (_values) _refusesScheduledDeploys = value; }
+    }
 
     public UndoExternalReading Read(string target)
     {
@@ -428,6 +436,7 @@ internal sealed class UndoMemoryPlaces : IUndoExternalPlaces
     {
         lock (_values)
         {
+            if (_refusesScheduledDeploys && target.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal)) return false;
             if (value is null) _values.Remove(target);
             else _values[target] = value;
         }
@@ -447,6 +456,7 @@ internal static class UndoKindsForTheCases
     internal const string Settings = "courses/TST1O/settings.json";
     internal const string Notes = "courses/TST1O/notes.md";
     internal const string Preference = "preference:undoCasesPreference";
+    internal const string Schedule = "scheduledDeploy:org.plantoir.deploy.undo-cases";
     internal const string AsidePage = "courses/TST1O/old/a.md";
     internal const string AsidePageMoved = "courses/TST1O/a.md";
     internal const string FrontPage = "courses/TST1O/Section 1/index.md";
