@@ -254,6 +254,126 @@ final class RemoveCourseAsksAboutObsidianTests: XCTestCase {
         XCTAssertEqual(noDeploy.message, ScheduledDeployCleanup.removeCourseObsidianQuestion)
     }
 
+    /// A deploy set for later for a section of this course in this working
+    /// folder, as `ScheduledDeploy.propertyList` writes one.
+    func plantAScheduledDeploy(courseCode: String = "ICS3U", sectionNumber: Int) throws {
+        let label: String = ScheduledDeploy.agentLabel(
+            courseCode: courseCode, sectionNumber: sectionNumber, workingFolder: workingFolderURL
+        )
+        var plist: [String: Any] = [:]
+        plist["Label"] = label
+        plist["WorkingDirectory"] = workingFolderURL.path
+        plist["ProgramArguments"] = [
+            "/Applications/Plantoir.app/Contents/MacOS/Plantoir",
+            ScheduledDeploy.runFlag,
+            "/tmp/\(label).sh",
+            ScheduledDeploy.sectionFlag,
+            workingFolderURL.path,
+            courseCode,
+            String(sectionNumber),
+        ]
+        plist["EnvironmentVariables"] = [
+            ScheduledDeploy.scheduledForKey: ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600))
+        ]
+        let data: Data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        let agentsDirectory: URL = try XCTUnwrap(ScheduledDeploy.launchAgentsDirectoryOverride)
+        try data.write(to: agentsDirectory.appendingPathComponent("\(label).plist"))
+    }
+
+    /// The deploy a planted section had is gone: its moment passed while
+    /// Remove Course was undone, so the Undo did not set it again.
+    func takeAwayTheScheduledDeploy(courseCode: String = "ICS3U", sectionNumber: Int) throws {
+        let label: String = ScheduledDeploy.agentLabel(
+            courseCode: courseCode, sectionNumber: sectionNumber, workingFolder: workingFolderURL
+        )
+        let agentsDirectory: URL = try XCTUnwrap(ScheduledDeploy.launchAgentsDirectoryOverride)
+        try FileManager.default.removeItem(at: agentsDirectory.appendingPathComponent("\(label).plist"))
+    }
+
+    /// The contract's Redo question with its paragraph filled as Remove
+    /// Course's is: the plain question's own sentence for these sections.
+    func redoQuestionInTheContractsWords(sections: [Int]) throws -> String {
+        let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
+        let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
+        let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        let cancellation: [String: Any] = try XCTUnwrap(rules["scheduledDeployCancellation"] as? [String: Any])
+        let cancellationWording: [String: Any] = try XCTUnwrap(cancellation["wording"] as? [String: Any])
+        var sentenceKey: String = "confirmationCourseRemovedSeveralSections"
+        if sections.count == 1 {
+            sentenceKey = "confirmationCourseRemovedOneSection"
+        }
+        let sentence: String = try XCTUnwrap(cancellationWording[sentenceKey] as? String)
+            .replacingOccurrences(of: "{sections}", with: CourseRenamer.listed(sections))
+            .replacingOccurrences(of: "{course}", with: "ICS3U")
+        let question: String = try XCTUnwrap(wording["redoRemoveCourseObsidianQuestionWithScheduledDeploys"] as? String)
+        return question.replacingOccurrences(of: "{scheduledDeploys}", with: sentence)
+    }
+
+    /// The hold's request for Redo Remove Course of this test's course.
+    func redoRemoveCourseRequest() -> UndoObsidianHold.Request {
+        let place: String = coursesDirectoryURL.appendingPathComponent("ICS3U").path
+        return UndoObsidianHold.Request(question: .redoRemoveCourse, from: place, after: .takenOut, openVaultPaths: [place])
+    }
+
+    /// Round 39 number 3: with a deploy set for later, Redo Remove Course's
+    /// question says it, filled as Remove Course's own question is, for one
+    /// section and for several. MUST FAIL with the paragraph left out, or
+    /// the several-sections sentence used for one.
+    func testRedoRemoveCourseWithAScheduledDeploySaysItInTheQuestion() throws {
+        try prepare()
+        _ = try makeCourse()
+        try plantAScheduledDeploy(sectionNumber: 1)
+        XCTAssertEqual(
+            EditUndoCommandsModel.obsidianQuestionNow(for: redoRemoveCourseRequest()),
+            try redoQuestionInTheContractsWords(sections: [1])
+        )
+        try plantAScheduledDeploy(sectionNumber: 2)
+        XCTAssertEqual(
+            EditUndoCommandsModel.obsidianQuestionNow(for: redoRemoveCourseRequest()),
+            try redoQuestionInTheContractsWords(sections: [1, 2])
+        )
+    }
+
+    /// Without a deploy set for later, the plain Redo question, byte for
+    /// byte. MUST FAIL with the paragraph added when none is set.
+    func testRedoRemoveCourseWithNoScheduledDeployAsksThePlainQuestion() throws {
+        try prepare()
+        _ = try makeCourse()
+        let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
+        let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
+        let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        XCTAssertEqual(
+            EditUndoCommandsModel.obsidianQuestionNow(for: redoRemoveCourseRequest()),
+            try XCTUnwrap(wording["redoRemoveCourseObsidianQuestion"] as? String)
+        )
+        // Another course's deploy is not this course's.
+        try plantAScheduledDeploy(courseCode: "MPM2D", sectionNumber: 1)
+        XCTAssertEqual(
+            EditUndoCommandsModel.obsidianQuestionNow(for: redoRemoveCourseRequest()),
+            try XCTUnwrap(wording["redoRemoveCourseObsidianQuestion"] as? String)
+        )
+    }
+
+    /// The deploys are read at the Redo: one whose moment passed while
+    /// Remove Course was undone was not set again, so it is not named.
+    /// MUST FAIL with the sections Remove Course turned off named instead.
+    func testRedoRemoveCourseReadsTheDeploysAtTheRedo() throws {
+        try prepare()
+        _ = try makeCourse()
+        try plantAScheduledDeploy(sectionNumber: 1)
+        try plantAScheduledDeploy(sectionNumber: 2)
+        try takeAwayTheScheduledDeploy(sectionNumber: 1)
+        XCTAssertEqual(
+            EditUndoCommandsModel.obsidianQuestionNow(for: redoRemoveCourseRequest()),
+            try redoQuestionInTheContractsWords(sections: [2])
+        )
+        try takeAwayTheScheduledDeploy(sectionNumber: 2)
+        XCTAssertEqual(
+            EditUndoCommandsModel.obsidianQuestionNow(for: redoRemoveCourseRequest()),
+            CourseRenamer.obsidianQuestion(for: .redoRemoveCourse, openVaultCount: 1)
+        )
+    }
+
     // MARK: - 3. The words are the contract's
 
     func testTheWordsAreTheContracts() throws {

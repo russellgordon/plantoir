@@ -1017,10 +1017,15 @@ final class EditUndoCommandsModel {
         }
         let alert: NSAlert = NSAlert()
         alert.messageText = CourseRenamer.obsidianHoldTitle(course: request.courseFolderName)
-        alert.informativeText = CourseRenamer.obsidianQuestion(for: request.question, openVaultCount: request.openVaultPaths.count)
+        alert.informativeText = obsidianQuestionNow(for: request)
         alert.addButton(withTitle: CourseRenamer.obsidianHoldButton(for: holdDirection))
         alert.addButton(withTitle: "Cancel")
         return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+    }
+
+    /// The hold's question as it is asked now.
+    static func obsidianQuestionNow(for request: UndoObsidianHold.Request) -> String {
+        return CourseRenamer.obsidianQuestion(for: request.question, openVaultCount: request.openVaultPaths.count)
     }
 
     /// Whether the list's move moved a step.
