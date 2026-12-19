@@ -501,9 +501,10 @@ public sealed class UndoActionTraceContractTests
         {
             foreach (JsonNode? op in ops)
             {
-                // A recompute names no file; a move names its from and to
-                // (LastBeginsFolderMoves).
-                if ((string?)op!["kind"] is UndoOp.Recompute or UndoOp.Move or UndoOp.External) continue;
+                // A recompute names no file; a move, a moveApart among them
+                // (#949 S7b2a), names its from and to (LastBeginsFolderMoves,
+                // LastBeginsFileMoves).
+                if ((string?)op!["kind"] is UndoOp.Recompute or UndoOp.Move or UndoOp.MoveApart or UndoOp.External) continue;
                 string path = (string)op["path"]!;
                 if (!paths.Contains(path)) paths.Add(path);
             }

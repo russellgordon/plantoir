@@ -324,8 +324,23 @@ public class RolloverWebsiteTests : IDisposable
                                   website: "same", rollover: "yes");
 
         Assert.False(File.Exists(fragment), "a rollover releases the record");
+        // Today's in-memory undo follows the mac (#949 S7b1 review M1): the
+        // record rides in the re-date's own entry, beside its pages
+        // (AssistToolRunner.swift, the window's rollover appends the released
+        // files to the re-date's change), so one "undo that" takes both back.
+        bool oneEntryHoldsTheDatesAndTheRecord = false;
         foreach (UndoHistory.Entry entry in undo.Entries)
-            Assert.DoesNotContain(entry.Files.Keys, path => path.Contains(".publish_state"));
+        {
+            bool holdsAPage = false;
+            bool holdsTheRecord = false;
+            foreach (string path in entry.Files.Keys)
+            {
+                if (path.EndsWith(".md", StringComparison.Ordinal)) holdsAPage = true;
+                if (path.Contains(".publish_state", StringComparison.Ordinal) && path.EndsWith("20260901T120000Z-netlify.json", StringComparison.Ordinal)) holdsTheRecord = true;
+            }
+            if (holdsAPage && holdsTheRecord) oneEntryHoldsTheDatesAndTheRecord = true;
+        }
+        Assert.True(oneEntryHoldsTheDatesAndTheRecord, "today's undo keeps the record in the re-date's own entry, as the mac's does");
         Assert.Equal(Plantoir.Core.Undo.UndoOutcomeKind.Undone, list.Door().Undo().Kind);
         Assert.True(File.Exists(fragment), "one undo puts the record back with the dates");
     }
@@ -580,16 +595,23 @@ public class RolloverWebsiteTests : IDisposable
     [Fact]
     public async Task RollOverSectionDoesNotSayNeverPublishedAboutASectionItCouldNotRelease()
     {
+        // #949 S7b2a: the record is found unmovable when the rollover's one
+        // step is made, so the whole rollover is refused with the door's own
+        // sentence and nothing is changed, as on the mac.
         string marker = Path.Combine(_folder, "courses", "ICS3U", ".netlify_sites", "section1.json");
-        using var held = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read);
+        SortedDictionary<string, string> before = EveryFileAndItsBytes(Path.Combine(_folder, "courses"));
+        string said;
+        using (new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            said = await new PlantoirTools(Open()).RollOverSection(
+                "ICS3U", 1, timetable: ATimetableFile(), block: "F", cancellation: default,
+                pages: null, meetings: null, firstDay: "", startYear: 2026);
+        }
 
-        string said = await new PlantoirTools(Open()).RollOverSection(
-            "ICS3U", 1, timetable: ATimetableFile(), block: "F", cancellation: default,
-            pages: null, meetings: null, firstDay: "", startYear: 2026);
-
-        Assert.Contains(AssistWording.RolloverCouldNotStartANewWebsite(".netlify_sites/section1.json"),
-                        said);
+        Assert.Contains(AssistWorkspace.NothingWasChanged("“section1.json”"), said);
+        Assert.DoesNotContain(AssistWording.RolloverCouldNotStartANewWebsite(".netlify_sites/section1.json"), said);
         Assert.DoesNotContain(AssistWording.RolloverHadNoWebsiteYet, said);
+        Assert.Equal(before, EveryFileAndItsBytes(Path.Combine(_folder, "courses")));
     }
 
     /// <summary>
@@ -769,5 +791,23 @@ public class RolloverWebsiteTests : IDisposable
         string full = Path.Combine(_folder, "courses", course, "section1", "All Classes", title + ".md");
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         File.WriteAllText(full, $"---\ndraft: false\ncreated: {date}T07:00:00.000-0400\n---\nBody.\n");
+    }
+
+    /// <summary>Every file under <paramref name="root"/> and its bytes, to show a refused rollover changed nothing.</summary>
+    private static SortedDictionary<string, string> EveryFileAndItsBytes(string root)
+    {
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            byte[] bytes;
+            using (var reading = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var copy = new MemoryStream())
+            {
+                reading.CopyTo(copy);
+                bytes = copy.ToArray();
+            }
+            files[Path.GetRelativePath(root, path)] = Convert.ToHexString(bytes);
+        }
+        return files;
     }
 }

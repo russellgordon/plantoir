@@ -108,16 +108,21 @@ public sealed class RollOverCouldNotTellTests : IDisposable
     }
 
     /// <summary>
-    /// Guard: a record that was read and could not be moved (held open by
-    /// another program, readers allowed) keeps today's sentence.
+    /// A record that was read and could not be moved (held open by another
+    /// program, readers allowed) is found when the rollover's one step is
+    /// made, so the WHOLE rollover is refused and "Nothing was changed" is
+    /// true, said with the door's own refusal sentence, as on the mac
+    /// (DeployCommand.planSiteRelease files only an unreadable record apart;
+    /// makeTheRolloverStep throws the step's refusal) (#949 S7b2a).
     /// </summary>
     [Fact]
-    public async Task ARecordThatCouldNotBeMovedStillSaysItCouldNotBeMovedOff()
+    public async Task ARecordThatCouldNotBeMovedRefusesTheWholeRollover()
     {
         string directory = Path.Combine(_course, ".netlify_sites");
         Directory.CreateDirectory(directory);
         string record = Path.Combine(directory, "section1.json");
         File.WriteAllText(record, """{"name": "ics3u-s1-2025-gordon"}""");
+        SortedDictionary<string, string> before = EveryFileAndItsBytes(_course);
 
         string said;
         using (new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -125,9 +130,10 @@ public sealed class RollOverCouldNotTellTests : IDisposable
             said = Summary(await Apply(Menu(), "new"));
         }
 
-        Assert.Contains(AssistWording.RolloverCouldNotStartANewWebsiteFromTheMenu(".netlify_sites/section1.json"), said);
+        Assert.StartsWith(AssistWorkspace.NothingWasChanged("“section1.json”"), said);
+        Assert.DoesNotContain(AssistWording.RolloverCouldNotStartANewWebsiteFromTheMenu(".netlify_sites/section1.json"), said);
         Assert.DoesNotContain(Contract("rolloverCouldNotTellFromTheMenu"), said);
-        Assert.True(File.Exists(record));
+        Assert.Equal(before, EveryFileAndItsBytes(_course));
     }
 
     // ---- Helpers ---------------------------------------------------------------------------
@@ -164,5 +170,23 @@ public sealed class RollOverCouldNotTellTests : IDisposable
         string full = Path.Combine(_course, "section1", "All Classes", title + ".md");
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         File.WriteAllText(full, $"---\ndraft: false\ncreated: {date}T07:00:00.000-0400\n---\nBody.\n");
+    }
+
+    /// <summary>Every file under <paramref name="root"/> and its bytes, to show a refused rollover changed nothing.</summary>
+    private static SortedDictionary<string, string> EveryFileAndItsBytes(string root)
+    {
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            byte[] bytes;
+            using (var reading = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var copy = new MemoryStream())
+            {
+                reading.CopyTo(copy);
+                bytes = copy.ToArray();
+            }
+            files[Path.GetRelativePath(root, path)] = Convert.ToHexString(bytes);
+        }
+        return files;
     }
 }

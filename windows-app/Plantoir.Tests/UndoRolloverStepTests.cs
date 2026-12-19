@@ -226,7 +226,11 @@ public sealed class UndoRolloverStepTests : IDisposable
     /// </summary>
     [Theory]
     [InlineData(1)]
+    [InlineData(2)]
     [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
     public void ARolloverStoppedWhileBeingMadeIsSettledWhole(int stopBefore)
     {
         LastYearsLeftovers();
@@ -246,7 +250,11 @@ public sealed class UndoRolloverStepTests : IDisposable
     /// <summary>An Undo stopped part way is settled all or none at the next start.</summary>
     [Theory]
     [InlineData(1)]
+    [InlineData(2)]
     [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
     public void AnUndoStoppedPartWayIsSettledWhole(int stopBefore)
     {
         LastYearsLeftovers();

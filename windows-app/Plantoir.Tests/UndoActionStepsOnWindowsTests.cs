@@ -1482,9 +1482,11 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
             }
             // A folder moved whole names no file: its from, to and listing's hash (#899 W8b-15b).
             // A file's own move names its from, to and its bytes' hash (#899 Win-17).
-            if (kind == UndoOp.Move && op["sha"] is not null)
+            // A website record the rollover sets apart is a moveApart, a file's
+            // own move by its kind (#949 S7b2a).
+            if (kind is UndoOp.Move or UndoOp.MoveApart && op["sha"] is not null)
             {
-                fileMoves.Add((string)op["from"]! + " -> " + (string)op["to"]! + " " + (string)op["sha"]!);
+                fileMoves.Add(kind + " " + (string)op["from"]! + " -> " + (string)op["to"]! + " " + (string)op["sha"]!);
                 continue;
             }
             if (kind == UndoOp.Move)
@@ -1523,8 +1525,8 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         {
             foreach (JsonElement moved in recordedFileMoveList.EnumerateArray())
             {
-                if (moved.TryGetProperty("standsApart", out JsonElement apart) && apart.ValueKind == JsonValueKind.True) continue;
-                recordedFileMoves.Add(moved.GetProperty("from").GetString() + " -> " + moved.GetProperty("to").GetString()
+                bool standsApart = moved.TryGetProperty("standsApart", out JsonElement apart) && apart.ValueKind == JsonValueKind.True;
+                recordedFileMoves.Add((standsApart ? UndoOp.MoveApart : UndoOp.Move) + " " + moved.GetProperty("from").GetString() + " -> " + moved.GetProperty("to").GetString()
                                       + " " + UndoCheck.Sha(new UTF8Encoding(false).GetBytes(moved.GetProperty("content").GetString()!)));
             }
         }
