@@ -1,4 +1,4 @@
-# #949 S7b, split: S7b1 (written, unproven) and S7b2 (brief only)
+# #949 S7b, split: S7b1 (proven in VM A) and S7b2 (brief only)
 
 S7b1 started 09:19 (2026-12-18), hard stop 10:59; stopped early on the run's
 wind-down. Tests NOT run, tree NOT compiled (no Windows build here).
@@ -41,6 +41,45 @@ not-yet-made `previous-<stamp>/` folder makes its folder (UndoSwap 612
 suggests yes). Not written: `UndoRolloverStepTests`, kill tests, the rows
 file. Parked: a refusal of the dates-already-right release has no sentence
 of its own (propagates as before).
+
+## S7b1 finished (2026-12-18 evening)
+
+Started 18:50, hard stop 20:30. `origin/dev` 52bc7e991 merged in (clean).
+Tests-first order was lost for the product code already written (c3bc54219);
+`UndoRolloverStepTests` was committed before the fixes it then drove.
+
+- Proven: classes passed 17 of 17 in VM A (767 passed, 2 skipped, 769 total,
+  bd34d23c1). Skips: the older one, and `AKeptCopyDeletedByHandIsLeftAlone`
+  (parked, below).
+- Fixes the tests drove, each seen red first: the leftovers are planned
+  BEFORE the timetable (the step's files then run in the contract's order,
+  Windows' own timetable file last); the answers' and kept classes' removals
+  are never mirrored onto `UndoHistory` (`UndoActionStep.Remove` takes
+  `todaysUndoKeepsIt`, as `Write` does); the two older tests and
+  `RolloverWebsiteTests.TheRecordIsReleasedInsideTheReDatesOwnUndoEntry` go
+  through the step (today's Undo keeps its own dates entry, as the mac's
+  `...TodaysUndoKeepsItsTwoEntries`; none of the leftovers is on it).
+- Unchecked point 1 (trace replay, own timetable file, action-127 to 132):
+  NO as it stood: the replay put the own file's op before the first
+  recompute; it now goes after the last file op (before a move that carries
+  no edit), which leaves every other trace's order as it was. All six pass.
+- Unchecked point 2 (a move into the not-yet-made `previous-<stamp>/`):
+  the move makes its folder (yes); Undo puts the file back but LEAVES THE
+  EMPTIED FOLDER behind (not taken away as the contract's trace says; the
+  trace replay does not measure folders). Not built; parked.
+- Must-fail rows: `vm-tools/guest/949-s7b1-mustfail.json`, 6 rows, never run.
+
+### Parked (S7b1)
+
+- Undo of a rollover leaves an empty hidden folder `previous-<stamp>` behind
+  in the course's publish state; the mac's trace takes it away.
+- A last-year page record copy the teacher deleted by hand: today the whole
+  Undo of the rollover is refused (as for any plain move changed since); the
+  brief wanted the rest put back. Test written and skipped, a ruling first.
+- A refusal of the dates-already-right release (no sentence of its own): the
+  teacher would see the general "could not ..." reply of Roll Over to a New
+  Year when the class dates were already right and the release of last
+  year's page record could not be made (a file of it locked or unreadable).
 
 ## S7b2 brief (for a cold start)
 
