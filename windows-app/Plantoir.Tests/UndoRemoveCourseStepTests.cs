@@ -292,12 +292,17 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.Equal("section1", (string?)removal["heldBy"]!["inZip"]);
         Assert.NotNull(removal["heldBy"]!["leftOut"]);
         var named = new List<string>();
+        var moves = new List<string>();
         foreach (JsonNode? op in step["ops"]!.AsArray())
         {
             if ((string?)op!["kind"] == "external") named.Add((string)op["target"]!);
+            // #949 E3g: the archive's own move from the held place back into Archived.
+            else if ((string?)op["kind"] == "move") moves.Add((string)op["from"]! + " -> " + (string)op["to"]!);
             else if ((string?)op["kind"] != "removeTree" && !named.Contains((string)op["path"]!)) named.Add((string)op["path"]!);
         }
         Assert.Equal(new[] { "courses/ICS3U/course_config.json", "scheduledDeploy:" + one }, named);
+        string archiveName = Path.GetFileName(archive);
+        Assert.Equal(new[] { "courses/_backups/.plantoir-undo-held/" + archiveName + " -> courses/_backups/ICS3U/" + archiveName }, moves);
         Assert.Equal(new[] { 2 }, TheCourse().Configuration.SectionNumbers);
         Assert.False(_scheduler.Tasks.ContainsKey(one));
         Assert.True(_scheduler.Tasks.ContainsKey(two), "another section's deploy was touched");

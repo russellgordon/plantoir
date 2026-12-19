@@ -776,7 +776,11 @@ public static class CourseArchiver
         // format). The cost is at most a second's wait, only when two land in
         // one second.
         string archivePath = Path.Combine(backupsDir, TimestampedName(prefix, DateTime.Now, suffix));
-        for (int attempt = 0; File.Exists(archivePath) && attempt < 3; attempt++)
+        // #949 E3g: an archive whose removal is undone keeps its name in the
+        // held place, where its Redo takes it back from; the name is taken.
+        string heldPlace = Path.Combine(WorkingFolderOf(coursesDirectory), UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
+        bool NameIsTaken(string path) => File.Exists(path) || File.Exists(Path.Combine(heldPlace, Path.GetFileName(path)));
+        for (int attempt = 0; NameIsTaken(archivePath) && attempt < 3; attempt++)
         {
             Thread.Sleep(1000 - DateTime.Now.Millisecond + 10);
             archivePath = Path.Combine(backupsDir, TimestampedName(prefix, DateTime.Now, suffix));
