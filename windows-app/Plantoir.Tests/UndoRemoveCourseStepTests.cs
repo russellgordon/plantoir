@@ -702,6 +702,83 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.False(IsHeld(name));
     }
 
+    // ---- #949 E3g2: the prune knows a removal's archive ----------------------------
+
+    /// <summary>The Archived list's item for this archive (Restore from Archive's input).</summary>
+    private ArchivedItem ArchivedItemFor(string archive)
+    {
+        foreach (ArchivedItem item in Workspace.FindArchivedItems(Folder))
+        {
+            if (string.Equals(Path.GetFullPath(item.FilePath), Path.GetFullPath(archive), StringComparison.OrdinalIgnoreCase)) return item;
+        }
+        throw new Xunit.Sdk.XunitException("the archive is not in the Archived list: " + archive);
+    }
+
+    private void RestoreFromArchive(string archive, UndoForThisProcess list)
+    {
+        var courses = new List<Course>();
+        if (ScheduledRun.ReadCourse(Folder, "ICS3U") is { } course) courses.Add(course);
+        CourseRestorer.Restore(ArchivedItemFor(archive), Courses, courses, list);
+    }
+
+    /// <summary>Another change on the same list: a second course, removed (it never touches ICS3U's archive).</summary>
+    private void RemoveAnotherCourse(UndoForThisProcess list)
+    {
+        string other = Path.Combine(Courses, "ICS4U");
+        Directory.CreateDirectory(Path.Combine(other, "section1"));
+        File.WriteAllText(Path.Combine(other, "course_config.json"), Settings.Replace("ICS3U", "ICS4U", StringComparison.Ordinal));
+        File.WriteAllText(Path.Combine(other, "section1", "index.md"), "# Other\n");
+        CourseArchiver.ArchiveAndRemoveCourse(ScheduledRun.ReadCourse(Folder, "ICS4U")!, Courses, list);
+    }
+
+    private void Prune(UndoForThisProcess list) => list.Journal.WithLock(writer => list.Door().RecoverThenPrune(writer));
+
+    /// <summary>E3g2 walk 1. Remove; Restore from Archive; Undo; another change (the restore is dropped); Undo twice: the undone removal's archive stays held, by content and identity, and Redo Remove Course works.</summary>
+    [Fact]
+    public void AnUndoneRemovalsArchiveOutlivesADroppedRestoreOfIt()
+    {
+        UndoForThisProcess list = List();
+        string archive = Remove(list);
+        string name = Path.GetFileName(archive);
+        UndoTrashIdentity identity = IdentityAt(archive);
+        RestoreFromArchive(archive, list);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        RemoveAnotherCourse(list);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.True(CourseIsBackExactly());
+        Prune(list);
+
+        Assert.True(IsHeld(name), "the prune deleted the archive an undone removal on the list names");
+        Assert.Equal(identity, IdentityAt(Path.Combine(HeldPlace, name)));
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.False(Directory.Exists(Place));
+        Assert.Equal(name, ListedArchiveHoldsTheCourse());
+    }
+
+    /// <summary>E3g2 walk 2. A Remove Course rolled back; the course removed again; the first archive restored: the prune leaves the restore's held archive where its step needs it, and Undo Restore from Archive works.</summary>
+    [Fact]
+    public void ARolledBackRemovalsArchiveRestoredLaterStaysWithTheRestore()
+    {
+        UndoForThisProcess list = List();
+        Assert.ThrowsAny<UndoStepStoppedByATestException>(() => Remove(list, Door(list, "afterBegin")));
+        new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail).JudgeAtOnce(list.Journal.Read().Folded.Highest);
+        Prune(list);
+        string first = Path.Combine(Courses, "_backups", "ICS3U", Assert.Single(ListedUnderArchived()));
+        Assert.True(CourseIsBackExactly());
+        Remove(list);
+        RestoreFromArchive(first, list);
+        string name = Path.GetFileName(first);
+        Assert.True(IsHeld(name), "the restore holds its archive in the held place");
+        Prune(list);
+
+        Assert.True(IsHeld(name), "the prune moved the archive a restore on the list names back into Archived");
+        Assert.DoesNotContain(name, ListedUnderArchived());
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(Directory.Exists(Place));
+        Assert.Contains(name, ListedUnderArchived());
+    }
+
     /// <summary>The listed archive holds the course as it was zipped: judged by content, never by presence.</summary>
     private string ListedArchiveHoldsTheCourse()
     {
