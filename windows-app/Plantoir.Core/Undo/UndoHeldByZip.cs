@@ -374,7 +374,11 @@ internal static class UndoHeldByZip
             string from = ZipReadAt(step, heldBy, backward: false);
             if (!string.Equals(from, heldBy.Zip, StringComparison.Ordinal))
             {
-                if (neverWhollyMade) PutBack(from, heldBy.Zip, heldBy.Identity, root);
+                // #949 E3g2: never an archive a step on the list names (a restore of it holds it there).
+                if (neverWhollyMade)
+                {
+                    if (namedOnTheList is null || !namedOnTheList.Contains(from)) PutBack(from, heldBy.Zip, heldBy.Identity, root);
+                }
                 else held.Add((from, heldBy.Identity));
             }
             if (heldBy.LeftOut is { } leftOut) held.Add((leftOut.Zip, leftOut.Identity));
