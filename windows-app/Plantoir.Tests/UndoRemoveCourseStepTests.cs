@@ -779,6 +779,32 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.Contains(name, ListedUnderArchived());
     }
 
+    /// <summary>E3g2's low (#949 D line lows 4). Walk 2, then the done restore leaves the list with the rolled-back removal still in the list's files: the restore's held archive goes for good with it (S1), never back under Archived beside the live course.</summary>
+    [Fact]
+    public void ARestoreLeavingTheListTakesItsArchiveEvenWithAnOlderRolledBackRemovalOfIt()
+    {
+        UndoForThisProcess list = List();
+        Assert.ThrowsAny<UndoStepStoppedByATestException>(() => Remove(list, Door(list, "afterBegin")));
+        new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail).JudgeAtOnce(list.Journal.Read().Folded.Highest);
+        Prune(list);
+        string first = Path.Combine(Courses, "_backups", "ICS3U", Assert.Single(ListedUnderArchived()));
+        string second = Path.GetFileName(Remove(list));
+        RestoreFromArchive(first, list);
+        string name = Path.GetFileName(first);
+        Assert.True(IsHeld(name), "the restore holds its archive in the held place");
+
+        list.Journal.WithLock(writer =>
+        {
+            writer.Append(new JsonObject { ["seq"] = writer.Folded.Highest, ["event"] = "cleared", ["reason"] = "changedSince" });
+            list.Door().RecoverThenPrune(writer);
+        });
+
+        Assert.True(CourseIsBackExactly());
+        Assert.False(IsHeld(name), "the restore's held archive was kept after its step left the list");
+        Assert.DoesNotContain(name, ListedUnderArchived());
+        Assert.Contains(second, ListedUnderArchived());
+    }
+
     /// <summary>The listed archive holds the course as it was zipped: judged by content, never by presence.</summary>
     private string ListedArchiveHoldsTheCourse()
     {
