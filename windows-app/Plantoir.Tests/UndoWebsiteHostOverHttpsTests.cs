@@ -195,7 +195,7 @@ public sealed class UndoWebsiteHostOverHttpsTests
     }
 
     [Fact]
-    public void EachCredentialIsReadOncePerHost()
+    public void EachCredentialIsReadOncePerMove()
     {
         int reads = 0;
         var secrets = new UndoWebsiteSecrets(target => { Interlocked.Increment(ref reads); return target == UndoWebsiteSecrets.NetlifyTokenTarget ? NetlifyToken : null; });
@@ -270,5 +270,43 @@ public sealed class UndoWebsiteHostOverHttpsTests
         Assert.NotSame(menu.WebsiteHost, menu.WebsiteHost);
         EditUndoMenu assistant = menu.ForFolder("C:\\folder");
         Assert.NotSame(assistant.WebsiteHost, assistant.WebsiteHost);
+    }
+
+    /// <summary>
+    /// #1071 D3a2 fix: the next move asks Credential Manager again. A token
+    /// replaced between two moves (deploy.ps1 does that) is the one the second
+    /// move sends, and a read that failed at the first move is read again at
+    /// the next. No mac test checks this; the mac's new host per move is
+    /// <c>EditUndoCommands.swift</c> near 409.
+    /// </summary>
+    [Fact]
+    public void TheNextMoveReadsTheCredentialAgain()
+    {
+        const string replaced = "tok-NETLIFY-replaced-2b1e";
+        int reads = 0;
+        string? answer = null;
+        bool failing = true;
+        string? Read(string target)
+        {
+            Interlocked.Increment(ref reads);
+            if (failing) throw new InvalidOperationException("cannot read");
+            return target == UndoWebsiteSecrets.NetlifyTokenTarget ? answer : null;
+        }
+        var menu = new EditUndoMenu(() => null, folder => throw new InvalidOperationException(),
+                                    website: () => new UndoWebsiteHostOverHttps(() => "", new UndoWebsiteSecrets(Read), new HttpClient(_http), null));
+
+        Assert.False(menu.WebsiteHost.MakeLive("netlify", "s-1", "a"));
+        Assert.Empty(_http.Seen());
+        failing = false;
+        answer = NetlifyToken;
+        menu.WebsiteHost.MakeLive("netlify", "s-1", "b");
+        answer = replaced;
+        menu.WebsiteHost.MakeLive("netlify", "s-1", "c");
+
+        List<(string Method, string Address, string? Authorization, string? Body)> seen = _http.Seen();
+        Assert.Equal(2, seen.Count);
+        Assert.Equal("Bearer " + NetlifyToken, seen[0].Authorization);
+        Assert.Equal("Bearer " + replaced, seen[1].Authorization);
+        Assert.Equal(3, reads);
     }
 }

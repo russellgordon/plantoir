@@ -12,7 +12,8 @@ namespace Plantoir.Core.Undo;
 /// the mac's <c>UndoWebsiteSecrets</c>): Windows Credential Manager's generic
 /// credentials, under deploy.ps1's own targets, read in this process (never a
 /// child process, never a command line). Each is read at most once per
-/// instance; the answers sit behind one lock.
+/// instance, and an instance lives for one Undo or Redo only (the menu makes a
+/// new host for every move); the answers sit behind one lock.
 /// </summary>
 internal sealed class UndoWebsiteSecrets
 {

@@ -73,7 +73,7 @@ public sealed record EditUndoTextBox(bool CanUndo, bool CanRedo, Action Undo, Ac
 /// ready, so the menu never waits. A choice moves exactly the step it named.
 /// </summary>
 internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string?, UndoForThisProcess> listFor, EditUndoObsidian? obsidian = null,
-                                    IProgramUsingAFile? programs = null, IUndoWebsiteHost? website = null)
+                                    IProgramUsingAFile? programs = null, Func<IUndoWebsiteHost>? website = null)
 {
     // ---- Stored properties ---------------------------------------------------------
 
@@ -109,10 +109,16 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     /// <summary>The app's lists, by the front window's folder.</summary>
     internal static EditUndoMenu ForTheApp(Func<string?> frontWorkingFolder, EditUndoObsidian? obsidian = null) =>
-        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian, website: UndoWebsiteHostOverHttps.ForTheApp());
+        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian, website: () => UndoWebsiteHostOverHttps.ForTheApp());
 
-    /// <summary>The host a move reads and rolls websites back through (#1071 D3a2): the app's is the real one; with none given, no host.</summary>
-    internal IUndoWebsiteHost WebsiteHost => website ?? new UndoNoWebsiteHost();
+    /// <summary>
+    /// A new host for one move to read and roll websites back through (#1071 D3a2):
+    /// the app's is the real one; with none given, no host. Made afresh at every
+    /// read, as the mac makes a new <c>UndoWebsiteHostOverHTTPS</c> for every
+    /// move, so a token (or a failed read of one) is never kept from one move to
+    /// the next (D3a2's review, MEDIUM 1).
+    /// </summary>
+    internal IUndoWebsiteHost WebsiteHost => website?.Invoke() ?? new UndoNoWebsiteHost();
 
     /// <summary>#949 E5: the same lists and Obsidian half, judged for one folder (the assistant window's), whatever is in front.</summary>
     internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs, website);
@@ -349,7 +355,9 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                 UndoForThisProcess list = listFor(folder);
                 // #1071 D3a1: every website the step names read before the
                 // list's lock is taken, awaited; no host is asked inside it.
-                // The app's menu passes the real host (#1071 D3a2).
+                // The app's menu passes the real host (#1071 D3a2), a new
+                // one for this move alone: its tokens are read once here and
+                // dropped with it.
                 var places = new UndoMovePlaces(null, WebsiteHost);
                 if (HeadStep(list, seq, backward) is { } step) await places.ReadAheadAsync(step).ConfigureAwait(false);
                 // #949 E6 (the mac's readBefore): the step's pages just before
