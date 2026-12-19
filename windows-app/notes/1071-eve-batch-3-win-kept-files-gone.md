@@ -16,8 +16,11 @@ Every Undo or Redo refused `ContentMissing` says `editUndoKeptFilesDeleted` / `e
 ## Constants equal rows
 No general test compared a Windows constant with its key: `UndoWordingHeldHereTests` only looks for each contract sentence as a literal anywhere in the code. Added `EditUndoKeptFilesDeletedTests.TheSentencesAreTheContracts`, key against constant.
 
-## Runs
-(below)
+## Runs (VM A, lock web3, checkout checked after each sync)
+- Tests first, 99abf6864: `EditUndoKeptFilesDeletedTests` RED, 5 of 7 failed (every routing test; the two `TheSentencesAreTheContracts` rows pass, the constants being in that commit).
+- After the change, 7f0a19493: EditUndoKeptFilesDeletedTests, EditUndoTheWordsOfRound33Tests, EditUndoSaysWhyTests, EditUndoInUseByAProgramTests, UndoWordingHeldHereTests, UndoCheckContractTests, NamedGapLedgerTests: 368 passed of 368. x64 app build exit 0.
+
+Must-fail rows: `vm-tools/guest/1071-eb3-mustfail.json` (7 rows, the brief's list; not run by the writer).
 
 ## Set aside
 `ContentMissing` comes only from `UndoCheck`'s held content the journal no longer has (`PlanResult.ContentMissing`); trail line "what {path} held before is no longer kept".
