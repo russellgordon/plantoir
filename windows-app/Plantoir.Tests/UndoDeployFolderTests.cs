@@ -520,6 +520,109 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal("old index\n", File.ReadAllText(UndoFolderDeploy.CopyPlace(heldIndex)));
     }
 
+    // ---- A step left part way can be chosen again (#1071, D4a2 fix C) -----------------
+
+    /// <summary>The Edit menu's answer for one item, as the menu reads it in this process.</summary>
+    private UndoMenuJudged Menu(bool backward) => _scribe.Door().JudgeForTheMenu(backward);
+
+    /// <summary>A put-back refused for every file while <paramref name="heldIndex"/> is open: the move is left part way.</summary>
+    private static UndoSeams PutBackRefused() =>
+        new() { FolderExchangeStopsAt = (point, destinationFile) => point == UndoFolderDeploy.ExchangeStop.AtThePutBack };
+
+    /// <summary>
+    /// The re-review of fix A, MEDIUM 1 and L4: a Redo left part way by a
+    /// refused put-back keeps Edit > Redo live, named, as the alert says
+    /// ("choose Edit > Redo again"), and Edit > Undo as it was. Chosen again
+    /// with the file still in use: the same alert, the only copy kept, the
+    /// item still live. Chosen again once the file is let go: settled, then
+    /// redone, every file right, no copies left, the step done.
+    /// </summary>
+    [Fact]
+    public async Task ARedoLeftPartWayCanBeChosenAgain()
+    {
+        Deployed();
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        UndoMenuJudged undoBefore = Menu(backward: true);
+        string heldIndex = Path.Combine(KeptPlace, "index.html");
+        UndoOutcome refused;
+        UndoOutcome again;
+        using (new FileStream(heldIndex, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            refused = await Choose(backward: false, PutBackRefused());
+            Assert.Equal(UndoOutcomeKind.Refused, refused.Kind);
+            Assert.Equal(UndoStepState.Redoing, StateNow);
+
+            UndoMenuJudged redo = Menu(backward: false);
+            Assert.True(redo.IsEnabled, "Edit > Redo stays live for a step this process left part way");
+            Assert.Equal(1, redo.Seq);
+            Assert.Equal(Deploy, redo.Name);
+            UndoMenuJudged undo = Menu(backward: true);
+            Assert.Equal(undoBefore.IsEnabled, undo.IsEnabled);
+            Assert.Equal(undoBefore.Seq, undo.Seq);
+
+            again = await Choose(backward: false, PutBackRefused());
+            Assert.Equal(UndoOutcomeKind.Refused, again.Kind);
+            Assert.Equal(Whole(Said(refused, backward: false)), Whole(Said(again, backward: false)));
+            Assert.Equal("old index\n", File.ReadAllText(UndoFolderDeploy.CopyPlace(heldIndex)));
+            Assert.True(Menu(backward: false).IsEnabled, "still live after the same refusal");
+        }
+
+        Assert.Equal(UndoOutcomeKind.Redone, (await Choose(backward: false)).Kind);
+        Assert.Equal(_deployed, Files(_site));
+        Assert.Equal("old index\n", File.ReadAllText(heldIndex));
+        Assert.Empty(CopiesLeft());
+        Assert.Equal(UndoStepState.Done, StateNow);
+    }
+
+    /// <summary>The same three for an Undo left part way by a refused put-back.</summary>
+    [Fact]
+    public async Task AnUndoLeftPartWayCanBeChosenAgain()
+    {
+        Deployed();
+        UndoMenuJudged redoBefore = Menu(backward: false);
+        string heldIndex = Path.Combine(KeptPlace, "index.html");
+        UndoOutcome refused;
+        UndoOutcome again;
+        using (new FileStream(heldIndex, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            refused = await Choose(backward: true, PutBackRefused());
+            Assert.Equal(UndoOutcomeKind.Refused, refused.Kind);
+            Assert.Equal(UndoStepState.Undoing, StateNow);
+            List<string> copies = CopiesLeft();
+            Assert.NotEmpty(copies);
+
+            UndoMenuJudged undo = Menu(backward: true);
+            Assert.True(undo.IsEnabled, "Edit > Undo stays live for a step this process left part way");
+            Assert.Equal(1, undo.Seq);
+            Assert.Equal(Deploy, undo.Name);
+            UndoMenuJudged redo = Menu(backward: false);
+            Assert.Equal(redoBefore.IsEnabled, redo.IsEnabled);
+            Assert.Equal(redoBefore.Seq, redo.Seq);
+
+            again = await Choose(backward: true, PutBackRefused());
+            Assert.Equal(UndoOutcomeKind.Refused, again.Kind);
+            Assert.Equal(Whole(Said(refused, backward: true)), Whole(Said(again, backward: true)));
+            foreach (string copy in copies) Assert.True(File.Exists(copy), "the only copy is kept: " + copy);
+            Assert.True(Menu(backward: true).IsEnabled, "still live after the same refusal");
+        }
+
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        Assert.Equal(SiteBefore(), Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.Equal(UndoStepState.Undone, StateNow);
+    }
+
+    /// <summary>A step another LIVE process holds in flight is still not offered here: the lease decides.</summary>
+    [Fact]
+    public async Task AStepAnotherLiveProcessLeftInFlightIsStillNotOffered()
+    {
+        _scribe.MarkAlive(UndoScribe.AnotherRunningProcess);
+        DeployedBy(UndoScribe.AnotherRunningProcess);
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AnotherRunningProcess)).Kind);
+        Assert.False(Menu(backward: true).IsEnabled);
+        Assert.False(Menu(backward: false).IsEnabled);
+    }
+
     // ---- A cut-off move recovered at the next start (#1071, D4a2 fix B) -------------
 
     /// <summary>Recovery's lines that say what took effect was put back (<c>rolledBack</c>).</summary>
