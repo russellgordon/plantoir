@@ -120,3 +120,34 @@ Tests first: 78abcd625 and db0899d78 (seen red in vma: 7 of the 25 in `UndoDeplo
   EditUndoInUseByAProgramTests, UndoCheckContractTests, UndoWriterScanTests, NamedGapLedgerTests,
   UndoWebsiteRecoveryTests, UndoRecovery*: 498 passed, 1 skipped (pre-existing), of 499.
 - Must-fail rows: `vm-tools/guest/1071-wd4a2fixb-mustfail.json`, 6.
+
+## Fix C (re-review of fix A, MEDIUM 1 and L1 to L4): a step left part way can be chosen again
+Started 22:10, hard stop 23:25 (75 minutes). Branch `issue/949-d4a2-fix-c-chosen-again` from dfa885e9b (fix B).
+Tests first: 6caedef7f and 44bc5b7e6.
+
+- The menu's reading only: `UndoLimits.Offer` takes `givenUpOnHere`; the Edit menu (`JudgeForTheMenu`)
+  passes the door's `GivenUpOnHere` (an Undoing or Redoing step named by this process's own id whose
+  abandoned key this process noted). Such a step is offered as it will be once settled: an Undo's as done,
+  a Redo's as undone, so the title (Undo Deploy / Redo Deploy) and the other item are as before the refusal.
+  The door's own reading is unchanged: choosing the item runs recovery at once (fix B's settle, the abandoned
+  step settleable by `MaySettle`), then moves; still refused, the door answers the refusal that left it
+  (`leftNewest`), the list kept, the abandoned key kept, so the item stays live. A step another live process
+  holds is never noted here and stays greyed as before.
+- Seen when proving: recovery's settle, refused at the rename into the held place, said cannot tell now with
+  no deploy folder, so the alert of the step chosen again was none. The settle now keeps the system's error
+  and recovery says it as the move does (`UndoSwap.RefusalOfAFolderFailure`): the same alert constant as the
+  first refusal. A settle stopped by a test (no error) is cannot tell now, as before.
+- L1: the put-back gives the destination's file back its attributes when it is refused
+  (`GiveBackTheAttributes`). L3: the prune deletes a kept folder through `UndoFolderDeploy.DeleteTheKeptFolder`,
+  each read-only file cleared first. L2: the writer-scan lines for both files say so. L4: the choosing-again
+  tests below.
+- Tests (`UndoDeployFolderTests`, the menu answer read there by `JudgeForTheMenu`):
+  `ARedoLeftPartWayCanBeChosenAgain`, `AnUndoLeftPartWayCanBeChosenAgain`,
+  `ARefusedPutBackLeavesTheTeachersFileItsReadOnlyMark`, `TheKeptFolderIsPrunedWhileItHoldsAReadOnlyFile`,
+  `AStepAnotherLiveProcessLeftInFlightIsStillNotOffered`.
+- Red at 44bc5b7e6 (vma): 4 of 30 in `UndoDeployFolderTests` (the live-process test green, as it should be).
+- At 7578f72cf (vma): UndoDeployFolderTests, UndoDeployFolderLegStepTests, UndoDeployWebHostTests,
+  EditUndoInUseByAProgramTests, UndoCheckContractTests, UndoWriterScanTests, NamedGapLedgerTests,
+  UndoWebsiteRecoveryTests, UndoRecovery*, UndoHeldByZipTests, UndoMenuAnswerCasesTests, EditUndoMenuTests,
+  UndoMenuDuplicateStepTests: 528 passed, 1 skipped (pre-existing), of 529.
+- Must-fail rows: `vm-tools/guest/1071-wd4a2fixc-mustfail.json`, 5.
