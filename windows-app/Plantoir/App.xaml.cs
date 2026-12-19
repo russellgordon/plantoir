@@ -346,7 +346,8 @@ public partial class App : Application
         // the window never waits on the list's lock. Once per process, here,
         // after --state-dir is applied and after the marketing scenes (which
         // stage a window and must never open the list); a deploy set for later
-        // never gets this far (Program.Main), so it never opens the list. With
+        // never gets this far (Program.Main), so it runs no recovery here, but
+        // it does open the list to record its step (#1071 D6a2). With
         // the switch off it only records what it finds; it never stops, slows
         // or changes the launch, and says only in the startup log.
         Plantoir.Core.Undo.UndoAtLaunch.UseTheAppsWebsiteHost(LogDiagnostic);

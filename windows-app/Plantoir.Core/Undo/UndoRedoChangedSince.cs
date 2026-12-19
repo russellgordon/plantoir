@@ -34,11 +34,19 @@ internal static class UndoRedoChangedSince
         return false;
     }
 
-    /// <summary>The Redo Deploy <paramref name="journal"/> offers now, as it would be asked about, with its step; null when the next Redo is not one. Reads the list without its lock.</summary>
+    /// <summary>
+    /// The Redo Deploy <paramref name="journal"/> offers now, as it would be
+    /// asked about, with its step; null when the next Redo is not one. Reads
+    /// the list without its lock. Offered by the menu's own rule: a Redo this
+    /// process left part way (#1071 D4a2 fix C) is offered, so it is asked
+    /// about too (the sweep of int/49). The app's doors are this process's own
+    /// id, so that is the id the rule is asked with.
+    /// </summary>
     internal static (UndoRedoAsked Asked, UndoFoldedStep Record)? Candidate(UndoJournal journal)
     {
         UndoReading reading = journal.Read();
-        UndoOffered offered = journal.Offer(reading);
+        long ownPid = Environment.ProcessId;
+        UndoOffered offered = journal.Offer(reading, record => UndoDoor.GivenUpOnBy(journal, record, ownPid));
         if (offered.Redo.Kind != UndoAnswerKind.Step || offered.Redo.Step is not { } record) return null;
         UndoStep step = record.Step;
         if (!HasAWebHostLeg(step)) return null;
