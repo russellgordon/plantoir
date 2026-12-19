@@ -251,6 +251,7 @@ public sealed class UndoDeployGreyedTests : IDisposable
     public async Task RedoIsGreyedWithItsOwnLine()
     {
         Deployed(WebsiteOp(Netlify));
+        _scribe.Event(1, "undoing");
         _scribe.Event(1, "undone");
         (_, UndoMenuItem redo) = await Judged(Menu(new StandInFacts { Connected = false }));
         Assert.Equal("Redo Deploy", redo.Title);
