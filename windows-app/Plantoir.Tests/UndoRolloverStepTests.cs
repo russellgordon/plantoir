@@ -474,23 +474,16 @@ public sealed class UndoRolloverStepTests : IDisposable
     [Fact]
     public void ADatesAlreadyRightStepLeftPartWayIsSaidAsPartWay()
     {
-        LastYearsRecords(onTwoHosts: true);
+        LastYearsRecords();
         RollOver(Workspace(), website: "same");
-        // Once the first swap is made, the Cloudflare record, moved after the
-        // Netlify one, is held by another program; the first put-back refused.
-        var held = new List<FileStream>();
-        var seams = new UndoSeams
-        {
-            BeforeEachSwap = (index, path) =>
-            {
-                if (index >= 1 && held.Count == 0) held.Add(new FileStream(Cloudflare, FileMode.Open, FileAccess.Read, FileShare.Read));
-            },
-            PutBackFailsAt = index => index == 0,
-        };
+        // Leftovers again, so the step writes a file whose put-back can fail
+        // before the deploy set for later is refused (as the re-date's own test).
+        LastYearsLeftovers();
+        string kept = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        Scheduler.RefusesToDelete.Add(kept);
+        var seams = new UndoSeams { PutBackFailsAt = index => index == 0 };
 
-        string said;
-        try { said = RollOver(Workspace(seams: seams), website: "new"); }
-        finally { foreach (FileStream stream in held) stream.Dispose(); }
+        string said = RollOver(Workspace(seams: seams, places: TaskSchedulerPlaces), website: "new");
 
         Assert.Contains(AssistWording.PublishStoppedPartWay("the section's record and website", ""), said);
         Assert.DoesNotContain("Nothing was changed", said);
