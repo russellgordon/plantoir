@@ -122,7 +122,7 @@ internal static class ScheduledRunLegs
             // The line must name the host the job was set to deploy to (the
             // review of D6a2, L3): one naming another cannot be recorded, and
             // the step says so as for a leg with no line.
-            if (replaced is null && HostIn("") is not null) replaced = null;
+            if (replaced is not null && HostIn(replaced) != destination.Type) replaced = null;
             bool isAFolder = destination.Type == "local_folder";
             legs.Add(new UndoDeployLeg(destination.Type, DeployCommand.DestinationDescription(destination),
                                        succeeded, replaced,

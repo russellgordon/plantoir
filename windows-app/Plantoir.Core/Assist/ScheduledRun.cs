@@ -434,11 +434,11 @@ public static class ScheduledRun
             // #1071 D6b: each folder leg's kept place, and the file the build
             // hands its report in; both are the run's, so the deploy's one
             // step names them, exactly as for the Deploy button.
-            IReadOnlyList<string?> keptPlaces = new string?[decision.DeploysTo.Count];
+            var keptPlaces = ScheduledRunLegs.NewKeptPlaces(job.WorkingFolder, decision.DeploysTo);
             string reportPath = ScheduledRunLegs.NewReportPathFor(job.TaskName);
             if (TaskScheduling.WriteWrapperScript(job.TaskName, job.WorkingFolder, launcher, job.CourseCode, job.Section,
                     course.DirectoryPath, excluded, decision.DeploysTo, world.CloudflareAccountID(), legsPath,
-                    keptPlaces, null) is not { } script)
+                    keptPlaces, reportPath) is not { } script)
             {
                 build?.Dispose();
                 publish?.Dispose();
