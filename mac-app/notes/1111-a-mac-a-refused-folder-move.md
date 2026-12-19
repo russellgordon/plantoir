@@ -48,3 +48,32 @@ Stopped at the token budget: only the rider landed. The main piece is NOT done.
 - Tests: `UndoDeployFolderAndFirstTests` four new (refused Redo at the second of three files, refused Undo, refused
   removal, put-back refused); red at ec690e2e3 (6 failures in 4 tests). Must-fail rows: `mac-app/notes/1111-a-mustfail.json`, 4.
 - `UndoWriterScanTests`: `UndoFolderDeploy.swift` 22 to 25.
+
+## Part a2 (director, 00:10): a move refused twice stays in flight, and can be chosen again
+Started 23:59, hard stop 01:29 (90 minutes). Branch `issue/1111-a2-mac-a-move-refused-twice` from 1a1bf07e3.
+Pays M1 of `2026-12-18-review-1111a-mac.md`, with L1, L3, L4.
+
+- `UndoFolderDeploy.exchange` answers `ExchangeResult` (exchanged, refused, leftPartWay); a put-back refused is
+  left part way. `moveSaying` answers `MoveResult`: an exchange-back refused (L4: no longer `_ =`) is left part
+  way too. `move` keeps its old answer for the reverse path.
+- `UndoSwap`: a folder left part way makes `refusedAfterSwapping` answer `notPutBack` (the earlier targets are
+  still reversed). The door's `.notPutBack` notes the step in `UndoStepsLeftHere` when it moves a folder, after
+  the move has returned. Never on disk; no new opt-out.
+- The menu (`UndoJournal.availability`, `movesGivenUpOnHere`): an Undoing or Redoing step made by this very
+  pid and noted here is offered as it will be once settled (`UndoFold.offer(now:givenUpOnHere:)`: an Undo's
+  as done, a Redo's as undone). The door's own offer is unchanged. Another live process's step stays greyed.
+- The door's recovery runs with `settlingMovesGivenUpHere`: for a noted step, `putBackTheMovesGivenUp` first
+  moves each folder back to the side the move started from (`moveSaying` the other way: leftovers settled,
+  files already there skipped, so no `.plantoir-exchange-` copy stays: L3), then the ordinary settle closes it
+  (nothing took effect) and `keepOnlyThoseStillInFlight` forgets the mark before the new move. A put-back
+  still refused leaves it in flight, `leftByRecovery` = `.couldNotWrite(the deploy's folder)`: the door's
+  `leftNewest` path gives the same alert. The launch path's `settlingStepsLeftHere` gets the same put-back,
+  so the false premise about `state(of:root:)` no longer bites there either.
+- L1: `putTheDestinationBack`'s comment corrected; a refused copy is now left part way, never plain failure.
+- Tests (`UndoDeployFolderAndFirstTests`, 7 new): red at f3896ddfc, 5 of 23 (the two settled-then-moved
+  tests pass on the base, where the step closed failed; they guard the settle). Green after: the class, and
+  UndoWriterScanTests, UndoLaunchRecoveryTests, UndoStoppedStepTests, UndoKeptPlaceSweepTests,
+  UndoMenuAnswerTests, EditUndoCommandsTests, UndoDeployGreyedTests, UndoDoorGuardTests,
+  RefusedForAnotherChangeTests, JournaledStepTests, UndoActionStepsTests, UndoOpKindsTests,
+  UndoKeptPageUnderAVisibleNameTests: 273 passed, 1 skipped (pre-existing), of 274.
+- Must-fail rows: `1111-a-mustfail.json` rows 5 to 9 (mine); rows 1 and 2 re-aimed at the new text, same intent.

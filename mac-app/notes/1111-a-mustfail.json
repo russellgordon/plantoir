@@ -2,8 +2,8 @@
  {
   "row": 1,
   "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
-  "find": "        putTheDestinationBack(first, from: secondCopy, destinationHeldAFile: firstHolds, mover: mover)\n",
-  "replace": "",
+  "find": "        if putTheDestinationBack(first, from: secondCopy, destinationHeldAFile: firstHolds, mover: mover) {\n            return .refused\n        }\n        return .leftPartWay\n",
+  "replace": "        return .refused\n",
   "classes": [
    "UndoDeployFolderAndFirstTests"
   ],
@@ -18,8 +18,8 @@
  {
   "row": 2,
   "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
-  "find": "                    _ = exchange(destinationURL.appendingPathComponent(moved[index]), kept.appendingPathComponent(moved[index]), mover: mover)\n",
-  "replace": "                    _ = moved[index]\n",
+  "find": "                    let back: ExchangeResult = exchange(\n                        destinationURL.appendingPathComponent(moved[index]), kept.appendingPathComponent(moved[index]), mover: mover\n                    )\n",
+  "replace": "                    let back: ExchangeResult = ExchangeResult.exchanged\n                    _ = moved[index]\n",
   "classes": [
    "UndoDeployFolderAndFirstTests"
   ],
@@ -56,5 +56,76 @@
    "testAPutBackRefusedKeepsTheTeachersPageOutsideTheHeldPlace"
   ],
   "breaks": "a refused put-back deletes the copies, the teacher's page lost"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "            return .refused\n        }\n        return .leftPartWay\n    }\n",
+  "replace": "            return .refused\n        }\n        return .refused\n    }\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoRefusedTwiceIsLeftPartWayAndANewStepLosesNothing",
+   "testAnUndoRefusedTwiceIsLeftPartWay"
+  ],
+  "breaks": "#1111 a2: a second refusal (the put-back refused too) is reported as plain failure: the step closes failed"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "            if record.process?.pid == ownPID && UndoStepsLeftHere.holds(record.step.seq, in: self) {\n",
+  "replace": "            if UndoStepsLeftHere.holds(record.step.seq, in: self) {\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testAMoveGivenUpOnHereIsStillOfferedAndAnotherProcesssIsNot"
+  ],
+  "breaks": "#1111 a2: a step another live process holds is read as given up on here, so the menu offers it"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "UndoRecovery.run(writer, resolveRoot: resolveRoot, places: places, settlingMovesGivenUpHere: true)\n",
+  "replace": "UndoRecovery.run(writer, resolveRoot: resolveRoot, places: places, settlingMovesGivenUpHere: false)\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoGivenUpOnIsSettledThenMovedWhenChosenAgain",
+   "testAnUndoGivenUpOnIsSettledThenMovedWhenChosenAgain"
+  ],
+  "breaks": "#1111 a2: the settling is skipped before the second move: the step stays in flight and nothing moves"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFold.swift",
+  "find": "            if givenUpOnHere.contains(record.step.seq) {\n",
+  "replace": "            if givenUpOnHere.contains(record.step.seq) && false {\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testAMoveGivenUpOnHereIsStillOfferedAndAnotherProcesssIsNot",
+   "testAnUndoRefusedTwiceIsLeftPartWay",
+   "testARedoGivenUpOnWithTheCauseStillThereSaysTheSameAgain",
+   "testARedoGivenUpOnIsSettledThenMovedWhenChosenAgain",
+   "testAnUndoGivenUpOnIsSettledThenMovedWhenChosenAgain"
+  ],
+  "breaks": "#1111 a2: the item is greyed for a step this process gave up on"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "                    if back != .exchanged {\n                        everyFileBack = false\n                    }\n",
+  "replace": "                    _ = back\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoWhoseExchangeBackIsRefusedIsLeftPartWay"
+  ],
+  "breaks": "#1111 a2 (L4): the exchange-back's result is ignored: plain failure with the teacher's page only in the held place"
  }
 ]
