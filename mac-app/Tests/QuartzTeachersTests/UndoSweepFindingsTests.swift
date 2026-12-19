@@ -339,9 +339,28 @@ final class UndoSweepFindingsTests: XCTestCase {
             "editUndoPageInUseByAProgram", "editRedoPageInUseByAProgram",
             "editUndoPageInUseByAnotherProgram", "editRedoPageInUseByAnotherProgram",
             "editUndoFileReadOnlyOnWindows", "editRedoFileReadOnlyOnWindows",
+            // Round 40 number 2: a website file in use stops Undo Deploy or
+            // Redo Deploy to a folder. Windows' sentences; the Mac has no
+            // in-use case.
+            "editUndoDeployWebsiteFileInUseByAProgram", "editRedoDeployWebsiteFileInUseByAProgram",
+            "editUndoDeployWebsiteFileInUseByAnotherProgram", "editRedoDeployWebsiteFileInUseByAnotherProgram",
         ]
-        for (key, value) in try XCTUnwrap(undo["wording"] as? [String: Any]) where key != "note" && key != "removeCourseObsidianWhy" {
+        // Sentences both platforms will say that no Mac code says yet. Each
+        // later piece of the batch that builds one takes it off this list.
+        // Round 39 number 3 (batch 4) and Round 39 number 7 (batch 2).
+        let notYetSaidOnTheMac: [String] = [
+            "redoRemoveCourseObsidianQuestionWithScheduledDeploys",
+            "editUndoKeptFilesDeleted", "editRedoKeptFilesDeleted",
+        ]
+        let contractWording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        for key in notYetSaidOnTheMac {
+            XCTAssertNotNil(contractWording[key] as? String, "\(key) is held as not yet said, so it must still be a sentence in the contract")
+        }
+        for (key, value) in contractWording where key != "note" && key != "removeCourseObsidianWhy" {
             if saidOnlyOnWindows.contains(key) {
+                continue
+            }
+            if notYetSaidOnTheMac.contains(key) {
                 continue
             }
             wording[key] = value as? String
@@ -438,6 +457,9 @@ final class UndoSweepFindingsTests: XCTestCase {
                 .replacingOccurrences(of: "Section 0 is", with: "Section {section} is"),
             "undoRollOverNewWebsiteTryAgainButton": UndoNewWebsiteAfterRollOver.tryAgainButton,
         ]
+        for key in notYetSaidOnTheMac {
+            XCTAssertNil(ours[key], "\(key) is said on the Mac now: take it off notYetSaidOnTheMac")
+        }
         XCTAssertEqual(ours, wording)
     }
 
