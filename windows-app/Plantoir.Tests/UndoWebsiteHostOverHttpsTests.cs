@@ -309,4 +309,63 @@ public sealed class UndoWebsiteHostOverHttpsTests
         Assert.Equal("Bearer " + replaced, seen[1].Authorization);
         Assert.Equal(3, reads);
     }
+
+    // ---- #949 S7c1: deleting the new website after an Undo of Roll Over -------------
+
+    /// <summary>The DELETE through the seam, as the question calls it.</summary>
+    private Task<string?> Deleted(string destination, string site, string accountSetting = "acct-1") =>
+        ((IUndoWebsiteHost)Host(accountSetting)).WhyTheSiteWasNotDeletedAsync(destination, site);
+
+    [Fact]
+    public async Task NetlifyDeleteGoesToTheSiteWithNoBody()
+    {
+        _http.Answer = StandInHttpHost.Gives(HttpStatusCode.OK);
+        Assert.Null(await Deleted("netlify", "s-1"));
+        var seen = Assert.Single(_http.Seen());
+        Assert.Equal(("DELETE", "https://api.netlify.com/api/v1/sites/s-1", "Bearer " + NetlifyToken, (string?)null),
+                     (seen.Method, seen.Address, seen.Authorization, seen.Body));
+    }
+
+    [Fact]
+    public async Task CloudflareDeleteGoesToTheProject()
+    {
+        _http.Answer = StandInHttpHost.Gives(HttpStatusCode.NoContent);
+        Assert.Null(await Deleted("cloudflare_pages", "p-1"));
+        var seen = Assert.Single(_http.Seen());
+        Assert.Equal(("DELETE", "https://api.cloudflare.com/client/v4/accounts/acct-1/pages/projects/p-1", "Bearer " + CloudflareToken),
+                     (seen.Method, seen.Address, seen.Authorization));
+    }
+
+    [Fact]
+    public async Task ASiteAlreadyGoneIsDeleted()
+    {
+        _http.Answer = StandInHttpHost.Gives(HttpStatusCode.NotFound);
+        Assert.Null(await Deleted("netlify", "s-1"));
+    }
+
+    [Fact]
+    public async Task NotDeletedSaysWhyAndNeverTheToken()
+    {
+        _http.Answer = StandInHttpHost.Gives(HttpStatusCode.Forbidden, "{\"message\":\"" + NetlifyToken + "\"}");
+        string? refused = await Deleted("netlify", "s-1");
+        Assert.Equal("the host answered 403", refused);
+
+        _http.Answer = (request, cancel) => throw new HttpRequestException("no route for " + NetlifyToken);
+        string? noAnswer = await Deleted("netlify", "s-1");
+        Assert.Equal("did not answer", noAnswer);
+
+        _credentials.Remove(UndoWebsiteSecrets.CloudflareAccountTarget);
+        int before = _http.Seen().Count;
+        Assert.Equal("no account", await Deleted("cloudflare_pages", "p-1", accountSetting: ""));
+
+        _credentials.Remove(UndoWebsiteSecrets.NetlifyTokenTarget);
+        Assert.Equal("no token", await Deleted("netlify", "s-1"));
+        Assert.Equal(before, _http.Seen().Count);
+
+        foreach (string? why in new[] { refused, noAnswer })
+        {
+            Assert.DoesNotContain(NetlifyToken, why!);
+            Assert.DoesNotContain("s-1", why!);
+        }
+    }
 }

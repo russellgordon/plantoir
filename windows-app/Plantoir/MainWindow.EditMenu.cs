@@ -322,11 +322,15 @@ public sealed partial class MainWindow
         {
             await SayWhyNothingMoved(said);
         }
-        // #949 E6 (the mac's u7-15): after the result is shown, the offer to
-        // deploy, in this window only, while it still shows the step's folder.
-        if (choice.MovedTheStep && choice.DeployOffer is { } offer)
+        // #949 S7c1 (the mac's askAboutTheNewWebsiteAfter): after the result
+        // is shown and before the offer to deploy, the question about the new
+        // website an Undo of Roll Over left in use.
+        // Then #949 E6 (the mac's u7-15): the offer to deploy, in this window
+        // only, while it still shows the step's folder.
+        if (choice.MovedTheStep && (choice.NewWebsiteQuestion is not null || choice.DeployOffer is not null))
         {
-            await UndoDeployOffer.OfferInTheChosenWindow(offer, choice.WorkingFolder, new OfferToDeployHere(this));
+            await UndoNewWebsiteAfterRollOver.AskThenOfferToDeploy(choice.NewWebsiteQuestion, choice.DeployOffer, choice.WorkingFolder,
+                                                                   new AskAboutTheNewWebsiteHere(this), new OfferToDeployHere(this));
         }
     }
 
@@ -355,22 +359,87 @@ public sealed partial class MainWindow
             if (!IsClosed) ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
             // Sweep 37, MUST FIX: the reply comes at once, as the mac's
             // offerToDeploy only sets its alert and returns; the offer is not waited for.
-            if (!IsClosed && choice.DeployOffer is { } offer)
-                _ = OfferWithoutWaiting(offer, choice.WorkingFolder);
+            if (!IsClosed && (choice.DeployOffer is not null || choice.NewWebsiteQuestion is not null))
+                _ = OfferWithoutWaiting(choice.NewWebsiteQuestion, choice.DeployOffer, choice.WorkingFolder);
         }
         return AssistEditUndoReply.Answer(choice, backward);
     }
 
-    /// <summary>The offer to deploy after "undo that", not waited for: its own failure is logged, never thrown.</summary>
-    private async Task OfferWithoutWaiting(UndoDeployDecision offer, string? folder)
+    /// <summary>
+    /// The question about the new website (#949 S7c1), then the offer to
+    /// deploy, after "undo that", not waited for: their own failure is logged,
+    /// never thrown.
+    /// </summary>
+    private async Task OfferWithoutWaiting(UndoNewWebsiteQuestion? newWebsite, UndoDeployDecision? offer, string? folder)
     {
         try
         {
-            await UndoDeployOffer.OfferInTheChosenWindow(offer, folder, new OfferToDeployHere(this));
+            await UndoNewWebsiteAfterRollOver.AskThenOfferToDeploy(newWebsite, offer, folder,
+                                                                   new AskAboutTheNewWebsiteHere(this), new OfferToDeployHere(this));
         }
         catch (Exception ex)
         {
             App.LogDiagnostic($"The offer to deploy after undo that could not be made: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// This window as the question about the new website sees it (#949 S7c1):
+    /// the question as DialogButtons.AskWithNoDefault asks (no default, the
+    /// focus on Keep Website, Escape is Keep Website), and the failure alert
+    /// as E6's offer is shaped (Try Again the default, Keep Website on Escape).
+    /// A window closed, or a dialog that cannot be shown, answers Keep Website.
+    /// </summary>
+    private sealed class AskAboutTheNewWebsiteHere(MainWindow window) : IWindowAskingAboutTheNewWebsite
+    {
+        public async Task<bool> AskToDelete(string title, string message, string deleteButton, string keepButton)
+        {
+            if (window.IsClosed || window.Content?.XamlRoot is not { } root) return false;
+            window.ComeForwardIfHidden();
+            var dialog = new ContentDialog
+            {
+                Title = title,
+                Content = FormBuilders.DialogExplanation(message),
+                PrimaryButtonText = deleteButton,
+                CloseButtonText = keepButton,
+                XamlRoot = root,
+            };
+            DialogButtons.AskWithNoDefault(dialog);
+            AutomationProperties.SetAutomationId(dialog, "undoRollOverNewWebsite");
+            try
+            {
+                return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            }
+            catch (Exception ex)
+            {
+                App.LogDiagnostic($"The question about the new website after an Undo could not be shown: {ex.Message}");
+                return false;
+            }
+        }
+
+        public async Task<bool> TellNotDeleted(string title, string message, string tryAgainButton, string keepButton)
+        {
+            if (window.IsClosed || window.Content?.XamlRoot is not { } root) return false;
+            window.ComeForwardIfHidden();
+            var dialog = new ContentDialog
+            {
+                Title = title,
+                Content = FormBuilders.DialogExplanation(message),
+                PrimaryButtonText = tryAgainButton,
+                CloseButtonText = keepButton,
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = root,
+            };
+            AutomationProperties.SetAutomationId(dialog, "undoRollOverNewWebsiteNotDeleted");
+            try
+            {
+                return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            }
+            catch (Exception ex)
+            {
+                App.LogDiagnostic($"The alert that the new website was not deleted could not be shown: {ex.Message}");
+                return false;
+            }
         }
     }
 

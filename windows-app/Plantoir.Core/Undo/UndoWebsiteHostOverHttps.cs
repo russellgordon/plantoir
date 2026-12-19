@@ -194,6 +194,35 @@ internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
         return answer is { } given && (int)given.Status >= 200 && (int)given.Status <= 299;
     }
 
+    /// <summary>
+    /// #949 S7c1 (the mac's <c>whyTheSiteWasNotDeleted</c>): a DELETE, with no
+    /// body, to the address the live version is read from; null when deleted
+    /// (2xx, or 404: already gone), else <see cref="WhyNotDeleted"/>.
+    /// </summary>
+    public async Task<string?> WhyTheSiteWasNotDeletedAsync(string destination, string site)
+    {
+        string? token = TokenFor(destination);
+        if (token is null) return WhyNotDeleted(hasToken: false, hasAddress: false, status: null);
+        if (LiveAddress(destination, site) is not { } address) return WhyNotDeleted(hasToken: true, hasAddress: false, status: null);
+        (HttpStatusCode Status, string Body)? answer = await SendAsync(HttpMethod.Delete, address, token).ConfigureAwait(false);
+        return WhyNotDeleted(hasToken: true, hasAddress: true, status: answer is { } given ? (int)given.Status : null);
+    }
+
+    /// <summary>
+    /// Why a website was not deleted, in the support log's words (the mac's
+    /// <c>whyNotDeleted</c>): "no token", "no account", "did not answer", or
+    /// "the host answered {status}"; null for 2xx or 404. Never a token, a
+    /// site id or an address.
+    /// </summary>
+    internal static string? WhyNotDeleted(bool hasToken, bool hasAddress, int? status)
+    {
+        if (!hasToken) return "no token";
+        if (!hasAddress) return "no account";
+        if (status is not { } answered) return "did not answer";
+        if (answered == 404 || (answered >= 200 && answered <= 299)) return null;
+        return "the host answered " + answered.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     /// <summary>The live version in a host's answer: 404 is nothing; Netlify's <c>published_deploy.id</c>; Cloudflare's <c>result.canonical_deployment.id</c>.</summary>
     internal static UndoWebsiteLive Reading((HttpStatusCode Status, string Body)? answer, string destination)
     {
