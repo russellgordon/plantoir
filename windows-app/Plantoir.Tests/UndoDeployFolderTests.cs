@@ -571,7 +571,7 @@ public sealed class UndoDeployFolderTests : IDisposable
         TheNextStart();
         Assert.Equal(deployed, Files(_site));
         Assert.Empty(CopiesLeft());
-        Assert.Contains(StateNow, new[] { UndoStepState.Applied, UndoStepState.Redone });
+        Assert.Equal(UndoStepState.Done, StateNow);
         Assert.Equal(1, RolledBackLines());
     }
 
@@ -586,7 +586,7 @@ public sealed class UndoDeployFolderTests : IDisposable
         TheNextStart();
         Assert.Equal(deployed, Files(_site));
         Assert.Empty(CopiesLeft());
-        Assert.Equal(UndoStepState.Applied, StateNow);
+        Assert.Equal(UndoStepState.Done, StateNow);
         Assert.Equal(0, RolledBackLines());
     }
 
