@@ -305,7 +305,7 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         EditUndoChoice choice = await menu.Choose(false, redo, line => trail.Add(line));
         Assert.False(choice.MovedTheStep);
         Assert.Null(choice.Said);
-        Assert.Contains(trail, line => line.Event == ActivityTrail.Event.UndoOrRedoRefused);
+        Assert.Contains(trail, line => line.Event == Plantoir.Core.Scripting.ActivityTrail.Event.UndoOrRedoRefused);
         _host.LetGo(0);
         await menu.HostAnswered();
     }
