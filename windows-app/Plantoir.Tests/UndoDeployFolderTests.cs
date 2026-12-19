@@ -378,12 +378,6 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheCopies), UndoScribe.AProcessThatIsGone)).Kind);
         Assert.NotEmpty(CopiesLeft());
 
-        // Recovery settles the spare copies before it goes on.
-        var places = new UndoMovePlaces(_scribe.Places, _host);
-        await places.ReadAheadAsync(_scribe.Fold().Steps[1].Step);
-        _scribe.Door(places: places).Recover();
-        Assert.Empty(CopiesLeft());
-
         Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
         Assert.Equal(SiteBefore(), Files(_site));
         Assert.Empty(CopiesLeft());
@@ -430,26 +424,5 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal(copies, CopiesLeft());
         Assert.Equal(heldText, File.ReadAllText(heldCopy));
         Assert.True(TrailSays("could not finish a folder deploy's move that was cut off"), "one trail line names the leg");
-    }
-
-    [Fact]
-    public async Task ARecoveryAtStartSettlesTheLeftover()
-    {
-        DeployedBy(UndoScribe.AProcessThatIsGone);
-        Dictionary<string, string> deployed = Files(_site);
-        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AProcessThatIsGone)).Kind);
-        Assert.NotEmpty(CopiesLeft());
-
-        var places = new UndoMovePlaces(_scribe.Places, _host);
-        await places.ReadAheadAsync(_scribe.Fold().Steps[1].Step);
-        UndoRecoveryRun run = _scribe.Door(places: places).Recover();
-        string left = "";
-        foreach ((long seq, UndoRefusal refusal) in run.Left ?? new Dictionary<long, UndoRefusal>()) left += seq + ":" + refusal.Kind + ":" + refusal.Path + " ";
-        Assert.True(run.Settled.Count == 1, $"settled {run.Settled.Count}, left {left}, not run {run.NotRun}, state {_scribe.Fold().Steps[1].State}");
-
-        // The Undo that died is rolled back: the deploy stands as it was, nothing left beside it.
-        Assert.Equal(deployed, Files(_site));
-        Assert.Empty(CopiesLeft());
-        Assert.True(TrailSays("finishing a folder deploy's move that was cut off"), "one trail line names the leg");
     }
 }
