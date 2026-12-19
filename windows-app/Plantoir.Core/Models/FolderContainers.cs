@@ -153,7 +153,7 @@ public static class FolderContainers
     /// </summary>
     internal static string LauncherRunningFor(string folderPath)
     {
-        string folder = folderPath.TrimEnd('\\').Replace("'", "''");
+        string folder = PowerShellText.EscapedForSingleQuotes(folderPath.TrimEnd('\\'));
         return "@(Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { " +
                "$c = [string]$_.CommandLine; " +
                $"($c.IndexOf('{folder}\\preview.ps1', [StringComparison]::OrdinalIgnoreCase) -ge 0 -or " +

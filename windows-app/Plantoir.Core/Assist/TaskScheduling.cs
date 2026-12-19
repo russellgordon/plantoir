@@ -541,11 +541,11 @@ public static partial class TaskScheduling
     public static string JobPath(string taskName) =>
         Path.Combine(ScheduledScriptsDirectory(), SafeName(taskName) + ".job.json");
 
-    /// <summary>Single-quotes a value for PowerShell, escaping any embedded quote.</summary>
-    internal static string PsQuote(string value) => "'" + value.Replace("'", "''") + "'";
+    /// <summary>Single-quotes a value for PowerShell, every mark it reads as a quote doubled (#1112).</summary>
+    internal static string PsQuote(string value) => PowerShellText.SingleQuoted(value);
 
-    /// <summary>The encoding the wrapper script is written in.</summary>
-    internal static readonly System.Text.Encoding WrapperEncoding = new System.Text.UTF8Encoding(false);
+    /// <summary>The encoding the wrapper script is written in: UTF-8 with a byte order mark, so a name keeps its ’ and its accents (#1112).</summary>
+    internal static readonly System.Text.Encoding WrapperEncoding = PowerShellText.ScriptEncoding;
 
     /// <summary>
     /// Writes the wrapper: fingerprint the section first (via the bundled
