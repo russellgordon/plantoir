@@ -411,9 +411,49 @@ nonisolated enum UndoFolderDeploy {
         // The destination is done; from here a failure leaves a leftover
         // `leftover` settles, never a lost file.
         if firstHolds {
-            return mover.rename(secondCopy, second)
+            if mover.rename(secondCopy, second) {
+                return true
+            }
+        } else if mover.remove(second) {
+            return true
         }
-        return mover.remove(second)
+        // The held place would not take its side (#1111): the destination
+        // gets its own file back, so this file is left on the side it
+        // started from and the move reports failure as before.
+        putTheDestinationBack(first, from: secondCopy, destinationHeldAFile: firstHolds, mover: mover)
+        return false
+    }
+
+    /// After an exchange's first rename went in and the held place's was
+    /// refused: puts back what the destination held before. When it held a
+    /// file, its only copy is `secondCopy` (beside the held place): copied
+    /// whole beside the destination, renamed in, and only then removed.
+    /// When it held nothing, what it holds now is a copy of the held file,
+    /// which is still there, and is removed. A put-back refused removes
+    /// nothing: the copy beside the destination stays too, in the deploy's
+    /// folder, where no clean-up of the list deletes it, and `leftover`
+    /// reads the state as a cut after the first rename.
+    @discardableResult
+    static func putTheDestinationBack(_ first: URL, from secondCopy: URL, destinationHeldAFile: Bool, mover: UndoFolderMover) -> Bool {
+        let manager: FileManager = FileManager.default
+        if !destinationHeldAFile {
+            return mover.remove(first)
+        }
+        let firstCopy: URL = copyPlace(beside: first)
+        try? manager.removeItem(at: firstCopy)
+        do {
+            try manager.copyItem(at: secondCopy, to: firstCopy)
+        } catch {
+            // A copy that may be half written is never renamed in; the
+            // only copy stays beside the held place.
+            try? manager.removeItem(at: firstCopy)
+            return false
+        }
+        if !mover.putBack(firstCopy, first) {
+            return false
+        }
+        try? manager.removeItem(at: secondCopy)
+        return true
     }
 
     /// One atomic rename of `copy` onto `place`, replacing what is there;
