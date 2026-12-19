@@ -239,7 +239,7 @@ public class PublishAndLauncherContractTests
             ["before anything runs - before the BUILD, not merely before the first upload"] =
                 (typeof(SectionPublishStateTests), nameof(SectionPublishStateTests.UnchangedSincePublish_ShowsNoEdits)),
             ["a deploy scheduled to run overnight records the same way"] =
-                (typeof(ScheduledDeployCompletionTests), nameof(ScheduledDeployCompletionTests.ConsumePending_StampsPublishState_AndDeletesTheSentinel)),
+                (typeof(UndoScheduledDeployRunStepTests), nameof(UndoScheduledDeployRunStepTests.ARunsLegsAreOneDeployStepWithTheStamp)),
         };
 
         var unanswered = new List<string>();
