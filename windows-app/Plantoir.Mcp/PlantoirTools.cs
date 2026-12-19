@@ -1732,12 +1732,13 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         if (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)
             said += "\n\n" + WhatTheUnreleasedRecordsSay(released, fromTheMenu: false);
 
-        switch (TurnOffAnyScheduledPublish(workspace.FolderPath, course.Code, sectionNumber))
+        // Turned off INSIDE the rollover's step (#949 S7b2b), said from it.
+        switch (newWebsite?.Schedule ?? AssistWorkspace.RolloverScheduleOutcome.NoneWasSet)
         {
-            case ScheduledPublishOutcome.NoneWasSet: break;
-            case ScheduledPublishOutcome.TurnedOff:
+            case AssistWorkspace.RolloverScheduleOutcome.NoneWasSet: break;
+            case AssistWorkspace.RolloverScheduleOutcome.TurnedOff:
                 said += "\n\n" + AssistWording.RolloverTurnedOffTheScheduledPublish; break;
-            case ScheduledPublishOutcome.CouldNotTurnOff:
+            case AssistWorkspace.RolloverScheduleOutcome.CouldNotTurnOff:
                 said += "\n\n" + AssistWording.RolloverCouldNotTurnOffTheScheduledPublish; break;
         }
 
@@ -1824,12 +1825,13 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                                                           RollOverFromTheMenu.DeploysOnlyToAFolder(course));
         if (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)
             started += "\n\n" + WhatTheUnreleasedRecordsSay(released, fromTheMenu: true);
-        switch (TurnOffAnyScheduledPublish(workspace.FolderPath, course.Code, sectionNumber))
+        // Turned off INSIDE the rollover's step (#949 S7b2b), said from it.
+        switch (newWebsite?.Schedule ?? AssistWorkspace.RolloverScheduleOutcome.NoneWasSet)
         {
-            case ScheduledPublishOutcome.NoneWasSet: break;
-            case ScheduledPublishOutcome.TurnedOff:
+            case AssistWorkspace.RolloverScheduleOutcome.NoneWasSet: break;
+            case AssistWorkspace.RolloverScheduleOutcome.TurnedOff:
                 started += "\n\n" + AssistWording.RolloverTurnedOffTheScheduledPublish; break;
-            case ScheduledPublishOutcome.CouldNotTurnOff:
+            case AssistWorkspace.RolloverScheduleOutcome.CouldNotTurnOff:
                 started += "\n\n" + AssistWording.RolloverCouldNotTurnOffTheScheduledPublish; break;
         }
         NoteTheWebsiteOnTheTrail(released, course.Code, sectionNumber);
@@ -1863,38 +1865,6 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 : "rolled the section over onto a new website — it had not been deployed anywhere yet",
             courseCode, sectionNumber);
     }
-
-    /// <summary>
-    /// Turn off a publish that was set to happen on its own, and say whether
-    /// there was one.
-    /// </summary>
-    /// <remarks>
-    /// <b>Not politeness — the alternative is a website nobody named going
-    /// live.</b> A section cut loose has no agreed website to publish TO, and a
-    /// scheduled run has nobody to ask: the wrapper re-checks nothing, and
-    /// <c>deploy.py</c>'s name prompt returns its DEFAULT when there is no
-    /// terminal rather than failing. So the overnight run would create
-    /// <c>&lt;code&gt;-s&lt;n&gt;-&lt;year&gt;-&lt;name&gt;</c> and publish there,
-    /// while the address the teacher's students actually read quietly stopped
-    /// updating.
-    /// </remarks>
-    private static ScheduledPublishOutcome TurnOffAnyScheduledPublish(string workingFolder, string courseCode, int sectionNumber)
-    {
-        // THIS working folder's deploy of the section only (#239's rollover
-        // case: the mac's rollover was the one cancel left folder-blind).
-        var (turnedOff, problem) = TaskScheduling.CancelFor(workingFolder, courseCode, sectionNumber);
-        foreach (int section in turnedOff)
-            ActivityTrail.Note(ActivityTrail.Event.ScheduledDeployTurnedOff,
-                "turned off: the section was rolled over onto a new website", courseCode, section);
-        // The failure is REPORTED, never swallowed: a task left behind runs at
-        // its appointed time, with nobody to ask what the new website should be
-        // called — the whole thing turning it off exists to prevent.
-        if (problem is not null) return ScheduledPublishOutcome.CouldNotTurnOff;
-        return turnedOff.Count > 0 ? ScheduledPublishOutcome.TurnedOff : ScheduledPublishOutcome.NoneWasSet;
-    }
-
-    /// <summary>What became of a publish that was set to happen on its own.</summary>
-    private enum ScheduledPublishOutcome { NoneWasSet, TurnedOff, CouldNotTurnOff }
 
     private static async Task<Timetable> Load(string timetable, string block, int startYear,
                                               CancellationToken cancellation, string firstDay = "")

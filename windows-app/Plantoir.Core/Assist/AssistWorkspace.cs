@@ -3265,6 +3265,93 @@ public sealed partial class AssistWorkspace
     {
         /// <summary>What was planned and made; null until the step is made.</summary>
         public SiteRelease? Released { get; internal set; }
+
+        /// <summary>Each deploy set for later planned off in the step (#949 S7b2b): its target and section.</summary>
+        internal List<(string Target, int Section)> Schedules { get; } = [];
+
+        /// <summary>A deploy set for later whose files could not be read now: left as it is, said as not turned off.</summary>
+        internal bool AScheduleCouldNotBeRead { get; set; }
+
+        /// <summary>Each planned one Task Scheduler would not remove, taken out of the step before it was made.</summary>
+        internal List<string> NotTurnedOff { get; } = [];
+
+        /// <summary>What became of the deploys set for later, as the mac's <c>makeTheRolloverStep</c> answers it.</summary>
+        public RolloverScheduleOutcome Schedule
+        {
+            get
+            {
+                if (AScheduleCouldNotBeRead || NotTurnedOff.Count > 0) return RolloverScheduleOutcome.CouldNotTurnOff;
+                return Schedules.Count > 0 ? RolloverScheduleOutcome.TurnedOff : RolloverScheduleOutcome.NoneWasSet;
+            }
+        }
+    }
+
+    /// <summary>What became of a publish that was set to happen on its own.</summary>
+    public enum RolloverScheduleOutcome { NoneWasSet, TurnedOff, CouldNotTurnOff }
+
+    /// <summary>
+    /// Plans each deploy set for later of this working folder's section OFF
+    /// into the rollover's own step (#949 S7b2b; the mac's
+    /// <c>planScheduledPublishesOff</c>): one <c>external</c>
+    /// <c>scheduledDeploy:&lt;task&gt;</c> op from its value now to not set,
+    /// read as the cancel reads it (<c>TaskScheduling.Step.cs</c>). One whose
+    /// files cannot be read now is left as it is and said as not turned off.
+    /// </summary>
+    internal void PlanScheduledPublishesOff(UndoActionStep step, Course course, int section, WebsiteRelease release)
+    {
+        var places = new UndoScheduledDeployPlaces();
+        foreach (var task in TaskScheduling.InFolder(_folder))
+        {
+            if (!TaskScheduling.SameCode(task.CourseCode, course.Code) || task.Section != section) continue;
+            string target = UndoScheduledDeployPlaces.Family + task.Name;
+            UndoExternalReading reading = places.Read(target);
+            if (reading.NotSet) continue;
+            if (reading.CannotTell || reading.Value is null)
+            {
+                release.AScheduleCouldNotBeRead = true;
+                continue;
+            }
+            step.SetExternal(target, reading.Value, null);
+            release.Schedules.Add((target, task.Section));
+        }
+    }
+
+    /// <summary>
+    /// Makes a rollover's step (the mac's <c>makeTheRolloverStep</c>): a
+    /// deploy set for later that Task Scheduler will not remove is taken out
+    /// and the rest made without it, at most once per one planned, and only
+    /// after the step was REFUSED whole; a step left part way is never tried
+    /// again. Each one turned off is on the trail once the step is made.
+    /// </summary>
+    internal void MakeTheRolloverStep(UndoActionStep step, string courseCode, WebsiteRelease? release)
+    {
+        int tries = 0;
+        while (true)
+        {
+            tries++;
+            try
+            {
+                MakeTheUndoStep(step);
+                break;
+            }
+            catch (UndoStepRefusedException refused)
+                when (release is not null && refused.Refusal.Kind == UndoRefusalKind.CouldNotWrite
+                      && refused.Refusal.Path is { } target
+                      && target.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal)
+                      && step.PlansExternal(target) && tries <= release.Schedules.Count)
+            {
+                step.ForgetExternal(target);
+                release.NotTurnedOff.Add(target);
+            }
+        }
+        if (release is null || release.Schedules.Count == 0) return;
+        TaskScheduling.ForgetTheList();
+        foreach ((string target, int section) in release.Schedules)
+        {
+            if (release.NotTurnedOff.Contains(target)) continue;
+            Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.ScheduledDeployTurnedOff,
+                "turned off: the section was rolled over onto a new website", courseCode, section);
+        }
     }
 
     /// <summary>Carry out a re-date the teacher has agreed to, after backing the course up.</summary>
@@ -3354,6 +3441,9 @@ public sealed partial class AssistWorkspace
                 // The website records after the fragments, as the contract's
                 // rollOverOntoANewWebsite orders them (#949 S7b2a).
                 if (isARollover && newWebsite is not null) released = PlanSiteRelease(step, course, section);
+                // Its deploys set for later off in the same step, when the
+                // section is cut loose from a website (#949 S7b2b).
+                if (released is { ReleasedAnything: true }) PlanScheduledPublishesOff(step, course, section, newWebsite!);
                 if (plan.AllMeetings.Count > 0)
                 {
                     try
@@ -3373,7 +3463,7 @@ public sealed partial class AssistWorkspace
                 step.KeepsTheFrontPageTrue(section, SectionIndex.PathFor(course, section));
             }
             finally { PlanningThrough = null; }
-            MakeTheUndoStep(step);
+            MakeTheRolloverStep(step, course.Code, newWebsite);
             if (newWebsite is not null) newWebsite.Released = released;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

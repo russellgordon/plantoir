@@ -536,6 +536,7 @@ public sealed partial class AssistWorkspace
         var step = NewUndoStep("rollOver", course.Code, section);
         LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
         SiteRelease? released = newWebsite is null ? null : PlanSiteRelease(step, course, section);
+        if (released is { ReleasedAnything: true }) PlanScheduledPublishesOff(step, course, section, newWebsite!);
         if (step.ChangesAnything)
         {
             // Today's in-memory undo gets an entry of its own, as the mac's
@@ -544,7 +545,7 @@ public sealed partial class AssistWorkspace
             using var recording = UndoHistory.Record(_undo, released is { ReleasedAnything: true }
                 ? $"started a new website for Section {section}"
                 : "set aside the record of pages published last year");
-            MakeTheUndoStep(step);
+            MakeTheRolloverStep(step, course.Code, newWebsite);
             recording.Done();
         }
         if (newWebsite is not null) newWebsite.Released = released;
