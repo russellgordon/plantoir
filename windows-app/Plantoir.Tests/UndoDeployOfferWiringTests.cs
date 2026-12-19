@@ -150,10 +150,19 @@ public sealed class UndoDeployOfferWiringTests : IDisposable
     public void TheMainWindowOffersAfterShowingTheResult()
     {
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.EditMenu.cs"));
+        // #949 S7c1: the question about the new website and the offer are one
+        // ordered call, so the result is shown before that call, and inside it
+        // the question is asked before the offer is made.
         int shown = source.IndexOf("ShowTheResult(choice);", StringComparison.Ordinal);
-        int offered = source.IndexOf("UndoDeployOffer.OfferInTheChosenWindow(", StringComparison.Ordinal);
-        Assert.True(shown > 0 && offered > shown, "the offer comes after the result is shown");
+        int askedThenOffered = source.IndexOf("UndoNewWebsiteAfterRollOver.AskThenOfferToDeploy(", StringComparison.Ordinal);
+        Assert.True(shown > 0 && askedThenOffered > shown, "the offer comes after the result is shown");
         Assert.Contains("detail.PressDeploy()", source);
+        string ordered = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Undo", "UndoNewWebsiteAfterRollOver.cs"));
+        int start = ordered.IndexOf("internal static async Task AskThenOfferToDeploy(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "the ordered call is there");
+        int asked = ordered.IndexOf("await AskAsync(question, asking, trail);", start, StringComparison.Ordinal);
+        int offered = ordered.IndexOf("UndoDeployOffer.OfferInTheChosenWindow(", start, StringComparison.Ordinal);
+        Assert.True(asked > start && offered > asked, "the question about the new website comes before the offer");
     }
 
     /// <summary>
