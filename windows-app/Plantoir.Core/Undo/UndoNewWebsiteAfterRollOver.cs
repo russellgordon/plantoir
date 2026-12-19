@@ -170,9 +170,22 @@ public static class UndoNewWebsiteAfterRollOver
         return null;
     }
 
-    /// <summary>The question in the chosen window, its trail line to the activity trail.</summary>
-    public static Task AskInTheWindow(UndoNewWebsiteQuestion? question, IWindowAskingAboutTheNewWebsite window) =>
-        AskAsync(question, window, UndoTrail.ToTheActivityTrail);
+    /// <summary>
+    /// After a move is shown (the mac's <c>EditUndoCommands</c> near 799):
+    /// the question about the new website first, then E6's offer to deploy,
+    /// their trail lines to the activity trail.
+    /// </summary>
+    public static Task AskThenOfferToDeploy(UndoNewWebsiteQuestion? question, UndoDeployDecision? offer, string? folder,
+                                            IWindowAskingAboutTheNewWebsite asking, IWindowOfferingToDeploy offering) =>
+        AskThenOfferToDeploy(question, offer, folder, asking, offering, UndoTrail.ToTheActivityTrail);
+
+    internal static async Task AskThenOfferToDeploy(UndoNewWebsiteQuestion? question, UndoDeployDecision? offer, string? folder,
+                                                    IWindowAskingAboutTheNewWebsite asking, IWindowOfferingToDeploy offering,
+                                                    Action<UndoTrailLine> trail)
+    {
+        await AskAsync(question, asking, trail);
+        if (offer is not null) await UndoDeployOffer.OfferInTheChosenWindow(offer, folder, offering, trail);
+    }
 
     /// <summary>The whole question: asked, acted on, and one trail line. One host for the question and its Try Agains.</summary>
     internal static async Task<Answer> AskAsync(UndoNewWebsiteQuestion? question, IWindowAskingAboutTheNewWebsite window, Action<UndoTrailLine> trail)

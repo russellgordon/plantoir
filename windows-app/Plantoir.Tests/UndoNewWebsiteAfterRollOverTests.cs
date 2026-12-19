@@ -228,6 +228,17 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
         Assert.Equal("the host did not delete it", await onlyReads.WhyTheSiteWasNotDeletedAsync("netlify", NewSite));
     }
 
+    [Fact]
+    public async Task TheQuestionComesBeforeTheOfferToDeploy()
+    {
+        var window = new AnsweringWindow(deletes: false);
+        window.Folder = _root;
+        await UndoNewWebsiteAfterRollOver.AskThenOfferToDeploy(
+            QuestionAfter(RollOverStep(), [Record], new DeletingHost()), new UndoDeployDecision("ICS3U", [2], true), _root,
+            window, window, line => { lock (_trailGuard) _trail.Add(line); });
+        Assert.Equal(["question", "offer"], window.Order);
+    }
+
     // ---- 4. The words ----------------------------------------------------------------
 
     [Fact]
@@ -260,10 +271,28 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
     // ---- Fakes -----------------------------------------------------------------------
 
     /// <summary>The window's two dialogs, answered as the test says; read from one thread at a time, guarded anyway.</summary>
-    private sealed class AnsweringWindow(bool deletes, int tryAgainTimes = 0) : IWindowAskingAboutTheNewWebsite
+    private sealed class AnsweringWindow(bool deletes, int tryAgainTimes = 0) : IWindowAskingAboutTheNewWebsite, IWindowOfferingToDeploy
     {
         private readonly object _guard = new();
         private readonly List<(string Title, string Message)> _told = [];
+        private readonly List<string> _order = [];
+        private string? _folder;
+
+        public string? Folder { get { lock (_guard) return _folder; } set { lock (_guard) _folder = value; } }
+
+        internal List<string> Order { get { lock (_guard) return [.. _order]; } }
+
+        public bool DeployIsGreyed(string courseCode, int section) => false;
+
+        public bool ADialogIsOpen => false;
+
+        public Task<DeployOfferAnswer> AskToDeploy(string title, string message, string deployButton, string cancelButton)
+        {
+            lock (_guard) _order.Add("offer");
+            return Task.FromResult(DeployOfferAnswer.Cancel);
+        }
+
+        public bool SelectAndPressDeploy(string courseCode, int section) => false;
         private int _asked;
         private int _triesLeft = tryAgainTimes;
 
@@ -273,7 +302,11 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
 
         public Task<bool> AskToDelete(string title, string message, string deleteButton, string keepButton)
         {
-            lock (_guard) _asked++;
+            lock (_guard)
+            {
+                _asked++;
+                _order.Add("question");
+            }
             return Task.FromResult(deletes);
         }
 

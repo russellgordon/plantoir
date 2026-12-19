@@ -325,15 +325,12 @@ public sealed partial class MainWindow
         // #949 S7c1 (the mac's askAboutTheNewWebsiteAfter): after the result
         // is shown and before the offer to deploy, the question about the new
         // website an Undo of Roll Over left in use.
-        if (choice.MovedTheStep && choice.NewWebsiteQuestion is { } newWebsite)
+        // Then #949 E6 (the mac's u7-15): the offer to deploy, in this window
+        // only, while it still shows the step's folder.
+        if (choice.MovedTheStep && (choice.NewWebsiteQuestion is not null || choice.DeployOffer is not null))
         {
-            await UndoNewWebsiteAfterRollOver.AskInTheWindow(newWebsite, new AskAboutTheNewWebsiteHere(this));
-        }
-        // #949 E6 (the mac's u7-15): after the result is shown, the offer to
-        // deploy, in this window only, while it still shows the step's folder.
-        if (choice.MovedTheStep && choice.DeployOffer is { } offer)
-        {
-            await UndoDeployOffer.OfferInTheChosenWindow(offer, choice.WorkingFolder, new OfferToDeployHere(this));
+            await UndoNewWebsiteAfterRollOver.AskThenOfferToDeploy(choice.NewWebsiteQuestion, choice.DeployOffer, choice.WorkingFolder,
+                                                                   new AskAboutTheNewWebsiteHere(this), new OfferToDeployHere(this));
         }
     }
 
@@ -377,10 +374,8 @@ public sealed partial class MainWindow
     {
         try
         {
-            if (newWebsite is not null)
-                await UndoNewWebsiteAfterRollOver.AskInTheWindow(newWebsite, new AskAboutTheNewWebsiteHere(this));
-            if (offer is not null)
-                await UndoDeployOffer.OfferInTheChosenWindow(offer, folder, new OfferToDeployHere(this));
+            await UndoNewWebsiteAfterRollOver.AskThenOfferToDeploy(newWebsite, offer, folder,
+                                                                   new AskAboutTheNewWebsiteHere(this), new OfferToDeployHere(this));
         }
         catch (Exception ex)
         {
