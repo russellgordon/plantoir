@@ -602,6 +602,135 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         XCTAssertNotNil(try redoCandidate(), "Redo Deploy is offered")
     }
 
+    // MARK: - A put-back judges each file (#1111 part a3)
+
+    /// A mover that refuses the held place's `lessons/one.html` and the
+    /// exchange-back of `index.html` (its second rename): the move is given
+    /// up on with `index.html` moved and every other file where it started.
+    func refusedPartWay() throws -> UndoFolderMover {
+        let held: String = try heldFile("lessons/one.html").standardizedFileURL.path
+        let home: String = siteFolder.appendingPathComponent("index.html").standardizedFileURL.path
+        let homeRenames: CallCount = CallCount()
+        let standard: UndoFolderMover = UndoFolderMover.standard
+        return UndoFolderMover(
+            name: "refusing part way",
+            rename: { (copy: URL, place: URL) -> Bool in
+                let path: String = place.standardizedFileURL.path
+                if path == held {
+                    return false
+                }
+                if path == home && homeRenames.next() >= 2 {
+                    return false
+                }
+                return standard.rename(copy, place)
+            },
+            remove: standard.remove,
+            putBack: standard.putBack
+        )
+    }
+
+    /// Writes the teacher's hand edit into the deploy's folder.
+    func editByHand(_ path: String) throws -> Data {
+        let edit: Data = Data("<p>Edited by hand \(UUID().uuidString)</p>\n".utf8)
+        try edit.write(to: siteFolder.appendingPathComponent(path))
+        return edit
+    }
+
+    /// Whether any file in the held place holds `bytes`.
+    func theHeldPlaceHolds(_ bytes: Data) throws -> Bool {
+        let keptIn: String = try XCTUnwrap(try folderOp().keptIn)
+        let held: URL = URL(fileURLWithPath: root.path + "/" + keptIn, isDirectory: true)
+        for (_, data) in files(under: held) {
+            if data == bytes {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Whether the list still holds the deploy's step.
+    func theStepIsOnTheList() throws -> Bool {
+        return try folderOpStep() != nil
+    }
+
+    /// A Redo given up on, then a page it had not reached edited by hand,
+    /// then chosen again (through the list's door: the menu greys it while a page is changed since): the edit stays exactly where it is and never goes
+    /// into the held place; the moved file is back; the step is closed and
+    /// the list cleared (`undo.recoveryCases`); every old page and the edit
+    /// are in the deploy's folder. MUST FAIL with the put-back not judging.
+    func testARedoGivenUpOnThenAPageNotReachedEditedByHandLeavesTheEdit() async throws {
+        try await deploy()
+        try await choose(.backward)
+        _ = try move(.forward, with: try refusedPartWay())
+        XCTAssertEqual(try record().phase, .redoing, "given up on part way")
+        let edit: Data = try editByHand("lessons/one.html")
+        _ = try move(.forward, with: UndoFolderMover.standard)
+        XCTAssertEqual(try Data(contentsOf: siteFolder.appendingPathComponent("lessons/one.html")), edit, "the edit is where it was")
+        XCTAssertFalse(try theStepIsOnTheList(), "the step is closed and the list cleared")
+        var expected: [String: Data] = siteBefore
+        expected["lessons/one.html"] = edit
+        XCTAssertEqual(files(under: siteFolder), expected, "every old page and the edit are in the deploy's folder")
+        XCTAssertEqual(copiesLeft(), [], "no spare copy is left")
+    }
+
+    /// The same with the page it HAD moved edited by hand: the teacher's
+    /// old page is then only in the held place, so the step stays in flight
+    /// and keeps it; the edit stays where it is; choosing again says the
+    /// folder changed since. MUST FAIL with the put-back not judging.
+    func testARedoGivenUpOnThenAPageItMovedEditedByHandKeepsTheOldPage() async throws {
+        try await deploy()
+        try await choose(.backward)
+        _ = try move(.forward, with: try refusedPartWay())
+        let edit: Data = try editByHand("index.html")
+        let outcome: UndoOutcome = try move(.forward, with: UndoFolderMover.standard)
+        guard case .refused(let refusal, let cleared) = outcome, case .changedSince = refusal else {
+            return XCTFail("refused as changed since: \(outcome)")
+        }
+        XCTAssertFalse(cleared, "the list is kept")
+        XCTAssertEqual(try Data(contentsOf: siteFolder.appendingPathComponent("index.html")), edit, "the edit is where it was")
+        XCTAssertFalse(try theHeldPlaceHolds(edit), "the edit is never taken into the held place")
+        let oldHome: Data = try XCTUnwrap(siteBefore["index.html"])
+        XCTAssertEqual(try Data(contentsOf: try heldFile("index.html")), oldHome, "the old page is kept in the held place")
+        XCTAssertEqual(try record().phase, .redoing, "left in flight")
+        _ = try move(.forward, with: UndoFolderMover.standard)
+        XCTAssertEqual(try Data(contentsOf: siteFolder.appendingPathComponent("index.html")), edit, "still the edit")
+        XCTAssertEqual(try Data(contentsOf: try heldFile("index.html")), oldHome, "still the old page")
+    }
+
+    /// An Undo given up on, then a page it had not reached edited by hand,
+    /// then chosen again: the moved page goes forward again, the edit
+    /// stays exactly where it is; closed and cleared. MUST FAIL with the
+    /// put-back not judging.
+    func testAnUndoGivenUpOnThenAPageNotReachedEditedByHandLeavesTheEdit() async throws {
+        try await deploy()
+        let deployed: [String: Data] = files(under: siteFolder)
+        _ = try move(.backward, with: try refusedPartWay())
+        XCTAssertEqual(try record().phase, .undoing, "given up on part way")
+        let edit: Data = try editByHand("lessons/one.html")
+        _ = try move(.backward, with: UndoFolderMover.standard)
+        XCTAssertFalse(try theStepIsOnTheList(), "the step is closed and the list cleared")
+        var expected: [String: Data] = deployed
+        expected["lessons/one.html"] = edit
+        XCTAssertEqual(files(under: siteFolder), expected, "the deploy's pages and the edit are in the deploy's folder")
+    }
+
+    /// An Undo given up on, then the page it had moved edited by hand: the
+    /// edit stays where it is, never in the held place; closed and cleared.
+    func testAnUndoGivenUpOnThenAPageItMovedEditedByHandLeavesTheEdit() async throws {
+        try await deploy()
+        let deployed: [String: Data] = files(under: siteFolder)
+        let heldHome: URL = try heldFile("index.html")
+        _ = try move(.backward, with: try refusedPartWay())
+        let edit: Data = try editByHand("index.html")
+        let heldBefore: Data = try Data(contentsOf: heldHome)
+        _ = try move(.backward, with: UndoFolderMover.standard)
+        XCTAssertFalse(try theStepIsOnTheList(), "the step is closed and the list cleared")
+        var expected: [String: Data] = deployed
+        expected["index.html"] = edit
+        XCTAssertEqual(files(under: siteFolder), expected, "the deploy's pages and the edit are in the deploy's folder")
+        XCTAssertEqual(heldBefore, deployed["index.html"], "the held place held the deploy's page, which a build makes again")
+    }
+
     // MARK: - Helpers
 
     /// A stand-in `deploy.sh` for a folder leg, as rsync with
@@ -677,7 +806,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
 
     /// The step's one `folderDeploy` op.
     func folderOp() throws -> UndoOp {
-        let step: UndoStep = try XCTUnwrap(try head()?.step ?? redoCandidate()?.step)
+        let step: UndoStep = try XCTUnwrap(try head()?.step ?? redoCandidate()?.step ?? folderOpStep())
         var found: UndoOp?
         for op in step.ops where op.knownKind == .folderDeploy {
             found = op
