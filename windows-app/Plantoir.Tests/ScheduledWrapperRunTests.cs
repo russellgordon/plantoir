@@ -344,7 +344,7 @@ public class ScheduledWrapperRunTests : IDisposable
         var (exitCode, output) = RunWrapper("Write-Host 'Static build complete.'\nexit 0", name);
 
         Assert.True(exitCode == 0, output);
-        Assert.Contains("DEPLOY RAN", output);
+        Assert.Equal(new[] { "leg\t0\t0" }, LegLines());
         ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder(name));
     }
 
