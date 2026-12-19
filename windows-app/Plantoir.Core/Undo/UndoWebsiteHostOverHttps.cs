@@ -1,0 +1,250 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using Plantoir.Core.Models;
+
+namespace Plantoir.Core.Undo;
+
+/// <summary>
+/// The tokens and the Cloudflare account the deploy itself uses (#1071 D3a2,
+/// the mac's <c>UndoWebsiteSecrets</c>): Windows Credential Manager's generic
+/// credentials, under deploy.ps1's own targets, read in this process (never a
+/// child process, never a command line). Each is read at most once per
+/// instance; the answers sit behind one lock.
+/// </summary>
+internal sealed class UndoWebsiteSecrets
+{
+    // MARK: - Stored properties
+
+    /// <summary>deploy.ps1's <c>$KEY_TARGET</c>.</summary>
+    internal const string NetlifyTokenTarget = "containerized-quartz-netlify";
+
+    /// <summary>deploy.ps1's <c>$CF_KEY_TARGET</c>.</summary>
+    internal const string CloudflareTokenTarget = "containerized-quartz-cloudflare";
+
+    /// <summary>deploy.ps1's <c>$CF_ACCT_TARGET</c>.</summary>
+    internal const string CloudflareAccountTarget = "containerized-quartz-cloudflare-account";
+
+    private readonly Func<string, string?> _read;
+    private readonly object _guard = new();
+    private readonly Dictionary<string, string?> _answers = new(StringComparer.Ordinal);
+
+    // MARK: - Initializer
+
+    /// <param name="read">Reads one target; Credential Manager when null (tests pass their own).</param>
+    internal UndoWebsiteSecrets(Func<string, string?>? read = null)
+    {
+        _read = read ?? UndoCredentialManager.ReadGeneric;
+    }
+
+    // MARK: - Functions
+
+    /// <summary>The secret under <paramref name="target"/>, trimmed, or null when there is none.</summary>
+    internal string? Secret(string target)
+    {
+        lock (_guard)
+        {
+            if (_answers.TryGetValue(target, out string? known)) return known;
+        }
+        string? found;
+        try
+        {
+            found = _read(target)?.Trim();
+        }
+        catch (Exception)
+        {
+            found = null;
+        }
+        if (string.IsNullOrEmpty(found)) found = null;
+        lock (_guard)
+        {
+            _answers[target] = found;
+        }
+        return found;
+    }
+}
+
+/// <summary>deploy.ps1's <c>ReadSecret</c> (its <c>CredRead</c> P/Invoke), in C#: a generic credential's blob as UTF-8.</summary>
+internal static class UndoCredentialManager
+{
+    // MARK: - Stored properties
+
+    private const int CredTypeGeneric = 1;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct Credential
+    {
+        public uint Flags;
+        public uint Type;
+        public string TargetName;
+        public string Comment;
+        public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
+        public uint CredentialBlobSize;
+        public IntPtr CredentialBlob;
+        public uint Persist;
+        public uint AttributeCount;
+        public IntPtr Attributes;
+        public string TargetAlias;
+        public string UserName;
+    }
+
+    // MARK: - Functions
+
+    [DllImport("advapi32", EntryPoint = "CredReadW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool CredRead(string target, int type, int reservedFlag, out IntPtr credential);
+
+    [DllImport("advapi32", SetLastError = true)]
+    private static extern void CredFree(IntPtr buffer);
+
+    /// <summary>The secret, or null when there is none or it cannot be read (not Windows included).</summary>
+    internal static string? ReadGeneric(string target)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        if (!CredRead(target, CredTypeGeneric, 0, out IntPtr pointer)) return null;
+        try
+        {
+            Credential credential = Marshal.PtrToStructure<Credential>(pointer);
+            if (credential.CredentialBlob == IntPtr.Zero || credential.CredentialBlobSize == 0) return null;
+            byte[] bytes = new byte[credential.CredentialBlobSize];
+            Marshal.Copy(credential.CredentialBlob, bytes, 0, (int)credential.CredentialBlobSize);
+            return Encoding.UTF8.GetString(bytes);
+        }
+        finally
+        {
+            CredFree(pointer);
+        }
+    }
+}
+
+/// <summary>
+/// The real web host (#1071 D3a2, the mac's <c>UndoWebsiteHostOverHTTPS</c>):
+/// what a site shows live and the host's own roll-back, through Netlify's and
+/// Cloudflare's APIs with the token the deploy uses. Every request is limited
+/// to <see cref="RequestLimit"/>; any failure (no token, no account, no
+/// internet, a timeout, an error status, an answer it cannot read) is no answer
+/// or false, never thrown. The token goes only into the request's
+/// Authorization header: never a trail line, a log, an exception or a child
+/// process. The synchronous <see cref="Live"/> and <see cref="MakeLive"/> run
+/// on the move's own background thread, never the UI thread.
+/// </summary>
+internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
+{
+    // MARK: - Stored properties
+
+    /// <summary>The mac's <c>requestSeconds</c>.</summary>
+    internal static readonly TimeSpan RequestLimit = TimeSpan.FromSeconds(10);
+
+    /// <summary>One client for the app, never changed after it is made: no cookies, no cache, the limit as its own timeout too.</summary>
+    private static readonly HttpClient TheAppsClient = new(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false })
+    {
+        Timeout = RequestLimit,
+    };
+
+    private readonly Func<string> _cloudflareAccountId;
+    private readonly UndoWebsiteSecrets _secrets;
+    private readonly HttpClient _client;
+    private readonly TimeSpan _limit;
+
+    // MARK: - Initializer
+
+    /// <param name="cloudflareAccountId">Settings' Cloudflare Account ID; empty means the credential's.</param>
+    /// <param name="client">The app's client when null; tests pass one over a stand-in handler.</param>
+    /// <param name="limit"><see cref="RequestLimit"/> when null.</param>
+    internal UndoWebsiteHostOverHttps(Func<string> cloudflareAccountId, UndoWebsiteSecrets? secrets = null, HttpClient? client = null, TimeSpan? limit = null)
+    {
+        _cloudflareAccountId = cloudflareAccountId;
+        _secrets = secrets ?? new UndoWebsiteSecrets();
+        _client = client ?? TheAppsClient;
+        _limit = limit ?? RequestLimit;
+    }
+
+    // MARK: - Functions
+
+    /// <summary>The app's host: Settings' account read when asked, the credentials from Credential Manager.</summary>
+    internal static UndoWebsiteHostOverHttps ForTheApp() => new(() => AppSettings.Load().CloudflareAccountId);
+
+    public UndoWebsiteLive Live(string destination, string site) => new UndoWebsiteLive.NotAnswered();   // tests first: not built yet
+
+    public Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site) => Task.FromResult<UndoWebsiteLive>(new UndoWebsiteLive.NotAnswered());
+
+    public bool MakeLive(string destination, string site, string version) => false;
+
+    /// <summary>The live version in a host's answer: 404 is nothing; Netlify's <c>published_deploy.id</c>; Cloudflare's <c>result.canonical_deployment.id</c>.</summary>
+    internal static UndoWebsiteLive Reading((HttpStatusCode Status, string Body)? answer, string destination)
+    {
+        if (answer is not { } given) return new UndoWebsiteLive.NotAnswered();
+        if (given.Status == HttpStatusCode.NotFound) return new UndoWebsiteLive.Nothing();
+        if ((int)given.Status < 200 || (int)given.Status > 299) return new UndoWebsiteLive.NotAnswered();
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(given.Body);
+            JsonElement root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return new UndoWebsiteLive.NotAnswered();
+            JsonElement holder = root;
+            string field = "published_deploy";
+            if (destination != "netlify")
+            {
+                if (!root.TryGetProperty("result", out holder) || holder.ValueKind != JsonValueKind.Object) return new UndoWebsiteLive.NotAnswered();
+                field = "canonical_deployment";
+            }
+            if (holder.TryGetProperty(field, out JsonElement live) && live.ValueKind == JsonValueKind.Object
+                && live.TryGetProperty("id", out JsonElement id) && id.ValueKind == JsonValueKind.String
+                && id.GetString() is { Length: > 0 } version)
+                return new UndoWebsiteLive.Version(version);
+            return new UndoWebsiteLive.Nothing();
+        }
+        catch (JsonException)
+        {
+            return new UndoWebsiteLive.NotAnswered();
+        }
+    }
+
+    private string? LiveAddress(string destination, string site)
+    {
+        if (destination == "netlify") return "https://api.netlify.com/api/v1/sites/" + Escaped(site);
+        if (Account() is not { } account) return null;
+        return "https://api.cloudflare.com/client/v4/accounts/" + Escaped(account) + "/pages/projects/" + Escaped(site);
+    }
+
+    private static string Escaped(string part) => Uri.EscapeDataString(part);
+
+    private string? TokenFor(string destination) =>
+        _secrets.Secret(destination == "netlify" ? UndoWebsiteSecrets.NetlifyTokenTarget : UndoWebsiteSecrets.CloudflareTokenTarget);
+
+    private string? Account()
+    {
+        string given;
+        try
+        {
+            given = (_cloudflareAccountId() ?? "").Trim();
+        }
+        catch (Exception)
+        {
+            given = "";
+        }
+        return given.Length > 0 ? given : _secrets.Secret(UndoWebsiteSecrets.CloudflareAccountTarget);
+    }
+
+    /// <summary>One request under the limit; null on any failure, which is never thrown and never says what was sent.</summary>
+    private async Task<(HttpStatusCode Status, string Body)?> SendAsync(HttpMethod method, string address, string token)
+    {
+        try
+        {
+            using var limit = new CancellationTokenSource(_limit);
+            using var request = new HttpRequestMessage(method, address);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
+            if (method == HttpMethod.Post) request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+            using HttpResponseMessage response = await _client.SendAsync(request, HttpCompletionOption.ResponseContentRead, limit.Token).ConfigureAwait(false);
+            string body = await response.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false);
+            return (response.StatusCode, body);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+}

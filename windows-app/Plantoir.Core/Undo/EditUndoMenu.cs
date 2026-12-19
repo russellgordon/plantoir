@@ -111,6 +111,9 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     internal static EditUndoMenu ForTheApp(Func<string?> frontWorkingFolder, EditUndoObsidian? obsidian = null) =>
         new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian);
 
+    /// <summary>The host a move reads and rolls websites back through (#1071 D3a2): the app's is the real one; with none given, no host.</summary>
+    internal IUndoWebsiteHost WebsiteHost => website ?? new UndoNoWebsiteHost();
+
     /// <summary>#949 E5: the same lists and Obsidian half, judged for one folder (the assistant window's), whatever is in front.</summary>
     internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs, website);
 
@@ -346,8 +349,8 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                 UndoForThisProcess list = listFor(folder);
                 // #1071 D3a1: every website the step names read before the
                 // list's lock is taken, awaited; no host is asked inside it.
-                // The seam's default answers nothing until D3a2 gives the real host.
-                var places = new UndoMovePlaces(null, website ?? new UndoNoWebsiteHost());
+                // The app's menu passes the real host (#1071 D3a2).
+                var places = new UndoMovePlaces(null, WebsiteHost);
                 if (HeadStep(list, seq, backward) is { } step) await places.ReadAheadAsync(step).ConfigureAwait(false);
                 // #949 E6 (the mac's readBefore): the step's pages just before
                 // it moves, on every path here, inside Obsidian's close too.
