@@ -165,11 +165,33 @@ internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
     /// <summary>The app's host: Settings' account read when asked, the credentials from Credential Manager.</summary>
     internal static UndoWebsiteHostOverHttps ForTheApp() => new(() => AppSettings.Load().CloudflareAccountId);
 
-    public UndoWebsiteLive Live(string destination, string site) => new UndoWebsiteLive.NotAnswered();   // tests first: not built yet
+    public UndoWebsiteLive Live(string destination, string site) =>
+        LiveAheadAsync(destination, site).GetAwaiter().GetResult();
 
-    public Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site) => Task.FromResult<UndoWebsiteLive>(new UndoWebsiteLive.NotAnswered());
+    public async Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site)
+    {
+        if (TokenFor(destination) is not { } token || LiveAddress(destination, site) is not { } address) return new UndoWebsiteLive.NotAnswered();
+        (HttpStatusCode Status, string Body)? answer = await SendAsync(HttpMethod.Get, address, token).ConfigureAwait(false);
+        return Reading(answer, destination);
+    }
 
-    public bool MakeLive(string destination, string site, string version) => false;
+    public bool MakeLive(string destination, string site, string version)
+    {
+        if (TokenFor(destination) is not { } token) return false;
+        string address;
+        if (destination == "netlify")
+        {
+            address = "https://api.netlify.com/api/v1/sites/" + Escaped(site) + "/deploys/" + Escaped(version) + "/restore";
+        }
+        else
+        {
+            if (Account() is not { } account) return false;
+            address = "https://api.cloudflare.com/client/v4/accounts/" + Escaped(account) + "/pages/projects/"
+                      + Escaped(site) + "/deployments/" + Escaped(version) + "/rollback";
+        }
+        (HttpStatusCode Status, string Body)? answer = SendAsync(HttpMethod.Post, address, token).GetAwaiter().GetResult();
+        return answer is { } given && (int)given.Status >= 200 && (int)given.Status <= 299;
+    }
 
     /// <summary>The live version in a host's answer: 404 is nothing; Netlify's <c>published_deploy.id</c>; Cloudflare's <c>result.canonical_deployment.id</c>.</summary>
     internal static UndoWebsiteLive Reading((HttpStatusCode Status, string Body)? answer, string destination)

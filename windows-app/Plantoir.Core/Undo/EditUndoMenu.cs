@@ -109,7 +109,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     /// <summary>The app's lists, by the front window's folder.</summary>
     internal static EditUndoMenu ForTheApp(Func<string?> frontWorkingFolder, EditUndoObsidian? obsidian = null) =>
-        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian);
+        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian, website: UndoWebsiteHostOverHttps.ForTheApp());
 
     /// <summary>The host a move reads and rolls websites back through (#1071 D3a2): the app's is the real one; with none given, no host.</summary>
     internal IUndoWebsiteHost WebsiteHost => website ?? new UndoNoWebsiteHost();
