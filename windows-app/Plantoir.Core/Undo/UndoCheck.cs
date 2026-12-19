@@ -307,7 +307,9 @@ internal static class UndoCheck
                 // D1b's rows: no answer is cannot tell, a site gone is changed since.
                 UndoExternalReading found = places.ReadWebsite(op.Target!, op.ValueAfter);
                 if (found.CannotTell) return UndoOpState.CannotTell;
-                return UndoDeployStep.UndoVerdictOf(op, found.NotSet ? null : found.Value, null) switch
+                // A first deploy undone: its one page, from the step's lines
+                // or this move (#1071 D4c2), is the website as Plantoir left it.
+                return UndoDeployStep.UndoVerdictOf(op, found.NotSet ? null : found.Value, places.StoodIn(op.Target!)) switch
                 {
                     UndoDeployVerdict.CanUndo or UndoDeployVerdict.BeforeUnknown => UndoOpState.After,
                     UndoDeployVerdict.AlreadyBack => UndoOpState.Before,
@@ -556,9 +558,9 @@ internal static class UndoCheck
             if (op.Kind == UndoOp.External && UndoDeployStep.IsWebsiteTarget(op.Target!))
             {
                 // A web host's leg (#1071 D3a1, the mac's D4a): judged from what
-                // the move read before the lock; a first deploy is not undone
-                // until D4c stands its page in.
-                if (whole is null || op.ValueBefore is UndoJson.Null) return new PlanResult.NotReadable();
+                // the move read before the lock; a first deploy (before null)
+                // is undone by its one page standing in (#1071 D4c1).
+                if (whole is null) return new PlanResult.NotReadable();
                 UndoOpState websiteState = WholeStateOf(op, whole.Root, whole.Places, whole.CannotRead);
                 UndoVerdict websiteVerdict = backward ? UndoVerdictOf(websiteState) : RedoVerdictOf(websiteState);
                 if (websiteVerdict is UndoVerdict.AlreadyBack or UndoVerdict.AlreadyRedone) continue;
@@ -573,7 +575,12 @@ internal static class UndoCheck
                     beforeUnknown ??= op.Target!;
                     continue;
                 }
-                websites.Add(WholeTarget(op, backward, whole.Root, blob)!);
+                UndoSwapTarget website = WholeTarget(op, backward, whole.Root, blob)!;
+                // A Redo of a first deploy finds its one page live, not "no
+                // version" (#1071 D4c2, the mac's expected = stoodIn).
+                if (!backward && op.ValueBefore is UndoJson.Null && whole.Places.StoodIn(op.Target!) is { } stoodIn)
+                    website = website with { Change = new UndoSwapChange.SetExternal(op.Target!, stoodIn, op.ValueAfter) };
+                websites.Add(website);
                 continue;
             }
             if (op.Kind == UndoOp.FolderDeploy)

@@ -931,7 +931,7 @@ internal static class NamedGapLedger
         // Round 39 number 7 (editUndoKeptFilesDeleted, editRedoKeptFilesDeleted) is said on Windows since #1071 eve batch 3 (EditUndoKeptFilesDeletedTests): none is held.
         Owed(UndoWordingHeldHere, 1071, V200, Reason1071EveBatch1RedoRemoveCourseQuestion,
              "redoRemoveCourseObsidianQuestionWithScheduledDeploys"),
-        // #1071 D4d: undo.stoodInCases is read by no Windows replay yet; held whole (Reason1071D4d: the mac's #1071 D4d, 2026-12-17: stoodIn on the undoing and undone lines of an Undo of a first deploy; Windows' copy of #1071 folds it).
+        // #1071 D4d: undo.stoodInCases is replayed by UndoFirstDeployStandInTests.TheStoodInCasesFoldAsTheContractSays (#1071 D4c2).
         // #1071 D2: undo.websiteCheckCases and undo.deployStepCases are replayed on Windows since #1071 D1b (UndoDeployStepTests); undo.websiteReachCases is replayed on Windows since #1071 D5a (UndoDeployGreyedTests.TheWebsiteReachCasesReplay).
         // #1071 D2: the external family website and the op kind folderDeploy are read by Windows since #1071 D1b; the website family is read through the host seam since #1071 D3a1 (UndoMovePlaces); folderDeploy is read and moved by UndoFolderDeploy since #1071 D4a1.
         // #949 E8 (2026-12-17): Windows reads Open Recent by u7-18's rule; the bookmark row alone cannot be met (paths, not bookmarks).

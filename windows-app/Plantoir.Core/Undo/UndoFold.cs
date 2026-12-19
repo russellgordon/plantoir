@@ -35,6 +35,15 @@ internal sealed class UndoFoldedStep
     /// </summary>
     internal List<string> SetAsidePaths { get; } = [];
 
+    /// <summary>
+    /// The one-page version an Undo of a first deploy stood in, by the op's
+    /// target, the newest per target (#1071 D4d, the mac's
+    /// <c>UndoStepRecord.stoodIn</c>; <c>undo.stoodInCases</c>): kept from
+    /// every <c>undoing</c> and <c>undone</c> line that names it, whatever the
+    /// line does to the step's place.
+    /// </summary>
+    internal Dictionary<string, UndoJson> StoodIn { get; } = new(StringComparer.Ordinal);
+
     internal long Seq => Step.Seq;
     internal bool Readable => Step.Readable;
 
@@ -125,6 +134,7 @@ internal sealed class UndoFolded
             var stepCopy = new UndoFoldedStep { Step = step.Step, State = step.State, Process = step.Process, MarkedByAClearing = step.MarkedByAClearing, MovedFrom = step.MovedFrom };
             foreach (int segment in step.Segments) stepCopy.Segments.Add(segment);
             stepCopy.SetAsidePaths.AddRange(step.SetAsidePaths);
+            foreach ((string target, UndoJson version) in step.StoodIn) stepCopy.StoodIn[target] = version;
             copy.Steps[seq] = stepCopy;
         }
         foreach (UndoBarrier barrier in Barriers)
@@ -280,6 +290,14 @@ internal static class UndoFold
                 if (!target.SetAsidePaths.Contains(path, StringComparer.Ordinal)) target.SetAsidePaths.Add(path);
             }
             return;
+        }
+
+        if (line.Event is UndoEvent.Undoing or UndoEvent.Undone && line.StoodIn is { } stoodIn)
+        {
+            // Kept whatever the line does to the step's place (#1071 D4d): a
+            // second undoing written at a Cloudflare upload moves nothing, as
+            // any event that does not follow from where its step stands.
+            foreach ((string named, UndoJson version) in stoodIn) target.StoodIn[named] = version;
         }
 
         if (line.Event == UndoEvent.ScheduleRan)

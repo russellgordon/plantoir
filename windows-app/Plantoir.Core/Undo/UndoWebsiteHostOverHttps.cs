@@ -171,14 +171,18 @@ internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
     private readonly UndoWebsiteSecrets _secrets;
     private readonly HttpClient _client;
     private readonly TimeSpan _limit;
+    private readonly UndoOnePageLauncher? _launcher;
 
     // MARK: - Initializer
 
     /// <param name="cloudflareAccountId">Settings' Cloudflare Account ID; empty means the credential's.</param>
     /// <param name="client">The app's client when null; tests pass one over a stand-in handler.</param>
     /// <param name="limit"><see cref="RequestLimit"/> when null.</param>
-    internal UndoWebsiteHostOverHttps(Func<string> cloudflareAccountId, UndoWebsiteSecrets? secrets = null, HttpClient? client = null, TimeSpan? limit = null)
+    /// <param name="launcher">What uploads a first deploy's one page (#1071 D4c1); null uploads nothing (the app passes deploy.ps1's).</param>
+    internal UndoWebsiteHostOverHttps(Func<string> cloudflareAccountId, UndoWebsiteSecrets? secrets = null, HttpClient? client = null, TimeSpan? limit = null,
+                                      UndoOnePageLauncher? launcher = null)
     {
+        _launcher = launcher;
         _cloudflareAccountId = cloudflareAccountId;
         _secrets = secrets ?? new UndoWebsiteSecrets();
         _client = client ?? TheAppsClient;
@@ -188,7 +192,25 @@ internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
     // MARK: - Functions
 
     /// <summary>The app's host: Settings' account read when asked, the credentials from Credential Manager.</summary>
-    internal static UndoWebsiteHostOverHttps ForTheApp() => new(() => AppSettings.Load().CloudflareAccountId);
+    internal static UndoWebsiteHostOverHttps ForTheApp() =>
+        new(() => AppSettings.Load().CloudflareAccountId, launcher: UndoOnePageLauncher.ForTheApp());
+
+    /// <summary>
+    /// #1071 D4c1 (the mac's real host's <c>standIn</c>): the working folder's
+    /// deploy.ps1 run with <c>--one-page</c>; the version its line names, or
+    /// null. Returns once the launcher and every process it started have ended.
+    /// The token is never passed: deploy.ps1 reads its own.
+    /// </summary>
+    public string? StandIn(string destination, string site, UndoOnePage page)
+    {
+        if (_launcher is null || !UndoDeployStep.WebHosts.Contains(destination)) return null;
+        string? account = destination == "netlify" ? null : Account();
+        return _launcher.StandIn(page, destination, site, account);
+    }
+
+    /// <summary><see cref="StandIn"/> on a thread of its own, so the read-ahead holds none while the upload runs.</summary>
+    public Task<string?> StandInAheadAsync(string destination, string site, UndoOnePage page) =>
+        Task.Factory.StartNew(() => StandIn(destination, site, page), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     public UndoWebsiteLive Live(string destination, string site) =>
         LiveAheadAsync(destination, site).GetAwaiter().GetResult();
@@ -198,6 +220,45 @@ internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
         if (TokenFor(destination) is not { } token || LiveAddress(destination, site) is not { } address) return new UndoWebsiteLive.NotAnswered();
         (HttpStatusCode Status, string Body)? answer = await SendAsync(HttpMethod.Get, address, token).ConfigureAwait(false);
         return Reading(answer, destination);
+    }
+
+    public string? OnePageLive(string destination, string site) =>
+        OnePageLiveAsync(destination, site).GetAwaiter().GetResult();
+
+    /// <summary>#1071 D4c3 (the mac's <c>onePageLive</c>): Cloudflare's project read, and its live deployment taken only when its message is the one page's.</summary>
+    public async Task<string?> OnePageLiveAsync(string destination, string site)
+    {
+        if (destination == "netlify" || TokenFor(destination) is not { } token || LiveAddress(destination, site) is not { } address) return null;
+        (HttpStatusCode Status, string Body)? answer = await SendAsync(HttpMethod.Get, address, token).ConfigureAwait(false);
+        if (answer is not { } given || (int)given.Status < 200 || (int)given.Status > 299) return null;
+        return OnePageVersion(given.Body);
+    }
+
+    /// <summary>
+    /// The live deployment's id in Cloudflare's answer when its
+    /// <c>deployment_trigger.metadata.commit_message</c> is the one page's
+    /// message, compared whole (the mac's <c>onePageVersion(in:)</c>); else null.
+    /// </summary>
+    internal static string? OnePageVersion(string body)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(body);
+            JsonElement root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("result", out JsonElement result) || result.ValueKind != JsonValueKind.Object
+                || !result.TryGetProperty("canonical_deployment", out JsonElement canonical) || canonical.ValueKind != JsonValueKind.Object
+                || !canonical.TryGetProperty("id", out JsonElement id) || id.ValueKind != JsonValueKind.String || id.GetString() is not { Length: > 0 } version
+                || !canonical.TryGetProperty("deployment_trigger", out JsonElement trigger) || trigger.ValueKind != JsonValueKind.Object
+                || !trigger.TryGetProperty("metadata", out JsonElement metadata) || metadata.ValueKind != JsonValueKind.Object
+                || !metadata.TryGetProperty("commit_message", out JsonElement message) || message.ValueKind != JsonValueKind.String)
+                return null;
+            return string.Equals(message.GetString()!.Trim(), UndoOnePage.CloudflareMessage, StringComparison.Ordinal) ? version : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     public bool MakeLive(string destination, string site, string version)

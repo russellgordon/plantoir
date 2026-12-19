@@ -60,6 +60,61 @@ internal sealed class FakeWebsiteHost : IUndoWebsiteHost
         Note("liveAhead " + destination + " " + site);
         return Task.FromResult(Shown(destination, site) ?? new UndoWebsiteLive.Nothing());
     }
+
+    // ---- #1071 D4c1: the one page stood in ----------------------------------------
+
+    /// <summary>The version each stand-in makes (null: the default, nothing made); Netlify's is a draft, Cloudflare's live at once.</summary>
+    internal string? StandInVersion { get; set; }
+    /// <summary>Each page's files as they were at its upload, by file name.</summary>
+    internal List<Dictionary<string, string>> PagesUploaded { get; } = [];
+    /// <summary>Stand-ins asked while the list's lock was held.</summary>
+    internal int StandInsWhileTheLockWasHeld { get; private set; }
+
+    /// <summary>Called at every stand-in, before it answers (a test reads the step's state there).</summary>
+    internal Action? AtEveryStandIn { get; set; }
+
+    public string? StandIn(string destination, string site, UndoOnePage page)
+    {
+        AtEveryStandIn?.Invoke();
+        bool free = LockIsFree?.Invoke() ?? true;
+        var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string file in Directory.Exists(page.Folder) ? Directory.GetFiles(page.Folder) : [])
+            files[Path.GetFileName(file)] = File.ReadAllText(file);
+        lock (_guard)
+        {
+            _calls.Add("standIn " + destination + " " + site);
+            if (!free) StandInsWhileTheLockWasHeld++;
+            PagesUploaded.Add(files);
+            if (StandInVersion is not { } version) return null;
+            if (LoseTheAnswer && !TheLostUploadLands) return null;
+            if (destination != "netlify") _shows[destination + "/" + site] = new UndoWebsiteLive.Version(version);
+            // The real upload carries the one page's message.
+            _onePages.Add(version);
+            return LoseTheAnswer ? null : version;
+        }
+    }
+
+    // ---- #1071 D4c3: the one page known by its message -------------------------------
+
+    private readonly HashSet<string> _onePages = new(StringComparer.Ordinal);
+
+    /// <summary>The upload's answer never comes back (the launcher says nothing usable).</summary>
+    internal bool LoseTheAnswer { get; set; }
+    /// <summary>With <see cref="LoseTheAnswer"/>: whether the upload still went live (false: it never landed).</summary>
+    internal bool TheLostUploadLands { get; set; } = true;
+
+    /// <summary>A version that carries the one page's message.</summary>
+    internal void Mark(string version) { lock (_guard) _onePages.Add(version); }
+
+    public string? OnePageLive(string destination, string site)
+    {
+        Note("onePageLive " + destination + " " + site);
+        lock (_guard)
+        {
+            if (destination == "netlify") return null;
+            return _shows.GetValueOrDefault(destination + "/" + site) is UndoWebsiteLive.Version live && _onePages.Contains(live.Id) ? live.Id : null;
+        }
+    }
 }
 
 /// <summary>
@@ -286,13 +341,7 @@ public sealed class UndoDeployWebHostTests : IDisposable
         Assert.False(outcome.Refusal?.WebsiteBeforeUnknown);
     }
 
-    [Fact]
-    public async Task AFirstDeployIsNotUndoneYet()
-    {
-        Deployed(false, WebsiteOp(Netlify, null, Version("site", "s-1", "d-new")));
-        Assert.Equal(UndoOutcomeKind.NotAvailable, (await Choose(backward: true)).Kind);
-        Assert.Empty(_host.RollBacks());
-    }
+    // A first deploy's Undo stands its one page in: UndoFirstDeployStandInTests (#1071 D4c1).
 
     [Fact]
     public async Task ARedoChangedSinceShowsNoAlert()

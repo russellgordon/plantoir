@@ -33,6 +33,31 @@ internal interface IUndoWebsiteHost
     Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site);
 
     /// <summary>
+    /// #1071 D4c1 (the mac's <c>standIn</c>): uploads the one page
+    /// <paramref name="page"/> holds to <paramref name="site"/>, keeping its
+    /// address, and answers the version it made, or null when it could not.
+    /// Netlify's upload is a draft that <see cref="MakeLive"/> makes live;
+    /// Cloudflare Pages' is live at once. The default makes nothing.
+    /// </summary>
+    string? StandIn(string destination, string site, UndoOnePage page) => null;
+
+    /// <summary>#1071 D4c1 (the mac's <c>standInAhead</c>): <see cref="StandIn"/>, awaited: Netlify's draft, uploaded before the list's lock.</summary>
+    Task<string?> StandInAheadAsync(string destination, string site, UndoOnePage page) =>
+        Task.FromResult(StandIn(destination, site, page));
+
+    /// <summary>
+    /// #1071 D4c3 (the mac's <c>onePageLive</c>): the version live on
+    /// <paramref name="site"/> when it carries the one page's message
+    /// (<see cref="UndoOnePage.CloudflareMessage"/>, matched whole), or null.
+    /// Cloudflare Pages only: how a lost upload's answer, or a cut-off Undo
+    /// whose lines name no page, knows Plantoir's own page. The default knows none.
+    /// </summary>
+    string? OnePageLive(string destination, string site) => null;
+
+    /// <summary><see cref="OnePageLive"/>, awaited without holding a thread (recovery's asking, before the list's lock).</summary>
+    Task<string?> OnePageLiveAsync(string destination, string site) => Task.FromResult(OnePageLive(destination, site));
+
+    /// <summary>
     /// #949 S7c1 (the mac's <c>whyTheSiteWasNotDeleted</c>): asks the host to
     /// delete the site; null when it is deleted (one already gone counts),
     /// else why not for the support log, never a token or an address. A host
@@ -111,6 +136,14 @@ internal sealed class UndoWebsiteReadAheadHost(IUndoWebsiteHost host, UndoWebsit
     }
 
     public Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site) => host.LiveAheadAsync(destination, site);
+
+    public string? StandIn(string destination, string site, UndoOnePage page) => host.StandIn(destination, site, page);
+
+    public Task<string?> StandInAheadAsync(string destination, string site, UndoOnePage page) => host.StandInAheadAsync(destination, site, page);
+
+    public string? OnePageLive(string destination, string site) => host.OnePageLive(destination, site);
+
+    public Task<string?> OnePageLiveAsync(string destination, string site) => host.OnePageLiveAsync(destination, site);
 }
 
 /// <summary>A <c>website:</c> target read and set through the host (the mac's <c>UndoWebsitePlace</c>).</summary>
@@ -171,13 +204,17 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
     private readonly IUndoExternalPlaces _base;
     private readonly IUndoWebsiteHost _website;
     private readonly UndoWebsiteReadings _readings = new();
+    private readonly UndoStandIns _standIns = new();
+    private readonly Func<string, string>? _buildsRootFor;
 
     // MARK: - Initializer
 
-    internal UndoMovePlaces(IUndoExternalPlaces? basePlaces, IUndoWebsiteHost website)
+    /// <param name="buildsRootFor">Where a first deploy's one page is made (#1071 D4c1): the working folder's builds folder; a test passes its own.</param>
+    internal UndoMovePlaces(IUndoExternalPlaces? basePlaces, IUndoWebsiteHost website, Func<string, string>? buildsRootFor = null)
     {
         _base = basePlaces ?? new UndoAppExternalPlaces();
         _website = website;
+        _buildsRootFor = buildsRootFor;
     }
 
     // MARK: - Computed properties
@@ -189,8 +226,14 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
 
     // MARK: - Functions
 
-    /// <summary>Each web host's site the step names, read once, before the lock (#1071 D3a1; D4b's MEDIUM 2).</summary>
-    internal async Task ReadAheadAsync(UndoStep step)
+    /// <summary>
+    /// Each web host's site the step names, read once, before the lock (#1071
+    /// D3a1; D4b's MEDIUM 2). Undoing (<paramref name="standingIn"/>), a first
+    /// deploy whose website still shows it has its one page uploaded to Netlify
+    /// now as a draft (#1071 D4c1, the mac's <c>readAhead(_:standingIn:)</c>),
+    /// so inside the lock it is only made live.
+    /// </summary>
+    internal async Task ReadAheadAsync(UndoStep step, bool standingIn = false)
     {
         foreach (UndoOp op in step.Ops)
         {
@@ -201,7 +244,103 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
             UndoWebsiteLive live = await _website.LiveAheadAsync(destination, site.Site).ConfigureAwait(false);
             _readings.Note(destination, site.Site, live);
         }
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Kind != UndoOp.External || op.ValueBefore is not UndoJson.Null || op.Target is not { } target || !UndoDeployStep.IsWebsiteTarget(target)) continue;
+            if (UndoDeployStep.DestinationOf(target) is not { } destination || UndoWebsitePlace.PartsOf(op.ValueAfter, destination) is not { } named) continue;
+            if (step.WorkingFolder is not { } stepFolder || UndoReach.Root(stepFolder, TimeProvider.System) is not { } workingFolder) continue;
+            _standIns.NoteFirstDeploy(target, new UndoStandIns.FirstDeploy(workingFolder, named.Site, named.Version));
+            bool showsThisDeploy = _readings.Reading(destination, named.Site) is UndoWebsiteLive.Version shown && shown.Id == named.Version;
+            if (!standingIn || destination != "netlify" || !showsThisDeploy || _standIns.Draft(target) is not null) continue;
+            if (await UploadTheOnePageAheadAsync(target, destination, named.Site).ConfigureAwait(false) is not { } version) continue;
+            _standIns.NoteDraft(target, UndoWebsitePlace.VersionOf(version, named.Site, destination));
+        }
     }
+
+    /// <summary>The one page made, uploaded through the host, and removed once the upload has ended.</summary>
+    private string? UploadTheOnePage(string target, string destination, string site)
+    {
+        if (_standIns.FirstDeployOf(target) is not { } firstDeploy || UndoOnePage.For(target, firstDeploy.WorkingFolder, _buildsRootFor) is not { } page) return null;
+        try
+        {
+            return page.Make() ? HostInsideTheLock.StandIn(destination, site, page) : null;
+        }
+        finally
+        {
+            page.Remove();
+        }
+    }
+
+    /// <summary><see cref="UploadTheOnePage"/>, awaited without holding a thread (Netlify's draft, before the lock).</summary>
+    private async Task<string?> UploadTheOnePageAheadAsync(string target, string destination, string site)
+    {
+        if (_standIns.FirstDeployOf(target) is not { } firstDeploy || UndoOnePage.For(target, firstDeploy.WorkingFolder, _buildsRootFor) is not { } page) return null;
+        try
+        {
+            return page.Make() ? await HostInsideTheLock.StandInAheadAsync(destination, site, page).ConfigureAwait(false) : null;
+        }
+        finally
+        {
+            page.Remove();
+        }
+    }
+
+    /// <summary>
+    /// A first deploy's website set to its one page (#1071 D4c1): Netlify's
+    /// draft made live; Cloudflare Pages' uploaded now, inside the swap, live
+    /// at once.
+    /// </summary>
+    private bool StandIn(string target)
+    {
+        if (UndoDeployStep.DestinationOf(target) is not { } destination) return false;
+        if (destination == "netlify")
+        {
+            if (_standIns.Draft(target) is not { } draft || !UndoWebsitePlace.Write(target, draft, HostInsideTheLock)) return false;
+            _standIns.NoteMade(target, draft);
+            return true;
+        }
+        if (_standIns.FirstDeployOf(target) is not { } firstDeploy) return false;
+        string site = firstDeploy.Site;
+        if ((UploadTheOnePage(target, destination, site) ?? TheOnePageLiveAfterAnUnansweredUpload(destination, firstDeploy)) is not { } version) return false;
+        UndoJson made = UndoWebsitePlace.VersionOf(version, site, destination);
+        _readings.Note(destination, site, new UndoWebsiteLive.Version(version));
+        _standIns.NoteMade(target, made);
+        _standIns.NamedAtTheUpload(target, made);
+        return true;
+    }
+
+    /// <summary>
+    /// #1071 D4c3 (the mac's <c>theOnePageLiveAfterAnUnansweredUpload</c>, D4e
+    /// MEDIUM 1 (b)): Cloudflare Pages' upload is the swap, so when its answer
+    /// was lost the website is asked again, still under the section's lease.
+    /// The live deployment carrying the one page's message is the one page
+    /// (null otherwise). Still the first deploy: nothing took effect, and the
+    /// reading stands (the host's alert). Anything else is noted as read, so
+    /// the swap answers changed since.
+    /// </summary>
+    private string? TheOnePageLiveAfterAnUnansweredUpload(string destination, UndoStandIns.FirstDeploy firstDeploy)
+    {
+        if (_website.OnePageLive(destination, firstDeploy.Site) is { Length: > 0 } onePage && onePage != firstDeploy.Version) return onePage;
+        UndoWebsiteLive live = _website.Live(destination, firstDeploy.Site);
+        if (live is UndoWebsiteLive.NotAnswered || (live is UndoWebsiteLive.Version shown && shown.Id == firstDeploy.Version)) return null;
+        _readings.Note(destination, firstDeploy.Site, live);
+        return null;
+    }
+
+    /// <summary>The one page standing in for <paramref name="target"/>'s first deploy: made by this move, else named by the step's lines (#1071 D4c2), or null.</summary>
+    public UndoJson? StoodIn(string target) => _standIns.StoodIn(target);
+
+    /// <summary>The one pages the step's lines name (<see cref="UndoFoldedStep.StoodIn"/>), noted before the check.</summary>
+    internal void NoteRecorded(IReadOnlyDictionary<string, UndoJson> recorded) => _standIns.NoteRecorded(recorded);
+
+    /// <summary>Netlify's drafts, for the <c>undoing</c> line.</summary>
+    internal Dictionary<string, UndoJson> Drafts() => _standIns.Drafts();
+
+    /// <summary>Every one page made live by this move, for the <c>undone</c> line.</summary>
+    internal Dictionary<string, UndoJson> EveryStoodIn() => _standIns.EveryMade();
+
+    /// <summary>What writes the second <c>undoing</c> line at a Cloudflare upload.</summary>
+    internal void WriteAtTheUpload(Action<IReadOnlyDictionary<string, UndoJson>>? write) => _standIns.WriteAtTheUpload(write);
 
     /// <summary>A website is read only with the site its op names (<see cref="ReadWebsite"/>).</summary>
     public UndoExternalReading Read(string target) =>
@@ -209,6 +348,11 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
 
     public UndoExternalReading ReadWebsite(string target, UndoJson? expecting) => UndoWebsitePlace.Read(target, expecting, HostInsideTheLock);
 
-    public bool Write(string target, UndoJson? value) =>
-        UndoDeployStep.IsWebsiteTarget(target) ? UndoWebsitePlace.Write(target, value, HostInsideTheLock) : _base.Write(target, value);
+    public bool Write(string target, UndoJson? value)
+    {
+        if (!UndoDeployStep.IsWebsiteTarget(target)) return _base.Write(target, value);
+        // A first deploy's "before" is no version: its one page stands in (#1071 D4c1).
+        if (value is null or UndoJson.Null) return StandIn(target);
+        return UndoWebsitePlace.Write(target, value, HostInsideTheLock);
+    }
 }
