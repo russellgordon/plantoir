@@ -152,10 +152,10 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.DoesNotContain(ops, op => op.StartsWith(UndoOp.MoveApart) || op.StartsWith(UndoOp.SetAside));
         Assert.False(File.Exists(Fragment) || File.Exists(Answered) || File.Exists(KeptClasses));
         Assert.True(File.Exists(Path.Combine(Kept, Path.GetFileName(Fragment))));
-        // Today's Undo keeps its own entry for the dates (the mac's
-        // ...TodaysUndoKeepsItsTwoEntries); none of the leftovers is on it.
-        foreach (UndoHistory.Entry entry in history.Entries)
-            Assert.DoesNotContain(entry.Files.Keys, path => path.Contains(".publish_state"));
+        // Today's Undo keeps the leftovers with the dates, as the mac's
+        // re-date change holds them (#949 S7b1 review, M1).
+        Assert.Contains(history.Entries, entry => entry.Files.Keys.Any(path => path == Answered)
+                                                  && entry.Files.Keys.Any(path => path == Fragment));
     }
 
     /// <summary>One Undo puts every file back byte for byte, the made folder taken away; Redo makes it all again.</summary>
@@ -187,7 +187,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal("rollOver", (string?)step["action"]!["key"]);
         Assert.Equal(new[] { UndoOp.WriteFile, UndoOp.WriteFile, UndoOp.Move },
                      step["ops"]!.AsArray().Select(op => (string)op!["kind"]!).Where(kind => kind != UndoOp.Recompute));
-        Assert.Empty(history.Entries);
+        Assert.Contains(Assert.Single(history.Entries).Files.Keys, path => path == Answered);
         Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
         Assert.True(File.Exists(Fragment) && File.Exists(Answered) && File.Exists(KeptClasses));
         Assert.Empty(Directory.GetFiles(Kept));
@@ -203,22 +203,6 @@ public sealed class UndoRolloverStepTests : IDisposable
     }
 
     /// <summary>A fragment's kept copy deleted by hand is left alone; the dates and the answers go back.</summary>
-    [Fact(Skip = "Parked (#949 S7b1): today the whole Undo is refused, as for every plain move changed since; the brief wants the rest put back. A ruling first.")]
-    public void AKeptCopyDeletedByHandIsLeftAlone_AndTheRestGoesBack()
-    {
-        LastYearsLeftovers();
-        string day2Before = File.ReadAllText(Day2);
-        RollOver(Workspace());
-        File.Delete(Path.Combine(Kept, Path.GetFileName(Fragment)));
-
-        _scribe.Door().Undo();
-
-        Assert.False(File.Exists(Fragment), "a copy deleted by hand is never made again");
-        Assert.True(File.Exists(Answered) && File.Exists(KeptClasses));
-        Assert.Equal(day2Before, File.ReadAllText(Day2));
-    }
-
-    /// <summary>The menu's rollover and the assistants' make the same step.</summary>
     [Fact]
     public void TheMenuAndTheAssistantsMakeTheSameStep()
     {
@@ -313,8 +297,8 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.True(ops.IndexOf(record) > ops.FindIndex(op => op.StartsWith(UndoOp.Move + " ")), "the record after the fragments");
         Assert.False(File.Exists(Netlify));
         Assert.True(File.Exists(KeptNetlify));
-        foreach (UndoHistory.Entry entry in history.Entries)
-            Assert.DoesNotContain(entry.Files.Keys, path => path.Contains("_sites"));
+        // Today's Undo keeps the record with the dates, as the mac's (#949 S7b1 review, M1).
+        Assert.Contains(history.Entries, entry => entry.Files.Keys.Any(path => path == Netlify));
     }
 
     [Fact]

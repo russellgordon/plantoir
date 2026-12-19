@@ -252,16 +252,17 @@ public static class LinksChecklist
                 moved = Path.Combine(state, $"section{section}.published-pages.previous-" +
                     now.ToString("yyyy-MM-dd_HHmmss", System.Globalization.CultureInfo.InvariantCulture));
                 foreach (string fragment in fragments)
-                    step.MoveAFile(fragment, Path.Combine(moved, Path.GetFileName(fragment)));
+                    step.MoveAFile(fragment, Path.Combine(moved, Path.GetFileName(fragment)), todaysUndoKeepsIt: true);
             }
         }
         string answered = AnsweredPathFor(courseDirectory, section);
-        if (step.Exists(answered)) step.Remove(answered, todaysUndoKeepsIt: false);
-        // Neither is ever on the old list (UndoHistory): the step alone undoes them.
+        if (step.Exists(answered)) step.Remove(answered);
+        // Today's in-memory undo is told of each as well, as the mac's re-date
+        // change holds them (#949 S7b1 review, M1: copy the mac).
         // The classes kept at their dates (#475, laterClassesKept) are last
         // term's answer too, released with it, in the same step.
         string kept = LaterClassesKept.PathFor(courseDirectory, section);
-        if (step.Exists(kept)) step.Remove(kept, todaysUndoKeepsIt: false);
+        if (step.Exists(kept)) step.Remove(kept);
         return moved;
     }
 

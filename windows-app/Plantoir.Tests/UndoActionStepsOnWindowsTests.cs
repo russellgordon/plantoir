@@ -41,7 +41,7 @@ internal static class WindowsActionsOnTheMacFixture
         "preview", "previewDatedAndQuoted", "addFigureAddOns", "repairSiteHealth", "renameCourse",
         "renameCourseWithASchedule",
         "scheduleDeploy", "scheduleDeployReplacing", "cancelScheduledDeploy",
-        "rollOverKeepingTheWebsite",
+        "rollOverKeepingTheWebsite", "rollOverOntoANewWebsite",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -63,6 +63,8 @@ internal static class WindowsActionsOnTheMacFixture
                 "Windows' re-date has always written down the timetable it re-dated onto (source \"block <block>\"), so a block read from a school calendar is remembered for the next re-date; the mac's SectionReDatePlanner.apply writes none. It is a file of the re-date's own step, so one Undo puts the pages and the timetable back together"),
             ["rollOverKeepingTheWebsite"] = ("courses/ICS3U/.internal/timetable/section1.json", UndoOp.WriteFile,
                 "the rollover is Windows' re-date under its own key (#949 S7b1), so it writes down the timetable as the re-date does, in the same step"),
+            ["rollOverOntoANewWebsite"] = ("courses/ICS3U/.internal/timetable/section1.json", UndoOp.WriteFile,
+                "the rollover is Windows' re-date under its own key (#949 S7b1), so it writes down the timetable as the re-date does, in the same step as its website records (#949 S7b2a)"),
         };
 
     /// <summary>
@@ -150,7 +152,7 @@ internal static class WindowsActionsOnTheMacFixture
         }
         // A rollover keeping the website (#949 S7b1): the re-date's section,
         // and each file the step moves laid at its from, holding its content.
-        if (recorded.GetProperty("name").GetString() == "rollOverKeepingTheWebsite")
+        if (recorded.GetProperty("name").GetString() is "rollOverKeepingTheWebsite" or "rollOverOntoANewWebsite")
         {
             LayTheSectionNeedingReDating(workingFolder, recorded);
             foreach (JsonElement move in recorded.GetProperty("moves").EnumerateArray())
@@ -1041,6 +1043,7 @@ internal static class WindowsActionsOnTheMacFixture
             "rememberTimetable" => tools.RememberTimetable(Course, 1, "2026-09-08; 2026-09-10; 2026-09-14"),
             "reDateClasses" => tools.ReDateClasses(Course, 1).GetAwaiter().GetResult(),
             "rollOverKeepingTheWebsite" => RollOverKeepingTheWebsite(tools, workspace),
+            "rollOverOntoANewWebsite" => RollOverOntoANewWebsite(tools, workspace),
             "writeHowITeach" => tools.WriteHowITeach(Course, "I start every class with a question."),
             "getReadyForTheStartOfTheYear" => tools.PrepareForStartOfYear(Course, 1, workspace.PlanStartOfYear(Course, 1).Code),
             "makeRoomForClasses" => tools.MakeRoomForClasses(Course, 1, unit: 1, atDay: 2),
@@ -1060,6 +1063,16 @@ internal static class WindowsActionsOnTheMacFixture
     {
         workspace.MomentOfTheRollover = new DateTime(2026, 9, 8, 7, 0, 0);
         return tools.ReDateClasses(Course, 1, website: "same", rollover: "yes").GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// The built-in assistant's rollover onto a new website (#949 S7b2a), at
+    /// the recorded moment: its website record released in the same step.
+    /// </summary>
+    private static CallToolResult RollOverOntoANewWebsite(PlantoirTools tools, AssistWorkspace workspace)
+    {
+        workspace.MomentOfTheRollover = new DateTime(2026, 9, 8, 7, 0, 0);
+        return tools.ReDateClasses(Course, 1, website: "new", rollover: "yes").GetAwaiter().GetResult();
     }
 
     /// <summary>

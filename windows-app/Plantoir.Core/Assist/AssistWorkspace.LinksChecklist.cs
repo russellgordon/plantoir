@@ -528,14 +528,26 @@ public sealed partial class AssistWorkspace
     /// step of its own holding only the release (#949 S7b1), never an entry
     /// on the old list. Nothing to release: no step.
     /// </summary>
-    public void ReleasePublishedPagesForARollover(Course course, int section)
+    public void ReleasePublishedPagesForARollover(Course course, int section, WebsiteRelease? newWebsite = null)
     {
         // A refusal goes to the caller as before this step existed: no
-        // sentence of its own (parked in the S7b1 notes).
+        // sentence of its own (parked in the S7b1 notes). A rollover onto a
+        // new website plans its records into this same step (#949 S7b2a).
         var step = NewUndoStep("rollOver", course.Code, section);
         LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
-        if (!step.ChangesAnything) return;
-        MakeTheUndoStep(step);
+        SiteRelease? released = newWebsite is null ? null : PlanSiteRelease(step, course, section);
+        if (step.ChangesAnything)
+        {
+            // Today's in-memory undo gets an entry of its own, as the mac's
+            // (AssistToolRunner: "set aside the record of pages published
+            // last year", or "started a new website" with the records).
+            using var recording = UndoHistory.Record(_undo, released is { ReleasedAnything: true }
+                ? $"started a new website for Section {section}"
+                : "set aside the record of pages published last year");
+            MakeTheUndoStep(step);
+            recording.Done();
+        }
+        if (newWebsite is not null) newWebsite.Released = released;
     }
 
     /// <summary>

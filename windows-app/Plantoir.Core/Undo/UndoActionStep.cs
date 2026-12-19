@@ -179,7 +179,13 @@ internal sealed class UndoActionStep
     private readonly Dictionary<string, JsonObject> _heldBy = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Each file the step moves (<see cref="MoveAFile"/>), in the order planned, with its bytes' hash as they stood when planned.</summary>
-    private readonly List<(string FromFull, string ToFull, string Sha)> _fileMoves = [];
+    private readonly List<(string FromFull, string ToFull, string Sha, string Kind)> _fileMoves = [];
+
+    /// <summary>The file moves today's in-memory undo is told of once the step is made (a rollover's, as the mac's saved files; #949 S7b2a).</summary>
+    private readonly List<(string FromFull, string ToFull)> _movesForToday = [];
+
+    /// <summary>The file moves today's in-memory undo keeps, from and to, in the order planned.</summary>
+    internal IReadOnlyList<(string FromFull, string ToFull)> MovesTodaysUndoKeeps => _movesForToday;
 
     /// <summary>Each value outside every working folder the step sets (<see cref="SetExternal"/>), in the order planned (#899 Win-26).</summary>
     private readonly List<(string Target, UndoJson? Before, UndoJson? After)> _externals = [];
@@ -589,8 +595,14 @@ internal sealed class UndoActionStep
     /// place is named as given, so a change of capitalisation alone keeps
     /// the new spelling. A file that is a link, or cannot be read now,
     /// refuses the action, <c>cannotTellNow</c>, before anything changes.
+    /// <paramref name="kind"/> is the op's kind: <c>move</c>, or a move that
+    /// stands apart, <c>moveApart</c> (a website record, grouped with the
+    /// step's others) or <c>setAside</c> (#949 S7b2a, the mac's step.move).
+    /// <paramref name="todaysUndoKeepsIt"/>: true for a move today's in-memory
+    /// undo is told of once made (a rollover's leftovers and records, which
+    /// the mac's re-date change holds); other moves were never on it.
     /// </summary>
-    internal void MoveAFile(string fromFull, string toFull)
+    internal void MoveAFile(string fromFull, string toFull, string kind = UndoOp.Move, bool todaysUndoKeepsIt = false)
     {
         string from = Path.GetFullPath(fromFull);
         string to = Path.GetFullPath(toFull);
@@ -605,14 +617,15 @@ internal sealed class UndoActionStep
             var refusal = new UndoRefusal(UndoRefusalKind.CannotTellNow, RelativeOf(from) ?? from);
             throw new UndoStepRefusedException(refusal, Reason(refusal));
         }
-        _fileMoves.Add((from, to, UndoCheck.Sha(bytes)));
+        _fileMoves.Add((from, to, UndoCheck.Sha(bytes), kind));
+        if (todaysUndoKeepsIt) _movesForToday.Add((from, to));
     }
 
     /// <summary>Whether a planned file move's <c>to</c> is this place exactly (case ignored, as the volume compares).</summary>
     private bool IsAFileMovesTo(string fullPath)
     {
         string place = Path.GetFullPath(fullPath);
-        foreach ((_, string to, _) in _fileMoves)
+        foreach ((_, string to, _, _) in _fileMoves)
         {
             if (string.Equals(to, place, StringComparison.OrdinalIgnoreCase)) return true;
         }
@@ -634,10 +647,10 @@ internal sealed class UndoActionStep
     private List<JsonObject>? RecordableFileMoves(bool carrying)
     {
         var result = new List<JsonObject>();
-        foreach ((string fromFull, string toFull, string sha) in _fileMoves)
+        foreach ((string fromFull, string toFull, string sha, string kind) in _fileMoves)
         {
             if (RelativeOf(fromFull) is not { } from || RelativeOf(toFull) is not { } to) return null;
-            var move = new JsonObject { ["kind"] = UndoOp.Move, ["from"] = from, ["to"] = to, ["sha"] = sha };
+            var move = new JsonObject { ["kind"] = kind, ["from"] = from, ["to"] = to, ["sha"] = sha };
             if (UndoPlaces.FirstPlaceLeadingOut(_root!, UndoLineOps.Read(move)) is not null) return null;
             if (FileMoveCarriesAChange(toFull) == carrying) result.Add(move);
         }
@@ -653,7 +666,7 @@ internal sealed class UndoActionStep
     private string PlaceOnDiskNow(string fullPath)
     {
         string place = Path.GetFullPath(fullPath);
-        foreach ((string fileFrom, string fileTo, _) in _fileMoves)
+        foreach ((string fileFrom, string fileTo, _, _) in _fileMoves)
         {
             if (UndoOp.PartInside(Slashed(fileTo), Slashed(place)) is "") return fileFrom;
         }

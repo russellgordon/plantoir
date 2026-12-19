@@ -3055,92 +3055,95 @@ public sealed partial class AssistWorkspace
     /// </remarks>
     public SiteRelease ReleaseSite(Course course, int sectionNumber)
     {
-        var kept = new List<string>();
-        var stillPinned = new List<string>();
-        var couldNotRead = new List<string>();
-        string stamp = DateText.Invariant(DateTime.Now, "yyyy-MM-dd_HHmmss");
-
-        // ONE undo entry for the whole release, not one per destination. A
-        // rollover is a single act to the teacher, and a partial undo would
-        // put a section back on last year's Netlify site while leaving it cut
-        // loose from Cloudflare — a state nobody chose and nothing describes.
-        using var recording = UndoHistory.Record(_undo,
-            $"cut section {sectionNumber} loose from its website");
-
-        // The markers, in the order they are walked, from ONE list
-        // (MarkersTheReleaseWalks), which Roll Over to a New Year…'s dialog
-        // reads too (#954: sectionIsPinned is "any marker the release walks").
-        foreach (string marker in MarkersTheReleaseWalks(_folder, course, sectionNumber))
+        // Through the door, as ONE rollOver step of its own (#949 S7b2a): a
+        // rollover plans its release into its own step (PlanSiteRelease);
+        // this is only for a release asked for on its own. A step refused
+        // whole leaves every record where it was, so each is still pinned.
+        var step = NewUndoStep("rollOver", course.Code, sectionNumber);
+        var planned = PlanSiteRelease(step, course, sectionNumber);
+        if (planned.KeptFiles.Count == 0) return planned;
+        using var recording = UndoHistory.Record(_undo, $"cut section {sectionNumber} loose from its website");
+        try { MakeTheUndoStep(step); recording.Done(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            string home = Path.GetDirectoryName(marker)!;
-            string keptPath = Path.GetFileName(marker) == LegacyMarkerFileName
-                ? Path.Combine(home, $".netlify_site.previous-{stamp}.json")
-                : Path.Combine(home, ReleasedMarkerName(sectionNumber, stamp));
-            Release(marker, keptPath, kept, stillPinned, couldNotRead);
+            var stillPinned = new List<string>(planned.StillPinned);
+            foreach (string marker in planned.Moved) stillPinned.Add(NameForTeacher(marker));
+            return new SiteRelease([], stillPinned, planned.CouldNotRead);
         }
-
-        // The LEGACY marker, walked last in the list above, which `deploy.py` still reads and migrates back
-        // into the stable path (`load_netlify_marker`). Leaving it would make
-        // a rollover report "never published" and then publish over last
-        // year's site on the next deploy — in exactly the folders old enough
-        // to have taught somebody something. Netlify only: there has never
-        // been a Cloudflare equivalent.
-        //
-        // **It lives in the BUILT OUTPUT, and on THIS platform that is not
-        // `.merged_output`.** `deploy.py` computes it from `section_dir`,
-        // which is `toolchain_paths.merged_output_root(...)/section<N>` — and
-        // `merged_output_root` returns `PLANTOIR_BUILD_ROOT/<COURSE>` when
-        // that is set, with no `.merged_output` level at all, which is the
-        // Windows layout the launchers always set up. Releasing the mac's
-        // literal `<CODE>/.merged_output/section<N>/…` here would repeat the
-        // mac's own first-cut mistake in the other direction: a path that has
-        // never held a marker on this platform, so the release would do
-        // nothing and the section would keep publishing over last year's site.
-        //
-        // Both are attempted, guarded by existence. The build-root one is the
-        // path `deploy.py` reads HERE; the `.merged_output` one is what a
-        // folder carried here from a mac would have, and releasing a file that
-        // is not there costs nothing.
-        recording.Done();
-        return new SiteRelease(kept, stillPinned, couldNotRead);
+        return planned;
     }
 
     /// <summary>
-    /// Move one marker aside, recording it for undo, and file it under kept or
-    /// still-pinned, or under could-not-read.
+    /// Plans the release of a section's website records into
+    /// <paramref name="step"/> (#949 S7b2a; the mac's
+    /// <c>DeployCommand.planSiteRelease</c>): each record the release walks
+    /// (<see cref="MarkersTheReleaseWalks"/>) is read now and planned as a
+    /// <c>moveApart</c> op to its kept name, so the records stand apart
+    /// together at Undo once a deploy has written a new one. Writes nothing.
+    /// A record that cannot be read (a folder in its place, a file shut to
+    /// readers) is filed under could-not-read and not planned, exactly as
+    /// before; one that cannot be moved is found when the step is made,
+    /// which refuses the step whole. The legacy marker in the build root,
+    /// outside the working folder, is not planned (#949 S7b3's).
     /// </summary>
-    private void Release(string marker, string keptPath, List<string> kept, List<string> stillPinned,
-                         List<string> couldNotRead)
+    internal SiteRelease PlanSiteRelease(UndoActionStep step, Course course, int sectionNumber)
     {
-        // A record that exists and cannot be READ (a folder in its place, a
-        // file not yet synced, one shut to readers) is filed apart from one
-        // that could not be moved: whether it still ties the section to last
-        // year's website cannot be told, and the teacher is told exactly that
-        // (#899 night-2w, the mac's couldNotRead). A folder counts as there,
-        // as it does on the mac, whose fileExists says yes to one.
-        if (Directory.Exists(marker)) { couldNotRead.Add(NameForTeacher(marker)); return; }
-        if (!File.Exists(marker)) return;   // nothing pinning this destination
-        string contents;
-        try { contents = File.ReadAllText(marker); }
-        catch { couldNotRead.Add(NameForTeacher(marker)); return; }
-
-        try
+        var kept = new List<string>();
+        var moved = new List<string>();
+        var couldNotRead = new List<string>();
+        string stamp = DateText.Invariant(MomentOfTheRollover ?? DateTime.Now, "yyyy-MM-dd_HHmmss");
+        var names = new KeptNames();
+        foreach (string marker in MarkersTheReleaseWalks(_folder, course, sectionNumber))
         {
-            // Recorded as a move so an undo puts the section back on last
-            // year's site rather than leaving it orphaned.
-            _undo?.Touch(marker, contents);
-            _undo?.Touch(keptPath, null);
-            File.Move(marker, keptPath);
-            _undo?.Wrote(marker, null);
-            _undo?.Wrote(keptPath, contents);
+            if (!IsInsideTheWorkingFolder(marker)) continue;
+            if (Directory.Exists(marker)) { couldNotRead.Add(NameForTeacher(marker)); continue; }
+            if (!File.Exists(marker)) continue;   // nothing pinning this destination
+            try { using (File.OpenRead(marker)) { } }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                couldNotRead.Add(NameForTeacher(marker));
+                continue;
+            }
+            string keptPath = names.Choose(marker, stamp);
+            step.MoveAFile(marker, keptPath, UndoOp.MoveApart, todaysUndoKeepsIt: true);
             kept.Add(NameForTeacher(keptPath));
+            moved.Add(marker);
         }
-        catch
+        return new SiteRelease(kept, [], couldNotRead) { Moved = moved };
+    }
+
+    /// <summary>Whether a place is inside this working folder, where a step can name it.</summary>
+    private bool IsInsideTheWorkingFolder(string fullPath)
+    {
+        string relative = Path.GetRelativePath(Path.GetFullPath(_folder), Path.GetFullPath(fullPath));
+        return !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative);
+    }
+
+    /// <summary>
+    /// The kept names one step chooses (the mac's <c>DeployCommand.KeptNames</c>):
+    /// <c>&lt;name&gt;.previous-&lt;stamp&gt;.json</c>, then <c>.2</c>, <c>.3</c>
+    /// and on, never a place already chosen and never one on disk.
+    /// Confined to the one planning call that makes it.
+    /// </summary>
+    internal sealed class KeptNames
+    {
+        // ---- Stored properties ----
+        private readonly HashSet<string> _chosen = new(StringComparer.OrdinalIgnoreCase);
+
+        // ---- Functions ----
+        internal string Choose(string record, string stamp)
         {
-            // A marker that could not be moved is one this section is STILL
-            // pinned to, and the reply has to say so rather than reporting the
-            // same empty result as "never published".
-            stillPinned.Add(NameForTeacher(marker));
+            string home = Path.GetDirectoryName(record)!;
+            string stem = Path.GetFileNameWithoutExtension(record);
+            string extension = Path.GetExtension(record);
+            for (int count = 1; ; count++)
+            {
+                string tail = count == 1 ? "" : "." + count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                string place = Path.Combine(home, $"{stem}.previous-{stamp}{tail}{extension}");
+                if (_chosen.Contains(place) || File.Exists(place) || Directory.Exists(place)) continue;
+                _chosen.Add(place);
+                return place;
+            }
         }
     }
 
@@ -3236,6 +3239,9 @@ public sealed partial class AssistWorkspace
     public sealed record SiteRelease(IReadOnlyList<string> KeptFiles, IReadOnlyList<string> StillPinned,
                                      IReadOnlyList<string> CouldNotRead)
     {
+        /// <summary>The records planned to move, full paths, in the order walked.</summary>
+        internal IReadOnlyList<string> Moved { get; init; } = [];
+
         /// <summary>Whether this section was pinned to any website at all.</summary>
         public bool ReleasedAnything => KeptFiles.Count > 0;
 
@@ -3249,9 +3255,21 @@ public sealed partial class AssistWorkspace
         public bool ARecordCouldNotBeRead => CouldNotRead.Count > 0;
     }
 
+    /// <summary>
+    /// A rollover's website records, released inside its one step (#949
+    /// S7b2a): the caller decides the website BEFORE the step and passes one
+    /// of these in; what the release managed is read from it after, to say
+    /// the same sentences as before. Made by one call and read by it alone.
+    /// </summary>
+    public sealed class WebsiteRelease
+    {
+        /// <summary>What was planned and made; null until the step is made.</summary>
+        public SiteRelease? Released { get; internal set; }
+    }
+
     /// <summary>Carry out a re-date the teacher has agreed to, after backing the course up.</summary>
     public AssistResult ApplyReDate(ReDatePlan plan, IProgress<string>? progress = null,
-                                    bool isARollover = false)
+                                    bool isARollover = false, WebsiteRelease? newWebsite = null)
     {
         var course = Course(plan.CourseCode);
         int section = Section(course, plan.SectionNumber);
@@ -3300,6 +3318,7 @@ public sealed partial class AssistWorkspace
         // "Nothing was changed" is true of it too (review 2, M2). Dates Read
         // would not believe are not planned, which costs only the record.
         var step = NewUndoStep(isARollover ? "rollOver" : "reDateClasses", course.Code, section);
+        SiteRelease? released = null;
         try
         {
             PlanningThrough = step;
@@ -3332,6 +3351,9 @@ public sealed partial class AssistWorkspace
                 // (rollOverKeepingTheWebsite; #949 S7b1).
                 if (isARollover)
                     LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
+                // The website records after the fragments, as the contract's
+                // rollOverOntoANewWebsite orders them (#949 S7b2a).
+                if (isARollover && newWebsite is not null) released = PlanSiteRelease(step, course, section);
                 if (plan.AllMeetings.Count > 0)
                 {
                     try
@@ -3352,6 +3374,7 @@ public sealed partial class AssistWorkspace
             }
             finally { PlanningThrough = null; }
             MakeTheUndoStep(step);
+            if (newWebsite is not null) newWebsite.Released = released;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -5471,6 +5494,20 @@ public sealed partial class AssistWorkspace
             if (!step.TodaysUndoKeeps(path)) continue;
             _undo?.Touch(path, before, beforeBytes);
             _undo?.Wrote(path, after);
+        }
+        // A move today's undo keeps (a rollover's, #949 S7b2a; the mac's
+        // saved files): told as the file gone from its old place and come to
+        // its new one, as the release told it before it was a step.
+        foreach (var (from, to) in step.MovesTodaysUndoKeeps)
+        {
+            if (_undo is null) break;
+            string? content = null;
+            try { content = File.ReadAllText(to); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            if (content is null) continue;
+            _undo.Touch(from, content);
+            _undo.Touch(to, null);
+            _undo.Wrote(from, null);
+            _undo.Wrote(to, content);
         }
         foreach (var (path, before) in frontBefore)
         {

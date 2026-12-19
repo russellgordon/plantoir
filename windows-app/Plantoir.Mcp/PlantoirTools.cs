@@ -1312,9 +1312,12 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             var parsed = await Load(timetable, block, startYear, cancellation, firstDay);
             var plan = workspace.PlanReDate(course, section, parsed,
                 pages ?? Array.Empty<string>(), meetings ?? Array.Empty<int>());
-            var result = workspace.ApplyReDate(plan, isARollover: true);
-
             var found = workspace.Course(course);
+            // The website is decided BEFORE the step, so its records are
+            // released inside it (#949 S7b2a).
+            var newWebsite = TheWebsiteReleased(found, section, "new", "yes");
+            var result = workspace.ApplyReDate(plan, isARollover: true, newWebsite: newWebsite);
+
 
             // ONE code path with re_date_classes, not a second one saying the
             // same things in the same order. The first draft of this had its
@@ -1332,7 +1335,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // session calling it has chosen already. The QUESTION belongs to
             // the card phrasing, which reaches re_date_classes instead.
             var text = new StringBuilder(result.Message);
-            text.Append("\n" + SettleTheWebsiteAfterARollover(found, section, "new", "yes", releasedWithTheDates: !plan.ChangesNothing));
+            text.Append("\n" + SettleTheWebsiteAfterARollover(found, section, "new", "yes", releasedWithTheDates: !plan.ChangesNothing, newWebsite));
             text.Append("\n\nNothing was hidden. Preview the section and check the dates and structure look right, " +
                         "then decide what students should see.");
             if (plan.Problems.Count > 0)
@@ -1491,7 +1494,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // made; then the record and the website.
                 workspace.BackUpBeforeARolloverFromTheMenu(course, section);
                 string settledFromTheMenu = SettleTheWebsiteAfterARollover(
-                    found, number, website, rollover, releasedWithTheDates: false);
+                    found, number, website, rollover, releasedWithTheDates: false,
+                    TheWebsiteReleased(found, number, website, rollover));
                 string saidFromTheMenu = settledFromTheMenu.Length == 0 ? already : already + "\n\n" + settledFromTheMenu;
                 return Answering(saidFromTheMenu, saidFromTheMenu);
             }
@@ -1507,13 +1511,15 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // website, and left the section pinned to last year's. An offer
                 // that looks like it worked is worse than no offer at all.
                 string aboutTheWebsiteOnly = SettleTheWebsiteAfterARollover(
-                    found, number, website, rollover, releasedWithTheDates: false);
+                    found, number, website, rollover, releasedWithTheDates: false,
+                    TheWebsiteReleased(found, number, website, rollover));
                 if (aboutTheWebsiteOnly.Length == 0) return Answering(already);
                 string bothHalves = already + "\n\n" + aboutTheWebsiteOnly;
                 return Answering(bothHalves, bothHalves);
             }
 
-            var result = workspace.ApplyReDate(plan, isARollover: IsARollover(website, rollover));
+            var newWebsite = TheWebsiteReleased(found, number, website, rollover);
+            var result = workspace.ApplyReDate(plan, isARollover: IsARollover(website, rollover), newWebsite: newWebsite);
             // The counts ApplyReDate made from what it WROTE (#357 / mac #343):
             // its first paragraph. Never recomputed here from the plan.
             string summary = result.Message.Split("\n\n")[0];
@@ -1528,7 +1534,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // this is the part they have to answer. Put only in `detail` it
             // would work over MCP and be invisible in the app.
             string aboutTheWebsite = SettleTheWebsiteAfterARollover(found, number, website, rollover,
-                                                                    releasedWithTheDates: !plan.ChangesNothing);
+                                                                    releasedWithTheDates: !plan.ChangesNothing, newWebsite);
             if (aboutTheWebsite.Length > 0)
             {
                 summary += "\n\n" + aboutTheWebsite;
@@ -1644,8 +1650,33 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// which of the two happened, so a question nobody answers is visible
     /// rather than silent.</para>
     /// </remarks>
+    /// <summary>
+    /// Whether this rollover cuts the section loose from its website, decided
+    /// BEFORE its one step (#949 S7b2a): a holder for the release when it
+    /// does, which the step fills, else null. The same choices
+    /// <see cref="SettleTheWebsiteAfterARollover"/> makes after, in the same
+    /// order: kept, kept because a new one would reuse its address (the
+    /// menu), asked, or new.
+    /// </summary>
+    private AssistWorkspace.WebsiteRelease? TheWebsiteReleased(Course course, int sectionNumber, string website, string rollover)
+    {
+        if (!IsARollover(website, rollover)) return null;
+        if (string.Equals(website, "same", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!WouldStartANewWebsite(website)) return null;
+        if (workspace.SpeaksFromTheMenu
+            && RollOverFromTheMenu.WebsiteFor(workspace.FolderPath, course, sectionNumber, DateTime.Now.Year)
+               == RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress)
+            return null;
+        return new AssistWorkspace.WebsiteRelease();
+    }
+
+    /// <summary>What the step released, or nothing when none was planned.</summary>
+    private static AssistWorkspace.SiteRelease ReleasedBy(AssistWorkspace.WebsiteRelease? newWebsite) =>
+        newWebsite?.Released ?? new AssistWorkspace.SiteRelease([], [], []);
+
     private string SettleTheWebsiteAfterARollover(
-        Course course, int sectionNumber, string website, string rollover, bool releasedWithTheDates)
+        Course course, int sectionNumber, string website, string rollover, bool releasedWithTheDates,
+        AssistWorkspace.WebsiteRelease? newWebsite)
     {
         if (!IsARollover(website, rollover)) return "";
 
@@ -1655,9 +1686,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // only a turn whose dates were already right (the website answered on
         // a second turn) releases here, in an entry of its own, because there
         // is no re-date write for it to join.
-        if (!releasedWithTheDates) workspace.ReleasePublishedPagesForARollover(course, sectionNumber);
+        if (!releasedWithTheDates) workspace.ReleasePublishedPagesForARollover(course, sectionNumber, newWebsite);
 
-        if (workspace.SpeaksFromTheMenu) return SettleTheWebsiteFromTheMenu(course, sectionNumber, website);
+        if (workspace.SpeaksFromTheMenu) return SettleTheWebsiteFromTheMenu(course, sectionNumber, website, newWebsite);
 
         if (string.Equals(website, "same", StringComparison.OrdinalIgnoreCase))
         {
@@ -1682,7 +1713,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             return AskingWhichWebsite();
         }
 
-        var released = workspace.ReleaseSite(course, sectionNumber);
+        var released = ReleasedBy(newWebsite);
         if (!released.ReleasedAnything)
         {
             // Still pinned is NOT the same as never published, and telling a
@@ -1751,7 +1782,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// its own undo entry (the journal step that makes the rollover ONE step
     /// is Windows Undo W7's, #899).
     /// </summary>
-    private string SettleTheWebsiteFromTheMenu(Course course, int sectionNumber, string website)
+    private string SettleTheWebsiteFromTheMenu(Course course, int sectionNumber, string website,
+                                               AssistWorkspace.WebsiteRelease? newWebsite)
     {
         var rule = RollOverFromTheMenu.WebsiteFor(workspace.FolderPath, course, sectionNumber, DateTime.Now.Year);
         bool wouldReuseItsAddress = rule == RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress;
@@ -1777,7 +1809,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // did is asked, as the window asks.
         if (!WouldStartANewWebsite(website)) return AskingWhichWebsite();
 
-        var released = workspace.ReleaseSite(course, sectionNumber);
+        var released = ReleasedBy(newWebsite);
         if (!released.ReleasedAnything)
         {
             if (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)
