@@ -541,8 +541,12 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
     /// <summary>
     /// The mac's 948: a bring-in that dies part way through writing the record
     /// leaves no partial record where a deploy reads one; the next rollover
-    /// brings the good legacy record in and leaves no half-written copy. MUST
-    /// FAIL with the record written in place.
+    /// brings the good legacy record in and leaves no half-written copy. The
+    /// folder is looked at AT the kill, as a process that died there would
+    /// leave it, before anything the seam's return lets run: no file at the
+    /// record's place (the S7b3 fix round: looked at only afterwards, a record
+    /// written in place was tidied away and the test stayed green). MUST FAIL
+    /// with the record written in place.
     /// </summary>
     [Theory]
     [InlineData(BuildRoot)]
@@ -551,14 +555,20 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
     {
         Write(Home(home), """{"id": "legacy-good"}""");
         AssistWorkspace dying = Workspace();
+        bool aRecordAtItsPlaceAtTheKill = true;
+        string? legacyAtTheKill = null;
         dying.BringInDiesAfterWriting = written =>
         {
             File.WriteAllText(written, """{"id": "la""");
+            aRecordAtItsPlaceAtTheKill = File.Exists(Netlify);
+            legacyAtTheKill = File.Exists(Home(home)) ? File.ReadAllText(Home(home)) : null;
             return true;
         };
 
         RollOverOntoANewWebsite(dying);
 
+        Assert.False(aRecordAtItsPlaceAtTheKill, "no partial record where a deploy reads one, at the kill");
+        Assert.Equal("""{"id": "legacy-good"}""", legacyAtTheKill);
         Assert.False(File.Exists(Netlify), "no partial record where a deploy reads one");
         Assert.Equal("legacy-good", Site);
 
