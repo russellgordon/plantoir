@@ -272,3 +272,28 @@ no product code changed.
 
 Proven in VM A at the head below: the 17 classes, 782 passed, 2 skipped
 (the named gap and one older skip), 0 failed, of 784.
+
+## S7b2b: the schedule in the step (2026-12-18 evening)
+
+Started 19:27, hard stop 20:57 (90 minutes). Base S7b2a's head b9cc7c333.
+Tests first: a3c5f3020.
+
+- `PlanScheduledPublishesOff` (AssistWorkspace.cs; the mac's
+  `planScheduledPublishesOff`): each task of this working folder's section,
+  read as `TaskScheduling.Step.cs` reads it, one `external`
+  `scheduledDeploy:<task>` op from its value to not set; planned only when
+  the release moves a record (as the mac's planner, after `planSiteRelease`).
+  One whose files cannot be read now is left and said as not turned off.
+- `MakeTheRolloverStep` (the mac's `makeTheRolloverStep`; the renamer's
+  loop): a step REFUSED whole for a write to a planned `scheduledDeploy:`
+  target forgets that op (`UndoActionStep.ForgetExternal`, already there
+  from the renamer) and is made again, at most once per schedule; a step
+  left part way is never retried. The trail line "turned off: the section
+  was rolled over onto a new website" is written per task turned off, only
+  after the make. Both callers (the re-date and the dates-already-right
+  release) make the step through it.
+- `PlantoirTools.TurnOffAnyScheduledPublish` (CancelFor outside any step)
+  is gone; the settle says today's sentences from `WebsiteRelease.Schedule`.
+- Stack cases: `rollOverTurningOffASchedule` and `theScheduleCannotBeSetNow`
+  (every later write to a `scheduledDeploy:` target refused, in the cases'
+  memory places); ledger lets go its row and `Reason899W28Rollover`.
