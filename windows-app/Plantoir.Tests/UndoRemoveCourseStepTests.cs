@@ -701,4 +701,46 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.Equal(new[] { name }, ListedUnderArchived());
         Assert.False(IsHeld(name));
     }
+
+    /// <summary>The listed archive holds the course as it was zipped: judged by content, never by presence.</summary>
+    private string ListedArchiveHoldsTheCourse()
+    {
+        string name = Assert.Single(ListedUnderArchived());
+        string path = Path.Combine(Courses, "_backups", "ICS3U", name);
+        using ZipArchive zip = ZipFile.OpenRead(path);
+        ZipArchiveEntry entry = zip.GetEntry("ICS3U/section1/index.md") ?? throw new Xunit.Sdk.XunitException("the listed archive does not hold the course");
+        using var reader = new StreamReader(entry.Open());
+        Assert.Equal("# Section 1\n", reader.ReadToEnd());
+        return name;
+    }
+
+    /// <summary>E3g 8 (fix round, must-fail row 6). A removal refused after its archive was written and moved for the step, before the step began (another change holding the list): the archive is back in Archived, by content, and nothing of it is left in the held place.</summary>
+    [Fact]
+    public void ARemovalRefusedAfterItsArchiveWasWrittenPutsItBackInArchived()
+    {
+        UndoForThisProcess list = List();
+        Directory.CreateDirectory(ListFolder);
+        using (UndoLock.Take(list.Journal.LockPath, UndoJournal.LiveWait, new UndoProcessMemory()))
+            Assert.ThrowsAny<Exception>(() => Remove(list));
+
+        string name = ListedArchiveHoldsTheCourse();
+        Assert.False(IsHeld(name), "a copy of the archive was left in the held place");
+        Assert.Empty(HeldZips());
+    }
+
+    /// <summary>E3g 9 (fix round). The same for a removal rolled back by recovery: the prune that follows puts that very archive back in Archived, by content, nothing held.</summary>
+    [Fact]
+    public void ARolledBackRemovalPutsItsArchiveBackInArchived()
+    {
+        UndoForThisProcess list = List();
+        Assert.ThrowsAny<UndoStepStoppedByATestException>(() => Remove(list, Door(list, "afterBegin")));
+        new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail).JudgeAtOnce(list.Journal.Read().Folded.Highest);
+
+        list.Journal.WithLock(writer => list.Door().RecoverThenPrune(writer));
+
+        Assert.True(CourseIsBackExactly());
+        string name = ListedArchiveHoldsTheCourse();
+        Assert.False(IsHeld(name), "a copy of the archive was left in the held place");
+        Assert.Empty(HeldZips());
+    }
 }
