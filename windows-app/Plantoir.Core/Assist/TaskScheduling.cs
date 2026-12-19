@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Plantoir.Core.Models;
 
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Assist;
 
@@ -547,11 +548,12 @@ public static partial class TaskScheduling
     /// Writes the wrapper: fingerprint the section first (via the bundled
     /// Python — see <c>scripts/section_fingerprint.py</c>), then one
     /// un-chained invocation of deploy.ps1 per destination (one destination
-    /// failing must not stop the others from being tried), then — only if
-    /// every destination succeeded, and only if the fingerprint could be
-    /// taken — a sentinel file for <see cref="ScheduledDeployCompletion"/> to
-    /// pick up and apply the next time the app runs. Returns the script's
-    /// path, or null if it could not be written.
+    /// failing must not stop the others from being tried), each leg's exit
+    /// code and its replaced line handed to the run in
+    /// <paramref name="legsPath"/> (#1071 D6a2): the run, not the wrapper,
+    /// records the deploy as one step with the stamp in it, so the wrapper
+    /// writes nothing into the course. Returns the script's path, or null if
+    /// it could not be written.
     /// </summary>
     /// <summary>
     /// Internal rather than private so the suite can read the script this
@@ -563,22 +565,23 @@ public static partial class TaskScheduling
     internal static string? WriteWrapperScript(
         string taskName, string workingFolder, string launcherPath, string courseCode, int section,
         string courseDirectory, IReadOnlyList<string> excludedSelfPublishingSubpaths,
-        IReadOnlyList<CourseConfiguration.DeployDestination> destinations, string cloudflareAccountID)
+        IReadOnlyList<CourseConfiguration.DeployDestination> destinations, string cloudflareAccountID,
+        string legsPath)
     {
         try
         {
             Directory.CreateDirectory(ScheduledScriptsDirectory());
+            string legs = PsQuote(legsPath);
 
             string excludedArray = string.Join(", ", excludedSelfPublishingSubpaths.Select(PsQuote));
-            string destinationTypesArray = string.Join(", ", destinations.Select(d => PsQuote(d.Type)));
             string destinationNamesArray = string.Join(", ", destinations.Select(d => PsQuote(DeployCommand.DestinationDescription(d))));
 
             // Where this run says how it turned out, and where a run that got
             // through clears an earlier failure. Computed once, outside every
             // branch that writes it.
             //
-            // BAKED from AppDataRoot at write time, where $healthDir and
-            // $pendingDir in this same script resolve $env:LOCALAPPDATA at RUN
+            // BAKED from AppDataRoot at write time, where $healthDir (and an
+            // old wrapper's $pendingDir) in this same script resolve $env:LOCALAPPDATA at RUN
             // time. Identical in production, and baking is the correct one of
             // the two here: the app READS this folder through AppDataRoot, so a
             // run started with --state-dir writes and reads the same place. The
@@ -658,9 +661,8 @@ public static partial class TaskScheduling
                 "    $fpScript = Join-Path $scriptsDir 'section_fingerprint.py'",
                 "    if ((Test-Path $pythonExe) -and (Test-Path $fpScript)) {",
                 // --rule BEFORE the positional arguments (the only place the
-                // script reads it), and the rule goes into the sentinel so the
-                // app records the stamp under the rule the value was taken
-                // under (#358 / mac #330).
+                // script reads it); the run records the stamp under the same
+                // rule, SectionPublishState.CurrentRule (#358 / mac #330).
                 $"      $fpArgs = @('--rule', '{SectionPublishState.CurrentRule}', {PsQuote(courseDirectory)}, {section}{(excludedArray.Length > 0 ? ", " + excludedArray : "")})",
                 "      $fpOutput = & $pythonExe $fpScript @fpArgs 2>$null",
                 "      if ($LASTEXITCODE -eq 0 -and $fpOutput) { $fingerprint = ([string]$fpOutput).Trim() }",
@@ -668,6 +670,14 @@ public static partial class TaskScheduling
                 "  }",
                 "} catch { $fingerprint = $null }",
                 "",
+                "# ---- Hand the run its legs (#1071 D6a2) ----------------------------------",
+                "# The run that started this wrapper named this file and reads it once the",
+                "# wrapper returns: the fingerprint, then each leg's exit code and the line it",
+                "# printed about what it replaced. The run records the deploy as one step,",
+                "# the stamp in it; nothing here writes into the course.",
+                "if ($fingerprint) {",
+                $"  try {{ Add-Content -LiteralPath {legs} -Value (\"{ScheduledRunLegs.FingerprintKey}`t\" + $fingerprint) -Encoding utf8 }} catch {{ }}",
+                "}",
                 "# ---- Build first, when something asks for it (#799) ----------------------",
                 "# A scheduled deploy had NO build step at all once: it published whatever",
                 "# happened to be in the builds folder, however old. Then it built",
@@ -885,8 +895,9 @@ public static partial class TaskScheduling
                 "$alreadyRecorded = $false",
             });
 
-            foreach (var destination in destinations)
+            for (int legIndex = 0; legIndex < destinations.Count; legIndex++)
             {
+                var destination = destinations[legIndex];
                 // `unattended: true` is what puts --non-interactive on this
                 // line, and asking DeployCommand for it is the point: the flag
                 // used to be appended here as text, which made this a SECOND
@@ -903,41 +914,40 @@ public static partial class TaskScheduling
                     courseCode, section, destination, cloudflareAccountID, unattended: true);
                 string quotedArgs = string.Join(" ", arguments.Select(PsQuote));
 
+                // EVERY leg CAPTURED, the build leg's way (#395; #1071 D6a2):
+                // Start-Process with OS-level redirection, never a pipeline
+                // (see the build leg's comment: a 5.1 pipeline turns a stderr
+                // line into a terminating error). Each leg's
+                // PLANTOIR_DEPLOY_REPLACED: line goes to the run's file after
+                // its leg line. deploy.py also prints PLANTOIR_CLOUDFLARE_REMADE:
+                // when it had to make the section's Cloudflare project again,
+                // and with the app closed nothing else would read it: those
+                // lines are APPENDED to the section's record, which
+                // ScheduledHealthFindings reads into the trail's 'cloudflare
+                // project made again'. If the capture cannot be set up, the
+                // leg runs plainly and hands over only its exit code.
+                string commandLineArgs = string.Join(" ", arguments.Select(a => "\"" + a + "\""));
+                lines.Add("$replaced = @()");
+                lines.Add("if ($healthDir) {");
+                lines.Add($"  $deployLog = Join-Path $healthDir ({PsQuote(SafeName(taskName))} + '-deploy-' + [Guid]::NewGuid().ToString('N') + '.log')");
+                lines.Add($"  $deployArgs = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"' + {PsQuote(launcherPath)} + '\" ' + {PsQuote(commandLineArgs)}");
+                lines.Add("  $legProc = Start-Process -FilePath 'powershell.exe' -ArgumentList $deployArgs -Wait -PassThru -NoNewWindow -RedirectStandardOutput $deployLog -RedirectStandardError ($deployLog + '.err')");
+                lines.Add("  $legExit = $legProc.ExitCode");
                 if (destination.Type == "cloudflare_pages")
                 {
-                    // CAPTURED, the build leg's way (#395): deploy.py prints
-                    // PLANTOIR_CLOUDFLARE_REMADE: when it had to make the
-                    // section's Cloudflare project again, and with the app
-                    // closed nothing else would read it. Start-Process with
-                    // OS-level redirection, never a pipeline (see the build
-                    // leg's comment: a 5.1 pipeline turns a stderr line into a
-                    // terminating error). The marker lines are APPENDED to the
-                    // section's record, which ScheduledHealthFindings reads into
-                    // the trail's 'cloudflare project made again'. Only this
-                    // destination can print the marker, so the others run as
-                    // before. If the capture cannot be set up, the leg runs plainly.
-                    string commandLineArgs = string.Join(" ", arguments.Select(a => "\"" + a + "\""));
-                    lines.Add("if ($healthDir) {");
-                    lines.Add($"  $deployLog = Join-Path $healthDir ({PsQuote(SafeName(taskName))} + '-deploy-' + [Guid]::NewGuid().ToString('N') + '.log')");
-                    lines.Add($"  $deployArgs = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"' + {PsQuote(launcherPath)} + '\" ' + {PsQuote(commandLineArgs)}");
-                    lines.Add("  $legProc = Start-Process -FilePath 'powershell.exe' -ArgumentList $deployArgs -Wait -PassThru -NoNewWindow -RedirectStandardOutput $deployLog -RedirectStandardError ($deployLog + '.err')");
-                    lines.Add("  $legExit = $legProc.ExitCode");
                     lines.Add("  try {");
                     lines.Add($"    $remadeRecord = Join-Path $healthDir {PsQuote(HealthRecordName(courseCode, section, workingFolder))}");
                     lines.Add($"    $remade = @(Select-String -LiteralPath @($deployLog, ($deployLog + '.err')) -SimpleMatch {PsQuote(CloudflareProjectRemade.Marker)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }})");
                     lines.Add("    if ($remade.Count -gt 0) { Add-Content -LiteralPath $remadeRecord -Value $remade -Encoding utf8 }");
                     lines.Add("  } catch { }");
-                    lines.Add("  Remove-Item -LiteralPath $deployLog, ($deployLog + '.err') -Force -ErrorAction SilentlyContinue");
-                    lines.Add("} else {");
-                    lines.Add($"  & {PsQuote(launcherPath)} {quotedArgs}");
-                    lines.Add("  $legExit = $LASTEXITCODE");
-                    lines.Add("}");
                 }
-                else
-                {
-                    lines.Add($"& {PsQuote(launcherPath)} {quotedArgs}");
-                    lines.Add("$legExit = $LASTEXITCODE");
-                }
+                lines.Add($"  try {{ $replaced = @(Select-String -LiteralPath @($deployLog, ($deployLog + '.err')) -SimpleMatch {PsQuote(UndoDeployRecord.MarkerPrefix)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }}) }} catch {{ }}");
+                lines.Add("  Remove-Item -LiteralPath $deployLog, ($deployLog + '.err') -Force -ErrorAction SilentlyContinue");
+                lines.Add("} else {");
+                lines.Add($"  & {PsQuote(launcherPath)} {quotedArgs}");
+                lines.Add("  $legExit = $LASTEXITCODE");
+                lines.Add("}");
+                lines.Add($"try {{ Add-Content -LiteralPath {legs} -Value (@(\"{ScheduledRunLegs.LegKey}`t{legIndex}`t$legExit\") + $replaced) -Encoding utf8 }} catch {{ }}");
 
                 // Exit 3 is deploy.py's NEEDS_AN_ANSWER and means that alone.
                 // Tested BEFORE the general non-zero branch, because it is also
@@ -998,28 +1008,6 @@ public static partial class TaskScheduling
             lines.Add("if ($allSucceeded) {");
             lines.Add($"  Write-Outcome {PsQuote(ScheduledPublishOutcome.Word(ScheduledPublishOutcome.Kind.Succeeded))} ($destinationNames -join '|')");
             lines.Add("}");
-
-            lines.AddRange(new[]
-            {
-                "",
-                "# ---- Record what went out, for the app to pick up ------------------------",
-                "if ($allSucceeded -and $fingerprint) {",
-                $"  $pendingDir = {StateDirExpression(Path.Combine("scheduled", "pending"))}",
-                "  New-Item -ItemType Directory -Force -Path $pendingDir | Out-Null",
-                "  $sentinel = [ordered]@{",
-                $"    courseCode = {PsQuote(courseCode)}",
-                $"    sectionNumber = {section}",
-                $"    courseDirectory = {PsQuote(courseDirectory)}",
-                "    fingerprint = $fingerprint",
-                $"    fingerprintRule = {SectionPublishState.CurrentRule}",
-                $"    destinationTypes = @({destinationTypesArray})",
-                "    destinationNames = $destinationNames",
-                "    completedAtUtc = (Get-Date).ToUniversalTime().ToString('o')",
-                "  } | ConvertTo-Json",
-                $"  $sentinelPath = Join-Path $pendingDir ({PsQuote(SafeName(taskName))} + '-' + [Guid]::NewGuid().ToString('N') + '.json')",
-                "  Set-Content -LiteralPath $sentinelPath -Value $sentinel -Encoding utf8",
-                "}",
-            });
 
             string scriptPath = WrapperScriptPath(taskName);
             File.WriteAllLines(scriptPath, lines);
@@ -1107,7 +1095,7 @@ public static partial class TaskScheduling
     public static string OldHealthRecordName(string courseCode, int sectionNumber) =>
         $"{SafeName(courseCode)}-section{sectionNumber}.txt";
 
-    private static string SafeName(string taskName) =>
+    internal static string SafeName(string taskName) =>
         new string(taskName.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
 
     // ---- Cancelling -------------------------------------------------------------

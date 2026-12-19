@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Assist;
 
@@ -229,6 +230,9 @@ public static class ScheduledRun
         public Func<string> CloudflareAccountID { get; init; } = () => AppSettings.Load().CloudflareAccountId;
         /// <summary>Runs the written wrapper and answers its exit code.</summary>
         public Func<string, int> RunWrapper { get; init; } = RunWrapperForReal;
+
+        /// <summary>The Undo lists the run records its deploy's step on (#1071 D6a2); null: this process's own.</summary>
+        internal UndoLists? Lists { get; init; }
         public string OutcomeDirectory { get; init; } = ScheduledPublishOutcome.Directory();
 
         /// <summary>
@@ -422,8 +426,13 @@ public static class ScheduledRun
             // name, and run it. The name is never recomputed (#309's trap).
             string launcher = Path.Combine(job.WorkingFolder, "deploy.ps1");
             var excluded = SectionPublishState.SelfPublishingSubpaths(course!.DirectoryPath, decision.DeploysTo);
+            // #1071 D6a2: the file the wrapper hands this run its legs in
+            // (beside the wrapper, never in the course), and the fragments
+            // there were before the deploy, so the step names the ones it made.
+            string legsPath = ScheduledRunLegs.NewPathFor(job.TaskName);
+            var fragmentsBefore = UndoDeployRecord.FragmentNames(course.DirectoryPath, job.Section);
             if (TaskScheduling.WriteWrapperScript(job.TaskName, job.WorkingFolder, launcher, job.CourseCode, job.Section,
-                    course.DirectoryPath, excluded, decision.DeploysTo, world.CloudflareAccountID()) is not { } script)
+                    course.DirectoryPath, excluded, decision.DeploysTo, world.CloudflareAccountID(), legsPath) is not { } script)
             {
                 build?.Dispose();
                 publish?.Dispose();
@@ -440,7 +449,18 @@ public static class ScheduledRun
             // dates its file, never world.Now (a test's pinned morning), so
             // both sides of the comparison are this computer's local time.
             var ranAt = DateTime.Now;
-            world.RunWrapper(script);
+            try
+            {
+                world.RunWrapper(script);
+            }
+            finally
+            {
+                // The run, not the wrapper, records the deploy: one deploySection
+                // step through the door, the stamp in it (#1071 D6a2, the mac's
+                // UndoScheduledDeployRun.record). The file goes whatever the answer.
+                ScheduledRunLegs.RecordAndRemove(legsPath, job, course, decision.DeploysTo, fragmentsBefore,
+                                                 world.Lists ?? UndoLists.Current);
+            }
             NoteTheClassesThatWentOut(job, world, later, ranAt);
         }
         finally
