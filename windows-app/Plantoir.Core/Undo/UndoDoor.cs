@@ -1215,7 +1215,9 @@ internal sealed partial class UndoDoor
     /// </summary>
     internal static List<UndoSwapTarget> TargetsOf(UndoCheck.PlanResult.Ready ready, string root)
     {
-        var targets = new List<UndoSwapTarget>(ready.Leading);
+        // Every web host's leg first (#1071 D3a1; undo.deployStep.order).
+        var targets = new List<UndoSwapTarget>(ready.Websites);
+        targets.AddRange(ready.Leading);
         foreach ((string path, byte[]? expected, byte[]? replacement) in ready.InOrder)
             targets.Add(new UndoSwapTarget(FullPath(root, path), path, expected, replacement) { StagesAtItsTurn = ready.StagedAtItsTurn.Contains(path) });
         targets.AddRange(ready.Whole);
@@ -1229,6 +1231,7 @@ internal sealed partial class UndoDoor
         // The check says in use only for a sharing or lock violation (UndoCheck.StateOf).
         UndoCheck.PlanResult.FileIsInUse inUse => new UndoRefusal(UndoRefusalKind.FileIsInUse, inUse.Path) { SharingViolation = true },
         UndoCheck.PlanResult.CannotTellNow cannotTell => new UndoRefusal(UndoRefusalKind.CannotTellNow, cannotTell.Path),
+        UndoCheck.PlanResult.WebsiteBeforeUnknown unknown => new UndoRefusal(UndoRefusalKind.ChangedSince, unknown.Target) { WebsiteBeforeUnknown = true },
         UndoCheck.PlanResult.FolderCannotBeReached gone => new UndoRefusal(UndoRefusalKind.CannotTellNow, gone.Path),
         _ => new UndoRefusal(UndoRefusalKind.NotReadable),
     };

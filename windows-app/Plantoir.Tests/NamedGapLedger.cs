@@ -955,7 +955,7 @@ internal static class NamedGapLedger
              "undoRollOverNewWebsiteKeepButton", "undoRollOverNewWebsiteDeleteButton"),
         // #1071 D4d: undo.stoodInCases is read by no Windows replay yet; held whole (Reason1071D4d: the mac's #1071 D4d, 2026-12-17: stoodIn on the undoing and undone lines of an Undo of a first deploy; Windows' copy of #1071 folds it).
         // #1071 D2: undo.websiteCheckCases and undo.deployStepCases are replayed on Windows since #1071 D1b (UndoDeployStepTests); undo.websiteReachCases is read by no Windows replay yet (Windows' copy of #1071 D5).
-        // #1071 D2: the external family website and the op kind folderDeploy are read by Windows since #1071 D1b; no place answers for either yet, so an Undo of one is cannot tell.
+        // #1071 D2: the external family website and the op kind folderDeploy are read by Windows since #1071 D1b; the website family is read through the host seam since #1071 D3a1 (UndoMovePlaces); folderDeploy is still cannot tell.
         // #949 E8 (2026-12-17): Windows reads Open Recent by u7-18's rule; the bookmark row alone cannot be met (paths, not bookmarks).
         Owed(UndoReachCases, 949, V200, Reason949E8,
              "a folder moved after it was last opened is found through its entry's bookmark"),

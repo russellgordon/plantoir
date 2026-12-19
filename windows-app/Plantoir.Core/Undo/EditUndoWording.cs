@@ -167,9 +167,24 @@ internal static class EditUndoWording
     /// else "another program" (Round 38 number 1). Every other refusal says
     /// what it said before.
     /// </remarks>
+    /// <summary>A website leg refused (#1071 D3a1, the mac's <c>websiteWords</c>): the contract's alert, or nothing (a Redo found changed since, Round 12 R1).</summary>
+    private static EditUndoSaid? WebsiteWords(UndoRefusal refusal, bool backward, string target)
+    {
+        UndoDeployAlert? alert = refusal.Kind switch
+        {
+            UndoRefusalKind.ChangedSince => refusal.WebsiteBeforeUnknown ? UndoDeployAlert.BeforeUnknown : UndoDeployAlert.ChangedSince,
+            UndoRefusalKind.CannotTellNow or UndoRefusalKind.CouldNotWrite => UndoDeployAlert.HostDidNotAnswer,
+            _ => null,
+        };
+        if (alert is not { } which || UndoDeployStep.AlertWords(which, !backward, target) is not { } words) return null;
+        return new EditUndoSaid(words.Title, words.Message);
+    }
+
     internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged, FileHolders? holders = null)
     {
         if (outcome.NotTheNamedStep) return null;
+        if (outcome.Kind == UndoOutcomeKind.Refused && outcome.Refusal is { Path: { } website } refused && UndoDeployStep.IsWebsiteTarget(website))
+            return WebsiteWords(refused, backward, website);
         if (ShownInUse(outcome, holders))
         {
             string? program = holders is { Kind: FileHoldersKind.OneName } named ? named.Name : null;

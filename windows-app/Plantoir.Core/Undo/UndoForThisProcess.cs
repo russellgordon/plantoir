@@ -55,8 +55,8 @@ internal sealed class UndoForThisProcess
     internal IUndoMaintainers Maintainers { get; }
 
     /// <summary>A door for one action, over this process's journal, with its maintainers, writing Undo's trail lines to its trail.</summary>
-    internal UndoDoor Door() =>
-        new(Journal, Maintainers, trail: Trail);
+    internal UndoDoor Door(IUndoExternalPlaces? places = null) =>
+        new(Journal, Maintainers, trail: Trail, places: places);
 
     /// <summary>
     /// Recovery at launch (W3's <see cref="UndoDoor.Recover"/>): every step a

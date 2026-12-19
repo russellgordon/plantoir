@@ -302,10 +302,22 @@ internal static class UndoCheck
             case UndoOp.Trash:
                 return TrashPairState(UndoTreeReading.Under(root, op.Path!), op.ResultingPath!, op.Identity!);
             case UndoOp.External when UndoDeployStep.IsWebsiteTarget(op.Target!):
+            {
+                // The site's live version from the host (#1071 D3a1), judged by
+                // D1b's rows: no answer is cannot tell, a site gone is changed since.
+                UndoExternalReading found = places.ReadWebsite(op.Target!, op.ValueAfter);
+                if (found.CannotTell) return UndoOpState.CannotTell;
+                return UndoDeployStep.UndoVerdictOf(op, found.NotSet ? null : found.Value, null) switch
+                {
+                    UndoDeployVerdict.CanUndo or UndoDeployVerdict.BeforeUnknown => UndoOpState.After,
+                    UndoDeployVerdict.AlreadyBack => UndoOpState.Before,
+                    _ => UndoOpState.Neither,
+                };
+            }
             case UndoOp.FolderDeploy:
-                // No place reads a website or a deploy's folder yet (#1071 D1b;
-                // the mac's D2): cannot tell, so an Undo of one is refused,
-                // never guessed (D4a and D4b perform them).
+                // No place reads a deploy's folder yet (#1071 D1b; the mac's
+                // D2): cannot tell, so an Undo of one is refused, never
+                // guessed (D4a performs it).
                 return UndoOpState.CannotTell;
             case UndoOp.External:
             {
@@ -376,6 +388,8 @@ internal static class UndoCheck
             /// the move; the mac's <c>leadingTargets</c>, U4b; #899 W8-2).
             /// </summary>
             internal IReadOnlyList<UndoSwapTarget> Leading { get; init; } = [];
+            /// <summary>Each web host's leg, in op order, set before anything else (#1071 D3a1; <c>undo.deployStep.order</c>).</summary>
+            internal IReadOnlyList<UndoSwapTarget> Websites { get; init; } = [];
 
             /// <summary>The carried files (relative paths) staged only at their turn, once the move has made their folder (staging first would make the folder at <c>to</c>, and the move would be refused).</summary>
             internal IReadOnlySet<string> StagedAtItsTurn { get; init; } = new HashSet<string>(StringComparer.Ordinal);
@@ -410,6 +424,8 @@ internal static class UndoCheck
         /// tried again. Only content that was read and differs is changed since.
         /// </summary>
         internal sealed record CannotTellNow(string Path) : PlanResult;
+        /// <summary>A website step whose "before" was not known when it was made (Round 34 number 3): refused, the list cleared.</summary>
+        internal sealed record WebsiteBeforeUnknown(string Target) : PlanResult;
 
         /// <summary>An op this version cannot read: never acted on.</summary>
         internal sealed record NotReadable : PlanResult;
@@ -510,6 +526,8 @@ internal static class UndoCheck
         // where it is before the move, and its kept original beside it there.
         var readAt = new Dictionary<string, string>(StringComparer.Ordinal);
         var leading = new List<UndoSwapTarget>();
+        var websites = new List<UndoSwapTarget>();
+        string? beforeUnknown = null;
         foreach (UndoOp op in ordered)
         {
             if (op.Kind == UndoOp.Recompute) continue;   // re-derived after, never checked
@@ -527,6 +545,29 @@ internal static class UndoCheck
             if (whole is { Root.Length: > 0 } && UndoPlaces.FirstPlaceLeadingOut(whole.Root, op) is { } leadingOut)
             {
                 if (!inTheWay.Contains(leadingOut, StringComparer.Ordinal)) inTheWay.Add(leadingOut);
+                continue;
+            }
+            if (op.Kind == UndoOp.External && UndoDeployStep.IsWebsiteTarget(op.Target!))
+            {
+                // A web host's leg (#1071 D3a1, the mac's D4a): judged from what
+                // the move read before the lock; a first deploy is not undone
+                // until D4c stands its page in.
+                if (whole is null || op.ValueBefore is UndoJson.Null) return new PlanResult.NotReadable();
+                UndoOpState websiteState = WholeStateOf(op, whole.Root, whole.Places, whole.CannotRead);
+                UndoVerdict websiteVerdict = backward ? UndoVerdictOf(websiteState) : RedoVerdictOf(websiteState);
+                if (websiteVerdict is UndoVerdict.AlreadyBack or UndoVerdict.AlreadyRedone) continue;
+                if (websiteVerdict == UndoVerdict.CannotTell) { cannotTell ??= op.Target!; continue; }
+                if (websiteVerdict == UndoVerdict.ChangedSince)
+                {
+                    if (!inTheWay.Contains(op.Target!, StringComparer.Ordinal)) inTheWay.Add(op.Target!);
+                    continue;
+                }
+                if (backward && UndoDeployStep.UndoVerdictOf(op, op.ValueAfter, null) == UndoDeployVerdict.BeforeUnknown)
+                {
+                    beforeUnknown ??= op.Target!;
+                    continue;
+                }
+                websites.Add(WholeTarget(op, backward, whole.Root, blob)!);
                 continue;
             }
             if (op.IsWhole)
@@ -703,6 +744,9 @@ internal static class UndoCheck
         }
         // In the mac's order (UndoCheck.plan): a page in the way, then a
         // page that cannot be read now, then content the list no longer holds.
+        // In op order whichever way the step moves (#1071 D3a1; the check met them in reverse for an Undo).
+        if (backward) websites.Reverse();
+        if (beforeUnknown is not null) return new PlanResult.WebsiteBeforeUnknown(beforeUnknown);
         if (cannotTell is not null) return new PlanResult.CannotTellNow(cannotTell);
         if (missing is not null) return new PlanResult.ContentMissing(missing);
         if (inUse is not null) return new PlanResult.FileIsInUse(inUse);
@@ -718,7 +762,7 @@ internal static class UndoCheck
             changes[path] = replacement;
             inOrder.Add((path, was is UndoCurrent.Bytes before ? before.Content : null, replacement));
         }
-        return new PlanResult.Ready(changes) { InOrder = inOrder, Whole = wholeChanges, Leading = leading, StagedAtItsTurn = stagedAtItsTurn, LeftApart = leftApart };
+        return new PlanResult.Ready(changes) { InOrder = inOrder, Whole = wholeChanges, Leading = leading, Websites = websites, StagedAtItsTurn = stagedAtItsTurn, LeftApart = leftApart };
     }
 
     /// <summary>Each edit's path a move of the step carries (<see cref="UndoOp.MoveCarries"/>, the edit after the move), with that move (the mac's <c>UndoCheck.carriers</c>).</summary>

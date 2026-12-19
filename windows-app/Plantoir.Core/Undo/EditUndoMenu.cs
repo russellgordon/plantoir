@@ -73,7 +73,7 @@ public sealed record EditUndoTextBox(bool CanUndo, bool CanRedo, Action Undo, Ac
 /// ready, so the menu never waits. A choice moves exactly the step it named.
 /// </summary>
 internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string?, UndoForThisProcess> listFor, EditUndoObsidian? obsidian = null,
-                                    IProgramUsingAFile? programs = null)
+                                    IProgramUsingAFile? programs = null, IUndoWebsiteHost? website = null)
 {
     // ---- Stored properties ---------------------------------------------------------
 
@@ -112,7 +112,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
         new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian);
 
     /// <summary>#949 E5: the same lists and Obsidian half, judged for one folder (the assistant window's), whatever is in front.</summary>
-    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs);
+    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs, website);
 
     /// <summary>
     /// A refresh point (a change to the list made here, a window activated or
@@ -341,14 +341,19 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     {
         try
         {
-            return await Task.Run(() =>
+            return await Task.Run(async () =>
             {
                 UndoForThisProcess list = listFor(folder);
+                // #1071 D3a1: every website the step names read before the
+                // list's lock is taken, awaited; no host is asked inside it.
+                // The seam's default answers nothing until D3a2 gives the real host.
+                var places = new UndoMovePlaces(null, website ?? new UndoNoWebsiteHost());
+                if (HeadStep(list, seq, backward) is { } step) await places.ReadAheadAsync(step).ConfigureAwait(false);
                 // #949 E6 (the mac's readBefore): the step's pages just before
                 // it moves, on every path here, inside Obsidian's close too.
                 UndoDeployOffer.Before? before = ReadBefore(list, folder, seq, backward);
                 // The step's lease held while it moves, and let go however it ends (#949 E2).
-                return new MoveResult(UndoLeaseTaking.Move(list, backward, seq), before);
+                return new MoveResult(UndoLeaseTaking.Move(list, backward, seq, places), before);
             });
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
@@ -358,6 +363,19 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     }
 
     /// <summary>The step's pages just before it moves (#949 E6); a list or file that cannot be read gives no offer.</summary>
+    private static UndoStep? HeadStep(UndoForThisProcess list, long seq, bool backward)
+    {
+        try
+        {
+            UndoObsidianHold.Direction direction = backward ? UndoObsidianHold.Direction.Undo : UndoObsidianHold.Direction.Redo;
+            return UndoObsidianHold.NewestStep(list.Journal, direction) is { } step && step.Seq == seq ? step : null;
+        }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private static UndoDeployOffer.Before? ReadBefore(UndoForThisProcess list, string? folder, long seq, bool backward)
     {
         try
