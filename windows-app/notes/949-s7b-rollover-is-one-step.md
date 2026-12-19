@@ -297,3 +297,14 @@ Tests first: a3c5f3020.
 - Stack cases: `rollOverTurningOffASchedule` and `theScheduleCannotBeSetNow`
   (every later write to a `scheduledDeploy:` target refused, in the cases'
   memory places); ledger lets go its row and `Reason899W28Rollover`.
+- Tests: six new `UndoRolloverStepTests` cases (the mac's 336, 362, 382,
+  902, 865, and the trail written only once made); `RolloverWebsiteTests`
+  lays its deploy set for later with a definition Task Scheduler can read
+  back. The mac's 1268 (no trail line when the Undo's swap is refused) is
+  the door's (S6, Win-28), not ported here.
+- Must-fail rows: `vm-tools/guest/949-s7b2b-mustfail.json` (6; row 6 of
+  the brief, "the retry forgets every external", needs two tasks for one
+  section, which is set aside, so no test can catch it).
+
+Seen in VM A at 68182c83a, the 15 classes: 617 passed, 2 skipped, 0
+failed, of 619.
