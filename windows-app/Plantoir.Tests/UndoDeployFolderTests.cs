@@ -612,6 +612,35 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal(UndoStepState.Undone, StateNow);
     }
 
+    /// <summary>
+    /// The re-review of fix A, L1: an Undo whose put-back is refused leaves
+    /// the teacher's restored page in the deploy folder with the read-only
+    /// mark its kept copy carried.
+    /// </summary>
+    [Fact]
+    public async Task ARefusedPutBackLeavesTheTeachersFileItsReadOnlyMark()
+    {
+        Deployed();
+        string heldIndex = Path.Combine(KeptPlace, "index.html");
+        File.SetAttributes(heldIndex, FileAttributes.ReadOnly);
+        UndoOutcome refused;
+        using (new FileStream(heldIndex, FileMode.Open, FileAccess.Read, FileShare.Read))
+            refused = await Choose(backward: true, PutBackRefused());
+        Assert.Equal(UndoOutcomeKind.Refused, refused.Kind);
+        Assert.Equal("old index\n", File.ReadAllText(At("index.html")));
+        Assert.True((File.GetAttributes(At("index.html")) & FileAttributes.ReadOnly) != 0, "the teacher's file keeps its read-only mark");
+    }
+
+    /// <summary>The re-review of fix A, L3: the prune deletes a kept folder that still holds a read-only file.</summary>
+    [Fact]
+    public void TheKeptFolderIsPrunedWhileItHoldsAReadOnlyFile()
+    {
+        Deployed();
+        File.SetAttributes(Path.Combine(KeptPlace, "index.html"), FileAttributes.ReadOnly);
+        UndoHeldByZip.ReleaseZipsInTheHeldPlace(_scribe.Fold().Steps[1].Step, _root);
+        Assert.False(Directory.Exists(KeptPlace), "the prune deletes the kept folder");
+    }
+
     /// <summary>A step another LIVE process holds in flight is still not offered here: the lease decides.</summary>
     [Fact]
     public async Task AStepAnotherLiveProcessLeftInFlightIsStillNotOffered()
