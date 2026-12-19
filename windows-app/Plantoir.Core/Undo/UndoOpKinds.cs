@@ -1221,6 +1221,9 @@ internal interface IUndoExternalPlaces
 
     /// <summary>Sets the target (null: removes it). False when it could not.</summary>
     bool Write(string target, UndoJson? value);
+
+    /// <summary>A <c>website:</c> target, read with the site <paramref name="expecting"/> names (#1071 D3a1): cannot tell unless the place reads websites (<see cref="UndoMovePlaces"/>).</summary>
+    UndoExternalReading ReadWebsite(string target, UndoJson? expecting) => UndoExternalReading.Unknown;
 }
 
 /// <summary>

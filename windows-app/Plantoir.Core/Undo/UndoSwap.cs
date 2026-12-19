@@ -34,6 +34,9 @@ internal sealed record UndoRefusal(UndoRefusalKind Kind, string? Path = null, in
     /// <summary>Windows said sharing or lock violation (Win32 32 or 33): the file was truly in use (Round 38 number 1; the review of Round 38 Windows, MEDIUM 1).</summary>
     internal bool SharingViolation { get; init; }
 
+    /// <summary>A website step whose "before" was not known (#1071 D3a1): a change since that clears the list, with its own words.</summary>
+    internal bool WebsiteBeforeUnknown { get; init; }
+
     /// <summary>Windows said access denied (Win32 5) on a file that is not read-only: no permission, unless a holder is found (Round 39 number 1).</summary>
     internal bool AccessDenied { get; init; }
 
