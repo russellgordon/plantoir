@@ -112,6 +112,15 @@ internal sealed class UndoSeams
     /// <summary>Called with a folder deploy's destination file once both copies of its exchange stand beside their places and before either rename (#1071 D4a1); true stops the exchange there.</summary>
     internal Func<string, bool>? FolderExchangeStopsAfterTheCopies { get; init; }
 
+    /// <summary>
+    /// Asked at each of a folder deploy's cut points with the destination file (#1071 D4a2, the mac's
+    /// <c>stopsAt</c>): true at <see cref="UndoFolderDeploy.ExchangeStop.AfterTheCopies"/> or
+    /// <see cref="UndoFolderDeploy.ExchangeStop.AfterTheFirstRename"/> stops the swap there as a process
+    /// killed there would (nothing reversed, nothing tidied); true at
+    /// <see cref="UndoFolderDeploy.ExchangeStop.AtTheSettleRename"/> stands for that rename refused.
+    /// </summary>
+    internal Func<UndoFolderDeploy.ExchangeStop, string, bool>? FolderExchangeStopsAt { get; init; }
+
     /// <summary>Called with the index and the target's full path after its original is kept and before the rename (a test writes into the page in place there, L4).</summary>
     internal Action<int, string>? BetweenKeepingAndRenaming { get; init; }
 
@@ -306,7 +315,7 @@ internal static class UndoSwap
                         if (places is null || !places.Write(external.Target, external.Expected)) whole = false;
                         continue;
                     case UndoSwapChange.FolderMove folder:
-                        if (UndoFolderDeploy.Move(folder.Op, !folder.Backward, folder.Root) is not null) whole = false;
+                        if (UndoFolderDeploy.Move(folder.Op, !folder.Backward, folder.Root, seams: null, folder.Note) is not null) whole = false;
                         continue;
                     case UndoSwapChange.RenameTrashed trashed:
                         if (RenameWithRetries(target.FullPath, trashed.FromFull, replace: false, seams) != 0) whole = false;
@@ -523,9 +532,17 @@ internal static class UndoSwap
                             ownLeftOut.TryAdd(inside, absent);
                     }
                 }
-                refusal = root is not null && PlaceLeadingOut(target, root) is { } leadingOut
-                    ? new UndoRefusal(UndoRefusalKind.ChangedSince, leadingOut)
-                    : SwapAWholeOp(target, index, label, seams, places, stagedFolders, asideFolders, ownLeftOut, foldersLeftOutOfAMove);
+                try
+                {
+                    refusal = root is not null && PlaceLeadingOut(target, root) is { } leadingOut
+                        ? new UndoRefusal(UndoRefusalKind.ChangedSince, leadingOut)
+                        : SwapAWholeOp(target, index, label, seams, places, stagedFolders, asideFolders, ownLeftOut, foldersLeftOutOfAMove);
+                }
+                catch (UndoFolderDeploy.CutOffByATest)
+                {
+                    // A folder deploy's move a test cut off part way (#1071 D4a2): a process that died there.
+                    return new UndoSwapResult.StoppedByATest();
+                }
                 if (refusal is not null && leaveApart is not null && target.Change is UndoSwapChange.SetExternal external
                     && external.Target.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal))
                 {
@@ -786,7 +803,7 @@ internal static class UndoSwap
             case UndoFolderDeploy.VerdictKind.InUse:
                 return new UndoRefusal(UndoRefusalKind.FileIsInUse, verdict.File) { SharingViolation = true, DeployFolder = target.RelativePath };
         }
-        if (UndoFolderDeploy.Move(folder.Op, folder.Backward, folder.Root, seams) is not { } failed) return null;
+        if (UndoFolderDeploy.Move(folder.Op, folder.Backward, folder.Root, seams, folder.Note) is not { } failed) return null;
         int error = failed.Error;
         if (UndoFolderDeploy.IsInUse(error))
             return new UndoRefusal(UndoRefusalKind.FileIsInUse, failed.File) { SharingViolation = true, DeployFolder = target.RelativePath };

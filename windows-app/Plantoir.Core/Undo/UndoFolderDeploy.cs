@@ -19,6 +19,12 @@ internal static class UndoFolderDeploy
     /// <summary>The start of a temporary copy's name, beside the place it goes to (the mac's <c>copyPrefix</c>).</summary>
     internal const string CopyPrefix = ".plantoir-exchange-";
 
+    /// <summary>The trail's step when a move cut off part way was settled (the mac's <c>noteTheLeftoversRepaired</c>): the leg, never a path.</summary>
+    internal const string FinishingAMoveCutOff = "finishing a folder deploy's move that was cut off";
+
+    /// <summary>The trail's step when a leftover could not be settled, so the move stopped (the mac's <c>noteALeftoverNotRepaired</c>, FL1).</summary>
+    internal const string CouldNotFinishAMoveCutOff = "could not finish a folder deploy's move that was cut off";
+
     // MARK: - Functions
 
     /// <summary>What one place holds: nothing, a file by its SHA-256, a file another program will not let be read, or something else (a folder, a file that cannot be read).</summary>
@@ -36,6 +42,38 @@ internal static class UndoFolderDeploy
 
     /// <summary>The verdict and the file (full path) it is about, for in use.</summary>
     internal sealed record Verdict(VerdictKind Kind, string? File = null);
+
+    /// <summary>Where a test can cut an exchange off (the mac's <c>ExchangeStop</c>).</summary>
+    internal enum ExchangeStop
+    {
+        /// <summary>Both copies whole under their temporary names; nothing renamed yet.</summary>
+        AfterTheCopies,
+        /// <summary>The destination holds its new file; the held place not yet.</summary>
+        AfterTheFirstRename,
+        /// <summary>A settle is about to rename the held place's copy in; a stop here stands for that rename refused.</summary>
+        AtTheSettleRename,
+    }
+
+    /// <summary>Thrown by a test's cut point: the swap stops there as a process killed there would, nothing reversed or tidied.</summary>
+    internal sealed class CutOffByATest : Exception;
+
+    /// <summary>What a cut-off exchange left for one file, and what settles it (the mac's <c>Leftover</c>).</summary>
+    internal enum Leftover
+    {
+        /// <summary>No temporary copy beside either place.</summary>
+        None,
+        /// <summary>The places are a side already: each temporary copy is a spare.</summary>
+        RemoveTheCopies,
+        /// <summary>The destination holds its new file; the copy beside the held place is renamed into it.</summary>
+        RenameTheCopyIntoTheHeldPlace,
+        /// <summary>The destination holds its new file and the held place a second copy of it, where the side wants nothing: that copy goes.</summary>
+        RemoveTheHeldDuplicate,
+        /// <summary>Not something an exchange leaves: judged as it stands.</summary>
+        NotAnExchange,
+    }
+
+    /// <summary>What settling one file's leftover came to.</summary>
+    internal enum SettleAnswer { Nothing, Repaired, CouldNotRepair }
 
     /// <summary>A file of the move that could not go in: its full path and Windows' error number (0: not known).</summary>
     internal sealed record Failure(string File, int Error);
@@ -121,8 +159,9 @@ internal static class UndoFolderDeploy
         foreach (string path in FilePaths(op))
         {
             string atDestinationPath = Under(destination, path);
-            Holding atDestination = HoldingAt(atDestinationPath);
-            Holding atKept = HoldingAt(Under(kept, path));
+            // Judged as a cut-off exchange's leftovers will be once settled
+            // (#1071 D4a2, the mac's review of D4b, MEDIUM 1); nothing is written by a reading.
+            (Holding atDestination, Holding atKept) = SettledHoldings(op, path, atDestinationPath, Under(kept, path));
             if (atDestination is Holding.InUse) return new Verdict(VerdictKind.InUse, atDestinationPath);
             (Holding Destination, Holding Kept) leaving = Side(op, path, afterTheDeploy: leavingAfter);
             (Holding Destination, Holding Kept) wanted = Side(op, path, afterTheDeploy: !leavingAfter);
@@ -150,9 +189,26 @@ internal static class UndoFolderDeploy
     /// Then, going back, the folders the deploy added are removed when empty;
     /// going forward, the folders that held only files the deploy removed.
     /// </summary>
-    internal static Failure? Move(UndoOp op, bool backward, string root, UndoSeams? seams = null)
+    internal static Failure? Move(UndoOp op, bool backward, string root, UndoSeams? seams = null, Action<string>? note = null)
     {
         if (op.Destination is not { } destination || KeptPlace(op, root) is not { } kept) return new Failure(op.Destination ?? "", 0);
+        // A cut-off exchange's leftovers are settled first, read never
+        // guessed, with one trail line naming the leg (#1071 D4a2). One that
+        // cannot be settled stops the move: the held place's copy may be the
+        // only copy of the teacher's replaced file, so it is never removed (FL1).
+        int repaired = 0;
+        foreach (string path in FilePaths(op))
+        {
+            SettleAnswer answer = SettleTheLeftover(op, path, Under(destination, path), Under(kept, path), seams);
+            if (answer == SettleAnswer.Repaired) repaired += 1;
+            if (answer == SettleAnswer.CouldNotRepair)
+            {
+                if (repaired > 0) note?.Invoke(RepairedWords(repaired));
+                note?.Invoke(NotRepairedWords());
+                return new Failure(Under(destination, path), 0);
+            }
+        }
+        if (repaired > 0) note?.Invoke(RepairedWords(repaired));
         var moved = new List<string>();
         foreach (string path in FilePaths(op))
         {
@@ -210,6 +266,7 @@ internal static class UndoFolderDeploy
             return new Failure(reading, ErrorOf(error));
         }
         if (seams?.FolderExchangeStopsAfterTheCopies?.Invoke(first) == true) return new Failure(first, 0);
+        if (seams?.FolderExchangeStopsAt?.Invoke(ExchangeStop.AfterTheCopies, first) == true) throw new CutOffByATest();
         try
         {
             if (secondHolds) System.IO.File.Move(firstCopy, first, overwrite: true);
@@ -221,7 +278,9 @@ internal static class UndoFolderDeploy
             DeleteIfThere(secondCopy);
             return new Failure(first, ErrorOf(error));
         }
-        // The destination is done; the held place's side follows.
+        if (seams?.FolderExchangeStopsAt?.Invoke(ExchangeStop.AfterTheFirstRename, first) == true) throw new CutOffByATest();
+        // The destination is done; from here a failure leaves a leftover
+        // SettleTheLeftover settles, never a lost file.
         try
         {
             if (firstHolds) System.IO.File.Move(secondCopy, second, overwrite: true);
@@ -233,6 +292,94 @@ internal static class UndoFolderDeploy
         }
         return null;
     }
+
+    /// <summary>
+    /// What a cut-off exchange left for one file, read without writing (the
+    /// mac's <c>leftover</c>). An exchange copies each file beside the place
+    /// it goes to, then renames the destination's copy in, then the held
+    /// place's; so the only states it leaves are a side with spare copies, or
+    /// the destination done with the held place's copy (or a duplicate) still
+    /// to go in.
+    /// </summary>
+    internal static Leftover LeftoverOf(UndoOp op, string path, string destination, string kept)
+    {
+        string destinationCopy = CopyPlace(destination);
+        string keptCopy = CopyPlace(kept);
+        bool anyCopy = System.IO.File.Exists(destinationCopy) || System.IO.File.Exists(keptCopy);
+        Holding atDestination = HoldingAt(destination);
+        Holding atKept = HoldingAt(kept);
+        (Holding Destination, Holding Kept) after = Side(op, path, afterTheDeploy: true);
+        (Holding Destination, Holding Kept) before = Side(op, path, afterTheDeploy: false);
+        bool isASide = (atDestination == after.Destination && atKept == after.Kept) || (atDestination == before.Destination && atKept == before.Kept);
+        if (isASide) return anyCopy ? Leftover.RemoveTheCopies : Leftover.None;
+        Holding keptCopyHolds = HoldingAt(keptCopy);
+        if (keptCopyHolds is Holding.File
+            && ((atDestination == after.Destination && keptCopyHolds == after.Kept) || (atDestination == before.Destination && keptCopyHolds == before.Kept)))
+            return Leftover.RenameTheCopyIntoTheHeldPlace;
+        if (atKept == atDestination && atDestination is Holding.File
+            && ((atDestination == after.Destination && after.Kept is Holding.Nothing) || (atDestination == before.Destination && before.Kept is Holding.Nothing)))
+            return Leftover.RemoveTheHeldDuplicate;
+        return Leftover.NotAnExchange;
+    }
+
+    /// <summary>What the two places will hold once the leftover is settled (the mac's <c>settledHoldings</c>), read without writing.</summary>
+    internal static (Holding Destination, Holding Kept) SettledHoldings(UndoOp op, string path, string destination, string kept)
+    {
+        Holding atDestination = HoldingAt(destination);
+        return LeftoverOf(op, path, destination, kept) switch
+        {
+            Leftover.RenameTheCopyIntoTheHeldPlace => (atDestination, HoldingAt(CopyPlace(kept))),
+            Leftover.RemoveTheHeldDuplicate => (atDestination, new Holding.Nothing()),
+            _ => (atDestination, HoldingAt(kept)),
+        };
+    }
+
+    /// <summary>
+    /// Settles what a cut-off exchange left for one file, before a move or a
+    /// recovery goes on (the mac's <c>settleTheLeftover</c>). The held place's
+    /// copy that cannot be renamed in is never removed: it may be the only
+    /// copy of the teacher's replaced file (FL1).
+    /// </summary>
+    internal static SettleAnswer SettleTheLeftover(UndoOp op, string path, string destination, string kept, UndoSeams? seams)
+    {
+        string destinationCopy = CopyPlace(destination);
+        string keptCopy = CopyPlace(kept);
+        switch (LeftoverOf(op, path, destination, kept))
+        {
+            case Leftover.None or Leftover.NotAnExchange:
+                return SettleAnswer.Nothing;
+            case Leftover.RemoveTheCopies:
+                DeleteIfThere(destinationCopy);
+                DeleteIfThere(keptCopy);
+                return SettleAnswer.Repaired;
+            case Leftover.RenameTheCopyIntoTheHeldPlace:
+                if (seams?.FolderExchangeStopsAt?.Invoke(ExchangeStop.AtTheSettleRename, destination) == true) return SettleAnswer.CouldNotRepair;
+                try
+                {
+                    System.IO.File.Move(keptCopy, kept, overwrite: true);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    return SettleAnswer.CouldNotRepair;
+                }
+                DeleteIfThere(destinationCopy);
+                return SettleAnswer.Repaired;
+            default:
+                // RemoveTheHeldDuplicate: the destination holds the same file.
+                DeleteIfThere(kept);
+                DeleteIfThere(destinationCopy);
+                DeleteIfThere(keptCopy);
+                return SettleAnswer.Repaired;
+        }
+    }
+
+    private static string RepairedWords(int files) =>
+        Scripting.ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, FinishingAMoveCutOff + " (" + files + " file" + (files == 1 ? "" : "s") + ")",
+                                                      UndoDeployOffer.DeployActionKey, null, "The folder was set right; nothing was lost.");
+
+    private static string NotRepairedWords() =>
+        Scripting.ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, CouldNotFinishAMoveCutOff,
+                                                      UndoDeployOffer.DeployActionKey, null, "Nothing was moved; the files kept aside are still there.");
 
     private static int ErrorOf(Exception error) => error is UnauthorizedAccessException ? 5 : error.HResult & 0xFFFF;
 

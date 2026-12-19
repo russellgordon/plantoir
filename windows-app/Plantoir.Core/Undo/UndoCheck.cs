@@ -956,6 +956,10 @@ internal abstract record UndoSwapChange
     internal sealed record SetExternal(string Target, UndoJson? Expected, UndoJson? Value) : UndoSwapChange;
 
     /// <summary>A folder deploy's files moved to the side wanted (#1071 D4a1; <see cref="UndoFolderDeploy"/>).</summary>
-    internal sealed record FolderMove(UndoOp Op, string Root, bool Backward) : UndoSwapChange;
+    internal sealed record FolderMove(UndoOp Op, string Root, bool Backward) : UndoSwapChange
+    {
+        /// <summary>Where the move's one trail line goes when it settles a move cut off part way (#1071 D4a2); the words only.</summary>
+        internal Action<string>? Note { get; init; }
+    }
 
 }

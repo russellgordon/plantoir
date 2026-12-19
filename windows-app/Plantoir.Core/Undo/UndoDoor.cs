@@ -782,7 +782,7 @@ internal sealed partial class UndoDoor
         string label = $"{seq}-" + (backward ? "undo" : "redo");
         // Each place left apart, the plan's then the swap's (#899 Win-28).
         var everyPlaceLeftApart = new List<string>(ready.LeftApart);
-        switch (UndoSwap.Swap(TargetsOf(ready, root), label, RootOrNull(root), _seams, _places, notTaken.OutgoingOf,
+        switch (UndoSwap.Swap(TargetsOf(ready, root, NoteFor(record.Step, _trail)), label, RootOrNull(root), _seams, _places, notTaken.OutgoingOf,
                               leaveApart: everyPlaceLeftApart.Add))
         {
             case UndoSwapResult.StoppedByATest:
@@ -1213,18 +1213,28 @@ internal sealed partial class UndoDoor
     /// every file in the order the check met it, a carried one staged only at
     /// its turn, then the other whole ops (#899 W8-2).
     /// </summary>
-    internal static List<UndoSwapTarget> TargetsOf(UndoCheck.PlanResult.Ready ready, string root)
+    /// <param name="noteAFolderMove">Where a folder deploy's move writes its one trail line, the words only (#1071 D4a2).</param>
+    internal static List<UndoSwapTarget> TargetsOf(UndoCheck.PlanResult.Ready ready, string root, Action<string>? noteAFolderMove = null)
     {
         // Every web host's leg first (#1071 D3a1; undo.deployStep.order).
         var targets = new List<UndoSwapTarget>(ready.Websites);
         // Then every folder deploy's move (#1071 D4a1).
-        targets.AddRange(ready.Folders);
+        foreach (UndoSwapTarget folder in ready.Folders)
+        {
+            targets.Add(folder.Change is UndoSwapChange.FolderMove move && noteAFolderMove is not null
+                ? folder with { Change = move with { Note = noteAFolderMove } }
+                : folder);
+        }
         targets.AddRange(ready.Leading);
         foreach ((string path, byte[]? expected, byte[]? replacement) in ready.InOrder)
             targets.Add(new UndoSwapTarget(FullPath(root, path), path, expected, replacement) { StagesAtItsTurn = ready.StagedAtItsTurn.Contains(path) });
         targets.AddRange(ready.Whole);
         return targets;
     }
+
+    /// <summary>A folder deploy's trail words as the step's line (<c>action met an error</c>), or null with no trail.</summary>
+    internal static Action<string>? NoteFor(UndoStep step, Action<UndoTrailLine>? trail) =>
+        trail is null ? null : words => trail(new UndoTrailLine(ActivityTrail.Event.ActionMetAnError, step.Course, step.Section, words));
 
     internal static UndoRefusal RefusalOf(UndoCheck.PlanResult plan) => plan switch
     {

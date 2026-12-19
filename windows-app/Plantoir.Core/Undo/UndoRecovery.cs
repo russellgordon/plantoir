@@ -1341,10 +1341,11 @@ internal static class UndoRecovery
                             keepingTheOriginalsOf = notTaken.OutgoingOf;
                             keptNotTaken = notTaken.KeptOriginalsHolding;
                         }
-                        List<UndoSwapTarget> putBackTargets = UndoDoor.TargetsOf(ready, root);
+                        List<UndoSwapTarget> putBackTargets = UndoDoor.TargetsOf(ready, root, UndoDoor.NoteFor(step, trail));
                         UndoSeams? recoverySeams = seams is null ? null : new UndoSeams
                         {
                             StopsHere = (point, index) => seams.Stops(point == "beforeSwap" ? "recoveryBeforeSwap" : point, index),
+                            FolderExchangeStopsAt = seams.FolderExchangeStopsAt,
                         };
                         // A course's contents that took effect (#949 S4a's leftover, the mac's
                         // UndoRecovery 1246) are put back first, and only by the same staged
