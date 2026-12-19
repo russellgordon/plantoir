@@ -559,6 +559,15 @@ internal sealed class UndoActionStep
     /// <summary>How many ops already made the step records.</summary>
     internal int AlreadyMadeCount => _alreadyMade.Count;
 
+    /// <summary>
+    /// The deploy set for later this step is the run of (#1071 D6a, the mac's
+    /// <c>JournaledStep.scheduledDeployThatRan</c>): its Schedule Deploy steps
+    /// leave the list in the hold that writes this step's <c>applied</c>
+    /// (<see cref="UndoOpsDraft.ScheduledDeployThatRan"/>). Set by the run
+    /// before <see cref="Make"/>, on the thread that makes the step.
+    /// </summary>
+    internal string? ScheduledDeployThatRan { get; set; }
+
     /// <summary>Takes a planned external op out of the step (the mac's <c>forgetExternal</c>): one the place refused at the make, so the rest can be made without it.</summary>
     internal void ForgetExternal(string target)
     {
@@ -999,6 +1008,7 @@ internal sealed class UndoActionStep
             Holds = _holds,
             Ops = ops,
             OpsAlreadyMade = AlreadyMadeOps(),
+            ScheduledDeployThatRan = ScheduledDeployThatRan,
             Blobs = WithTheAlreadyMadeBlobs(blobs),
             BlobFiles = blobFiles,
             TakenIn = takenIn,

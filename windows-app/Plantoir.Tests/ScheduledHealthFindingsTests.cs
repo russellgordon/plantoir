@@ -131,7 +131,8 @@ public class ScheduledHealthFindingsTests : IDisposable
             "ICS3U", 1, Path.Combine(folder, "courses", "ICS3U"),
             Array.Empty<string>(),
             new[] { new CourseConfiguration.DeployDestination("local_folder", _dir) },
-            "");
+            "",
+            Path.Combine(Path.GetTempPath(), "plantoir-legs-" + Guid.NewGuid().ToString("N") + ".legs"), [], null);
         Assert.NotNull(path);
         string script = File.ReadAllText(path!);
         try { File.Delete(path!); } catch { }

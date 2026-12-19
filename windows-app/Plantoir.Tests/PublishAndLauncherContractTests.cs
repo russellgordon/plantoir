@@ -239,7 +239,7 @@ public class PublishAndLauncherContractTests
             ["before anything runs - before the BUILD, not merely before the first upload"] =
                 (typeof(SectionPublishStateTests), nameof(SectionPublishStateTests.UnchangedSincePublish_ShowsNoEdits)),
             ["a deploy scheduled to run overnight records the same way"] =
-                (typeof(ScheduledDeployCompletionTests), nameof(ScheduledDeployCompletionTests.ConsumePending_StampsPublishState_AndDeletesTheSentinel)),
+                (typeof(UndoScheduledDeployRunStepTests), nameof(UndoScheduledDeployRunStepTests.ARunsLegsAreOneDeployStepWithTheStamp)),
         };
 
         var unanswered = new List<string>();
@@ -549,7 +549,9 @@ public class PublishAndLauncherContractTests
                     new CourseConfiguration.DeployDestination("cloudflare_pages", ""),
                     new CourseConfiguration.DeployDestination("local_folder", folder),
                 },
-                "0123456789abcdef0123456789abcdef");
+                "0123456789abcdef0123456789abcdef",
+            Path.Combine(Path.GetTempPath(), "plantoir-legs-" + Guid.NewGuid().ToString("N") + ".legs"),
+                [null, Path.Combine(folder, ".plantoir-undo-held", "deploy-kept")], Path.Combine(folder, "report.json"));
             Assert.NotNull(wrapper);
 
             var launchers = new Dictionary<string, string>(StringComparer.Ordinal)

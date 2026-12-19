@@ -109,10 +109,20 @@ public static class ScheduledDeployCompletion
             sentinel.DestinationTypes, sentinel.CompletedAtUtc,
             sentinel.FingerprintRule ?? SectionPublishState.RuleWhenAbsent);
 
-        string joined = MultiDestinationDeployRunner.JoinedWithAnd(sentinel.DestinationNames);
+        NoteWhatWentOut(sentinel.CourseCode, sentinel.SectionNumber, sentinel.DestinationNames, recorded);
+    }
+
+    /// <summary>
+    /// The trail's line for a scheduled deploy's stamp (<c>section content
+    /// marked published</c>): written for an old wrapper's sentinel above, and
+    /// by the run itself since #1071 D6a2 (<see cref="ScheduledRunLegs"/>).
+    /// </summary>
+    internal static void NoteWhatWentOut(string courseCode, int sectionNumber, IReadOnlyList<string> destinationNames, bool recorded)
+    {
+        string joined = MultiDestinationDeployRunner.JoinedWithAnd(destinationNames);
         string sentence = recorded
-            ? $"recorded {sentinel.CourseCode}-S{sentinel.SectionNumber}'s pages as deployed to {joined} (scheduled deploy)"
-            : $"{sentinel.CourseCode}-S{sentinel.SectionNumber}'s scheduled deploy went out to {joined}, but could not be noted down — the window will still say Edited";
-        ActivityTrail.Note(ActivityTrail.Event.SectionContentMarkedPublished, sentence, sentinel.CourseCode, sentinel.SectionNumber);
+            ? $"recorded {courseCode}-S{sectionNumber}'s pages as deployed to {joined} (scheduled deploy)"
+            : $"{courseCode}-S{sectionNumber}'s scheduled deploy went out to {joined}, but could not be noted down — the window will still say Edited";
+        ActivityTrail.Note(ActivityTrail.Event.SectionContentMarkedPublished, sentence, courseCode, sectionNumber);
     }
 }

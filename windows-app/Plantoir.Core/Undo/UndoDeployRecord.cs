@@ -53,6 +53,29 @@ internal static class UndoDeployRecord
     /// <summary>The trail's step when the door refused the deploy's step (the mac's words).</summary>
     internal const string RecordingTheDeploy = "recording the deploy as a change Undo can take back";
 
+    /// <summary>Who made a deploy set for later's step when its Schedule Deploy step is no longer on the list (<c>undo.deployStep.scheduledRun</c>).</summary>
+    internal const string MakerWhenTheSchedulingStepIsGone = "sheet";
+
+    /// <summary>
+    /// The madeBy of the step a deploy set for later makes when it runs
+    /// (#1071 D6a, the mac's <c>UndoScheduledDeployRun.schedulingStep</c>):
+    /// that of the newest done step on the list that set the job
+    /// <paramref name="job"/>, or <c>sheet</c> when none is on the list.
+    /// </summary>
+    internal static string MadeByOfTheScheduledRun(UndoFolded folded, string job)
+    {
+        string madeBy = MakerWhenTheSchedulingStepIsGone;
+        foreach (UndoFoldedStep folding in folded.Steps.Values)
+        {
+            if (folding.State == UndoStepState.Done && UndoDeployStep.SetsTheScheduledDeploy(folding.Step, job)
+                && folding.Step.MadeBy is { } maker)
+            {
+                madeBy = maker;
+            }
+        }
+        return madeBy;
+    }
+
     /// <summary>What the trail says next when the door refused the step (the mac's words).</summary>
     internal const string RefusedNext = "The website was deployed; Edit ▸ Undo does not list this deploy.";
 

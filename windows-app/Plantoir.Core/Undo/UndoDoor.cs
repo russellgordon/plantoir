@@ -58,6 +58,16 @@ internal sealed record UndoOpsDraft
     /// </summary>
     internal JsonArray OpsAlreadyMade { get; init; } = [];
 
+    /// <summary>
+    /// The deploy set for later this step is the run of (#1071 D6a, the mac's
+    /// <c>scheduledDeployThatRan</c>): the task's name, as the Schedule Deploy
+    /// step's <c>scheduledDeploy:&lt;job&gt;</c> op names it. In the hold that
+    /// writes the step's <c>applied</c>, one <c>scheduleRan</c> line is written
+    /// for every done step on the list that set that job
+    /// (<c>undo.deployStep.scheduledRun</c>). Null: none.
+    /// </summary>
+    internal string? ScheduledDeployThatRan { get; init; }
+
     /// <summary>Every op the step's begin holds: those already made, then <see cref="Ops"/>.</summary>
     internal JsonArray AllOps
     {
@@ -392,7 +402,8 @@ internal sealed partial class UndoDoor
             Finish(seq, "failed", "begin", "refused");
             return new UndoOutcome(UndoOutcomeKind.Refused, Refusal: RefusalOf(plan));
         }
-        return MakeTheStep(seq, TargetsOf(ready, root), root, step.Ops, alreadyAskedAfterBegin: true);
+        return MakeTheStep(seq, TargetsOf(ready, root), root, step.Ops, alreadyAskedAfterBegin: true,
+                           scheduledDeployThatRan: draft.ScheduledDeployThatRan);
     }
 
     /// <summary>
@@ -1101,7 +1112,7 @@ internal sealed partial class UndoDoor
     }
 
     private UndoOutcome MakeTheStep(long seq, IReadOnlyList<UndoSwapTarget> targets, string root, IReadOnlyList<UndoOp> ops,
-                                    bool alreadyAskedAfterBegin)
+                                    bool alreadyAskedAfterBegin, string? scheduledDeployThatRan = null)
     {
         if (!alreadyAskedAfterBegin && Stops("afterBegin")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
         switch (UndoSwap.Swap(targets, $"{seq}-apply", RootOrNull(root), _seams, _places))
@@ -1122,7 +1133,7 @@ internal sealed partial class UndoDoor
                 return new UndoOutcome(UndoOutcomeKind.Refused, seq, refused.Refusal);
         }
         if (Stops("beforeApplied")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
-        Finish(seq, "applied", null, null);
+        Finish(seq, "applied", null, null, scheduledDeployThatRan);
         Rederive(ops, root);
         return new UndoOutcome(UndoOutcomeKind.Applied, seq);
     }
@@ -1133,12 +1144,21 @@ internal sealed partial class UndoDoor
     /// seconds the closing is kept by the process and written first at its next
     /// hold, so the step is not left in flight for the life of the process.
     /// </summary>
-    private void Finish(long seq, string name, string? phase, string? reason)
+    private void Finish(long seq, string name, string? phase, string? reason, string? scheduledDeployThatRan = null)
     {
         var line = new JsonObject { ["seq"] = seq, ["event"] = name };
         if (phase is not null) line["phase"] = phase;
         if (reason is not null) line["reason"] = reason;
-        try { _journal.WriteClosingOrKeep(line, _finishWait, thenInTheSameHold: RecoverThenPrune); }
+        Action<UndoJournalWriter> inTheSameHold = RecoverThenPrune;
+        if (scheduledDeployThatRan is { } job)
+        {
+            inTheSameHold = writer =>
+            {
+                TakeOffTheScheduleOf(job, seq, writer);
+                RecoverThenPrune(writer);
+            };
+        }
+        try { _journal.WriteClosingOrKeep(line, _finishWait, thenInTheSameHold: inTheSameHold); }
         catch (Exception error) when (IsAFailureOfTheList(error))
         {
             // Not written and not kept (the list could not be read inside the
@@ -1146,6 +1166,26 @@ internal sealed partial class UndoDoor
             // recovery settles it by content at a later lock.
             Abandon(seq, WorkingStateOf(name, phase));
         }
+    }
+
+    /// <summary>
+    /// One <c>scheduleRan</c> line for every done step on the list that set
+    /// the deploy for later <paramref name="job"/> (the first setting and each
+    /// change of its time), inside the hold the caller holds: each leaves the
+    /// list with nothing shown (#1071 D6a; Round 9 Q4). Only steps below the
+    /// deploy's own step <paramref name="deploySeq"/>, as the mac's
+    /// <c>takeOffTheScheduleThatRan(_:above:_:)</c>: a time set again while
+    /// the run ran is a new setting, not the one that ran.
+    /// </summary>
+    private void TakeOffTheScheduleOf(string job, long deploySeq, UndoJournalWriter writer)
+    {
+        var settingSteps = new List<long>();
+        foreach ((long seq, UndoFoldedStep folded) in writer.Folded.Steps)
+        {
+            if (seq < deploySeq && folded.State == UndoStepState.Done && UndoDeployStep.SetsTheScheduledDeploy(folded.Step, job))
+                settingSteps.Add(seq);
+        }
+        foreach (long seq in settingSteps) writer.Append(UndoDeployStep.ScheduleRanLine(seq, job, _journal.Now));
     }
 
     /// <summary>

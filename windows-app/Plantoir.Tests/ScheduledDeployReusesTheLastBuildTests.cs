@@ -78,7 +78,8 @@ public class ScheduledDeployReusesTheLastBuildTests : IDisposable
             $"Add-Content -LiteralPath '{DeployedMark}' -Value 'deployed'\nexit 0\n");
         string task = $"Plantoir-sched-reuse-{Guid.NewGuid():N}";
         string? script = TaskScheduling.WriteWrapperScript(task, Work, Path.Combine(Work, "deploy.ps1"), "ICS3U", 1, Course,
-            Array.Empty<string>(), new[] { new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_root, "out")) }, "");
+            Array.Empty<string>(), new[] { new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_root, "out")) }, "",
+            Path.Combine(Path.GetTempPath(), "plantoir-legs-" + Guid.NewGuid().ToString("N") + ".legs"), [], null);
         Assert.NotNull(script);
         string runnable = Path.Combine(_root, Path.GetFileName(script!));
         File.WriteAllText(runnable, File.ReadAllText(script!).Replace(ScheduledPublishOutcome.Directory(), _root));
@@ -233,7 +234,8 @@ public class ScheduledDeployReusesTheLastBuildTests : IDisposable
     {
         string? script = TaskScheduling.WriteWrapperScript("Plantoir-sched-text-" + Guid.NewGuid().ToString("N"), Work,
             Path.Combine(Work, "deploy.ps1"), "ICS3U", 1, Course, Array.Empty<string>(),
-            new[] { new CourseConfiguration.DeployDestination("local_folder", _root) }, "");
+            new[] { new CourseConfiguration.DeployDestination("local_folder", _root) }, "",
+            Path.Combine(Path.GetTempPath(), "plantoir-legs-" + Guid.NewGuid().ToString("N") + ".legs"), [], null);
         string text = File.ReadAllText(script!);
         try { File.Delete(script!); } catch { }
         Assert.DoesNotContain("Build first, always", text);

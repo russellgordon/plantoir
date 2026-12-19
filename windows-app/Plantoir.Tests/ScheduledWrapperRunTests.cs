@@ -86,13 +86,28 @@ public class ScheduledWrapperRunTests : IDisposable
     /// <summary>The task name of the most recent <see cref="RunWrapper"/>, which the capture files are named after.</summary>
     private string _lastTaskName = "";
 
+    /// <summary>The file the most recent <see cref="RunWrapper"/> handed its legs to the run in (#1071 D6a2).</summary>
+    private string _lastLegsPath = "";
+
+    /// <summary>The legs file's lines without the fingerprint's (the VM may or may not have a runtime to take it with).</summary>
+    private List<string> LegLines()
+    {
+        var lines = new List<string>();
+        foreach (string line in File.ReadAllLines(_lastLegsPath))
+        {
+            if (!line.StartsWith(ScheduledRunLegs.FingerprintKey + "\t", StringComparison.Ordinal)) lines.Add(line);
+        }
+        return lines;
+    }
+
     /// <summary>The working folder a run is given — its records are filed under its id (#309).</summary>
     private string WorkFolder(string? name = null) => Path.Combine(_root, name ?? "work with spaces");
 
     private (int ExitCode, string Output) RunWrapper(string launcherBody, string? workFolderName = null,
                                                      string deployBody = "Write-Host 'DEPLOY RAN'\nexit 0",
                                                      string destinationType = "local_folder",
-                                                     IReadOnlyDictionary<string, string>? environment = null)
+                                                     IReadOnlyDictionary<string, string>? environment = null,
+                                                     string? destinationPath = null)
     {
         // "work with spaces" by DEFAULT, deliberately. Every fixture here used
         // a space-free temp path at first, and that hid a real defect: the
@@ -106,12 +121,13 @@ public class ScheduledWrapperRunTests : IDisposable
         File.WriteAllText(Path.Combine(work, "deploy.ps1"), deployBody);
 
         _lastTaskName = $"Plantoir-wraprun-{Guid.NewGuid():N}";
+        _lastLegsPath = Path.Combine(_root, _lastTaskName + ".legs");
         string? script = TaskScheduling.WriteWrapperScript(
             _lastTaskName, work, Path.Combine(work, "deploy.ps1"),
             "ICS3U", 1, Path.Combine(work, "courses", "ICS3U"),
             Array.Empty<string>(),
-            new[] { new CourseConfiguration.DeployDestination(destinationType, _root) },
-            "");
+            new[] { new CourseConfiguration.DeployDestination(destinationType, destinationPath ?? _root) },
+            "", _lastLegsPath, [], null);
         Assert.NotNull(script);
 
         string runnable = Path.Combine(_root, Path.GetFileName(script!));
@@ -251,10 +267,64 @@ public class ScheduledWrapperRunTests : IDisposable
             exit 0
             """);
 
-        Assert.Equal(0, exitCode);
-        Assert.Contains("DEPLOY RAN", output);
+        Assert.True(exitCode == 0, output);
+        // The leg is captured now (#1071 D6a2): its exit code reaches the run's file.
+        Assert.Equal(new[] { "leg\t0\t0" }, LegLines());
         // A clean run clears anything an earlier one left.
         Assert.Empty(ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder()));
+    }
+
+    /// <summary>
+    /// #1071 D6a2: a Netlify leg is captured as the Cloudflare leg is, and
+    /// the line it printed about what it replaced reaches the run's file
+    /// after its leg line, so the run can make the step's website op.
+    /// </summary>
+    [Fact]
+    public void ANetlifyLegsReplacedLineReachesTheRunsFile()
+    {
+        if (!PowerShellIsAvailable) return;
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+        const string replaced = "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"netlify\",\"site\":\"3f1c\",\"before\":\"d-old\",\"after\":\"d-new\"}";
+
+        var (exitCode, output) = RunWrapper("Write-Host 'Static build complete.'\nexit 0",
+            deployBody: "Write-Host 'DEPLOY RAN'\nWrite-Host '" + replaced + "'\nexit 0",
+            destinationType: "netlify");
+
+        Assert.True(exitCode == 0, output);
+        Assert.Equal(new[] { "leg\t0\t0", replaced }, LegLines());
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+    }
+
+    /// <summary>
+    /// A folder leg's path reaches deploy.ps1 exactly as it was saved (#1071,
+    /// the review of D6a2, M1). Each leg's arguments used to be wrapped in
+    /// quotes with nothing escaped, so a path ending in a backslash (a drive
+    /// root such as <c>E:\</c>, or <c>C:\Sites\pub one\</c>) escaped its own
+    /// closing quote and the leg failed every night: the #749 fault that
+    /// <see cref="ScriptRunner.QuotedArgument"/> already answers.
+    /// </summary>
+    [Theory]
+    [InlineData("pub\\")]
+    [InlineData("pub one")]
+    [InlineData("pub one\\")]
+    public void AFolderLegsPathReachesTheLauncherAsItWasSaved(string folderName)
+    {
+        if (!PowerShellIsAvailable) return;
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+        string saved = Path.Combine(_root, folderName);
+        string received = Path.Combine(_root, "received-" + Guid.NewGuid().ToString("N") + ".txt");
+        string deployBody =
+            "$at = [array]::IndexOf($args, '--to-folder')\n" +
+            "Set-Content -LiteralPath '" + received.Replace("'", "''") + "' -Value @($args.Count, $args[$at + 1]) -Encoding utf8\n" +
+            "exit 0";
+
+        var (exitCode, output) = RunWrapper("Write-Host 'Static build complete.'\nexit 0",
+            deployBody: deployBody, destinationPath: saved);
+
+        Assert.True(exitCode == 0, output);
+        string[] lines = File.ReadAllLines(received);
+        Assert.Equal(new[] { "5", saved }, lines);
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
     }
 
     [Fact]
