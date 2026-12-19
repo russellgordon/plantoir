@@ -907,6 +907,77 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
         XCTAssertTrue(listedUnderArchived().contains(first))
     }
+
+    /// One moment for both removals of the #1114 walks: the clock handed
+    /// in, never the real one raced.
+    static let theSameSecond: Date = Date(timeIntervalSince1970: 1_797_000_000)
+
+    /// (23) #1114 walk 1: Remove Course; Undo (its archive held, the course
+    /// back); Remove Course again in the same second. The second archive
+    /// takes its own name, the held one is untouched, and Undo and Redo of
+    /// the second removal work.
+    func testASecondRemovalInTheSameSecondAfterUndoTakesItsOwnName() async throws {
+        let course: Course = try makeCourse()
+        try await CourseArchiver.archiveAndRemoveCourse(
+            course, coursesDirectoryURL: coursesURL, places: places(), moment: UndoRemoveCourseStepTests.theSameSecond
+        )
+        let first: String = try XCTUnwrap(archives().first)
+        XCTAssertEqual(undo(), .undone(seq: 1))
+        XCTAssertTrue(zipsInTheHeldPlace().contains(first))
+        let heldURL: URL = root.appendingPathComponent(UndoHeldByZip.heldPlace).appendingPathComponent(first)
+        let heldData: Data = try Data(contentsOf: heldURL)
+
+        let reread: Course = Course(
+            code: "ICS3U", directoryURL: courseURL,
+            configuration: try CourseConfiguration(contentsOf: courseURL.appendingPathComponent("course_config.json"))
+        )
+        try await CourseArchiver.archiveAndRemoveCourse(
+            reread, coursesDirectoryURL: coursesURL, places: places(), moment: UndoRemoveCourseStepTests.theSameSecond
+        )
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path), "removed again")
+        let second: String = try XCTUnwrap(listedUnderArchived().first)
+        XCTAssertNotEqual(second, first, "the second archive took the held archive's name")
+        XCTAssertTrue(second.hasPrefix("ICS3U_"), second)
+        if FileManager.default.fileExists(atPath: heldURL.path) {
+            XCTAssertEqual(try Data(contentsOf: heldURL), heldData, "the held archive changed")
+        }
+        let newest: Int = try journal().read().orderedSeqs.last ?? 0
+        XCTAssertEqual(undo(), .undone(seq: newest), "Undo the second Remove Course")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertEqual(redo(), .redone(seq: newest), "Redo the second Remove Course")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertEqual(listedUnderArchived(), [second])
+    }
+
+    /// (24) #1114 walk 2: a course removed; a course of the same code made
+    /// again and removed in the same second, while the first archive is
+    /// still in Archived. The first archive is byte for byte what it was,
+    /// the second has its own name, and both removals undo and redo.
+    func testASecondArchiveInTheSameSecondNeverAddsToTheFirst() async throws {
+        let course: Course = try makeCourse()
+        try await CourseArchiver.archiveAndRemoveCourse(
+            course, coursesDirectoryURL: coursesURL, places: places(), moment: UndoRemoveCourseStepTests.theSameSecond
+        )
+        let first: String = try XCTUnwrap(archives().first)
+        let firstData: Data = try Data(contentsOf: backupsURL.appendingPathComponent(first))
+
+        let again: Course = try makeCourse()
+        try Data("A page only the second course has.\n".utf8)
+            .write(to: courseURL.appendingPathComponent("section1/All Classes/Unit 2, Day 1.md"))
+        try await CourseArchiver.archiveAndRemoveCourse(
+            again, coursesDirectoryURL: coursesURL, places: places(), moment: UndoRemoveCourseStepTests.theSameSecond
+        )
+        XCTAssertEqual(try Data(contentsOf: backupsURL.appendingPathComponent(first)), firstData, "byte for byte")
+        XCTAssertEqual(listedUnderArchived().count, 2, "the second archive has its own name")
+
+        XCTAssertEqual(undo(), .undone(seq: 2))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertEqual(listedUnderArchived(), [first])
+        XCTAssertEqual(redo(), .redone(seq: 2))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertEqual(listedUnderArchived().count, 2)
+        XCTAssertEqual(try Data(contentsOf: backupsURL.appendingPathComponent(first)), firstData, "still byte for byte")
+    }
 }
 
 /// Whether test 15's removal has finished, read by its loop.

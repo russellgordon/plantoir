@@ -182,7 +182,9 @@ enum CourseArchiver {
     /// Obsidian's file watcher (anchored to the folder) keeps up.
     /// Returns the archive that was written.
     @discardableResult
-    static func archiveCourse(_ course: Course, coursesDirectoryURL: URL) async throws -> URL {
+    ///
+    /// `moment` is the clock, handed in only by the tests.
+    static func archiveCourse(_ course: Course, coursesDirectoryURL: URL, moment: Date = Date()) async throws -> URL {
         let workingFolderPath: String = coursesDirectoryURL.deletingLastPathComponent().path
         CourseActivity.beginCopy(folderPath: workingFolderPath, courseCode: course.code, displayCode: course.displayCode)
         defer {
@@ -190,7 +192,7 @@ enum CourseArchiver {
         }
         return try await zipping(
             folderPath: course.directoryURL.path,
-            archiveName: timestampedName(prefix: course.code),
+            archiveName: timestampedName(prefix: course.code, moment: moment),
             courseCode: course.code,
             coursesDirectoryPath: coursesDirectoryURL.path
         )
@@ -241,9 +243,10 @@ enum CourseArchiver {
         coursesDirectoryURL: URL,
         deploysToTurnOff: [DeployToTurnOff] = [],
         places: UndoExternalPlaces = UndoAppPreferences(),
+        moment: Date = Date(),
         beforeRemoving: () throws -> Void = {}
     ) async throws -> URL {
-        let archiveURL: URL = try await archiveCourse(course, coursesDirectoryURL: coursesDirectoryURL)
+        let archiveURL: URL = try await archiveCourse(course, coursesDirectoryURL: coursesDirectoryURL, moment: moment)
         try beforeRemoving()
         let courseURL: URL = course.directoryURL
         let step: JournaledStep = JournaledStep(
@@ -995,7 +998,7 @@ enum CourseArchiver {
     /// The moment is spelled by `ArchiveStamp`, which is also what reads it
     /// back — a writer with a formatter of its own is how the two came to
     /// disagree in the first place.
-    nonisolated private static func timestampedName(prefix: String, suffix: String = "") -> String {
-        return "\(prefix)_\(ArchiveStamp.text(for: Date()))\(suffix).zip"
+    nonisolated private static func timestampedName(prefix: String, suffix: String = "", moment: Date = Date()) -> String {
+        return "\(prefix)_\(ArchiveStamp.text(for: moment))\(suffix).zip"
     }
 }
