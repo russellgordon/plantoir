@@ -171,6 +171,9 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
 
     // MARK: - Computed properties
 
+    /// <summary>The places of every other family (a settling started from inside a move uses them, not the move's readings).</summary>
+    internal IUndoExternalPlaces Base => _base;
+
     private IUndoWebsiteHost HostInsideTheLock => new UndoWebsiteReadAheadHost(_website, _readings);
 
     // MARK: - Functions

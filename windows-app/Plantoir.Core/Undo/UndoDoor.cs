@@ -917,8 +917,18 @@ internal sealed partial class UndoDoor
             return new UndoRecoveryRun([], StoppedByATest: false, NotRun: $"{error.GetType().Name}: {error.Message}");
         }
         if (!run.StoppedByATest) RederiveWhatRecoverySettled(run);
+        SettleCutOffWebsitesInTheBackground();
         return run;
     }
+
+    /// <summary>
+    /// After this recovery, with the list free: a cut-off step that sets a
+    /// website is settled through the host in the background (#1071 D3b),
+    /// awaited by nothing here.
+    /// </summary>
+    private void SettleCutOffWebsitesInTheBackground() =>
+        UndoWebsiteRecovery.StartSettling(_journal, places => new UndoDoor(_journal, _maintainers, _seams, trail: _trail, places: places),
+                                          _places is UndoMovePlaces moving ? moving.Base : _places);
 
     /// <summary>
     /// The only way the door prunes: recovery on the ordinary path's
@@ -998,7 +1008,7 @@ internal sealed partial class UndoDoor
                 ?? throw new UndoJournalException(UndoJournalFailure.CouldNotWrite, "The working folder's identifier could not be read or made.");
             folder = new JsonObject { ["id"] = identity, ["pathAtTheTime"] = workingFolder };
         }
-        return _journal.WithLock(writer =>
+        long begun = _journal.WithLock(writer =>
         {
             // Recovery first, before the number is taken, on the ordinary
             // path's schedule; a plain write never lands over a page a gone
@@ -1037,6 +1047,8 @@ internal sealed partial class UndoDoor
             }
             return seq;
         });
+        SettleCutOffWebsitesInTheBackground();
+        return begun;
     }
 
     // ---- A step's hold on the 785 store (opKinds.storeHeld, #899 W9b) ---------------

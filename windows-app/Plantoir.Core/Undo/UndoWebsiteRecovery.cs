@@ -73,10 +73,62 @@ internal static class UndoWebsiteRecovery
     /// recovery does; returns how many steps the recovery settled. The host is
     /// read before the list's lock is taken; inside it only a roll-back is sent.
     /// </summary>
-    internal static Task<int> SettleAsync(UndoJournal journal, Func<IUndoExternalPlaces, UndoDoor> doorWith, IUndoExternalPlaces? basePlaces) => Task.FromResult(0);
+    internal static async Task<int> SettleAsync(UndoJournal journal, Func<IUndoExternalPlaces, UndoDoor> doorWith, IUndoExternalPlaces? basePlaces)
+    {
+        if (Host() is not { } host) return 0;
+        List<UndoStep> steps = CutOffWebsiteSteps(journal);
+        if (steps.Count == 0) return 0;
+        string key = ScheduleKey(journal);
+        if (!journal.Memory.RefusedSwapIsDue(key, journal.Now)) return 0;
+        var watching = new UndoWebsiteAnswerWatcher(host);
+        var places = new UndoMovePlaces(basePlaces, watching);
+        UndoRecoveryRun run = await UndoRecoveryLeases.RecoverHoldingAsync(journal, places, steps, doorWith).ConfigureAwait(false);
+        if (watching.MetAHostThatDidNotAnswer) journal.Memory.NoteARefusedSwap(key, journal.Now);
+        else journal.Memory.ForgetTheRefusedSwap(key);
+        return run.Settled.Count;
+    }
 
-    internal static Task? StartSettling(UndoJournal journal, Func<IUndoExternalPlaces, UndoDoor> doorWith, IUndoExternalPlaces? basePlaces = null) =>
-        Task.CompletedTask;
+    /// <summary>
+    /// <see cref="SettleAsync"/> on a thread of its own, awaited by no caller;
+    /// one at a time per list. Returns the run (a test awaits it), or null when
+    /// there is no host or one is already running on this list. Never throws:
+    /// a failure goes to the diagnostic and leaves the step for the next try.
+    /// </summary>
+    internal static Task? StartSettling(UndoJournal journal, Func<IUndoExternalPlaces, UndoDoor> doorWith, IUndoExternalPlaces? basePlaces = null)
+    {
+        string key = UndoProcessMemory.KeyOf(journal.Folder);
+        Action<string>? diagnostic;
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task running;
+        lock (_guard)
+        {
+            if (_makeHost is null || _settling.ContainsKey(key)) return null;
+            diagnostic = _diagnostic;
+            running = Settle(start.Task, journal, doorWith, basePlaces, key, diagnostic);
+            _settling[key] = running;
+        }
+        start.SetResult();
+        return running;
+    }
+
+    private static async Task Settle(Task started, UndoJournal journal, Func<IUndoExternalPlaces, UndoDoor> doorWith,
+                                     IUndoExternalPlaces? basePlaces, string key, Action<string>? diagnostic)
+    {
+        await started.ConfigureAwait(false);
+        try
+        {
+            // Off the caller's thread: the caller (a launch, an action) goes on at once.
+            await Task.Run(() => SettleAsync(journal, doorWith, basePlaces)).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            diagnostic?.Invoke($"undo website settling did not finish: {error.GetType().Name}");
+        }
+        finally
+        {
+            lock (_guard) _settling.Remove(key);
+        }
+    }
 
     /// <summary>Every settling running now, finished (a test's wait; the app awaits none).</summary>
     internal static Task EverySettlingNow()

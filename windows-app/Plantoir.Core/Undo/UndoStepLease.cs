@@ -169,13 +169,35 @@ internal static class UndoRecoveryLeases
     // ---- Functions -------------------------------------------------------------------
 
     /// <summary>The list's recovery, each step it may move held; every lease let go however it ends.</summary>
-    internal static UndoRecoveryRun RecoverHolding(UndoForThisProcess list)
+    internal static UndoRecoveryRun RecoverHolding(UndoForThisProcess list, IUndoExternalPlaces? places = null)
     {
         List<UndoStepLease> leases = StepsRecoveryMayMove(list.Journal);
         foreach (UndoStepLease lease in leases) CourseActivity.BeginUndoMove(lease);
         try
         {
-            return list.Door().Recover();
+            return list.Door(places).Recover();
+        }
+        finally
+        {
+            foreach (UndoStepLease lease in leases) CourseActivity.EndUndoMove(lease);
+        }
+    }
+
+    /// <summary>
+    /// The recovery through <paramref name="places"/> (#1071 D3b), each step it
+    /// may move held: each website <paramref name="readFirst"/> names read ahead
+    /// under the leases with the list free, then the door's recovery takes the
+    /// lock. Every lease let go however it ends.
+    /// </summary>
+    internal static async Task<UndoRecoveryRun> RecoverHoldingAsync(UndoJournal journal, UndoMovePlaces places, IReadOnlyList<UndoStep> readFirst,
+                                                                    Func<IUndoExternalPlaces, UndoDoor> doorWith)
+    {
+        List<UndoStepLease> leases = StepsRecoveryMayMove(journal);
+        foreach (UndoStepLease lease in leases) CourseActivity.BeginUndoMove(lease);
+        try
+        {
+            foreach (UndoStep step in readFirst) await places.ReadAheadAsync(step).ConfigureAwait(false);
+            return doorWith(places).Recover();
         }
         finally
         {
