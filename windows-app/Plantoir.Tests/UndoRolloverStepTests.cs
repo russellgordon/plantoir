@@ -486,7 +486,8 @@ public sealed class UndoRolloverStepTests : IDisposable
 
         Assert.Contains(AssistWording.RolloverCouldNotTurnOffTheScheduledPublish, said);
         Assert.DoesNotContain(AssistWording.RolloverTurnedOffTheScheduledPublish, said);
-        JsonObject step = Assert.Single(Steps());
+        // The refused try is begun and taken back; the one made holds no schedule.
+        JsonObject step = Assert.Single(WindowsActionsOnTheMacFixture.AppliedBegins(_scribe.JournalFolder))["step"]!.AsObject();
         Assert.Empty(ExternalOps(step));
         Assert.False(File.Exists(Netlify), "the rest is made");
         Assert.True(Scheduler.Tasks.ContainsKey(kept));

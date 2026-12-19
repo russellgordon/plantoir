@@ -39,6 +39,17 @@ public class RolloverWebsiteTests : IDisposable
         _scheduler = new FakeScheduler(_folder);
     }
 
+    /// <summary>
+    /// A deploy set for later Task Scheduler can read back (#949 S7b2b: the
+    /// rollover reads it into its step; one whose program is not there is
+    /// cannot tell, and is said as not turned off).
+    /// </summary>
+    private void ScheduledDeploy()
+    {
+        string name = _scheduler.AddNew(_folder, "ICS3U", 1);
+        _scheduler.Definitions[name] = "<Task><Actions><Exec><Command>" + Path.Combine(_folder, "deploy.ps1") + "</Command></Exec></Actions></Task>";
+    }
+
     public void Dispose()
     {
         _scheduler.Dispose();
@@ -406,7 +417,7 @@ public class RolloverWebsiteTests : IDisposable
     [Fact]
     public async Task StartingANewWebsiteTurnsOffAScheduledPublish()
     {
-        _scheduler.AddNew(_folder, "ICS3U", 1);
+        ScheduledDeploy();
 
         string said = await ReDate(rollover: "yes", website: "new");
 
@@ -421,7 +432,7 @@ public class RolloverWebsiteTests : IDisposable
     [Fact]
     public async Task AScheduledPublishThatCouldNotBeTurnedOffSaysSo()
     {
-        _scheduler.AddNew(_folder, "ICS3U", 1);
+        ScheduledDeploy();
         _scheduler.DeletingFails = true;
 
         string said = await ReDate(rollover: "yes", website: "new");
@@ -454,7 +465,7 @@ public class RolloverWebsiteTests : IDisposable
     [Fact]
     public async Task KeepingTheSameWebsiteLeavesAScheduledPublishAlone()
     {
-        _scheduler.AddNew(_folder, "ICS3U", 1);
+        ScheduledDeploy();
         await ReDate(rollover: "yes", website: "same");
         Assert.Empty(_scheduler.Deleted);
     }
@@ -628,7 +639,7 @@ public class RolloverWebsiteTests : IDisposable
     [Fact]
     public async Task RollOverSectionLeavesAScheduledPublishAloneWhenItCouldNotRelease()
     {
-        _scheduler.AddNew(_folder, "ICS3U", 1);
+        ScheduledDeploy();
         string marker = Path.Combine(_folder, "courses", "ICS3U", ".netlify_sites", "section1.json");
         using var held = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read);
 
