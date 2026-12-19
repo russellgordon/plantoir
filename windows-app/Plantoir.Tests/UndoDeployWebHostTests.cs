@@ -60,6 +60,32 @@ internal sealed class FakeWebsiteHost : IUndoWebsiteHost
         Note("liveAhead " + destination + " " + site);
         return Task.FromResult(Shown(destination, site) ?? new UndoWebsiteLive.Nothing());
     }
+
+    // ---- #1071 D4c1: the one page stood in ----------------------------------------
+
+    /// <summary>The version each stand-in makes (null: the default, nothing made); Netlify's is a draft, Cloudflare's live at once.</summary>
+    internal string? StandInVersion { get; set; }
+    /// <summary>Each page's files as they were at its upload, by file name.</summary>
+    internal List<Dictionary<string, string>> PagesUploaded { get; } = [];
+    /// <summary>Stand-ins asked while the list's lock was held.</summary>
+    internal int StandInsWhileTheLockWasHeld { get; private set; }
+
+    public string? StandIn(string destination, string site, UndoOnePage page)
+    {
+        bool free = LockIsFree?.Invoke() ?? true;
+        var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string file in Directory.Exists(page.Folder) ? Directory.GetFiles(page.Folder) : [])
+            files[Path.GetFileName(file)] = File.ReadAllText(file);
+        lock (_guard)
+        {
+            _calls.Add("standIn " + destination + " " + site);
+            if (!free) StandInsWhileTheLockWasHeld++;
+            PagesUploaded.Add(files);
+            if (StandInVersion is not { } version) return null;
+            if (destination != "netlify") _shows[destination + "/" + site] = new UndoWebsiteLive.Version(version);
+            return version;
+        }
+    }
 }
 
 /// <summary>

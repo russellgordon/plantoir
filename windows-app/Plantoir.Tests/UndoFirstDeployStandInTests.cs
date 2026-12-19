@@ -1,0 +1,249 @@
+using System.Text.Json.Nodes;
+using Plantoir.Core.Undo;
+using Xunit;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// #1071 D4c1 (the mac's <c>UndoFirstDeployStandInTests</c>, the Undo half):
+/// Edit ▸ Undo of a section's first deploy stands the one page in. No test
+/// reaches a real host or runs a real deploy: the host is
+/// <see cref="FakeWebsiteHost"/>, and the launcher test runs a stub.
+/// </summary>
+public sealed class UndoFirstDeployStandInTests : IDisposable
+{
+    private const string Netlify = "website:TST1O/section1/netlify";
+    private const string Cloudflare = "website:TST1O/section1/cloudflare_pages";
+
+    private readonly UndoScribe _scribe = new();
+    private readonly FakeWebsiteHost _host = new() { StandInVersion = "one-page" };
+    private readonly string _builds = Path.Combine(Path.GetTempPath(), "plantoir-d4c1-" + Guid.NewGuid().ToString("N"), "Mr O'Brien's café builds");
+
+    public void Dispose()
+    {
+        _scribe.Dispose();
+        string top = Path.GetDirectoryName(_builds)!;
+        if (Directory.Exists(top)) Directory.Delete(top, recursive: true);
+    }
+
+    // ---- The step and the move ------------------------------------------------------
+
+    private static JsonObject Version(string key, string site, string version) => new() { [key] = site, ["version"] = version };
+
+    private static JsonObject FirstDeploy(string target, string key, string site, string after) => new()
+    {
+        ["kind"] = "external", ["target"] = target, ["before"] = null, ["after"] = Version(key, site, after),
+    };
+
+    private void Deployed(params JsonObject[] websiteOps)
+    {
+        var ops = new JsonArray();
+        foreach (JsonObject op in websiteOps) ops.Add(op);
+        _scribe.Append(_scribe.BeginLine(1, ops, "A"));
+        _scribe.Event(1, "applied");
+        _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-new"));
+        _host.Show("cloudflare_pages", "p-1", new UndoWebsiteLive.Version("cf-new"));
+    }
+
+    private UndoJournal AnotherProcessesList() =>
+        new(_scribe.JournalFolder, _scribe.Clock, process => true, step => true, memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
+
+    private bool TheLockIsFree()
+    {
+        try
+        {
+            AnotherProcessesList().WithLock(_ => { }, wait: TimeSpan.Zero);
+            return true;
+        }
+        catch (UndoJournalException error) when (error.Failure == UndoJournalFailure.LockBusy)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>As the Edit menu's move: read ahead (standing in when undoing) before the lock, then the door.</summary>
+    private async Task<UndoOutcome> Undo()
+    {
+        var places = new UndoMovePlaces(_scribe.Places, _host, folder => _builds);
+        await places.ReadAheadAsync(_scribe.Fold().Steps[1].Step, standingIn: true);
+        return new UndoDoor(_scribe.Journal, _scribe.Maintainers, places: places).Undo();
+    }
+
+    private bool StepIsOnTheList() => _scribe.Fold().Steps.TryGetValue(1, out UndoFoldedStep? step) && step.IsOnTheList;
+
+    private bool NoPageIsLeft() => !Directory.Exists(_builds) || Directory.GetFileSystemEntries(_builds).Length == 0;
+
+    // ---- The page ---------------------------------------------------------------------
+
+    [Fact]
+    public void TheOnePageHoldsTheRuledSentenceAtEveryAddress()
+    {
+        UndoOnePage page = UndoOnePage.For(Netlify, _scribe.FullPath("A", "."), folder => _builds)!;
+        Assert.True(page.Make());
+        Assert.StartsWith(".one-page-TST1O-section1-", Path.GetFileName(page.Folder), StringComparison.Ordinal);
+        Assert.Equal(["404.html", "index.html"], Directory.GetFiles(page.Folder).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray());
+        foreach (string name in new[] { "index.html", "404.html" })
+        {
+            string html = File.ReadAllText(Path.Combine(page.Folder, name));
+            Assert.Contains("<title>This class website is not available right now.</title>", html, StringComparison.Ordinal);
+            Assert.Contains("<p>This class website is not available right now.</p>", html, StringComparison.Ordinal);
+        }
+        page.Remove();
+        Assert.False(Directory.Exists(page.Folder));
+    }
+
+    // ---- Netlify: a draft before the lock, made live inside it ------------------------
+
+    [Fact]
+    public async Task NetlifyFirstDeployUndoStandsTheOnePageIn()
+    {
+        Deployed(FirstDeploy(Netlify, "site", "s-1", "d-new"));
+        UndoOutcome outcome = await Undo();
+        Assert.Equal(UndoOutcomeKind.Undone, outcome.Kind);
+        Assert.Equal(new UndoWebsiteLive.Version("one-page"), _host.Shown("netlify", "s-1"));
+        Assert.Equal(["makeLive netlify s-1 one-page"], _host.RollBacks());
+        Assert.Single(_host.PagesUploaded);
+        Assert.Equal(2, _host.PagesUploaded[0].Count);
+        Assert.True(NoPageIsLeft());
+    }
+
+    [Fact]
+    public async Task TheDraftIsUploadedBeforeTheLock()
+    {
+        Deployed(FirstDeploy(Netlify, "site", "s-1", "d-new"));
+        _scribe.Journal.WithLock(_ => Assert.False(TheLockIsFree()));
+        _host.LockIsFree = TheLockIsFree;
+        Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
+        Assert.Contains("standIn netlify s-1", _host.Calls());
+        Assert.Equal(0, _host.StandInsWhileTheLockWasHeld);
+    }
+
+    // ---- Cloudflare: uploaded inside the swap, after the legs before it ---------------
+
+    [Fact]
+    public async Task CloudflareFirstDeployUndoUploadsInTheSwap()
+    {
+        JsonObject netlifyLeg = new()
+        {
+            ["kind"] = "external", ["target"] = Netlify, ["before"] = Version("site", "s-1", "d-old"), ["after"] = Version("site", "s-1", "d-new"),
+        };
+        Deployed(netlifyLeg, FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        _host.LockIsFree = TheLockIsFree;
+        Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
+        Assert.Equal(new UndoWebsiteLive.Version("one-page"), _host.Shown("cloudflare_pages", "p-1"));
+        Assert.Equal(1, _host.StandInsWhileTheLockWasHeld);
+        List<string> calls = _host.Calls();
+        int rolled = calls.IndexOf("makeLive netlify s-1 d-old");
+        int uploaded = calls.IndexOf("standIn cloudflare_pages p-1");
+        Assert.True(rolled >= 0 && uploaded > rolled, string.Join(", ", calls));
+        Assert.Equal(["makeLive netlify s-1 d-old"], _host.RollBacks());
+        Assert.True(NoPageIsLeft());
+    }
+
+    // ---- Refused, nothing uploaded ---------------------------------------------------
+
+    [Fact]
+    public async Task AFirstDeployChangedSinceUploadsNothing()
+    {
+        Deployed(FirstDeploy(Netlify, "site", "s-1", "d-new"), FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-later"));
+        _host.Show("cloudflare_pages", "p-1", new UndoWebsiteLive.Version("cf-later"));
+        UndoOutcome outcome = await Undo();
+        Assert.Equal(UndoRefusalKind.ChangedSince, outcome.Refusal?.Kind);
+        Assert.Empty(_host.PagesUploaded);
+        Assert.Empty(_host.RollBacks());
+        Assert.True(NoPageIsLeft());
+    }
+
+    [Fact]
+    public async Task ALauncherThatMadeNothingIsTheHostAlertAndKeepsTheList()
+    {
+        _host.StandInVersion = null;
+        Deployed(FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        UndoOutcome outcome = await Undo();
+        Assert.False(outcome.ClearedTheList);
+        Assert.True(StepIsOnTheList());
+        (string Title, string Message) words = UndoDeployStep.AlertWords(UndoDeployAlert.HostDidNotAnswer, redo: false, Cloudflare)!.Value;
+        EditUndoSaid? said = EditUndoWording.WhatToSay(outcome, true,
+            new UndoMenuJudged { Backward = true, IsEnabled = true, Name = "Deploy", Seq = 1, Course = "TST1O", Section = 1 });
+        Assert.Equal(new EditUndoSaid(words.Title, words.Message), said);
+        Assert.Equal(new UndoWebsiteLive.Version("cf-new"), _host.Shown("cloudflare_pages", "p-1"));
+        Assert.True(NoPageIsLeft());
+    }
+
+    [Fact]
+    public void AFinishedUndoOfAFirstDeployIsNotSettledAgain()
+    {
+        // D3b's settling reads only steps cut off in flight: a stood-in site
+        // of a finished Undo is never read by it as a deploy made since.
+        Deployed(FirstDeploy(Netlify, "site", "s-1", "d-new"));
+        _scribe.Event(1, "undoing");
+        _scribe.Event(1, "undone");
+        Assert.Empty(UndoWebsiteRecovery.CutOffWebsiteSteps(_scribe.Journal));
+    }
+
+    // ---- The real host's launcher -------------------------------------------------
+
+    [Fact]
+    public void TheLaunchersRefusalIsTakenWithoutAPath()
+    {
+        var refused = new List<string>();
+        var launcher = new UndoOnePageLauncher("unused", [], (destination, refusal) => refused.Add(destination + ": " + refusal));
+        string? made = launcher.Answer("Deploying...\r\n❌ No page to upload at C:\\Users\\Teacher\\AppData\\Local\\Plantoir\\builds\\x\\.one-page-TST1O-section1-1. Nothing was uploaded.\r\n",
+                                       1, "netlify", "s-1");
+        Assert.Null(made);
+        Assert.Equal(["netlify: No page to upload."], refused);
+        refused.Clear();
+        Assert.Null(launcher.Answer("--one-page goes to a website: give it with --target netlify or --target cloudflare. Nothing was uploaded.\n", 1, "cloudflare_pages", "p-1"));
+        Assert.Equal(["cloudflare_pages: --one-page goes to a website: give it with --target netlify or --target cloudflare. Nothing was uploaded."], refused);
+        refused.Clear();
+        string line = UndoDeployRecord.MarkerPrefix + " {\"destination\":\"netlify\",\"site\":\"s-1\",\"after\":\"draft-9\",\"before\":null}";
+        Assert.Equal("draft-9", launcher.Answer("ok\n" + line + "\n", 0, "netlify", "s-1"));
+        Assert.Empty(refused);
+    }
+
+    [Fact]
+    public void TheFolderIsHandedOnWithNoTrailingSeparator()
+    {
+        UndoOnePage page = UndoOnePage.For(Cloudflare, _scribe.FullPath("A", "."), folder => _builds + Path.DirectorySeparatorChar)!;
+        List<string> arguments = UndoOnePageLauncher.LauncherArguments(page, "cloudflare_pages", "acct-1");
+        Assert.Equal(["TST1O", "1", "--non-interactive", "--target", "cloudflare", "--account", "acct-1", "--one-page"], arguments.Take(8).ToArray());
+        Assert.False(arguments[^1].EndsWith('\\') || arguments[^1].EndsWith('/'));
+        Assert.Contains("Mr O'Brien's café builds", arguments[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheRealHostWaitsForTheWholeUploadBeforeThePageGoes()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        Directory.CreateDirectory(_builds);
+        string marker = Path.Combine(Path.GetDirectoryName(_builds)!, "child-saw-the-page.txt");
+        string stub = Path.Combine(Path.GetDirectoryName(_builds)!, "stub-launcher.cmd");
+        // The stub starts a child of its own that outlives it: the child looks
+        // for the page only after the stub has exited, and writes what it saw.
+        File.WriteAllText(stub, string.Join("\r\n",
+            "@echo off",
+            "set \"ONEPAGE=%~7\"",
+            "set \"MARKER=" + marker + "\"",
+            "start \"\" /b powershell -NoProfile -NonInteractive -Command \"$stub = (Get-CimInstance Win32_Process -Filter ('ProcessId=' + $PID)).ParentProcessId; Wait-Process -Id $stub -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath (Join-Path $env:ONEPAGE 'index.html')) { Set-Content -LiteralPath $env:MARKER -Value 'held' } else { Set-Content -LiteralPath $env:MARKER -Value 'gone' }\"",
+            "echo " + UndoDeployRecord.MarkerPrefix + " {\"destination\":\"netlify\",\"site\":\"s-1\",\"after\":\"draft-1\",\"before\":null}",
+            "exit /b 0",
+            ""));
+        var host = new UndoWebsiteHostOverHttps(() => "", new UndoWebsiteSecrets(target => null),
+                                                launcher: new UndoOnePageLauncher("cmd.exe", ["/d", "/c", stub], (destination, refusal) => { }));
+        UndoOnePage page = UndoOnePage.For(Netlify, _scribe.FullPath("A", "."), folder => _builds)!;
+        Assert.True(page.Make());
+        string? made;
+        try
+        {
+            made = host.StandIn("netlify", "s-1", page);
+            Assert.True(File.Exists(marker), "the host returned before the stub's child had ended");
+        }
+        finally
+        {
+            page.Remove();
+        }
+        Assert.Equal("draft-1", made);
+        Assert.Equal("held", File.ReadAllText(marker).Trim());
+    }
+}

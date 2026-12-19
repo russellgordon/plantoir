@@ -171,14 +171,18 @@ internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
     private readonly UndoWebsiteSecrets _secrets;
     private readonly HttpClient _client;
     private readonly TimeSpan _limit;
+    private readonly UndoOnePageLauncher? _launcher;
 
     // MARK: - Initializer
 
     /// <param name="cloudflareAccountId">Settings' Cloudflare Account ID; empty means the credential's.</param>
     /// <param name="client">The app's client when null; tests pass one over a stand-in handler.</param>
     /// <param name="limit"><see cref="RequestLimit"/> when null.</param>
-    internal UndoWebsiteHostOverHttps(Func<string> cloudflareAccountId, UndoWebsiteSecrets? secrets = null, HttpClient? client = null, TimeSpan? limit = null)
+    /// <param name="launcher">What uploads a first deploy's one page (#1071 D4c1); null uploads nothing (the app passes deploy.ps1's).</param>
+    internal UndoWebsiteHostOverHttps(Func<string> cloudflareAccountId, UndoWebsiteSecrets? secrets = null, HttpClient? client = null, TimeSpan? limit = null,
+                                      UndoOnePageLauncher? launcher = null)
     {
+        _launcher = launcher;
         _cloudflareAccountId = cloudflareAccountId;
         _secrets = secrets ?? new UndoWebsiteSecrets();
         _client = client ?? TheAppsClient;
@@ -188,7 +192,25 @@ internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
     // MARK: - Functions
 
     /// <summary>The app's host: Settings' account read when asked, the credentials from Credential Manager.</summary>
-    internal static UndoWebsiteHostOverHttps ForTheApp() => new(() => AppSettings.Load().CloudflareAccountId);
+    internal static UndoWebsiteHostOverHttps ForTheApp() =>
+        new(() => AppSettings.Load().CloudflareAccountId, launcher: UndoOnePageLauncher.ForTheApp());
+
+    /// <summary>
+    /// #1071 D4c1 (the mac's real host's <c>standIn</c>): the working folder's
+    /// deploy.ps1 run with <c>--one-page</c>; the version its line names, or
+    /// null. Returns once the launcher and every process it started have ended.
+    /// The token is never passed: deploy.ps1 reads its own.
+    /// </summary>
+    public string? StandIn(string destination, string site, UndoOnePage page)
+    {
+        if (_launcher is null || !UndoDeployStep.WebHosts.Contains(destination)) return null;
+        string? account = destination == "netlify" ? null : Account();
+        return _launcher.StandIn(page, destination, site, account);
+    }
+
+    /// <summary><see cref="StandIn"/> on a thread of its own, so the read-ahead holds none while the upload runs.</summary>
+    public Task<string?> StandInAheadAsync(string destination, string site, UndoOnePage page) =>
+        Task.Factory.StartNew(() => StandIn(destination, site, page), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     public UndoWebsiteLive Live(string destination, string site) =>
         LiveAheadAsync(destination, site).GetAwaiter().GetResult();

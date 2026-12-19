@@ -427,7 +427,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                 // one for this move alone: its tokens are read once here and
                 // dropped with it.
                 var places = new UndoMovePlaces(null, WebsiteHost);
-                if (HeadStep(list, seq, backward) is { } step) await places.ReadAheadAsync(step).ConfigureAwait(false);
+                if (HeadStep(list, seq, backward) is { } step) await places.ReadAheadAsync(step, standingIn: backward).ConfigureAwait(false);
                 // #949 E6 (the mac's readBefore): the step's pages just before
                 // it moves, on every path here, inside Obsidian's close too.
                 UndoDeployOffer.Before? before = ReadBefore(list, folder, seq, backward);
