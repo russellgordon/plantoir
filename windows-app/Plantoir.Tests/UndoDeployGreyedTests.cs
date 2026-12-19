@@ -358,4 +358,60 @@ public sealed class UndoDeployGreyedTests : IDisposable
         }
         Assert.Equal(12, replayed);
     }
+
+    // ---- D5a2 (Round 40 number 3): the reason is a line under the greyed item ----------
+
+    private static EditMenuItemShown Drawn(string title, bool enabled, string? reason) =>
+        new(new UndoMenuItem(title, enabled, enabled ? 1 : null, reason));
+
+    private static string EditMenuSource() =>
+        File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.EditMenu.cs"));
+
+    [Fact]
+    public void AGreyedItemWithAReasonHasItLetterForLetterAsTheLineUnderIt()
+    {
+        string reason = Word("undoGreyedNoInternet");
+        Assert.Equal(reason, Drawn("Undo Deploy", false, reason).LineUnder);
+        Assert.Equal(Word("undoGreyedNoToken", "Cloudflare"), Drawn("Redo Deploy", false, Word("undoGreyedNoToken", "Cloudflare")).LineUnder);
+    }
+
+    [Fact]
+    public void AFreeItemHasNoLineUnderIt()
+    {
+        Assert.Null(Drawn("Undo Deploy", true, Word("undoGreyedNoInternet")).LineUnder);
+        Assert.Null(Drawn("Undo Deploy", true, null).LineUnder);
+    }
+
+    [Fact]
+    public void AGreyedItemWithNoReasonHasNoLineUnderIt()
+    {
+        Assert.Null(Drawn("Undo", false, null).LineUnder);
+        Assert.Null(Drawn("Undo Add Section", false, null).LineUnder);
+    }
+
+    [Fact]
+    public async Task OfflineTheUndoItemsLineIsTheInternetLineAndRedoHasNone()
+    {
+        Deployed(WebsiteOp(Netlify));
+        (UndoMenuItem undo, UndoMenuItem redo) = await Judged(Menu(new StandInFacts { Connected = false }));
+        Assert.Equal(Word("undoGreyedNoInternet"), new EditMenuItemShown(undo).LineUnder);
+        Assert.Null(new EditMenuItemShown(redo).LineUnder);
+    }
+
+    /// <summary>The window: each item's own line, directly under it, greyed, hidden (collapsed) when there is none, drawn where the title is.</summary>
+    [Fact]
+    public void TheWindowDrawsEachItemsOwnLineDirectlyUnderIt()
+    {
+        string code = EditMenuSource();
+        int undoItem = code.IndexOf("_editUndoItem = Add(edit,", StringComparison.Ordinal);
+        int undoLine = code.IndexOf("edit.Add(_editUndoLine);", StringComparison.Ordinal);
+        int redoItem = code.IndexOf("_editRedoItem = Add(edit,", StringComparison.Ordinal);
+        int redoLine = code.IndexOf("edit.Add(_editRedoLine);", StringComparison.Ordinal);
+        int separator = code.IndexOf("edit.Add(new MenuFlyoutSeparator());", StringComparison.Ordinal);
+        Assert.True(undoItem >= 0 && undoLine > undoItem && redoItem > undoLine && redoLine > redoItem && separator > redoLine, "Undo, its line, Redo, its line, then Cut");
+        Assert.Contains("new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed }", code);
+        Assert.Contains("ShowTheLineUnder(_editUndoItem, _editUndoLine, undo.LineUnder);", code);
+        Assert.Contains("ShowTheLineUnder(_editRedoItem, _editRedoLine, redo.LineUnder);", code);
+        Assert.Contains("line.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;", code);
+    }
 }
