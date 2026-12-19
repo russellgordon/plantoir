@@ -52,6 +52,8 @@ internal static class UndoFolderDeploy
         AfterTheFirstRename,
         /// <summary>A settle is about to rename the held place's copy in; a stop here stands for that rename refused.</summary>
         AtTheSettleRename,
+        /// <summary>A refused exchange is about to put the destination's file back; a stop here stands for that put-back refused.</summary>
+        AtThePutBack,
     }
 
     /// <summary>Thrown by a test's cut point: the swap stops there as a process killed there would, nothing reversed or tidied.</summary>
