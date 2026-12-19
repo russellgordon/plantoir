@@ -25,10 +25,13 @@ internal static class ScheduledRunLegs
     /// <summary>A leg's line: <c>leg&lt;TAB&gt;index&lt;TAB&gt;exit code</c>, then its replaced lines.</summary>
     internal const string LegKey = "leg";
 
+    /// <summary>The build's report line (#1071 D6b): <c>report&lt;TAB&gt;PLANTOIR_PREFLIGHT_CHANGES: …</c>.</summary>
+    internal const string ReportKey = "report";
+
     // ---- Nested types ---------------------------------------------------------------
 
     /// <summary>What the wrapper handed over: the fingerprint (null: none taken) and one leg per destination.</summary>
-    internal sealed record HandedOver(string? Fingerprint, IReadOnlyList<UndoDeployLeg> Legs);
+    internal sealed record HandedOver(string? Fingerprint, IReadOnlyList<UndoDeployLeg> Legs, string? ReportLine = null);
 
     // ---- Functions ------------------------------------------------------------------
 
@@ -37,19 +40,50 @@ internal static class ScheduledRunLegs
         Path.Combine(TaskScheduling.ScheduledScriptsDirectory(),
                      TaskScheduling.SafeName(taskName) + "-" + Guid.NewGuid().ToString("N") + ".legs");
 
+    /// <summary>A new file for the run's build to write its report to (#1071 D6b), beside the wrapper, never in the course.</summary>
+    internal static string NewReportPathFor(string taskName) =>
+        Path.Combine(TaskScheduling.ScheduledScriptsDirectory(),
+                     TaskScheduling.SafeName(taskName) + "-" + Guid.NewGuid().ToString("N") + ".report.json");
+
+    /// <summary>
+    /// Where each folder leg keeps what it replaces (#1071 D6b): a new place
+    /// of its own in the working folder's held place for each folder
+    /// destination, null for a web leg. deploy.ps1 makes it.
+    /// </summary>
+    internal static IReadOnlyList<string?> NewKeptPlaces(string workingFolder, IReadOnlyList<CourseConfiguration.DeployDestination> destinations)
+    {
+        var places = new List<string?>();
+        foreach (CourseConfiguration.DeployDestination destination in destinations)
+            places.Add(destination.Type == "local_folder" ? UndoDeployRecord.NewKeptPlace(workingFolder) : null);
+        return places;
+    }
+
+    /// <summary>The host a replaced line names (its <c>destination</c>), or null when it names none.</summary>
+    private static string? HostIn(string line)
+    {
+        try
+        {
+            return System.Text.Json.Nodes.JsonNode.Parse(line.Trim()[(UndoDeployRecord.MarkerPrefix.Length + 1)..]) is System.Text.Json.Nodes.JsonObject read
+                   && read["destination"] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue(out string? host) ? host : null;
+        }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
     /// <summary>
     /// The legs, one per destination in the wrapper's order: succeeded when
     /// the leg's line says exit 0; a destination with no <c>leg</c> line (the
     /// wrapper stopped before it finished) did not succeed. A missing file
     /// hands over nothing.
     /// </summary>
-    internal static HandedOver Read(string path, IReadOnlyList<CourseConfiguration.DeployDestination> destinations)
+    internal static HandedOver Read(string path, IReadOnlyList<CourseConfiguration.DeployDestination> destinations,
+                                    IReadOnlyList<string?> keptPlaces, string workingFolder, int section)
     {
         string[] lines;
         try { lines = File.Exists(path) ? File.ReadAllLines(path) : []; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { lines = []; }
 
         string? fingerprint = null;
+        string? reportLine = null;
         var exitCodes = new Dictionary<int, int?>();
         var replacedLines = new Dictionary<int, List<string>>();
         int? current = null;
@@ -68,6 +102,11 @@ internal static class ScheduledRunLegs
                 replacedLines[index] = new List<string>();
                 current = index;
             }
+            else if (parts.Length >= 2 && parts[0] == ReportKey && PreflightReport.IsTheLine(line[(ReportKey.Length + 1)..]))
+            {
+                reportLine = line[(ReportKey.Length + 1)..].Trim();
+                current = null;
+            }
             else if (current is { } legIndex && UndoDeployRecord.IsTheLine(line))
             {
                 replacedLines[legIndex].Add(line);
@@ -79,10 +118,18 @@ internal static class ScheduledRunLegs
         {
             bool succeeded = exitCodes.TryGetValue(index, out int? code) && code == 0;
             string? replaced = replacedLines.TryGetValue(index, out List<string>? found) ? UndoDeployRecord.LastLineIn(found) : null;
-            legs.Add(new UndoDeployLeg(destinations[index].Type, DeployCommand.DestinationDescription(destinations[index]),
-                                       succeeded, replaced));
+            CourseConfiguration.DeployDestination destination = destinations[index];
+            // The line must name the host the job was set to deploy to (the
+            // review of D6a2, L3): one naming another cannot be recorded, and
+            // the step says so as for a leg with no line.
+            if (replaced is null && HostIn("") is not null) replaced = null;
+            bool isAFolder = destination.Type == "local_folder";
+            legs.Add(new UndoDeployLeg(destination.Type, DeployCommand.DestinationDescription(destination),
+                                       succeeded, replaced,
+                                       isAFolder && index < keptPlaces.Count ? keptPlaces[index] : null,
+                                       isAFolder ? DeployedFolderOffer.SectionFolder(destination.Path, workingFolder, section) : null));
         }
-        return new HandedOver(fingerprint, legs);
+        return new HandedOver(fingerprint, legs, reportLine);
     }
 
     /// <summary>
@@ -94,15 +141,21 @@ internal static class ScheduledRunLegs
     /// as the app's own deploy does.
     /// </summary>
     internal static UndoDeployStepAnswer RecordAndRemove(
-        string legsPath, ScheduledRun.Job job, Course course,
-        IReadOnlyList<CourseConfiguration.DeployDestination> destinations,
+        string legsPath, string reportPath, ScheduledRun.Job job, Course course,
+        IReadOnlyList<CourseConfiguration.DeployDestination> destinations, IReadOnlyList<string?> keptPlaces,
         IReadOnlySet<string> fragmentsBefore, UndoLists lists)
     {
         try
         {
-            HandedOver handedOver = Read(legsPath, destinations);
+            HandedOver handedOver = Read(legsPath, destinations, keptPlaces, job.WorkingFolder, job.Section);
             bool anySucceeded = handedOver.Legs.Any(leg => leg.Succeeded);
-            if (!anySucceeded) return UndoDeployStepAnswer.NoStep;
+            if (!anySucceeded)
+            {
+                // Nothing lands; every kept place goes (#1071 D6b).
+                UndoDeployRecord.RemoveKeptPlaces(handedOver.Legs, new HashSet<string>(),
+                    words => ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, words, course.Code, job.Section));
+                return UndoDeployStepAnswer.NoStep;
+            }
 
             string madeBy = UndoDeployRecord.MakerWhenTheSchedulingStepIsGone;
             try
@@ -118,8 +171,12 @@ internal static class ScheduledRunLegs
             {
                 ScheduledDeployThatRan = job.TaskName,
             };
+            // The build's report, planned last into the same step (#1071 D6b,
+            // D2c's held report): read once, checked against its line.
+            PreviewReportStep.Report? heldReport = handedOver.ReportLine is { } reportLine ? ReportIn(reportLine, reportPath) : null;
             UndoDeployStepAnswer answer = UndoDeployRecord.RecordTheDeploysStep(
-                step, course.Code, course.DirectoryPath, job.Section, handedOver.Legs, fragmentsBefore, handedOver.Fingerprint);
+                step, course.Code, course.DirectoryPath, job.Section, handedOver.Legs, fragmentsBefore, handedOver.Fingerprint,
+                heldReport, course, out _);
 
             bool everyLegSucceeded = handedOver.Legs.All(leg => leg.Succeeded);
             bool stampPlanned = handedOver.Fingerprint is not null && everyLegSucceeded;
@@ -140,6 +197,19 @@ internal static class ScheduledRunLegs
         {
             try { File.Delete(legsPath); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            try { File.Delete(reportPath); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>The report the build wrote to <paramref name="reportPath"/>, when its bytes are the ones its line names; else null.</summary>
+    private static PreviewReportStep.Report? ReportIn(string reportLine, string reportPath)
+    {
+        string? sha = PreviewReportStep.Sha256InLine(reportLine);
+        byte[] bytes;
+        try { bytes = File.ReadAllBytes(reportPath); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        if (sha is null || !string.Equals(PreviewReportStep.Sha256Hex(bytes), sha, StringComparison.Ordinal)) return null;
+        return PreviewReportStep.ReportIn(bytes);
     }
 }

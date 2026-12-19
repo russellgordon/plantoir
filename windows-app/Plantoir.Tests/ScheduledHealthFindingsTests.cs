@@ -132,7 +132,7 @@ public class ScheduledHealthFindingsTests : IDisposable
             Array.Empty<string>(),
             new[] { new CourseConfiguration.DeployDestination("local_folder", _dir) },
             "",
-            Path.Combine(Path.GetTempPath(), "plantoir-legs-" + Guid.NewGuid().ToString("N") + ".legs"));
+            Path.Combine(Path.GetTempPath(), "plantoir-legs-" + Guid.NewGuid().ToString("N") + ".legs"), [], null);
         Assert.NotNull(path);
         string script = File.ReadAllText(path!);
         try { File.Delete(path!); } catch { }

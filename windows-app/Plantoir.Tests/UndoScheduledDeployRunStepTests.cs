@@ -351,7 +351,8 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
         string legs = Path.Combine(_folder, "two.legs");
         Hand(legs, "fingerprint\tfp-run", "leg\t0\t0", NetlifyLine);
         handedOver = ScheduledRunLegs.Read(legs,
-            [new CourseConfiguration.DeployDestination("netlify", ""), new CourseConfiguration.DeployDestination("cloudflare_pages", "")]);
+            [new CourseConfiguration.DeployDestination("netlify", ""), new CourseConfiguration.DeployDestination("cloudflare_pages", "")],
+            [], _folder, 1);
         Assert.Equal("fp-run", handedOver.Fingerprint);
         Assert.True(handedOver.Legs[0].Succeeded);
         Assert.Equal(NetlifyLine, handedOver.Legs[0].ReplacedLine);
@@ -371,9 +372,9 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
         Hand(legs, "fingerprint\tfp-run", "leg\t0\t0", "leg\t1\t1");
         var course = new Course("ICS3U", CourseDirectory, CourseConfiguration.FromBytes(File.ReadAllBytes(Path.Combine(CourseDirectory, "course_config.json"))));
         var job = new ScheduledRun.Job(Job, _folder, "ICS3U", 1, _clock, []);
-        UndoDeployStepAnswer answer = ScheduledRunLegs.RecordAndRemove(legs, job, course,
+        UndoDeployStepAnswer answer = ScheduledRunLegs.RecordAndRemove(legs, Path.Combine(_folder, "mixed.report.json"), job, course,
             [new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "out")), new CourseConfiguration.DeployDestination("netlify", "")],
-            new HashSet<string>(), new UndoLists(Path.Combine(_folder, "mixed-lists"), null));
+            [], new HashSet<string>(), new UndoLists(Path.Combine(_folder, "mixed-lists"), null));
         Assert.Equal(UndoDeployStepAnswer.NoStep, answer);
         Assert.False(File.Exists(SectionPublishState.StampPath(CourseDirectory, 1)));
         Assert.False(File.Exists(legs));
@@ -405,7 +406,7 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
         string? script = TaskScheduling.WriteWrapperScript("Plantoir-d6a2-" + Guid.NewGuid().ToString("N"), _folder,
             Path.Combine(_folder, "deploy.ps1"), "ICS3U", 1, CourseDirectory, Array.Empty<string>(),
             [new CourseConfiguration.DeployDestination("netlify", ""), new CourseConfiguration.DeployDestination("cloudflare_pages", ""),
-             new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "out"))], "acct", legs);
+             new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "out"))], "acct", legs, [], null);
         string text = File.ReadAllText(script!);
         Assert.Equal(3, Regex.Matches(text, Regex.Escape("Start-Process -FilePath 'powershell.exe' -ArgumentList $deployArgs")).Count);
         Assert.Equal(3, Regex.Matches(text, Regex.Escape("-SimpleMatch '" + UndoDeployRecord.MarkerPrefix + "'")).Count);
@@ -413,5 +414,262 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
         Assert.Contains("'" + legs + "'", text);
         Assert.DoesNotContain("$pendingDir", text);
         Assert.DoesNotContain("$sentinel", text);
+    }
+
+    // ---- #1071 D6b: the run's folder legs and its build are in its step -----------
+
+    /// <summary>A working folder whose course deploys to a folder, its job set for half six; the folder made, so the run goes ahead.</summary>
+    private (string JobPath, string TaskName, string Work, string SectionFolder, UndoLists Lists, FakeScheduler Scheduler) AFolderJobSetForLater()
+    {
+        var scheduler = new FakeScheduler(Path.Combine(_folder, "run"));
+        string outside = Path.Combine(_folder, "published");
+        Directory.CreateDirectory(outside);
+        string work = FakeScheduler.WorkingFolderWith(Path.Combine(_folder, "run"), "work", "ICS3U",
+            "{ \"course_code\": \"ICS3U\", \"section_numbers\": [1], \"deploy_target\": \"local_folder\", \"deploy_folder_path\": "
+            + JsonValue.Create(outside).ToJsonString() + ", \"per_section_folders\": [\"All Classes\"] }");
+        string task = scheduler.AddNew(work, "ICS3U", 1, _clock);
+        return (TaskScheduling.JobPath(task), task, work, Path.Combine(outside, "section1"),
+                new UndoLists(Path.Combine(_folder, "run-lists"), null), scheduler);
+    }
+
+    /// <summary>The folder the wrapper's text tells the folder leg to keep what it replaces in (its plain line), or null.</summary>
+    private static string? KeptPlaceIn(string wrapperText)
+    {
+        Match found = Regex.Match(wrapperText, "'--keep-replaced-in' '([^']+)'");
+        return found.Success ? found.Groups[1].Value : null;
+    }
+
+    /// <summary>The file the wrapper's text tells the build to write its report to (its plain line), or null.</summary>
+    private static string? ReportFileIn(string wrapperText)
+    {
+        Match found = Regex.Match(wrapperText, "--report-preflight-changes '([^']+)'");
+        return found.Success ? found.Groups[1].Value : null;
+    }
+
+    /// <summary>What deploy.ps1 does with --keep-replaced-in: the old page kept there, the new one in the section's folder, and its line.</summary>
+    private static string DeployToTheFolder(string keptPlace, string sectionFolder)
+    {
+        Directory.CreateDirectory(keptPlace);
+        File.WriteAllText(Path.Combine(keptPlace, "index.html"), "old page");
+        Directory.CreateDirectory(sectionFolder);
+        File.WriteAllText(Path.Combine(sectionFolder, "index.html"), "new page");
+        return "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"local_folder\",\"kept\":" + JsonValue.Create(keptPlace).ToJsonString()
+               + ",\"added\":[]}";
+    }
+
+    private static string Sha(byte[] bytes) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+
+    /// <summary>The build's report for the course in <paramref name="work"/>: its class page gains a date (D2c's fixture).</summary>
+    private static (byte[] Bytes, string Line, string Page) AReportFor(string work)
+    {
+        string course = Path.Combine(work, "courses", "ICS3U");
+        string page = Path.Combine(course, "section1", "All Classes", "Unit 1, Day 1.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(page)!);
+        File.WriteAllText(page, "---\ntitle: Unit 1, Day 1\npublish: true\n---\n## Agenda\n");
+        var report = new JsonObject
+        {
+            ["config"] = new JsonObject
+            {
+                ["readSha"] = Sha(File.ReadAllBytes(Path.Combine(course, "course_config.json"))),
+                ["members"] = new JsonObject(),
+            },
+            ["pages"] = new JsonArray(new JsonObject
+            {
+                ["path"] = "section1/All Classes/Unit 1, Day 1.md",
+                ["readSha"] = Sha(File.ReadAllBytes(page)),
+                ["from"] = System.Text.Encoding.UTF8.GetByteCount("---\ntitle: Unit 1, Day 1\n"),
+                ["remove"] = 0,
+                ["insert"] = "date: 2026-09-08\n",
+            }),
+        };
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(report.ToJsonString());
+        return (bytes, PreviewReportStep.MarkerPrefix + " {\"sha256\": \"" + Sha(bytes) + "\"}", page);
+    }
+
+    private int IndexOfOp(UndoFoldedStep step, Func<UndoOp, bool> matches)
+    {
+        for (int index = 0; index < step.Step.Ops.Count; index++)
+        {
+            if (matches(step.Step.Ops[index])) return index;
+        }
+        return -1;
+    }
+
+    private string TrailText() => File.Exists(Path.Combine(_folder, "trail.txt")) ? File.ReadAllText(Path.Combine(_folder, "trail.txt")) : "";
+
+    /// <summary>(D6b 1, the mac's testAFolderLegOfTheRunIsRecordedAsAnAppDeploysIs) The folder leg is one folderDeploy op naming its kept place, before the stamp.</summary>
+    [Fact]
+    public void AFolderLegOfTheRunIsRecordedAsAnAppDeploysIs()
+    {
+        var (jobPath, task, work, sectionFolder, lists, scheduler) = AFolderJobSetForLater();
+        using (scheduler)
+        {
+            UndoForThisProcess list = lists.ForWorkingFolder(work);
+            LayAScheduleDeployStep(list, 1, task, "menu");
+            string? kept = null;
+            Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(jobPath, TheWorld(lists, (legs, text) =>
+            {
+                kept = KeptPlaceIn(text);
+                Assert.NotNull(kept);
+                Hand(legs, "fingerprint\tfp-run", "leg\t0\t0", DeployToTheFolder(kept!, sectionFolder));
+            })));
+
+            UndoFoldedStep step = Assert.Single(DeployStepsOn(list));
+            int folderOp = IndexOfOp(step, op => op.Kind == UndoOp.FolderDeploy);
+            int stamp = IndexOfOp(step, op => op.Path is { } path && path.EndsWith(Path.GetFileName(SectionPublishState.StampPath(Path.Combine(work, "courses", "ICS3U"), 1)), StringComparison.Ordinal));
+            Assert.True(folderOp >= 0, "no folderDeploy op");
+            Assert.True(stamp > folderOp, "the stamp is not after the folder op");
+            Assert.True(Directory.Exists(kept), "the recorded kept place was removed");
+            Assert.StartsWith(UndoDeployRecord.KeptFolderPrefix, Path.GetFileName(kept!));
+        }
+    }
+
+    /// <summary>(D6b 2) A folder leg that failed: its kept place is removed and there is no step.</summary>
+    [Fact]
+    public void AFailedFolderLegsKeptPlaceIsRemoved()
+    {
+        var (jobPath, _, work, sectionFolder, lists, scheduler) = AFolderJobSetForLater();
+        using (scheduler)
+        {
+            string? kept = null;
+            Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(jobPath, TheWorld(lists, (legs, text) =>
+            {
+                kept = KeptPlaceIn(text);
+                DeployToTheFolder(kept!, sectionFolder);
+                Hand(legs, "fingerprint\tfp-run", "leg\t0\t1");
+            })));
+
+            Assert.Empty(DeployStepsOn(lists.ForWorkingFolder(work)));
+            Assert.NotNull(kept);
+            Assert.False(Directory.Exists(kept), "a failed leg's kept place was left behind");
+        }
+    }
+
+    /// <summary>(D6b 3, the review of D6a2, L2; the mac's testAFolderLegIsNotRecordedAndTheTrailSaysSo) A folder leg that printed no line is outside Undo, and the trail says so.</summary>
+    [Fact]
+    public void AFolderLegIsNotRecordedAndTheTrailSaysSo()
+    {
+        var (jobPath, _, work, sectionFolder, lists, scheduler) = AFolderJobSetForLater();
+        using (scheduler)
+        {
+            string? kept = null;
+            Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(jobPath, TheWorld(lists, (legs, text) =>
+            {
+                kept = KeptPlaceIn(text);
+                DeployToTheFolder(kept!, sectionFolder);
+                Hand(legs, "fingerprint\tfp-run", "leg\t0\t0");
+            })));
+
+            foreach (UndoFoldedStep step in DeployStepsOn(lists.ForWorkingFolder(work)))
+                Assert.DoesNotContain(step.Step.Ops, op => op.Kind == UndoOp.FolderDeploy);
+            Assert.Contains(UndoDeployRecord.ReadingWhatItReplaced, TrailText());
+            Assert.False(Directory.Exists(kept), "an unrecorded kept place was left behind");
+        }
+    }
+
+    /// <summary>(D6b 4, the review of D6a2, L3) A web leg whose line names another host than the job was set to deploy to is not recorded.</summary>
+    [Fact]
+    public void AWebLegsLineNamingAnotherHostIsNotRecorded()
+    {
+        var (jobPath, _, work, lists, scheduler) = AJobSetForLater();
+        using (scheduler)
+        {
+            string cloudflareLine = "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"cloudflare_pages\",\"project\":\"p\",\"before\":\"a\",\"after\":\"b\"}";
+            Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(jobPath, TheWorld(lists,
+                (legs, _) => Hand(legs, "fingerprint\tfp-run", "leg\t0\t0", cloudflareLine))));
+
+            foreach (UndoFoldedStep step in DeployStepsOn(lists.ForWorkingFolder(work)))
+                Assert.DoesNotContain(step.Step.Ops, op => op.Kind == UndoOp.External);
+            Assert.Contains(UndoDeployRecord.ReadingWhatItReplaced, TrailText());
+        }
+    }
+
+    /// <summary>(D6b 5, the mac's testTheBuildsReportLandsInTheRunsStep) The build's report is planned last into the run's one step; its file goes.</summary>
+    [Fact]
+    public void TheBuildsReportLandsInTheRunsStep()
+    {
+        var (jobPath, task, work, lists, scheduler) = AJobSetForLater();
+        using (scheduler)
+        {
+            UndoForThisProcess list = lists.ForWorkingFolder(work);
+            LayAScheduleDeployStep(list, 1, task, "menu");
+            var (bytes, line, page) = AReportFor(work);
+            string? reportFile = null;
+            Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(jobPath, TheWorld(lists, (legs, text) =>
+            {
+                reportFile = ReportFileIn(text);
+                Assert.NotNull(reportFile);
+                File.WriteAllBytes(reportFile!, bytes);
+                Hand(legs, "fingerprint\tfp-run", "report\t" + line, "leg\t0\t0", NetlifyLine);
+            })));
+
+            UndoFoldedStep step = Assert.Single(DeployStepsOn(list));
+            int stamp = IndexOfOp(step, op => op.Path is { } path && path.EndsWith(Path.GetFileName(SectionPublishState.StampPath(Path.Combine(work, "courses", "ICS3U"), 1)), StringComparison.Ordinal));
+            int report = IndexOfOp(step, op => op.Path is { } path && path.EndsWith("Unit 1, Day 1.md", StringComparison.Ordinal));
+            Assert.True(stamp >= 0 && report > stamp, $"stamp at {stamp}, report at {report}");
+            Assert.Contains("date: 2026-09-08", File.ReadAllText(page));
+            Assert.False(File.Exists(reportFile), "the report file was left behind");
+            Assert.False(reportFile!.StartsWith(Path.Combine(work, "courses"), StringComparison.OrdinalIgnoreCase), "the report file is in the course");
+        }
+    }
+
+    /// <summary>(D6b 6) No leg succeeded: the report lands nothing and its file is removed.</summary>
+    [Fact]
+    public void TheReportFileIsRemovedAfterARunWithNoSuccessfulLeg()
+    {
+        var (jobPath, _, work, lists, scheduler) = AJobSetForLater();
+        using (scheduler)
+        {
+            var (bytes, line, page) = AReportFor(work);
+            string before = File.ReadAllText(page);
+            string? reportFile = null;
+            Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(jobPath, TheWorld(lists, (legs, text) =>
+            {
+                reportFile = ReportFileIn(text);
+                File.WriteAllBytes(reportFile!, bytes);
+                Hand(legs, "fingerprint\tfp-run", "report\t" + line, "leg\t0\t1");
+            })));
+
+            Assert.Empty(DeployStepsOn(lists.ForWorkingFolder(work)));
+            Assert.Equal(before, File.ReadAllText(page));
+            Assert.False(File.Exists(reportFile), "the report file was left behind");
+        }
+    }
+
+    /// <summary>(D6b 7, the mac's testTheRunsWrapperKeepsWhatAFolderLegReplacesAndReportsTheBuild) The kept place on the folder leg only; the report file on both build lines.</summary>
+    [Fact]
+    public void TheRunsWrapperKeepsWhatAFolderLegReplacesAndReportsTheBuild()
+    {
+        using var scheduler = new FakeScheduler(Path.Combine(_folder, "text"));
+        string legs = Path.Combine(_folder, "text.legs");
+        string kept = Path.Combine(_folder, ".plantoir-undo-held", "deploy-k");
+        string reportFile = Path.Combine(_folder, "run.report.json");
+        string? script = TaskScheduling.WriteWrapperScript("Plantoir-d6b-" + Guid.NewGuid().ToString("N"), _folder,
+            Path.Combine(_folder, "deploy.ps1"), "ICS3U", 1, CourseDirectory, Array.Empty<string>(),
+            [new CourseConfiguration.DeployDestination("netlify", ""), new CourseConfiguration.DeployDestination("cloudflare_pages", ""),
+             new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "out"))], "acct", legs,
+            [null, null, kept], reportFile);
+        string[] lines = File.ReadAllLines(script!);
+        int keptLines = 0;
+        int reportLines = 0;
+        foreach (string line in lines)
+        {
+            if (line.Contains("--keep-replaced-in", StringComparison.Ordinal))
+            {
+                keptLines++;
+                Assert.Contains("--to-folder", line);
+                Assert.Contains(kept, line);
+                Assert.DoesNotContain("--target", line);
+            }
+            if (line.Contains("--build-only", StringComparison.Ordinal) && !line.TrimStart().StartsWith('#'))
+            {
+                reportLines++;
+                Assert.Contains("--report-preflight-changes", line);
+                Assert.Contains(reportFile, line);
+            }
+        }
+        Assert.Equal(2, keptLines);       // the captured line and the plain one, for the folder leg alone
+        Assert.Equal(2, reportLines);     // the captured build and the plain one
+        Assert.Contains("report`t", File.ReadAllText(script!));
     }
 }

@@ -431,8 +431,14 @@ public static class ScheduledRun
             // there were before the deploy, so the step names the ones it made.
             string legsPath = ScheduledRunLegs.NewPathFor(job.TaskName);
             var fragmentsBefore = UndoDeployRecord.FragmentNames(course.DirectoryPath, job.Section);
+            // #1071 D6b: each folder leg's kept place, and the file the build
+            // hands its report in; both are the run's, so the deploy's one
+            // step names them, exactly as for the Deploy button.
+            IReadOnlyList<string?> keptPlaces = new string?[decision.DeploysTo.Count];
+            string reportPath = ScheduledRunLegs.NewReportPathFor(job.TaskName);
             if (TaskScheduling.WriteWrapperScript(job.TaskName, job.WorkingFolder, launcher, job.CourseCode, job.Section,
-                    course.DirectoryPath, excluded, decision.DeploysTo, world.CloudflareAccountID(), legsPath) is not { } script)
+                    course.DirectoryPath, excluded, decision.DeploysTo, world.CloudflareAccountID(), legsPath,
+                    keptPlaces, null) is not { } script)
             {
                 build?.Dispose();
                 publish?.Dispose();
@@ -458,7 +464,7 @@ public static class ScheduledRun
                 // The run, not the wrapper, records the deploy: one deploySection
                 // step through the door, the stamp in it (#1071 D6a2, the mac's
                 // UndoScheduledDeployRun.record). The file goes whatever the answer.
-                ScheduledRunLegs.RecordAndRemove(legsPath, job, course, decision.DeploysTo, fragmentsBefore,
+                ScheduledRunLegs.RecordAndRemove(legsPath, reportPath, job, course, decision.DeploysTo, keptPlaces, fragmentsBefore,
                                                  world.Lists ?? UndoLists.Current);
             }
             NoteTheClassesThatWentOut(job, world, later, ranAt);

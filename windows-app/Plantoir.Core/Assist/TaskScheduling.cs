@@ -566,12 +566,19 @@ public static partial class TaskScheduling
         string taskName, string workingFolder, string launcherPath, string courseCode, int section,
         string courseDirectory, IReadOnlyList<string> excludedSelfPublishingSubpaths,
         IReadOnlyList<CourseConfiguration.DeployDestination> destinations, string cloudflareAccountID,
-        string legsPath)
+        string legsPath, IReadOnlyList<string?> keptPlaces, string? buildReportPath)
     {
         try
         {
             Directory.CreateDirectory(ScheduledScriptsDirectory());
             string legs = PsQuote(legsPath);
+            // #1071 D6b: the build hands its report to the run's one step, in
+            // the file the run named (beside the wrapper, never the course);
+            // the build then writes nothing of its own in the course.
+            string reportArguments = buildReportPath is null ? ""
+                : " " + ScriptRunner.QuotedArgument(PreflightReport.Flag) + " " + ScriptRunner.QuotedArgument(buildReportPath);
+            string reportArgumentsPlainly = buildReportPath is null ? ""
+                : " " + PreflightReport.Flag + " " + PsQuote(buildReportPath);
 
             string excludedArray = string.Join(", ", excludedSelfPublishingSubpaths.Select(PsQuote));
             string destinationNamesArray = string.Join(", ", destinations.Select(d => PsQuote(DeployCommand.DestinationDescription(d))));
@@ -800,11 +807,11 @@ public static partial class TaskScheduling
                 // '.ps1' extension". Measured: exit -196608, no build, no
                 // findings, no deploy — every night, silently.
                 "  $buildArgs = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"' + " +
-                    $"{PsQuote(Path.Combine(workingFolder, "preview.ps1"))} + '\" \"' + {PsQuote(courseCode)} + '\" \"' + {PsQuote(section.ToString())} + '\" --build-only --non-interactive'",
+                    $"{PsQuote(Path.Combine(workingFolder, "preview.ps1"))} + '\" \"' + {PsQuote(courseCode)} + '\" \"' + {PsQuote(section.ToString())} + '\" --build-only --non-interactive' + {PsQuote(reportArguments)}",
                 "  $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $buildArgs -Wait -PassThru -NoNewWindow -RedirectStandardOutput $buildLog -RedirectStandardError $buildErrLog",
                 "  $buildExitFromChild = $proc.ExitCode",
                 "} else {",
-                $"  & {PsQuote(Path.Combine(workingFolder, "preview.ps1"))} {PsQuote(courseCode)} {PsQuote(section.ToString())} --build-only --non-interactive",
+                $"  & {PsQuote(Path.Combine(workingFolder, "preview.ps1"))} {PsQuote(courseCode)} {PsQuote(section.ToString())} --build-only --non-interactive{reportArgumentsPlainly}",
                 "  $buildExitFromChild = $null",
                 "}",
                 "# Saved AT ONCE. Everything below runs commands of its own, and the guard",
@@ -841,6 +848,15 @@ public static partial class TaskScheduling
                 "      # problem the teacher has since put right stops being reported.",
                 "      Remove-Item -LiteralPath $healthFile -Force -ErrorAction SilentlyContinue",
                 "    }",
+                "  } catch { }",
+                // #1071 D6b: the build's report line, handed to the run with
+                // the legs; the run checks the file against it and plans the
+                // report last into the deploy's one step.
+                "  try {",
+                "    $reportScanned = @($buildLog)",
+                "    if ($buildErrLog -and (Test-Path -LiteralPath $buildErrLog)) { $reportScanned += $buildErrLog }",
+                $"    $reportLines = @(Select-String -LiteralPath $reportScanned -SimpleMatch {PsQuote(PreviewReportStep.MarkerPrefix)} -Encoding UTF8 | ForEach-Object {{ $_.Line }})",
+                $"    if ($reportLines.Count -gt 0) {{ Add-Content -LiteralPath {legs} -Value (\"{ScheduledRunLegs.ReportKey}`t\" + $reportLines[-1]) -Encoding utf8 }}",
                 "  } catch { }",
                 "  Remove-Item -LiteralPath $buildLog -Force -ErrorAction SilentlyContinue",
                 "  if ($buildErrLog) { Remove-Item -LiteralPath $buildErrLog -Force -ErrorAction SilentlyContinue }",
@@ -910,8 +926,11 @@ public static partial class TaskScheduling
                 // site-name prompt either blocks for ever (measured at 45
                 // minutes) or takes its default silently and publishes the
                 // teacher's site to an address nobody chose.
+                // A folder leg keeps what it replaces in the place the run
+                // made for it (#1071 D6b, D2b's keepReplacedIn); a web leg never.
+                string? keptPlace = destination.Type == "local_folder" && legIndex < keptPlaces.Count ? keptPlaces[legIndex] : null;
                 var arguments = DeployCommand.Arguments(
-                    courseCode, section, destination, cloudflareAccountID, unattended: true);
+                    courseCode, section, destination, cloudflareAccountID, unattended: true, keepReplacedIn: keptPlace);
                 string quotedArgs = string.Join(" ", arguments.Select(PsQuote));
 
                 // EVERY leg CAPTURED, the build leg's way (#395; #1071 D6a2):

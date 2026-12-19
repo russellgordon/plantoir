@@ -852,7 +852,7 @@ public class ScheduledPublishOutcomeTests : IDisposable
             $"Plantoir-outcome-{Guid.NewGuid():N}", folder, Path.Combine(folder, "deploy.ps1"),
             "ICS3U", 1, Path.Combine(folder, "courses", "ICS3U"),
             Array.Empty<string>(), destinations, "",
-            Path.Combine(Path.GetTempPath(), "plantoir-legs-" + Guid.NewGuid().ToString("N") + ".legs"));
+            Path.Combine(Path.GetTempPath(), "plantoir-legs-" + Guid.NewGuid().ToString("N") + ".legs"), [], null);
         Assert.NotNull(path);
         _wrappers.Add(path!);
         return path!;

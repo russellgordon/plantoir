@@ -127,7 +127,7 @@ public class ScheduledWrapperRunTests : IDisposable
             "ICS3U", 1, Path.Combine(work, "courses", "ICS3U"),
             Array.Empty<string>(),
             new[] { new CourseConfiguration.DeployDestination(destinationType, destinationPath ?? _root) },
-            "", _lastLegsPath);
+            "", _lastLegsPath, [], null);
         Assert.NotNull(script);
 
         string runnable = Path.Combine(_root, Path.GetFileName(script!));
