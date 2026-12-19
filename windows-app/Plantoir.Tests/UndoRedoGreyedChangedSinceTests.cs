@@ -33,8 +33,22 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
 
         internal List<int> Threads() { lock (_guard) return [.. _threads]; }
         internal int Readings() => Inner.Calls().Count(call => call.StartsWith("liveAhead", StringComparison.Ordinal));
+        private readonly Dictionary<int, TaskCompletionSource> _reached = [];
+
         internal void LetGo(int index) { TaskCompletionSource gate; lock (_guard) gate = _held[index]; gate.TrySetResult(); }
-        internal int HeldCount() { lock (_guard) return _held.Count; }
+
+        /// <summary>Completes once reading number <paramref name="index"/> (from 0) is being held.</summary>
+        internal Task Reached(int index) { lock (_guard) return ReachedLocked(index).Task; }
+
+        private TaskCompletionSource ReachedLocked(int index)
+        {
+            if (!_reached.TryGetValue(index, out TaskCompletionSource? reached))
+            {
+                reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _reached[index] = reached;
+            }
+            return reached;
+        }
 
         public UndoWebsiteLive Live(string destination, string site) => Inner.Live(destination, site);
         public bool MakeLive(string destination, string site, string version) => Inner.MakeLive(destination, site, version);
@@ -50,6 +64,7 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
                 {
                     gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                     _held.Add(gate);
+                    ReachedLocked(_held.Count - 1).TrySetResult();
                 }
             }
             if (gate is not null) await gate.Task;
@@ -201,6 +216,7 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         EditUndoMenu menu = Menu();
         _host.Holds = true;
         await menu.Refresh();
+        await _host.Reached(0);
         // The list moves on while the host is asked: a Redo and a second Undo.
         _scribe.Event(1, "redoing");
         _scribe.Event(1, "redone");
@@ -208,7 +224,7 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         _scribe.Event(1, "undone");
         Show("d-old");
         await menu.Refresh();
-        Assert.Equal(2, _host.HeldCount());
+        await _host.Reached(1);
         _host.LetGo(0);
         _host.LetGo(1);
         await menu.HostAnswered();
@@ -224,6 +240,7 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         EditUndoMenu menu = Menu();
         _host.Holds = true;
         await menu.Refresh();
+        await _host.Reached(0);
         Assert.Equal(1, menu.AskingsUnanswered);
         _host.LetGo(0);
         await menu.HostAnswered();
@@ -237,10 +254,11 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         EditUndoMenu menu = Menu();
         _host.Holds = true;
         await menu.Refresh();
+        await _host.Reached(0);
         Show("d-old");
         menu.NoteCameToTheFront();
         await menu.Refresh();
-        Assert.Equal(2, _host.HeldCount());
+        await _host.Reached(1);
         // The newer asking answers first: the menu is judged again with it.
         var newerLanded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         menu.JudgedAgainByTheHost += () => newerLanded.TrySetResult();
@@ -276,6 +294,7 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         await menu.Refresh();
         UndoMenuItem redo = RedoOf(menu);
         Assert.True(redo.IsEnabled, "offered until the answer comes");
+        await _host.Reached(0);
         _host.Holds = false;
         var trail = new List<UndoTrailLine>();
         EditUndoChoice choice = await menu.Choose(false, redo, line => trail.Add(line));
