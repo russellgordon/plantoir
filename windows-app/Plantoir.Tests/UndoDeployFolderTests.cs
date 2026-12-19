@@ -385,7 +385,10 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
         Assert.Equal(SiteBefore(), Files(_site));
         Assert.Empty(CopiesLeft());
-        Assert.True(TrailSays("finishing a folder deploy's move that was cut off"), "one trail line names the leg");
+        // Recovery settled the leftover and put back what took effect: its one
+        // line says so; the settle's own line is folded into it (fix D, L2).
+        Assert.False(TrailSays("finishing a folder deploy's move that was cut off"), "one trail line for the recovered cut");
+        Assert.Equal(1, RolledBackLines());
     }
 
     [Fact]
@@ -406,7 +409,10 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
         Assert.Equal(SiteBefore(), Files(_site));
         Assert.Empty(CopiesLeft());
-        Assert.True(TrailSays("finishing a folder deploy's move that was cut off"), "one trail line names the leg");
+        // Recovery settled the leftover and put back what took effect: its one
+        // line says so; the settle's own line is folded into it (fix D, L2).
+        Assert.False(TrailSays("finishing a folder deploy's move that was cut off"), "one trail line for the recovered cut");
+        Assert.Equal(1, RolledBackLines());
         Assert.False(TrailSays("index.html"), "the line names no path");
 
         Assert.Equal(UndoOutcomeKind.Redone, (await Choose(backward: false)).Kind);
@@ -797,5 +803,146 @@ public sealed class UndoDeployFolderTests : IDisposable
         }
         Assert.Equal(5, after);
         Assert.Equal(5, before);
+    }
+
+    // ---- A cut-off move, then a file changed by hand (#1071 D4a2 fix D) ----------------
+
+    private const string ByHand = "changed by hand\n";
+
+    private int TrailLineCount()
+    {
+        lock (_scribe.TrailLines) return _scribe.TrailLines.Count;
+    }
+
+    /// <summary>Every trail line written since <paramref name="from"/>, by its event.</summary>
+    private List<ActivityTrail.Event> TrailEventsSince(int from)
+    {
+        var events = new List<ActivityTrail.Event>();
+        lock (_scribe.TrailLines)
+        {
+            for (int index = from; index < _scribe.TrailLines.Count; index++) events.Add(_scribe.TrailLines[index].Event);
+        }
+        return events;
+    }
+
+    private Dictionary<string, string> With(Dictionary<string, string> files, string path, string text)
+    {
+        var changed = new Dictionary<string, string>(files, StringComparer.Ordinal) { [path] = text };
+        return changed;
+    }
+
+    /// <summary>A Redo cut part way by a process now gone (at <paramref name="cutAt"/>'s first rename).</summary>
+    private async Task ARedoCutAt(string cutAt)
+    {
+        DeployedBy(UndoScribe.AProcessThatIsGone);
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true, pid: UndoScribe.AProcessThatIsGone)).Kind);
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: false, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename, cutAt), UndoScribe.AProcessThatIsGone)).Kind);
+    }
+
+    private async Task AnUndoCutAt(string cutAt)
+    {
+        DeployedBy(UndoScribe.AProcessThatIsGone);
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename, cutAt), UndoScribe.AProcessThatIsGone)).Kind);
+    }
+
+    /// <summary>
+    /// undo.rule.recovery, any file NEITHER: a Redo cut part way, then a page
+    /// it had not reached changed by hand. Every file that can be verified is
+    /// put back (the teacher's old pages), the changed one left as it is, the
+    /// step interrupted naming it by its path in the deploy folder, the list
+    /// cleared, ONE trail line; the old pages are in the folder after the
+    /// clearing too.
+    /// </summary>
+    [Fact]
+    public async Task ARedoCutThenAPageItHadNotReachedChangedPutsBackEveryOtherFile()
+    {
+        await ARedoCutAt("index.html");
+        Write(_site, "lessons/one.html", ByHand);
+        int linesBefore = TrailLineCount();
+
+        TheNextStart();
+        Dictionary<string, string> expected = With(SiteBefore(), "lessons/one.html", ByHand);
+        Assert.Equal(expected, Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.Equal(["lessons/one.html"], UndoRecoveryContractTests.InterruptedPaths(_scribe, 1));
+        Assert.NotNull(_scribe.Fold().LastClearing);
+        Assert.Equal([ActivityTrail.Event.UndoRolledBack], TrailEventsSince(linesBefore));
+
+        TheNextStart();
+        Assert.Equal(expected, Files(_site));
+    }
+
+    /// <summary>
+    /// The same, the page changed one the Redo had already moved: the teacher's
+    /// old page is then only in the held place, so the step is left where it
+    /// stands (the contract is silent; parked) and nothing is cleared away:
+    /// every other file is put back, the changed one left, the old page kept.
+    /// </summary>
+    [Fact]
+    public async Task ARedoCutThenAPageItHadMovedChangedPutsBackEveryOtherFileAndKeepsTheOldPage()
+    {
+        await ARedoCutAt("one.html");
+        Write(_site, "index.html", ByHand);
+
+        TheNextStart();
+        Assert.Equal(With(SiteBefore(), "index.html", ByHand), Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.Equal("old index\n", File.ReadAllText(Path.Combine(KeptPlace, "index.html")));
+        Assert.Null(_scribe.Fold().LastClearing);
+        Assert.Equal(UndoStepState.Redoing, StateNow);
+
+        TheNextStart();
+        Assert.Equal(With(SiteBefore(), "index.html", ByHand), Files(_site));
+        Assert.Equal("old index\n", File.ReadAllText(Path.Combine(KeptPlace, "index.html")));
+        Assert.Null(_scribe.Fold().LastClearing);
+    }
+
+    /// <summary>An Undo cut part way, then a page it had not reached changed: the deploy's pages go forward again, the changed one left, interrupted, cleared, one line.</summary>
+    [Fact]
+    public async Task AnUndoCutThenAPageItHadNotReachedChangedPutsForwardEveryOtherFile()
+    {
+        await AnUndoCutAt("index.html");
+        Dictionary<string, string> expected = With(new Dictionary<string, string>(_deployed, StringComparer.Ordinal), "lessons/one.html", ByHand);
+        Write(_site, "lessons/one.html", ByHand);
+        int linesBefore = TrailLineCount();
+
+        TheNextStart();
+        Assert.Equal(expected, Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.Equal(["lessons/one.html"], UndoRecoveryContractTests.InterruptedPaths(_scribe, 1));
+        Assert.NotNull(_scribe.Fold().LastClearing);
+        Assert.Equal([ActivityTrail.Event.UndoRolledBack], TrailEventsSince(linesBefore));
+
+        TheNextStart();
+        Assert.Equal(expected, Files(_site));
+    }
+
+    /// <summary>An Undo cut part way, then a page it had moved back changed: every other file goes forward again, the changed one left, interrupted naming it, cleared.</summary>
+    [Fact]
+    public async Task AnUndoCutThenAPageItHadMovedChangedPutsForwardEveryOtherFile()
+    {
+        await AnUndoCutAt("one.html");
+        Dictionary<string, string> expected = With(new Dictionary<string, string>(_deployed, StringComparer.Ordinal), "index.html", ByHand);
+        Write(_site, "index.html", ByHand);
+        int linesBefore = TrailLineCount();
+
+        TheNextStart();
+        Assert.Equal(expected, Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.Equal(["index.html"], UndoRecoveryContractTests.InterruptedPaths(_scribe, 1));
+        Assert.NotNull(_scribe.Fold().LastClearing);
+        Assert.Equal([ActivityTrail.Event.UndoRolledBack], TrailEventsSince(linesBefore));
+    }
+
+    /// <summary>L2: a cut recovered at the next start writes ONE trail line (undo.rule.recovery), the settle's own line folded into it.</summary>
+    [Fact]
+    public async Task ARecoveredCutWritesOneTrailLine()
+    {
+        await ARedoCutAt("index.html");
+        int linesBefore = TrailLineCount();
+
+        TheNextStart();
+        Assert.Equal(SiteBefore(), Files(_site));
+        Assert.Equal([ActivityTrail.Event.UndoRolledBack], TrailEventsSince(linesBefore));
     }
 }
