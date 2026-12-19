@@ -240,16 +240,31 @@ public sealed class UndoRolloverStepTests : IDisposable
     {
         LastYearsLeftovers();
         var before = Contents();
+        var after = AfterACleanRolloverUndone("same");
         var seams = new UndoSeams { StopsHere = (at, where) => at == "beforeSwap" && where == stopBefore };
         try { RollOver(Workspace(seams: seams, pid: UndoScribe.AProcessThatIsGone)); } catch (Exception) { }
 
         _scribe.Door().Recover();
 
-        bool allBack = File.Exists(Fragment) && File.Exists(Answered) && File.Exists(KeptClasses);
-        bool allMade = !File.Exists(Fragment) && !File.Exists(Answered) && !File.Exists(KeptClasses)
-                       && File.Exists(Path.Combine(Kept, Path.GetFileName(Fragment)));
-        Assert.True(allBack || allMade, "the rollover split");
-        if (allBack) Assert.Equal(before, Contents());
+        // All made is every file as a clean rollover leaves it: the dates and
+        // the leftovers both (the S7b1 review's L1).
+        var settled = Contents();
+        Assert.True(settled.SequenceEqual(before) || settled.SequenceEqual(after), "the rollover split");
+    }
+
+    /// <summary>
+    /// What a clean rollover leaves in the course, then undone, so a test can
+    /// compare a stopped one against it. The emptied kept folder an Undo
+    /// leaves (parked in the S7b1 notes) is taken away, so the next kept name
+    /// is the same.
+    /// </summary>
+    private SortedDictionary<string, string> AfterACleanRolloverUndone(string website)
+    {
+        RollOver(Workspace(), website);
+        var after = Contents();
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
+        if (Directory.Exists(Kept) && Directory.GetFileSystemEntries(Kept).Length == 0) Directory.Delete(Kept);
+        return after;
     }
 
     /// <summary>An Undo stopped part way is settled all or none at the next start.</summary>
@@ -368,23 +383,86 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.True(File.Exists(KeptCloudflare) && File.Exists(KeptNetlify));
     }
 
+    /// <summary>Stopped at every swap of the step, the record's own included (the S7b2a review's L1).</summary>
     [Theory]
     [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
     public void ARolloverOntoANewWebsiteStoppedWhileBeingMadeIsSettledWhole(int stopBefore)
     {
         LastYearsLeftovers();
         LastYearsRecords();
         var before = Contents();
+        var after = AfterACleanRolloverUndone("new");
+        Assert.Equal(before, Contents());
         var seams = new UndoSeams { StopsHere = (at, where) => at == "beforeSwap" && where == stopBefore };
         try { RollOver(Workspace(seams: seams, pid: UndoScribe.AProcessThatIsGone), website: "new"); } catch (Exception) { }
 
         _scribe.Door().Recover();
 
-        bool allBack = File.Exists(Netlify) && File.Exists(Fragment) && !File.Exists(KeptNetlify);
-        bool allMade = !File.Exists(Netlify) && !File.Exists(Fragment) && File.Exists(KeptNetlify);
-        Assert.True(allBack || allMade, "the rollover split");
-        if (allBack) Assert.Equal(before, Contents());
+        var settled = Contents();
+        Assert.True(settled.SequenceEqual(before) || settled.SequenceEqual(after), "the rollover split");
+    }
+
+    /// <summary>
+    /// The dates already right (the window's second turn answering "a new
+    /// one", or the menu): today's in-memory undo keeps the mac's TWO entries,
+    /// in the mac's order (<c>AssistToolRunner.swift</c> 5354 then 5998; the
+    /// mac's <c>testARolloverFromTheWindowIsOneStepAndTodaysUndoKeepsItsTwoEntries</c>).
+    /// MUST FAIL with one entry, or the two swapped.
+    /// </summary>
+    [Fact]
+    public void TheDatesAlreadyRightRolloverOntoANewWebsiteKeepsTheMacsTwoEntriesForToday()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        var history = new UndoHistory();
+        var workspace = Workspace(history: history);
+        workspace.ReleasePublishedPagesForARollover(workspace.Course("ICS3U")!, 1, new AssistWorkspace.WebsiteRelease());
+
+        Assert.Single(Steps());
+        Assert.Equal(2, history.Entries.Count);
+        UndoHistory.Entry pageRecord = history.Entries[0];
+        UndoHistory.Entry website = history.Entries[1];
+        Assert.Equal("set aside the record of pages published last year", pageRecord.Description);
+        Assert.Equal("started a new website for Section 1", website.Description);
+        Assert.Contains(Answered, pageRecord.Files.Keys);
+        Assert.DoesNotContain(Netlify, pageRecord.Files.Keys);
+        Assert.Equal(2, website.Files.Count);
+        Assert.Contains(Netlify, website.Files.Keys);
+        Assert.Contains(KeptNetlify, website.Files.Keys);
+    }
+
+    /// <summary>
+    /// The dates already right and last year's record open in another program
+    /// that lets others read it: the rollover is refused whole with the door's
+    /// "Nothing was changed: …", from the window and from the menu, and every
+    /// course file is as it was (the mac catches it there,
+    /// <c>AssistToolRunner.swift</c> 5347-5353). MUST FAIL with the refusal
+    /// left for no one to catch.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.LocalWindow)]
+    [InlineData(AssistSurface.Menu)]
+    public void ADatesAlreadyRightRolloverWhoseRecordCannotBeMovedSaysNothingWasChanged(AssistSurface surface)
+    {
+        LastYearsRecords();
+        RollOver(Workspace(surface), website: "same");
+        var before = Contents();
+
+        string said;
+        using (new FileStream(Netlify, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            said = RollOver(Workspace(surface), website: "new");
+        }
+
+        Assert.Contains(AssistWorkspace.NothingWasChanged(""), said);
+        Assert.Equal(before, Contents());
     }
 
     [Fact]
