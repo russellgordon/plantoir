@@ -52,7 +52,7 @@ internal static class UndoFolderDeploy
         AfterTheFirstRename,
         /// <summary>A settle is about to rename the held place's copy in; a stop here stands for that rename refused.</summary>
         AtTheSettleRename,
-        /// <summary>A refused exchange is about to put the destination's file back; a stop here stands for that put-back refused.</summary>
+        /// <summary>A refused exchange is about to rename the destination's file back in, its copy standing beside it; a stop here stands for that rename refused.</summary>
         AtThePutBack,
     }
 
@@ -325,12 +325,12 @@ internal static class UndoFolderDeploy
         string firstCopy = CopyPlace(first);
         try
         {
-            if (seams?.FolderExchangeStopsAt?.Invoke(ExchangeStop.AtThePutBack, first) == true) throw new IOException("The put-back was refused by a test.");
             // What the destination holds now is Plantoir's own copy of the held file.
             if (firstHolds)
             {
                 System.IO.File.Copy(secondCopy, firstCopy, overwrite: true);
                 ClearReadOnly(first);
+                if (seams?.FolderExchangeStopsAt?.Invoke(ExchangeStop.AtThePutBack, first) == true) throw new IOException("The put-back was refused by a test.");
                 System.IO.File.Move(firstCopy, first, overwrite: true);
                 DeleteIfThere(secondCopy);
             }

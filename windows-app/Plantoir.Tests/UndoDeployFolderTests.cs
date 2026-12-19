@@ -424,6 +424,7 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal(copies, CopiesLeft());
         Assert.Equal(heldText, File.ReadAllText(heldCopy));
         Assert.True(TrailSays("could not finish a folder deploy's move that was cut off"), "one trail line names the leg");
+        Assert.Equal(UndoStepState.Undoing, _scribe.Fold().Steps[1].State);
     }
 
     // ---- A move refused part way (#1071, D4a2 fix A) ---------------------------------
