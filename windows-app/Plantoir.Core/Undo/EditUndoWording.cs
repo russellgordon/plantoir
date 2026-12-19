@@ -126,6 +126,15 @@ internal static class EditUndoWording
     /// <summary><c>undo.wording.editRedoCouldNotTellWhy</c>.</summary>
     internal const string RedoCouldNotTellWhy = "Plantoir could not redo {action}. Choose Edit > Redo again.";
 
+    // Round 39 number 7 of 2026-12-12-RULINGS-pm (2026-12-18), both platforms:
+    // a step whose kept files are gone (contentMissing), whatever file it names.
+
+    /// <summary><c>undo.wording.editUndoKeptFilesDeleted</c>: the files Plantoir keeps for Undo are gone.</summary>
+    internal const string UndoKeptFilesDeleted = "Plantoir could not undo {action}, because the files it keeps for Undo have been deleted from this working folder. To get an earlier version back, restore the course from a backup.";
+
+    /// <summary><c>undo.wording.editRedoKeptFilesDeleted</c>.</summary>
+    internal const string RedoKeptFilesDeleted = "Plantoir could not redo {action}, because the files it keeps for Undo have been deleted from this working folder. To get an earlier version back, restore the course from a backup.";
+
     /// <summary><c>undo.wording.inUseSettingsChangeAction.words</c>: a Settings change's plain item, in place of an action's name.</summary>
     internal const string SettingsChangeAction = "this change";
 
@@ -222,6 +231,11 @@ internal static class EditUndoWording
     internal static EditUndoSaid? WhatToSay(UndoOutcome outcome, bool backward, UndoMenuJudged judged, FileHolders? holders = null)
     {
         if (outcome.NotTheNamedStep) return null;
+        // Round 39 number 7: a step whose kept files are gone says so before any
+        // file is looked at, whatever it names (none, a website leg, a file of
+        // Plantoir's own, a Settings change), as the mac's batch 2.
+        if (outcome.Kind == UndoOutcomeKind.Refused && outcome.Refusal is { Kind: UndoRefusalKind.ContentMissing })
+            return Parts(backward ? UndoKeptFilesDeleted : RedoKeptFilesDeleted, judged.Name ?? SettingsChangeAction);
         if (outcome.Kind == UndoOutcomeKind.Refused && outcome.Refusal is { Path: { } website } refused && UndoDeployStep.IsWebsiteTarget(website))
             return WebsiteWords(refused, backward, website);
         if (outcome.Kind == UndoOutcomeKind.Refused && outcome.Refusal is { DeployFolder: { } deployFolder } folderRefusal)
@@ -255,9 +269,10 @@ internal static class EditUndoWording
 
     /// <summary>
     /// Round 33 number 1: a page in use or one that cannot be written "could
-    /// not be changed", a full disk says so; a page that cannot be read now or
-    /// whose kept content is gone takes the first sentence only where a page is
-    /// named, and a step this version cannot read says nothing (no page).
+    /// not be changed", a full disk says so; a page that cannot be read now
+    /// takes the first sentence only where a page is named, and a step this
+    /// version cannot read says nothing (no page). A step whose kept content is
+    /// gone never comes here (Round 39 number 7, <see cref="WhatToSay"/>).
     /// </summary>
     private static EditUndoSaid? CouldNotGoAhead(UndoRefusal refusal, bool backward, string action)
     {

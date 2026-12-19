@@ -109,16 +109,14 @@ public sealed class EditUndoTheWordsOfRound33Tests : IDisposable
     }
 
     [Fact]
-    public void APageThatCannotBeReadNowOrWhoseContentIsGoneSaysSoWhereAPageIsNamed()
+    public void APageThatCannotBeReadNowSaysSoWhereAPageIsNamed()
     {
-        foreach (UndoRefusalKind kind in new[] { UndoRefusalKind.CannotTellNow, UndoRefusalKind.ContentMissing })
-        {
-            var named = Refused(new UndoRefusal(kind, "courses/TST1O/section1/Unit 1, Day 1.md"));
-            Assert.Equal("Plantoir could not undo Publish Pages, because “Unit 1, Day 1” could not be changed. Wait a moment, then choose Edit > Undo again.",
-                         Whole(EditUndoWording.WhatToSay(named, true, Judged(true))));
-            // No page to name: nothing said, as before (set aside, the notes).
-            Assert.Null(EditUndoWording.WhatToSay(Refused(new UndoRefusal(kind)), true, Judged(true)));
-        }
+        // A step whose kept files are gone says Round 39 number 7's sentence instead (EditUndoKeptFilesDeletedTests).
+        var named = Refused(new UndoRefusal(UndoRefusalKind.CannotTellNow, "courses/TST1O/section1/Unit 1, Day 1.md"));
+        Assert.Equal("Plantoir could not undo Publish Pages, because “Unit 1, Day 1” could not be changed. Wait a moment, then choose Edit > Undo again.",
+                     Whole(EditUndoWording.WhatToSay(named, true, Judged(true))));
+        // No page to name: nothing said, as before (set aside, the notes).
+        Assert.Null(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.CannotTellNow)), true, Judged(true)));
     }
 
     [Fact]
