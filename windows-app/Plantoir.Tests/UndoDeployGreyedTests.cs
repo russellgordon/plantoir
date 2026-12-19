@@ -298,6 +298,31 @@ public sealed class UndoDeployGreyedTests : IDisposable
         Assert.False(assistant.MovedTheStep);
     }
 
+    // ---- The order, and a folder leg (D5a's must-fail rows 2, 4 and 4b) -------------
+
+    [Fact]
+    public void NoInternetComesBeforeNoTokenWhenBothAreSo()
+    {
+        var both = new UndoDeploySituation(Connected: false, TokenInSettings: false, BeforeCreated: null, ChangedAfterTheUndo: true, Now: Now);
+        Assert.Equal(Word("undoGreyedNoInternet"), UndoDeployStep.GreyedReason("netlify", redo: false, 1, both));
+        Assert.Equal(Word("redoGreyedNoInternet"), UndoDeployStep.GreyedReason("netlify", redo: true, 1, both));
+    }
+
+    [Fact]
+    public void AFolderLegIsGreyedByNoneOfTheWebsiteReasons()
+    {
+        var everything = new UndoDeploySituation(Connected: false, TokenInSettings: false, BeforeCreated: Now - TimeSpan.FromDays(400),
+                                                 ChangedAfterTheUndo: true, Now: Now);
+        Assert.Null(UndoDeployStep.GreyedReason("local_folder", redo: false, 1, everything));
+        Assert.Null(UndoDeployStep.GreyedReason("local_folder", redo: true, 1, everything));
+        // The step's own reason asks no fact for a step with only a folder leg.
+        Deployed(WebsiteOp(Folder));
+        var facts = new StandInFacts { Connected = false };
+        Assert.Null(Reason(facts, backward: true));
+        Assert.Null(Reason(facts, backward: false));
+        Assert.Empty(facts.Asked());
+    }
+
     // ---- 13, 14: the app's own facts -----------------------------------------------
 
     [Fact]
