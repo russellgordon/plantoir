@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import QuartzTeachers
 
@@ -387,6 +388,220 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         XCTAssertFalse(exists("extra"), "the added folders are gone")
     }
 
+    // MARK: - A move refused twice (#1111, part a2)
+
+    /// The step's record on the list, whatever its phase.
+    func record() throws -> UndoStepRecord {
+        let seq: Int = try XCTUnwrap(try folderOpStep()?.seq)
+        return try XCTUnwrap(try journal().read().records[seq])
+    }
+
+    /// The deploy's step, read from any phase.
+    func folderOpStep() throws -> UndoStep? {
+        for record in try journal().read().stepsOnTheList {
+            for op in record.step.ops where op.knownKind == .folderDeploy {
+                return record.step
+            }
+        }
+        return nil
+    }
+
+    /// Every byte string anywhere under the deploy's folder or the working
+    /// folder: where a page's bytes may still be found.
+    func everyBytesKept() -> [Data] {
+        var result: [Data] = []
+        for folder in [siteFolder, root] {
+            for (_, data) in files(under: folder) {
+                result.append(data)
+            }
+        }
+        return result
+    }
+
+    /// A new step by the teacher: publishes a page of the course, which
+    /// drops the Redo list.
+    func makeANewStep() throws {
+        let path: String = "courses/ICS3U/section1/All Classes/Page \(UUID().uuidString).md"
+        try Data("---\ntitle: Page\npublish: false\n---\nBody.\n".utf8).write(to: root.appendingPathComponent(path))
+        let changes: [UndoFileChange] = UndoContractReplay.changes(
+            setting: [(path: path, key: "publish", line: "publish: true")], in: root
+        )
+        let draft: UndoStepDraft = UndoStepDraft(
+            action: UndoAction(key: "publishPages", arguments: ["pageCount": "1"]),
+            madeBy: "menu",
+            workingFolderURL: root,
+            workingFolderPath: root.path,
+            course: "ICS3U",
+            section: 1,
+            actionClass: "A",
+            holds: "section",
+            changes: changes,
+            recomputes: []
+        )
+        let list: UndoJournal = try UndoJournalLocation.standardJournal(forWorkingFolderAt: root)
+        _ = JournaledWrite.perform(draft, in: list)
+    }
+
+    /// A mover that refuses the held place's `index.html` and the put-back
+    /// of the deploy folder's `index.html`: a move refused twice.
+    func refusedTwice() throws -> UndoFolderMover {
+        return refusingMover(
+            rename: try heldFile("index.html"), removal: nil, putBack: siteFolder.appendingPathComponent("index.html")
+        )
+    }
+
+    /// The menu's answers now, read through `mover`'s list.
+    func menuAnswers(with mover: UndoFolderMover = UndoFolderMover.standard) async throws -> UndoMenuAnswers {
+        let list: UndoJournal = UndoJournal(folderURL: try journal().folderURL, folderMover: mover)
+        let workingFolder: URL = root
+        let state: UndoMenuState = UndoMenuState(
+            journal: list,
+            frontWindow: { UndoMenuFront(workingFolderPath: UndoMenuFront.canonicalFolderPath(of: workingFolder), courseCode: "ICS3U") },
+            holdsInThisCopy: { UndoHoldsInThisCopy.nothing },
+            resolveRoot: { _ in workingFolder }
+        )
+        await state.refresh()
+        return state.answers
+    }
+
+    /// A Redo refused at the held place and refused again at the put-back:
+    /// left part way (in flight, noted here), never failed; a new step by
+    /// the teacher then deletes nothing: the teacher's old page still
+    /// exists whole. MUST FAIL with the second refusal reported as plain
+    /// failure.
+    func testARedoRefusedTwiceIsLeftPartWayAndANewStepLosesNothing() async throws {
+        try await deploy()
+        try await choose(.backward)
+        let outcome: UndoOutcome = try move(.forward, with: try refusedTwice())
+        guard case .refused(_, let cleared) = outcome else {
+            return XCTFail("the Redo is refused: \(outcome)")
+        }
+        XCTAssertFalse(cleared)
+        let left: UndoStepRecord = try record()
+        XCTAssertEqual(left.phase, .redoing, "left part way: in flight, never failed")
+        XCTAssertTrue(UndoStepsLeftHere.holds(left.step.seq, in: try journal()), "noted as given up on here")
+        try makeANewStep()
+        let oldHome: Data = try XCTUnwrap(siteBefore["index.html"])
+        XCTAssertTrue(everyBytesKept().contains(oldHome), "the teacher's old page still exists whole")
+    }
+
+    /// The same with an earlier file's exchange-back refused: the move of
+    /// `lessons/one.html` is refused at the held place, and putting back
+    /// `index.html` (moved before it) is refused at its first rename.
+    func testARedoWhoseExchangeBackIsRefusedIsLeftPartWay() async throws {
+        try await deploy()
+        try await choose(.backward)
+        let held: String = try heldFile("lessons/one.html").standardizedFileURL.path
+        let home: String = siteFolder.appendingPathComponent("index.html").standardizedFileURL.path
+        let homeRenames: CallCount = CallCount()
+        let standard: UndoFolderMover = UndoFolderMover.standard
+        let mover: UndoFolderMover = UndoFolderMover(
+            name: "refusing the exchange-back",
+            rename: { (copy: URL, place: URL) -> Bool in
+                let path: String = place.standardizedFileURL.path
+                if path == held {
+                    return false
+                }
+                if path == home && homeRenames.next() >= 2 {
+                    return false
+                }
+                return standard.rename(copy, place)
+            },
+            remove: standard.remove,
+            putBack: standard.putBack
+        )
+        let outcome: UndoOutcome = try move(.forward, with: mover)
+        guard case .refused = outcome else {
+            return XCTFail("the Redo is refused: \(outcome)")
+        }
+        let left: UndoStepRecord = try record()
+        XCTAssertEqual(left.phase, .redoing, "left part way: in flight, never failed")
+        try makeANewStep()
+        let oldHome: Data = try XCTUnwrap(siteBefore["index.html"])
+        XCTAssertTrue(everyBytesKept().contains(oldHome), "the teacher's old page still exists whole")
+    }
+
+    /// The menu for a Redo given up on here: Redo Deploy is offered, with
+    /// its title; Undo is as it was before the refusal. A live process
+    /// other than this one holding the step: not offered.
+    func testAMoveGivenUpOnHereIsStillOfferedAndAnotherProcesssIsNot() async throws {
+        try await deploy()
+        try await choose(.backward)
+        let before: UndoMenuAnswers = try await menuAnswers()
+        _ = try move(.forward, with: try refusedTwice())
+        let after: UndoMenuAnswers = try await menuAnswers()
+        XCTAssertTrue(after.redo.isEnabled, "Redo is still offered: \(after.redo)")
+        XCTAssertEqual(after.redo.title, before.redo.title)
+        XCTAssertEqual(after.undo, before.undo, "the other item is as before")
+        let list: UndoJournal = try journal()
+        let elsewhere: UndoAvailability = list.availability(.forward, inThisCopy: UndoHoldsInThisCopy.nothing, ownPID: getpid() + 100_000)
+        guard case .anotherChangeIsUnderWay = elsewhere else {
+            return XCTFail("a step another live process holds stays greyed: \(elsewhere)")
+        }
+    }
+
+    /// Chosen again with the cause gone: settled, then moved; every file is
+    /// the deploy's, byte for byte; no spare copy left.
+    func testARedoGivenUpOnIsSettledThenMovedWhenChosenAgain() async throws {
+        try await deploy()
+        let deployed: [String: Data] = files(under: siteFolder)
+        try await choose(.backward)
+        _ = try move(.forward, with: try refusedTwice())
+        try await choose(.forward)
+        XCTAssertEqual(said, [], "it goes in")
+        XCTAssertEqual(files(under: siteFolder), deployed, "every file is the deploy's")
+        XCTAssertEqual(copiesLeft(), [], "no spare copy is left")
+        XCTAssertNotNil(try head(), "Undo Deploy is offered")
+        XCTAssertFalse(UndoStepsLeftHere.holds(try record().step.seq, in: try journal()), "the mark is forgotten")
+    }
+
+    /// Chosen again with the cause still there: the same alert; the
+    /// teacher's page is still whole; still offered.
+    func testARedoGivenUpOnWithTheCauseStillThereSaysTheSameAgain() async throws {
+        try await deploy()
+        try await choose(.backward)
+        let mover: UndoFolderMover = try refusedTwice()
+        try await choose(.forward, with: mover)
+        let first: [String] = said
+        XCTAssertEqual(first.count, 2, "one alert: \(first)")
+        said = []
+        try await choose(.forward, with: mover)
+        XCTAssertEqual(said, first, "the same alert again")
+        let oldHome: Data = try XCTUnwrap(siteBefore["index.html"])
+        XCTAssertTrue(everyBytesKept().contains(oldHome), "the teacher's old page still exists whole")
+        let answers: UndoMenuAnswers = try await menuAnswers(with: mover)
+        XCTAssertTrue(answers.redo.isEnabled, "still offered")
+    }
+
+    /// An Undo refused twice: left part way; a new step loses nothing (the
+    /// deploy's page still exists whole).
+    func testAnUndoRefusedTwiceIsLeftPartWay() async throws {
+        try await deploy()
+        let deployed: [String: Data] = files(under: siteFolder)
+        let outcome: UndoOutcome = try move(.backward, with: try refusedTwice())
+        guard case .refused = outcome else {
+            return XCTFail("the Undo is refused: \(outcome)")
+        }
+        XCTAssertEqual(try record().phase, .undoing, "left part way: in flight, never failed")
+        let answers: UndoMenuAnswers = try await menuAnswers()
+        XCTAssertTrue(answers.undo.isEnabled, "Undo is still offered: \(answers.undo)")
+        try makeANewStep()
+        let newHome: Data = try XCTUnwrap(deployed["index.html"])
+        XCTAssertTrue(everyBytesKept().contains(newHome), "the deploy's page still exists whole")
+    }
+
+    /// An Undo given up on, chosen again with the cause gone: settled, then
+    /// moved; the folder exactly as before the deploy; no spare copy.
+    func testAnUndoGivenUpOnIsSettledThenMovedWhenChosenAgain() async throws {
+        try await deploy()
+        _ = try move(.backward, with: try refusedTwice())
+        try await choose(.backward)
+        XCTAssertEqual(said, [], "it goes in")
+        XCTAssertEqual(files(under: siteFolder), siteBefore, "the folder is exactly as before the deploy")
+        XCTAssertEqual(copiesLeft(), [], "no spare copy is left")
+        XCTAssertNotNil(try redoCandidate(), "Redo Deploy is offered")
+    }
+
     // MARK: - Helpers
 
     /// A stand-in `deploy.sh` for a folder leg, as rsync with
@@ -495,9 +710,10 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         return FileManager.default.fileExists(atPath: siteFolder.appendingPathComponent(path).path)
     }
 
-    /// Chooses Edit ▸ Undo (or Redo) through the menu's own model.
-    func choose(_ direction: UndoDirection) async throws {
-        let list: UndoJournal = try journal()
+    /// Chooses Edit ▸ Undo (or Redo) through the menu's own model, with
+    /// `mover` moving a folder deploy's files.
+    func choose(_ direction: UndoDirection, with mover: UndoFolderMover = UndoFolderMover.standard) async throws {
+        let list: UndoJournal = UndoJournal(folderURL: try journal().folderURL, folderMover: mover)
         let workingFolder: URL = root
         let places: UndoMovePlaces = UndoMovePlaces(website: host)
         let state: UndoMenuState = UndoMenuState(
@@ -671,5 +887,23 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         XCTAssertNotNil(try head(), "the step is still on the list")
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
         XCTAssertTrue(trail.contains("in a folder deploy's folder"), trail)
+    }
+}
+
+/// Counts calls, safely from any thread.
+final class CallCount: Sendable {
+
+    // MARK: - Stored properties
+
+    let count: Mutex<Int> = Mutex(0)
+
+    // MARK: - Functions
+
+    /// The number of this call, from 1.
+    func next() -> Int {
+        return count.withLock { (calls: inout Int) -> Int in
+            calls += 1
+            return calls
+        }
     }
 }
