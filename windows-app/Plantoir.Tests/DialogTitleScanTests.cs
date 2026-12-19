@@ -31,7 +31,7 @@ public class DialogTitleScanTests
     /// <summary>Where dialogs are made, and how many, on 2026-10-15 (batch 3B of the catch-up to mac 1.7.1).</summary>
     private static readonly Dictionary<string, int> Census = new()
     {
-        ["MainWindow.EditMenu.cs"] = 3,   // #949 E1e: the Obsidian question before Edit > Undo or Redo, and "Obsidian didn’t close"; E6: the offer to deploy, its title UndoDeployOffer.Title, a plain string
+        ["MainWindow.EditMenu.cs"] = 5,   // #949 E1e: the Obsidian question before Edit > Undo or Redo, and "Obsidian didn’t close"; E6: the offer to deploy, its title UndoDeployOffer.Title, a plain string; +2 with #949 S7c1: "Delete the new website too?" and "The new website wasn't deleted.", their titles the plain strings UndoNewWebsiteAfterRollOver.Title and NotDeletedTitle, their messages under FormBuilders.DialogExplanation
         ["MainWindow.Guidance.cs"] = 1,
         ["MainWindow.Menus.cs"] = 2,
         ["MainWindow.xaml.cs"] = 7,
