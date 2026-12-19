@@ -14,6 +14,7 @@ namespace Plantoir.Tests;
 /// open there is asked nothing new. No real Obsidian is looked for, quit or
 /// started: the vaults are handed in and the calls are stand-ins.
 /// </summary>
+[Collection(SharedActivityState.Name)]
 public sealed class RemoveCourseAsksAboutObsidianTests : IDisposable
 {
     // ---- Stored properties ---------------------------------------------------------
@@ -204,6 +205,81 @@ public sealed class RemoveCourseAsksAboutObsidianTests : IDisposable
             () => { _calls.Add("redo"); return Task.FromResult(true); }, worked => worked);
         Assert.Equal(UndoObsidianHold.HeldKind.ObsidianDidNotClose, held.Kind);
         Assert.Equal(new[] { "quit" }, _calls);
+    }
+
+    // ---- Functions: 4b. Redo Remove Course says its scheduled deploys (#1092 eve batch 5, Round 39 number 3) ----
+
+    private static string ScheduledWord(string key) =>
+        ContractLoader.LoadJson("shared-rules.json")["scheduledDeployCancellation"]!["wording"]![key]!.GetValue<string>();
+
+    /// <summary>The Redo's question as the contract writes it, filled with the plain Remove Course question's own sentence.</summary>
+    private static string RedoWithScheduled(string sentenceKey, string sections) =>
+        Word("redoRemoveCourseObsidianQuestionWithScheduledDeploys").Replace("{scheduledDeploys}",
+            ScheduledWord(sentenceKey).Replace("{sections}", sections).Replace("{course}", "ICS3U"));
+
+    /// <summary>A stand-in scheduler (no real task is made, read or removed) and the course's folder there.</summary>
+    private FakeScheduler Scheduler()
+    {
+        Directory.CreateDirectory(Course);
+        Directory.CreateDirectory(OtherCourse);
+        return new FakeScheduler(_root);
+    }
+
+    private UndoObsidianHold.Request RedoRequest(UndoStep? step = null) =>
+        UndoObsidianHold.Answer(step ?? RemoveCourseStep(), UndoObsidianHold.Direction.Redo, Folder, [Course])!;
+
+    [Fact]
+    public void RedoWithAScheduledDeploySaysItInTheQuestion()
+    {
+        using FakeScheduler scheduler = Scheduler();
+        scheduler.AddNew(Folder, "ICS3U", 1);
+        TaskScheduling.ForgetTheList();
+        Assert.Equal(RedoWithScheduled("confirmationCourseRemovedOneSection", "Section 1"), UndoObsidianHold.QuestionText(RedoRequest()));
+
+        scheduler.AddNew(Folder, "ICS3U", 2);
+        TaskScheduling.ForgetTheList();
+        Assert.Equal(RedoWithScheduled("confirmationCourseRemovedSeveralSections", "Sections 1 and 2"), UndoObsidianHold.QuestionText(RedoRequest()));
+    }
+
+    [Fact]
+    public void RedoWithNoScheduledDeployAsksThePlainQuestion()
+    {
+        using FakeScheduler scheduler = Scheduler();
+        // Another course's deploy in this folder is not this course's.
+        scheduler.AddNew(Folder, "MPM2D", 1);
+        TaskScheduling.ForgetTheList();
+        Assert.Equal(Word("redoRemoveCourseObsidianQuestion"), UndoObsidianHold.QuestionText(RedoRequest()));
+    }
+
+    [Fact]
+    public void RedoReadsTheDeploysAtTheRedo()
+    {
+        using FakeScheduler scheduler = Scheduler();
+        // The step turned a deploy off; Undo set it again only while its
+        // moment was ahead, so the step says nothing about whether one is set now.
+        UndoStep withTheDeploy = RemoveCourseStep() with
+        {
+            Ops = [.. RemoveCourseStep().Ops,
+                   new UndoOp { Kind = UndoOp.External, Readable = true, Target = "scheduledDeploy:ICS3U-1" }],
+        };
+        UndoObsidianHold.Request request = RedoRequest(withTheDeploy);
+        TaskScheduling.ForgetTheList();
+        Assert.Equal(Word("redoRemoveCourseObsidianQuestion"), UndoObsidianHold.QuestionText(request));
+
+        // Set after the question's request was made: still said, read as it is asked.
+        scheduler.AddNew(Folder, "ICS3U", 1);
+        TaskScheduling.ForgetTheList();
+        Assert.Equal(RedoWithScheduled("confirmationCourseRemovedOneSection", "Section 1"), UndoObsidianHold.QuestionText(request));
+
+        // The Edit menu, and "redo that", ask the question as it is now.
+        string asker = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Undo", "EditMenuUndo.cs"));
+        Assert.Contains("UndoObsidianHold.QuestionText(request)", asker);
+    }
+
+    [Fact]
+    public void TheRowIsTheContracts()
+    {
+        Assert.Equal(Word("redoRemoveCourseObsidianQuestionWithScheduledDeploys"), UndoObsidianHold.RedoRemoveCourseWithScheduledDeploysWords);
     }
 
     // ---- Functions: 5. The sidebar asks it in place of its own question -------------

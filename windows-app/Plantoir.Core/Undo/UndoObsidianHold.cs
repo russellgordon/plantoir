@@ -103,6 +103,8 @@ internal static class UndoObsidianHold
         "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed.\n\n{scheduledDeploys}\n\nProceed, closing Obsidian for you?";
     internal const string RedoRemoveCourseWords =
         "Redo Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?";
+    internal const string RedoRemoveCourseWithScheduledDeploysWords =
+        "Redo Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed.\n\n{scheduledDeploys}\n\nProceed, closing Obsidian for you?";
     internal const string RemoveCourseButtonWords = "Close Obsidian and Remove";
     internal const string UndoButtonWords = "Close Obsidian and Undo";
     internal const string RedoButtonWords = "Close Obsidian and Redo";
@@ -120,10 +122,35 @@ internal static class UndoObsidianHold
             case Question.UndoInstallExampleCourse: return UndoInstallExampleCourseWords;
             case Question.UndoImportForReference: return UndoImportForReferenceWords;
             case Question.RemoveCourse: return RemoveCourseWords;
-            // The one place Redo Remove Course's question is chosen (batch 5 adds its scheduled deploys here).
+            // Redo Remove Course's plain words; with a deploy set for later, QuestionText(Request) says it (batch 5).
             case Question.RedoRemoveCourse: return RedoRemoveCourseWords;
             default: return UndoKeepACopyForReferenceWords;
         }
+    }
+
+    /// <summary>
+    /// The question as it is asked now. Redo Remove Course says the course's
+    /// deploys set for later in this working folder (#1092 eve batch 5, Round
+    /// 39 number 3), read at the Redo, never from the step: Undo set a deploy
+    /// again only while its moment was ahead. The condition and the sentence
+    /// are Remove Course's own (<see cref="Plantoir.Core.Assist.ScheduledDeployRemoval"/>);
+    /// the course is its folder's name, the working folder the folder's grandparent.
+    /// </summary>
+    internal static string QuestionText(Request request)
+    {
+        if (request.Question == Question.RedoRemoveCourse)
+        {
+            string course = request.CourseFolderName;
+            string? workingFolder = Path.GetDirectoryName(Path.GetDirectoryName(request.From.TrimEnd('\\', '/')));
+            if (!string.IsNullOrEmpty(workingFolder))
+            {
+                IReadOnlyList<int> scheduled = Plantoir.Core.Assist.ScheduledDeployRemoval.ScheduledSections(workingFolder, course);
+                if (scheduled.Count > 0)
+                    return RedoRemoveCourseWithScheduledDeploysWords.Replace("{scheduledDeploys}",
+                        Plantoir.Core.Assist.ScheduledDeployRemoval.ConfirmationCourseRemoved(course, scheduled));
+            }
+        }
+        return QuestionText(request.Question, request.OpenVaultPaths.Count);
     }
 
     /// <summary>The question's title: the rename's own (<c>undoObsidianHoldTitle</c>).</summary>

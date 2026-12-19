@@ -202,7 +202,7 @@ public sealed class EditMenuUndo
             EditUndoObsidian.CheckWith(window.OpenVaultPaths),
             (request, direction) => window.Ask(
                 UndoObsidianHold.TitleText(request.CourseFolderName),
-                UndoObsidianHold.QuestionText(request.Question, request.OpenVaultPaths.Count),
+                UndoObsidianHold.QuestionText(request),
                 UndoObsidianHold.ButtonText(direction)),
             new UndoObsidianHold.ObsidianCalls(window.Quit, window.StillRunning, window.Repoint, window.Reopen));
     }
