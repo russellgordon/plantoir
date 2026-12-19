@@ -658,6 +658,18 @@ public sealed class UndoDeployFolderTests : IDisposable
         ["after"] = new JsonObject { ["site"] = "s-1", ["version"] = "d-new" },
     };
 
+    /// <summary>The deploy with a Netlify leg and a folder leg, its step named as the Deploy button names it.</summary>
+    private void DeployedWithANetlifyLeg()
+    {
+        var ops = new JsonArray { NetlifyLeg(), FolderOp() };
+        JsonObject line = _scribe.BeginLine(1, ops, "A");
+        line["step"]!["action"] = new JsonObject { ["key"] = UndoDeployOffer.DeployActionKey, ["arguments"] = new JsonObject() };
+        line["step"]!["madeAt"] = UndoMoment.Format(DateTimeOffset.UtcNow);
+        _scribe.Append(line);
+        _scribe.Event(1, "applied");
+        _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-new"));
+    }
+
     /// <summary>
     /// The sweep of int/49: a Redo Deploy this process left part way is the
     /// Redo the menu offers (fix C), so it is the one the host is asked about
@@ -666,7 +678,7 @@ public sealed class UndoDeployFolderTests : IDisposable
     [Fact]
     public async Task ARedoDeployLeftPartWayIsTheOneTheHostIsAskedAbout()
     {
-        Deployed(NetlifyLeg());
+        DeployedWithANetlifyLeg();
         Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
         string heldIndex = Path.Combine(KeptPlace, "index.html");
         using (new FileStream(heldIndex, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -686,7 +698,7 @@ public sealed class UndoDeployFolderTests : IDisposable
     [Fact]
     public async Task AStepLeftPartWayThatAFactGreysShowsItsLine()
     {
-        Deployed(NetlifyLeg());
+        DeployedWithANetlifyLeg();
         var offline = new UndoDeployFacts(() => false, (destination, root) => true, () => DateTimeOffset.UtcNow);
         string? line = UndoDeployGreying.Reason(_scribe.Fold().Steps[1].Step, backward: true, offline, _root);
         Assert.NotNull(line);
