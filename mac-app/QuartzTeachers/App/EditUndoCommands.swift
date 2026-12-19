@@ -1023,8 +1023,22 @@ final class EditUndoCommandsModel {
         return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
     }
 
-    /// The hold's question as it is asked now.
+    /// The hold's question as it is asked now. Redo Remove Course says the
+    /// course's deploys set for later in this working folder, read at the
+    /// Redo, never from the step (Undo sets a deploy again only while its
+    /// moment is ahead), by Remove Course's own rule and sentence
+    /// (`ScheduledDeployCleanup.warningForConfirmation`, Round 39 number 3).
     static func obsidianQuestionNow(for request: UndoObsidianHold.Request) -> String {
+        if request.question == UndoObsidianHold.Question.redoRemoveCourse {
+            let courseFolder: URL = URL(fileURLWithPath: request.from, isDirectory: true)
+            let workingFolder: URL = courseFolder.deletingLastPathComponent().deletingLastPathComponent()
+            let scheduledDeployWarning: String? = ScheduledDeployCleanup.warningForConfirmation(
+                courseCode: request.courseFolderName, sectionNumber: nil, inWorkingFolder: workingFolder
+            )
+            if let scheduledDeployWarning {
+                return CourseRenamer.redoRemoveCourseObsidianQuestion(scheduledDeployWarning: scheduledDeployWarning)
+            }
+        }
         return CourseRenamer.obsidianQuestion(for: request.question, openVaultCount: request.openVaultPaths.count)
     }
 

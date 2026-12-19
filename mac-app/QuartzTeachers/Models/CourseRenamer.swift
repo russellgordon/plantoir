@@ -523,6 +523,19 @@ enum CourseRenamer {
         }
     }
 
+    /// Redo Remove Course's question when the course has a deploy set for
+    /// later (Round 39 number 3,
+    /// `undo.wording.redoRemoveCourseObsidianQuestionWithScheduledDeploys`):
+    /// Remove Course's own sentence about it, in a paragraph above
+    /// "Proceed, closing Obsidian for you?".
+    static func redoRemoveCourseObsidianQuestion(scheduledDeployWarning: String) -> String {
+        return "Redo Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\n"
+            + "To ensure that Obsidian does not show you files that have been removed by Plantoir, "
+            + "Obsidian should be closed.\n\n"
+            + scheduledDeployWarning + "\n\n"
+            + "Proceed, closing Obsidian for you?"
+    }
+
     /// The title of that question's alert, and of the rename's own (#1074):
     /// "<course> is open in Obsidian.", with its full stop (Russell, pm
     /// round 4: "Add to both").

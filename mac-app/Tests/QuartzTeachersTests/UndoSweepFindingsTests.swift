@@ -345,24 +345,12 @@ final class UndoSweepFindingsTests: XCTestCase {
             "editUndoDeployWebsiteFileInUseByAProgram", "editRedoDeployWebsiteFileInUseByAProgram",
             "editUndoDeployWebsiteFileInUseByAnotherProgram", "editRedoDeployWebsiteFileInUseByAnotherProgram",
         ]
-        // Sentences both platforms will say that no Mac code says yet. Each
-        // later piece of the batch that builds one takes it off this list.
-        // Round 39 number 3 (batch 4).
-        let notYetSaidOnTheMac: [String] = [
-            "redoRemoveCourseObsidianQuestionWithScheduledDeploys",
-        ]
         let contractWording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
         for key in saidOnlyOnWindows {
             XCTAssertNotNil(contractWording[key] as? String, "\(key) is held as said only on Windows, so it must still be a sentence in the contract")
         }
-        for key in notYetSaidOnTheMac {
-            XCTAssertNotNil(contractWording[key] as? String, "\(key) is held as not yet said, so it must still be a sentence in the contract")
-        }
         for (key, value) in contractWording where key != "note" && key != "removeCourseObsidianWhy" {
             if saidOnlyOnWindows.contains(key) {
-                continue
-            }
-            if notYetSaidOnTheMac.contains(key) {
                 continue
             }
             wording[key] = value as? String
@@ -453,6 +441,9 @@ final class UndoSweepFindingsTests: XCTestCase {
             "removeCourseObsidianHoldButton": ScheduledDeployCleanup.removeCourseObsidianButton,
             "removeCourseObsidianDidNotClose": ScheduledDeployCleanup.removeCourseObsidianDidNotClose,
             "redoRemoveCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .redoRemoveCourse, openVaultCount: 1),
+            "redoRemoveCourseObsidianQuestionWithScheduledDeploys": CourseRenamer.redoRemoveCourseObsidianQuestion(
+                scheduledDeployWarning: "{scheduledDeploys}"
+            ),
             "redoRemoveCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(
                 .forward, action: EditUndoWording.actionName(of: .redoRemoveCourse)
             ),
@@ -462,9 +453,6 @@ final class UndoSweepFindingsTests: XCTestCase {
                 .replacingOccurrences(of: "Section 0 is", with: "Section {section} is"),
             "undoRollOverNewWebsiteTryAgainButton": UndoNewWebsiteAfterRollOver.tryAgainButton,
         ]
-        for key in notYetSaidOnTheMac {
-            XCTAssertNil(ours[key], "\(key) is said on the Mac now: take it off notYetSaidOnTheMac")
-        }
         XCTAssertEqual(ours, wording)
     }
 
