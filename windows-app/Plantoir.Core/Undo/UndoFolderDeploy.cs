@@ -78,7 +78,16 @@ internal static class UndoFolderDeploy
     internal enum SettleAnswer { Nothing, Repaired, CouldNotRepair }
 
     /// <summary>A file of the move that could not go in: its full path and Windows' error number (0: not known).</summary>
-    internal sealed record Failure(string File, int Error);
+    internal sealed record Failure(string File, int Error)
+    {
+        /// <summary>
+        /// A file could not be put back on the side it started from (#1071,
+        /// D4a2's review, HIGH 1): the step is left part way, in flight for
+        /// recovery, never "failed" on its list, so no prune can delete a
+        /// copy that is the teacher's only one.
+        /// </summary>
+        internal bool LeftPartWay { get; init; }
+    }
 
     /// <summary>Every file path the op names, kept and written together, sorted.</summary>
     internal static List<string> FilePaths(UndoOp op)
@@ -207,7 +216,7 @@ internal static class UndoFolderDeploy
             {
                 if (repaired > 0) note?.Invoke(RepairedWords(repaired));
                 note?.Invoke(NotRepairedWords());
-                return new Failure(Under(destination, path), 0);
+                return new Failure(Under(destination, path), 0) { LeftPartWay = true };
             }
         }
         if (repaired > 0) note?.Invoke(RepairedWords(repaired));
@@ -220,9 +229,14 @@ internal static class UndoFolderDeploy
             if (HoldingAt(atDestination) == wanted.Destination && HoldingAt(atKept) == wanted.Kept) continue;
             if (Exchange(atDestination, atKept, seams) is { } failed)
             {
+                // All or nothing: the files moved before it are put back; one
+                // that cannot be leaves the move part way.
+                bool everyOneBack = !failed.LeftPartWay;
                 for (int index = moved.Count - 1; index >= 0; index--)
-                    Exchange(Under(destination, moved[index]), Under(kept, moved[index]), seams: null);
-                return failed;
+                {
+                    if (Exchange(Under(destination, moved[index]), Under(kept, moved[index]), seams: null) is not null) everyOneBack = false;
+                }
+                return everyOneBack ? failed : failed with { LeftPartWay = true };
             }
             moved.Add(path);
         }
@@ -281,18 +295,65 @@ internal static class UndoFolderDeploy
             return new Failure(first, ErrorOf(error));
         }
         if (seams?.FolderExchangeStopsAt?.Invoke(ExchangeStop.AfterTheFirstRename, first) == true) throw new CutOffByATest();
-        // The destination is done; from here a failure leaves a leftover
-        // SettleTheLeftover settles, never a lost file.
+        // The destination is done. The held file is Plantoir's own kept
+        // copy: a read-only attribute it took from the file it copies is
+        // cleared, so it never refuses the rename onto it.
         try
         {
+            ClearReadOnly(second);
             if (firstHolds) System.IO.File.Move(secondCopy, second, overwrite: true);
             else System.IO.File.Delete(second);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return new Failure(second, ErrorOf(error));
+            return PutTheDestinationBack(first, firstHolds, secondCopy, seams, new Failure(second, ErrorOf(error)));
         }
         return null;
+    }
+
+    /// <summary>
+    /// The rename onto the held file was refused (#1071, D4a2's review,
+    /// HIGH 1): the destination is put back as it was, from the copy beside
+    /// the held file (copied beside the destination, renamed in, and only
+    /// then the copy removed), so a refused exchange leaves the file on the
+    /// side it started from, as a refused first rename does. If that is
+    /// refused too, the copy beside the held file (the only copy of the
+    /// destination's old file) is kept and the exchange is left part way.
+    /// </summary>
+    private static Failure PutTheDestinationBack(string first, bool firstHolds, string secondCopy, UndoSeams? seams, Failure refused)
+    {
+        string firstCopy = CopyPlace(first);
+        try
+        {
+            if (seams?.FolderExchangeStopsAt?.Invoke(ExchangeStop.AtThePutBack, first) == true) throw new IOException("The put-back was refused by a test.");
+            // What the destination holds now is Plantoir's own copy of the held file.
+            if (firstHolds)
+            {
+                System.IO.File.Copy(secondCopy, firstCopy, overwrite: true);
+                ClearReadOnly(first);
+                System.IO.File.Move(firstCopy, first, overwrite: true);
+                DeleteIfThere(secondCopy);
+            }
+            else
+            {
+                ClearReadOnly(first);
+                System.IO.File.Delete(first);
+            }
+            return refused;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            DeleteIfThere(firstCopy);
+            return refused with { LeftPartWay = true };
+        }
+    }
+
+    /// <summary>Clears a read-only attribute on a file of Plantoir's own, when it is there.</summary>
+    private static void ClearReadOnly(string path)
+    {
+        if (!System.IO.File.Exists(path)) return;
+        FileAttributes attributes = System.IO.File.GetAttributes(path);
+        if ((attributes & FileAttributes.ReadOnly) != 0) System.IO.File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
     }
 
     /// <summary>
