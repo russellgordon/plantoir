@@ -378,4 +378,20 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         UndoOnePage page = UndoOnePage.For(Netlify, _scribe.FullPath("A", "."), folder => _builds)!;
         Assert.True(page.LiesInsideTheBuildsFolder());
     }
+
+    [Fact]
+    public void TheFoldKeepsTheNewestOnePagePerTarget()
+    {
+        Deployed(FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        _scribe.Event(1, "undoing", new JsonObject { ["stoodIn"] = new JsonObject { [Cloudflare] = Version("project", "p-1", "older") } });
+        _scribe.Event(1, "undone", new JsonObject { ["stoodIn"] = new JsonObject { [Cloudflare] = Version("project", "p-1", "newer") } });
+        Assert.Equal("{\"project\":\"p-1\",\"version\":\"newer\"}", _scribe.Fold().Steps[1].StoodIn[Cloudflare].Spelled());
+    }
+
+    [Fact]
+    public void TheLineForANamingNotWrittenIsTheMacs()
+    {
+        Assert.Equal("Undo met an error naming the one page at its upload: IOException. The undone line names it instead.",
+                     UndoDoor.NamingAtTheUploadFailedWords("IOException"));
+    }
 }
