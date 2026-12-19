@@ -686,7 +686,10 @@ public sealed class UndoDeployFolderTests : IDisposable
             Assert.Equal(UndoOutcomeKind.Refused, (await Choose(backward: false, PutBackRefused())).Kind);
             Assert.Equal(UndoStepState.Redoing, StateNow);
             Assert.True(Menu(backward: false).IsEnabled, "the menu offers the Redo left part way");
-            Assert.Equal(1, UndoRedoChangedSince.Candidate(_scribe.Journal)?.Asked.Seq);
+            var candidate = UndoRedoChangedSince.Candidate(_scribe.Journal);
+            Assert.Equal(1, candidate?.Asked.Seq);
+            // The host's answer leaves the Redo offered (the lows piece 2 review's low).
+            Assert.Null(await UndoRedoChangedSince.ReasonFromTheHostAsync(candidate!.Value.Record, _host));
         }
     }
 
