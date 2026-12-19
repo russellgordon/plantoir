@@ -82,6 +82,8 @@ public sealed class UndoDeployGreyedTests : IDisposable
         foreach (JsonObject op in ops) array.Add(op);
         JsonObject line = _scribe.BeginLine(seq, array, "A");
         line["step"]!["action"] = new JsonObject { ["key"] = actionKey, ["arguments"] = new JsonObject() };
+        // The app's list judges by the system's clock: the step made now, not at the scribe's own time.
+        line["step"]!["madeAt"] = UndoMoment.Format(DateTimeOffset.UtcNow);
         _scribe.Append(line);
         _scribe.Event(seq, "applied");
     }

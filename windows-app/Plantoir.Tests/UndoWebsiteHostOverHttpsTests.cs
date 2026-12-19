@@ -293,6 +293,7 @@ public sealed class UndoWebsiteHostOverHttpsTests
         };
         JsonObject begin = scribe.BeginLine(1, ops, "A");
         begin["step"]!["action"] = new JsonObject { ["key"] = UndoDeployOffer.DeployActionKey, ["arguments"] = new JsonObject() };
+        begin["step"]!["madeAt"] = UndoMoment.Format(DateTimeOffset.UtcNow);
         scribe.Append(begin);
         scribe.Event(1, "applied");
         string folder = (string)scribe.WorkingFolder("A")["pathAtTheTime"]!;
