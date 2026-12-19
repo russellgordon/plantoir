@@ -780,7 +780,13 @@ internal static class UndoSwap
                 if (isAWebsite && found.CannotTell) return new UndoRefusal(UndoRefusalKind.CannotTellNow, target.RelativePath);
                 if (!found.Matches(external.Expected))
                     return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
-                return places.Write(external.Target, external.Value) ? null : new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath);
+                if (places.Write(external.Target, external.Value)) return null;
+                // A one page's upload whose answer was lost, and the website
+                // read again shows another deployment (#1071 D4c3): changed since.
+                if (isAWebsite && external.Value is null or UndoJson.Null
+                    && places.ReadWebsite(external.Target, external.Expected) is { CannotTell: false } after && !after.Matches(external.Expected))
+                    return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
+                return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath);
             case UndoSwapChange.FolderMove folder:
                 return MoveAFolderDeploy(folder, target, seams);
             default:

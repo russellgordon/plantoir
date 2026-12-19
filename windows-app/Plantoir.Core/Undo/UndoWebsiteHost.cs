@@ -46,6 +46,18 @@ internal interface IUndoWebsiteHost
         Task.FromResult(StandIn(destination, site, page));
 
     /// <summary>
+    /// #1071 D4c3 (the mac's <c>onePageLive</c>): the version live on
+    /// <paramref name="site"/> when it carries the one page's message
+    /// (<see cref="UndoOnePage.CloudflareMessage"/>, matched whole), or null.
+    /// Cloudflare Pages only: how a lost upload's answer, or a cut-off Undo
+    /// whose lines name no page, knows Plantoir's own page. The default knows none.
+    /// </summary>
+    string? OnePageLive(string destination, string site) => null;
+
+    /// <summary><see cref="OnePageLive"/>, awaited without holding a thread (recovery's asking, before the list's lock).</summary>
+    Task<string?> OnePageLiveAsync(string destination, string site) => Task.FromResult(OnePageLive(destination, site));
+
+    /// <summary>
     /// #949 S7c1 (the mac's <c>whyTheSiteWasNotDeleted</c>): asks the host to
     /// delete the site; null when it is deleted (one already gone counts),
     /// else why not for the support log, never a token or an address. A host
@@ -128,6 +140,10 @@ internal sealed class UndoWebsiteReadAheadHost(IUndoWebsiteHost host, UndoWebsit
     public string? StandIn(string destination, string site, UndoOnePage page) => host.StandIn(destination, site, page);
 
     public Task<string?> StandInAheadAsync(string destination, string site, UndoOnePage page) => host.StandInAheadAsync(destination, site, page);
+
+    public string? OnePageLive(string destination, string site) => host.OnePageLive(destination, site);
+
+    public Task<string?> OnePageLiveAsync(string destination, string site) => host.OnePageLiveAsync(destination, site);
 }
 
 /// <summary>A <c>website:</c> target read and set through the host (the mac's <c>UndoWebsitePlace</c>).</summary>
@@ -283,13 +299,32 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
             _standIns.NoteMade(target, draft);
             return true;
         }
-        if (_standIns.FirstDeployOf(target)?.Site is not { } site) return false;
-        if (UploadTheOnePage(target, destination, site) is not { } version) return false;
+        if (_standIns.FirstDeployOf(target) is not { } firstDeploy) return false;
+        string site = firstDeploy.Site;
+        if ((UploadTheOnePage(target, destination, site) ?? TheOnePageLiveAfterAnUnansweredUpload(destination, firstDeploy)) is not { } version) return false;
         UndoJson made = UndoWebsitePlace.VersionOf(version, site, destination);
         _readings.Note(destination, site, new UndoWebsiteLive.Version(version));
         _standIns.NoteMade(target, made);
         _standIns.NamedAtTheUpload(target, made);
         return true;
+    }
+
+    /// <summary>
+    /// #1071 D4c3 (the mac's <c>theOnePageLiveAfterAnUnansweredUpload</c>, D4e
+    /// MEDIUM 1 (b)): Cloudflare Pages' upload is the swap, so when its answer
+    /// was lost the website is asked again, still under the section's lease.
+    /// The live deployment carrying the one page's message is the one page
+    /// (null otherwise). Still the first deploy: nothing took effect, and the
+    /// reading stands (the host's alert). Anything else is noted as read, so
+    /// the swap answers changed since.
+    /// </summary>
+    private string? TheOnePageLiveAfterAnUnansweredUpload(string destination, UndoStandIns.FirstDeploy firstDeploy)
+    {
+        if (_website.OnePageLive(destination, firstDeploy.Site) is { Length: > 0 } onePage && onePage != firstDeploy.Version) return onePage;
+        UndoWebsiteLive live = _website.Live(destination, firstDeploy.Site);
+        if (live is UndoWebsiteLive.NotAnswered || (live is UndoWebsiteLive.Version shown && shown.Id == firstDeploy.Version)) return null;
+        _readings.Note(destination, firstDeploy.Site, live);
+        return null;
     }
 
     /// <summary>The one page standing in for <paramref name="target"/>'s first deploy: made by this move, else named by the step's lines (#1071 D4c2), or null.</summary>

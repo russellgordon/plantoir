@@ -98,10 +98,41 @@ internal static class UndoWebsiteRecovery
             places.NoteRecorded(record.StoodIn);
             steps.Add(record.Step);
         }
+        // Plantoir stopped mid-upload: a Cloudflare one page no line names is
+        // known by its message (#1071 D4c3, the mac's onePagesLiveByTheirMessage).
+        places.NoteRecorded(await OnePagesLiveByTheirMessageAsync(records, watching).ConfigureAwait(false));
         UndoRecoveryRun run = await UndoRecoveryLeases.RecoverHoldingAsync(journal, places, steps, doorWith).ConfigureAwait(false);
         if (watching.MetAHostThatDidNotAnswer) journal.Memory.NoteARefusedSwap(key, journal.Now);
         else journal.Memory.ForgetTheRefusedSwap(key);
         return run.Settled.Count;
+    }
+
+    /// <summary>
+    /// The one pages live on Cloudflare Pages for cut-off Undos of a first
+    /// deploy whose lines name none, known by their message, by target (the
+    /// mac's <c>onePagesLiveByTheirMessage</c>). Netlify's draft is always named
+    /// before its swap, so Netlify is never asked. Read before the list's lock.
+    /// </summary>
+    internal static async Task<Dictionary<string, UndoJson>> OnePagesLiveByTheirMessageAsync(List<UndoFoldedStep> records, IUndoWebsiteHost host)
+    {
+        var known = new Dictionary<string, UndoJson>(StringComparer.Ordinal);
+        foreach (UndoFoldedStep record in records)
+        {
+            foreach ((string target, UndoJson version) in record.StoodIn) known[target] = version;
+        }
+        var found = new Dictionary<string, UndoJson>(StringComparer.Ordinal);
+        foreach (UndoFoldedStep record in records)
+        {
+            foreach (UndoOp op in record.Step.Ops)
+            {
+                if (op.Kind != UndoOp.External || op.ValueBefore is not UndoJson.Null || op.Target is not { } target || !UndoDeployStep.IsWebsiteTarget(target)) continue;
+                if (known.ContainsKey(target) || UndoDeployStep.DestinationOf(target) is not { } destination || destination == "netlify") continue;
+                if (UndoWebsitePlace.PartsOf(op.ValueAfter, destination) is not { } named) continue;
+                if (await host.OnePageLiveAsync(destination, named.Site).ConfigureAwait(false) is { Length: > 0 } version)
+                    found[target] = UndoWebsitePlace.VersionOf(version, named.Site, destination);
+            }
+        }
+        return found;
     }
 
     /// <summary>
@@ -180,6 +211,10 @@ internal sealed class UndoWebsiteAnswerWatcher(IUndoWebsiteHost host) : IUndoWeb
 
     public async Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site) =>
         Noted(await host.LiveAheadAsync(destination, site).ConfigureAwait(false));
+
+    public string? OnePageLive(string destination, string site) => host.OnePageLive(destination, site);
+
+    public Task<string?> OnePageLiveAsync(string destination, string site) => host.OnePageLiveAsync(destination, site);
 
     public bool MakeLive(string destination, string site, string version)
     {

@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Undo;
 
@@ -20,6 +21,9 @@ internal sealed class UndoOnePage
 
     /// <summary>The sentence every address shows, and the tab's title.</summary>
     internal const string Sentence = "This class website is not available right now.";
+
+    /// <summary>#1071 D4c3: the message the one page carries on Cloudflare Pages (the mac's <c>cloudflareMessage</c>, <c>deploy.py</c>'s ONE_PAGE_COMMIT_MESSAGE, letter for letter).</summary>
+    internal const string CloudflareMessage = "Plantoir one page";
 
     /// <summary>The files the page is: the address asked for, and every other.</summary>
     internal static readonly IReadOnlyList<string> FileNames = ["index.html", "404.html"];
@@ -467,7 +471,9 @@ internal sealed class UndoProcessTree : IDisposable
         // everything it started end with it (D4c1's review, LOW 1).
         var limits = new ExtendedLimitInformation();
         limits.BasicLimitInformation.LimitFlags = JobObjectLimitKillOnJobClose;
-        SetLimits(_job, JobObjectExtendedLimitInformation, ref limits, (uint)Marshal.SizeOf<ExtendedLimitInformation>());
+        bool taken = SetLimits(_job, JobObjectExtendedLimitInformation, ref limits, (uint)Marshal.SizeOf<ExtendedLimitInformation>());
+        // Not taken: the upload goes on, and the support log says so (D4c2's review, LOW 4).
+        if (LineWhenTheLimitsAre(taken) is { } line) ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, line);
         var info = new AssociateCompletionPort { CompletionKey = _job, CompletionPort = _port };
         if (!SetInformationJobObject(_job, JobObjectAssociateCompletionPortInformation, ref info, (uint)Marshal.SizeOf<AssociateCompletionPort>()))
         {
@@ -477,6 +483,9 @@ internal sealed class UndoProcessTree : IDisposable
     }
 
     // MARK: - Functions
+
+    /// <summary>The support log's line when the job would not take kill-on-close, or null when it did.</summary>
+    internal static string? LineWhenTheLimitsAre(bool taken) => taken ? null : "Undo could not make the upload end with Plantoir.";
 
     /// <summary>Whether the job ends every process in it when its last handle closes (read back from the job itself).</summary>
     internal bool KillsOnClose =>

@@ -222,6 +222,45 @@ internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
         return Reading(answer, destination);
     }
 
+    public string? OnePageLive(string destination, string site) =>
+        OnePageLiveAsync(destination, site).GetAwaiter().GetResult();
+
+    /// <summary>#1071 D4c3 (the mac's <c>onePageLive</c>): Cloudflare's project read, and its live deployment taken only when its message is the one page's.</summary>
+    public async Task<string?> OnePageLiveAsync(string destination, string site)
+    {
+        if (destination == "netlify" || TokenFor(destination) is not { } token || LiveAddress(destination, site) is not { } address) return null;
+        (HttpStatusCode Status, string Body)? answer = await SendAsync(HttpMethod.Get, address, token).ConfigureAwait(false);
+        if (answer is not { } given || (int)given.Status < 200 || (int)given.Status > 299) return null;
+        return OnePageVersion(given.Body);
+    }
+
+    /// <summary>
+    /// The live deployment's id in Cloudflare's answer when its
+    /// <c>deployment_trigger.metadata.commit_message</c> is the one page's
+    /// message, compared whole (the mac's <c>onePageVersion(in:)</c>); else null.
+    /// </summary>
+    internal static string? OnePageVersion(string body)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(body);
+            JsonElement root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("result", out JsonElement result) || result.ValueKind != JsonValueKind.Object
+                || !result.TryGetProperty("canonical_deployment", out JsonElement canonical) || canonical.ValueKind != JsonValueKind.Object
+                || !canonical.TryGetProperty("id", out JsonElement id) || id.ValueKind != JsonValueKind.String || id.GetString() is not { Length: > 0 } version
+                || !canonical.TryGetProperty("deployment_trigger", out JsonElement trigger) || trigger.ValueKind != JsonValueKind.Object
+                || !trigger.TryGetProperty("metadata", out JsonElement metadata) || metadata.ValueKind != JsonValueKind.Object
+                || !metadata.TryGetProperty("commit_message", out JsonElement message) || message.ValueKind != JsonValueKind.String)
+                return null;
+            return string.Equals(message.GetString()!.Trim(), UndoOnePage.CloudflareMessage, StringComparison.Ordinal) ? version : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     public bool MakeLive(string destination, string site, string version)
     {
         if (TokenFor(destination) is not { } token) return false;
