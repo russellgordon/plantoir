@@ -3132,12 +3132,14 @@ public sealed partial class AssistWorkspace
         // earlier rollover), each set aside on its own and in today's undo
         // with the records, never in the kept files.
         string sites = Path.Combine(course.DirectoryPath, ".netlify_sites");
+        var setAside = new List<string>();
         foreach (string leftover in NetlifyRecords.Leftovers(sites, NetlifyRecords.FromBuiltOutput, sectionNumber))
         {
             if (NetlifyRecords.BytesOf(leftover) is null) continue;
             step.MoveAFile(leftover, names.Choose(leftover, stamp), UndoOp.SetAside, todaysUndoKeepsIt: true);
+            setAside.Add(leftover);
         }
-        return new SiteRelease(kept, stillPinned, couldNotRead) { Moved = moved };
+        return new SiteRelease(kept, stillPinned, couldNotRead) { Moved = moved, SetAside = setAside };
     }
 
     /// <summary>The section's current records, <c>.netlify_sites</c> then <c>.cloudflare_sites</c>.</summary>
@@ -3481,24 +3483,6 @@ public sealed partial class AssistWorkspace
     private const string LegacyMarkerFileName = ".netlify_site.json";
 
     /// <summary>
-    /// Every marker <see cref="ReleaseSite"/> walks for a section, in its
-    /// order: <c>.netlify_sites</c> and <c>.cloudflare_sites</c>
-    /// <c>section&lt;N&gt;.json</c>, then the legacy <c>.netlify_site.json</c>
-    /// in each of its homes. ONE list, so Roll Over to a New Year…'s
-    /// <c>sectionIsPinned</c> (#954, <c>subjectMenus.rollOverSheet</c>) asks
-    /// about exactly the files a rollover onto a new website would move.
-    /// </summary>
-    public static IReadOnlyList<string> MarkersTheReleaseWalks(string workingFolder, Course course, int sectionNumber)
-    {
-        var markers = new List<string>();
-        foreach (string folder in new[] { ".netlify_sites", ".cloudflare_sites" })
-            markers.Add(Path.Combine(course.DirectoryPath, folder, $"section{sectionNumber}.json"));
-        foreach (string sectionOutput in LegacyMarkerHomes(workingFolder, course, sectionNumber))
-            markers.Add(Path.Combine(sectionOutput, LegacyMarkerFileName));
-        return markers;
-    }
-
-    /// <summary>
     /// The name a released marker is kept under.
     ///
     /// <para><b>Frozen, and shared with the mac</b> (<c>DeployCommand.releasedMarkerName</c>),
@@ -3541,6 +3525,9 @@ public sealed partial class AssistWorkspace
     {
         /// <summary>The records planned to move, full paths, in the order walked.</summary>
         internal IReadOnlyList<string> Moved { get; init; } = [];
+
+        /// <summary>The stale leftovers planned to be set aside, full paths (#949 S7b3 fix): in today's undo with the records, as the mac's planSiteRelease puts them (499-510).</summary>
+        internal IReadOnlyList<string> SetAside { get; init; } = [];
 
         /// <summary>What the bring-in before the step did, put back when the step is then refused (#949 S7b3b); null when it moved nothing.</summary>
         internal LegacyRecordsBroughtIn? BroughtIn { get; init; }

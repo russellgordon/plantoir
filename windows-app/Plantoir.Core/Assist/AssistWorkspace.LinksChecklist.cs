@@ -567,18 +567,24 @@ public sealed partial class AssistWorkspace
                 // A refused step puts the bring-in back first (#949 S7b3b).
                 throw RefusalForARolloverThatStopped(error, "the section's record and website", section, released);
             }
-            recording.DoneInTwo($"started a new website for Section {section}", TheRecordsMoved(step, released));
+            // Only leftovers moved (no record): an entry of their own, the
+            // mac's literal (AssistToolRunner 5985-5993; no contract key holds it).
+            string later = released is { Moved.Count: 0, SetAside.Count: > 0 }
+                ? $"set aside old website records no deploy reads for Section {section}"
+                : $"started a new website for Section {section}";
+            recording.DoneInTwo(later, TheRecordsMoved(step, released));
         }
         if (newWebsite is not null) newWebsite.Released = released;
     }
 
-    /// <summary>The records' old and kept places, as today's undo was told of them: the mac's "started a new website" entry.</summary>
+    /// <summary>The records' and set-aside leftovers' old and kept places, as today's undo was told of them: the mac's "started a new website" entry (its release.savedFiles, 5998-6006), or its leftovers' own entry.</summary>
     private static List<string> TheRecordsMoved(UndoActionStep step, SiteRelease? released)
     {
         var paths = new List<string>();
         if (released is null) return paths;
         var moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string record in released.Moved) moved.Add(Path.GetFullPath(record));
+        foreach (string leftover in released.SetAside) moved.Add(Path.GetFullPath(leftover));
         foreach (var (from, to) in step.MovesTodaysUndoKeeps)
         {
             if (!moved.Contains(Path.GetFullPath(from))) continue;
