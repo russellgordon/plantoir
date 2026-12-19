@@ -56,3 +56,4 @@ Started 20:04, hard stop 20:54 (2026-12-18).
 - Tests: `EveryMoveOfTheAppsMenuGetsAHostOfItsOwn` (tests-first commit, seen RED in `vmb`), `TheNextMoveReadsTheCredentialAgain` (a failed first read is read again; a token replaced between moves is the one the next move sends); `EachCredentialIsReadOncePerHost` renamed `...PerMove`. No mac test checks the fresh read; none copied.
 - Rows: `vm-tools/guest/1071-wd3a2-mustfail.json` rows 9 and 10 added, row 6's `old` follows the factory lambda; every row of it and of `1071-wd3a1-mustfail.json` matches exactly once at this head.
 - No new words a teacher sees; no changeable static; the token in no line, log, message or child process.
+- Run in `vmb` at 9ec8824b3, the seven classes: 79 passed, 1 skipped (as before the fix), 80 total. RED at 4e1937916: `EveryMoveOfTheAppsMenuGetsAHostOfItsOwn` failed, 1 of 17.
