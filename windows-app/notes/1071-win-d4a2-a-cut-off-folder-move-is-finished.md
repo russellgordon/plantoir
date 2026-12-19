@@ -88,3 +88,35 @@ Started 21:44, hard stop 22:54 (70 minutes). Branch `issue/949-d4a2-fix-a-refuse
   is true; one line saying both would need new words. Parked.
 - LOW 3 (FL1 always "could not write"): left as it is.
 - `UndoWriterScanTests`: `UndoFolderDeploy.cs` 12 to 16.
+
+## Fix B (D4a2's review, MEDIUM 1): recovery puts a half-moved folder back
+Started 21:57, hard stop 23:27 (90 minutes). Branch `issue/949-d4a2-fix-b-recovery-of-a-folder` from 32a6892cf.
+Tests first: 78abcd625 and db0899d78 (seen red in vma: 7 of the 25 in `UndoDeployFolderTests`).
+
+- Recovery judges a `folderDeploy` op FILE BY FILE (`UndoFolderDeploy.StatesOfEachFile`, called from
+  `UndoRecovery.FileStates`): each file after, before or neither, named by its full place in the deploy
+  folder; a file the same on both sides is not judged; a deploy folder not there, or a file held, is one
+  cannot-tell entry (the step stays in flight, tried again). `StateOf` (the menu's and the plan's
+  reading) is not changed: recovery no longer uses it for a folder op.
+- `OpsToPutBack` takes a folder op when any of its places took effect; the move back leaves a file
+  already on the side wanted, so some of each is put back file by file: `rolledBack`, one line.
+- Before judging, recovery settles every folder op's cut-off exchange (`SettleEveryLeftover`, D4a2's
+  settle split out of `Move`), in the deploy folder too, with the move's own trail line; one that cannot be
+  settled leaves the step in flight (CannotTellNow), the held copy kept.
+- An interrupted line names only places inside the working folder: a deploy folder's file is never named.
+- Two folder ops in one step: possible (`MultiDestinationDeployRunner`, a section deployed to two
+  folders, one step, one op per folder leg, `UndoDeployRecord` 324-334); each file's entry is its full
+  place, so the ops never share one. Test: `TwoFolderOpsOfOneStepAreJudgedEachOnItsOwn`.
+- LOW 2 (two trail lines when a settle repairs some files, then fails on one): left; both lines are true.
+- Fix A's FL1 `LeftPartWay` (its must-fail row 6): applied on a throwaway (80f86d625, never pushed), the
+  class stayed green. Why it cannot be seen red now: every door move recovers first, and recovery's own
+  settle now meets the same refusal and leaves the step in flight before `Move` is reached; `Move`'s
+  FL1 is only reached when a leftover appears between recovery and the move, which no test can stage.
+- Tests (`UndoDeployFolderTests`): `ARedoCutAfterSomeFilesIsPutBackAtTheNextStart`,
+  `AnUndoCutAfterSomeFilesIsPutBackAtTheNextStart`, `AnUndoCutBeforeAnyFileIsRecordedAsNotMade`,
+  `AnUndoCutAfterEveryFileIsRecordedAsMade`, `ARedoCutBetweenTheCopiesAndTheRenamesIsPutBackWhole`,
+  `AStepALiveProcessHoldsIsNotTouched`, `TwoFolderOpsOfOneStepAreJudgedEachOnItsOwn`.
+- At 74ddf9f5c (vma): UndoDeployFolderTests, UndoDeployFolderLegStepTests, UndoDeployWebHostTests,
+  EditUndoInUseByAProgramTests, UndoCheckContractTests, UndoWriterScanTests, NamedGapLedgerTests,
+  UndoWebsiteRecoveryTests, UndoRecovery*: 498 passed, 1 skipped (pre-existing), of 499.
+- Must-fail rows: `vm-tools/guest/1071-wd4a2fixb-mustfail.json`, 6.
