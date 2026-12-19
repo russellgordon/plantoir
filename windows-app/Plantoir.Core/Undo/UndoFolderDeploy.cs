@@ -491,10 +491,21 @@ internal static class UndoFolderDeploy
         try
         {
             if (!Directory.Exists(keptPath)) return;
-            foreach (string file in Directory.EnumerateFiles(keptPath, "*", SearchOption.AllDirectories)) ClearReadOnly(file);
-            Directory.Delete(keptPath, recursive: true);
+            DeleteClearingReadOnlyMarks(keptPath);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// Deletes a kept folder of Plantoir's own, each read-only file in it
+    /// cleared first (a recursive delete refuses one). Throws as
+    /// <see cref="Directory.Delete(string, bool)"/> does, so a caller that
+    /// writes a trail line on a refusal still writes it (the review of batch 7, LOW 1).
+    /// </summary>
+    internal static void DeleteClearingReadOnlyMarks(string keptPath)
+    {
+        foreach (string file in Directory.EnumerateFiles(keptPath, "*", SearchOption.AllDirectories)) ClearReadOnly(file);
+        Directory.Delete(keptPath, recursive: true);
     }
 
     /// <summary>Gives a file still in its place the attributes it had before the put-back cleared its read-only mark.</summary>

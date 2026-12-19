@@ -196,7 +196,7 @@ internal static class UndoDeployRecord
             if (parent is null || !string.Equals(Path.GetFileName(parent), ".plantoir-undo-held", StringComparison.Ordinal)
                 || !Path.GetFileName(keptPlace).StartsWith(KeptFolderPrefix, StringComparison.Ordinal)) continue;
             if (!Directory.Exists(keptPlace)) continue;
-            try { Directory.Delete(keptPlace, recursive: true); }
+            try { UndoFolderDeploy.DeleteClearingReadOnlyMarks(keptPlace); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 note(ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, RemovingAKeptFolder,

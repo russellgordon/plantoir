@@ -137,7 +137,7 @@ internal static class UndoKeptPlaceSweep
             if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(entry)), heldPlace, StringComparison.OrdinalIgnoreCase)) continue;
             try
             {
-                Directory.Delete(entry, recursive: true);
+                UndoFolderDeploy.DeleteClearingReadOnlyMarks(entry);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

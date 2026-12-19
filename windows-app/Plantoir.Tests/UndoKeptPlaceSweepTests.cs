@@ -299,6 +299,22 @@ public sealed class UndoKeptPlaceSweepTests : IDisposable
         Assert.True(Directory.Exists(leftover), "a folder was swept while a line could not be read");
     }
 
+    /// <summary>(7b) While the list holds a step this version cannot read, nothing is swept: that step may name the folder (the review of batch 7, LOW 2).</summary>
+    [Fact]
+    public void AStepThatCannotBeReadStopsTheSweep()
+    {
+        UndoScribe scribe = NewScribe();
+        string leftover = MakeKeptFolder(scribe, AGonePidsName);
+        MakeKeptFolder(scribe, AnotherStepsName);
+        StepNaming(scribe, 1, AnotherStepsName);
+        scribe.Append(scribe.BeginLine(2, new JsonArray(new JsonObject { ["kind"] = "aKindNoReaderKnows" }), "A"));
+        UndoFolded folded = scribe.Fold();
+        Assert.Empty(folded.Barriers);
+        Assert.False(folded.Steps[2].Readable, "the step was read");
+        scribe.Prune();
+        Assert.True(Directory.Exists(leftover), "a folder was swept while a step could not be read");
+    }
+
     /// <summary>(8) A scheduled run's kept folder (its process gone by the next start) stays while its step is listed, and goes when no step names it.</summary>
     [Fact]
     public void AScheduledRunsFolderStaysWhileItsStepIsListedAndGoesWhenNoneNamesIt()
