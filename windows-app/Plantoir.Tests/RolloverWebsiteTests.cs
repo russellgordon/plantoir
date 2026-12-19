@@ -611,7 +611,10 @@ public class RolloverWebsiteTests : IDisposable
         Assert.Contains(AssistWorkspace.NothingWasChanged("“section1.json”"), said);
         Assert.DoesNotContain(AssistWording.RolloverCouldNotStartANewWebsite(".netlify_sites/section1.json"), said);
         Assert.DoesNotContain(AssistWording.RolloverHadNoWebsiteYet, said);
-        Assert.Equal(before, EveryFileAndItsBytes(Path.Combine(_folder, "courses")));
+        SortedDictionary<string, string> after = EveryFileAndItsBytes(Path.Combine(_folder, "courses"));
+        Assert.Equal(string.Join(" | ", before.Keys), string.Join(" | ", after.Keys));
+        foreach (KeyValuePair<string, string> file in before)
+            Assert.True(file.Value == after[file.Key], file.Key + " changed");
     }
 
     /// <summary>

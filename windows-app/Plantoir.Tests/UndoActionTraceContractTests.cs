@@ -342,6 +342,15 @@ public sealed class UndoActionTraceContractTests
                         WindowsActionsOnTheMacFixture.TheSchedulesAre(where, laid, heldAsLaid: outcome.Kind == UndoOutcomeKind.Undone, setByTheStep);
                     Assert.True(call.GetProperty("expect").GetString() == outcome.Word, $"{where}: came to {outcome.Word}");
                     if (call.TryGetProperty("seq", out JsonElement seq)) Assert.True(seq.GetInt64() == outcome.Seq, where);
+                    // Each website record left apart, a deploy's new one in
+                    // its place (#949 S7b2a, action-124 and 125).
+                    if (call.TryGetProperty("leftApart", out JsonElement leftApart))
+                    {
+                        var namedApart = new List<string>();
+                        foreach (JsonElement place in leftApart.EnumerateArray()) namedApart.Add(place.GetString()!);
+                        Assert.True(namedApart.Order(StringComparer.Ordinal).SequenceEqual(outcome.LeftApart.Order(StringComparer.Ordinal)),
+                                    $"{where}: left apart {string.Join(" | ", outcome.LeftApart)}");
+                    }
                     if (outcome.Word == "changedSince")
                     {
                         Assert.True(call.GetProperty("path").GetString() == outcome.Refusal?.Path, $"{where}: named {outcome.Refusal?.Path}");
@@ -373,6 +382,13 @@ public sealed class UndoActionTraceContractTests
                     scribe.WritePage("A", path, Encoding.UTF8.GetBytes(edited!));
                     break;
                 }
+                case "deploy":
+                    // A deploy after the rollover: a new website record where
+                    // the old one stood, written outside any step (#949
+                    // S7b2a, action-124 and 125).
+                    scribe.WritePage("A", call.GetProperty("path").GetString()!,
+                                     new UTF8Encoding(false).GetBytes(call.GetProperty("text").GetString()!));
+                    break;
                 case "note":
                     scribe.Note();
                     break;
