@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 using Xunit;
@@ -251,5 +253,145 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
             Assert.True(deployApplied == (ran == 2), $"a give-back of the lock saw {applied} applied and {ran} scheduleRan");
         }
         Assert.Equal((3, 2), seenAtEachGiveBack[^1]);
+    }
+
+    // ---- #1071 D6a2: driven through the run, the wrapper's hand-over faked --------
+
+    /// <summary>A working folder whose course deploys to Netlify, its job set for half six, and the run's own lists.</summary>
+    private (string JobPath, string TaskName, string Work, UndoLists Lists, FakeScheduler Scheduler) AJobSetForLater()
+    {
+        var scheduler = new FakeScheduler(Path.Combine(_folder, "run"));
+        string work = FakeScheduler.WorkingFolderWith(Path.Combine(_folder, "run"), "work", "ICS3U",
+            """{ "course_code": "ICS3U", "section_numbers": [1], "deploy_target": "netlify", "per_section_folders": ["All Classes"] }""");
+        Directory.CreateDirectory(Path.Combine(work, "courses", "ICS3U", ".netlify_sites"));
+        File.WriteAllText(Path.Combine(work, "courses", "ICS3U", ".netlify_sites", "section1.json"), "{}");
+        string task = scheduler.AddNew(work, "ICS3U", 1, _clock, "Netlify");
+        return (TaskScheduling.JobPath(task), task, work, new UndoLists(Path.Combine(_folder, "run-lists"), null), scheduler);
+    }
+
+    private DateTimeOffset _clock = new(2026, 10, 1, 6, 30, 0, TimeSpan.Zero);
+
+    /// <summary>The run's world: the wrapper stood in for by <paramref name="wrapper"/>, given the legs file the script names.</summary>
+    private ScheduledRun.World TheWorld(UndoLists lists, Action<string, string> wrapper, List<string>? seenLegsPaths = null) => new()
+    {
+        Now = () => _clock,
+        Sleep = span => _clock += span,
+        CloudflareAccountID = () => "",
+        OutcomeDirectory = Path.Combine(_folder, "outcomes"),
+        Installing = () => null,
+        Lists = lists,
+        RunWrapper = script =>
+        {
+            string text = File.ReadAllText(script);
+            string legsPath = Regex.Match(text, @"-LiteralPath '([^']+\.legs)'").Groups[1].Value;
+            seenLegsPaths?.Add(legsPath);
+            wrapper(legsPath, text);
+            return 0;
+        },
+    };
+
+    private static void Hand(string legsPath, params string[] lines) => File.AppendAllLines(legsPath, lines);
+
+    private static List<UndoFoldedStep> DeployStepsOn(UndoForThisProcess list)
+    {
+        var steps = new List<UndoFoldedStep>();
+        foreach (UndoFoldedStep step in list.Journal.Read().Folded.Steps.Values)
+        {
+            if (step.Step.ActionKey == UndoDeployOffer.DeployActionKey) steps.Add(step);
+        }
+        return steps;
+    }
+
+    /// <summary>(D6a2 1) The legs reach the run: one deploySection step with its website op and the stamp; the Schedule Deploy step leaves.</summary>
+    [Fact]
+    public void ARunsLegsAreOneDeployStepWithTheStamp()
+    {
+        var (jobPath, task, work, lists, scheduler) = AJobSetForLater();
+        using (scheduler)
+        {
+            UndoForThisProcess list = lists.ForWorkingFolder(work);
+            LayAScheduleDeployStep(list, 1, task, "menu");
+            var seen = new List<string>();
+            Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(jobPath, TheWorld(lists,
+                (legs, _) => Hand(legs, "fingerprint\tfp-run", "leg\t0\t0", NetlifyLine), seen)));
+
+            UndoFoldedStep step = Assert.Single(DeployStepsOn(list));
+            Assert.Equal("menu", step.Step.MadeBy);
+            Assert.Contains(step.Step.Ops, op => op.Kind == "website");
+            Assert.Equal("fp-run", SectionPublishState.ReadStamp(Path.Combine(work, "courses", "ICS3U"), 1)!.Fingerprint);
+            Assert.Equal(UndoStepState.RanOut, list.Journal.Read().Folded.Steps[1].State);
+            Assert.False(File.Exists(Assert.Single(seen)));
+        }
+    }
+
+    /// <summary>(D6a2 2) A failed leg is not in the step and there is no stamp; no leg succeeded: nothing, the Schedule Deploy step stays.</summary>
+    [Fact]
+    public void AFailedLegRecordsNothingAndWritesNoStamp()
+    {
+        var (jobPath, task, work, lists, scheduler) = AJobSetForLater();
+        using (scheduler)
+        {
+            UndoForThisProcess list = lists.ForWorkingFolder(work);
+            LayAScheduleDeployStep(list, 1, task, "menu");
+            Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(jobPath, TheWorld(lists,
+                (legs, _) => Hand(legs, "fingerprint\tfp-run", "leg\t0\t1", NetlifyLine))));
+
+            Assert.Empty(DeployStepsOn(list));
+            Assert.False(File.Exists(SectionPublishState.StampPath(Path.Combine(work, "courses", "ICS3U"), 1)));
+            Assert.Equal(UndoStepState.Done, list.Journal.Read().Folded.Steps[1].State);
+            Assert.Equal(0, CountOf(Lines(list), "scheduleRan"));
+        }
+    }
+
+    /// <summary>(D6a2 3) A destination with no leg line (the wrapper stopped before it finished) did not succeed.</summary>
+    [Fact]
+    public void ADestinationWithNoLegLineDidNotSucceed()
+    {
+        ScheduledRunLegs.HandedOver handedOver;
+        string legs = Path.Combine(_folder, "two.legs");
+        Hand(legs, "fingerprint\tfp-run", "leg\t0\t0", NetlifyLine);
+        handedOver = ScheduledRunLegs.Read(legs,
+            [new CourseConfiguration.DeployDestination("netlify", ""), new CourseConfiguration.DeployDestination("cloudflare_pages", "")]);
+        Assert.Equal("fp-run", handedOver.Fingerprint);
+        Assert.True(handedOver.Legs[0].Succeeded);
+        Assert.Equal(NetlifyLine, handedOver.Legs[0].ReplacedLine);
+        Assert.False(handedOver.Legs[1].Succeeded);
+        Assert.Null(handedOver.Legs[1].ReplacedLine);
+    }
+
+    /// <summary>(D6a2 4) The legs file is removed even when the wrapper throws.</summary>
+    [Fact]
+    public void TheLegsFileIsRemovedAfterAThrow()
+    {
+        var (jobPath, _, _, lists, scheduler) = AJobSetForLater();
+        using (scheduler)
+        {
+            var seen = new List<string>();
+            Assert.Throws<InvalidOperationException>(() => ScheduledRun.Execute(jobPath, TheWorld(lists, (legs, _) =>
+            {
+                Hand(legs, "leg\t0\t0", NetlifyLine);
+                throw new InvalidOperationException("the wrapper stopped");
+            }, seen)));
+            Assert.False(File.Exists(Assert.Single(seen)));
+        }
+    }
+
+    /// <summary>(D6a2 5) The wrapper's text: every leg captured and handed over, and no scheduled\pending sentinel.</summary>
+    [Fact]
+    public void TheWrapperCapturesEveryLegAndWritesNoSentinel()
+    {
+        using var scheduler = new FakeScheduler(Path.Combine(_folder, "text"));
+        string legs = Path.Combine(_folder, "text.legs");
+        string? script = TaskScheduling.WriteWrapperScript("Plantoir-d6a2-" + Guid.NewGuid().ToString("N"), _folder,
+            Path.Combine(_folder, "deploy.ps1"), "ICS3U", 1, CourseDirectory, Array.Empty<string>(),
+            [new CourseConfiguration.DeployDestination("netlify", ""), new CourseConfiguration.DeployDestination("cloudflare_pages", ""),
+             new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "out"))], "acct", legs);
+        string text = File.ReadAllText(script!);
+        Assert.Equal(3, Regex.Matches(text, Regex.Escape("Start-Process -FilePath 'powershell.exe' -ArgumentList $deployArgs")).Count);
+        Assert.Equal(3, Regex.Matches(text, Regex.Escape("-SimpleMatch '" + UndoDeployRecord.MarkerPrefix + "'")).Count);
+        for (int index = 0; index < 3; index++) Assert.Contains("leg`t" + index + "`t$legExit", text);
+        Assert.Contains("'" + legs + "'", text);
+        Assert.DoesNotContain("$pendingDir", text);
+        Assert.DoesNotContain("$sentinel", text);
     }
 }

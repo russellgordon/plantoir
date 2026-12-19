@@ -549,7 +549,8 @@ public class PublishAndLauncherContractTests
                     new CourseConfiguration.DeployDestination("cloudflare_pages", ""),
                     new CourseConfiguration.DeployDestination("local_folder", folder),
                 },
-                "0123456789abcdef0123456789abcdef");
+                "0123456789abcdef0123456789abcdef",
+            Path.Combine(Path.GetTempPath(), "plantoir-legs-" + Guid.NewGuid().ToString("N") + ".legs"));
             Assert.NotNull(wrapper);
 
             var launchers = new Dictionary<string, string>(StringComparer.Ordinal)

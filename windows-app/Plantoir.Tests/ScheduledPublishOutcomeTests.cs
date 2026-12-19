@@ -851,7 +851,8 @@ public class ScheduledPublishOutcomeTests : IDisposable
         string? path = TaskScheduling.WriteWrapperScript(
             $"Plantoir-outcome-{Guid.NewGuid():N}", folder, Path.Combine(folder, "deploy.ps1"),
             "ICS3U", 1, Path.Combine(folder, "courses", "ICS3U"),
-            Array.Empty<string>(), destinations, "");
+            Array.Empty<string>(), destinations, "",
+            Path.Combine(Path.GetTempPath(), "plantoir-legs-" + Guid.NewGuid().ToString("N") + ".legs"));
         Assert.NotNull(path);
         _wrappers.Add(path!);
         return path!;
