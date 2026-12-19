@@ -76,11 +76,14 @@ public class AssistScenarioTests : IDisposable
         // The marker deploy.py leaves the first time a section goes out.
         // Without it a deploy is REFUSED — the first one asks what to call the
         // website, which only Plantoir can answer — and a rollover needs a
-        // website to be cut loose from.
+        // website to be cut loose from. It names its site, as deploy.py
+        // writes one and as the mac's fixture has it: since #949 S7b3a (the
+        // mac's #899 U3b, round four) a record naming no site is not a
+        // website, so a rollover has nothing to cut the section loose from.
         string sites = Path.Combine(directory, ".netlify_sites");
         Directory.CreateDirectory(sites);
         File.WriteAllText(Path.Combine(sites, $"section{SectionNumber}.json"),
-            $$"""{"name": "{{Course}}-s1-2026-gordon"}""".ToLowerInvariant());
+            $$"""{"id": "last-year", "name": "{{Course}}-s1-2026-gordon"}""".ToLowerInvariant());
 
         // Every /Query answers "no such task", so nothing is scheduled and no
         // /Delete can reach the real Task Scheduler.
