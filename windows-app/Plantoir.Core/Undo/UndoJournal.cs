@@ -450,7 +450,18 @@ internal sealed class UndoJournal
                 if (heldBy.LeftOut is { } leftOut) namedOnTheList.Add(leftOut.Zip);
             }
         }
-        foreach (UndoFoldedStep folded in reading.Folded.Steps.Values)
+        // #949 E3g2's low: the newest step in the list's files (on the list or not) naming each held zip
+        // by heldBy, so an older rolled-back removal never puts back an archive a newer restore holds.
+        var newestStepNaming = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach ((long namingSeq, UndoFoldedStep naming) in reading.Folded.Steps)
+        {
+            if (!naming.Readable) continue;
+            foreach (UndoOp op in naming.Step.Ops)
+            {
+                if (op.HeldBy is { } heldBy) newestStepNaming[heldBy.Zip] = namingSeq;
+            }
+        }
+        foreach ((long seq, UndoFoldedStep folded) in reading.Folded.Steps)
         {
             if (folded.IsOnTheList || !folded.Readable) continue;
             UndoStep step = folded.Step;
@@ -458,7 +469,8 @@ internal sealed class UndoJournal
             // #949 E3g: a step never wholly made renames a removal's held archive back into Archived instead.
             bool neverWhollyMade = folded.State is UndoStepState.Failed or UndoStepState.RolledBack or UndoStepState.Interrupted;
             if (UndoHeldByZip.NamesHeldZips(step) && ReachedRoot(step) is { } heldRoot)
-                UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, heldRoot, namedOnTheList, neverWhollyMade);
+                UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, heldRoot, namedOnTheList, neverWhollyMade,
+                    from => newestStepNaming.TryGetValue(from, out long newest) && newest > seq);
             foreach (UndoOp op in step.Ops)
             {
                 if (op.Kind != UndoOp.StoreHeld) continue;
