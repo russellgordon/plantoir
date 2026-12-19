@@ -179,7 +179,8 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
         Assert.False(Directory.Exists(Place));
         Assert.False(_scheduler.Tasks.ContainsKey(one));
-        Assert.True(File.Exists(archive), "the archive stays in Archived");
+        // #949 E3g (Round 37 number 11): listed again once the course is removed again.
+        Assert.True(File.Exists(archive), "the archive is listed again after Redo");
     }
 
     /// <summary>3. The deploy is read before the zip and turned off only inside the step: one the scheduler will not let go refuses everything.</summary>
@@ -291,12 +292,17 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.Equal("section1", (string?)removal["heldBy"]!["inZip"]);
         Assert.NotNull(removal["heldBy"]!["leftOut"]);
         var named = new List<string>();
+        var moves = new List<string>();
         foreach (JsonNode? op in step["ops"]!.AsArray())
         {
             if ((string?)op!["kind"] == "external") named.Add((string)op["target"]!);
+            // #949 E3g: the archive's own move from the held place back into Archived.
+            else if ((string?)op["kind"] == "move") moves.Add((string)op["from"]! + " -> " + (string)op["to"]!);
             else if ((string?)op["kind"] != "removeTree" && !named.Contains((string)op["path"]!)) named.Add((string)op["path"]!);
         }
         Assert.Equal(new[] { "courses/ICS3U/course_config.json", "scheduledDeploy:" + one }, named);
+        string archiveName = Path.GetFileName(archive);
+        Assert.Equal(new[] { "courses/_backups/.plantoir-undo-held/" + archiveName + " -> courses/_backups/ICS3U/" + archiveName }, moves);
         Assert.Equal(new[] { 2 }, TheCourse().Configuration.SectionNumbers);
         Assert.False(_scheduler.Tasks.ContainsKey(one));
         Assert.True(_scheduler.Tasks.ContainsKey(two), "another section's deploy was touched");
@@ -402,7 +408,10 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
             Assert.Equal(UndoOutcomeKind.NothingToUndo, list.Door().Undo().Kind);
         }
         Assert.Equal(!removed, _scheduler.Tasks.ContainsKey(one));
+        // #949 E3g: settled back, the archive is listed once the list's prune follows recovery.
+        list.Journal.WithLock(writer => list.Door().RecoverThenPrune(writer));
         Assert.Single(Directory.EnumerateFiles(Path.Combine(Courses, "_backups", "ICS3U"), "*.zip"));
+        Assert.Equal(new[] { Path.GetFileName(TheArchive()) }, ListedUnderArchived());
         if (removed)
         {
             // Settled as removed: its held zip is still there, so Undo brings the course back exactly.
@@ -538,5 +547,158 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
 
         Assert.Contains("\"github\"", SectionSettings());
         Assert.Contains(1, TheCourse().Configuration.SectionNumbers);
+    }
+
+    // ---- #949 E3g (Round 37 number 11): listed under Archived exactly while removed ----
+
+    /// <summary>The archives the Archived list itself shows, by file name.</summary>
+    private List<string> ListedUnderArchived()
+    {
+        var names = new List<string>();
+        foreach (ArchivedItem item in Workspace.FindArchivedItems(Folder)) names.Add(Path.GetFileName(item.FilePath));
+        names.Sort(StringComparer.Ordinal);
+        return names;
+    }
+
+    /// <summary>The one archive this test's removal made, wherever it is now (Archived or the held place).</summary>
+    private string TheArchive()
+    {
+        var found = new List<string>();
+        string archived = Path.Combine(Courses, "_backups", "ICS3U");
+        if (Directory.Exists(archived)) found.AddRange(Directory.EnumerateFiles(archived, "*.zip"));
+        foreach (string held in HeldZips())
+        {
+            if (!held.EndsWith("-left-out.zip", StringComparison.Ordinal)) found.Add(held);
+        }
+        return Assert.Single(found);
+    }
+
+    private bool IsHeld(string archiveName) => File.Exists(Path.Combine(HeldPlace, archiveName));
+
+    private static UndoTrashIdentity IdentityAt(string path) =>
+        UndoFileIdentity.ReadingAt(path).Identity ?? throw new Xunit.Sdk.XunitException("no identity at " + path);
+
+    /// <summary>E3g 1. Undo of Remove Course takes its archive off Archived into the held place; Redo lists that very file again, as often as asked.</summary>
+    [Fact]
+    public void UndoRemoveCourseTakesItsArchiveOffArchivedAndRedoListsItAgain()
+    {
+        UndoForThisProcess list = List();
+        string archive = Remove(list);
+        string name = Path.GetFileName(archive);
+        Assert.Equal(new[] { name }, ListedUnderArchived());
+        UndoTrashIdentity identity = IdentityAt(archive);
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.True(CourseIsBackExactly());
+        Assert.Empty(ListedUnderArchived());
+        Assert.True(IsHeld(name), "kept out of sight for Redo");
+        Assert.Equal(identity, IdentityAt(Path.Combine(HeldPlace, name)));
+
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.Equal(new[] { name }, ListedUnderArchived());
+        Assert.Equal(identity, IdentityAt(archive));
+        Assert.False(IsHeld(name));
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.Empty(ListedUnderArchived());
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.Equal(new[] { name }, ListedUnderArchived());
+    }
+
+    /// <summary>E3g 2. The same for Remove Section.</summary>
+    [Fact]
+    public void UndoRemoveSectionTakesItsArchiveOffArchivedAndRedoListsItAgain()
+    {
+        UndoForThisProcess list = List();
+        string archive = RemoveSection(list);
+        string name = Path.GetFileName(archive);
+        Assert.Equal(new[] { name }, ListedUnderArchived());
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.True(File.Exists(Path.Combine(Place, "section1", "index.md")));
+        Assert.Empty(ListedUnderArchived());
+        Assert.True(IsHeld(name));
+
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.Equal(new[] { name }, ListedUnderArchived());
+        Assert.False(IsHeld(name));
+    }
+
+    /// <summary>E3g 3. An archive made earlier, by another removal of the same course, is not touched by an Undo of a later one.</summary>
+    [Fact]
+    public void AnEarlierRemovalsArchiveIsNotTouched()
+    {
+        UndoForThisProcess list = List();
+        string earlier = RemoveSection(list);
+        byte[] earlierBytes = File.ReadAllBytes(earlier);
+        Remove(list);
+        Assert.Equal(2, ListedUnderArchived().Count);
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+
+        Assert.Equal(new[] { Path.GetFileName(earlier) }, ListedUnderArchived());
+        Assert.Equal(earlierBytes, File.ReadAllBytes(earlier));
+    }
+
+    /// <summary>E3g 4. A removal refused before its step is written leaves its archive listed, nothing in the held place.</summary>
+    [Fact]
+    public void ARefusedRemovalLeavesItsArchiveListed()
+    {
+        string one = Scheduled(1);
+        _scheduler.RefusesToDelete.Add(one);
+
+        Assert.Throws<ScheduledDeployRemoval.StillScheduledException>(() => Remove(List()));
+
+        Assert.Equal(new[] { Path.GetFileName(TheArchive()) }, ListedUnderArchived());
+        Assert.Empty(HeldZips());
+    }
+
+    /// <summary>E3g 5. The prune: while the step is on the list the held copy stays; once it leaves, the held copy goes and a listed archive stays.</summary>
+    [Fact]
+    public void ThePruneDeletesAHeldCopyOnlyOnceItsStepLeavesTheListAndKeepsAListedOne()
+    {
+        UndoForThisProcess list = List();
+        string first = Path.GetFileName(Remove(list));
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        list.Journal.WithLock(writer => list.Door().RecoverThenPrune(writer));
+        Assert.True(IsHeld(first), "the held copy went while its step is on the list");
+
+        string second = Path.GetFileName(Remove(list));
+
+        Assert.False(IsHeld(first), "the held copy of a step no longer on the list was kept");
+        Assert.Equal(new[] { second }, ListedUnderArchived());
+    }
+
+    /// <summary>E3g 6. Releasing what a standing removal holds keeps its archive in Archived: it is the teacher's.</summary>
+    [Fact]
+    public void ThePruneOfAStandingRemovalKeepsItsArchive()
+    {
+        UndoForThisProcess list = List();
+        string archive = Remove(list);
+        UndoStep step = Assert.Single(list.Journal.Read().Folded.Steps.Values).Step;
+
+        UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, Folder);
+
+        Assert.True(File.Exists(archive), "the listed archive was deleted");
+        Assert.Equal(new[] { Path.GetFileName(archive) }, ListedUnderArchived());
+    }
+
+    /// <summary>E3g 7. Remove Section stopped part way and settled each way: one copy listed, never two, never none.</summary>
+    [Theory]
+    [InlineData("afterBegin")]
+    [InlineData("beforeApplied")]
+    public void RemoveSectionStoppedPartWayLeavesOneArchiveListed(string point)
+    {
+        UndoForThisProcess list = List();
+        Assert.ThrowsAny<UndoStepStoppedByATestException>(() =>
+            CourseArchiver.ArchiveAndRemoveSection(TheCourse(), 1, Courses, list, Door(list, point)));
+        long seq = list.Journal.Read().Folded.Highest;
+        new UndoDoor(list.Journal, list.Maintainers, trail: list.Trail).JudgeAtOnce(seq);
+
+        list.Journal.WithLock(writer => list.Door().RecoverThenPrune(writer));
+
+        string name = Path.GetFileName(TheArchive());
+        Assert.Equal(new[] { name }, ListedUnderArchived());
+        Assert.False(IsHeld(name));
     }
 }
