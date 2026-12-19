@@ -174,6 +174,16 @@ internal static class ScheduledRunLegs
             // The build's report, planned last into the same step (#1071 D6b,
             // D2c's held report): read once, checked against its line.
             PreviewReportStep.Report? heldReport = handedOver.ReportLine is { } reportLine ? ReportIn(reportLine, reportPath) : null;
+            if (handedOver.ReportLine is null && ReportFoundSomethingIn(reportPath))
+            {
+                // The build ran without capture, so its line went to the
+                // console and none was handed over (the D6b review's L1): the
+                // report is dropped, and D2c's line says so.
+                ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError,
+                    ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, UndoDeployRecord.RecordingWhatTheBuildFound,
+                        UndoDeployOffer.DeployActionKey, null, UndoDeployRecord.TheReportWasDroppedNext),
+                    course.Code, job.Section);
+            }
             UndoDeployStepAnswer answer = UndoDeployRecord.RecordTheDeploysStep(
                 step, course.Code, course.DirectoryPath, job.Section, handedOver.Legs, fragmentsBefore, handedOver.Fingerprint,
                 heldReport, course, out _);
@@ -200,6 +210,16 @@ internal static class ScheduledRunLegs
             try { File.Delete(reportPath); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>Whether the build wrote a report to <paramref name="reportPath"/> that would change a page or the settings.</summary>
+    private static bool ReportFoundSomethingIn(string reportPath)
+    {
+        byte[] bytes;
+        try { bytes = File.ReadAllBytes(reportPath); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        PreviewReportStep.Report? report = PreviewReportStep.ReportIn(bytes);
+        return report is not null && (report.Members.Count > 0 || report.Pages.Count > 0);
     }
 
     /// <summary>The report the build wrote to <paramref name="reportPath"/>, when its bytes are the ones its line names; else null.</summary>
