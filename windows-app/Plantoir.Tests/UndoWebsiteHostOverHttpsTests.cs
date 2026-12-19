@@ -313,7 +313,17 @@ public sealed class UndoWebsiteHostOverHttpsTests
         EditUndoChoice choice = await menu.Choose(true, undo, null);
 
         Assert.True(choice.MovedTheStep);
-        FakeWebsiteHost only = Assert.Single(made);
+        // D5b asks the host about the Redo this Undo leaves on offer, with a host of its own, so
+        // more than one host can be made here. The move's host is the one that rolled back: only
+        // one host did, and that same host took the move's read.
+        var hostsMade = new List<FakeWebsiteHost>();
+        lock (made) hostsMade.AddRange(made);
+        var hostsThatRolledBack = new List<FakeWebsiteHost>();
+        foreach (FakeWebsiteHost host in hostsMade)
+        {
+            if (host.RollBacks().Count > 0) hostsThatRolledBack.Add(host);
+        }
+        FakeWebsiteHost only = Assert.Single(hostsThatRolledBack);
         List<string> calls = only.Calls();
         Assert.Contains("liveAhead netlify s-1", calls);
         Assert.Equal(["makeLive netlify s-1 d-old"], only.RollBacks());
