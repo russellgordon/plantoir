@@ -60,8 +60,8 @@ public static class RollOverFromTheMenu
 
     /// <summary>
     /// The rule, read from the disk and the course's settings: the markers
-    /// through <see cref="AssistWorkspace.MarkersTheReleaseWalks"/> (the very
-    /// paths <see cref="AssistWorkspace.ReleaseSite"/> moves), the destinations
+    /// through <see cref="AssistWorkspace.SectionIsPinned"/> (by the same rule
+    /// the release asks), the destinations
     /// through <c>AllDeployDestinations</c>, and the Cloudflare names this
     /// section's records hold against <paramref name="year"/>.
     /// </summary>
