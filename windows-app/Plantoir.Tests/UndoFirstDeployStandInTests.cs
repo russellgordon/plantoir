@@ -498,17 +498,23 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         string top = Path.GetDirectoryName(_builds)!;
         string marker = Path.Combine(top, "grandchild-saw-the-page.txt");
         string looker = Path.Combine(top, "looker.ps1");
+        string starter = Path.Combine(top, "starter.ps1");
         string stub = Path.Combine(top, "stub-launcher.cmd");
+        // The page and the stub's process id reach the grandchild through its environment.
         File.WriteAllText(looker, string.Join("\r\n",
-            "param($Stub, $Page, $Marker)",
-            "Wait-Process -Id $Stub -ErrorAction SilentlyContinue",
-            "if (Test-Path -LiteralPath (Join-Path $Page 'index.html')) { Set-Content -LiteralPath $Marker -Value 'held' } else { Set-Content -LiteralPath $Marker -Value 'gone' }",
+            "Wait-Process -Id ([int]$env:STUBPID) -ErrorAction SilentlyContinue",
+            "if (Test-Path -LiteralPath (Join-Path $env:ONEPAGE 'index.html')) { $seen = 'held' } else { $seen = 'gone' }",
+            "Set-Content -LiteralPath '" + marker + "' -Value $seen",
+            ""));
+        // Start-Process inherits no handle: the grandchild holds no pipe, but is in the job.
+        File.WriteAllText(starter, string.Join("\r\n",
+            "$env:STUBPID = (Get-CimInstance Win32_Process -Filter ('ProcessId=' + $PID)).ParentProcessId",
+            "Start-Process -WindowStyle Hidden -FilePath powershell -ArgumentList '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + looker + "\"'",
             ""));
         File.WriteAllText(stub, string.Join("\r\n",
             "@echo off",
             "set \"ONEPAGE=%~7\"",
-            // Start-Process inherits no handle: the grandchild holds no pipe, but is in the job.
-            "powershell -NoProfile -NonInteractive -Command \"$stub = (Get-CimInstance Win32_Process -Filter ('ProcessId=' + $PID)).ParentProcessId; Start-Process -WindowStyle Hidden powershell -ArgumentList @('-NoProfile','-NonInteractive','-File','\"\"" + looker + "\"\"','-Stub',$stub,'-Page','\"\"' + $env:ONEPAGE + '\"\"','-Marker','\"\"" + marker + "\"\"')\"",
+            "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + starter + "\"",
             "echo " + UndoDeployRecord.MarkerPrefix + " {\"destination\":\"netlify\",\"site\":\"s-1\",\"after\":\"draft-1\",\"before\":null}",
             "exit /b 0",
             ""));
