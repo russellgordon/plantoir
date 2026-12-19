@@ -807,13 +807,19 @@ internal static class UndoSwap
                 return new UndoRefusal(UndoRefusalKind.FileIsInUse, verdict.File) { SharingViolation = true, DeployFolder = target.RelativePath };
         }
         if (UndoFolderDeploy.Move(folder.Op, folder.Backward, folder.Root, seams, folder.Note) is not { } failed) return null;
+        return RefusalOfAFolderFailure(failed, target.RelativePath);
+    }
+
+    /// <summary>A folder deploy's refused file as the alert reads it: in use, or not written (a full disk said so), the deploy's folder carried.</summary>
+    internal static UndoRefusal RefusalOfAFolderFailure(UndoFolderDeploy.Failure failed, string deployFolder)
+    {
         int error = failed.Error;
         bool partWay = failed.LeftPartWay;
         if (UndoFolderDeploy.IsInUse(error))
-            return new UndoRefusal(UndoRefusalKind.FileIsInUse, failed.File) { SharingViolation = true, DeployFolder = target.RelativePath, LeftAFolderPartWay = partWay };
+            return new UndoRefusal(UndoRefusalKind.FileIsInUse, failed.File) { SharingViolation = true, DeployFolder = deployFolder, LeftAFolderPartWay = partWay };
         if (error == 5 && !IsReadOnly(failed.File))
-            return new UndoRefusal(UndoRefusalKind.FileIsInUse, failed.File) { AccessDenied = true, DeployFolder = target.RelativePath, LeftAFolderPartWay = partWay };
-        return new UndoRefusal(UndoRefusalKind.CouldNotWrite, failed.File) { DiskIsFull = error is 39 or 112, DeployFolder = target.RelativePath, LeftAFolderPartWay = partWay };
+            return new UndoRefusal(UndoRefusalKind.FileIsInUse, failed.File) { AccessDenied = true, DeployFolder = deployFolder, LeftAFolderPartWay = partWay };
+        return new UndoRefusal(UndoRefusalKind.CouldNotWrite, failed.File) { DiskIsFull = error is 39 or 112, DeployFolder = deployFolder, LeftAFolderPartWay = partWay };
     }
 
     /// <summary>

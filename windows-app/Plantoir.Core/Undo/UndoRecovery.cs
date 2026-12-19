@@ -1248,7 +1248,14 @@ internal static class UndoRecovery
         {
             if (op.Kind != UndoOp.FolderDeploy) continue;
             if (UndoFolderDeploy.SettleEveryLeftover(op, root, seams, UndoDoor.NoteFor(step, trail)) is { } notSettled)
+            {
+                // A rename the system refused is said as the move says it, so a
+                // step chosen again gives the alert its first refusal gave (#1071,
+                // D4a2 fix C); one with no error known: cannot tell now, as before.
+                if (notSettled.Error != 0 && op.Destination is { } deployFolder)
+                    return SettleAnswer.AgainFor(UndoSwap.RefusalOfAFolderFailure(notSettled, deployFolder));
                 return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, notSettled.File));
+            }
         }
 
         bool startedFromBefore = phase is UndoPhase.Begin or UndoPhase.Redoing;

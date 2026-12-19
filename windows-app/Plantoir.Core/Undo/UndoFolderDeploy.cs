@@ -256,13 +256,14 @@ internal static class UndoFolderDeploy
         int repaired = 0;
         foreach (string path in FilePaths(op))
         {
-            SettleAnswer answer = SettleTheLeftover(op, path, Under(destination, path), Under(kept, path), seams);
+            int refusedWith = 0;
+            SettleAnswer answer = SettleTheLeftover(op, path, Under(destination, path), Under(kept, path), seams, error => refusedWith = error);
             if (answer == SettleAnswer.Repaired) repaired += 1;
             if (answer == SettleAnswer.CouldNotRepair)
             {
                 if (repaired > 0) note?.Invoke(RepairedWords(repaired));
                 note?.Invoke(NotRepairedWords());
-                return new Failure(Under(destination, path), 0) { LeftPartWay = true };
+                return new Failure(Under(destination, path), refusedWith) { LeftPartWay = true };
             }
         }
         if (repaired > 0) note?.Invoke(RepairedWords(repaired));
@@ -505,7 +506,8 @@ internal static class UndoFolderDeploy
     /// copy that cannot be renamed in is never removed: it may be the only
     /// copy of the teacher's replaced file (FL1).
     /// </summary>
-    internal static SettleAnswer SettleTheLeftover(UndoOp op, string path, string destination, string kept, UndoSeams? seams)
+    /// <param name="refusedWith">Told the system's error when the rename into the held place is refused (#1071, D4a2 fix C: the alert of a step chosen again is the one its first refusal gave).</param>
+    internal static SettleAnswer SettleTheLeftover(UndoOp op, string path, string destination, string kept, UndoSeams? seams, Action<int>? refusedWith = null)
     {
         string destinationCopy = CopyPlace(destination);
         string keptCopy = CopyPlace(kept);
@@ -525,6 +527,7 @@ internal static class UndoFolderDeploy
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
+                    refusedWith?.Invoke(ErrorOf(error));
                     return SettleAnswer.CouldNotRepair;
                 }
                 DeleteIfThere(destinationCopy);
