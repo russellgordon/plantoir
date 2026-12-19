@@ -37,6 +37,9 @@ internal sealed record UndoRefusal(UndoRefusalKind Kind, string? Path = null, in
     /// <summary>A website step whose "before" was not known (#1071 D3a1): a change since that clears the list, with its own words.</summary>
     internal bool WebsiteBeforeUnknown { get; init; }
 
+    /// <summary>A refusal of a folder deploy's move (#1071 D4a1): the deploy's folder (its destination), which the alert names; <see cref="Path"/> is then the file that failed, by its full path.</summary>
+    internal string? DeployFolder { get; init; }
+
     /// <summary>Windows said access denied (Win32 5) on a file that is not read-only: no permission, unless a holder is found (Round 39 number 1).</summary>
     internal bool AccessDenied { get; init; }
 
@@ -105,6 +108,9 @@ internal sealed class UndoSeams
 
     /// <summary>Called with the index and the target's full path just before it is re-read for its swap (a test changes or holds the page there).</summary>
     internal Action<int, string>? BeforeEachSwap { get; init; }
+
+    /// <summary>Called with a folder deploy's destination file once both copies of its exchange stand beside their places and before either rename (#1071 D4a1); true stops the exchange there.</summary>
+    internal Func<string, bool>? FolderExchangeStopsAfterTheCopies { get; init; }
 
     /// <summary>Called with the index and the target's full path after its original is kept and before the rename (a test writes into the page in place there, L4).</summary>
     internal Action<int, string>? BetweenKeepingAndRenaming { get; init; }
@@ -298,6 +304,9 @@ internal static class UndoSwap
                         continue;
                     case UndoSwapChange.SetExternal external:
                         if (places is null || !places.Write(external.Target, external.Expected)) whole = false;
+                        continue;
+                    case UndoSwapChange.FolderMove folder:
+                        if (UndoFolderDeploy.Move(folder.Op, !folder.Backward, folder.Root) is not null) whole = false;
                         continue;
                     case UndoSwapChange.RenameTrashed trashed:
                         if (RenameWithRetries(target.FullPath, trashed.FromFull, replace: false, seams) != 0) whole = false;
@@ -572,6 +581,7 @@ internal static class UndoSwap
     private static string? PlaceLeadingOut(UndoSwapTarget target, string root) => target.Change switch
     {
         UndoSwapChange.SetExternal => null,
+        UndoSwapChange.FolderMove => null,   // a deploy's folder is outside the working folder by design (#1071 D4a1)
         // The places the swap touches are the op's two; should they ever
         // differ in spelling, a place the op does not name that leads out is
         // still named, by the place it changes (as the mac's fallback).
@@ -751,9 +761,38 @@ internal static class UndoSwap
                 if (!found.Matches(external.Expected))
                     return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 return places.Write(external.Target, external.Value) ? null : new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath);
+            case UndoSwapChange.FolderMove folder:
+                return MoveAFolderDeploy(folder, target, seams);
             default:
                 return new UndoRefusal(UndoRefusalKind.NotReadable, target.RelativePath);
         }
+    }
+
+    /// <summary>
+    /// A folder deploy's files moved (#1071 D4a1, the mac's swap of
+    /// <c>folderDeploy</c>): judged once more, then moved. The teacher knows
+    /// the deploy's folder, not the file inside it that failed: the refusal
+    /// carries the folder for the alert and the file for the trail.
+    /// </summary>
+    private static UndoRefusal? MoveAFolderDeploy(UndoSwapChange.FolderMove folder, UndoSwapTarget target, UndoSeams? seams)
+    {
+        UndoFolderDeploy.Verdict verdict = UndoFolderDeploy.VerdictOf(folder.Op, folder.Backward, folder.Root);
+        switch (verdict.Kind)
+        {
+            case UndoFolderDeploy.VerdictKind.ChangedSince:
+                return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
+            case UndoFolderDeploy.VerdictKind.CannotTell:
+                return new UndoRefusal(UndoRefusalKind.CannotTellNow, target.RelativePath);
+            case UndoFolderDeploy.VerdictKind.InUse:
+                return new UndoRefusal(UndoRefusalKind.FileIsInUse, verdict.File) { SharingViolation = true, DeployFolder = target.RelativePath };
+        }
+        if (UndoFolderDeploy.Move(folder.Op, folder.Backward, folder.Root, seams) is not { } failed) return null;
+        int error = failed.Error;
+        if (UndoFolderDeploy.IsInUse(error))
+            return new UndoRefusal(UndoRefusalKind.FileIsInUse, failed.File) { SharingViolation = true, DeployFolder = target.RelativePath };
+        if (error == 5 && !IsReadOnly(failed.File))
+            return new UndoRefusal(UndoRefusalKind.FileIsInUse, failed.File) { AccessDenied = true, DeployFolder = target.RelativePath };
+        return new UndoRefusal(UndoRefusalKind.CouldNotWrite, failed.File) { DiskIsFull = error is 39 or 112, DeployFolder = target.RelativePath };
     }
 
     /// <summary>

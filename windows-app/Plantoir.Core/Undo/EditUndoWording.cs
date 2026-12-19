@@ -84,6 +84,24 @@ internal static class EditUndoWording
     // use names the page; no permission says read-only with File Explorer; a
     // cause Windows cannot tell says the plain fallback.
 
+    // Round 40 number 2 of 2026-12-12-RULINGS-pm (2026-12-18), WINDOWS ONLY:
+    // a file in a folder deploy's destination in use; the file is not named.
+    // Kept here, not in contracts/: every Windows-only undo.wording key is
+    // also listed in the mac's UndoSweepFindingsTests (saidOnlyOnWindows), so
+    // its contract rows are a both-platform piece of their own (#1071 D4a1).
+
+    /// <summary><c>editUndoDeployWebsiteFileInUseByAProgram</c>.</summary>
+    internal const string UndoDeployWebsiteFileInUseByAProgram = "Plantoir could not undo {action}, because {program} is using one of the website's files. Close {program}, then choose Edit > Undo again.";
+
+    /// <summary><c>editRedoDeployWebsiteFileInUseByAProgram</c>.</summary>
+    internal const string RedoDeployWebsiteFileInUseByAProgram = "Plantoir could not redo {action}, because {program} is using one of the website's files. Close {program}, then choose Edit > Redo again.";
+
+    /// <summary><c>editUndoDeployWebsiteFileInUseByAnotherProgram</c>.</summary>
+    internal const string UndoDeployWebsiteFileInUseByAnotherProgram = "Plantoir could not undo {action}, because another program is using one of the website's files. Close any program that has the website's folder open, then choose Edit > Undo again.";
+
+    /// <summary><c>editRedoDeployWebsiteFileInUseByAnotherProgram</c>.</summary>
+    internal const string RedoDeployWebsiteFileInUseByAnotherProgram = "Plantoir could not redo {action}, because another program is using one of the website's files. Close any program that has the website's folder open, then choose Edit > Redo again.";
+
     /// <summary><c>undo.wording.editUndoPageInUseByAProgram</c>.</summary>
     internal const string UndoPageInUseByAProgram = "Plantoir could not undo {action}, because {program} is using “{page}”. Close {program}, then choose Edit > Undo again.";
 
@@ -167,6 +185,27 @@ internal static class EditUndoWording
     }
 
     /// <summary>
+    /// A folder deploy's move refused at a file (#1071 D4a1): shown in use,
+    /// Round 40 number 2 (the file not named); a full disk, its sentence; any
+    /// other failure, Round 33 number 1's first sentence naming the deploy's
+    /// folder (the mac's form).
+    /// </summary>
+    private static EditUndoSaid? DeployFolderWords(UndoOutcome outcome, UndoRefusal refusal, string deployFolder, bool backward, string action, FileHolders? holders)
+    {
+        if (refusal.Kind == UndoRefusalKind.FileIsInUse && ShownInUse(outcome, holders))
+        {
+            string? program = holders is { Kind: FileHoldersKind.OneName } named ? named.Name : null;
+            if (!string.IsNullOrWhiteSpace(program))
+                return Parts(backward ? UndoDeployWebsiteFileInUseByAProgram : RedoDeployWebsiteFileInUseByAProgram, action, program: program);
+            return Parts(backward ? UndoDeployWebsiteFileInUseByAnotherProgram : RedoDeployWebsiteFileInUseByAnotherProgram, action);
+        }
+        if (refusal.Kind == UndoRefusalKind.CouldNotWrite && refusal.DiskIsFull)
+            return Parts(backward ? UndoDiskFull : RedoDiskFull, action);
+        string folderName = System.IO.Path.GetFileName(deployFolder.TrimEnd('\\', '/'));
+        return Parts(backward ? UndoCouldNotBeChanged : RedoCouldNotBeChanged, action, page: folderName);
+    }
+
+    /// <summary>
     /// What is said for an outcome that did not move, or null where none is
     /// ruled: not available and nothing to undo (ruling 10), a refusal with no
     /// ruled words (<see cref="CouldNotGoAhead"/>), a plain item (a Settings change), a busy course not known, a
@@ -185,6 +224,8 @@ internal static class EditUndoWording
         if (outcome.NotTheNamedStep) return null;
         if (outcome.Kind == UndoOutcomeKind.Refused && outcome.Refusal is { Path: { } website } refused && UndoDeployStep.IsWebsiteTarget(website))
             return WebsiteWords(refused, backward, website);
+        if (outcome.Kind == UndoOutcomeKind.Refused && outcome.Refusal is { DeployFolder: { } deployFolder } folderRefusal)
+            return DeployFolderWords(outcome, folderRefusal, deployFolder, backward, judged.Name ?? SettingsChangeAction, holders);
         if (ShownInUse(outcome, holders))
         {
             string? program = holders is { Kind: FileHoldersKind.OneName } named ? named.Name : null;
@@ -333,6 +374,10 @@ internal static class EditUndoWording
                     case UndoRefusalKind.ChangedSince:
                         if (refusal.Others > 0) return path + " changed since and " + refusal.Others + " more";
                         return path + " changed since";
+                    case UndoRefusalKind.FileIsInUse when refusal.DeployFolder is not null:
+                        return path + " in a folder deploy's folder is in use by another program";
+                    case UndoRefusalKind.CouldNotWrite when refusal.DeployFolder is not null:
+                        return "could not write " + path + " in a folder deploy's folder";
                     case UndoRefusalKind.FileIsInUse:
                         return path + " is in use by another program";
                     case UndoRefusalKind.CannotTellNow:

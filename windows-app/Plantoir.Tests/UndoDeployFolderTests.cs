@@ -1,0 +1,321 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Plantoir.Core.Undo;
+using Xunit;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// #1071 D4a1 (Windows' copy of the mac's D4b folder half, with D6b's
+/// copy-beside-then-rename): Undo Deploy and Redo Deploy put a deploy's folder
+/// back, each file by a copy made beside its target, then one rename; a file
+/// changed since, a destination not there, a file in use or not writable, each
+/// refused in its own words. The destination is a temporary folder the test
+/// makes, never a teacher's folder.
+/// </summary>
+public sealed class UndoDeployFolderTests : IDisposable
+{
+    private const string Netlify = "website:TST1O/section1/netlify";
+    private const string Deploy = "Deploy";
+
+    private readonly UndoScribe _scribe = new();
+    private readonly FakeWebsiteHost _host = new();
+    private readonly string _outside = RunOwnedTempFolders.Create("plantoir-d4a1-site-");
+    private readonly string _site;
+    private readonly string _root;
+    private readonly string _keptIn = UndoHeldByZip.HeldPlace + "/deploy-" + Guid.NewGuid().ToString("N");
+    private readonly Dictionary<string, string> _before = new(StringComparer.Ordinal)
+    {
+        ["index.html"] = "old index\n",
+        ["lessons/one.html"] = "old one\n",
+        ["gone.html"] = "removed by the deploy\n",
+        ["lessons/stays.html"] = "not touched\n",
+    };
+    private readonly Dictionary<string, string> _deployed = new(StringComparer.Ordinal)
+    {
+        ["index.html"] = "new index\n",
+        ["lessons/one.html"] = "new one\n",
+        ["new.html"] = "added\n",
+        ["extra/deep/page.html"] = "added deep\n",
+        ["lessons/stays.html"] = "not touched\n",
+    };
+
+    public UndoDeployFolderTests()
+    {
+        _site = Path.Combine(_outside, "site");
+        _root = _scribe.FullPath("A", "");
+    }
+
+    public void Dispose()
+    {
+        foreach (string file in Directory.Exists(_outside) ? Directory.EnumerateFiles(_outside, "*", SearchOption.AllDirectories) : [])
+        {
+            try { File.SetAttributes(file, FileAttributes.Normal); } catch (IOException) { }
+        }
+        try { Directory.Delete(_outside, recursive: true); } catch (IOException) { }
+        _scribe.Dispose();
+    }
+
+    // ---- The step and the move ------------------------------------------------------
+
+    private static string Sha(string text) => UndoCheck.Sha(Encoding.UTF8.GetBytes(text));
+
+    private static void Write(string folder, string path, string text)
+    {
+        string full = Path.Combine(folder, path.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, text);
+    }
+
+    private string At(string path) => Path.Combine(_site, path.Replace('/', Path.DirectorySeparatorChar));
+
+    private string KeptPlace => Path.Combine(_root, _keptIn.Replace('/', Path.DirectorySeparatorChar));
+
+    /// <summary>Every file under <paramref name="folder"/> by its path, with its text.</summary>
+    private static Dictionary<string, string> Files(string folder)
+    {
+        var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!Directory.Exists(folder)) return files;
+        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            files[Path.GetRelativePath(folder, file).Replace('\\', '/')] = File.ReadAllText(file);
+        return files;
+    }
+
+    /// <summary>The folder op as D2b records it, the destination as the deploy left it, the replaced files in the held place.</summary>
+    private JsonObject FolderOp()
+    {
+        foreach ((string path, string text) in _deployed) Write(_site, path, text);
+        var keptFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in new[] { "index.html", "lessons/one.html", "gone.html" })
+        {
+            Write(KeptPlace, path, _before[path]);
+            keptFiles[path] = Sha(_before[path]);
+        }
+        var written = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in new[] { "index.html", "lessons/one.html", "new.html", "extra/deep/page.html" }) written[path] = Sha(_deployed[path]);
+        return UndoDeployStep.FolderDeployOp(_site, 1, _keptIn, keptFiles, written, ["new.html", "extra/deep/page.html", "extra/deep", "extra"]);
+    }
+
+    private Dictionary<string, string> SiteBefore()
+    {
+        var before = new Dictionary<string, string>(_before, StringComparer.Ordinal);
+        return before;
+    }
+
+    private void Deployed(params JsonObject[] otherOps)
+    {
+        var ops = new JsonArray();
+        foreach (JsonObject op in otherOps) ops.Add(op);
+        ops.Add(FolderOp());
+        _scribe.Append(_scribe.BeginLine(1, ops, "A"));
+        _scribe.Event(1, "applied");
+        _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-new"));
+    }
+
+    private async Task<UndoOutcome> Choose(bool backward, UndoSeams? seams = null)
+    {
+        var places = new UndoMovePlaces(_scribe.Places, _host);
+        await places.ReadAheadAsync(_scribe.Fold().Steps[1].Step);
+        UndoDoor door = _scribe.Door(seams: seams, places: places);
+        return backward ? door.Undo() : door.Redo();
+    }
+
+    private static EditUndoSaid? Said(UndoOutcome outcome, bool backward, FileHolders? holders = null) =>
+        EditUndoWording.WhatToSay(outcome, backward, new UndoMenuJudged { Backward = backward, IsEnabled = true, Name = Deploy, Seq = 1, Course = "TST1O", Section = 1 }, holders);
+
+    private static string Whole(EditUndoSaid? said)
+    {
+        Assert.NotNull(said);
+        return said!.Title + " " + said.Message;
+    }
+
+    // ---- Tests ----------------------------------------------------------------------
+
+    [Fact]
+    public void TheDeployIsRecordedAsOneFolderOp()
+    {
+        Deployed();
+        UndoStep step = _scribe.Fold().Steps[1].Step;
+        UndoOp op = Assert.Single(step.Ops);
+        Assert.True(op.Readable, "op readable");
+        Assert.True(step.Readable, "step readable");
+        Assert.Equal(UndoAnswerKind.Step, _scribe.Offer().Undo.Kind);
+        Assert.Equal(UndoOp.FolderDeploy, op.Kind);
+        Assert.True(UndoDeployStep.FolderShapeIsKnown(op));
+        Assert.Equal(["new.html", "extra/deep/page.html", "extra/deep", "extra"], op.Added);
+        Assert.Equal(3, op.KeptFiles!.Count);
+    }
+
+    [Fact]
+    public async Task UndoPutsTheFolderBackAsItWas()
+    {
+        Deployed();
+        UndoOutcome outcome = await Choose(backward: true);
+        Assert.Equal(UndoOutcomeKind.Undone, outcome.Kind);
+        Assert.Null(Said(outcome, backward: true));
+        Assert.Equal(SiteBefore(), Files(_site));
+        Assert.False(Directory.Exists(At("extra")), "the folders the deploy added are gone");
+        Assert.True(Directory.Exists(At("lessons")), "a folder that was there before stays");
+        Assert.True(File.Exists(Path.Combine(KeptPlace, "new.html")), "the held place keeps the deploy's files for Redo");
+    }
+
+    [Fact]
+    public async Task RedoPutsTheDeploysFilesBack()
+    {
+        Deployed();
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        UndoOutcome redone = await Choose(backward: false);
+        Assert.Equal(UndoOutcomeKind.Redone, redone.Kind);
+        Assert.Null(Said(redone, backward: false));
+        Assert.Equal(_deployed, Files(_site));
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        Assert.Equal(SiteBefore(), Files(_site));
+    }
+
+    [Fact]
+    public async Task AnAddedFileChangedSinceIsRefusedWithTheFirstAlert()
+    {
+        Deployed();
+        File.WriteAllText(At("new.html"), "changed by hand\n");
+        Dictionary<string, string> siteNow = Files(_site);
+        UndoOutcome outcome = await Choose(backward: true);
+        Assert.Equal(UndoOutcomeKind.Refused, outcome.Kind);
+        Assert.Equal(UndoRefusalKind.ChangedSince, outcome.Refusal!.Kind);
+        Assert.True(outcome.ClearedTheList, "the list is cleared");
+        Assert.Equal(siteNow, Files(_site));
+        string said = Whole(Said(outcome, backward: true));
+        Assert.StartsWith("Plantoir did not undo Deploy, because “site” has been changed since then.", said, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AReplacedFileChangedSinceIsRefusedWithTheFirstAlert()
+    {
+        Deployed();
+        File.WriteAllText(At("lessons/one.html"), "changed by hand\n");
+        Dictionary<string, string> siteNow = Files(_site);
+        UndoOutcome outcome = await Choose(backward: true);
+        Assert.Equal(UndoRefusalKind.ChangedSince, outcome.Refusal!.Kind);
+        Assert.True(outcome.ClearedTheList);
+        Assert.Equal(siteNow, Files(_site));
+    }
+
+    [Fact]
+    public async Task ADestinationNotThereKeepsTheList()
+    {
+        Deployed();
+        Directory.Move(_site, _site + "-unplugged");
+        UndoOutcome outcome = await Choose(backward: true);
+        Assert.Equal(UndoOutcomeKind.Refused, outcome.Kind);
+        Assert.Equal(UndoRefusalKind.CannotTellNow, outcome.Refusal!.Kind);
+        Assert.False(outcome.ClearedTheList, "the list is kept");
+        Assert.False(Directory.Exists(_site), "nothing was made where the disk was");
+        Assert.NotNull(_scribe.Offer().Head);
+    }
+
+    [Fact]
+    public async Task TheHeldPlaceIsPrunedWithTheStep()
+    {
+        Deployed();
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        UndoStep step = _scribe.Fold().Steps[1].Step;
+        Assert.True(File.Exists(Path.Combine(KeptPlace, "new.html")));
+        UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, _root);
+        Assert.False(Directory.Exists(KeptPlace));
+    }
+
+    [Fact]
+    public async Task AFolderThatCannotBeWrittenNamesTheDeploysFolder()
+    {
+        Deployed();
+        File.SetAttributes(At("lessons/one.html"), FileAttributes.ReadOnly);
+        UndoOutcome outcome = await Choose(backward: true);
+        Assert.Equal(UndoOutcomeKind.Refused, outcome.Kind);
+        EditUndoSaid? said = Said(outcome, backward: true);
+        Assert.NotNull(said);
+        Assert.Equal("Plantoir could not undo Deploy, because “site” could not be changed.", said!.Title);
+        Assert.Equal("Wait a moment, then choose Edit > Undo again.", said.Message);
+        Assert.Equal(_deployed, Files(_site));
+        Assert.Contains("in a folder deploy's folder", EditUndoWording.Reason(outcome), StringComparison.Ordinal);
+        Assert.NotNull(_scribe.Offer().Head);
+    }
+
+    [Fact]
+    public async Task AFileInUseSaysOneOfTheWebsitesFiles()
+    {
+        Deployed();
+        UndoOutcome undo;
+        using (new FileStream(At("index.html"), FileMode.Open, FileAccess.Read, FileShare.None))
+            undo = await Choose(backward: true);
+        Assert.Equal(UndoRefusalKind.FileIsInUse, undo.Refusal!.Kind);
+        Assert.Equal(_deployed, Files(_site));
+        Assert.Equal(At("index.html"), EditUndoWording.FileToAskAbout(undo));
+        Assert.Equal("Plantoir could not undo Deploy, because OneDrive is using one of the website's files. Close OneDrive, then choose Edit > Undo again.",
+                     Whole(Said(undo, true, new FileHolders(FileHoldersKind.OneName, "OneDrive"))));
+        Assert.Equal("Plantoir could not undo Deploy, because another program is using one of the website's files. Close any program that has the website's folder open, then choose Edit > Undo again.",
+                     Whole(Said(undo, true, FileHolders.NoneOrCannotTell)));
+
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        UndoOutcome redo;
+        using (new FileStream(At("index.html"), FileMode.Open, FileAccess.Read, FileShare.None))
+            redo = await Choose(backward: false);
+        Assert.Equal(UndoRefusalKind.FileIsInUse, redo.Refusal!.Kind);
+        Assert.Equal("Plantoir could not redo Deploy, because OneDrive is using one of the website's files. Close OneDrive, then choose Edit > Redo again.",
+                     Whole(Said(redo, false, new FileHolders(FileHoldersKind.OneName, "OneDrive"))));
+        Assert.Equal("Plantoir could not redo Deploy, because another program is using one of the website's files. Close any program that has the website's folder open, then choose Edit > Redo again.",
+                     Whole(Said(redo, false, FileHolders.NoneOrCannotTell)));
+        Assert.Equal(SiteBefore(), Files(_site));
+    }
+
+    [Fact]
+    public async Task NothingIsRemovedBeforeItsCopyStands()
+    {
+        Deployed();
+        var seen = new List<string>();
+        var seams = new UndoSeams
+        {
+            FolderExchangeStopsAfterTheCopies = destinationFile =>
+            {
+                // Between the copies and the renames: every original whole in both places.
+                lock (seen)
+                {
+                    seen.Add(destinationFile);
+                    string path = Path.GetRelativePath(_site, destinationFile).Replace('\\', '/');
+                    if (_deployed.ContainsKey(path) && !(File.Exists(destinationFile) && File.ReadAllText(destinationFile) == _deployed[path])
+                        && seen.Count == 1)
+                        seen.Add("destination not whole: " + path);
+                    if (seen.Count == 1 && path == "extra/deep/page.html" && !File.Exists(UndoFolderDeploy.CopyPlace(Path.Combine(KeptPlace, "extra", "deep", "page.html"))))
+                        seen.Add("no copy beside the held place's file");
+                }
+                return false;
+            },
+        };
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true, seams)).Kind);
+        Assert.Equal("extra/deep/page.html", Path.GetRelativePath(_site, seen[0]).Replace('\\', '/'));
+        Assert.DoesNotContain(seen, entry => entry.StartsWith("destination not whole", StringComparison.Ordinal) || entry.StartsWith("no copy", StringComparison.Ordinal));
+        Assert.Equal(SiteBefore(), Files(_site));
+        foreach (string file in Directory.EnumerateFiles(_site, "*", SearchOption.AllDirectories))
+            Assert.DoesNotContain(UndoFolderDeploy.CopyPrefix, Path.GetFileName(file), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AWebsiteAndAFolderLegAreBothPutBack()
+    {
+        var netlify = new JsonObject
+        {
+            ["kind"] = "external", ["target"] = Netlify,
+            ["before"] = new JsonObject { ["site"] = "s-1", ["version"] = "d-old" },
+            ["after"] = new JsonObject { ["site"] = "s-1", ["version"] = "d-new" },
+        };
+        Deployed(netlify);
+        File.SetAttributes(At("lessons/one.html"), FileAttributes.ReadOnly);
+        UndoOutcome refused = await Choose(backward: true);
+        Assert.Equal(UndoOutcomeKind.Refused, refused.Kind);
+        Assert.Equal(["makeLive netlify s-1 d-old", "makeLive netlify s-1 d-new"], _host.RollBacks());
+        Assert.Equal(_deployed, Files(_site));
+
+        File.SetAttributes(At("lessons/one.html"), FileAttributes.Normal);
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        Assert.Equal("d-old", ((UndoWebsiteLive.Version)_host.Shown("netlify", "s-1")!).Id);
+        Assert.Equal(SiteBefore(), Files(_site));
+    }
+}

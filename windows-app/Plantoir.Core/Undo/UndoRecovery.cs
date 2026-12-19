@@ -540,7 +540,8 @@ internal static class UndoRecovery
     /// </summary>
     internal static string? RootOf(UndoStep step, UndoJournal journal)
     {
-        if (!step.Ops.Any(op => op.PathsNamed.Any())) return "";
+        // A folder deploy's held place is in the working folder, though the op names no course path (#1071 D4a1).
+        if (!step.Ops.Any(op => op.PathsNamed.Any() || op.Kind == UndoOp.FolderDeploy)) return "";
         return journal.ReachedRoot(step);   // #949 E8: its own path, or the one Open Recent folder with its id
     }
 
