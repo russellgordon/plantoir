@@ -625,6 +625,7 @@ public sealed class UndoDeployFolderTests : IDisposable
     [Fact]
     public async Task AStepALiveProcessHoldsIsNotTouched()
     {
+        _scribe.MarkAlive(UndoScribe.AnotherRunningProcess);
         DeployedBy(UndoScribe.AnotherRunningProcess);
         Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AnotherRunningProcess)).Kind);
         Dictionary<string, string> site = Files(_site);
