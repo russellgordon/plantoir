@@ -127,5 +127,61 @@
    "testARedoWhoseExchangeBackIsRefusedIsLeftPartWay"
   ],
   "breaks": "#1111 a2 (L4): the exchange-back's result is ignored: plain failure with the teacher's page only in the held place"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "            let judged: JudgedPutBack = putBackEachFileJudged(op, direction: back, root: root, mover: mover)\n",
+  "replace": "            let judged: JudgedPutBack = JudgedPutBack(result: moveSaying(op, direction: back, root: root, mover: mover), changedByHand: [])\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoGivenUpOnThenAPageNotReachedEditedByHandLeavesTheEdit",
+   "testARedoGivenUpOnThenAPageItMovedEditedByHandKeepsTheOldPage",
+   "testAnUndoGivenUpOnThenAPageNotReachedEditedByHandLeavesTheEdit"
+  ],
+  "breaks": "#1111 a3 (HIGH 1): the judging skipped, every file exchanged back: a page edited by hand goes into the held place"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "                changedByHand.append(path)\n                continue\n",
+  "replace": "                changedByHand.append(path)\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoGivenUpOnThenAPageNotReachedEditedByHandLeavesTheEdit",
+   "testAnUndoGivenUpOnThenAPageNotReachedEditedByHandLeavesTheEdit"
+  ],
+  "breaks": "#1111 a3 (HIGH 1): a file on neither side is exchanged: the teacher's edit taken into the held place"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "            if fileWhoseOldPageIsOnlyHeld(op, startedFromBefore: startedFromBefore, root: root, changedByHand: judged.changedByHand) != nil {\n",
+  "replace": "            if false, fileWhoseOldPageIsOnlyHeld(op, startedFromBefore: startedFromBefore, root: root, changedByHand: judged.changedByHand) != nil {\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoGivenUpOnThenAPageItMovedEditedByHandKeepsTheOldPage"
+  ],
+  "breaks": "#1111 a3 (HIGH 1, Windows' fix D exception): the list cleared, so the held place holding the teacher's only old page is released"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "            if UndoStepsLeftHere.holds(record.step.seq, in: writer.journal) {\n                switch UndoFolderDeploy.putBackTheMovesGivenUp(",
+  "replace": "            if false {\n                switch UndoFolderDeploy.putBackTheMovesGivenUp(",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoGivenUpOnThenAPageItMovedEditedByHandKeepsTheOldPage",
+   "testARedoGivenUpOnIsSettledThenMovedWhenChosenAgain"
+  ],
+  "breaks": "#1111 a3 (review of a2, L3): the put-back at UndoRecovery 151 removed: a given-up step settled from a part-moved folder"
  }
 ]

@@ -77,3 +77,14 @@ Pays M1 of `2026-12-18-review-1111a-mac.md`, with L1, L3, L4.
   RefusedForAnotherChangeTests, JournaledStepTests, UndoActionStepsTests, UndoOpKindsTests,
   UndoKeptPageUnderAVisibleNameTests: 273 passed, 1 skipped (pre-existing), of 274.
 - Must-fail rows: `1111-a-mustfail.json` rows 5 to 9 (mine); rows 1 and 2 re-aimed at the new text, same intent.
+
+## Part a3: the put-back judges each file (2026-12-19)
+
+Writer (Opus), started 00:19, hard stop 01:39. Base 218a4dcc3. Brief `2026-12-19-mac-1111a3-the-put-back-judges-each-file.md`.
+
+- Invariant 1 (review of a2, HIGH 1): `UndoFolderDeploy.putBackEachFileJudged` (shared for #1111 point 2) judges each file by hash after its leftovers are settled: wanted side left, heading-to side exchanged back, neither side (changed by hand) never moved, overwritten or taken into the held place. `putBackTheMovesGivenUp` answers `PutBackAnswer`; at `UndoRecovery.swift` near 151: every verifiable file back, then the ordinary settle closes the step `interrupted` and clears the list (`undo.recoveryCases`); a Redo that had moved the hand-changed page (its old page only in the held place, `fileWhoseOldPageIsOnlyHeld`) stays in flight with `.changedSince(firstPath: deploy folder)`, the held place kept (Windows fix D exception).
+- L2: the judged put-back moves nothing back the other way on a refusal; with the cause still there the first exchange is refused and no file of the deploy folder is rewritten. The door's own forward move after a settle still exchanges back on its refusal (unchanged).
+- Tests (door, `move`): the menu greys a given-up step while a page is changed since, so "chosen again" goes through the list's door (the assistant's path). The fixture's `refusedPartWay` leaves one file (`index.html`) moved, not two of four.
+- Must-fail rows 10 to 13 (mine); not run.
+- NOT done: invariant 2 (MEDIUM 1, settle at a new change), L1 (lease), L4 (menu checks in the new-step tests), the must-fail row for the settle at a new change. Stopped on the token budget.
+- Classes run: UndoDeployFolderAndFirstTests 27 of 27; UndoDeployRealFolderLegTests, UndoDeployStepTests, UndoKeptPlaceSweepTests, UndoScheduledDeployRunStepTests, UndoWebsiteOpFormatTests, UndoWriterScanTests, UndoLaunchRecoveryTests: 65, 1 skipped (pre-existing), 0 failures.
