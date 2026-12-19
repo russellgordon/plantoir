@@ -172,6 +172,7 @@ if ($COURSE_CODE -like '.*') {
     Write-Host ""
     exit 1
 }
+# BEGIN Deploy flags
 $SECTION_NUM = $args[1]
 $DIAGNOSE    = ''
 $TEAM_SLUG   = ''
@@ -180,6 +181,10 @@ $TO_FOLDER = ''
 # Where a folder deploy keeps what it replaces or removes (#1071 D1a): the
 # app's own place, given for its Undo; empty, nothing is kept.
 $KEEP_REPLACED_IN = ''
+# #1071 D4c, Plantoir's own use: a folder holding the one page an Undo of
+# a section's first deploy stands in for the class site. deploy.py uploads
+# it to the section's recorded website and nothing is built or recorded.
+$ONE_PAGE = ''
 $TARGET = 'netlify'
 # Whether --target was typed. Without it, and without --to-folder, the
 # destination comes from the course's own settings (#739, below).
@@ -210,14 +215,28 @@ for ($i = 2; $i -lt $args.Count; $i++) {
     '^--logout$'         { $RESET_TOKEN = $true; continue }
     '^--keep-replaced-in$' { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --keep-replaced-in"; Show-Help; exit 1 }; $KEEP_REPLACED_IN = [string]$args[$i+1]; $i++; continue }
     '^--keep-replaced-in=(.+)$' { $KEEP_REPLACED_IN = [string]$Matches[1]; continue }
+    '^--one-page$'       { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --one-page"; Show-Help; exit 1 }; $ONE_PAGE = [string]$args[$i+1]; $i++; continue }
+    '^--one-page=(.+)$'  { $ONE_PAGE = [string]$Matches[1]; continue }
     default              { Write-Host "Unknown option: $($args[$i])"; Show-Help; exit 1 }
   }
+}
+
+# The one page goes to a website only, and must be a page: deploy.sh's two
+# refusals, in its words (without its picture, as this script's other lines).
+if ($ONE_PAGE -and ($TO_FOLDER -or -not $TARGET_WAS_GIVEN)) {
+  Write-Host "--one-page goes to a website: give it with --target netlify or --target cloudflare. Nothing was uploaded."
+  exit 1
+}
+if ($ONE_PAGE -and -not (Test-Path -LiteralPath (Join-Path $ONE_PAGE 'index.html') -PathType Leaf)) {
+  Write-Host ("No page to upload at {0}. Nothing was uploaded." -f $ONE_PAGE)
+  exit 1
 }
 
 if ($TARGET -ne 'netlify' -and $TARGET -ne 'cloudflare') {
   Write-Host ("Unknown deploy target '{0}'. Use netlify or cloudflare." -f $TARGET)
   exit 1
 }
+# END Deploy flags
 
 # Called immediately before every question this script asks. Under
 # --non-interactive there is nobody to answer it - the deploy was set to
@@ -1251,7 +1270,9 @@ if (-not (Test-Path -LiteralPath $COURSE_DIR_HOST)) {
   exit 1
 }
 
-if (-not (Test-Path -LiteralPath $SECTION_DIR_HOST)) {
+# BEGIN Built site looked for
+# The one page (#1071 D4c) needs no built site, so none is looked for (deploy.sh's same skip).
+if (-not $ONE_PAGE -and -not (Test-Path -LiteralPath $SECTION_DIR_HOST)) {
   Write-Host "Section directory not found on host:"
   Write-Host " $SECTION_DIR_HOST"
   Write-Host ""
@@ -1269,7 +1290,8 @@ if (-not (Test-Path -LiteralPath $SECTION_DIR_HOST)) {
 }
 
 $builtFound = $false
-for ($i = 0; $i -lt 10; $i++) {
+if ($ONE_PAGE) { $builtFound = $true }
+for ($i = 0; $i -lt 10 -and -not $builtFound; $i++) {
   if ((Test-Path -LiteralPath $PUBLIC_DIR_HOST) -and (Get-ChildItem -LiteralPath $PUBLIC_DIR_HOST -Force | Select-Object -First 1)) {
     $builtFound = $true
     break
@@ -1288,6 +1310,7 @@ if (-not $builtFound) {
   Write-Host (" .\preview.bat {0} {1} --build-only" -f $COURSE_CODE, $SECTION_NUM)
   exit 1
 }
+# END Built site looked for
 
 # ======================
 # Publish to a local folder
@@ -1851,14 +1874,15 @@ this computer.
 # ======================
 # Native run (no container)
 # ======================
+# BEGIN Native deploy run
 if ($NATIVE_RUNTIME) {
   $py = Enter-NativeRuntime
   # Asked HERE, before any token is put in the environment below, so the
   # build and its node processes never inherit one (#799; the reasons for
   # this place, and for two call sites, are above Invoke-BuildFirstWhenAsked).
-  # Unconditionally: --reset-token and --logout have exited above, after
-  # clearing the token, and never reach this upload.
-  Invoke-BuildFirstWhenAsked $py
+  # --reset-token and --logout have exited above, after clearing the token,
+  # and never reach this upload. The one page (#1071 D4c) is never built for.
+  if (-not $ONE_PAGE) { Invoke-BuildFirstWhenAsked $py }
   $env:HOST_TZ_OFFSET = $HOST_TZ_OFFSET
   Write-Host ("Deploying {0} S{1} from this PC ..." -f $COURSE_CODE, $SECTION_NUM)
   $deployArgs = @('--host-os','windows')
@@ -1870,6 +1894,8 @@ if ($NATIVE_RUNTIME) {
   # forwarded it would leave a green test suite and an unchanged 45-minute hang.
   if ($NON_INTERACTIVE) { $deployArgs += '--non-interactive' }
   if ($TEAM_SLUG) { $deployArgs += @('--team', $TEAM_SLUG) }
+  # The one page (#1071 D4c), handed to deploy.py as one argument.
+  if ($ONE_PAGE) { $deployArgs += @('--one-page', $ONE_PAGE) }
   # The token rides the child's environment, never a command line: process
   # environments are not persisted anywhere, and wrangler itself reads
   # CLOUDFLARE_API_TOKEN this way.
@@ -1886,3 +1912,4 @@ if ($NATIVE_RUNTIME) {
   $env:CLOUDFLARE_ACCOUNT_ID = $null
   exit $nativeExit
 }
+# END Native deploy run

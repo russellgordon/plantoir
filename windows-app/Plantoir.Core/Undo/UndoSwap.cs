@@ -34,6 +34,9 @@ internal sealed record UndoRefusal(UndoRefusalKind Kind, string? Path = null, in
     /// <summary>Windows said sharing or lock violation (Win32 32 or 33): the file was truly in use (Round 38 number 1; the review of Round 38 Windows, MEDIUM 1).</summary>
     internal bool SharingViolation { get; init; }
 
+    /// <summary>A website step whose "before" was not known (#1071 D3a1): a change since that clears the list, with its own words.</summary>
+    internal bool WebsiteBeforeUnknown { get; init; }
+
     /// <summary>Windows said access denied (Win32 5) on a file that is not read-only: no permission, unless a holder is found (Round 39 number 1).</summary>
     internal bool AccessDenied { get; init; }
 
@@ -739,8 +742,13 @@ internal static class UndoSwap
                 return renamed == 0 ? null : RefusalFor(renamed, trashed.FromFull, target.RelativePath);
             }
             case UndoSwapChange.SetExternal external:
-                // Re-read just before it is set.
-                if (places is null || !places.Read(external.Target).Matches(external.Expected))
+                // Re-read just before it is set; a website through the
+                // readings taken before the lock (#1071 D3a1).
+                if (places is null) return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
+                bool isAWebsite = UndoDeployStep.IsWebsiteTarget(external.Target);
+                UndoExternalReading found = isAWebsite ? places.ReadWebsite(external.Target, external.Expected) : places.Read(external.Target);
+                if (isAWebsite && found.CannotTell) return new UndoRefusal(UndoRefusalKind.CannotTellNow, target.RelativePath);
+                if (!found.Matches(external.Expected))
                     return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 return places.Write(external.Target, external.Value) ? null : new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath);
             default:
