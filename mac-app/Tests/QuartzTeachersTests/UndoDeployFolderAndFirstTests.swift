@@ -264,6 +264,120 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         XCTAssertTrue(trail.contains("could not finish a folder deploy's move that was cut off"), trail)
     }
 
+    // MARK: - A refused exchange (#1111, point 1)
+
+    /// The held place's copy of `path`.
+    func heldFile(_ path: String) throws -> URL {
+        let keptIn: String = try XCTUnwrap(try folderOp().keptIn)
+        return URL(fileURLWithPath: root.path + "/" + keptIn + "/" + path)
+    }
+
+    /// A mover that refuses to rename onto `refusedRename`, to remove
+    /// `refusedRemoval`, and to put back onto `refusedPutBack`; the real
+    /// mover otherwise.
+    func refusingMover(rename refusedRename: URL?, removal refusedRemoval: URL?, putBack refusedPutBack: URL?) -> UndoFolderMover {
+        let standard: UndoFolderMover = UndoFolderMover.standard
+        let renamePath: String? = refusedRename?.standardizedFileURL.path
+        let removalPath: String? = refusedRemoval?.standardizedFileURL.path
+        let putBackPath: String? = refusedPutBack?.standardizedFileURL.path
+        return UndoFolderMover(
+            name: "refusing",
+            rename: { (copy: URL, place: URL) -> Bool in
+                if place.standardizedFileURL.path == renamePath {
+                    return false
+                }
+                return standard.rename(copy, place)
+            },
+            remove: { (place: URL) -> Bool in
+                if place.standardizedFileURL.path == removalPath {
+                    return false
+                }
+                return standard.remove(place)
+            },
+            putBack: { (copy: URL, place: URL) -> Bool in
+                if place.standardizedFileURL.path == putBackPath {
+                    return false
+                }
+                return standard.putBack(copy, place)
+            }
+        )
+    }
+
+    /// Undo or Redo through the list's door, with `mover` moving the files.
+    func move(_ direction: UndoDirection, with mover: UndoFolderMover) throws -> UndoOutcome {
+        let list: UndoJournal = UndoJournal(folderURL: try journal().folderURL, folderMover: mover)
+        let workingFolder: URL = root
+        let places: UndoMovePlaces = UndoMovePlaces(website: host)
+        if direction == .backward {
+            return list.undoNewest(resolveRoot: { _ in workingFolder }, places: places)
+        }
+        return list.redoNewest(resolveRoot: { _ in workingFolder }, places: places)
+    }
+
+    /// A Redo whose rename into the held place of the second of the files
+    /// it moves is refused: every file in the deploy's folder is the
+    /// teacher's own, byte for byte; no spare copy is left; the step is
+    /// back on the Redo list.
+    func testARedoRefusedAtTheHeldFileLeavesTheTeachersFilesInTheFolder() async throws {
+        try await deploy()
+        try await choose(.backward)
+        let mover: UndoFolderMover = refusingMover(rename: try heldFile("index.html"), removal: nil, putBack: nil)
+        let outcome: UndoOutcome = try move(.forward, with: mover)
+        guard case .refused = outcome else {
+            XCTFail("the Redo is refused: \(outcome)")
+            return
+        }
+        XCTAssertEqual(files(under: siteFolder), siteBefore, "every file in the folder is the teacher's own")
+        XCTAssertEqual(copiesLeft(), [], "no spare copy is left")
+        XCTAssertNotNil(try redoCandidate(), "the step is on the Redo list")
+    }
+
+    /// The same for an Undo: every file is the deploy's; the step is on the
+    /// Undo list.
+    func testAnUndoRefusedAtTheHeldFileLeavesTheDeploysFilesInTheFolder() async throws {
+        try await deploy()
+        let deployed: [String: Data] = files(under: siteFolder)
+        let mover: UndoFolderMover = refusingMover(rename: try heldFile("index.html"), removal: nil, putBack: nil)
+        let outcome: UndoOutcome = try move(.backward, with: mover)
+        guard case .refused = outcome else {
+            XCTFail("the Undo is refused: \(outcome)")
+            return
+        }
+        XCTAssertEqual(files(under: siteFolder), deployed, "every file in the folder is the deploy's")
+        XCTAssertEqual(copiesLeft(), [], "no spare copy is left")
+        XCTAssertNotNil(try head(), "the step is on the Undo list")
+    }
+
+    /// A Redo refused at the removal from the held place of a file the
+    /// deploy added (the last file it moves): the added file goes again,
+    /// every earlier file is put back, no spare copy is left.
+    func testARedoRefusedAtTheRemovalLeavesTheTeachersFilesInTheFolder() async throws {
+        try await deploy()
+        try await choose(.backward)
+        let mover: UndoFolderMover = refusingMover(rename: nil, removal: try heldFile("new.html"), putBack: nil)
+        let outcome: UndoOutcome = try move(.forward, with: mover)
+        guard case .refused = outcome else {
+            XCTFail("the Redo is refused: \(outcome)")
+            return
+        }
+        XCTAssertEqual(files(under: siteFolder), siteBefore, "every file in the folder is the teacher's own")
+        XCTAssertEqual(copiesLeft(), [], "no spare copy is left")
+        XCTAssertNotNil(try redoCandidate(), "the step is on the Redo list")
+    }
+
+    /// The put-back refused too: the teacher's old page still exists whole
+    /// in the deploy's folder (beside its place, under the spare copy's
+    /// name), which nothing of the list's clean-up deletes.
+    func testAPutBackRefusedKeepsTheTeachersPageOutsideTheHeldPlace() async throws {
+        try await deploy()
+        try await choose(.backward)
+        let place: URL = siteFolder.appendingPathComponent("index.html")
+        let mover: UndoFolderMover = refusingMover(rename: try heldFile("index.html"), removal: nil, putBack: place)
+        _ = try move(.forward, with: mover)
+        let spare: URL = UndoFolderDeploy.copyPlace(beside: place)
+        XCTAssertEqual(try? Data(contentsOf: spare), siteBefore["index.html"], "the teacher's page is whole in the deploy's folder")
+    }
+
     /// Review of D4b, LOW 1: a folder the deploy added that the teacher
     /// opened in Finder (a lone `.DS_Store`) still goes with Undo.
     func testAnAddedFolderOpenedInFinderStillGoes() async throws {

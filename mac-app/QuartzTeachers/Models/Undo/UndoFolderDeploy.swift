@@ -306,7 +306,7 @@ nonisolated enum UndoFolderDeploy {
     /// already on the side wanted is left. On a failure every file moved is
     /// moved back and the path that failed is returned; nil when every file
     /// went in.
-    static func move(_ op: UndoOp, direction: UndoDirection, root: URL) -> String? {
+    static func move(_ op: UndoOp, direction: UndoDirection, root: URL, mover: UndoFolderMover = UndoFolderMover.standard) -> String? {
         guard let destination = op.destination, let kept = keptPlace(of: op, root: root) else {
             return op.destination ?? ""
         }
@@ -340,10 +340,10 @@ nonisolated enum UndoFolderDeploy {
             if holding(at: atDestination) == wanted.destination && holding(at: atKept) == wanted.kept {
                 continue
             }
-            if !exchange(atDestination, atKept) {
+            if !exchange(atDestination, atKept, mover: mover) {
                 var index: Int = moved.count - 1
                 while index >= 0 {
-                    _ = exchange(destinationURL.appendingPathComponent(moved[index]), kept.appendingPathComponent(moved[index]))
+                    _ = exchange(destinationURL.appendingPathComponent(moved[index]), kept.appendingPathComponent(moved[index]), mover: mover)
                     index -= 1
                 }
                 return path
@@ -368,7 +368,7 @@ nonisolated enum UndoFolderDeploy {
     /// place, so a kill leaves a side with spare copies, or the destination
     /// done and the held place's copy still to go in: `leftover` settles
     /// both.
-    static func exchange(_ first: URL, _ second: URL) -> Bool {
+    static func exchange(_ first: URL, _ second: URL, mover: UndoFolderMover = UndoFolderMover.standard) -> Bool {
         let manager: FileManager = FileManager.default
         let firstHolds: Bool = manager.fileExists(atPath: first.path)
         let secondHolds: Bool = manager.fileExists(atPath: second.path)
@@ -394,15 +394,13 @@ nonisolated enum UndoFolderDeploy {
             return false
         }
         if secondHolds {
-            if !renameInPlace(firstCopy, onto: first) {
+            if !mover.rename(firstCopy, first) {
                 try? manager.removeItem(at: firstCopy)
                 try? manager.removeItem(at: secondCopy)
                 return false
             }
         } else {
-            do {
-                try manager.removeItem(at: first)
-            } catch {
+            if !mover.remove(first) {
                 try? manager.removeItem(at: secondCopy)
                 return false
             }
@@ -413,14 +411,9 @@ nonisolated enum UndoFolderDeploy {
         // The destination is done; from here a failure leaves a leftover
         // `leftover` settles, never a lost file.
         if firstHolds {
-            return renameInPlace(secondCopy, onto: second)
+            return mover.rename(secondCopy, second)
         }
-        do {
-            try manager.removeItem(at: second)
-        } catch {
-            return false
-        }
-        return true
+        return mover.remove(second)
     }
 
     /// One atomic rename of `copy` onto `place`, replacing what is there;
@@ -530,5 +523,53 @@ nonisolated enum UndoFolderDeploy {
         for path in ordered {
             removeIfEmpty(destination.appendingPathComponent(path))
         }
+    }
+}
+
+/// What renames and removes a folder deploy's files during an exchange
+/// (#1111). Given to each list (`UndoJournal.folderMover`), the real one by
+/// default, so a test can refuse one rename, removal or put-back of its own
+/// list without changing anything shared.
+nonisolated struct UndoFolderMover: Sendable, Equatable {
+
+    // MARK: - Stored properties
+
+    /// Which mover this is: two movers are the same when their names are
+    /// (closures cannot be compared).
+    let name: String
+
+    /// One atomic rename of a whole copy onto its place, replacing what is
+    /// there; true when it went in.
+    let rename: @Sendable (URL, URL) -> Bool
+
+    /// Removes a file; true when it is gone.
+    let remove: @Sendable (URL) -> Bool
+
+    /// The put-back's rename of the destination's own file back in.
+    let putBack: @Sendable (URL, URL) -> Bool
+
+    /// The real mover.
+    static let standard: UndoFolderMover = UndoFolderMover(
+        name: "standard",
+        rename: { (copy: URL, place: URL) -> Bool in
+            return UndoFolderDeploy.renameInPlace(copy, onto: place)
+        },
+        remove: { (place: URL) -> Bool in
+            do {
+                try FileManager.default.removeItem(at: place)
+                return true
+            } catch {
+                return false
+            }
+        },
+        putBack: { (copy: URL, place: URL) -> Bool in
+            return UndoFolderDeploy.renameInPlace(copy, onto: place)
+        }
+    )
+
+    // MARK: - Functions
+
+    static func == (left: UndoFolderMover, right: UndoFolderMover) -> Bool {
+        return left.name == right.name
     }
 }

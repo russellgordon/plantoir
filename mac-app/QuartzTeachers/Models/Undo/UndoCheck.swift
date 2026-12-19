@@ -382,7 +382,7 @@ nonisolated enum UndoCheck {
                     folderTargets.append(UndoSwapTarget(
                         url: URL(fileURLWithPath: destination, isDirectory: true),
                         relativePath: destination,
-                        change: .folderDeploy(op: op, root: root, direction: direction)
+                        change: .folderDeploy(op: op, root: root, direction: direction, mover: journal.folderMover)
                     ))
                 }
                 continue
@@ -995,7 +995,7 @@ nonisolated enum UndoSwapChange: Equatable, Sendable {
     case setExternal(target: String, expected: UndoJSON?, value: UndoJSON?)
     /// A folder destination's files exchanged with the step's held place
     /// (#1071 D4b, `UndoFolderDeploy`), judged again just before.
-    case folderDeploy(op: UndoOp, root: URL, direction: UndoDirection)
+    case folderDeploy(op: UndoOp, root: URL, direction: UndoDirection, mover: UndoFolderMover)
     /// A `trash` op's file renamed from `from` (an absolute path: the Trash
     /// place or its place in the working folder) onto the target, one
     /// rename that never replaces, re-checked as a pair first: the file
@@ -1318,9 +1318,9 @@ nonisolated enum UndoSwap {
                     if failsHere || !UndoPlacePath.renameExclusively(target.place, onto: from) {
                         everyOnePutBack = false
                     }
-                case .folderDeploy(let op, let folderRoot, let direction):
+                case .folderDeploy(let op, let folderRoot, let direction, let mover):
                     let back: UndoDirection = direction == .backward ? .forward : .backward
-                    if failsHere || UndoFolderDeploy.move(op, direction: back, root: folderRoot) != nil {
+                    if failsHere || UndoFolderDeploy.move(op, direction: back, root: folderRoot, mover: mover) != nil {
                         everyOnePutBack = false
                     }
                 }
@@ -1580,11 +1580,11 @@ nonisolated enum UndoSwap {
                     leftApartAt.insert(index)
                     refusal = nil
                 }
-            case .folderDeploy(let op, let folderRoot, let direction):
+            case .folderDeploy(let op, let folderRoot, let direction, let mover):
                 // Judged once more, just before its files move.
                 switch UndoFolderDeploy.verdict(op, direction: direction, root: folderRoot) {
                 case .canMove, .alreadyThere:
-                    if let failed = UndoFolderDeploy.move(op, direction: direction, root: folderRoot) {
+                    if let failed = UndoFolderDeploy.move(op, direction: direction, root: folderRoot, mover: mover) {
                         // The teacher knows the deploy's folder, not the
                         // file inside it that failed (Round 33 number 1:
                         // "Undo Deploy to a folder with a file that could
