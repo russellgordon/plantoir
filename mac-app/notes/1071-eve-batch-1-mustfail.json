@@ -1,0 +1,80 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/Tests/QuartzTeachersTests/UndoSweepFindingsTests.swift",
+  "find": "            \"editUndoDeployWebsiteFileInUseByAProgram\", \"editRedoDeployWebsiteFileInUseByAProgram\",\n",
+  "replace": "            \"editRedoDeployWebsiteFileInUseByAProgram\",\n",
+  "classes": [
+   "UndoSweepFindingsTests"
+  ],
+  "mustFail": [
+   "testTheUndoLinesSentencesAreTheContracts"
+  ],
+  "breaks": "a Round 40 Windows-only row is no longer skipped, so the Mac would be asked to say it"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/Tests/QuartzTeachersTests/UndoSweepFindingsTests.swift",
+  "find": "            \"editUndoKeptFilesDeleted\", \"editRedoKeptFilesDeleted\",\n        ]",
+  "replace": "            \"editRedoKeptFilesDeleted\",\n        ]",
+  "classes": [
+   "UndoSweepFindingsTests"
+  ],
+  "mustFail": [
+   "testTheUndoLinesSentencesAreTheContracts"
+  ],
+  "breaks": "a both-platform row the Mac does not say yet is no longer held, so the comparison misses it"
+ },
+ {
+  "row": 3,
+  "file": "contracts/shared-rules.json",
+  "find": "      \"editRedoKeptFilesDeleted\": \"Plantoir could not redo {action}, because the files it keeps for Undo have been deleted from this working folder. To get an earlier version back, restore the course from a backup.\",\n",
+  "replace": "",
+  "classes": [
+   "UndoSweepFindingsTests"
+  ],
+  "mustFail": [
+   "testTheUndoLinesSentencesAreTheContracts"
+  ],
+  "breaks": "a hold outlives its row: notYetSaidOnTheMac names a key the contract no longer has"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/Tests/QuartzTeachersTests/UndoSweepFindingsTests.swift",
+  "find": "        let ours: [String: String] = [\n",
+  "replace": "        let ours: [String: String] = [\n            \"redoRemoveCourseObsidianQuestionWithScheduledDeploys\": \"made up\",\n",
+  "classes": [
+   "UndoSweepFindingsTests"
+  ],
+  "mustFail": [
+   "testTheUndoLinesSentencesAreTheContracts"
+  ],
+  "breaks": "the Mac says a row while it is still held as not yet said, so the hold would never be let go"
+ },
+ {
+  "row": 5,
+  "file": "windows-app/Plantoir.Tests/NamedGapLedger.cs",
+  "find": "\"editUndoKeptFilesDeleted\", \"editRedoKeptFilesDeleted\"),",
+  "replace": "\"editUndoKeptFilesDeleted\", \"editRedoKeptFilesDeletedNoSuchRow\"),",
+  "classes": [
+   "UndoWordingHeldHereTests"
+  ],
+  "mustFail": [
+   "EveryHeldUndoSentenceIsStillInTheContractAndNotYetSaidHere"
+  ],
+  "breaks": "a ledger row holds a key the contract does not have"
+ },
+ {
+  "row": 6,
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoWording.cs",
+  "find": "    internal const string EarlierChangesGone = ",
+  "replace": "    internal const string KeptFilesDeletedMustFail = \"Plantoir could not undo {action}, because the files it keeps for Undo have been deleted from this working folder. To get an earlier version back, restore the course from a backup.\";\n    internal const string EarlierChangesGone = ",
+  "classes": [
+   "UndoWordingHeldHereTests"
+  ],
+  "mustFail": [
+   "EveryHeldUndoSentenceIsStillInTheContractAndNotYetSaidHere"
+  ],
+  "breaks": "Windows says editUndoKeptFilesDeleted while its ledger row still holds it"
+ }
+]
