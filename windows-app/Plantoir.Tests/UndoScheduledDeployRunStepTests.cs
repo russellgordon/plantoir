@@ -640,9 +640,22 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
             Assert.DoesNotContain("date: 2026-09-08", File.ReadAllText(page));
             Assert.False(File.Exists(reportFile), "the report file was left behind");
             string trail = TrailText();
-            Assert.Contains(UndoDeployRecord.RecordingWhatTheBuildFound, trail, StringComparison.Ordinal);
-            Assert.Contains(UndoDeployRecord.TheReportWasDroppedNext, trail, StringComparison.Ordinal);
+            Assert.Equal(1, TimesIn(trail, UndoDeployRecord.RecordingWhatTheBuildFound));
+            Assert.Equal(1, TimesIn(trail, UndoDeployRecord.TheNextBuildFindsThemAgain));
+            Assert.DoesNotContain(UndoDeployRecord.TheReportWasDroppedNext, trail, StringComparison.Ordinal);
         }
+    }
+
+    private static int TimesIn(string text, string words)
+    {
+        int count = 0;
+        int at = text.IndexOf(words, StringComparison.Ordinal);
+        while (at >= 0)
+        {
+            count++;
+            at = text.IndexOf(words, at + words.Length, StringComparison.Ordinal);
+        }
+        return count;
     }
 
     /// <summary>(D6b 6) No leg succeeded: the report lands nothing and its file is removed.</summary>

@@ -181,7 +181,7 @@ internal static class ScheduledRunLegs
                 // report is dropped, and D2c's line says so.
                 ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError,
                     ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, UndoDeployRecord.RecordingWhatTheBuildFound,
-                        UndoDeployOffer.DeployActionKey, null, UndoDeployRecord.TheReportWasDroppedNext),
+                        UndoDeployOffer.DeployActionKey, null, UndoDeployRecord.TheNextBuildFindsThemAgain),
                     course.Code, job.Section);
             }
             UndoDeployStepAnswer answer = UndoDeployRecord.RecordTheDeploysStep(
