@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Undo;
@@ -112,11 +113,11 @@ public sealed class UndoDeployFolderTests : IDisposable
         _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-new"));
     }
 
-    private async Task<UndoOutcome> Choose(bool backward, UndoSeams? seams = null)
+    private async Task<UndoOutcome> Choose(bool backward, UndoSeams? seams = null, long? pid = null)
     {
         var places = new UndoMovePlaces(_scribe.Places, _host);
         await places.ReadAheadAsync(_scribe.Fold().Steps[1].Step);
-        UndoDoor door = _scribe.Door(seams: seams, places: places);
+        UndoDoor door = _scribe.Door(seams: seams, pid: pid, places: places);
         return backward ? door.Undo() : door.Redo();
     }
 
@@ -317,5 +318,126 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
         Assert.Equal("d-old", ((UndoWebsiteLive.Version)_host.Shown("netlify", "s-1")!).Id);
         Assert.Equal(SiteBefore(), Files(_site));
+    }
+
+    // ---- A move cut off part way (#1071 D4a2) ----------------------------------------
+
+    /// <summary>Every temporary copy an exchange left, in the destination or the working folder.</summary>
+    private List<string> CopiesLeft()
+    {
+        var copies = new List<string>();
+        foreach (string folder in new[] { _site, _root })
+        {
+            if (!Directory.Exists(folder)) continue;
+            foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            {
+                if (Path.GetFileName(file).StartsWith(UndoFolderDeploy.CopyPrefix, StringComparison.Ordinal)) copies.Add(file);
+            }
+        }
+        copies.Sort(StringComparer.Ordinal);
+        return copies;
+    }
+
+    /// <summary>Cuts the exchange of the destination's index.html off once at <paramref name="stop"/>, as a process killed there.</summary>
+    private static UndoSeams CutOnce(UndoFolderDeploy.ExchangeStop stop)
+    {
+        var cut = new StrongBox<bool>(false);
+        return new UndoSeams
+        {
+            FolderExchangeStopsAt = (point, destinationFile) =>
+            {
+                lock (cut)
+                {
+                    if (cut.Value || point != stop || Path.GetFileName(destinationFile) != "index.html") return false;
+                    cut.Value = true;
+                    return true;
+                }
+            },
+        };
+    }
+
+    private bool TrailSays(string words)
+    {
+        lock (_scribe.TrailLines)
+        {
+            foreach (UndoTrailLine line in _scribe.TrailLines)
+            {
+                if (line.Words.Contains(words, StringComparison.Ordinal)) return true;
+            }
+        }
+        return false;
+    }
+
+    [Fact]
+    public async Task AnUndoCutAfterTheCopiesGoesInNextTime()
+    {
+        Deployed();
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheCopies), UndoScribe.AProcessThatIsGone)).Kind);
+        Assert.NotEmpty(CopiesLeft());
+
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        Assert.Equal(SiteBefore(), Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.True(TrailSays("finishing a folder deploy's move that was cut off"), "one trail line names the leg");
+    }
+
+    [Fact]
+    public async Task AnUndoCutAfterTheFirstRenameIsFinishedAndNothingIsLost()
+    {
+        Deployed();
+        Dictionary<string, string> deployed = Files(_site);
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AProcessThatIsGone)).Kind);
+        Assert.NotEmpty(CopiesLeft());
+
+        // The menu judges the move as it will stand once settled: never changed since; nothing written by the reading.
+        List<string> copiesBefore = CopiesLeft();
+        UndoOp op = Assert.Single(_scribe.Fold().Steps[1].Step.Ops);
+        Assert.NotEqual(UndoFolderDeploy.VerdictKind.ChangedSince, UndoFolderDeploy.VerdictOf(op, backward: true, _root).Kind);
+        Assert.NotEqual(UndoFolderDeploy.VerdictKind.ChangedSince, UndoFolderDeploy.VerdictOf(op, backward: false, _root).Kind);
+        Assert.Equal(copiesBefore, CopiesLeft());
+
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        Assert.Equal(SiteBefore(), Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.True(TrailSays("finishing a folder deploy's move that was cut off"), "one trail line names the leg");
+        Assert.False(TrailSays("index.html"), "the line names no path");
+
+        Assert.Equal(UndoOutcomeKind.Redone, (await Choose(backward: false)).Kind);
+        Assert.Equal(deployed, Files(_site));
+    }
+
+    [Fact]
+    public async Task ASettleThatCannotRenameStopsTheMoveAndKeepsTheOnlyCopy()
+    {
+        Deployed();
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AProcessThatIsGone)).Kind);
+        List<string> copies = CopiesLeft();
+        string heldCopy = Assert.Single(copies, copy => copy.StartsWith(_root, StringComparison.Ordinal));
+        string heldText = File.ReadAllText(heldCopy);
+
+        var refusing = new UndoSeams { FolderExchangeStopsAt = (point, destinationFile) => point == UndoFolderDeploy.ExchangeStop.AtTheSettleRename };
+        UndoOutcome outcome = await Choose(backward: true, refusing);
+        Assert.NotEqual(UndoOutcomeKind.Undone, outcome.Kind);
+        Assert.Equal(copies, CopiesLeft());
+        Assert.Equal(heldText, File.ReadAllText(heldCopy));
+        Assert.True(TrailSays("could not finish a folder deploy's move that was cut off"), "one trail line names the leg");
+    }
+
+    [Fact]
+    public async Task ARecoveryAtStartSettlesTheLeftover()
+    {
+        Deployed();
+        Dictionary<string, string> deployed = Files(_site);
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AProcessThatIsGone)).Kind);
+        Assert.NotEmpty(CopiesLeft());
+
+        var places = new UndoMovePlaces(_scribe.Places, _host);
+        await places.ReadAheadAsync(_scribe.Fold().Steps[1].Step);
+        _scribe.Door(places: places).Recover();
+
+        // The Undo that died is rolled back: the deploy stands as it was, nothing left beside it.
+        Assert.Equal(deployed, Files(_site));
+        Assert.Empty(CopiesLeft());
+        Assert.True(TrailSays("finishing a folder deploy's move that was cut off"), "one trail line names the leg");
     }
 }
