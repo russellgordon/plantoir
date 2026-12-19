@@ -103,12 +103,15 @@ public sealed class UndoDeployFolderTests : IDisposable
         return before;
     }
 
-    private void Deployed(params JsonObject[] otherOps)
+    private void Deployed(params JsonObject[] otherOps) => DeployedBy(null, otherOps);
+
+    /// <summary>The deploy, its step written by <paramref name="pid"/> (a process now gone, for recovery's tests).</summary>
+    private void DeployedBy(long? pid, params JsonObject[] otherOps)
     {
         var ops = new JsonArray();
         foreach (JsonObject op in otherOps) ops.Add(op);
         ops.Add(FolderOp());
-        _scribe.Append(_scribe.BeginLine(1, ops, "A"));
+        _scribe.Append(pid is { } writer ? _scribe.BeginLine(1, ops, "A", pid: writer) : _scribe.BeginLine(1, ops, "A"));
         _scribe.Event(1, "applied");
         _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-new"));
     }
@@ -371,7 +374,7 @@ public sealed class UndoDeployFolderTests : IDisposable
     [Fact]
     public async Task AnUndoCutAfterTheCopiesGoesInNextTime()
     {
-        Deployed();
+        DeployedBy(UndoScribe.AProcessThatIsGone);
         Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheCopies), UndoScribe.AProcessThatIsGone)).Kind);
         Assert.NotEmpty(CopiesLeft());
 
@@ -390,7 +393,7 @@ public sealed class UndoDeployFolderTests : IDisposable
     [Fact]
     public async Task AnUndoCutAfterTheFirstRenameIsFinishedAndNothingIsLost()
     {
-        Deployed();
+        DeployedBy(UndoScribe.AProcessThatIsGone);
         Dictionary<string, string> deployed = Files(_site);
         Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AProcessThatIsGone)).Kind);
         Assert.NotEmpty(CopiesLeft());
@@ -415,7 +418,7 @@ public sealed class UndoDeployFolderTests : IDisposable
     [Fact]
     public async Task ASettleThatCannotRenameStopsTheMoveAndKeepsTheOnlyCopy()
     {
-        Deployed();
+        DeployedBy(UndoScribe.AProcessThatIsGone);
         Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AProcessThatIsGone)).Kind);
         List<string> copies = CopiesLeft();
         string heldCopy = Assert.Single(copies, copy => copy.StartsWith(_root, StringComparison.Ordinal));
@@ -432,7 +435,7 @@ public sealed class UndoDeployFolderTests : IDisposable
     [Fact]
     public async Task ARecoveryAtStartSettlesTheLeftover()
     {
-        Deployed();
+        DeployedBy(UndoScribe.AProcessThatIsGone);
         Dictionary<string, string> deployed = Files(_site);
         Assert.Equal(UndoOutcomeKind.StoppedByATest, (await Choose(backward: true, CutOnce(UndoFolderDeploy.ExchangeStop.AfterTheFirstRename), UndoScribe.AProcessThatIsGone)).Kind);
         Assert.NotEmpty(CopiesLeft());
