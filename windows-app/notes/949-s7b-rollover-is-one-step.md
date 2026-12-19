@@ -308,3 +308,17 @@ Tests first: a3c5f3020.
 
 Seen in VM A at 68182c83a, the 15 classes: 617 passed, 2 skipped, 0
 failed, of 619.
+
+## S7b2 fix round: the dates already right (2026-12-18 evening)
+
+Writer started 19:43, hard stop 20:53. Base d05137d52 (S7b2b's head). Fixes M1, M2 and L1 of `vm-tools/briefs/2026-12-18-review-949-s7b2a.md`.
+
+- **M1.** `ReleasePublishedPagesForARollover` catches the step's refusal as the mac does on this path (`AssistToolRunner.swift` 5347-5353): "Nothing was changed: …" through `NothingWasChanged(error)`, an `AssistRefusal` both the window and the menu answer. Test: `UndoRolloverStepTests.ADatesAlreadyRightRolloverWhoseRecordCannotBeMovedSaysNothingWasChanged` (window and menu; the record held `FileShare.Read`; every course file unchanged). No mac test of this path was found; it copies the mac's lines.
+- **M2.** Today's undo keeps the mac's two entries, in the mac's order: "set aside the record of pages published last year" (5354), then "started a new website for Section N" holding the records' old and kept places (5998). One recording, finished by `UndoHistory.Recording.DoneInTwo`; an empty half is not remembered (same website: one entry, as before). Test: `TheDatesAlreadyRightRolloverOntoANewWebsiteKeepsTheMacsTwoEntriesForToday`, from the mac's `testARolloverFromTheWindowIsOneStepAndTodaysUndoKeepsItsTwoEntries`.
+- **L1.** Both kill tests compare the settled course against a clean rollover's after-contents (dates, leftovers, records), and the new-website one runs swaps 1 to 8.
+- **L2** (`ReleaseSite` only tests call) not done: re-aiming eleven tests is not a few lines; S7b3, as the review allows. **L3** (typed file name) not done: the door's name for the file is private to the door; exposing it is outside this piece.
+- Rows: `vm-tools/guest/949-s7b2fix-mustfail.json` (3). The rows of s7b2a, s7b2b and s7b1 each still match once at this head.
+
+### Parked (S7b2 fix)
+
+- A dates-already-right step left PART WAY still goes to the caller unsaid (as on `dev` and S7b1): the mac says it with `publishStoppedPartWay(what: "the section's record and website", …)`, and Windows has no constant for that phrase. For the director.
