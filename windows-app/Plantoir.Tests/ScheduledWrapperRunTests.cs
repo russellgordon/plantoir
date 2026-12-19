@@ -106,7 +106,8 @@ public class ScheduledWrapperRunTests : IDisposable
     private (int ExitCode, string Output) RunWrapper(string launcherBody, string? workFolderName = null,
                                                      string deployBody = "Write-Host 'DEPLOY RAN'\nexit 0",
                                                      string destinationType = "local_folder",
-                                                     IReadOnlyDictionary<string, string>? environment = null)
+                                                     IReadOnlyDictionary<string, string>? environment = null,
+                                                     string? destinationPath = null)
     {
         // "work with spaces" by DEFAULT, deliberately. Every fixture here used
         // a space-free temp path at first, and that hid a real defect: the
@@ -125,7 +126,7 @@ public class ScheduledWrapperRunTests : IDisposable
             _lastTaskName, work, Path.Combine(work, "deploy.ps1"),
             "ICS3U", 1, Path.Combine(work, "courses", "ICS3U"),
             Array.Empty<string>(),
-            new[] { new CourseConfiguration.DeployDestination(destinationType, _root) },
+            new[] { new CourseConfiguration.DeployDestination(destinationType, destinationPath ?? _root) },
             "", _lastLegsPath);
         Assert.NotNull(script);
 
@@ -291,6 +292,38 @@ public class ScheduledWrapperRunTests : IDisposable
 
         Assert.True(exitCode == 0, output);
         Assert.Equal(new[] { "leg\t0\t0", replaced }, LegLines());
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+    }
+
+    /// <summary>
+    /// A folder leg's path reaches deploy.ps1 exactly as it was saved (#1071,
+    /// the review of D6a2, M1). Each leg's arguments used to be wrapped in
+    /// quotes with nothing escaped, so a path ending in a backslash (a drive
+    /// root such as <c>E:\</c>, or <c>C:\Sites\pub one\</c>) escaped its own
+    /// closing quote and the leg failed every night: the #749 fault that
+    /// <see cref="ScriptRunner.QuotedArgument"/> already answers.
+    /// </summary>
+    [Theory]
+    [InlineData("pub\\")]
+    [InlineData("pub one")]
+    [InlineData("pub one\\")]
+    public void AFolderLegsPathReachesTheLauncherAsItWasSaved(string folderName)
+    {
+        if (!PowerShellIsAvailable) return;
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+        string saved = Path.Combine(_root, folderName);
+        string received = Path.Combine(_root, "received-" + Guid.NewGuid().ToString("N") + ".txt");
+        string deployBody =
+            "$at = [array]::IndexOf($args, '--to-folder')\n" +
+            "Set-Content -LiteralPath '" + received.Replace("'", "''") + "' -Value @($args.Count, $args[$at + 1]) -Encoding utf8\n" +
+            "exit 0";
+
+        var (exitCode, output) = RunWrapper("Write-Host 'Static build complete.'\nexit 0",
+            deployBody: deployBody, destinationPath: saved);
+
+        Assert.True(exitCode == 0, output);
+        string[] lines = File.ReadAllLines(received);
+        Assert.Equal(new[] { "5", saved }, lines);
         ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
     }
 
