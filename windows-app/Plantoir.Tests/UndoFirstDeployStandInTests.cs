@@ -115,9 +115,12 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         Deployed(FirstDeploy(Netlify, "site", "s-1", "d-new"));
         _scribe.Journal.WithLock(_ => Assert.False(TheLockIsFree()));
         _host.LockIsFree = TheLockIsFree;
+        var inFlightAtTheUpload = new List<bool>();
+        _host.AtEveryStandIn = () => inFlightAtTheUpload.Add(_scribe.Fold().Steps[1].IsInFlight);
         Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
         Assert.Contains("standIn netlify s-1", _host.Calls());
         Assert.Equal(0, _host.StandInsWhileTheLockWasHeld);
+        Assert.Equal([false], inFlightAtTheUpload);
     }
 
     // ---- Cloudflare: uploaded inside the swap, after the legs before it ---------------
@@ -130,11 +133,14 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
             ["kind"] = "external", ["target"] = Netlify, ["before"] = Version("site", "s-1", "d-old"), ["after"] = Version("site", "s-1", "d-new"),
         };
         Deployed(netlifyLeg, FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
-        _scribe.Journal.WithLock(_ => Assert.False(TheLockIsFree()));
-        _host.LockIsFree = TheLockIsFree;
+        // Inside the swap: the step is already in flight (its undoing line
+        // written) when the page is uploaded; Windows' swap runs under the
+        // step's lease with the list's lock let go, as every swap does.
+        var inFlightAtTheUpload = new List<bool>();
+        _host.AtEveryStandIn = () => inFlightAtTheUpload.Add(_scribe.Fold().Steps[1].IsInFlight);
         Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
         Assert.Equal(new UndoWebsiteLive.Version("one-page"), _host.Shown("cloudflare_pages", "p-1"));
-        Assert.Equal(1, _host.StandInsWhileTheLockWasHeld);
+        Assert.Equal([true], inFlightAtTheUpload);
         List<string> calls = _host.Calls();
         int rolled = calls.IndexOf("makeLive netlify s-1 d-old");
         int uploaded = calls.IndexOf("standIn cloudflare_pages p-1");

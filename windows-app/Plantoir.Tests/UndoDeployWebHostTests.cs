@@ -70,8 +70,12 @@ internal sealed class FakeWebsiteHost : IUndoWebsiteHost
     /// <summary>Stand-ins asked while the list's lock was held.</summary>
     internal int StandInsWhileTheLockWasHeld { get; private set; }
 
+    /// <summary>Called at every stand-in, before it answers (a test reads the step's state there).</summary>
+    internal Action? AtEveryStandIn { get; set; }
+
     public string? StandIn(string destination, string site, UndoOnePage page)
     {
+        AtEveryStandIn?.Invoke();
         bool free = LockIsFree?.Invoke() ?? true;
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string file in Directory.Exists(page.Folder) ? Directory.GetFiles(page.Folder) : [])
