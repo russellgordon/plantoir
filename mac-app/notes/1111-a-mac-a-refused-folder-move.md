@@ -88,3 +88,14 @@ Writer (Opus), started 00:19, hard stop 01:39. Base 218a4dcc3. Brief `2026-12-19
 - Must-fail rows 10 to 13 (mine); not run.
 - NOT done: invariant 2 (MEDIUM 1, settle at a new change), L1 (lease), L4 (menu checks in the new-step tests), the must-fail row for the settle at a new change. Stopped on the token budget.
 - Classes run: UndoDeployFolderAndFirstTests 27 of 27; UndoDeployRealFolderLegTests, UndoDeployStepTests, UndoKeptPlaceSweepTests, UndoScheduledDeployRunStepTests, UndoWebsiteOpFormatTests, UndoWriterScanTests, UndoLaunchRecoveryTests: 65, 1 skipped (pre-existing), 0 failures.
+
+## Part b: a cut-off folder move is put back at the next start (2026-12-19)
+
+Writer (Opus), started 00:32, hard stop 01:52. Base 5f3ae295c. Brief `2026-12-19-mac-1111b-a-cut-off-folder-move-is-put-back-at-the-next-start.md`.
+
+- `UndoRecovery.run`, after the schedule check: an `undoing` / `redoing` step of a DEAD process that moves a folder goes through `UndoFolderDeploy.settleACutOffMove` before `settle`. Every file of every folder op on the heading side (`verdict` heading `.alreadyThere`): only the leftovers settled, the settle records it made. A folder not there (`.cannotTell`): left to the settle, which leaves it in flight. Else `putBackEveryFolder` (the shared core of `putBackTheMovesGivenUp`, now counting files) runs part a3's `putBackEachFileJudged` on each folder op on its own (leftovers first; a file on neither side never moved; the held-only exception left in flight, `.changedSince`).
+- `settle(foldersPutBack:)`: files put back before it make the outcome `rolledBack` (one `rolledBackLine`, its count including them), never `nothingTookEffect`; with a file in the way, `interrupted` as before. Given-up-here steps (parts a2/a3) pass 0: unchanged. A live process's step never reaches it (the lease check at the top).
+- Tests (`UndoDeployFolderAndFirstTests`, 7 new). The cut is stood in by `UndoKillPoints` `.afterTheLastSwap` (the folder is the last swap target, `UndoCheck.swift` 593), then the files it had not reached exchanged back through the mover; the next start is `UndoRecoveryLeases.recoverHolding` on a new list whose `processIsAlive` says dead. Red at ac81ff6aa: 4 tests, 10 failures (Redo recorded `done` with the folder mixed; Undo left mixed; copies left).
+- Must-fail rows: `mac-app/notes/1111-b-mustfail.json`, 6; not run.
+- NOT done: the two-folder-ops-in-one-step test (each op is judged on its own in `putBackEveryFolder`'s loop, but no test proves it).
+- Classes run: UndoDeployFolderAndFirstTests 34, UndoLaunchRecoveryTests, UndoWriterScanTests, UndoDeployStepTests, UndoDeployRealFolderLegTests, UndoKeptPlaceSweepTests, UndoStoppedStepTests, UndoJournalContractTests, UndoDeployWebHostTests, UndoActionStepsTests, JournaledStepTests: 176 passed, 1 skipped (pre-existing), of 177.

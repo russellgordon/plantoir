@@ -1,0 +1,84 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "            if isACutOffMove && !writer.journal.processIsAlive(process) && UndoFolderDeploy.movesAFolder(record.step) {",
+  "replace": "            if false {",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoCutAfterOneFileIsPutBackAtTheNextStart",
+   "testAnUndoCutAfterTwoFilesIsPutForwardAtTheNextStart",
+   "testARedoCutThenAPageEditedByHandLeavesTheEditAtTheNextStart"
+  ],
+  "breaks": "#1111 b: recovery trusts the folder's one state (state(of:root:)) for a cut-off move: a part-moved folder read as moved"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "        let answer: PutBackAnswer = putBackEveryFolder(of: record, root: root, mover: mover, filesPutBack: &filesPutBack)",
+  "replace": "        let answer: PutBackAnswer = .everyFileThatCanBeVerifiedIsBack",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoCutAfterOneFileIsPutBackAtTheNextStart",
+   "testAnUndoCutAfterTwoFilesIsPutForwardAtTheNextStart"
+  ],
+  "breaks": "#1111 b: the judged put-back skipped for a mix"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "        if let refusedPath = settleEveryLeftover(of: op, destinationURL: destinationURL, kept: kept) {\n            return JudgedPutBack(result: .refused(path: refusedPath), changedByHand: [])",
+  "replace": "        if let refusedPath = (nil as String?) {\n            return JudgedPutBack(result: .refused(path: refusedPath), changedByHand: [])",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoCutBetweenTheCopiesAndTheRenamesIsPutBackWhole"
+  ],
+  "breaks": "#1111 b: the leftover .plantoir-exchange- copies not settled first"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "                UndoTrailHook.rolledBackLine?(step.course ?? \"\", step.section, phase, putBack)\n",
+  "replace": "",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoCutAfterOneFileIsPutBackAtTheNextStart",
+   "testAnUndoCutAfterTwoFilesIsPutForwardAtTheNextStart"
+  ],
+  "breaks": "#1111 b: the rolled-back trail line dropped"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "            if writer.journal.processIsAlive(process) {\n                // An Undo or Redo of a deploy's folder this process gave up",
+  "replace": "            if false {\n                // An Undo or Redo of a deploy's folder this process gave up",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testACutMoveALiveProcessHoldsIsUntouched"
+  ],
+  "breaks": "#1111 b: the lease check dropped: a live process's cut-off move recovered"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "        if everyFileReached {",
+  "replace": "        if false {",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoCutAfterEveryFileIsRecordedAsMade"
+  ],
+  "breaks": "#1111 b: a move that reached every file put back instead of recorded as made"
+ }
+]

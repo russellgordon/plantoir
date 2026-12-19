@@ -416,6 +416,8 @@ nonisolated enum UndoFolderDeploy {
         /// The paths (inside the deploy's folder) on neither side: changed
         /// by hand since, never touched.
         var changedByHand: [String]
+        /// How many files were exchanged back.
+        var filesPutBack: Int = 0
     }
 
     /// Puts the op back this way FILE BY FILE (#1111 part a3, Windows'
@@ -465,7 +467,7 @@ nonisolated enum UndoFolderDeploy {
         } else {
             removeEmptyFoldersOfRemovedFiles(of: op, in: destinationURL)
         }
-        return JudgedPutBack(result: .moved, changedByHand: changedByHand)
+        return JudgedPutBack(result: .moved, changedByHand: changedByHand, filesPutBack: putBack)
     }
 
     /// The first file changed by hand whose teacher's old page (the op's
@@ -521,6 +523,71 @@ nonisolated enum UndoFolderDeploy {
     /// reads a part-moved folder as moved, so a settle that trusted it would
     /// close a given-up Redo as redone.
     static func putBackTheMovesGivenUp(of record: UndoStepRecord, root: URL, mover: UndoFolderMover) -> PutBackAnswer {
+        var filesPutBack: Int = 0
+        return putBackEveryFolder(of: record, root: root, mover: mover, filesPutBack: &filesPutBack)
+    }
+
+    /// What the next start did with a move a closed process left cut off.
+    struct CutOffAnswer: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        var answer: PutBackAnswer
+        /// How many files that had taken effect were put back; the settle
+        /// that follows records the step rolled back when there were any.
+        var filesPutBack: Int
+    }
+
+    /// An Undo or Redo of a deploy's folder whose process was closed part
+    /// way (#1111 part b, `undo.rule.recovery`), judged FILE BY FILE by
+    /// content hash, never by the folder's one state: when every file of
+    /// every folder op reached the side the move was heading to, only the
+    /// leftover copies are settled and the settle records it made; else
+    /// every folder goes back where the move started
+    /// (`putBackEachFileJudged`: leftovers first, a file changed by hand
+    /// never moved), and the settle records it not made, rolled back, or
+    /// interrupted. A folder op whose deploy folder cannot be judged now
+    /// (not there) is left to the settle, which leaves the step in flight.
+    static func settleACutOffMove(of record: UndoStepRecord, root: URL, mover: UndoFolderMover) -> CutOffAnswer {
+        let heading: UndoDirection
+        switch record.phase {
+        case .undoing:
+            heading = .backward
+        case .redoing:
+            heading = .forward
+        default:
+            return CutOffAnswer(answer: .everyFileThatCanBeVerifiedIsBack, filesPutBack: 0)
+        }
+        var everyFileReached: Bool = true
+        for op in record.step.ops where op.knownKind == .folderDeploy {
+            let reached: Verdict = verdict(op, direction: heading, root: root)
+            if reached == .cannotTell {
+                return CutOffAnswer(answer: .everyFileThatCanBeVerifiedIsBack, filesPutBack: 0)
+            }
+            if reached != .alreadyThere {
+                everyFileReached = false
+            }
+        }
+        if everyFileReached {
+            for op in record.step.ops where op.knownKind == .folderDeploy {
+                guard let destination = op.destination, let kept = keptPlace(of: op, root: root) else {
+                    continue
+                }
+                let destinationURL: URL = URL(fileURLWithPath: destination, isDirectory: true)
+                if settleEveryLeftover(of: op, destinationURL: destinationURL, kept: kept) != nil {
+                    return CutOffAnswer(answer: .notPutBack(folder: destination), filesPutBack: 0)
+                }
+            }
+            return CutOffAnswer(answer: .everyFileThatCanBeVerifiedIsBack, filesPutBack: 0)
+        }
+        var filesPutBack: Int = 0
+        let answer: PutBackAnswer = putBackEveryFolder(of: record, root: root, mover: mover, filesPutBack: &filesPutBack)
+        return CutOffAnswer(answer: answer, filesPutBack: filesPutBack)
+    }
+
+    /// Every folder the step was moving back to the side the move started
+    /// from, each file judged on its own; counts the files put back.
+    static func putBackEveryFolder(of record: UndoStepRecord, root: URL, mover: UndoFolderMover, filesPutBack: inout Int) -> PutBackAnswer {
         let back: UndoDirection
         switch record.phase {
         case .undoing:
@@ -537,6 +604,7 @@ nonisolated enum UndoFolderDeploy {
                 folder = destination
             }
             let judged: JudgedPutBack = putBackEachFileJudged(op, direction: back, root: root, mover: mover)
+            filesPutBack += judged.filesPutBack
             switch judged.result {
             case .moved:
                 break

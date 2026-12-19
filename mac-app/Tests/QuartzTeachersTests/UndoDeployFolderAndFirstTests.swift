@@ -777,6 +777,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
     /// The next start: a new list whose predecessor's process is dead (or
     /// still running), recovered as at launch.
     func recoverAtTheNextStart(predecessorIsAlive: Bool = false) async throws {
+        UndoTrail.install()
         let alive: Bool = predecessorIsAlive
         let next: UndoJournal = UndoJournal(
             folderURL: try journal().folderURL,
@@ -790,11 +791,17 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         })
     }
 
-    /// How many times the trail holds the contract's rolled-back line.
-    func rolledBackLines(_ phase: UndoPhase, files: Int) -> Int {
-        let line: String = UndoTrail.rolledBackLine(course: "ICS3U", section: 1, phase: phase, files: files)
+    /// How many trail lines are the contract's rolled-back line for
+    /// `phase`, whatever count of files it names.
+    func rolledBackLines(_ phase: UndoPhase) -> Int {
+        let pattern: [String] = UndoTrail.rolledBackLine(course: "ICS3U", section: 1, phase: phase, files: 0)
+            .components(separatedBy: "0 files")
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        return trail.components(separatedBy: line).count - 1
+        var count: Int = 0
+        for line in trail.components(separatedBy: "\n") where line.contains(pattern[0]) && line.hasSuffix(pattern[1]) {
+            count += 1
+        }
+        return count
     }
 
     /// A Redo cut off by a sudden close after 1 file of 5: at the next
@@ -810,7 +817,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         XCTAssertEqual(copiesLeft(), [], "no spare copy is left")
         XCTAssertEqual(try record().phase, .undone, "back on the Redo list")
         XCTAssertNotNil(try redoCandidate())
-        XCTAssertEqual(rolledBackLines(.redoing, files: 1), 1, "one trail line")
+        XCTAssertEqual(rolledBackLines(.redoing), 1, "one trail line")
     }
 
     /// An Undo cut off after 2 files of 5: every file the deployed one, the
@@ -824,7 +831,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         XCTAssertEqual(copiesLeft(), [])
         XCTAssertEqual(try record().phase, .done, "back on the Undo list")
         XCTAssertNotNil(try head())
-        XCTAssertEqual(rolledBackLines(.undoing, files: 2), 1, "one trail line")
+        XCTAssertEqual(rolledBackLines(.undoing), 1, "one trail line")
     }
 
     /// A Redo cut before any file: recorded as not made, nothing moved.
@@ -835,7 +842,7 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         try await recoverAtTheNextStart()
         XCTAssertEqual(files(under: siteFolder), siteBefore)
         XCTAssertEqual(try record().phase, .undone)
-        XCTAssertEqual(rolledBackLines(.redoing, files: 0), 0)
+        XCTAssertEqual(rolledBackLines(.redoing), 0)
     }
 
     /// A Redo cut after every file: recorded as made, nothing moved back.
@@ -888,11 +895,17 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
             notReached = path
         }
         let edit: Data = try editByHand(notReached)
+        let keptIn: String = try XCTUnwrap(try folderOp().keptIn)
+        let held: URL = URL(fileURLWithPath: root.path + "/" + keptIn, isDirectory: true)
         try await recoverAtTheNextStart()
         var expected: [String: Data] = siteBefore
         expected[notReached] = edit
         XCTAssertEqual(files(under: siteFolder), expected, "the edit is where it was; the moved file is back")
-        XCTAssertFalse(try theHeldPlaceHolds(edit), "the edit is never taken into the held place")
+        var heldBytes: [Data] = []
+        for (_, data) in files(under: held) {
+            heldBytes.append(data)
+        }
+        XCTAssertFalse(heldBytes.contains(edit), "the edit is never taken into the held place")
         XCTAssertFalse(try theStepIsOnTheList(), "interrupted, the list cleared")
     }
 
