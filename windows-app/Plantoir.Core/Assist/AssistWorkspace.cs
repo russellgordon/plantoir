@@ -3772,7 +3772,15 @@ public sealed partial class AssistWorkspace
             throw RefusalForARolloverThatStopped(error, "the section's class dates", section, released);
         }
 
-        recording.Done();
+        // Onto a new website from the window, today's undo keeps the mac's
+        // TWO entries, in its order: the re-date's, then the website's own
+        // holding the records and set-aside leftovers (AssistToolRunner
+        // 5516-5521, finishTheWebsite); the run file's ruling. From the menu
+        // the mac keeps one (5488-5510), so it stays one here.
+        if (isARollover && newWebsite is not null && !SpeaksFromTheMenu)
+            recording.DoneInTwo(TheWebsitesEntry(released, section), TheRecordsMoved(step, released));
+        else
+            recording.Done();
 
         // Counted apart, because "moved 91 classes" when 26 classes and 65
         // materials moved is a sentence a teacher would rightly query — and
