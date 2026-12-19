@@ -33,3 +33,7 @@ Started 20:58, hard stop 21:48 (50 minutes). Brief `vm-tools/briefs/2026-12-18-e
 - L4: the new `XCTAssertNil(ours[key])` cannot be aimed at alone: any held key put into `ours` also fails `XCTAssertEqual(ours, wording)`, since `wording` skips held keys. It stays for its message. Row 4 now aims at the new `saidOnlyOnWindows` check instead (a Round 40 row deleted from the contract while the Mac still skips it), which only that check sees.
 - L5: Mac `saidOnlyOnWindows` entries are now each asserted still a contract sentence. Windows `UndoWordingHeldHereTests` looks for each sentence also as a C# literal writes it (`\n`, `\"`, `\\` escaped), so the Redo Remove Course hold turns red when Windows says it; the ledger reason no longer says "removed by hand". New must-fail row 7 (Windows) is that break.
 - `Plantoir --write-contracts contracts`: see Runs below.
+
+### Runs (fix round)
+- Mac (xlock, `.dd`): with must-fail row 4 applied by hand, `UndoSweepFindingsTests` red at the new `saidOnlyOnWindows` assertion (line 357) only; restored. Then UndoSweepFindingsTests, RemoveCourseAsksAboutObsidianTests, ScheduledDeployCleanupTests, UndoOpKindsTests: 99 tests, 0 failures. `Plantoir --write-contracts contracts`: no byte changed.
+- Windows (VM B, checkout read back as c73528d60): the five classes' filter (`~ContractTests` matches every contract class): 1995 passed of 1995. Row 7 applied in a local probe commit 4c69f1209 (never pushed, ref deleted): `UndoWordingHeldHereTests` red, 1 of 1. VM parked and unlocked.
