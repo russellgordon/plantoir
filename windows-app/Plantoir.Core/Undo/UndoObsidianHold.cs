@@ -40,6 +40,12 @@ internal static class UndoObsidianHold
         UndoInstallExampleCourse,
         UndoImportForReference,
         UndoKeepACopyForReference,
+
+        /// <summary>Remove Course itself, from the sidebar or the menu bar (#1092): asked in place of its own question.</summary>
+        RemoveCourse,
+
+        /// <summary>Edit ▸ Redo Remove Course (#1092): the course's folder taken out again.</summary>
+        RedoRemoveCourse,
     }
 
     /// <summary>
@@ -91,6 +97,13 @@ internal static class UndoObsidianHold
         "Undo Import for Reference removes the imported course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?";
     internal const string UndoKeepACopyForReferenceWords =
         "Undo Keep a Copy for Reference removes the copy’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?";
+    internal const string RemoveCourseWords =
+        "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?";
+    internal const string RemoveCourseWithScheduledDeploysWords =
+        "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed.\n\n{scheduledDeploys}\n\nProceed, closing Obsidian for you?";
+    internal const string RedoRemoveCourseWords =
+        "Redo Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?";
+    internal const string RemoveCourseButtonWords = "Close Obsidian and Remove";
     internal const string UndoButtonWords = "Close Obsidian and Undo";
     internal const string RedoButtonWords = "Close Obsidian and Redo";
 
@@ -106,6 +119,9 @@ internal static class UndoObsidianHold
             case Question.UndoNewCourse: return UndoNewCourseWords;
             case Question.UndoInstallExampleCourse: return UndoInstallExampleCourseWords;
             case Question.UndoImportForReference: return UndoImportForReferenceWords;
+            case Question.RemoveCourse: return RemoveCourseWords;
+            // The one place Redo Remove Course's question is chosen (batch 5 adds its scheduled deploys here).
+            case Question.RedoRemoveCourse: return RedoRemoveCourseWords;
             default: return UndoKeepACopyForReferenceWords;
         }
     }
@@ -132,6 +148,10 @@ internal static class UndoObsidianHold
                 return "Plantoir did not undo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.";
             case Question.RedoRenameCourse:
                 return "Plantoir did not redo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Redo again.";
+            case Question.RemoveCourse:
+                return "Plantoir did not remove this course, because Obsidian is still open. Close Obsidian, then choose Remove Course again.";
+            case Question.RedoRemoveCourse:
+                return "Plantoir did not redo Remove Course, because Obsidian is still open. Close Obsidian, then choose Edit > Redo again.";
             default:
                 return "Plantoir did not undo " + ActionName(question) + ", because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.";
         }
@@ -145,6 +165,9 @@ internal static class UndoObsidianHold
             case Question.UndoRenameCourse:
             case Question.RedoRenameCourse:
                 return "Rename Course";
+            case Question.RemoveCourse:
+            case Question.RedoRemoveCourse:
+                return "Remove Course";
             case Question.UndoNewCourse:
                 return "New Course";
             case Question.UndoInstallExampleCourse:
@@ -187,6 +210,15 @@ internal static class UndoObsidianHold
                 string pathNow = UndoDoor.FullPath(root, path);
                 if (!WouldBeStranded(pathNow, openVaultPaths)) continue;
                 return new Request(step.Seq, QuestionForTakingOut(step), pathNow, null, openVaultPaths);
+            }
+            // Remove Course's folder is taken out again only by a Redo (#1092);
+            // its Undo puts the folder back, and asks nothing.
+            if (op.Kind == UndoOp.RemoveTree && direction == Direction.Redo && step.ActionKey == "removeCourse" && op.Path is { } removed)
+            {
+                if (!IsACourseFolder(removed)) continue;
+                string pathNow = UndoDoor.FullPath(root, removed);
+                if (!WouldBeStranded(pathNow, openVaultPaths)) continue;
+                return new Request(step.Seq, Question.RedoRemoveCourse, pathNow, null, openVaultPaths);
             }
         }
         return null;

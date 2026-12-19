@@ -115,7 +115,7 @@ public class QuestionDialogScanTests
         ["MainWindow.xaml.cs"] = 2,                // the quit question; the synced folder
         ["Views/AssistantSettingsPane.cs"] = 1,    // Remove the downloaded assistant (D22)
         ["Views/FormBuilders.cs"] = 1,             // Remove a Course Settings list entry
-        ["Views/SidebarPane.xaml.cs"] = 2,         // Remove; (Remove the scheduled deploy asks nothing since #949 S6b, Round 37 number 9); the no-Recycle-Bin question every delete of one file asks (TheTeacherChoseDeleteForGood: Delete Backup, All Backups with one chosen, Delete Archive; #899 W9d and W9e: the confirmations gone)
+        ["Views/SidebarPane.xaml.cs"] = 3,         // Remove; #949 E3f: Remove Course's Obsidian question in its place (#1092), the same Remove alert; (Remove the scheduled deploy asks nothing since #949 S6b, Round 37 number 9); the no-Recycle-Bin question every delete of one file asks (TheTeacherChoseDeleteForGood: Delete Backup, All Backups with one chosen, Delete Archive; #899 W9d and W9e: the confirmations gone)
         ["Views/StartOfYearDialog.cs"] = 1,        // Get Ready's go-ahead (D39); its undo sheet went in #949 E10b
     };
 
