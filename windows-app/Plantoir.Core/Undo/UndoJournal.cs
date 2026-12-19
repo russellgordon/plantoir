@@ -375,6 +375,10 @@ internal sealed class UndoJournal
             foreach (string blob in deletion.Blobs) TryDelete(BlobPath(blob));
             DeleteLeftoverTemporaries();
             ReleaseUnneededHolds(reading);
+            // #1071 eve batch 7: the kept folders of deploys no step names,
+            // their process gone, at the first prune of this list in this
+            // process (after recovery, above).
+            UndoKeptPlaceSweep.SweepOnce(this, writer.Folded);
             bool deletedASegment = false;
             foreach (int number in deletion.Segments.Order())
             {
