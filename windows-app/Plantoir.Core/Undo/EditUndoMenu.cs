@@ -185,7 +185,6 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             _judgedRedo = redoNow?.Asked;
         }
         _redoAsking.RefreshKept();
-        if (redoNow is { } offered) _redoAsking.AskIfNotAsked(offered.Asked, offered.Journal, WebsiteHost, Landed);
     }
 
     /// <summary>The Redo Deploy with a web-host leg the list offers now, when it is step <paramref name="seq"/>; read on the thread pool, without the list's lock.</summary>
