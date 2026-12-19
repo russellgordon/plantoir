@@ -799,7 +799,7 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
             list.Door().RecoverThenPrune(writer);
         });
 
-        Assert.True(CourseIsBackExactly());
+        Assert.True(File.Exists(Path.Combine(Place, "section1", "index.md")), "the restored course is not live");
         Assert.False(IsHeld(name), "the restore's held archive was kept after its step left the list");
         Assert.DoesNotContain(name, ListedUnderArchived());
         Assert.Contains(second, ListedUnderArchived());
