@@ -316,13 +316,7 @@ public sealed class UndoDeployWebHostTests : IDisposable
         Assert.False(outcome.Refusal?.WebsiteBeforeUnknown);
     }
 
-    [Fact]
-    public async Task AFirstDeployIsNotUndoneYet()
-    {
-        Deployed(false, WebsiteOp(Netlify, null, Version("site", "s-1", "d-new")));
-        Assert.Equal(UndoOutcomeKind.NotAvailable, (await Choose(backward: true)).Kind);
-        Assert.Empty(_host.RollBacks());
-    }
+    // A first deploy's Undo stands its one page in: UndoFirstDeployStandInTests (#1071 D4c1).
 
     [Fact]
     public async Task ARedoChangedSinceShowsNoAlert()
