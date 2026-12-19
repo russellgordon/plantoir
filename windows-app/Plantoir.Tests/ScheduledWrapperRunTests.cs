@@ -129,6 +129,11 @@ public class ScheduledWrapperRunTests : IDisposable
             new[] { new CourseConfiguration.DeployDestination(destinationType, destinationPath ?? _root) },
             "", _lastLegsPath, [], null);
         Assert.NotNull(script);
+        // The file the PRODUCT wrote carries the byte order mark (#1112; the
+        // review's L1): the copy below is written again, so it cannot show it.
+        byte[] written = File.ReadAllBytes(script!);
+        Assert.True(written.Length >= 3 && written[0] == 0xEF && written[1] == 0xBB && written[2] == 0xBF,
+                    "the wrapper the product wrote starts with a UTF-8 byte order mark");
 
         string runnable = Path.Combine(_root, Path.GetFileName(script!));
 

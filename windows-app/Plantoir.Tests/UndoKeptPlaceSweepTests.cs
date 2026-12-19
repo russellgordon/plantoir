@@ -201,7 +201,8 @@ public sealed class UndoKeptPlaceSweepTests : IDisposable
         string readOnly = Path.Combine(inner, "photo.png");
         File.WriteAllText(readOnly, "png");
         File.SetAttributes(readOnly, FileAttributes.ReadOnly);
-        File.SetAttributes(Path.Combine(leftover, "Day 1.html"), FileAttributes.ReadOnly);
+        string readOnlyPage = Path.Combine(leftover, "Day 1.html");
+        File.SetAttributes(readOnlyPage, FileAttributes.ReadOnly);
         MakeKeptFolder(scribe, AnotherStepsName);
         StepNaming(scribe, 1, AnotherStepsName);
         try
@@ -209,6 +210,35 @@ public sealed class UndoKeptPlaceSweepTests : IDisposable
             scribe.Prune();
             Assert.False(Directory.Exists(leftover), "the leftover with a read-only file stayed");
             Assert.DoesNotContain(UndoDeployRecord.RemovingAKeptFolder, TrailText());
+        }
+        finally
+        {
+            // Both cleared, so a failed run leaves no folder in temp (the review of #1112, L3).
+            if (File.Exists(readOnly)) File.SetAttributes(readOnly, FileAttributes.Normal);
+            if (File.Exists(readOnlyPage)) File.SetAttributes(readOnlyPage, FileAttributes.Normal);
+        }
+    }
+
+    /// <summary>
+    /// A kept folder no recorded op names, holding a read-only file, is
+    /// removed by <see cref="UndoDeployRecord.RemoveKeptPlaces"/> with no
+    /// error noted: the marks are cleared first (the review of #1112, L2).
+    /// </summary>
+    [Fact]
+    public void AKeptFolderNoOpNamesHoldingAReadOnlyFileIsRemoved()
+    {
+        string kept = Path.Combine(_site, ".plantoir-undo-held", AGonePidsName);
+        Directory.CreateDirectory(Path.Combine(kept, "media"));
+        string readOnly = Path.Combine(kept, "media", "photo.png");
+        File.WriteAllText(readOnly, "png");
+        File.SetAttributes(readOnly, FileAttributes.ReadOnly);
+        var notes = new List<string>();
+        try
+        {
+            UndoDeployLeg leg = new("folder", "a folder", Succeeded: true, ReplacedLine: null, KeptPlace: kept);
+            UndoDeployRecord.RemoveKeptPlaces([leg], new HashSet<string>(), notes.Add);
+            Assert.False(Directory.Exists(kept), "the kept folder with a read-only file stayed");
+            Assert.Empty(notes);
         }
         finally
         {
