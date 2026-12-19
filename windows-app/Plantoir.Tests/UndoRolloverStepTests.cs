@@ -474,13 +474,22 @@ public sealed class UndoRolloverStepTests : IDisposable
     [Fact]
     public void ADatesAlreadyRightStepLeftPartWayIsSaidAsPartWay()
     {
-        LastYearsRecords();
+        LastYearsRecords(onTwoHosts: true);
         RollOver(Workspace(), website: "same");
-        string kept = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
-        Scheduler.RefusesToDelete.Add(kept);
-        var seams = new UndoSeams { PutBackFailsAt = index => index == 0 };
+        var held = new List<FileStream>();
+        var seams = new UndoSeams
+        {
+            // The second record held by another program, the first one's put-back refused.
+            BeforeEachSwap = (index, path) =>
+            {
+                if (index == 1 && File.Exists(path)) held.Add(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read));
+            },
+            PutBackFailsAt = index => index == 0,
+        };
 
-        string said = RollOver(Workspace(seams: seams, places: TaskSchedulerPlaces), website: "new");
+        string said;
+        try { said = RollOver(Workspace(seams: seams), website: "new"); }
+        finally { foreach (FileStream stream in held) stream.Dispose(); }
 
         Assert.Contains(AssistWording.PublishStoppedPartWay("the section's record and website", ""), said);
         Assert.DoesNotContain("Nothing was changed", said);
