@@ -130,6 +130,7 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
             ["kind"] = "external", ["target"] = Netlify, ["before"] = Version("site", "s-1", "d-old"), ["after"] = Version("site", "s-1", "d-new"),
         };
         Deployed(netlifyLeg, FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        _scribe.Journal.WithLock(_ => Assert.False(TheLockIsFree()));
         _host.LockIsFree = TheLockIsFree;
         Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
         Assert.Equal(new UndoWebsiteLive.Version("one-page"), _host.Shown("cloudflare_pages", "p-1"));
