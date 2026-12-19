@@ -47,3 +47,12 @@ Must-fail rows: `vm-tools/guest/1071-wd3a2-mustfail.json`, 8.
 
 ## Set aside (very unlikely)
 - A host answering a redirect: not followed, so no answer ("undo or redo refused", cannot tell now).
+
+## Fix round: a host per move (review MEDIUM 1)
+
+Started 20:04, hard stop 20:54 (2026-12-18).
+
+- `EditUndoMenu` now takes `Func<IUndoWebsiteHost>?` for the website host; `ForTheApp` passes `() => UndoWebsiteHostOverHttps.ForTheApp()`, and `WebsiteHost` calls it at every read. `Move` reads it once per move, so every Undo or Redo Deploy has a new host and its own `UndoWebsiteSecrets`: within one move each credential is read at most once, and nothing (a token, or a failed read) is kept for the next move. The mac does the same (`EditUndoCommands.swift` near 409). `ForFolder` passes the same factory, so the assistant window's moves are fresh too. The static `HttpClient` stays.
+- Tests: `EveryMoveOfTheAppsMenuGetsAHostOfItsOwn` (tests-first commit, seen RED in `vmb`), `TheNextMoveReadsTheCredentialAgain` (a failed first read is read again; a token replaced between moves is the one the next move sends); `EachCredentialIsReadOncePerHost` renamed `...PerMove`. No mac test checks the fresh read; none copied.
+- Rows: `vm-tools/guest/1071-wd3a2-mustfail.json` rows 9 and 10 added, row 6's `old` follows the factory lambda; every row of it and of `1071-wd3a1-mustfail.json` matches exactly once at this head.
+- No new words a teacher sees; no changeable static; the token in no line, log, message or child process.
