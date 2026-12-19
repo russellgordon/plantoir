@@ -229,17 +229,18 @@ public class RolloverWebsiteTests : IDisposable
     {
         string output = Path.Combine(_folder, "courses", "ICS3U", ".merged_output", "section1");
         Directory.CreateDirectory(output);
-        File.WriteAllText(Path.Combine(output, ".netlify_site.json"), "{\"site\":\"last-year\"}");
+        File.WriteAllText(Path.Combine(output, ".netlify_site.json"), "{\"id\":\"last-year\"}");
 
         var release = Open().ReleaseSite(Open().Course("ICS3U"), 1);
 
         Assert.False(File.Exists(Path.Combine(output, ".netlify_site.json")),
             "deploy.py still reads this one and would migrate it back, so a rollover that " +
             "leaves it publishes over last year's site.");
-        Assert.Contains(release.KeptFiles,
-            kept => kept.Contains(".netlify_site.previous-", StringComparison.Ordinal));
-        // Two markers, two entries: the stable one and the legacy one.
-        Assert.Equal(2, release.KeptFiles.Count);
+        // #949 S7b3a: beside the current record it is a leftover, brought in
+        // and set aside on its own, never one of the kept files.
+        Assert.Single(release.KeptFiles);
+        Assert.Single(Directory.GetFiles(Path.Combine(_folder, "courses", "ICS3U", ".netlify_sites"),
+                                         "section1.from-built-output.previous-*.json"));
     }
 
     /// <summary>A release can be taken back, which is what makes it safe to offer.</summary>
@@ -797,7 +798,7 @@ public class RolloverWebsiteTests : IDisposable
         string directory = Path.Combine(_folder, "courses", code, folder);
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, $"section{section}.json"),
-            $$"""{"name": "{{code.ToLowerInvariant()}}-s{{section}}-2026-gordon"}""");
+            $$"""{"id": "{{code.ToLowerInvariant()}}-s{{section}}-2026-gordon", "name": "{{code.ToLowerInvariant()}}-s{{section}}-2026-gordon"}""");
     }
 
     private void Class(string course, string title, string date)

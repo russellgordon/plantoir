@@ -121,7 +121,7 @@ public sealed class RollOverCouldNotTellTests : IDisposable
         string directory = Path.Combine(_course, ".netlify_sites");
         Directory.CreateDirectory(directory);
         string record = Path.Combine(directory, "section1.json");
-        File.WriteAllText(record, """{"name": "ics3u-s1-2025-gordon"}""");
+        File.WriteAllText(record, """{"id": "ics3u-s1-2025-gordon", "name": "ics3u-s1-2025-gordon"}""");
         SortedDictionary<string, string> before = EveryFileAndItsBytes(_course);
 
         string said;

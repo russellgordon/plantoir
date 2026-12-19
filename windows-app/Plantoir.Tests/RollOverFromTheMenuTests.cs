@@ -292,7 +292,7 @@ public sealed class RollOverFromTheMenuTests : IDisposable
         string directory = Path.Combine(_course, folder);
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "section1.json");
-        File.WriteAllText(path, $$"""{"name": "{{name}}"}""");
+        File.WriteAllText(path, $$"""{"id": "{{name}}", "name": "{{name}}"}""");
         return path;
     }
 

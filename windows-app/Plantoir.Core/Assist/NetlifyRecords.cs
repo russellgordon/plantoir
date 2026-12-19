@@ -126,14 +126,17 @@ public static class NetlifyRecords
     {
         var leftovers = new List<string>();
         if (!Directory.Exists(folder)) return leftovers;
+        string first = $"section{section}.{family}.json";
         string start = $"section{section}.{family}.";
         foreach (string path in Directory.EnumerateFiles(folder).Order(StringComparer.Ordinal))
         {
             string name = Path.GetFileName(path);
-            if (!name.StartsWith(start, StringComparison.Ordinal) || !name.EndsWith(".json", StringComparison.Ordinal)) continue;
+            if (name == first) { leftovers.Add(path); continue; }
+            if (!name.StartsWith(start, StringComparison.Ordinal) || !name.EndsWith(".json", StringComparison.Ordinal)
+                || name.Length <= start.Length + ".json".Length) continue;
             string middle = name[start.Length..^".json".Length];
-            if (middle.Length == 0 || (int.TryParse(middle, System.Globalization.NumberStyles.None,
-                                                    System.Globalization.CultureInfo.InvariantCulture, out int k) && k >= 2))
+            if (int.TryParse(middle, System.Globalization.NumberStyles.None,
+                             System.Globalization.CultureInfo.InvariantCulture, out int number) && number >= 2)
                 leftovers.Add(path);
         }
         return leftovers;
