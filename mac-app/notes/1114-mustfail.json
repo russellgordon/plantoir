@@ -1,0 +1,55 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "                    of: record.step, root: root, neverWhollyMade: neverWhollyMade, namedOnTheList: namedOnTheList",
+  "replace": "                    of: record.step, root: root, neverWhollyMade: neverWhollyMade, namedOnTheList: []",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": [
+   "testAnUndoneRemovalsArchiveOutlivesADroppedRestoreOfIt",
+   "testARolledBackRemovalsArchiveRestoredLaterStaysWithTheRestore"
+  ],
+  "breaks": "#1114: the prune passes no set of zips named on the list"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "                        if !isNamed(from, in: namedOnTheList, root: root) {",
+  "replace": "                        if true {",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": [
+   "testARolledBackRemovalsArchiveRestoredLaterStaysWithTheRestore"
+  ],
+  "breaks": "#1114: putBack does not skip an archive a restore on the list names"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "            for zip in held where isInTheHeldPlace(zip.zip) && !isNamed(zip.zip, in: namedOnTheList, root: root) {",
+  "replace": "            for zip in held where isInTheHeldPlace(zip.zip) {",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": [
+   "testAnUndoneRemovalsArchiveOutlivesADroppedRestoreOfIt"
+  ],
+  "breaks": "#1114: the clean-up deletes a held archive whose undone removal is still listed"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoHeldByZip.swift",
+  "find": "                        named.insert(UndoPlacePath.url(root: root, relative: from).standardizedFileURL.path)",
+  "replace": "                        _ = from",
+  "classes": [
+   "UndoRemoveCourseStepTests"
+  ],
+  "mustFail": [
+   "testAnUndoneRemovalsArchiveOutlivesADroppedRestoreOfIt"
+  ],
+  "breaks": "#1114: a removal's move from (its archive held while undone) not counted as named"
+ }
+]

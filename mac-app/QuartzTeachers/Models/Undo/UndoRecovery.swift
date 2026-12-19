@@ -1600,7 +1600,14 @@ nonisolated enum UndoPruning {
             // the step's content, by the same rule.
             if let folder = record.step.workingFolder, let root = resolveRoot(folder) {
                 let neverWhollyMade: Bool = record.phase == .failed || record.phase == .rolledBack || record.phase == .interrupted
-                UndoHeldByZip.releaseZipsInTheHeldPlace(of: record.step, root: root, neverWhollyMade: neverWhollyMade)
+                // Never a zip a step still on the list names (#1114): an
+                // undone removal's archive, or a restore's of it.
+                let namedOnTheList: Set<String> = UndoHeldByZip.zipsNamed(
+                    onTheListOf: writer.fold, inWorkingFolder: folder.id, root: root
+                )
+                UndoHeldByZip.releaseZipsInTheHeldPlace(
+                    of: record.step, root: root, neverWhollyMade: neverWhollyMade, namedOnTheList: namedOnTheList
+                )
             }
         }
     }

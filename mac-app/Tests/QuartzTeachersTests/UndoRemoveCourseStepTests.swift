@@ -806,6 +806,107 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         UndoHeldByZip.releaseZipsInTheHeldPlace(of: record.step, root: root)
         XCTAssertEqual(archives().count, 1, "the archive stays in Archived")
     }
+
+    // MARK: - Tests: the prune knows a removal's archive (#1114)
+
+    /// Restore from Archive of this archive of ICS3U, as the Archived list
+    /// offers it.
+    func restoreFromArchive(_ archive: String) throws {
+        var chosen: ArchivedItem? = nil
+        for item in WorkspaceModel.findArchivedItems(in: coursesURL) where item.fileURL.lastPathComponent == archive {
+            chosen = item
+        }
+        let item: ArchivedItem = try XCTUnwrap(chosen, "the archive is not in the Archived list: " + archive)
+        var courses: [Course] = []
+        if FileManager.default.fileExists(atPath: courseURL.path) {
+            let configURL: URL = courseURL.appendingPathComponent("course_config.json")
+            courses.append(Course(code: "ICS3U", directoryURL: courseURL, configuration: try CourseConfiguration(contentsOf: configURL)))
+        }
+        try CourseRestorer.restore(item, coursesDirectoryURL: coursesURL, courses: courses)
+    }
+
+    /// Another change on the same list: a second course, removed (it never
+    /// touches ICS3U's archive).
+    func removeAnotherCourse() async throws {
+        let otherURL: URL = coursesURL.appendingPathComponent("ICS4U", isDirectory: true)
+        let folder: URL = otherURL.appendingPathComponent("section1/All Classes")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("---\ntitle: Other\n---\nOther.\n".utf8).write(to: folder.appendingPathComponent("Other.md"))
+        let configURL: URL = otherURL.appendingPathComponent("course_config.json")
+        let settings: String = UndoRemoveCourseStepTests.settingsText.replacingOccurrences(of: "ICS3U", with: "ICS4U")
+        try Data(settings.utf8).write(to: configURL)
+        let other: Course = Course(code: "ICS4U", directoryURL: otherURL, configuration: try CourseConfiguration(contentsOf: configURL))
+        let result: ScheduledDeployCleanup.RemovalResult = await removeCourse(other)
+        XCTAssertTrue(result.didRemove, result.problem ?? "")
+    }
+
+    /// The list's prune, as every new step runs it.
+    func prune() throws {
+        let workingRoot: URL = root
+        try journal().withLock { writer in
+            UndoPruning.prune(writer, resolveRoot: { _ in workingRoot })
+        }
+    }
+
+    /// (21) Walk 1: Remove Course; Restore from Archive of its archive;
+    /// Undo; another change (the undone restore leaves the list); Undo
+    /// twice. The undone removal's archive stays held, that very file, and
+    /// Redo Remove Course works.
+    func testAnUndoneRemovalsArchiveOutlivesADroppedRestoreOfIt() async throws {
+        let course: Course = try makeCourse()
+        let removal: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        XCTAssertTrue(removal.didRemove, removal.problem ?? "")
+        let archive: String = try XCTUnwrap(archives().first)
+        guard case .file(let identity) = UndoFileIdentity.read(atPath: backupsURL.appendingPathComponent(archive).path) else {
+            return XCTFail("the archive cannot be read")
+        }
+        try restoreFromArchive(archive)
+        XCTAssertEqual(undo(), .undone(seq: 2), "Undo Restore from Archive")
+        try await removeAnotherCourse()
+        XCTAssertEqual(undo(), .undone(seq: 3), "Undo the other change")
+        XCTAssertEqual(undo(), .undone(seq: 1), "Undo Remove Course")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path), "the course is back")
+        try prune()
+
+        XCTAssertTrue(zipsInTheHeldPlace().contains(archive), "the prune deleted the archive an undone removal on the list names")
+        let heldPath: String = root.appendingPathComponent(UndoHeldByZip.heldPlace).appendingPathComponent(archive).path
+        XCTAssertEqual(UndoFileIdentity.read(atPath: heldPath), .file(identity), "that very archive")
+        XCTAssertEqual(redo(), .redone(seq: 1), "Redo Remove Course")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertEqual(listedUnderArchived(), [archive])
+    }
+
+    /// (22) Walk 2: a Remove Course rolled back; the course gone; that
+    /// archive restored. The prune leaves the restore's held
+    /// archive where its step needs it, and Undo Restore from Archive works.
+    func testARolledBackRemovalsArchiveRestoredLaterStaysWithTheRestore() async throws {
+        let course: Course = try makeCourse()
+        UndoKillPoints.hook = { point in point == .afterBegin }
+        let stopped: ScheduledDeployCleanup.RemovalResult = await removeCourse(course)
+        UndoKillPoints.hook = nil
+        XCTAssertFalse(stopped.didRemove)
+        let workingRoot: URL = root
+        let recoveryPlaces: UndoAppPlaces = places()
+        try UndoJournal(folderURL: listFolder, processIsAlive: { _ in false }).withLock { writer in
+            _ = UndoRecovery.run(writer, resolveRoot: { _ in workingRoot }, places: recoveryPlaces)
+            UndoPruning.prune(writer, resolveRoot: { _ in workingRoot })
+        }
+        let first: String = try XCTUnwrap(listedUnderArchived().first)
+        XCTAssertEqual(listedUnderArchived().count, 1)
+        // The course taken out by other means (a second Remove Course in
+        // the same second would name its archive the same; see the notes).
+        try FileManager.default.removeItem(at: courseURL)
+        try restoreFromArchive(first)
+        XCTAssertTrue(zipsInTheHeldPlace().contains(first), "the restore holds its archive in the held place")
+        try prune()
+
+        XCTAssertTrue(zipsInTheHeldPlace().contains(first), "the prune moved the archive a restore on the list names back into Archived")
+        XCTAssertFalse(listedUnderArchived().contains(first))
+        let newest: Int = try journal().read().orderedSeqs.last ?? 0
+        XCTAssertEqual(undo(), .undone(seq: newest), "Undo Restore from Archive")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: courseURL.path))
+        XCTAssertTrue(listedUnderArchived().contains(first))
+    }
 }
 
 /// Whether test 15's removal has finished, read by its loop.
