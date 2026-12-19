@@ -130,15 +130,17 @@ public sealed class UndoKeptPlaceSweepTests : IDisposable
         else
         {
             if (!alreadyRan) MakeEntry();
-            MakeKeptFolder(scribe, AnotherStepsName);
-            StepNaming(scribe, 1, namedBy == "aStepOnTheList" ? name : AnotherStepsName);
+            // The step on the list names the entry, or another kept folder (the sweep needs a step to find the working folder).
+            string stepNames = namedBy == "aStepOnTheList" ? name : AnotherStepsName;
+            if (stepNames == AnotherStepsName) MakeKeptFolder(scribe, AnotherStepsName);
+            StepNaming(scribe, 1, stepNames);
             scribe.Prune();
             if (alreadyRan)
             {
                 MakeEntry();
                 scribe.Prune();
             }
-            Assert.True(Directory.Exists(Path.Combine(HeldPlace(scribe), AnotherStepsName)), "a folder a step names was removed");
+            if (stepNames == AnotherStepsName) Assert.True(Directory.Exists(Path.Combine(HeldPlace(scribe), AnotherStepsName)), "a folder a step names was removed");
         }
         return isFolder ? !Directory.Exists(place) : !File.Exists(place);
     }
