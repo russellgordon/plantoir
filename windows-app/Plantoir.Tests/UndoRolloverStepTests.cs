@@ -461,8 +461,29 @@ public sealed class UndoRolloverStepTests : IDisposable
             said = RollOver(Workspace(surface), website: "new");
         }
 
-        Assert.Contains(AssistWorkspace.NothingWasChanged(""), said);
+        Assert.Contains(AssistWorkspace.NothingWasChanged("“section1.json” is in use by another program."), said);
         Assert.Equal(before, Contents());
+    }
+
+    /// <summary>
+    /// The dates already right and the step left PART WAY: said with
+    /// <c>wording.publishStoppedPartWay</c> and the mac's own literal for it
+    /// (<c>AssistToolRunner.swift</c> 5351), never as the tool's general
+    /// failure. MUST FAIL with the part-way exception left for no one to say.
+    /// </summary>
+    [Fact]
+    public void ADatesAlreadyRightStepLeftPartWayIsSaidAsPartWay()
+    {
+        LastYearsRecords();
+        RollOver(Workspace(), website: "same");
+        string kept = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        Scheduler.RefusesToDelete.Add(kept);
+        var seams = new UndoSeams { PutBackFailsAt = index => index == 0 };
+
+        string said = RollOver(Workspace(seams: seams, places: TaskSchedulerPlaces), website: "new");
+
+        Assert.Contains(AssistWording.PublishStoppedPartWay("the section's record and website", ""), said);
+        Assert.DoesNotContain("Nothing was changed", said);
     }
 
     [Fact]

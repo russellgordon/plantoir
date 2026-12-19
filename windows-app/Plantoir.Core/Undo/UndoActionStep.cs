@@ -415,12 +415,7 @@ internal sealed class UndoActionStep
     /// new page put where a renamed one stood) is ONE change of that file
     /// (#899 W7b2-1, Make Room for Classes).
     /// </summary>
-    /// <param name="todaysUndoKeepsIt">False, as for <see cref="Write"/>, for a file today's in-memory undo never keeps (a rollover's leftovers, #949 S7b1).</param>
-    internal void Remove(string fullPath, bool todaysUndoKeepsIt = true)
-    {
-        Plan(fullPath, null);
-        if (!todaysUndoKeepsIt) _notForToday.Add(Path.GetFullPath(fullPath));
-    }
+    internal void Remove(string fullPath) => Plan(fullPath, null);
 
     /// <summary>
     /// Plans a folder made whole at <paramref name="fullPath"/>, where nothing

@@ -552,11 +552,10 @@ public sealed partial class AssistWorkspace
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                // A step left part way is said by the mac with its own phrase
-                // for "the section's record and website", which Windows has no
-                // constant for: parked for the director (S7b2 fix notes).
-                if (error is UndoStepLeftPartWayException) throw;
-                throw new AssistRefusal(NothingWasChanged(error));
+                // A step left part way is said with publishStoppedPartWay and
+                // the mac's own literal (AssistToolRunner 5351), as ApplyReDate
+                // says "the section's class dates".
+                throw RefusalForAStepThatStopped(error, "the section's record and website", section);
             }
             recording.DoneInTwo($"started a new website for Section {section}", TheRecordsMoved(step, released));
         }
