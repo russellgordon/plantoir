@@ -362,11 +362,19 @@ nonisolated enum UndoHeldByZip {
     /// The working folder is told by its own identifier, never by how its
     /// path is spelled.
     static func zipsNamedOnTheList(_ journal: UndoJournal, root: URL) -> Set<String> {
-        var named: Set<String> = []
         guard let folderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root),
               let fold = try? journal.read() else {
-            return named
+            return []
         }
+        return zipsNamed(onTheListOf: fold, inWorkingFolder: folderID, root: root)
+    }
+
+    /// Every zip a step on the list of `fold` names in the working folder
+    /// told by `folderID`, as absolute paths in it (`root`): read inside
+    /// the lock by the list's own prune (#1114), as `zipsNamedOnTheList`
+    /// reads it outside.
+    static func zipsNamed(onTheListOf fold: UndoFold, inWorkingFolder folderID: String, root: URL) -> Set<String> {
+        var named: Set<String> = []
         for record in fold.stepsOnTheList {
             guard let folder = record.step.workingFolder, folder.id.lowercased() == folderID.lowercased() else {
                 continue
@@ -412,7 +420,14 @@ nonisolated enum UndoHeldByZip {
     /// by recovery): it is put back where `heldBy` names it, listed under
     /// Archived as a refused removal's archive always was, never deleted
     /// (Round 37 number 11).
-    static func releaseZipsInTheHeldPlace(of step: UndoStep, root: URL, neverWhollyMade: Bool = false) {
+    ///
+    /// `namedOnTheList` (#1114): the zips a step still on the list names
+    /// (`zipsNamed(onTheListOf:inWorkingFolder:root:)`), as absolute paths.
+    /// One of them is neither deleted nor put back: an undone removal's
+    /// archive, or a restore's, is that step's to keep.
+    static func releaseZipsInTheHeldPlace(
+        of step: UndoStep, root: URL, neverWhollyMade: Bool = false, namedOnTheList: Set<String> = []
+    ) {
         for op in step.ops {
             var held: [(zip: String, identity: UndoFileIdentity)] = []
             // The leftOut zip of a `replaceContents` (#899 u7-5a), by the same
@@ -433,7 +448,9 @@ nonisolated enum UndoHeldByZip {
                 // 11: a removal's archive, held there while it is undone).
                 if let from = zipNow(of: op, in: step, direction: .forward), from != heldBy.zip {
                     if neverWhollyMade {
-                        putBack(from, at: heldBy.zip, identity: heldBy.identity, root: root)
+                        if !isNamed(from, in: namedOnTheList, root: root) {
+                            putBack(from, at: heldBy.zip, identity: heldBy.identity, root: root)
+                        }
                     } else {
                         held.append((zip: from, identity: heldBy.identity))
                     }
@@ -442,7 +459,7 @@ nonisolated enum UndoHeldByZip {
                     held.append((zip: leftOut.zip, identity: leftOut.identity))
                 }
             }
-            for zip in held where isInTheHeldPlace(zip.zip) {
+            for zip in held where isInTheHeldPlace(zip.zip) && !isNamed(zip.zip, in: namedOnTheList, root: root) {
                 let zipPath: String = UndoPlacePath.join(root: root.path, relative: zip.zip)
                 if UndoFileIdentity.read(atPath: zipPath) == .file(zip.identity) {
                     try? FileManager.default.removeItem(atPath: zipPath)
@@ -456,6 +473,13 @@ nonisolated enum UndoHeldByZip {
                 try? FileManager.default.removeItem(atPath: keptPath)
             }
         }
+    }
+
+    /// Whether a zip's path inside the working folder is one of `named`,
+    /// absolute paths as `zipsNamed(onTheListOf:inWorkingFolder:root:)`
+    /// spells them.
+    static func isNamed(_ zip: String, in named: Set<String>, root: URL) -> Bool {
+        return named.contains(UndoPlacePath.url(root: root, relative: zip).standardizedFileURL.path)
     }
 
     /// Renames that very zip (`identity`) in the held place at `from` back
