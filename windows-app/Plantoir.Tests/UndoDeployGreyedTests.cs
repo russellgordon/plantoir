@@ -267,10 +267,17 @@ public sealed class UndoDeployGreyedTests : IDisposable
     {
         Deployed(WebsiteOp(Netlify));
         var facts = new StandInFacts();
-        int caller = Environment.CurrentManagedThreadId;
-        await Judged(Menu(facts));
+        // The refresh starts on a stand-in window thread the test owns: it is
+        // no pool thread, so a fact read on it can only mean the judging ran
+        // on the window's thread, whichever pool thread xUnit's own body runs on.
+        using var window = new OneThreadContext();
+        await window.Start(async () =>
+        {
+            await Judged(Menu(facts));
+            return true;
+        });
         Assert.NotEmpty(facts.Threads());
-        Assert.DoesNotContain(caller, facts.Threads());
+        Assert.DoesNotContain(window.ThreadId, facts.Threads());
     }
 
     [Fact]
