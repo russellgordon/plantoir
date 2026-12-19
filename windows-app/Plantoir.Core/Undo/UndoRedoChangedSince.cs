@@ -35,40 +35,43 @@ internal static class UndoRedoChangedSince
     }
 
     /// <summary>The Redo Deploy <paramref name="journal"/> offers now, as it would be asked about, with its step; null when the next Redo is not one. Reads the list without its lock.</summary>
-    internal static (UndoRedoAsked Asked, UndoStep Step)? Candidate(UndoJournal journal)
+    internal static (UndoRedoAsked Asked, UndoFoldedStep Record)? Candidate(UndoJournal journal)
     {
         UndoReading reading = journal.Read();
         UndoOffered offered = journal.Offer(reading);
         if (offered.Redo.Kind != UndoAnswerKind.Step || offered.Redo.Step is not { } record) return null;
         UndoStep step = record.Step;
         if (!HasAWebHostLeg(step)) return null;
-        return (new UndoRedoAsked(journal.Folder, step.Seq, reading.Folded.Highest, reading.Folded.Lines), step);
+        return (new UndoRedoAsked(journal.Folder, step.Seq, reading.Folded.Highest, reading.Folded.Lines), record);
     }
 
     /// <summary>The host asked about the Redo Deploy offered now, when it is still the one <paramref name="expected"/> names; null when there is none to ask about.</summary>
     internal static async Task<UndoRedoHostAnswer?> AskAsync(UndoRedoAsked expected, UndoJournal journal, IUndoWebsiteHost host)
     {
         if (Candidate(journal) is not { } found || found.Asked != expected) return null;
-        string? reason = await ReasonFromTheHostAsync(found.Step, host).ConfigureAwait(false);
+        string? reason = await ReasonFromTheHostAsync(found.Record, host).ConfigureAwait(false);
         return new UndoRedoHostAnswer(found.Asked, reason);
     }
 
     /// <summary>
     /// <c>redoGreyedChangedSince</c> for the first web-host leg the move would
     /// find changed since the Undo, or null (offered). A leg the host did not
-    /// answer for cannot be told, and is offered. The one page's stoodIn is
-    /// null until D4c2 folds it in (D4c2 passes it here).
+    /// answer for cannot be told, and is offered. A first deploy's leg is
+    /// judged against the one page the step's lines name (#1071 D4c2), as the
+    /// move judges it.
     /// </summary>
-    internal static async Task<string?> ReasonFromTheHostAsync(UndoStep step, IUndoWebsiteHost host)
+    internal static async Task<string?> ReasonFromTheHostAsync(UndoFoldedStep record, IUndoWebsiteHost host)
     {
+        UndoStep step = record.Step;
         var places = new UndoMovePlaces(null, host);
+        places.NoteRecorded(record.StoodIn);
         await places.ReadAheadAsync(step).ConfigureAwait(false);
         foreach (UndoOp op in step.Ops)
         {
             if (WebHostOf(op) is not { } destination) continue;
             UndoExternalReading found = places.ReadWebsite(op.Target!, op.ValueAfter);
             if (found.CannotTell) continue;
-            if (UndoDeployStep.RedoVerdictOf(op, found.NotSet ? null : found.Value, null) != UndoDeployVerdict.ChangedSince) continue;
+            if (UndoDeployStep.RedoVerdictOf(op, found.NotSet ? null : found.Value, places.StoodIn(op.Target!)) != UndoDeployVerdict.ChangedSince) continue;
             int section = UndoDeployStep.SectionNumberOf(op.Target!) ?? (step.Section is { } number ? (int)number : 1);
             var situation = new UndoDeploySituation(Connected: true, TokenInSettings: true, BeforeCreated: null,
                                                     ChangedAfterTheUndo: true, Now: DateTimeOffset.UtcNow);

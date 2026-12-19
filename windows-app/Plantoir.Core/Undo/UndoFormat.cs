@@ -535,6 +535,14 @@ internal sealed record UndoLine
     /// <summary>A <c>scheduleRan</c> line's <c>job</c> (#1071 D1b); null when it has none, and the line is then ignored by the fold.</summary>
     internal string? Job { get; init; }
 
+    /// <summary>
+    /// An <c>undoing</c> or <c>undone</c> line's <c>stoodIn</c> (#1071 D4d,
+    /// <c>eventKeys.stoodIn</c>): the one-page version that stands in for a
+    /// first deploy's class site, by the op's target. Null when the line has
+    /// none; any other line's is passed over.
+    /// </summary>
+    internal IReadOnlyDictionary<string, UndoJson>? StoodIn { get; init; }
+
     /// <summary>For an unreadable line: the blob names its text holds.</summary>
     internal IReadOnlyList<string> BlobNamesInText { get; init; } = [];
 
@@ -709,11 +717,26 @@ internal static class UndoFormat
                 ? jobElement.GetString()
                 : null;
 
+            // The one page an Undo of a first deploy stood in (#1071 D4d): each
+            // target's version kept as written; a value that is not an object
+            // of objects is passed over, as any key a reader does not know.
+            Dictionary<string, UndoJson>? stoodIn = null;
+            if (kind is UndoEvent.Undoing or UndoEvent.Undone
+                && root.TryGetProperty("stoodIn", out JsonElement stoodInElement) && stoodInElement.ValueKind == JsonValueKind.Object)
+            {
+                foreach (JsonProperty named in stoodInElement.EnumerateObject())
+                {
+                    if (named.Value.ValueKind != JsonValueKind.Object || UndoJson.From(named.Value) is not { } version) continue;
+                    (stoodIn ??= new Dictionary<string, UndoJson>(StringComparer.Ordinal))[named.Name] = version;
+                }
+            }
+
             return new UndoLine
             {
                 Readable = true,
                 Seq = seq,
                 Event = kind,
+                StoodIn = stoodIn,
                 Phase = phase,
                 At = at,
                 Step = step,

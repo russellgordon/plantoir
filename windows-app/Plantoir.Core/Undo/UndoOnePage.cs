@@ -32,10 +32,14 @@ internal sealed class UndoOnePage
 
     internal string Folder { get; }
 
+    /// <summary>The builds folder the page's folder must lie directly inside (D4c1's review, LOW 4).</summary>
+    private readonly string _builds;
+
     // MARK: - Initializer
 
-    private UndoOnePage(string workingFolder, string courseCode, int section, string folder)
+    private UndoOnePage(string workingFolder, string courseCode, int section, string folder, string builds)
     {
+        _builds = builds;
         WorkingFolder = workingFolder;
         CourseCode = courseCode;
         Section = section;
@@ -77,7 +81,8 @@ internal sealed class UndoOnePage
         if (parts.Length != 3 || parts[0].Length == 0) return null;
         string builds = (buildsRootFor ?? BuildOutputLocation.BuildsRootFor)(workingFolder);
         string folder = Path.Combine(builds, $".one-page-{parts[0]}-section{section}-{Guid.NewGuid():D}");
-        return new UndoOnePage(workingFolder, parts[0], section, folder);
+        var page = new UndoOnePage(workingFolder, parts[0], section, folder, builds);
+        return page.LiesInsideTheBuildsFolder() ? page : null;
     }
 
     /// <summary>Writes the page's files; false when they could not be written (nothing left behind).</summary>
@@ -97,8 +102,25 @@ internal sealed class UndoOnePage
         }
     }
 
+    /// <summary>Whether the page's folder is a folder directly inside the builds folder, so nothing else is ever made or removed.</summary>
+    internal bool LiesInsideTheBuildsFolder()
+    {
+        try
+        {
+            string builds = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_builds));
+            string parent = Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(Path.GetFullPath(Folder)) ?? "");
+            return string.Equals(parent, builds, StringComparison.OrdinalIgnoreCase)
+                   && Path.GetFileName(Path.GetFullPath(Folder)).StartsWith(".one-page-", StringComparison.Ordinal);
+        }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
     internal void Remove()
     {
+        if (!LiesInsideTheBuildsFolder()) return;
         try
         {
             if (Directory.Exists(Folder)) Directory.Delete(Folder, recursive: true);
@@ -124,8 +146,55 @@ internal sealed class UndoStandIns
     private readonly Dictionary<string, FirstDeploy> _firstDeploys = new(StringComparer.Ordinal);
     private readonly Dictionary<string, UndoJson> _drafts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, UndoJson> _made = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, UndoJson> _recorded = new(StringComparer.Ordinal);
+    private Action<IReadOnlyDictionary<string, UndoJson>>? _atTheUpload;
 
     // MARK: - Functions
+
+    /// <summary>The one pages the step's lines already name (#1071 D4c2), read by a Redo and by the check.</summary>
+    internal void NoteRecorded(IReadOnlyDictionary<string, UndoJson> recorded)
+    {
+        lock (_guard)
+        {
+            foreach ((string target, UndoJson version) in recorded) _recorded[target] = version;
+        }
+    }
+
+    /// <summary>The version made by this move, else the one the step's lines name, else null.</summary>
+    internal UndoJson? StoodIn(string target)
+    {
+        lock (_guard)
+        {
+            if (_made.TryGetValue(target, out UndoJson? made)) return made;
+            return _recorded.TryGetValue(target, out UndoJson? recorded) ? recorded : null;
+        }
+    }
+
+    /// <summary>Netlify's drafts, by target: named on the <c>undoing</c> line, known before the swap.</summary>
+    internal Dictionary<string, UndoJson> Drafts()
+    {
+        lock (_guard) return new Dictionary<string, UndoJson>(_drafts, StringComparer.Ordinal);
+    }
+
+    /// <summary>Every version this move made live, by target: named on the <c>undone</c> line.</summary>
+    internal Dictionary<string, UndoJson> EveryMade()
+    {
+        lock (_guard) return new Dictionary<string, UndoJson>(_made, StringComparer.Ordinal);
+    }
+
+    /// <summary>What writes the second <c>undoing</c> line at a Cloudflare upload (the door's); null writes none.</summary>
+    internal void WriteAtTheUpload(Action<IReadOnlyDictionary<string, UndoJson>>? write)
+    {
+        lock (_guard) _atTheUpload = write;
+    }
+
+    /// <summary>The second <c>undoing</c> line written for <paramref name="target"/>'s upload, outside this object's lock.</summary>
+    internal void NamedAtTheUpload(string target, UndoJson version)
+    {
+        Action<IReadOnlyDictionary<string, UndoJson>>? write;
+        lock (_guard) write = _atTheUpload;
+        write?.Invoke(new Dictionary<string, UndoJson>(StringComparer.Ordinal) { [target] = version });
+    }
 
     internal void NoteFirstDeploy(string target, FirstDeploy firstDeploy)
     {
@@ -338,6 +407,46 @@ internal sealed class UndoProcessTree : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool SetInformationJobObject(IntPtr job, int infoClass, ref AssociateCompletionPort info, uint length);
 
+    private const int JobObjectExtendedLimitInformation = 9;
+    private const uint JobObjectLimitKillOnJobClose = 0x2000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BasicLimitInformation
+    {
+        public long PerProcessUserTimeLimit;
+        public long PerJobUserTimeLimit;
+        public uint LimitFlags;
+        public UIntPtr MinimumWorkingSetSize;
+        public UIntPtr MaximumWorkingSetSize;
+        public uint ActiveProcessLimit;
+        public UIntPtr Affinity;
+        public uint PriorityClass;
+        public uint SchedulingClass;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoCounters
+    {
+        public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount, ReadTransferCount, WriteTransferCount, OtherTransferCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ExtendedLimitInformation
+    {
+        public BasicLimitInformation BasicLimitInformation;
+        public IoCounters IoInfo;
+        public UIntPtr ProcessMemoryLimit;
+        public UIntPtr JobMemoryLimit;
+        public UIntPtr PeakProcessMemoryUsed;
+        public UIntPtr PeakJobMemoryUsed;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "SetInformationJobObject")]
+    private static extern bool SetLimits(IntPtr job, int infoClass, ref ExtendedLimitInformation info, uint length);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool QueryInformationJobObject(IntPtr job, int infoClass, out ExtendedLimitInformation info, uint length, out uint returned);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
 
@@ -354,6 +463,11 @@ internal sealed class UndoProcessTree : IDisposable
         _job = CreateJobObjectW(IntPtr.Zero, null);
         _port = _job == IntPtr.Zero ? IntPtr.Zero : CreateIoCompletionPort(new IntPtr(-1), IntPtr.Zero, IntPtr.Zero, 1);
         if (_job == IntPtr.Zero || _port == IntPtr.Zero) return;
+        // Plantoir quit mid-upload: its handle closes, and the launcher and
+        // everything it started end with it (D4c1's review, LOW 1).
+        var limits = new ExtendedLimitInformation();
+        limits.BasicLimitInformation.LimitFlags = JobObjectLimitKillOnJobClose;
+        SetLimits(_job, JobObjectExtendedLimitInformation, ref limits, (uint)Marshal.SizeOf<ExtendedLimitInformation>());
         var info = new AssociateCompletionPort { CompletionKey = _job, CompletionPort = _port };
         if (!SetInformationJobObject(_job, JobObjectAssociateCompletionPortInformation, ref info, (uint)Marshal.SizeOf<AssociateCompletionPort>()))
         {
@@ -363,6 +477,12 @@ internal sealed class UndoProcessTree : IDisposable
     }
 
     // MARK: - Functions
+
+    /// <summary>Whether the job ends every process in it when its last handle closes (read back from the job itself).</summary>
+    internal bool KillsOnClose =>
+        _job != IntPtr.Zero
+        && QueryInformationJobObject(_job, JobObjectExtendedLimitInformation, out ExtendedLimitInformation limits, (uint)Marshal.SizeOf<ExtendedLimitInformation>(), out _)
+        && (limits.BasicLimitInformation.LimitFlags & JobObjectLimitKillOnJobClose) != 0;
 
     /// <summary>Puts <paramref name="process"/>, and so every process it starts from now, in the job.</summary>
     internal void Hold(Process process)

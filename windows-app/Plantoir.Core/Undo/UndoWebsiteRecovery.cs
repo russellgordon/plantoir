@@ -49,6 +49,14 @@ internal static class UndoWebsiteRecovery
     internal static List<UndoStep> CutOffWebsiteSteps(UndoJournal journal)
     {
         var steps = new List<UndoStep>();
+        foreach (UndoFoldedStep record in CutOffWebsiteRecords(journal)) steps.Add(record.Step);
+        return steps;
+    }
+
+    /// <summary><see cref="CutOffWebsiteSteps"/> as folded, with the one pages each step's lines name (#1071 D4c2).</summary>
+    internal static List<UndoFoldedStep> CutOffWebsiteRecords(UndoJournal journal)
+    {
+        var steps = new List<UndoFoldedStep>();
         UndoReading reading;
         try { reading = journal.Read(); }
         catch (Exception error) when (error is UndoJournalException or UndoListUnreadableException or IOException or UnauthorizedAccessException)
@@ -63,7 +71,7 @@ internal static class UndoWebsiteRecovery
             {
                 if (op.Kind == UndoOp.External && op.Target is { } target && UndoDeployStep.IsWebsiteTarget(target)) setsAWebsite = true;
             }
-            if (setsAWebsite) steps.Add(record.Step);
+            if (setsAWebsite) steps.Add(record);
         }
         return steps;
     }
@@ -76,12 +84,20 @@ internal static class UndoWebsiteRecovery
     internal static async Task<int> SettleAsync(UndoJournal journal, Func<IUndoExternalPlaces, UndoDoor> doorWith, IUndoExternalPlaces? basePlaces)
     {
         if (Host() is not { } host) return 0;
-        List<UndoStep> steps = CutOffWebsiteSteps(journal);
-        if (steps.Count == 0) return 0;
+        List<UndoFoldedStep> records = CutOffWebsiteRecords(journal);
+        if (records.Count == 0) return 0;
         string key = ScheduleKey(journal);
         if (!journal.Memory.RefusedSwapIsDue(key, journal.Now)) return 0;
         var watching = new UndoWebsiteAnswerWatcher(host);
         var places = new UndoMovePlaces(basePlaces, watching);
+        // A cut-off Undo of a first deploy is judged against the one page its
+        // lines name (#1071 D4c2): live, the Undo took effect.
+        var steps = new List<UndoStep>();
+        foreach (UndoFoldedStep record in records)
+        {
+            places.NoteRecorded(record.StoodIn);
+            steps.Add(record.Step);
+        }
         UndoRecoveryRun run = await UndoRecoveryLeases.RecoverHoldingAsync(journal, places, steps, doorWith).ConfigureAwait(false);
         if (watching.MetAHostThatDidNotAnswer) journal.Memory.NoteARefusedSwap(key, journal.Now);
         else journal.Memory.ForgetTheRefusedSwap(key);

@@ -288,11 +288,24 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
         UndoJson made = UndoWebsitePlace.VersionOf(version, site, destination);
         _readings.Note(destination, site, new UndoWebsiteLive.Version(version));
         _standIns.NoteMade(target, made);
+        _standIns.NamedAtTheUpload(target, made);
         return true;
     }
 
-    /// <summary>The version this move stood in for <paramref name="target"/>'s first deploy, or null (D4c2 records it).</summary>
-    internal UndoJson? StoodIn(string target) => _standIns.Made(target);
+    /// <summary>The one page standing in for <paramref name="target"/>'s first deploy: made by this move, else named by the step's lines (#1071 D4c2), or null.</summary>
+    public UndoJson? StoodIn(string target) => _standIns.StoodIn(target);
+
+    /// <summary>The one pages the step's lines name (<see cref="UndoFoldedStep.StoodIn"/>), noted before the check.</summary>
+    internal void NoteRecorded(IReadOnlyDictionary<string, UndoJson> recorded) => _standIns.NoteRecorded(recorded);
+
+    /// <summary>Netlify's drafts, for the <c>undoing</c> line.</summary>
+    internal Dictionary<string, UndoJson> Drafts() => _standIns.Drafts();
+
+    /// <summary>Every one page made live by this move, for the <c>undone</c> line.</summary>
+    internal Dictionary<string, UndoJson> EveryStoodIn() => _standIns.EveryMade();
+
+    /// <summary>What writes the second <c>undoing</c> line at a Cloudflare upload.</summary>
+    internal void WriteAtTheUpload(Action<IReadOnlyDictionary<string, UndoJson>>? write) => _standIns.WriteAtTheUpload(write);
 
     /// <summary>A website is read only with the site its op names (<see cref="ReadWebsite"/>).</summary>
     public UndoExternalReading Read(string target) =>

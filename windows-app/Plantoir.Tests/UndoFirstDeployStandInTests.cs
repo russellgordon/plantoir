@@ -368,4 +368,19 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         foreach ((string target, UndoJson version) in stoodIn) json[target] = JsonNode.Parse(version.Spelled()!);
         return json.ToJsonString();
     }
+
+    [Fact]
+    public void TheLaunchersJobEndsItsTreeWhenPlantoirQuits()
+    {
+        using var tree = new UndoProcessTree();
+        Assert.True(tree.KillsOnClose);
+    }
+
+    [Fact]
+    public void APageFolderOutsideTheBuildsFolderIsNeverMadeOrRemoved()
+    {
+        Assert.Null(UndoOnePage.For("website:..\\..\\elsewhere/section1/netlify", _scribe.FullPath("A", "."), folder => _builds));
+        UndoOnePage page = UndoOnePage.For(Netlify, _scribe.FullPath("A", "."), folder => _builds)!;
+        Assert.True(page.LiesInsideTheBuildsFolder());
+    }
 }

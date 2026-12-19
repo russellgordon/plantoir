@@ -680,6 +680,10 @@ internal sealed partial class UndoDoor
             unpacked.LeaveForRecovery();
             return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
         }
+        // The one pages the step's lines name (#1071 D4c2): a Redo of a
+        // first deploy is judged against them, as the menu's asking is.
+        UndoMovePlaces? moving = _places as UndoMovePlaces;
+        moving?.NoteRecorded(record.StoodIn);
         UndoCheck.PlanResult plan;
         string? keptOriginalNotRead = null;
         var uses = new List<UndoKeptOriginalUse>();
@@ -735,7 +739,10 @@ internal sealed partial class UndoDoor
                     notStored.UnionWith(notTaken.OutgoingOf);
                     notTaken = new UndoWhatTheListCouldNotTake(notStored, notTaken.KeptOriginalsHolding);
                 }
-                writer.Append(new JsonObject { ["seq"] = seq, ["event"] = starting, ["process"] = _process.DeepClone() });
+                var startingLine = new JsonObject { ["seq"] = seq, ["event"] = starting, ["process"] = _process.DeepClone() };
+                // Netlify's one page, known before the swap (#1071 D4d).
+                if (backward && moving is not null && StoodInObject(moving.Drafts()) is { } drafts) startingLine["stoodIn"] = drafts;
+                writer.Append(startingLine);
                 writer.Sync();
                 return true;
             });
@@ -789,7 +796,9 @@ internal sealed partial class UndoDoor
             }
         }
 
-        // 4. Swap.
+        // 4. Swap. A Cloudflare one page uploaded in it is named at once on a
+        // second undoing line, which moves nothing (#1071 D4d).
+        if (backward) moving?.WriteAtTheUpload(stoodIn => NameAtTheUpload(seq, stoodIn));
         string label = $"{seq}-" + (backward ? "undo" : "redo");
         // Each place left apart, the plan's then the swap's (#899 Win-28).
         var everyPlaceLeftApart = new List<string>(ready.LeftApart);
@@ -830,7 +839,9 @@ internal sealed partial class UndoDoor
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
-        Finish(seq, backward ? "undone" : "redone", null, null);
+        moving?.WriteAtTheUpload(null);
+        Finish(seq, backward ? "undone" : "redone", null, null,
+               stoodIn: backward && moving is not null ? StoodInObject(moving.EveryStoodIn()) : null);
         // One kept copy per content per page, never a pile (the mac's U3c
         // review 3, LOW 1, called in its door only, so here only).
         if (notTaken.OutgoingOf.Count > 0 && root.Length > 0)
@@ -1144,11 +1155,12 @@ internal sealed partial class UndoDoor
     /// seconds the closing is kept by the process and written first at its next
     /// hold, so the step is not left in flight for the life of the process.
     /// </summary>
-    private void Finish(long seq, string name, string? phase, string? reason, string? scheduledDeployThatRan = null)
+    private void Finish(long seq, string name, string? phase, string? reason, string? scheduledDeployThatRan = null, JsonObject? stoodIn = null)
     {
         var line = new JsonObject { ["seq"] = seq, ["event"] = name };
         if (phase is not null) line["phase"] = phase;
         if (reason is not null) line["reason"] = reason;
+        if (stoodIn is not null) line["stoodIn"] = stoodIn;
         Action<UndoJournalWriter> inTheSameHold = RecoverThenPrune;
         if (scheduledDeployThatRan is { } job)
         {
@@ -1167,6 +1179,42 @@ internal sealed partial class UndoDoor
             Abandon(seq, WorkingStateOf(name, phase));
         }
     }
+
+    /// <summary>The contract's <c>stoodIn</c> (#1071 D4d): each target's one-page version, shaped as the op's values; null when there is none.</summary>
+    private static JsonObject? StoodInObject(IReadOnlyDictionary<string, UndoJson> stoodIn)
+    {
+        if (stoodIn.Count == 0) return null;
+        var named = new JsonObject();
+        foreach ((string target, UndoJson version) in stoodIn) named[target] = JsonNode.Parse(version.Spelled()!);
+        return named;
+    }
+
+    /// <summary>
+    /// A second <c>undoing</c> line naming the one page a Cloudflare upload
+    /// made live, written at the upload (#1071 D4d); it moves nothing. One
+    /// not written is noted in the support log, never swallowed: the
+    /// <c>undone</c> line still names it (Round 30, D4d's review LOW 2).
+    /// </summary>
+    private void NameAtTheUpload(long seq, IReadOnlyDictionary<string, UndoJson> stoodIn)
+    {
+        if (StoodInObject(stoodIn) is not { } named) return;
+        try
+        {
+            _journal.WithLock(writer =>
+            {
+                writer.Append(new JsonObject { ["seq"] = seq, ["event"] = "undoing", ["process"] = _process.DeepClone(), ["stoodIn"] = named });
+                writer.Sync();
+            }, _finishWait);
+        }
+        catch (Exception error) when (IsAFailureOfTheList(error))
+        {
+            ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, NamingAtTheUploadFailedWords(ActivityTrail.ErrorKind(error)));
+        }
+    }
+
+    /// <summary>The support log's line for a second <c>undoing</c> line not written (the mac's, letter for letter).</summary>
+    internal static string NamingAtTheUploadFailedWords(string? errorKind) =>
+        ActivityTrail.ActionMetAnErrorWords("Undo", "naming the one page at its upload", null, errorKind, "The undone line names it instead.");
 
     /// <summary>
     /// One <c>scheduleRan</c> line for every done step on the list that set

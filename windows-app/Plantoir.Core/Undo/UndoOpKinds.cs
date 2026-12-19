@@ -1224,6 +1224,9 @@ internal interface IUndoExternalPlaces
 
     /// <summary>A <c>website:</c> target, read with the site <paramref name="expecting"/> names (#1071 D3a1): cannot tell unless the place reads websites (<see cref="UndoMovePlaces"/>).</summary>
     UndoExternalReading ReadWebsite(string target, UndoJson? expecting) => UndoExternalReading.Unknown;
+
+    /// <summary>The one page standing in for a first deploy's <paramref name="target"/> (#1071 D4c2), or null: only a move's places know one (<see cref="UndoMovePlaces"/>).</summary>
+    UndoJson? StoodIn(string target) => null;
 }
 
 /// <summary>
