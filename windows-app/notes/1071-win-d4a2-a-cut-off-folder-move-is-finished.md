@@ -54,3 +54,37 @@ side, and what recovery then does with it) needs ruling on both platforms.
   UndoCheckContractTests, UndoWriterScanTests, NamedGapLedgerTests, UndoRecovery*: 490 passed, 1 skipped
   (pre-existing), of 491.
 - Must-fail rows: `vm-tools/guest/1071-wd4a2-mustfail.json`, 6, each `old` found once at the head.
+
+## Fix A (D4a2's review, HIGH 1): a refused move leaves each file where it started
+Started 21:44, hard stop 22:54 (70 minutes). Branch `issue/949-d4a2-fix-a-refused-move` from 5a3c11022.
+
+- `Exchange`: when the rename onto the held file (or its delete) is refused, `PutTheDestinationBack`
+  copies the `.plantoir-exchange-` copy beside the held file to beside the destination, renames it in,
+  and only then removes the copy; the destination file it replaces is Plantoir's own copy of the held
+  file, so its read-only attribute is cleared first. The teacher's file comes back from a copy of a copy
+  of itself, attributes and all. If the put-back is refused, the copy beside the held file (the only copy
+  of the destination's old file) is kept and the failure says `LeftPartWay`.
+- `Move`: all or nothing: the files moved before the refused one are exchanged back (as before); if any
+  of them cannot be, or the refused file was left part way, the failure says `LeftPartWay`.
+- FL1 (a settle that cannot rename the held copy in) also says `LeftPartWay`: the review found the same
+  state after it on a Redo.
+- `LeftPartWay` reaches the swap as `UndoRefusal.LeftAFolderPartWay`; the swap returns
+  `Refused { LeftPartWay = true }`, and the door leaves the step in flight (Undoing / Redoing), never
+  "failed", so the Redo list is not dropped and no prune runs on it. Words are unchanged: the refusal's
+  kind and constants are D4a1's (in use, could not be changed, disk full).
+- The held file (Plantoir's own kept copy) has a read-only attribute cleared just before the rename onto
+  it, the commonest cause; the teacher's file in the deploy folder keeps its attributes (it is copied
+  before the clear). Proven with the prune: after a Redo onto a read-only held file, releasing the step
+  deletes the kept folder (D4a1's review, L4).
+- The old test `AFailedSecondRenameIsSettledLikeACutAndNothingIsLost` is replaced: a read-only held file no
+  longer refuses the rename, and a refused rename no longer leaves a leftover (the cut-off tests still
+  cover the settle). New: `ARedoOntoAReadOnlyHeldFileGoesInAndTheKeptFolderIsPruned`,
+  `ARedoRefusedAtTheHeldFileLeavesTheTeachersFilesInTheFolder`,
+  `AnUndoRefusedAtTheHeldFileLeavesTheDeploysFilesInTheFolder` (the review's LOW 1),
+  `APutBackRefusedLeavesTheStepInFlightAndKeepsTheOnlyCopy` (seam `ExchangeStop.AtThePutBack`, asked
+  after the put-back's copy stands and before its rename in). A held file "in use" is one opened with
+  `FileShare.Read`: the copies can read it, the rename onto it is refused.
+- LOW 2 (two trail lines when a settle repairs some files, then cannot repair one): not changed. Each line
+  is true; one line saying both would need new words. Parked.
+- LOW 3 (FL1 always "could not write"): left as it is.
+- `UndoWriterScanTests`: `UndoFolderDeploy.cs` 12 to 16.
