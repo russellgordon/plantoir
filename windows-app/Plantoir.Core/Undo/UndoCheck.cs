@@ -315,10 +315,9 @@ internal static class UndoCheck
                 };
             }
             case UndoOp.FolderDeploy:
-                // No place reads a deploy's folder yet (#1071 D1b; the mac's
-                // D2): cannot tell, so an Undo of one is refused, never
-                // guessed (D4a performs it).
-                return UndoOpState.CannotTell;
+                // Every file the deploy wrote, replaced or removed, judged
+                // where it is (#1071 D4a1, the mac's UndoFolderDeploy.state).
+                return UndoFolderDeploy.StateOf(op, root);
             case UndoOp.External:
             {
                 UndoExternalReading found = places.Read(op.Target!);
@@ -390,6 +389,8 @@ internal static class UndoCheck
             internal IReadOnlyList<UndoSwapTarget> Leading { get; init; } = [];
             /// <summary>Each web host's leg, in op order, set before anything else (#1071 D3a1; <c>undo.deployStep.order</c>).</summary>
             internal IReadOnlyList<UndoSwapTarget> Websites { get; init; } = [];
+            /// <summary>Each folder deploy's move, in op order, after the websites and before every file (#1071 D4a1).</summary>
+            internal IReadOnlyList<UndoSwapTarget> Folders { get; init; } = [];
 
             /// <summary>The carried files (relative paths) staged only at their turn, once the move has made their folder (staging first would make the folder at <c>to</c>, and the move would be refused).</summary>
             internal IReadOnlySet<string> StagedAtItsTurn { get; init; } = new HashSet<string>(StringComparer.Ordinal);
@@ -417,6 +418,9 @@ internal static class UndoCheck
 
         /// <summary>A file another program holds could not be read at the moment: refused, the list unchanged.</summary>
         internal sealed record FileIsInUse(string Path) : PlanResult;
+
+        /// <summary>A file in a folder deploy's destination another program will not let be read (#1071 D4a1): its full path and the deploy's folder.</summary>
+        internal sealed record DeployFolderFileInUse(string File, string DeployFolder) : PlanResult;
 
         /// <summary>
         /// A file is there and could not be read now for another reason: the
@@ -528,6 +532,8 @@ internal static class UndoCheck
         var leading = new List<UndoSwapTarget>();
         var websites = new List<UndoSwapTarget>();
         string? beforeUnknown = null;
+        var folders = new List<UndoSwapTarget>();
+        PlanResult.DeployFolderFileInUse? folderInUse = null;
         foreach (UndoOp op in ordered)
         {
             if (op.Kind == UndoOp.Recompute) continue;   // re-derived after, never checked
@@ -568,6 +574,35 @@ internal static class UndoCheck
                     continue;
                 }
                 websites.Add(WholeTarget(op, backward, whole.Root, blob)!);
+                continue;
+            }
+            if (op.Kind == UndoOp.FolderDeploy)
+            {
+                // A folder destination's leg (#1071 D4a1, the mac's D4b): its
+                // disk not connected is cannot tell, never changed since.
+                if (whole is null || string.IsNullOrEmpty(whole.Root)) return new PlanResult.NotReadable();
+                string destination = op.Destination ?? "";
+                UndoFolderDeploy.Verdict folderVerdict = UndoFolderDeploy.VerdictOf(op, backward, whole.Root);
+                switch (folderVerdict.Kind)
+                {
+                    case UndoFolderDeploy.VerdictKind.AlreadyThere:
+                        break;
+                    case UndoFolderDeploy.VerdictKind.ChangedSince:
+                        if (!inTheWay.Contains(destination, StringComparer.Ordinal)) inTheWay.Add(destination);
+                        break;
+                    case UndoFolderDeploy.VerdictKind.InUse:
+                        folderInUse ??= new PlanResult.DeployFolderFileInUse(folderVerdict.File!, destination);
+                        break;
+                    case UndoFolderDeploy.VerdictKind.CannotTell:
+                        cannotTell ??= destination;
+                        break;
+                    default:
+                        folders.Add(new UndoSwapTarget(destination, destination, null, null)
+                        {
+                            Change = new UndoSwapChange.FolderMove(op, whole.Root, backward),
+                        });
+                        break;
+                }
                 continue;
             }
             if (op.IsWhole)
@@ -746,10 +781,12 @@ internal static class UndoCheck
         // page that cannot be read now, then content the list no longer holds.
         // In op order whichever way the step moves (#1071 D3a1; the check met them in reverse for an Undo).
         if (backward) websites.Reverse();
+        if (backward) folders.Reverse();
         if (beforeUnknown is not null) return new PlanResult.WebsiteBeforeUnknown(beforeUnknown);
         if (cannotTell is not null) return new PlanResult.CannotTellNow(cannotTell);
         if (missing is not null) return new PlanResult.ContentMissing(missing);
         if (inUse is not null) return new PlanResult.FileIsInUse(inUse);
+        if (folderInUse is not null) return folderInUse;
 
         var changes = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
         var inOrder = new List<(string, byte[]?, byte[]?)>();
@@ -762,7 +799,7 @@ internal static class UndoCheck
             changes[path] = replacement;
             inOrder.Add((path, was is UndoCurrent.Bytes before ? before.Content : null, replacement));
         }
-        return new PlanResult.Ready(changes) { InOrder = inOrder, Whole = wholeChanges, Leading = leading, Websites = websites, StagedAtItsTurn = stagedAtItsTurn, LeftApart = leftApart };
+        return new PlanResult.Ready(changes) { InOrder = inOrder, Whole = wholeChanges, Leading = leading, Websites = websites, Folders = folders, StagedAtItsTurn = stagedAtItsTurn, LeftApart = leftApart };
     }
 
     /// <summary>Each edit's path a move of the step carries (<see cref="UndoOp.MoveCarries"/>, the edit after the move), with that move (the mac's <c>UndoCheck.carriers</c>).</summary>
@@ -917,5 +954,8 @@ internal abstract record UndoSwapChange
 
     /// <summary>An external target set (null: removed), which must still hold <see cref="Expected"/>.</summary>
     internal sealed record SetExternal(string Target, UndoJson? Expected, UndoJson? Value) : UndoSwapChange;
+
+    /// <summary>A folder deploy's files moved to the side wanted (#1071 D4a1; <see cref="UndoFolderDeploy"/>).</summary>
+    internal sealed record FolderMove(UndoOp Op, string Root, bool Backward) : UndoSwapChange;
 
 }
