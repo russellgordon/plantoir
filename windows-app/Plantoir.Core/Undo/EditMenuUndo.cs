@@ -13,6 +13,9 @@ public sealed class EditMenuItemShown
 
     public bool IsEnabled => Item.IsEnabled;
 
+    /// <summary>#1071 D5a: the line saying why a greyed Undo Deploy or Redo Deploy cannot be chosen; null: none.</summary>
+    public string? Reason => Item.Reason;
+
     // ---- Initializer -----------------------------------------------------------------
 
     internal EditMenuItemShown(UndoMenuItem item)

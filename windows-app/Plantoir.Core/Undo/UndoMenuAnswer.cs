@@ -36,6 +36,9 @@ internal sealed record UndoMenuJudged
     /// <summary>Greyed because something else holds the step's lease (the mac's <c>heldElsewhere</c>): the title still names the step.</summary>
     internal bool IsHeldElsewhere { get; init; }
 
+    /// <summary>#1071 D5a: the one line under a greyed Undo Deploy or Redo Deploy (<c>undo.deployStep.greyed</c>); null for every other answer (ruling 10's plain grey and round 4's titled grey keep none).</summary>
+    internal string? Reason { get; init; }
+
     // ---- Functions -------------------------------------------------------------------
 
     /// <summary>Greyed and plain (ruling 10: "Do not name the step or say why").</summary>
@@ -62,10 +65,10 @@ internal sealed record UndoMenuJudged
     internal UndoMenuItem Shown(UndoMenuFront front)
     {
         string word = UndoMenuTitles.Word(Backward);
-        if (Name is null) return new UndoMenuItem(word, IsEnabled, IsEnabled ? Seq : null);
+        if (Name is null) return new UndoMenuItem(word, IsEnabled, IsEnabled ? Seq : null, Reason);
         string title = word + " " + Name;
         if (Course is not null && !front.Shows(WorkingFolder, Course)) title += " (" + Course + ")";
-        return new UndoMenuItem(title, IsEnabled, IsEnabled ? Seq : null);
+        return new UndoMenuItem(title, IsEnabled, IsEnabled ? Seq : null, Reason);
     }
 }
 
@@ -75,8 +78,8 @@ internal sealed record UndoMenuJudgedAnswers(UndoMenuJudged Undo, UndoMenuJudged
     internal static UndoMenuJudgedAnswers BothGreyed => new(UndoMenuJudged.GreyedPlain(true), UndoMenuJudged.GreyedPlain(false));
 }
 
-/// <summary>One item as shown: its title, greyed or not, and the step a choice moves.</summary>
-internal sealed record UndoMenuItem(string Title, bool IsEnabled, long? Seq);
+/// <summary>One item as shown: its title, greyed or not, the step a choice moves, and the line saying why it is greyed (#1071 D5a; null: none).</summary>
+internal sealed record UndoMenuItem(string Title, bool IsEnabled, long? Seq, string? Reason = null);
 
 /// <summary>What the front window shows: its working folder and course (both null: no window in front).</summary>
 internal sealed record UndoMenuFront(string? WorkingFolder, string? Course)

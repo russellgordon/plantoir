@@ -73,7 +73,8 @@ public sealed record EditUndoTextBox(bool CanUndo, bool CanRedo, Action Undo, Ac
 /// ready, so the menu never waits. A choice moves exactly the step it named.
 /// </summary>
 internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string?, UndoForThisProcess> listFor, EditUndoObsidian? obsidian = null,
-                                    IProgramUsingAFile? programs = null, Func<IUndoWebsiteHost>? website = null)
+                                    IProgramUsingAFile? programs = null, Func<IUndoWebsiteHost>? website = null,
+                                    UndoDeployFacts? deployFacts = null)
 {
     // ---- Stored properties ---------------------------------------------------------
 
@@ -109,7 +110,8 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     /// <summary>The app's lists, by the front window's folder.</summary>
     internal static EditUndoMenu ForTheApp(Func<string?> frontWorkingFolder, EditUndoObsidian? obsidian = null) =>
-        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian, website: () => UndoWebsiteHostOverHttps.ForTheApp());
+        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian, website: () => UndoWebsiteHostOverHttps.ForTheApp(),
+            deployFacts: UndoDeployFacts.Live);
 
     /// <summary>
     /// A new host for one move to read and roll websites back through (#1071 D3a2):
@@ -121,7 +123,10 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     internal IUndoWebsiteHost WebsiteHost => website?.Invoke() ?? new UndoNoWebsiteHost();
 
     /// <summary>#949 E5: the same lists and Obsidian half, judged for one folder (the assistant window's), whatever is in front.</summary>
-    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs, website);
+    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs, website, deployFacts);
+
+    /// <summary>#1071 D5a: the facts a deploy's greying reads (the app's: <see cref="UndoDeployFacts.Live"/>); none given, it knows nothing and never greys.</summary>
+    internal UndoDeployFacts DeployFacts => deployFacts ?? UndoDeployFacts.KnowsNothing;
 
     /// <summary>
     /// A refresh point (a change to the list made here, a window activated or
