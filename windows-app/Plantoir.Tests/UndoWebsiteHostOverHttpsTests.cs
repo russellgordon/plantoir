@@ -256,4 +256,19 @@ public sealed class UndoWebsiteHostOverHttpsTests
         Assert.IsType<UndoWebsiteHostOverHttps>(menu.ForFolder("C:\\folder").WebsiteHost);
         Assert.IsType<UndoNoWebsiteHost>(new EditUndoMenu(() => null, folder => throw new InvalidOperationException()).WebsiteHost);
     }
+
+    /// <summary>
+    /// #1071 D3a2 fix (the mac's <c>EditUndoCommands.swift</c> near 409: a new
+    /// <c>UndoWebsiteHostOverHTTPS</c> for every move): the app's menu, and the
+    /// assistant window's, give each move a host of its own, so no token, and
+    /// no failed read of one, is kept from one move to the next.
+    /// </summary>
+    [Fact]
+    public void EveryMoveOfTheAppsMenuGetsAHostOfItsOwn()
+    {
+        EditUndoMenu menu = EditUndoMenu.ForTheApp(() => null);
+        Assert.NotSame(menu.WebsiteHost, menu.WebsiteHost);
+        EditUndoMenu assistant = menu.ForFolder("C:\\folder");
+        Assert.NotSame(assistant.WebsiteHost, assistant.WebsiteHost);
+    }
 }
