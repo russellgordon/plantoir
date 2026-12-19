@@ -962,6 +962,7 @@ internal static class NamedGapLedger
              "nothing at the place"),
         // #949 S4a and S5b (2026-12-18): every undo.replaceContentsCases row is replayed by UndoReplaceContentsTests, the two cannotTell rows included; none is held.
         // #949 S5a (2026-12-18): the four section recovery rows (#899 u7-6a) are replayed; none is held.
+        // #949 S7b3a (2026-12-18): every undo.netlifyRecordCases row is replayed by UndoRolloverLegacyRecordTests, in both of Windows' legacy homes, rolled over, undone and redone; none is held.
 
         // ---- activityTrail.mustRecord. #514's two events ("preview started
         // at the page last viewed", "preview start page chosen in Settings")

@@ -64,17 +64,17 @@ public class RolloverLegacyMarkerInTheBuildRootTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    // A named gap (#949 S7b2a): the planner skips the build root's legacy
-    // marker, outside the working folder, until S7b3a brings it in (Round 39
-    // number 6). S7b3a removes this Skip.
-    [Fact(Skip = "A named gap, #949: the older website record comes into the working folder with S7b3a, which lets this test go (Round 39 number 6).")]
+    // #949 S7b3a: the legacy marker comes into the working folder first
+    // (.netlify_sites/section1.json, where Undo can name it) and is released
+    // from there; one naming a site, as a deploy goes on with one only then.
+    [Fact]
     public void TheLegacyMarkerInTheBuildRootIsReleased()
     {
         string output = BuildOutputLocation.ForSection(
             BuildOutputLocation.BuildsRootFor(_folder), "ICS3U", 1);
         Directory.CreateDirectory(output);
         string marker = Path.Combine(output, ".netlify_site.json");
-        File.WriteAllText(marker, "{\"site\":\"last-year\"}");
+        File.WriteAllText(marker, "{\"id\":\"last-year\"}");
 
         var workspace = new AssistWorkspace(_folder, _launcher);
         var release = workspace.ReleaseSite(workspace.Course("ICS3U"), 1);
@@ -83,7 +83,7 @@ public class RolloverLegacyMarkerInTheBuildRootTests : IDisposable
             "This is the path deploy.py reads on Windows. Leaving it means the next publish " +
             "migrates it back and goes to last year's site.");
         string kept = Assert.Single(release.KeptFiles);
-        Assert.Contains(".netlify_site.previous-", kept, StringComparison.Ordinal);
+        Assert.StartsWith(".netlify_sites/section1.previous-", kept, StringComparison.Ordinal);
         Assert.True(release.ReleasedAnything);
         Assert.False(release.SomethingIsStillPinned);
     }
