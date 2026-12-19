@@ -152,7 +152,9 @@ public sealed class RemoveCourseAsksAboutObsidianTests : IDisposable
     [Fact]
     public void TheTitleButtonAndDidNotCloseAreTheContracts()
     {
-        Assert.Equal(Word("undoObsidianHoldTitle").Replace("{course}", "ICS3U"), UndoObsidianHold.TitleText("ICS3U"));
+        Assert.Equal(Word("undoObsidianHoldTitle").Replace("{course}", "ICS3U"), RemoveCourseObsidianQuestion.TitleText("ICS3U"));
+        Assert.Equal(Word("removeCourseObsidianDidNotClose"), RemoveCourseObsidianQuestion.DidNotCloseText);
+        Assert.Equal(Word("renameCourseObsidianDidNotCloseTitle"), RemoveCourseObsidianQuestion.DidNotCloseTitle);
         Assert.Equal(Word("removeCourseObsidianHoldButton"), RemoveCourseObsidianQuestion.ButtonText);
         Assert.Equal(Word("renameCourseObsidianDidNotCloseTitle"), UndoObsidianHold.DidNotCloseTitle);
         Assert.Equal(Word("removeCourseObsidianDidNotClose"), UndoObsidianHold.DidNotCloseText(UndoObsidianHold.Question.RemoveCourse));
@@ -217,17 +219,17 @@ public sealed class RemoveCourseAsksAboutObsidianTests : IDisposable
     public void RemoveCourseAsksTheObsidianQuestionInPlaceOfItsOwnAndBeforeTheArchive()
     {
         string body = ConfirmRemoveBody();
-        int answer = body.IndexOf("RemoveCourseObsidianQuestion.Answer(", StringComparison.Ordinal);
+        int answer = body.IndexOf("RemoveCourseObsidianQuestion.AskThenRemoveAsync(", StringComparison.Ordinal);
         int plain = body.IndexOf("PrimaryButtonText = \"Remove\"", StringComparison.Ordinal);
         int asked = body.IndexOf("RemoveCourseObsidianQuestion.AskThenRemoveAsync(", StringComparison.Ordinal);
         int archive = body.IndexOf("CourseArchiver.ArchiveAndRemoveCourse(", StringComparison.Ordinal);
-        Assert.True(answer > 0 && plain > answer && asked > answer && archive > asked,
+        Assert.True(answer > 0 && plain > answer && asked >= answer && archive > asked,
             "the open test comes before the plain question, and the Obsidian sequence before the archive");
         // Only a whole course (the only section's removal included) is asked about Obsidian.
-        Assert.Contains("sectionNumber is null", body[answer..]);
+        Assert.Contains("sectionNumber is null", body[..answer]);
         Assert.Contains("RemoveCourseObsidianQuestion.QuestionText(", body);
         Assert.Contains("RemoveCourseObsidianQuestion.ButtonText", body);
-        Assert.Contains("UndoObsidianHold.DidNotCloseText(UndoObsidianHold.Question.RemoveCourse)", body);
+        Assert.Contains("RemoveCourseObsidianQuestion.DidNotCloseText", body);
         Assert.Contains("ActivityTrail.Event.RemovalBlocked", body);
     }
 }

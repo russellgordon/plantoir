@@ -13,6 +13,7 @@ using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using Plantoir.Services;
 using Plantoir.ViewModels;
+using RemoveCourseObsidianQuestion = Plantoir.Core.Undo.RemoveCourseObsidianQuestion;
 
 namespace Plantoir.Views;
 
@@ -1770,10 +1771,61 @@ public sealed partial class SidebarPane : UserControl
         // S2), so Undo sets them again. Asked of the scheduler, so a
         // section removed earlier that left one behind is named too.
         var scheduled = ScheduledDeployRemoval.ScheduledSections(askedIn!, course.Code, sectionNumber);
+        string? scheduledSentence = null;
         if (scheduled.Count > 0)
-            message += "\n\n" + (sectionNumber is int removing
+        {
+            scheduledSentence = sectionNumber is int removing
                 ? ScheduledDeployRemoval.ConfirmationSectionRemoved(removing)
-                : ScheduledDeployRemoval.ConfirmationCourseRemoved(course.Code, scheduled));
+                : ScheduledDeployRemoval.ConfirmationCourseRemoved(course.Code, scheduled);
+            message += "\n\n" + scheduledSentence;
+        }
+
+        // #949 E3f, #1092 (Round 37 number 10): a whole course open in
+        // Obsidian (the only section's removal included) is asked the Obsidian
+        // question IN PLACE of the one above, never after it; on yes Obsidian
+        // is quit and nothing is written, the archive included, until it has
+        // gone. A course not open there is asked nothing new.
+        IReadOnlyList<string> openVaults = ObsidianFigureAddOnsOffer.VaultsOpen(FolderActions.ObsidianIsRunning, FolderActions.ReadObsidianRegistry());
+        if (sectionNumber is null && RemoveCourseObsidianQuestion.Asks(course.DirectoryPath, openVaults))
+        {
+            var obsidianDialog = new ContentDialog
+            {
+                Title = RemoveCourseObsidianQuestion.TitleText(course.Code),
+                Content = FormBuilders.DialogExplanation(RemoveCourseObsidianQuestion.QuestionText(scheduledSentence)),
+                PrimaryButtonText = RemoveCourseObsidianQuestion.ButtonText,
+                CloseButtonText = "Cancel",
+            };
+            // The same Remove alert (the mac keeps its role .destructive): no default, the focus on Cancel, Escape is Cancel (#979).
+            DialogButtons.AskWithNoDefault(obsidianDialog);
+            // The removal acts on the folder the question was asked in, read now.
+            string askedCourses = Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn);
+            try
+            {
+                RemoveCourseObsidianQuestion.Ended ended = await RemoveCourseObsidianQuestion.AskThenRemoveAsync(
+                    course.DirectoryPath, openVaults, course.Code,
+                    ask: async () => await ShowDialogSafelyAsync(obsidianDialog) == ContentDialogResult.Primary,
+                    quit: () => FolderActions.QuitObsidianAndWait(),
+                    stillRunning: () => FolderActions.ObsidianIsRunning,
+                    reopen: FolderActions.ReopenVaults,
+                    stillHere: () => !TheFolderMovedUnderThisConfirmation(askedIn),
+                    remove: () => CourseArchiver.ArchiveAndRemoveCourse(course, askedCourses),
+                    trail: line => ActivityTrail.Note(ActivityTrail.Event.RemovalBlocked, line));
+                if (ended == RemoveCourseObsidianQuestion.Ended.ObsidianDidNotClose)
+                {
+                    await ShowError(RemoveCourseObsidianQuestion.DidNotCloseTitle, RemoveCourseObsidianQuestion.DidNotCloseText);
+                    return;
+                }
+                if (ended != RemoveCourseObsidianQuestion.Ended.Removed || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+                Workspace.Selection = null;
+                Workspace.Reload();
+                _window.ApplyState();
+            }
+            catch (Exception error)
+            {
+                await ShowError(BackupProblemTitle.Removing(course.Code), error.Message);
+            }
+            return;
+        }
 
         var dialog = new ContentDialog
         {

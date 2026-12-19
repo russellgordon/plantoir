@@ -223,7 +223,9 @@ public sealed class ObsidianNeverClosedUnaskedTests
         // ObsidianWorld: QuitAndWaitAsync. SidebarPane: the rename's answer.
         // MainWindow.EditMenu: Edit > Undo or Redo's answer, called only by
         // UndoObsidianHold.ClosingObsidianAsync after the yes (#949 E1e).
-        Assert.Equal(new Dictionary<string, int> { ["FolderActions.cs"] = 2, ["MainWindow.EditMenu.cs"] = 1, ["ObsidianWorld.cs"] = 1, ["SidebarPane.xaml.cs"] = 1 }, quits);
+        // SidebarPane's second: Remove Course's answer (Close Obsidian and
+        // Remove), called only by RemoveCourseObsidianQuestion after the yes (#949 E3f).
+        Assert.Equal(new Dictionary<string, int> { ["FolderActions.cs"] = 2, ["MainWindow.EditMenu.cs"] = 1, ["ObsidianWorld.cs"] = 1, ["SidebarPane.xaml.cs"] = 2 }, quits);
         Assert.Equal(new Dictionary<string, int> { ["ObsidianProcesses.cs"] = 1 }, Count(AppFolder, "CloseMainWindow("));
         Assert.Equal(new Dictionary<string, int> { ["FolderActions.cs"] = 1, ["ObsidianWorld.cs"] = 1 }, Count(AppFolder, "CloseObsidianAndRegister("));
 
