@@ -29,3 +29,22 @@ Stopped at the token budget: only the rider landed. The main piece is NOT done.
 - Recovery judges a folder deploy op as one state (`UndoFolderDeploy.state`): a half-moved folder reads as
   `.after`, so settling a given-up Redo through recovery would close it `redone` without moving the rest. The
   settle for a step given up on here must first move the files back to where the step started.
+
+## Round 2 (director, 23:44; hard stop 00:44): the put-back alone
+- `UndoFolderMover` (in `UndoFolderDeploy.swift`): rename, remove and put-back, given to each list as
+  `UndoJournal.folderMover` (the real one by default) and carried by the swap target `.folderDeploy`; tests give
+  their own list a mover that refuses one place. No static, no opt-out.
+- `exchange`: when the held place's rename (or its removal) is refused, `putTheDestinationBack` copies the spare
+  copy beside the held place whole beside the destination, renames it in, then removes the spare copy; a
+  destination that held nothing has its copy of the held file removed. `move` exchanges the earlier files back,
+  as before, and reports failure as today: the step returns to its list, the folder wholly on its starting side.
+- A put-back refused removes nothing: the destination holds the new file, the held place its own file unchanged,
+  and the destination's old file exists twice, as the spare copy beside the held place and as the copy beside the
+  destination (in the deploy's folder, which no clean-up of the list deletes). The earlier files were exchanged
+  back. `leftover` reads it as a cut after the first rename, so the next Undo or Redo of that step settles it. But
+  the step was recorded failed and is back on its list: a new step that drops the Redo list prunes the held
+  place's spare copy, leaving only the one beside the destination, under a hidden name. That is the start of the
+  later piece (left part way, the mark, choosing again).
+- Tests: `UndoDeployFolderAndFirstTests` four new (refused Redo at the second of three files, refused Undo, refused
+  removal, put-back refused); red at ec690e2e3 (6 failures in 4 tests). Must-fail rows: `mac-app/notes/1111-a-mustfail.json`, 4.
+- `UndoWriterScanTests`: `UndoFolderDeploy.swift` 22 to 25.

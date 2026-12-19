@@ -1,0 +1,60 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "        putTheDestinationBack(first, from: secondCopy, destinationHeldAFile: firstHolds, mover: mover)\n",
+  "replace": "",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoRefusedAtTheHeldFileLeavesTheTeachersFilesInTheFolder",
+   "testAnUndoRefusedAtTheHeldFileLeavesTheDeploysFilesInTheFolder",
+   "testARedoRefusedAtTheRemovalLeavesTheTeachersFilesInTheFolder",
+   "testAPutBackRefusedKeepsTheTeachersPageOutsideTheHeldPlace"
+  ],
+  "breaks": "the put-back is skipped: the destination keeps the new file"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "                    _ = exchange(destinationURL.appendingPathComponent(moved[index]), kept.appendingPathComponent(moved[index]), mover: mover)\n",
+  "replace": "                    _ = moved[index]\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoRefusedAtTheHeldFileLeavesTheTeachersFilesInTheFolder",
+   "testAnUndoRefusedAtTheHeldFileLeavesTheDeploysFilesInTheFolder",
+   "testARedoRefusedAtTheRemovalLeavesTheTeachersFilesInTheFolder"
+  ],
+  "breaks": "the files exchanged earlier in the same move are not exchanged back"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "        try? manager.removeItem(at: secondCopy)\n        return true\n    }\n",
+  "replace": "        return true\n    }\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoRefusedAtTheHeldFileLeavesTheTeachersFilesInTheFolder",
+   "testAnUndoRefusedAtTheHeldFileLeavesTheDeploysFilesInTheFolder"
+  ],
+  "breaks": "the spare copy is left behind after the put-back"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "        if !mover.putBack(firstCopy, first) {\n            return false\n",
+  "replace": "        if !mover.putBack(firstCopy, first) {\n            try? manager.removeItem(at: firstCopy)\n            try? manager.removeItem(at: secondCopy)\n            return false\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testAPutBackRefusedKeepsTheTeachersPageOutsideTheHeldPlace"
+  ],
+  "breaks": "a refused put-back deletes the copies, the teacher's page lost"
+ }
+]
