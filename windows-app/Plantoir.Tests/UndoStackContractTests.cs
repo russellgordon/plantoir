@@ -592,6 +592,21 @@ public sealed class UndoStackContractTests
                 case "rollOverOntoNewWebsitesOnTwoHosts":
                     Ops(UndoKindsForTheCases.RolloverOps(_scribe, twoHosts: true, leftover: false), []);
                     return;
+                case "rollOverTurningOffASchedule":
+                {
+                    // U3b (#949 S7b2b): the rollover's step holds the deploy
+                    // set for later's turn-off, from its value to not set.
+                    if (_scribe.Places.Read(UndoKindsForTheCases.Schedule).NotSet)
+                        _scribe.Places.Write(UndoKindsForTheCases.Schedule, new UndoJson.Text("the job"));
+                    JsonArray ops = UndoKindsForTheCases.RolloverOps(_scribe, twoHosts: false, leftover: false);
+                    ops.Add(UndoKindsForTheCases.External(UndoKindsForTheCases.Schedule, "the job", null));
+                    Ops(ops, []);
+                    return;
+                }
+                case "theScheduleCannotBeSetNow":
+                    // Windows: every later write to a scheduledDeploy target refused.
+                    _scribe.Places.RefusesScheduledDeploys = true;
+                    return;
                 case "rollOverSettingALeftoverAside":
                     Ops(UndoKindsForTheCases.RolloverOps(_scribe, twoHosts: false, leftover: true), []);
                     return;

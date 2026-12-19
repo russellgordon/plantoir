@@ -59,7 +59,12 @@ public sealed class UndoRolloverStepTests : IDisposable
 
     // ---- Functions -------------------------------------------------------------------
 
-    public void Dispose() => _scribe.Dispose();
+    public void Dispose()
+    {
+        _scheduler?.Dispose();
+        TaskScheduling.ForgetTheList();
+        _scribe.Dispose();
+    }
 
     private void Class(string title)
     {
@@ -78,12 +83,12 @@ public sealed class UndoRolloverStepTests : IDisposable
     }
 
     private AssistWorkspace Workspace(AssistSurface surface = AssistSurface.LocalWindow, UndoSeams? seams = null,
-                                      long? pid = null, UndoHistory? history = null) =>
+                                      long? pid = null, UndoHistory? history = null, IUndoExternalPlaces? places = null) =>
         new(Folder, new FakeLauncher(), undo: history)
         {
             Surface = surface,
             UndoList = new UndoForThisProcess(_scribe.JournalFolder, null, _scribe.Clock),
-            UndoDoorOfATest = _scribe.Door(seams, pid),
+            UndoDoorOfATest = _scribe.Door(seams, pid, places: places),
             MomentOfTheRollover = new DateTime(2026, 9, 8, 7, 0, 0),
         };
 
@@ -404,5 +409,138 @@ public sealed class UndoRolloverStepTests : IDisposable
         JsonObject step = Assert.Single(Steps());
         Assert.Single(OpsOf(step), op => op.StartsWith(UndoOp.MoveApart + " "));
         Assert.True(File.Exists(KeptNetlify) && Directory.Exists(Cloudflare));
+    }
+
+    // ---- The deploy set for later, turned off in the same step (#949 S7b2b) -----------
+
+    private FakeScheduler? _scheduler;
+
+    private FakeScheduler Scheduler => _scheduler ??= new FakeScheduler(Folder);
+
+    /// <summary>Task Scheduler as the app reaches it, through the fake scheduler: never the real one.</summary>
+    private static IUndoExternalPlaces TaskSchedulerPlaces => new UndoAppExternalPlaces();
+
+    private string ScheduledDeploy(DateTimeOffset when)
+    {
+        string name = Scheduler.AddNew(Folder, "ICS3U", 1, when);
+        Scheduler.Definitions[name] = "<Task><Actions><Exec><Command>" + Path.Combine(Folder, "deploy.ps1") + "</Command></Exec></Actions></Task>";
+        return name;
+    }
+
+    private static List<JsonObject> ExternalOps(JsonObject step)
+    {
+        var externals = new List<JsonObject>();
+        foreach (JsonNode? op in step["ops"]!.AsArray())
+            if ((string?)op!["kind"] == "external") externals.Add(op.AsObject());
+        return externals;
+    }
+
+    /// <summary>The mac's testUndoSetsTheDeployForLaterAgainWhileItsMomentIsAhead; MUST FAIL with the task cancelled outside the step.</summary>
+    [Fact]
+    public void TheScheduleIsTurnedOffInTheStepAndUndoSetsItAgainWhileItsMomentIsAhead()
+    {
+        LastYearsRecords();
+        string name = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+
+        string said = RollOver(Workspace(places: TaskSchedulerPlaces), website: "new");
+
+        Assert.Contains(AssistWording.RolloverTurnedOffTheScheduledPublish, said);
+        JsonObject op = Assert.Single(ExternalOps(Assert.Single(Steps())));
+        Assert.Equal(UndoScheduledDeployPlaces.Family + name, (string?)op["target"]);
+        Assert.NotNull(op["before"]);
+        Assert.Null(op["after"]);
+        Assert.False(Scheduler.Tasks.ContainsKey(name));
+        Assert.False(File.Exists(Netlify));
+
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door(places: TaskSchedulerPlaces).Undo().Kind);
+        Assert.True(Scheduler.Tasks.ContainsKey(name), "set again while its moment is ahead");
+        Assert.True(File.Exists(Netlify));
+    }
+
+    /// <summary>The mac's testADeployForLaterWhoseMomentHasGoneByStaysOffAndIsNamed; MUST FAIL with Undo refused for it.</summary>
+    [Fact]
+    public void AScheduleWhoseMomentHasGoneByStaysOffAndIsNamed()
+    {
+        LastYearsRecords();
+        string name = ScheduledDeploy(DateTimeOffset.Now.AddMinutes(-30));
+        RollOver(Workspace(places: TaskSchedulerPlaces), website: "new");
+        Assert.Single(ExternalOps(Assert.Single(Steps())));
+
+        UndoOutcome undone = _scribe.Door(places: TaskSchedulerPlaces).Undo();
+
+        Assert.Equal(UndoOutcomeKind.Undone, undone.Kind);
+        Assert.Equal(new[] { UndoScheduledDeployPlaces.Family + name }, undone.LeftApart);
+        Assert.False(Scheduler.Tasks.ContainsKey(name));
+        Assert.True(File.Exists(Netlify), "the rest is taken back");
+    }
+
+    /// <summary>The mac's testADeployForLaterThatCannotBeRemovedIsLeftOutAndSaidSo; MUST FAIL with the rollover refused whole, or every external forgotten.</summary>
+    [Fact]
+    public void AScheduleThatCannotBeRemovedIsLeftOutAndSaidSo()
+    {
+        LastYearsRecords();
+        string kept = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        Scheduler.RefusesToDelete.Add(kept);
+
+        string said = RollOver(Workspace(places: TaskSchedulerPlaces), website: "new");
+
+        Assert.Contains(AssistWording.RolloverCouldNotTurnOffTheScheduledPublish, said);
+        Assert.DoesNotContain(AssistWording.RolloverTurnedOffTheScheduledPublish, said);
+        JsonObject step = Assert.Single(Steps());
+        Assert.Empty(ExternalOps(step));
+        Assert.False(File.Exists(Netlify), "the rest is made");
+        Assert.True(Scheduler.Tasks.ContainsKey(kept));
+    }
+
+    /// <summary>The mac's testUndoLeavesADeployForLaterThatLaunchdRefusesApartAndTakesBackTheRest.</summary>
+    [Fact]
+    public void UndoLeavesAScheduleTaskSchedulerRefusesApartAndTakesBackTheRest()
+    {
+        LastYearsRecords();
+        string day2Before = File.ReadAllText(Day2);
+        string name = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        RollOver(Workspace(places: TaskSchedulerPlaces), website: "new");
+        Scheduler.CreatingFails = true;
+
+        UndoOutcome undone = _scribe.Door(places: TaskSchedulerPlaces).Undo();
+
+        Assert.Equal(UndoOutcomeKind.Undone, undone.Kind);
+        Assert.Equal(new[] { UndoScheduledDeployPlaces.Family + name }, undone.LeftApart);
+        Assert.Equal(day2Before, File.ReadAllText(Day2));
+        Assert.True(File.Exists(Netlify));
+    }
+
+    /// <summary>The mac's testAStepLeftPartWayIsNeverTriedAgainAndIsSaidAsPartWay; MUST FAIL with the step retried.</summary>
+    [Fact]
+    public void AStepLeftPartWayIsNeverTriedAgainAndIsSaidAsPartWay()
+    {
+        LastYearsRecords();
+        string kept = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        Scheduler.RefusesToDelete.Add(kept);
+        var seams = new UndoSeams { PutBackFailsAt = index => index == 0 };
+
+        string said = RollOver(Workspace(seams: seams, places: TaskSchedulerPlaces), website: "new");
+
+        Assert.DoesNotContain("Nothing was changed", said);
+        Assert.Single(Steps());
+    }
+
+    /// <summary>The trail says a schedule was turned off only once the step is made; MUST FAIL with the line written before.</summary>
+    [Fact]
+    public void NoTrailLineForAScheduleWhenTheStepIsNotMade()
+    {
+        string trail = Path.Combine(_scribe.JournalFolder, "..", "trail.txt");
+        Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(trail);
+        try
+        {
+            LastYearsRecords();
+            ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+            var seams = new UndoSeams { StopsHere = (at, where) => at == "beforeSwap" && where == 1 };
+            try { RollOver(Workspace(seams: seams, pid: UndoScribe.AProcessThatIsGone, places: TaskSchedulerPlaces), website: "new"); }
+            catch (Exception) { }
+            string written = File.Exists(trail) ? File.ReadAllText(trail) : "";
+            Assert.DoesNotContain("turned off: the section was rolled over onto a new website", written);
+        }
+        finally { Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
     }
 }
