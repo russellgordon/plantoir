@@ -1021,12 +1021,20 @@ internal static class UndoRecovery
     /// <see cref="FileStates"/> judged it under (<see cref="UndoOp.PlaceName"/>),
     /// took effect (the mac's <c>settle</c>).
     /// </summary>
-    internal static List<UndoOp> OpsToPutBack(UndoStep step, IReadOnlyCollection<string> endPaths)
+    internal static List<UndoOp> OpsToPutBack(UndoStep step, IReadOnlyCollection<string> endPaths, string root)
     {
         var ops = new List<UndoOp>();
         foreach (UndoOp op in step.Ops)
         {
             if (op.Kind == UndoOp.Recompute) continue;
+            // A folder deploy is judged file by file, each under its place in
+            // the deploy folder (#1071 D4a2 fix B); its move back leaves a file
+            // already on the side wanted where it is.
+            if (op.Kind == UndoOp.FolderDeploy)
+            {
+                if (endPaths.Any(place => UndoFolderDeploy.NamesThePlace(op, place, root))) ops.Add(op);
+                continue;
+            }
             if (endPaths.Contains(op.PlaceName)) ops.Add(op);
         }
         return ops;
@@ -1061,6 +1069,18 @@ internal static class UndoRecovery
         Dictionary<string, UndoOp> carriers = UndoCheck.Carriers(step.Ops);
         foreach (UndoOp op in step.Ops)
         {
+            if (op.Kind == UndoOp.FolderDeploy && op.IsWhole && UndoPlaces.FirstPlaceLeadingOut(root, op) is null)
+            {
+                // A folder deploy is judged FILE BY FILE (undo.rule.recovery;
+                // #1071 D4a2 fix B), each file under its own place in the
+                // deploy folder, so two folder ops of one step never share one.
+                foreach ((string filePlace, UndoOpState fileState) in UndoFolderDeploy.StatesOfEachFile(op, root))
+                {
+                    if (!states.ContainsKey(filePlace)) order.Add(filePlace);
+                    states[filePlace] = fileState;
+                }
+                continue;
+            }
             if (op.IsWhole)
             {
                 // A move, a tree or an external op is one place of its own,
@@ -1220,6 +1240,16 @@ internal static class UndoRecovery
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             if (seams?.Stops("afterRecoveryTidied") == true) return SettleAnswer.Halted;
         }
+        // A folder deploy's cut-off exchanges are settled before it is judged
+        // (#1071 D4a2 fix B), in the deploy folder too, with the move's own
+        // trail line; one that cannot be settled leaves the step in flight and
+        // the held place's copy, maybe the only one, kept.
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Kind != UndoOp.FolderDeploy) continue;
+            if (UndoFolderDeploy.SettleEveryLeftover(op, root, seams, UndoDoor.NoteFor(step, trail)) is { } notSettled)
+                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, notSettled.File));
+        }
 
         bool startedFromBefore = phase is UndoPhase.Begin or UndoPhase.Redoing;
         UndoOpState startState = startedFromBefore ? UndoOpState.Before : UndoOpState.After;
@@ -1242,7 +1272,9 @@ internal static class UndoRecovery
         {
             if (op.Kind == UndoOp.External && op.Target is { } target) targets.Add(target);
         }
-        List<string> PathsOnly(IEnumerable<string> places) => places.Where(place => !targets.Contains(place)).ToList();
+        // A folder deploy's file is named by its place in the deploy folder,
+        // outside the working folder: never named there either.
+        List<string> PathsOnly(IEnumerable<string> places) => places.Where(place => !targets.Contains(place) && !Path.IsPathRooted(place)).ToList();
         // A file that could not be read now is never judged changed by hand:
         // tried again on the schedule, as for a file in use (ruling 4).
         foreach ((string path, UndoOpState state) in files)
@@ -1289,7 +1321,7 @@ internal static class UndoRecovery
         {
             if (endPaths.Count > 0)
             {
-                List<UndoOp> opsToPutBack = OpsToPutBack(step, endPaths);
+                List<UndoOp> opsToPutBack = OpsToPutBack(step, endPaths, root);
                 UndoCheck.PlanResult plan;
                 // Content the list no longer holds is taken from the step's own
                 // kept original beside the page when its hash is the one

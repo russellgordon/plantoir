@@ -189,6 +189,86 @@ internal static class UndoFolderDeploy
         return new Verdict(VerdictKind.CanMove);
     }
 
+    /// <summary>
+    /// Each file of the op as recovery judges it, FILE BY FILE
+    /// (<c>undo.rule.recovery</c>; #1071 D4a2 fix B): after as the deploy
+    /// left it, before as before it, else neither, each named by its full
+    /// place in the deploy folder, so two folder ops of one step never share
+    /// an entry. A file the same on both sides is not judged. A destination
+    /// not there, or a file held, cannot be told: one entry.
+    /// </summary>
+    internal static List<(string Place, UndoOpState State)> StatesOfEachFile(UndoOp op, string root)
+    {
+        var states = new List<(string Place, UndoOpState State)>();
+        if (!UndoDeployStep.FolderShapeIsKnown(op) || op.Destination is not { } destination || KeptPlace(op, root) is not { } kept
+            || !Directory.Exists(destination))
+        {
+            states.Add((op.PlaceName, UndoOpState.CannotTell));
+            return states;
+        }
+        foreach (string path in FilePaths(op))
+        {
+            string atDestinationPath = Under(destination, path);
+            (Holding atDestination, Holding atKept) = SettledHoldings(op, path, atDestinationPath, Under(kept, path));
+            if (atDestination is Holding.InUse)
+            {
+                states.Add((atDestinationPath, UndoOpState.CannotTell));
+                continue;
+            }
+            (Holding Destination, Holding Kept) after = Side(op, path, afterTheDeploy: true);
+            (Holding Destination, Holding Kept) before = Side(op, path, afterTheDeploy: false);
+            bool isAfter = atDestination == after.Destination && atKept == after.Kept;
+            bool isBefore = atDestination == before.Destination && atKept == before.Kept;
+            if (isAfter && isBefore) continue;
+            UndoOpState state = UndoOpState.Neither;
+            if (isAfter) state = UndoOpState.After;
+            else if (isBefore) state = UndoOpState.Before;
+            states.Add((atDestinationPath, state));
+        }
+        return states;
+    }
+
+    /// <summary>Whether <paramref name="place"/> is one of the places <see cref="StatesOfEachFile"/> names for the op.</summary>
+    internal static bool NamesThePlace(UndoOp op, string place, string root)
+    {
+        foreach ((string named, UndoOpState _) in StatesOfEachFile(op, root))
+        {
+            if (string.Equals(named, place, StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Every file's cut-off exchange settled (#1071 D4a2), read never
+    /// guessed, with one trail line; null when nothing was left or all of it
+    /// was settled, or when the op names no deploy folder that is there (its
+    /// judging says so). One that cannot be settled leaves the op part way
+    /// and keeps the held place's copy (FL1).
+    /// </summary>
+    internal static Failure? SettleEveryLeftover(UndoOp op, string root, UndoSeams? seams, Action<string>? note)
+    {
+        if (op.Destination is not { } destination || KeptPlace(op, root) is not { } kept || !Directory.Exists(destination)) return null;
+        return SettleEveryLeftover(op, destination, kept, seams, note);
+    }
+
+    private static Failure? SettleEveryLeftover(UndoOp op, string destination, string kept, UndoSeams? seams, Action<string>? note)
+    {
+        int repaired = 0;
+        foreach (string path in FilePaths(op))
+        {
+            SettleAnswer answer = SettleTheLeftover(op, path, Under(destination, path), Under(kept, path), seams);
+            if (answer == SettleAnswer.Repaired) repaired += 1;
+            if (answer == SettleAnswer.CouldNotRepair)
+            {
+                if (repaired > 0) note?.Invoke(RepairedWords(repaired));
+                note?.Invoke(NotRepairedWords());
+                return new Failure(Under(destination, path), 0) { LeftPartWay = true };
+            }
+        }
+        if (repaired > 0) note?.Invoke(RepairedWords(repaired));
+        return null;
+    }
+
     /// <summary>The temporary copy's place beside <paramref name="fullPath"/>, on its own disk.</summary>
     internal static string CopyPlace(string fullPath) =>
         Path.Combine(Path.GetDirectoryName(fullPath)!, CopyPrefix + Path.GetFileName(fullPath));
@@ -207,19 +287,7 @@ internal static class UndoFolderDeploy
         // guessed, with one trail line naming the leg (#1071 D4a2). One that
         // cannot be settled stops the move: the held place's copy may be the
         // only copy of the teacher's replaced file, so it is never removed (FL1).
-        int repaired = 0;
-        foreach (string path in FilePaths(op))
-        {
-            SettleAnswer answer = SettleTheLeftover(op, path, Under(destination, path), Under(kept, path), seams);
-            if (answer == SettleAnswer.Repaired) repaired += 1;
-            if (answer == SettleAnswer.CouldNotRepair)
-            {
-                if (repaired > 0) note?.Invoke(RepairedWords(repaired));
-                note?.Invoke(NotRepairedWords());
-                return new Failure(Under(destination, path), 0) { LeftPartWay = true };
-            }
-        }
-        if (repaired > 0) note?.Invoke(RepairedWords(repaired));
+        if (SettleEveryLeftover(op, destination, kept, seams, note) is { } notSettled) return notSettled;
         var moved = new List<string>();
         foreach (string path in FilePaths(op))
         {
