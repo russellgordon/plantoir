@@ -137,6 +137,11 @@ public sealed class UndoDeployFolderTests : IDisposable
         Deployed();
         UndoStep step = _scribe.Fold().Steps[1].Step;
         UndoOp op = Assert.Single(step.Ops);
+        Assert.True(op.Readable, "op readable");
+        Assert.True(step.Readable, "step readable");
+        Assert.Equal(UndoAnswerKind.Step, _scribe.Offer().Undo.Kind);
+        var plan = UndoCheck.Plan(step.Ops, true, relative => UndoCurrent.Read(_scribe.FullPath("A", relative)), name => null, () => true, new UndoWholeReads(_root, _scribe.Places));
+        Assert.Equal("Ready", plan.GetType().Name);
         Assert.Equal(UndoOp.FolderDeploy, op.Kind);
         Assert.True(UndoDeployStep.FolderShapeIsKnown(op));
         Assert.Equal(["new.html", "extra/deep/page.html", "extra/deep", "extra"], op.Added);
