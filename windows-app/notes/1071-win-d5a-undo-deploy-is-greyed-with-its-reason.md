@@ -32,3 +32,16 @@ Apple HIG, Menus (read live 2026-12-18): "Show people when a menu item is unavai
 - A credential whose blob is only spaces reads present here, while the host's own reader trims it to none: Undo Deploy offered, and the move is refused (the trail's `undo or redo refused` line).
 - The credential store locked or not answering, or the network reading failing: offered; the move finds the truth (`undo or redo refused`, or D3a1's host alert).
 - Connected but the host cannot be reached (a captive portal): offered; D3a1's "did not answer" alert.
+
+## D5a2: the reason is a separate greyed line under the item (Round 40 number 3)
+
+Started 21:57, hard stop 22:57. Branch `issue/949-d5a2-the-reason-is-a-line-under-it` from D5a's 137bb4a73.
+
+- HIG Menus, read live 2026-12-18: "Show people when a menu item is unavailable." "An unavailable menu item often appears dimmed and doesn't respond to interactions." The greyed item keeps its title; the line is a second dimmed item that responds to nothing.
+- Precedent copied: `SidebarPane.xaml.cs` 1132-1134 and 1183-1184, the note under Add Section: `new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed }`, its `Text` set and `Visibility` switched at the same place the item's enabled state is set. It works as is in a menu-bar menu (`MenuBarItem.Items` takes the same `MenuFlyoutItem`).
+- `MainWindow.EditMenu.cs`: `_editUndoLine` directly under Undo, `_editRedoLine` directly under Redo; `ApplyTheEditMenu` (the one place the titles and enabled states are set) calls `ShowTheLineUnder` for each from its own answer. No timer. `MainWindow.xaml` needed no change: the Edit menu's items are built in code.
+- `EditMenuItemShown.LineUnder` (Core): the reason when greyed, else null, so the app's test project can reach it. The drawing itself is for the director to look at on screen; no screenshot was taken here.
+- Screen reader: the precedent gives its note nothing; a disabled menu item is not reached by the keyboard, so the greyed item carries the reason as its `AutomationProperties.FullDescription`, cleared when there is none.
+- Tests (`UndoDeployGreyedTests`, five new): seen red at 13f40b0cb (CS1061, `LineUnder` missing), green at add3308a9. Must-fail rows: `vm-tools/guest/1071-wd5a2-mustfail.json` (4).
+- Rider (network refresh, `EditMenuUndo.cs` 106): subscribed once in the static constructor like the other app-wide refresh events; it only raises `ListGivenBack`, which the window takes off on `Closed` and moves to its own thread through `DispatcherQueue.TryEnqueue` then the async judge, as the lock-given-back point does. No timer, no new changeable static. Nothing changed.
+- Found: D5a's `TheFactsAreReadOffTheUiThread` is flaky in VM B (1 of 3 runs red on add3308a9 and the code it tests is unchanged): under xUnit there is no UI thread, so the thread pool may run the judge on the test's own thread. Not fixed here (not this piece).
