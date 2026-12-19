@@ -349,3 +349,16 @@ Started 20:14, hard stop 21:54 (100 minutes). Base fc8093e07 (S7b3a's head). Rid
 - Scan: AssistWorkspace.cs 4 -> 5 (the unreadable record renamed back).
 - Classes run in VM A at 420d4ac9b: UndoRolloverLegacyRecordTests, UndoRolloverStepTests, RolloverLegacyMarkerInTheBuildRootTests, RolloverWebsiteTests, RollOverFromTheMenuTests, UndoStackContractTests, UndoMoveApartTests, NamedGapLedgerTests, UndoWriterScanTests, RollOverCouldNotTellTests, TimetableTests, PublishedPagesRecordTests: 409 passed, 1 skipped (older), of 410; AssistWorkspaceTests and ContractTests 146 of 146.
 - Rows: `vm-tools/guest/949-s7b3b-mustfail.json` (7).
+
+## S7b3 fix round: a rollover's leftovers in today's undo (2026-12-18 evening)
+
+Started 20:33, hard stop 21:33, extended to 21:53 for the director's rider. Base 76be11487 (S7b3b's head). Tests first: a37487675 (red in VM A: 2 of 43 in `UndoRolloverStepTests`).
+
+- The S7b3a review's M1: `PlanTheRecords` returns the leftovers it sets aside (`SiteRelease.SetAside`), and `TheRecordsMoved` adds their pairs, so they are in the "started a new website for Section {N}" entry with the records (the mac's `release.savedFiles`, `AssistToolRunner.swift` 5998-6006, and `planSiteRelease` 499-510), never in the page record's. When no record moved but leftovers did, the later entry is "set aside old website records no deploy reads for Section {N}" (5985-5993). No key in `contracts/` holds that sentence (`assist-wording.json`, `shared-rules.json` searched), so it is the mac's literal, letter for letter, as the neighbouring today's-undo descriptions are.
+- Tests: `ALeftoverSetAsideIsInTheNewWebsitesEntryForTodayAndComesBackWithIt`, `OnlyALeftoverMovedIsAnEntryOfItsOwnForToday`. The mac has no test of its own for either.
+- L1: `MarkersTheReleaseWalks` removed. It was not called by nothing: one assertion in `RollOverFromTheMenuTests.TheLegacyMarkerAloneAsksTheQuestion_AndIsWhatTheReleaseMoves` (line 121) read it; that line went, and the test still proves the release moves the legacy marker. Docs corrected in `RollOverFromTheMenu.cs` and `documentation/12-windows-app.md`.
+- L2: `ReleaseSite` not reworked (only tests call it; re-aiming its tests is its own piece); it still names a leftover-only release "cut section {N} loose from its website".
+- L3: in the base. S7b3b's bring-in changes back what came before a part that fails (`BringInTheLegacyRecords`' summary, `LegacyRecordsBroughtIn.PutBack`).
+- Rider (the director, from S7b3b's proof, row 3 stayed green): `ABringInKilledMidWriteLeavesNoPartialRecord` looked at the folder only after the rollover went on, and the code the kill seam's `return false` lets run tidied a record written in place away. The test now looks at the folder AT the kill (no file at the record's place, the legacy record still whole in its home). Red in VM A against `beside = place` (2 of 2), green at the head. No product change: the write is whole.
+- Classes in VM A at 87a4f273a: UndoRolloverStepTests, UndoRolloverLegacyRecordTests, RollOverFromTheMenuTests, RolloverWebsiteTests, RolloverLegacyMarkerInTheBuildRootTests, UndoWriterScanTests, NamedGapLedgerTests, RollOverCouldNotTellTests: 235 passed, 1 skipped (older), of 236.
+- Rows: `vm-tools/guest/949-s7b3fix-leftovers-mustfail.json` (3). Row 3 of `949-s7b3b-mustfail.json` keeps its test name.
