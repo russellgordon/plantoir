@@ -317,6 +317,8 @@ Writer started 19:43, hard stop 20:53. Base d05137d52 (S7b2b's head). Fixes M1, 
 - **M2.** Today's undo keeps the mac's two entries, in the mac's order: "set aside the record of pages published last year" (5354), then "started a new website for Section N" holding the records' old and kept places (5998). One recording, finished by `UndoHistory.Recording.DoneInTwo`; an empty half is not remembered (same website: one entry, as before). Test: `TheDatesAlreadyRightRolloverOntoANewWebsiteKeepsTheMacsTwoEntriesForToday`, from the mac's `testARolloverFromTheWindowIsOneStepAndTodaysUndoKeepsItsTwoEntries`.
 - **L1.** Both kill tests compare the settled course against a clean rollover's after-contents (dates, leftovers, records), and the new-website one runs swaps 1 to 8.
 - **L2** (`ReleaseSite` only tests call) not done: re-aiming eleven tests is not a few lines; S7b3, as the review allows. **L3** (typed file name) not done: the door's name for the file is private to the door; exposing it is outside this piece.
+- Proven in VM A: tests-first b44d0dc1b red (3 of 40, the two new tests); the eleven classes at the fix head 616 passed, 1 skipped (S7b3a's), of 617.
+- S7b2b row 6 (stayed green in its proof) was mis-aimed: a passed moment is guarded twice, by the plan's check in `UndoCheck` and by `UndoScheduledDeployPlaces.Set` refusing it (a refused stand-apart external is then left apart and named), so breaking either alone changes nothing a test sees. Re-aimed at `MomentHasGoneBy`, which both read; `AScheduleWhoseMomentHasGoneByStaysOffAndIsNamed` keeps it.
 - Rows: `vm-tools/guest/949-s7b2fix-mustfail.json` (3). The rows of s7b2a, s7b2b and s7b1 each still match once at this head.
 
 ### Parked (S7b2 fix)
