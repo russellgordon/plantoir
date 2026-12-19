@@ -476,15 +476,21 @@ public sealed class UndoRolloverStepTests : IDisposable
     {
         LastYearsRecords(onTwoHosts: true);
         RollOver(Workspace(), website: "same");
-        // The Cloudflare record, moved after the Netlify one, held by another
-        // program; the Netlify one's put-back refused.
-        var seams = new UndoSeams { PutBackFailsAt = index => index == 0 };
+        // Once the first swap is made, the Cloudflare record, moved after the
+        // Netlify one, is held by another program; the first put-back refused.
+        var held = new List<FileStream>();
+        var seams = new UndoSeams
+        {
+            BeforeEachSwap = (index, path) =>
+            {
+                if (index >= 1 && held.Count == 0) held.Add(new FileStream(Cloudflare, FileMode.Open, FileAccess.Read, FileShare.Read));
+            },
+            PutBackFailsAt = index => index == 0,
+        };
 
         string said;
-        using (new FileStream(Cloudflare, FileMode.Open, FileAccess.Read, FileShare.Read))
-        {
-            said = RollOver(Workspace(seams: seams), website: "new");
-        }
+        try { said = RollOver(Workspace(seams: seams), website: "new"); }
+        finally { foreach (FileStream stream in held) stream.Dispose(); }
 
         Assert.Contains(AssistWording.PublishStoppedPartWay("the section's record and website", ""), said);
         Assert.DoesNotContain("Nothing was changed", said);
