@@ -180,6 +180,37 @@ public sealed class EditUndoSaysWhyTests : IDisposable
         Assert.Contains(" from the Edit menu was refused: ", line.Words);
     }
 
+    /// <summary>Batch 3's review, LOW 1 (#949 D line lows 4): a real refusal for kept files that are gone, through the menu to what is said, the list cleared (ruling 22).</summary>
+    [Fact]
+    public async Task KeptFilesGoneSayTheirSentenceThroughTheMenuAndClearTheList()
+    {
+        var folder = new EditUndoFolder(_root, "A");
+        const string relative = "courses/TST1O/section1/One.md";
+        Directory.CreateDirectory(Path.GetDirectoryName(folder.Full(relative))!);
+        File.WriteAllText(folder.Full(relative), "# One\n", Encoding.UTF8);
+        UndoOutcome made = folder.List.Door().Perform(new UndoStepDraft
+        {
+            ActionKey = "copyAPage", MadeBy = "menu", WorkingFolder = folder.Folder, Course = "TST1O", Section = 1, Holds = "section",
+            Changes = [new UndoFileChange(relative, Encoding.UTF8.GetBytes("# One\n"), Encoding.UTF8.GetBytes("# One, changed\n"))],
+        });
+        Assert.Equal(UndoOutcomeKind.Applied, made.Kind);
+        var menu = new EditUndoMenu(() => folder.Folder, candidate => folder.List);
+        await menu.Refresh();
+        UndoMenuItem shown = menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo;
+        Directory.Delete(Path.Combine(folder.List.Journal.Folder, "content"), recursive: true);
+        var lines = new List<UndoTrailLine>();
+
+        EditUndoChoice choice = await menu.Choose(true, shown, lines.Add);
+
+        Assert.False(choice.MovedTheStep);
+        EditUndoSaid expected = EditUndoWording.Parts(EditUndoWording.UndoKeptFilesDeleted, shown.Title["Undo ".Length..]);
+        Assert.NotNull(choice.Said);
+        Assert.Equal(expected.Title, choice.Said!.Title);
+        Assert.Equal(expected.Message, choice.Said.Message);
+        Assert.Empty(folder.List.Journal.Read().Folded.OnTheList);
+        Assert.Equal("# One, changed\n", File.ReadAllText(folder.Full(relative)));
+    }
+
     [Fact]
     public async Task AStepNoLongerTheNamedOneSaysNothingAndWritesOneLine()
     {
