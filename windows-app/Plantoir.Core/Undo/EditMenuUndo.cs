@@ -16,6 +16,9 @@ public sealed class EditMenuItemShown
     /// <summary>#1071 D5a: the line saying why a greyed Undo Deploy or Redo Deploy cannot be chosen; null: none.</summary>
     public string? Reason => Item.Reason;
 
+    /// <summary>#1071 D5a2 (Round 40 number 3): the separate greyed line drawn directly under a greyed item, its reason letter for letter; null: no line (a free item, or greyed with no reason).</summary>
+    public string? LineUnder => IsEnabled ? null : Reason;
+
     // ---- Initializer -----------------------------------------------------------------
 
     internal EditMenuItemShown(UndoMenuItem item)
