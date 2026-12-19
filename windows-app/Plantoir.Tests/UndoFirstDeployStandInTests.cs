@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Undo;
 using Xunit;
@@ -254,5 +255,117 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         }
         Assert.Equal("draft-1", made);
         Assert.Equal("held", File.ReadAllText(marker).Trim());
+    }
+
+    // ---- #1071 D4c2: the one page is recorded, and Redo judges by it ---------------
+
+    /// <summary>As the Edit menu's Redo: read ahead (nothing stood in) before the lock, then the door.</summary>
+    private async Task<UndoOutcome> Redo()
+    {
+        var places = new UndoMovePlaces(_scribe.Places, _host, folder => _builds);
+        await places.ReadAheadAsync(_scribe.Fold().Steps[1].Step, standingIn: false);
+        return new UndoDoor(_scribe.Journal, _scribe.Maintainers, places: places).Redo();
+    }
+
+    /// <summary>Each line on the list, as written, in order.</summary>
+    private List<JsonObject> LinesWritten()
+    {
+        var lines = new List<JsonObject>();
+        foreach (string text in File.ReadAllLines(_scribe.SegmentPath))
+        {
+            if (text.Length > 0) lines.Add(JsonNode.Parse(text)!.AsObject());
+        }
+        return lines;
+    }
+
+    private static string? StoodInOf(JsonObject line) => line["stoodIn"]?.ToJsonString();
+
+    [Fact]
+    public async Task NetlifyFirstDeployUndoThenRedoBringsTheSiteBack()
+    {
+        Deployed(FirstDeploy(Netlify, "site", "s-1", "d-new"));
+        Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
+        string named = new JsonObject { [Netlify] = Version("site", "s-1", "one-page") }.ToJsonString();
+        List<JsonObject> lines = LinesWritten();
+        JsonObject undoing = lines.Single(line => (string?)line["event"] == "undoing");
+        JsonObject undone = lines.Single(line => (string?)line["event"] == "undone");
+        Assert.Equal(named, StoodInOf(undoing));
+        Assert.Equal(named, StoodInOf(undone));
+        Assert.Equal(named, JsonSerializerOf(_scribe.Fold().Steps[1].StoodIn));
+
+        // The menu's asking and the move agree: Redo Deploy is offered, and moves.
+        (UndoRedoAsked Asked, UndoFoldedStep Record) found = UndoRedoChangedSince.Candidate(_scribe.Journal)!.Value;
+        UndoRedoHostAnswer? answer = await UndoRedoChangedSince.AskAsync(found.Asked, _scribe.Journal, _host);
+        Assert.NotNull(answer);
+        Assert.Null(answer!.Reason);
+        Assert.Equal(UndoOutcomeKind.Redone, (await Redo()).Kind);
+        Assert.Equal(new UndoWebsiteLive.Version("d-new"), _host.Shown("netlify", "s-1"));
+    }
+
+    [Fact]
+    public async Task RedoIsGreyedWhenTheWebsiteIsNeitherTheDeployNorTheOnePage()
+    {
+        Deployed(FirstDeploy(Netlify, "site", "s-1", "d-new"));
+        Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
+        _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-teacher"));
+        (UndoRedoAsked Asked, UndoFoldedStep Record) found = UndoRedoChangedSince.Candidate(_scribe.Journal)!.Value;
+        UndoRedoHostAnswer? answer = await UndoRedoChangedSince.AskAsync(found.Asked, _scribe.Journal, _host);
+        Assert.NotNull(answer!.Reason);
+        Assert.Equal(UndoOutcomeKind.Refused, (await Redo()).Kind);
+    }
+
+    [Fact]
+    public async Task CloudflareFirstDeployNamesItAtTheUpload()
+    {
+        Deployed(FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
+        string named = new JsonObject { [Cloudflare] = Version("project", "p-1", "one-page") }.ToJsonString();
+        List<JsonObject> undoings = LinesWritten().Where(line => (string?)line["event"] == "undoing").ToList();
+        Assert.Equal(2, undoings.Count);
+        Assert.Null(StoodInOf(undoings[0]));
+        Assert.Equal(named, StoodInOf(undoings[1]));
+        Assert.Equal(named, StoodInOf(LinesWritten().Single(line => (string?)line["event"] == "undone")));
+        Assert.Equal(UndoStepState.Undone, _scribe.Fold().Steps[1].State);
+        Assert.Equal(UndoOutcomeKind.Redone, (await Redo()).Kind);
+        Assert.Equal(new UndoWebsiteLive.Version("cf-new"), _host.Shown("cloudflare_pages", "p-1"));
+    }
+
+    [Fact]
+    public void TheStoodInCasesFoldAsTheContractSays()
+    {
+        JsonElement cases = UndoContract.Undo.GetProperty("stoodInCases");
+        Assert.Equal(4, cases.GetArrayLength());
+        foreach (JsonElement row in cases.EnumerateArray())
+        {
+            string name = row.GetProperty("name").GetString()!;
+            using var scribe = new UndoScribe();
+            foreach (JsonElement line in row.GetProperty("lines").EnumerateArray()) scribe.AppendRaw(line.GetRawText());
+            UndoFoldedStep step = scribe.Fold().Steps[1];
+            Assert.True(Enum.Parse<UndoStepState>(row.GetProperty("phase").GetString()!, ignoreCase: true) == step.State, "phase: " + name);
+            Assert.True(JsonNode.Parse(row.GetProperty("stoodIn").GetRawText())!.ToJsonString() == JsonSerializerOf(step.StoodIn), "stoodIn: " + name);
+        }
+    }
+
+    [Fact]
+    public void AReaderPassesOverStoodIn()
+    {
+        // stoodIn on a line that does not carry it (applied), and an undoing
+        // without it, as every line before #1071 D4d: read, and folded as ever.
+        UndoLine applied = UndoFormat.Parse("{\"v\":1,\"seq\":1,\"event\":\"applied\",\"stoodIn\":{\"website:A/section1/netlify\":{\"site\":\"s\",\"version\":\"v\"}}}");
+        Assert.True(applied.Readable);
+        Assert.Null(applied.StoodIn);
+        UndoLine undoing = UndoFormat.Parse("{\"v\":1,\"seq\":1,\"event\":\"undoing\"}");
+        Assert.True(undoing.Readable);
+        Assert.Null(undoing.StoodIn);
+        UndoLine named = UndoFormat.Parse("{\"v\":1,\"seq\":1,\"event\":\"undone\",\"stoodIn\":{\"website:A/section1/netlify\":{\"site\":\"s\",\"version\":\"v\"}}}");
+        Assert.True(named.Readable);
+        Assert.Equal("{\"site\":\"s\",\"version\":\"v\"}", named.StoodIn!["website:A/section1/netlify"].Spelled());
+    }
+
+    private static string JsonSerializerOf(IReadOnlyDictionary<string, UndoJson> stoodIn)
+    {
+        var json = new JsonObject();
+        foreach ((string target, UndoJson version) in stoodIn) json[target] = JsonNode.Parse(version.Spelled()!);
+        return json.ToJsonString();
     }
 }
