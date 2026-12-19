@@ -1017,10 +1017,29 @@ final class EditUndoCommandsModel {
         }
         let alert: NSAlert = NSAlert()
         alert.messageText = CourseRenamer.obsidianHoldTitle(course: request.courseFolderName)
-        alert.informativeText = CourseRenamer.obsidianQuestion(for: request.question, openVaultCount: request.openVaultPaths.count)
+        alert.informativeText = obsidianQuestionNow(for: request)
         alert.addButton(withTitle: CourseRenamer.obsidianHoldButton(for: holdDirection))
         alert.addButton(withTitle: "Cancel")
         return alert.runModal() == NSApplication.ModalResponse.alertFirstButtonReturn
+    }
+
+    /// The hold's question as it is asked now. Redo Remove Course says the
+    /// course's deploys set for later in this working folder, read at the
+    /// Redo, never from the step (Undo sets a deploy again only while its
+    /// moment is ahead), by Remove Course's own rule and sentence
+    /// (`ScheduledDeployCleanup.warningForConfirmation`, Round 39 number 3).
+    static func obsidianQuestionNow(for request: UndoObsidianHold.Request) -> String {
+        if request.question == UndoObsidianHold.Question.redoRemoveCourse {
+            let courseFolder: URL = URL(fileURLWithPath: request.from, isDirectory: true)
+            let workingFolder: URL = courseFolder.deletingLastPathComponent().deletingLastPathComponent()
+            let scheduledDeployWarning: String? = ScheduledDeployCleanup.warningForConfirmation(
+                courseCode: request.courseFolderName, sectionNumber: nil, inWorkingFolder: workingFolder
+            )
+            if let scheduledDeployWarning {
+                return CourseRenamer.redoRemoveCourseObsidianQuestion(scheduledDeployWarning: scheduledDeployWarning)
+            }
+        }
+        return CourseRenamer.obsidianQuestion(for: request.question, openVaultCount: request.openVaultPaths.count)
     }
 
     /// Whether the list's move moved a step.
@@ -1208,6 +1227,22 @@ nonisolated enum EditUndoWording {
         return settingsCouldNotBeChangedParts(direction, action: action).sentence
     }
 
+    /// `editUndoKeptFilesDeleted` or `editRedoKeptFilesDeleted` (Round 39
+    /// number 7): a step refused `contentMissing`, whatever file it names,
+    /// as title and message. "this change" for a Settings change's plain
+    /// item.
+    static func keptFilesDeletedParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+        return EditUndoMessage(
+            title: "Plantoir could not \(verb(direction)) \(action), because the files it keeps for Undo have been deleted from this working folder.",
+            message: "To get an earlier version back, restore the course from a backup."
+        )
+    }
+
+    /// The same as one sentence.
+    static func keptFilesDeleted(_ direction: UndoDirection, action: String) -> String {
+        return keptFilesDeletedParts(direction, action: action).sentence
+    }
+
     /// `undo.wording.inUseSettingsChangeAction.words`: a plain "Undo" or
     /// "Redo" (a Settings change) says this for the action's name in the
     /// plain fallback.
@@ -1266,7 +1301,10 @@ nonisolated enum EditUndoWording {
     /// (or a Settings change's plain item): locked or read-only when the
     /// system said so, the plain fallback when the cause cannot be told
     /// (Round 38 number 8: a write not told why, a file that could not be
-    /// read just now, the re-review of Mac E), and nothing for the other
+    /// read just now, the re-review of Mac E), Round 39 number 7's words
+    /// for a step whose kept files are gone (that `.contentMissing` case
+    /// is reached only by a Settings change's plain item: every other
+    /// step is answered earlier, by `couldNotGoAhead`), and nothing for the other
     /// refusals (their words are Russell's to give). A Settings change's
     /// plain item (`isAPlainItem`) writes only this Mac's preferences: a
     /// write not told why or a read not possible now still says nothing
@@ -1277,6 +1315,8 @@ nonisolated enum EditUndoWording {
         switch refusal {
         case .fileIsInUse:
             return couldNotTellWhyParts(direction, action: action)
+        case .contentMissing:
+            return keptFilesDeletedParts(direction, action: action)
         case .cannotTellNow:
             if isAPlainItem {
                 return nil
@@ -1363,6 +1403,8 @@ nonisolated enum EditUndoWording {
     /// without ".md", any other file as the Finder shows it); a file of
     /// Plantoir's own, and a step this version cannot read, say nothing
     /// (the trail line names it; their words are Russell's to give).
+    /// Round 39 number 7: a step whose kept files are gone says so before
+    /// any file is looked at (`keptFilesDeletedParts`).
     /// Round 38 numbers 8 and 9: a file that is not the teacher's own says
     /// what the Mac can tell (`wordsForAFileNotTheTeachers`: locked,
     /// read-only, or the plain fallback when the cause cannot be told).
@@ -1382,8 +1424,8 @@ nonisolated enum EditUndoWording {
             path = place
         case .cannotTellNow(let place):
             path = place
-        case .contentMissing(let place):
-            path = place
+        case .contentMissing:
+            return keptFilesDeletedParts(direction, action: action)
         case .changedSince, .notReadable, .websiteBeforeUnknown:
             return nil
         }

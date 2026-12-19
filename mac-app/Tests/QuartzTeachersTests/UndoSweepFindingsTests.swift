@@ -345,25 +345,12 @@ final class UndoSweepFindingsTests: XCTestCase {
             "editUndoDeployWebsiteFileInUseByAProgram", "editRedoDeployWebsiteFileInUseByAProgram",
             "editUndoDeployWebsiteFileInUseByAnotherProgram", "editRedoDeployWebsiteFileInUseByAnotherProgram",
         ]
-        // Sentences both platforms will say that no Mac code says yet. Each
-        // later piece of the batch that builds one takes it off this list.
-        // Round 39 number 3 (batch 4) and Round 39 number 7 (batch 2).
-        let notYetSaidOnTheMac: [String] = [
-            "redoRemoveCourseObsidianQuestionWithScheduledDeploys",
-            "editUndoKeptFilesDeleted", "editRedoKeptFilesDeleted",
-        ]
         let contractWording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
         for key in saidOnlyOnWindows {
             XCTAssertNotNil(contractWording[key] as? String, "\(key) is held as said only on Windows, so it must still be a sentence in the contract")
         }
-        for key in notYetSaidOnTheMac {
-            XCTAssertNotNil(contractWording[key] as? String, "\(key) is held as not yet said, so it must still be a sentence in the contract")
-        }
         for (key, value) in contractWording where key != "note" && key != "removeCourseObsidianWhy" {
             if saidOnlyOnWindows.contains(key) {
-                continue
-            }
-            if notYetSaidOnTheMac.contains(key) {
                 continue
             }
             wording[key] = value as? String
@@ -425,6 +412,9 @@ final class UndoSweepFindingsTests: XCTestCase {
             "editRedoCouldNotBeChanged": EditUndoWording.couldNotBeChanged(.forward, action: "{action}", page: "{page}"),
             "editUndoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.backward, action: "{action}"),
             "editRedoSettingsCouldNotBeChanged": EditUndoWording.settingsCouldNotBeChanged(.forward, action: "{action}"),
+            // A step whose kept files are gone (Round 39 number 7, #1071 eve batch 2).
+            "editUndoKeptFilesDeleted": EditUndoWording.keptFilesDeleted(.backward, action: "{action}"),
+            "editRedoKeptFilesDeleted": EditUndoWording.keptFilesDeleted(.forward, action: "{action}"),
             // The Mac's own (Round 38 numbers 8 and 9, #899 Mac E).
             "editUndoCouldNotTellWhy": EditUndoWording.couldNotTellWhy(.backward, action: "{action}"),
             "editRedoCouldNotTellWhy": EditUndoWording.couldNotTellWhy(.forward, action: "{action}"),
@@ -451,6 +441,9 @@ final class UndoSweepFindingsTests: XCTestCase {
             "removeCourseObsidianHoldButton": ScheduledDeployCleanup.removeCourseObsidianButton,
             "removeCourseObsidianDidNotClose": ScheduledDeployCleanup.removeCourseObsidianDidNotClose,
             "redoRemoveCourseObsidianQuestion": CourseRenamer.obsidianQuestion(for: .redoRemoveCourse, openVaultCount: 1),
+            "redoRemoveCourseObsidianQuestionWithScheduledDeploys": CourseRenamer.redoRemoveCourseObsidianQuestion(
+                scheduledDeployWarning: "{scheduledDeploys}"
+            ),
             "redoRemoveCourseObsidianDidNotClose": EditUndoWording.obsidianDidNotClose(
                 .forward, action: EditUndoWording.actionName(of: .redoRemoveCourse)
             ),
@@ -460,9 +453,6 @@ final class UndoSweepFindingsTests: XCTestCase {
                 .replacingOccurrences(of: "Section 0 is", with: "Section {section} is"),
             "undoRollOverNewWebsiteTryAgainButton": UndoNewWebsiteAfterRollOver.tryAgainButton,
         ]
-        for key in notYetSaidOnTheMac {
-            XCTAssertNil(ours[key], "\(key) is said on the Mac now: take it off notYetSaidOnTheMac")
-        }
         XCTAssertEqual(ours, wording)
     }
 

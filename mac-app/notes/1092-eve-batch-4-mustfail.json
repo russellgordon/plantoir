@@ -1,0 +1,106 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            if let scheduledDeployWarning {\n                return CourseRenamer.redoRemoveCourseObsidianQuestion(scheduledDeployWarning: scheduledDeployWarning)\n            }\n",
+  "replace": "            _ = scheduledDeployWarning\n",
+  "classes": [
+   "RemoveCourseAsksAboutObsidianTests"
+  ],
+  "mustFail": [
+   "testRedoRemoveCourseWithAScheduledDeploySaysItInTheQuestion",
+   "testRedoRemoveCourseReadsTheDeploysAtTheRedo"
+  ],
+  "breaks": "the paragraph is never added: Redo asks the plain question with a deploy set"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            if let scheduledDeployWarning {\n                return CourseRenamer.redoRemoveCourseObsidianQuestion(scheduledDeployWarning: scheduledDeployWarning)\n            }\n",
+  "replace": "            return CourseRenamer.redoRemoveCourseObsidianQuestion(scheduledDeployWarning: scheduledDeployWarning ?? \"\")\n",
+  "classes": [
+   "RemoveCourseAsksAboutObsidianTests"
+  ],
+  "mustFail": [
+   "testRedoRemoveCourseWithNoScheduledDeployAsksThePlainQuestion",
+   "testRedoRemoveCourseReadsTheDeploysAtTheRedo"
+  ],
+  "breaks": "the paragraph is added with no deploy set"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+  "find": "        return \"Redo Remove Course takes away this course’s folder, which is currently open in Obsidian.\\n\\n\"\n            + \"To ensure that",
+  "replace": "        return \"Remove Course takes away this course’s folder, which is currently open in Obsidian.\\n\\n\"\n            + \"To ensure that",
+  "classes": [
+   "RemoveCourseAsksAboutObsidianTests",
+   "UndoSweepFindingsTests"
+  ],
+  "mustFail": [
+   "testRedoRemoveCourseWithAScheduledDeploySaysItInTheQuestion",
+   "testRedoRemoveCourseReadsTheDeploysAtTheRedo",
+   "testTheUndoLinesSentencesAreTheContracts"
+  ],
+  "breaks": "Remove Course's opening in the Redo's message"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+  "find": "            + \"Obsidian should be closed.\\n\\n\"\n            + scheduledDeployWarning + \"\\n\\n\"\n            + \"Proceed, closing Obsidian for you?\"",
+  "replace": "            + \"Obsidian should be closed. Proceed, closing Obsidian for you?\\n\\n\"\n            + scheduledDeployWarning",
+  "classes": [
+   "RemoveCourseAsksAboutObsidianTests",
+   "UndoSweepFindingsTests"
+  ],
+  "mustFail": [
+   "testRedoRemoveCourseWithAScheduledDeploySaysItInTheQuestion",
+   "testRedoRemoveCourseReadsTheDeploysAtTheRedo",
+   "testTheUndoLinesSentencesAreTheContracts"
+  ],
+  "breaks": "the paragraph after \"Proceed, closing Obsidian for you?\""
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "            let scheduledDeployWarning: String? = ScheduledDeployCleanup.warningForConfirmation(\n                courseCode: request.courseFolderName, sectionNumber: nil, inWorkingFolder: workingFolder\n            )\n",
+  "replace": "            _ = workingFolder\n            let scheduledDeployWarning: String? = ScheduledDeployCleanup.warningForRemovingACourse(\n                courseCode: request.courseFolderName, sections: [1, 2]\n            )\n",
+  "classes": [
+   "RemoveCourseAsksAboutObsidianTests"
+  ],
+  "mustFail": [
+   "testRedoRemoveCourseWithNoScheduledDeployAsksThePlainQuestion",
+   "testRedoRemoveCourseReadsTheDeploysAtTheRedo"
+  ],
+  "breaks": "the deploys are not read at the Redo: the sections Remove Course turned off are named, a deploy whose moment passed while undone included"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift",
+  "find": "            + \"Obsidian should be closed.\\n\\n\"\n            + scheduledDeployWarning",
+  "replace": "            + \"Obsidian should be closed!\\n\\n\"\n            + scheduledDeployWarning",
+  "classes": [
+   "UndoSweepFindingsTests",
+   "RemoveCourseAsksAboutObsidianTests"
+  ],
+  "mustFail": [
+   "testTheUndoLinesSentencesAreTheContracts",
+   "testRedoRemoveCourseWithAScheduledDeploySaysItInTheQuestion",
+   "testRedoRemoveCourseReadsTheDeploysAtTheRedo"
+  ],
+  "breaks": "a byte of the Swift row differs from the contract's"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/ScheduledDeployCleanup.swift",
+  "find": "        if sections.count == 1 {\n            return \"\\(listed) of \\(courseCode) is set to deploy on its own. \"",
+  "replace": "        if sections.count == 0 {\n            return \"\\(listed) of \\(courseCode) is set to deploy on its own. \"",
+  "classes": [
+   "RemoveCourseAsksAboutObsidianTests"
+  ],
+  "mustFail": [
+   "testRedoRemoveCourseWithAScheduledDeploySaysItInTheQuestion",
+   "testRedoRemoveCourseReadsTheDeploysAtTheRedo"
+  ],
+  "breaks": "the several-sections sentence is used for one section"
+ }
+]

@@ -1,0 +1,97 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        case .contentMissing:\n            return keptFilesDeletedParts(direction, action: action)\n        case .changedSince, .notReadable, .websiteBeforeUnknown:",
+  "replace": "        case .contentMissing(let place):\n            path = place\n        case .changedSince, .notReadable, .websiteBeforeUnknown:",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": [
+   "testAStepWhoseKeptFilesAreGoneSaysSo",
+   "testAPageThatCannotBeReadNowSaysItCouldNotBeChangedAndOneWhoseContentIsGoneSaysItsKeptFilesAreDeleted"
+  ],
+  "breaks": "a teacher's page (and the course's settings) still say \"could not be changed\""
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        case .contentMissing:\n            return keptFilesDeletedParts(direction, action: action)\n        case .changedSince, .notReadable, .websiteBeforeUnknown:",
+  "replace": "        case .contentMissing(let place):\n            if !place.isEmpty && !isTheTeachersOwn(place) && !isTheCourseSettings(place) {\n                return nil\n            }\n            return keptFilesDeletedParts(direction, action: action)\n        case .changedSince, .notReadable, .websiteBeforeUnknown:",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": [
+   "testAStepWhoseKeptFilesAreGoneSaysSo",
+   "testAFileOfPlantoirsOwnThatCannotBeReadNowSaysThePlainFallback"
+  ],
+  "breaks": "a file of Plantoir's own whose kept files are gone says nothing"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        case .contentMissing:\n            return keptFilesDeletedParts(direction, action: action)\n        case .changedSince, .notReadable, .websiteBeforeUnknown:",
+  "replace": "        case .contentMissing(let place):\n            if place.isEmpty {\n                return nil\n            }\n            return keptFilesDeletedParts(direction, action: action)\n        case .changedSince, .notReadable, .websiteBeforeUnknown:",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": [
+   "testAStepWhoseKeptFilesAreGoneSaysSo"
+  ],
+  "breaks": "a refusal that names no file says nothing"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "title: \"Plantoir could not \\(verb(direction)) \\(action), because the files it keeps for Undo",
+  "replace": "title: \"Plantoir could not undo \\(action), because the files it keeps for Undo",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": [
+   "testAStepWhoseKeptFilesAreGoneSaysSo",
+   "testASettingsChangeWhoseKeptFilesAreGoneSaysThisChange"
+  ],
+  "breaks": "Redo says \"could not undo\""
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        case .contentMissing:\n            return keptFilesDeletedParts(direction, action: action)\n        case .cannotTellNow:",
+  "replace": "        case .contentMissing:\n            return keptFilesDeletedParts(direction, action: \"Publish Pages\")\n        case .cannotTellNow:",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": [
+   "testASettingsChangeWhoseKeptFilesAreGoneSaysThisChange"
+  ],
+  "breaks": "a Settings change's plain item names an action in place of \"this change\""
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "because the files it keeps for Undo have been deleted from this working folder.",
+  "replace": "because the files it keeps for Undo were deleted from this working folder.",
+  "classes": [
+   "UndoSweepFindingsTests"
+  ],
+  "mustFail": [
+   "testTheUndoLinesSentencesAreTheContracts"
+  ],
+  "breaks": "a word of the Swift sentence differs from the contract's"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/App/EditUndoCommands.swift",
+  "find": "        case .fileIsInUse(let place):\n            path = place\n        case .cannotTellNow(let place):\n            path = place\n",
+  "replace": "        case .fileIsInUse(let place):\n            path = place\n        case .cannotTellNow:\n            return keptFilesDeletedParts(direction, action: action)\n",
+  "classes": [
+   "TheWordsApprovedOn1217Tests"
+  ],
+  "mustFail": [
+   "testAPageThatCannotBeReadNowSaysItCouldNotBeChangedAndOneWhoseContentIsGoneSaysItsKeptFilesAreDeleted",
+   "testAFileOfPlantoirsOwnThatCannotBeReadNowSaysThePlainFallback"
+  ],
+  "breaks": "a file that cannot be read just now (cannotTellNow) is given the kept-files sentence too"
+ }
+]

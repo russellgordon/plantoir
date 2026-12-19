@@ -382,7 +382,7 @@ nonisolated enum UndoCheck {
                     folderTargets.append(UndoSwapTarget(
                         url: URL(fileURLWithPath: destination, isDirectory: true),
                         relativePath: destination,
-                        change: .folderDeploy(op: op, root: root, direction: direction)
+                        change: .folderDeploy(op: op, root: root, direction: direction, mover: journal.folderMover)
                     ))
                 }
                 continue
@@ -995,7 +995,7 @@ nonisolated enum UndoSwapChange: Equatable, Sendable {
     case setExternal(target: String, expected: UndoJSON?, value: UndoJSON?)
     /// A folder destination's files exchanged with the step's held place
     /// (#1071 D4b, `UndoFolderDeploy`), judged again just before.
-    case folderDeploy(op: UndoOp, root: URL, direction: UndoDirection)
+    case folderDeploy(op: UndoOp, root: URL, direction: UndoDirection, mover: UndoFolderMover)
     /// A `trash` op's file renamed from `from` (an absolute path: the Trash
     /// place or its place in the working folder) onto the target, one
     /// rename that never replaces, re-checked as a pair first: the file
@@ -1070,6 +1070,9 @@ nonisolated enum UndoSwap {
         var swapsMade: Int = 0
         // The externals left apart at the swap: nothing of theirs to reverse.
         var leftApartAt: Set<Int> = []
+        // A deploy's folder left part moved by its own refused put-back or
+        // exchange-back (#1111 part a2): the step stays in flight.
+        var aFolderLeftPartWay: Bool = false
         // Each folder this swap made for a place that had none (a moved
         // record's kept folder, a new page's folder), deepest last: removed
         // again, when empty, by a swap that is refused (the review of U3b,
@@ -1318,9 +1321,9 @@ nonisolated enum UndoSwap {
                     if failsHere || !UndoPlacePath.renameExclusively(target.place, onto: from) {
                         everyOnePutBack = false
                     }
-                case .folderDeploy(let op, let folderRoot, let direction):
+                case .folderDeploy(let op, let folderRoot, let direction, let mover):
                     let back: UndoDirection = direction == .backward ? .forward : .backward
-                    if failsHere || UndoFolderDeploy.move(op, direction: back, root: folderRoot) != nil {
+                    if failsHere || UndoFolderDeploy.move(op, direction: back, root: folderRoot, mover: mover) != nil {
                         everyOnePutBack = false
                     }
                 }
@@ -1334,7 +1337,8 @@ nonisolated enum UndoSwap {
         /// (every kept original where recovery's tidy will find it) for
         /// recovery to settle.
         func refusedAfterSwapping(_ refusal: UndoRefusal) -> UndoSwapResult {
-            if !reverse() {
+            let everyOnePutBack: Bool = reverse()
+            if !everyOnePutBack || aFolderLeftPartWay {
                 return .notPutBack(refusal, keptOriginals: originalsLeft())
             }
             tidy()
@@ -1580,11 +1584,21 @@ nonisolated enum UndoSwap {
                     leftApartAt.insert(index)
                     refusal = nil
                 }
-            case .folderDeploy(let op, let folderRoot, let direction):
+            case .folderDeploy(let op, let folderRoot, let direction, let mover):
                 // Judged once more, just before its files move.
                 switch UndoFolderDeploy.verdict(op, direction: direction, root: folderRoot) {
                 case .canMove, .alreadyThere:
-                    if let failed = UndoFolderDeploy.move(op, direction: direction, root: folderRoot) {
+                    var failedAt: String? = nil
+                    switch UndoFolderDeploy.moveSaying(op, direction: direction, root: folderRoot, mover: mover) {
+                    case .moved:
+                        break
+                    case .refused(let path):
+                        failedAt = path
+                    case .leftPartWay(let path):
+                        failedAt = path
+                        aFolderLeftPartWay = true
+                    }
+                    if let failed = failedAt {
                         // The teacher knows the deploy's folder, not the
                         // file inside it that failed (Round 33 number 1:
                         // "Undo Deploy to a folder with a file that could
@@ -2585,9 +2599,10 @@ nonisolated extension UndoJournal {
         ownPID: Int32 = getpid(),
         resolveRoot: (UndoWorkingFolder) -> URL? = UndoReach.root
     ) -> UndoAvailability {
-        guard let offer = try? offer() else {
+        guard let fold = try? read() else {
             return .notReadable
         }
+        let offer: UndoOffer = fold.offer(now: now(), givenUpOnHere: movesGivenUpOnHere(in: fold, ownPID: ownPID))
         let answer: UndoAvailability = direction == .backward ? offer.undo : offer.redo
         guard case .step(let record) = answer else {
             return answer
@@ -2601,6 +2616,20 @@ nonisolated extension UndoJournal {
         return answer
     }
 
+    /// The folder moves this process gave up on part way (#1111 part a2):
+    /// in flight, made by this very process, noted here. The menu offers
+    /// each as it will be once settled; a step another live process holds
+    /// is never among them.
+    func movesGivenUpOnHere(in fold: UndoFold, ownPID: Int32) -> Set<Int> {
+        var seqs: Set<Int> = []
+        for record in fold.inFlight where record.phase == .undoing || record.phase == .redoing {
+            if record.process?.pid == ownPID && UndoStepsLeftHere.holds(record.step.seq, in: self) {
+                seqs.insert(record.step.seq)
+            }
+        }
+        return seqs
+    }
+
     private func move(
         _ direction: UndoDirection,
         judged: UndoJudgedStep,
@@ -2612,7 +2641,11 @@ nonisolated extension UndoJournal {
         var leftNewest: UndoRefusal? = nil
         do {
             (found, leftNewest) = try withLock { writer -> (UndoAvailability, UndoRefusal?) in
-                UndoRecovery.run(writer, resolveRoot: resolveRoot, places: places)
+                // A folder move this process gave up on part way is moved
+                // back and settled first (#1111 part a2), its mark then
+                // forgotten, before the new move begins.
+                UndoRecovery.run(writer, resolveRoot: resolveRoot, places: places, settlingMovesGivenUpHere: true)
+                UndoStepsLeftHere.keepOnlyThoseStillInFlight(writer)
                 let offer: UndoOffer = writer.fold.offer(now: now())
                 let answer: UndoAvailability = direction == .backward ? offer.undo : offer.redo
                 var left: UndoRefusal? = nil
@@ -2879,6 +2912,12 @@ nonisolated extension UndoJournal {
             // Left IN FLIGHT (`undoing` or `redoing` with no closing event),
             // never `failed` and never a clearing: recovery settles it from
             // the content once this process is gone (`undo.rule.recovery`).
+            // A deploy's folder left part moved is noted as given up on
+            // here, now the move has returned (#1111 part a2): the menu
+            // keeps the item, and choosing it settles the step first.
+            if UndoFolderDeploy.movesAFolder(record.step) {
+                UndoStepsLeftHere.note(seq, in: self)
+            }
             return .refused(refusal, clearedTheList: false)
         case .stoppedByATest:
             return .stoppedByATest

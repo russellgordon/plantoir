@@ -570,7 +570,11 @@ nonisolated struct UndoFold: Equatable, Sendable {
     /// The list as Undo and Redo see it at `now`: steps older than thirty
     /// days by `referenceTime` are not offered, and nothing older than the
     /// newest of them either (one list, linear); then the newest fifty.
-    func offer(now: Date) -> UndoOffer {
+    ///
+    /// `givenUpOnHere`: Undo and Redo steps this process gave up on part way
+    /// (#1111 part a2), offered as they will be once settled: an Undo's as
+    /// done, a Redo's as undone.
+    func offer(now: Date, givenUpOnHere: Set<Int> = []) -> UndoOffer {
         let judged: Date = referenceTime(now: now)
         let cutoffTime: Date = judged.addingTimeInterval(-Double(UndoSwitch.daysKept) * 86_400)
         let times: [Int: Date] = effectiveTimes()
@@ -598,15 +602,26 @@ nonisolated struct UndoFold: Equatable, Sendable {
             index += 1
         }
 
+        func phaseOffered(_ record: UndoStepRecord) -> UndoStepPhase {
+            if givenUpOnHere.contains(record.step.seq) {
+                if record.phase == .undoing {
+                    return .done
+                }
+                if record.phase == .redoing {
+                    return .undone
+                }
+            }
+            return record.phase
+        }
         var newest: UndoStepRecord? = nil
-        for record in offered where record.phase != .undone {
+        for record in offered where phaseOffered(record) != .undone {
             newest = record
         }
         let blocked: Bool = barrierBlocks(above: newest, expiredThrough: expiredThrough)
 
         var undo: UndoAvailability = .nothing
         var redo: UndoAvailability = .nothing
-        if let newest, newest.phase.isInFlight {
+        if let newest, phaseOffered(newest).isInFlight {
             undo = .anotherChangeIsUnderWay(newest)
             redo = .anotherChangeIsUnderWay(newest)
         } else {
@@ -614,7 +629,7 @@ nonisolated struct UndoFold: Equatable, Sendable {
                 undo = .step(newest)
             }
             let floor: Int = newest?.step.seq ?? 0
-            for record in offered where record.phase == .undone && record.step.seq > floor {
+            for record in offered where phaseOffered(record) == .undone && record.step.seq > floor {
                 redo = .step(record)
                 break
             }

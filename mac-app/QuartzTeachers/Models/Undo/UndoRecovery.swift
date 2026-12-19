@@ -70,7 +70,8 @@ nonisolated enum UndoRecovery {
         resolveRoot: (UndoWorkingFolder) -> URL?,
         places: UndoExternalPlaces = UndoAppPreferences(),
         leavingStepsThatRederive: Bool = true,
-        settlingStepsLeftHere: Bool = false
+        settlingStepsLeftHere: Bool = false,
+        settlingMovesGivenUpHere: Bool = false
     ) -> [UndoRecoveryResult] {
         writer.recoveredInThisHold = true
         var results: [UndoRecoveryResult] = []
@@ -109,7 +110,12 @@ nonisolated enum UndoRecovery {
             // #899 u7-10b): "Plantoir puts it back the next time this
             // working folder is opened".
             if writer.journal.processIsAlive(process) {
-                let leftHere: Bool = settlingStepsLeftHere && UndoStepsLeftHere.holds(record.step.seq, in: writer.journal)
+                // An Undo or Redo of a deploy's folder this process gave up
+                // on part way (#1111 part a2) is settled by the next Undo or
+                // Redo too: "recovery runs before every Undo and Redo".
+                let isAMove: Bool = record.phase == .undoing || record.phase == .redoing
+                let settlingHere: Bool = settlingStepsLeftHere || (settlingMovesGivenUpHere && isAMove)
+                let leftHere: Bool = settlingHere && UndoStepsLeftHere.holds(record.step.seq, in: writer.journal)
                 if !leftHere {
                     continue
                 }
@@ -139,13 +145,58 @@ nonisolated enum UndoRecovery {
             if leavingStepsThatRederive && UndoRecovery.keepsAFileTrue(record.step) {
                 continue
             }
+            // A folder move given up on here is moved back to where it
+            // started first, each file judged by its hash (#1111 part a3): a
+            // page changed by hand since is never moved, and the settle below
+            // closes the step as the contract says. One that will not go
+            // back is left in flight, nothing settled, with the move's own
+            // refusal; one whose teacher's old page is now only in the held
+            // place is left in flight too, so the held place is kept.
+            if UndoStepsLeftHere.holds(record.step.seq, in: writer.journal) {
+                switch UndoFolderDeploy.putBackTheMovesGivenUp(of: record, root: root, mover: writer.journal.folderMover) {
+                case .everyFileThatCanBeVerifiedIsBack:
+                    break
+                case .notPutBack(let folder):
+                    writer.leftByRecovery[record.step.seq] = .couldNotWrite(path: folder)
+                    continue
+                case .oldPageOnlyHeld(let folder):
+                    writer.leftByRecovery[record.step.seq] = .changedSince(firstPath: folder, others: 0)
+                    continue
+                }
+            }
             let key: String = UndoRefusedSwaps.key(for: record, in: writer.journal)
             if !trySwapsNow && !UndoRefusedSwaps.isDue(key, now: now) {
                 continue
             }
+            // An Undo or Redo of a deploy's folder that a closed process
+            // left part way (#1111 part b): judged file by file, never by
+            // the folder's one state, so a part-moved folder is put back
+            // where the move started and the settle records it rolled back
+            // with one trail line (`undo.rule.recovery`). A live process's
+            // step never reaches here (the lease check above).
+            var foldersPutBack: Int = 0
+            let isACutOffMove: Bool = record.phase == .undoing || record.phase == .redoing
+            if isACutOffMove && !writer.journal.processIsAlive(process) && UndoFolderDeploy.movesAFolder(record.step) {
+                let cutOff: UndoFolderDeploy.CutOffAnswer = UndoFolderDeploy.settleACutOffMove(
+                    of: record, root: root, mover: writer.journal.folderMover
+                )
+                switch cutOff.answer {
+                case .everyFileThatCanBeVerifiedIsBack:
+                    foldersPutBack = cutOff.filesPutBack
+                case .notPutBack(let folder):
+                    writer.leftByRecovery[record.step.seq] = .couldNotWrite(path: folder)
+                    continue
+                case .oldPageOnlyHeld(let folder):
+                    writer.leftByRecovery[record.step.seq] = .changedSince(firstPath: folder, others: 0)
+                    continue
+                }
+            }
             var swapRefused: Bool = false
             var leftFor: UndoRefusal? = nil
-            if let result = settle(record, root: root, writer: writer, places: places, swapRefused: &swapRefused, leftFor: &leftFor) {
+            if let result = settle(
+                record, root: root, writer: writer, places: places, foldersPutBack: foldersPutBack,
+                swapRefused: &swapRefused, leftFor: &leftFor
+            ) {
                 UndoRefusedSwaps.forget(key)
                 results.append(result)
             } else if swapRefused {
@@ -1018,6 +1069,7 @@ nonisolated enum UndoRecovery {
         root: URL,
         writer: UndoJournalWriter,
         places: UndoExternalPlaces = UndoAppPreferences(),
+        foldersPutBack: Int = 0,
         swapRefused: inout Bool,
         leftFor: inout UndoRefusal?
     ) -> UndoRecoveryResult? {
@@ -1127,7 +1179,9 @@ nonisolated enum UndoRecovery {
         // just now: no tidy removes a kept original holding them (the second
         // review of U3c, MEDIUM).
         var keptNotTaken: Set<String> = []
-        if inTheWay.isEmpty && atEnd == 0 {
+        // Files of a deploy's folder that took effect and were put back
+        // before this settle (#1111 part b) make it a rollback.
+        if inTheWay.isEmpty && atEnd == 0 && foldersPutBack == 0 {
             outcome = .nothingTookEffect
             events.append(UndoEventLine(seq: step.seq, event: .failed, phase: phase, reason: "nothingTookEffect"))
         } else if inTheWay.isEmpty && atStart == 0 {
@@ -1147,7 +1201,7 @@ nonisolated enum UndoRecovery {
             events.append(UndoEventLine(seq: step.seq, event: finishing))
         } else {
             // Put back every file that took effect and can be verified.
-            var putBack: Int = 0
+            var putBack: Int = foldersPutBack
             if !endPaths.isEmpty {
                 var opsToPutBack: [UndoOp] = []
                 for op in step.ops {
@@ -1511,6 +1565,9 @@ nonisolated enum UndoPruning {
         }
         deleteUnneededContent(writer)
         releaseUnneededHolds(writer, resolveRoot: resolveRoot)
+        // The kept folders of deploys that belong to no step, once per
+        // working folder in this process (Round 39 number 5).
+        UndoKeptPlaceSweep.sweepOnce(writer, resolveRoot: resolveRoot)
         deleteUnneededSegments(writer, now: now, trustTheClock: trustTheClock)
     }
 

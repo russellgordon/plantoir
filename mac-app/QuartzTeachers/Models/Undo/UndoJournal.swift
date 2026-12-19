@@ -45,6 +45,10 @@ nonisolated final class UndoJournal: Sendable {
     /// The clock. Injectable so a test can be thirty days on.
     let now: @Sendable () -> Date
 
+    /// What renames and removes a folder deploy's files (#1111): the real
+    /// one, unless a test gives this list one that refuses.
+    let folderMover: UndoFolderMover
+
     /// The version every line written today carries.
     static let formatVersion: Int = 1
 
@@ -58,12 +62,14 @@ nonisolated final class UndoJournal: Sendable {
         folderURL: URL,
         process: UndoProcess = UndoProcess.current(),
         processIsAlive: @escaping @Sendable (UndoProcess) -> Bool = UndoProcess.isStillRunning,
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() },
+        folderMover: UndoFolderMover = UndoFolderMover.standard
     ) {
         self.folderURL = folderURL
         self.process = process
         self.processIsAlive = processIsAlive
         self.now = now
+        self.folderMover = folderMover
     }
 
     // MARK: - Computed properties

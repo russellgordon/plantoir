@@ -1,0 +1,139 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoKeptPlaceSweep.swift",
+  "find": "        if namedByAStep.contains(name.lowercased()) {\n            return false\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoKeptPlaceSweepTests"
+  ],
+  "mustFail": [
+   "testAFolderAStepNamesIsKept",
+   "testEverySweepCaseIsTheContracts"
+  ],
+  "breaks": "a folder a step names is removed"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoKeptPlaceSweep.swift",
+  "find": "            return !processIsRunning(pid)\n",
+  "replace": "            return true\n",
+  "classes": [
+   "UndoKeptPlaceSweepTests"
+  ],
+  "mustFail": [
+   "testARunningDeploysFolderIsKept",
+   "testEverySweepCaseIsTheContracts"
+  ],
+  "breaks": "a running process's folder is removed"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "        UndoKeptPlaceSweep.sweepOnce(writer, resolveRoot: resolveRoot)\n",
+  "replace": "",
+  "classes": [
+   "UndoKeptPlaceSweepTests"
+  ],
+  "mustFail": [
+   "testAFolderLeftByAQuitAnywayIsGoneAtTheNextStart",
+   "testTheSweepRunsOncePerWorkingFolder",
+   "testTheSweepWaitsForRecoveryInTheSameHold"
+  ],
+  "breaks": "the sweep never runs"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "        if !writer.recoveredInThisHold {\n            return\n        }\n        let fold: UndoFold = writer.fold\n",
+  "replace": "        UndoKeptPlaceSweep.sweepOnce(writer, resolveRoot: resolveRoot)\n        if !writer.recoveredInThisHold {\n            return\n        }\n        let fold: UndoFold = writer.fold\n",
+  "classes": [
+   "UndoKeptPlaceSweepTests"
+  ],
+  "mustFail": [
+   "testTheSweepWaitsForRecoveryInTheSameHold"
+  ],
+  "breaks": "the sweep runs before recovery in the hold"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoKeptPlaceSweep.swift",
+  "find": "        if !name.hasPrefix(UndoDeployRecord.keptFolderPrefix) {\n            return false\n        }\n",
+  "replace": "        if !name.hasPrefix(UndoDeployRecord.keptFolderPrefix) {\n            return true\n        }\n",
+  "classes": [
+   "UndoKeptPlaceSweepTests"
+  ],
+  "mustFail": [
+   "testAFolderLeftByAQuitAnywayIsGoneAtTheNextStart",
+   "testEverySweepCaseIsTheContracts"
+  ],
+  "breaks": "a folder whose name does not start deploy- is removed"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoKeptPlaceSweep.swift",
+  "find": "        guard isARealFolder(heldPlace.path),\n              let names = try? FileManager.default.contentsOfDirectory(atPath: heldPlace.path) else {\n            return\n        }\n        for name in names {\n            if !shouldRemove(name: name, namedByAStep: namedByAStep, processIsRunning: processIsRunning) {\n                continue\n            }\n            // Directly in the held place, and nowhere else.\n            let relative: String = UndoHeldByZip.heldPlace + \"/\" + name\n            if !UndoHeldByZip.isInTheHeldPlace(relative) || name == \".\" || name == \"..\" {\n                continue\n            }\n            let entry: URL = heldPlace.appendingPathComponent(name, isDirectory: true)\n            if entry.deletingLastPathComponent().standardizedFileURL.path != heldPlace.standardizedFileURL.path {\n                continue\n            }\n",
+  "replace": "        guard isARealFolder(heldPlace.path),\n              let names = FileManager.default.subpaths(atPath: heldPlace.path) else {\n            return\n        }\n        for name in names {\n            if !shouldRemove(name: (name as NSString).lastPathComponent, namedByAStep: namedByAStep, processIsRunning: processIsRunning) {\n                continue\n            }\n            let entry: URL = heldPlace.appendingPathComponent(name, isDirectory: true)\n",
+  "classes": [
+   "UndoKeptPlaceSweepTests"
+  ],
+  "mustFail": [
+   "testEverySweepCaseIsTheContracts"
+  ],
+  "breaks": "a deploy- folder in a subfolder of the held place is removed"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoDeployRecord.swift",
+  "find": "keptFolderPrefix + String(pid) + \"-\" + UUID().uuidString",
+  "replace": "keptFolderPrefix + UUID().uuidString",
+  "classes": [
+   "UndoKeptPlaceSweepTests"
+  ],
+  "mustFail": [
+   "testANewKeptPlaceNamesItsProcess"
+  ],
+  "breaks": "the process id is left out of a new kept folder's name"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoKeptPlaceSweep.swift",
+  "find": "        if alreadySwept {\n            return\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoKeptPlaceSweepTests"
+  ],
+  "mustFail": [
+   "testTheSweepRunsOncePerWorkingFolder",
+   "testEverySweepCaseIsTheContracts"
+  ],
+  "breaks": "the sweep runs at every prune: a folder made since is removed by the second"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoKeptPlaceSweep.swift",
+  "find": "            if !isARealFolder(entry.path) {\n                continue\n            }\n",
+  "replace": "",
+  "classes": [
+   "UndoKeptPlaceSweepTests"
+  ],
+  "mustFail": [
+   "testAFolderLeftByAQuitAnywayIsGoneAtTheNextStart",
+   "testEverySweepCaseIsTheContracts"
+  ],
+  "breaks": "a file or a symbolic link named deploy- is removed"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoKeptPlaceSweep.swift",
+  "find": "        if writer.fold.unreadableLines > 0 || !writer.fold.barriers.isEmpty {\n            return\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoKeptPlaceSweepTests"
+  ],
+  "mustFail": [
+   "testAFolderALineThatCannotBeReadNamesIsKept"
+  ],
+  "breaks": "a kept folder named only by a line this version cannot read is swept away (review of batches 4 and 6, L1)"
+ }
+]

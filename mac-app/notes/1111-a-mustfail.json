@@ -1,0 +1,187 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "        if putTheDestinationBack(first, from: secondCopy, destinationHeldAFile: firstHolds, mover: mover) {\n            return .refused\n        }\n        return .leftPartWay\n",
+  "replace": "        return .refused\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoRefusedAtTheHeldFileLeavesTheTeachersFilesInTheFolder",
+   "testAnUndoRefusedAtTheHeldFileLeavesTheDeploysFilesInTheFolder",
+   "testARedoRefusedAtTheRemovalLeavesTheTeachersFilesInTheFolder",
+   "testAPutBackRefusedKeepsTheTeachersPageOutsideTheHeldPlace"
+  ],
+  "breaks": "the put-back is skipped: the destination keeps the new file"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "                    let back: ExchangeResult = exchange(\n                        destinationURL.appendingPathComponent(moved[index]), kept.appendingPathComponent(moved[index]), mover: mover\n                    )\n",
+  "replace": "                    let back: ExchangeResult = ExchangeResult.exchanged\n                    _ = moved[index]\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoRefusedAtTheHeldFileLeavesTheTeachersFilesInTheFolder",
+   "testAnUndoRefusedAtTheHeldFileLeavesTheDeploysFilesInTheFolder",
+   "testARedoRefusedAtTheRemovalLeavesTheTeachersFilesInTheFolder"
+  ],
+  "breaks": "the files exchanged earlier in the same move are not exchanged back"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "        try? manager.removeItem(at: secondCopy)\n        return true\n    }\n",
+  "replace": "        return true\n    }\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoRefusedAtTheHeldFileLeavesTheTeachersFilesInTheFolder",
+   "testAnUndoRefusedAtTheHeldFileLeavesTheDeploysFilesInTheFolder"
+  ],
+  "breaks": "the spare copy is left behind after the put-back"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "        if !mover.putBack(firstCopy, first) {\n            return false\n",
+  "replace": "        if !mover.putBack(firstCopy, first) {\n            try? manager.removeItem(at: firstCopy)\n            try? manager.removeItem(at: secondCopy)\n            return false\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testAPutBackRefusedKeepsTheTeachersPageOutsideTheHeldPlace"
+  ],
+  "breaks": "a refused put-back deletes the copies, the teacher's page lost"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "            return .refused\n        }\n        return .leftPartWay\n    }\n",
+  "replace": "            return .refused\n        }\n        return .refused\n    }\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoRefusedTwiceIsLeftPartWayAndANewStepLosesNothing",
+   "testAnUndoRefusedTwiceIsLeftPartWay"
+  ],
+  "breaks": "#1111 a2: a second refusal (the put-back refused too) is reported as plain failure: the step closes failed"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "            if record.process?.pid == ownPID && UndoStepsLeftHere.holds(record.step.seq, in: self) {\n",
+  "replace": "            if UndoStepsLeftHere.holds(record.step.seq, in: self) {\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testAMoveGivenUpOnHereIsStillOfferedAndAnotherProcesssIsNot"
+  ],
+  "breaks": "#1111 a2: a step another live process holds is read as given up on here, so the menu offers it"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoCheck.swift",
+  "find": "UndoRecovery.run(writer, resolveRoot: resolveRoot, places: places, settlingMovesGivenUpHere: true)\n",
+  "replace": "UndoRecovery.run(writer, resolveRoot: resolveRoot, places: places, settlingMovesGivenUpHere: false)\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoGivenUpOnIsSettledThenMovedWhenChosenAgain",
+   "testAnUndoGivenUpOnIsSettledThenMovedWhenChosenAgain"
+  ],
+  "breaks": "#1111 a2: the settling is skipped before the second move: the step stays in flight and nothing moves"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFold.swift",
+  "find": "            if givenUpOnHere.contains(record.step.seq) {\n",
+  "replace": "            if givenUpOnHere.contains(record.step.seq) && false {\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testAMoveGivenUpOnHereIsStillOfferedAndAnotherProcesssIsNot",
+   "testAnUndoRefusedTwiceIsLeftPartWay",
+   "testARedoGivenUpOnWithTheCauseStillThereSaysTheSameAgain",
+   "testARedoGivenUpOnIsSettledThenMovedWhenChosenAgain",
+   "testAnUndoGivenUpOnIsSettledThenMovedWhenChosenAgain"
+  ],
+  "breaks": "#1111 a2: the item is greyed for a step this process gave up on"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "                    if back != .exchanged {\n                        everyFileBack = false\n                    }\n",
+  "replace": "                    _ = back\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoWhoseExchangeBackIsRefusedIsLeftPartWay"
+  ],
+  "breaks": "#1111 a2 (L4): the exchange-back's result is ignored: plain failure with the teacher's page only in the held place"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "            let judged: JudgedPutBack = putBackEachFileJudged(op, direction: back, root: root, mover: mover)\n",
+  "replace": "            let judged: JudgedPutBack = JudgedPutBack(result: moveSaying(op, direction: back, root: root, mover: mover), changedByHand: [])\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoGivenUpOnThenAPageNotReachedEditedByHandLeavesTheEdit",
+   "testARedoGivenUpOnThenAPageItMovedEditedByHandKeepsTheOldPage",
+   "testAnUndoGivenUpOnThenAPageNotReachedEditedByHandLeavesTheEdit"
+  ],
+  "breaks": "#1111 a3 (HIGH 1): the judging skipped, every file exchanged back: a page edited by hand goes into the held place"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "                changedByHand.append(path)\n                continue\n",
+  "replace": "                changedByHand.append(path)\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoGivenUpOnThenAPageNotReachedEditedByHandLeavesTheEdit",
+   "testAnUndoGivenUpOnThenAPageNotReachedEditedByHandLeavesTheEdit"
+  ],
+  "breaks": "#1111 a3 (HIGH 1): a file on neither side is exchanged: the teacher's edit taken into the held place"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoFolderDeploy.swift",
+  "find": "            if fileWhoseOldPageIsOnlyHeld(op, startedFromBefore: startedFromBefore, root: root, changedByHand: judged.changedByHand) != nil {\n",
+  "replace": "            if false, fileWhoseOldPageIsOnlyHeld(op, startedFromBefore: startedFromBefore, root: root, changedByHand: judged.changedByHand) != nil {\n",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoGivenUpOnThenAPageItMovedEditedByHandKeepsTheOldPage"
+  ],
+  "breaks": "#1111 a3 (HIGH 1, Windows' fix D exception): the list cleared, so the held place holding the teacher's only old page is released"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "            if UndoStepsLeftHere.holds(record.step.seq, in: writer.journal) {\n                switch UndoFolderDeploy.putBackTheMovesGivenUp(",
+  "replace": "            if false {\n                switch UndoFolderDeploy.putBackTheMovesGivenUp(",
+  "classes": [
+   "UndoDeployFolderAndFirstTests"
+  ],
+  "mustFail": [
+   "testARedoGivenUpOnThenAPageItMovedEditedByHandKeepsTheOldPage",
+   "testARedoGivenUpOnIsSettledThenMovedWhenChosenAgain"
+  ],
+  "breaks": "#1111 a3 (review of a2, L3): the put-back at UndoRecovery 151 removed: a given-up step settled from a part-moved folder"
+ }
+]

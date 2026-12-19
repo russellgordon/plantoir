@@ -138,14 +138,18 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
 
     /// A file of Plantoir's own that could not be read just now says the
     /// plain fallback, until a "still downloading" sentence is ruled (the
-    /// re-review of Mac E, LOW 1); one whose kept copy is gone still says
-    /// nothing, since trying again cannot help. MUST FAIL with nothing said.
+    /// re-review of Mac E, LOW 1); one whose kept copy is gone says that
+    /// the files kept for Undo have been deleted (Round 39 number 7).
+    /// MUST FAIL with nothing said.
     func testAFileOfPlantoirsOwnThatCannotBeReadNowSaysThePlainFallback() throws {
         XCTAssertEqual(
             said(.cannotTellNow(path: "courses/ICS3U/Section 1/site.css"), .backward),
             try contractWords("editUndoCouldNotTellWhy", action: "Publish Pages")
         )
-        XCTAssertNil(said(.contentMissing(path: "courses/ICS3U/Section 1/site.css"), .backward))
+        XCTAssertEqual(
+            said(.contentMissing(path: "courses/ICS3U/Section 1/site.css"), .backward),
+            try contractWords("editUndoKeptFilesDeleted", action: "Publish Pages")
+        )
     }
 
     /// The course's settings are "this course's settings", never their
@@ -213,12 +217,48 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         )
     }
 
-    /// A page that cannot be read now, or whose kept content is gone, is
-    /// named the same way.
-    func testAPageThatCannotBeReadNowOrWhoseContentIsGoneSaysItCouldNotBeChanged() {
+    /// A page that cannot be read now is named the same way ("could not
+    /// be changed"); one whose kept content is gone says instead that the
+    /// files kept for Undo have been deleted (Round 39 number 7).
+    func testAPageThatCannotBeReadNowSaysItCouldNotBeChangedAndOneWhoseContentIsGoneSaysItsKeptFilesAreDeleted() throws {
         let sentence: String = "Plantoir could not undo Publish Pages, because “Lesson 3” could not be changed. Wait a moment, then choose Edit > Undo again."
         XCTAssertEqual(said(.cannotTellNow(path: "courses/ICS3U/Lesson 3.md"), .backward), sentence)
-        XCTAssertEqual(said(.contentMissing(path: "courses/ICS3U/Lesson 3.md"), .backward), sentence)
+        XCTAssertEqual(
+            said(.contentMissing(path: "courses/ICS3U/Lesson 3.md"), .backward),
+            try contractWords("editUndoKeptFilesDeleted", action: "Publish Pages")
+        )
+    }
+
+    /// Round 39 number 7: a step whose kept files are gone says so,
+    /// whatever file the refusal names (a page, a file of Plantoir's own,
+    /// the course's settings) or if it names none; Redo says "redo". MUST
+    /// FAIL with "could not be changed" or nothing said.
+    func testAStepWhoseKeptFilesAreGoneSaysSo() throws {
+        let places: [String] = [
+            "courses/ICS3U/Section 1/Classes/Unit 1, Day 1.md",
+            "courses/ICS3U/.publish_state/state.json",
+            "courses/ICS3U/course_config.json",
+            "",
+        ]
+        let undoSentence: String = try contractWords("editUndoKeptFilesDeleted", action: "Publish Pages")
+        let redoSentence: String = try contractWords("editRedoKeptFilesDeleted", action: "Publish Pages")
+        for place in places {
+            XCTAssertEqual(said(.contentMissing(path: place), .backward), undoSentence, place)
+            XCTAssertEqual(said(.contentMissing(path: place), .forward, title: "Redo Publish Pages"), redoSentence, place)
+        }
+    }
+
+    /// Round 39 number 7, by pattern: a Settings change's plain item says
+    /// it with "this change". MUST FAIL with nothing said.
+    func testASettingsChangeWhoseKeptFilesAreGoneSaysThisChange() throws {
+        XCTAssertEqual(
+            said(.contentMissing(path: "preference:deployTokenExpiry"), .backward, title: "Undo"),
+            try contractWords("editUndoKeptFilesDeleted", action: "this change")
+        )
+        XCTAssertEqual(
+            said(.contentMissing(path: "preference:deployTokenExpiry"), .forward, title: "Redo"),
+            try contractWords("editRedoKeptFilesDeleted", action: "this change")
+        )
     }
 
     /// A Settings change's plain "Undo" writes only this Mac's
