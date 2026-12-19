@@ -229,13 +229,70 @@ internal static class UndoFolderDeploy
     }
 
     /// <summary>Whether <paramref name="place"/> is one of the places <see cref="StatesOfEachFile"/> names for the op.</summary>
+    /// <remarks>Matched by name only, nothing read or hashed (#1071 D4a2 fix D, L1): each file is hashed once per recovery, by <see cref="StatesOfEachFile"/>.</remarks>
     internal static bool NamesThePlace(UndoOp op, string place, string root)
     {
-        foreach ((string named, UndoOpState _) in StatesOfEachFile(op, root))
+        if (op.Destination is not { } destination) return false;
+        foreach (string path in FilePaths(op))
         {
-            if (string.Equals(named, place, StringComparison.Ordinal)) return true;
+            if (string.Equals(Under(destination, path), place, StringComparison.Ordinal)) return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Recovery's put-back of a cut-off move, FILE BY FILE (undo.rule.recovery,
+    /// "every file that can be verified is put back"; #1071 D4a2 fix D): only
+    /// the files <see cref="StatesOfEachFile"/> judged on the end side
+    /// (<paramref name="judgedAtTheEnd"/>, full places) are exchanged back to
+    /// the side the work started from (<paramref name="backward"/>: the side
+    /// before the deploy); a file changed by hand is never touched. Returns the
+    /// number put back, or the failure (the step left part way, in flight).
+    /// </summary>
+    internal static (int PutBack, Failure? Failed) PutBackEachFileJudged(UndoOp op, bool backward, string root, IReadOnlySet<string> judgedAtTheEnd, UndoSeams? seams)
+    {
+        if (op.Destination is not { } destination || KeptPlace(op, root) is not { } kept) return (0, new Failure(op.Destination ?? "", 0) { LeftPartWay = true });
+        int putBack = 0;
+        foreach (string path in FilePaths(op))
+        {
+            string atDestination = Under(destination, path);
+            if (!judgedAtTheEnd.Contains(atDestination)) continue;
+            if (Exchange(atDestination, Under(kept, path), seams) is { } failed) return (putBack, failed with { LeftPartWay = true });
+            putBack += 1;
+        }
+        if (backward) RemoveEmptyAddedFolders(op, destination);
+        else RemoveEmptyFoldersOfRemovedFiles(op, destination);
+        return (putBack, null);
+    }
+
+    /// <summary>
+    /// The first file changed by hand (<paramref name="inTheWay"/>, full places)
+    /// whose teacher's own page (the op's kept bytes for it) is now only in the
+    /// held place, though the work started with it in the deploy folder (a Redo
+    /// or the deploy itself cut part way): releasing the held place would delete
+    /// it (#1071 D4a2 fix D). Null when there is none.
+    /// </summary>
+    internal static string? FileWhoseOldPageIsOnlyHeld(UndoOp op, bool startedFromBefore, string root, IReadOnlyCollection<string> inTheWay)
+    {
+        if (!startedFromBefore || op.Destination is not { } destination || KeptPlace(op, root) is not { } kept || op.KeptFiles is null) return null;
+        foreach ((string path, string sha) in op.KeptFiles)
+        {
+            string atDestination = Under(destination, path);
+            if (!inTheWay.Contains(atDestination)) continue;
+            if (HoldingAt(Under(kept, path)) == new Holding.File(sha)) return atDestination;
+        }
+        return null;
+    }
+
+    /// <summary>The op's file at <paramref name="place"/> by its path within the deploy folder, or null when the op names no such place.</summary>
+    internal static string? PathInTheDeployFolder(UndoOp op, string place)
+    {
+        if (op.Destination is not { } destination) return null;
+        foreach (string path in FilePaths(op))
+        {
+            if (string.Equals(Under(destination, path), place, StringComparison.Ordinal)) return path;
+        }
+        return null;
     }
 
     /// <summary>
