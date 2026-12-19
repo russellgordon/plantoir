@@ -651,6 +651,59 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.False(Directory.Exists(KeptPlace), "the prune deletes the kept folder");
     }
 
+    private static JsonObject NetlifyLeg() => new()
+    {
+        ["kind"] = "external", ["target"] = Netlify,
+        ["before"] = new JsonObject { ["site"] = "s-1", ["version"] = "d-old" },
+        ["after"] = new JsonObject { ["site"] = "s-1", ["version"] = "d-new" },
+    };
+
+    /// <summary>
+    /// The sweep of int/49: a Redo Deploy this process left part way is the
+    /// Redo the menu offers (fix C), so it is the one the host is asked about
+    /// (D5b's <see cref="UndoRedoChangedSince.Candidate"/>), by the menu's own rule.
+    /// </summary>
+    [Fact]
+    public async Task ARedoDeployLeftPartWayIsTheOneTheHostIsAskedAbout()
+    {
+        Deployed(NetlifyLeg());
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        string heldIndex = Path.Combine(KeptPlace, "index.html");
+        using (new FileStream(heldIndex, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Equal(UndoOutcomeKind.Refused, (await Choose(backward: false, PutBackRefused())).Kind);
+            Assert.Equal(UndoStepState.Redoing, StateNow);
+            Assert.True(Menu(backward: false).IsEnabled, "the menu offers the Redo left part way");
+            Assert.Equal(1, UndoRedoChangedSince.Candidate(_scribe.Journal)?.Asked.Seq);
+        }
+    }
+
+    /// <summary>
+    /// The sweep of int/49, point (c): a step left part way whose web-host leg
+    /// a fact known now also stops (offline) is greyed WITH its line under it,
+    /// as any deploy the facts grey, while the file is still in use and after.
+    /// </summary>
+    [Fact]
+    public async Task AStepLeftPartWayThatAFactGreysShowsItsLine()
+    {
+        Deployed(NetlifyLeg());
+        var offline = new UndoDeployFacts(() => false, (destination, root) => true, () => DateTimeOffset.UtcNow);
+        string? line = UndoDeployGreying.Reason(_scribe.Fold().Steps[1].Step, backward: true, offline, _root);
+        Assert.NotNull(line);
+        string heldIndex = Path.Combine(KeptPlace, "index.html");
+        using (new FileStream(heldIndex, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Equal(UndoOutcomeKind.Refused, (await Choose(backward: true, PutBackRefused())).Kind);
+            Assert.Equal(UndoStepState.Undoing, StateNow);
+            UndoMenuJudged held = _scribe.Door().JudgeForTheMenu(backward: true, offline);
+            Assert.False(held.IsEnabled);
+            Assert.Equal(line, held.Reason);
+        }
+        UndoMenuJudged after = _scribe.Door().JudgeForTheMenu(backward: true, offline);
+        Assert.False(after.IsEnabled);
+        Assert.Equal(line, after.Reason);
+    }
+
     /// <summary>A step another LIVE process holds in flight is still not offered here: the lease decides.</summary>
     [Fact]
     public async Task AStepAnotherLiveProcessLeftInFlightIsStillNotOffered()
