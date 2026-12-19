@@ -86,15 +86,8 @@ public static class RollOverFromTheMenu
     /// destination type, the legacy one included, an unreadable one included
     /// (<c>rollOverSheet.factKeys.sectionIsPinned</c>).
     /// </summary>
-    public static bool SectionIsPinned(string workingFolder, Course course, int section)
-    {
-        foreach (string marker in AssistWorkspace.MarkersTheReleaseWalks(workingFolder, course, section))
-        {
-            // A folder in the record's place is an unreadable record, as on the mac (#899 night-2w).
-            if (File.Exists(marker) || Directory.Exists(marker)) return true;
-        }
-        return false;
-    }
+    public static bool SectionIsPinned(string workingFolder, Course course, int section) =>
+        AssistWorkspace.SectionIsPinned(workingFolder, course, section);
 
     /// <summary>Whether the course deploys only to folders, so "the same website" would be untrue of it.</summary>
     public static bool DeploysOnlyToAFolder(Course course)
