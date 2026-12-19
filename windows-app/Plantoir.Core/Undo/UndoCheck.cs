@@ -556,9 +556,9 @@ internal static class UndoCheck
             if (op.Kind == UndoOp.External && UndoDeployStep.IsWebsiteTarget(op.Target!))
             {
                 // A web host's leg (#1071 D3a1, the mac's D4a): judged from what
-                // the move read before the lock; a first deploy is not undone
-                // until D4c stands its page in.
-                if (whole is null || op.ValueBefore is UndoJson.Null) return new PlanResult.NotReadable();
+                // the move read before the lock; a first deploy (before null)
+                // is undone by its one page standing in (#1071 D4c1).
+                if (whole is null) return new PlanResult.NotReadable();
                 UndoOpState websiteState = WholeStateOf(op, whole.Root, whole.Places, whole.CannotRead);
                 UndoVerdict websiteVerdict = backward ? UndoVerdictOf(websiteState) : RedoVerdictOf(websiteState);
                 if (websiteVerdict is UndoVerdict.AlreadyBack or UndoVerdict.AlreadyRedone) continue;
