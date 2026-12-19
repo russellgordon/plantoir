@@ -90,11 +90,16 @@ internal static class UndoDeployRecord
     /// <summary>
     /// A new folder for one deploy's folder leg to keep what it replaces in
     /// (#1071 D2b, the mac's <c>newKeptPlace</c>): a name of its own directly
-    /// in the working folder's held place. deploy.ps1 makes it.
+    /// in the working folder's held place. deploy.ps1 makes it. The name is
+    /// <c>deploy-&lt;pid&gt;-&lt;uuid&gt;</c>, with this process's id (the app's,
+    /// or a scheduled run's), so the next start's sweep can tell a deploy
+    /// still under way from one stopped by Quit Anyway (#1071 eve batch 7,
+    /// <see cref="UndoKeptPlaceSweep"/>).
     /// </summary>
     internal static string NewKeptPlace(string workingFolder) =>
         Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar),
-                     KeptFolderPrefix + Guid.NewGuid().ToString("D"));
+                     KeptFolderPrefix + Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                     + "-" + Guid.NewGuid().ToString("D"));
 
     /// <summary>
     /// The <c>folderDeploy</c> op a folder leg's line makes (the mac's
