@@ -1142,7 +1142,7 @@ internal sealed partial class UndoDoor
         {
             inTheSameHold = writer =>
             {
-                TakeOffTheScheduleOf(job, writer);
+                TakeOffTheScheduleOf(job, seq, writer);
                 RecoverThenPrune(writer);
             };
         }
@@ -1160,14 +1160,17 @@ internal sealed partial class UndoDoor
     /// One <c>scheduleRan</c> line for every done step on the list that set
     /// the deploy for later <paramref name="job"/> (the first setting and each
     /// change of its time), inside the hold the caller holds: each leaves the
-    /// list with nothing shown (#1071 D6a; Round 9 Q4).
+    /// list with nothing shown (#1071 D6a; Round 9 Q4). Only steps below the
+    /// deploy's own step <paramref name="deploySeq"/>, as the mac's
+    /// <c>takeOffTheScheduleThatRan(_:above:_:)</c>: a time set again while
+    /// the run ran is a new setting, not the one that ran.
     /// </summary>
-    private void TakeOffTheScheduleOf(string job, UndoJournalWriter writer)
+    private void TakeOffTheScheduleOf(string job, long deploySeq, UndoJournalWriter writer)
     {
         var settingSteps = new List<long>();
         foreach ((long seq, UndoFoldedStep folded) in writer.Folded.Steps)
         {
-            if (folded.State == UndoStepState.Done && UndoDeployStep.SetsTheScheduledDeploy(folded.Step, job))
+            if (seq < deploySeq && folded.State == UndoStepState.Done && UndoDeployStep.SetsTheScheduledDeploy(folded.Step, job))
                 settingSteps.Add(seq);
         }
         foreach (long seq in settingSteps) writer.Append(UndoDeployStep.ScheduleRanLine(seq, job, _journal.Now));

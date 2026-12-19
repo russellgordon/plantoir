@@ -126,6 +126,16 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
         return count;
     }
 
+    private static List<JsonObject> LinesOf(List<JsonObject> lines, string eventName)
+    {
+        var matching = new List<JsonObject>();
+        foreach (JsonObject line in lines)
+        {
+            if (line["event"]?.GetValue<string>() == eventName) matching.Add(line);
+        }
+        return matching;
+    }
+
     /// <summary>(1) A run whose leg succeeded is one deploySection step; its Schedule Deploy step leaves the list with nothing shown.</summary>
     [Fact]
     public void ARunIsOneDeployStepAndItsScheduleStepRunsOut()
@@ -187,6 +197,11 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
         Assert.Equal(UndoStepState.Done, StepAt(list, 1).State);
         Assert.Equal(UndoStepState.RanOut, StepAt(list, 2).State);
         Assert.Equal("sheet", Assert.Single(DeploySteps(list)).Step.MadeBy);
+        // One line, for this job's step only (the contract's line names one
+        // seq): the fold ignores a stray line, so only the count catches it.
+        JsonObject ran = Assert.Single(LinesOf(Lines(list), "scheduleRan"));
+        Assert.Equal(2, (long)ran["seq"]!);
+        Assert.Equal(Job, (string)ran["job"]!);
     }
 
     /// <summary>(6) No leg succeeded: no step, no scheduleRan, and the Schedule Deploy step stays.</summary>
