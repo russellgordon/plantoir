@@ -38,3 +38,14 @@ Windows has no destructive button style.
 ## Owed
 
 The real host's two DELETE calls go to `verify-deploy.ps1` on throwaway sites (Round 33 number 4). The writer never contacts a real host.
+
+## int/48 fix round: the four whole-suite failures (2026-12-18 evening)
+
+Started 22:31, hard stop 23:31. Base e39d582d7 (`origin/int/48-rollover-older-record`). Branch `issue/949-int48-fix-whole-suite`. No words, no dialogs and nothing a teacher sees changed; the contract untouched; no HIG reading needed, since nothing an eye sees changed.
+
+1. `DialogTitleScanTests.EveryDialogIsCounted`: S7c1's two dialogs already have plain-string titles (`UndoNewWebsiteAfterRollOver.Title` and `NotDeletedTitle`, constants) and their messages under `FormBuilders.DialogExplanation`. Checked, then the census for `MainWindow.EditMenu.cs` went from 3 to 5.
+2. `QuestionDialogScanTests.EveryQuestionWithNoDefaultUsesTheHelper`: the question is already asked through `DialogButtons.AskWithNoDefault(dialog)`; the scan counts the helper's uses per file, so `MainWindow.EditMenu.cs` is counted 1. Words, buttons, order and no default unchanged.
+3. `UndoDeployOfferWiringTests.TheMainWindowOffersAfterShowingTheResult`: the product's order is right for both ways in (Edit > Undo: `ShowTheResult(choice);` then `AskThenOfferToDeploy`; "undo that": `UndoResultShown.ShowTheResult` then `OfferWithoutWaiting`, which calls it; inside, `AskAsync` then `OfferInTheChosenWindow`). The test's text search was stale; it now proves result, then the ordered call, and inside the call question before offer.
+4. `AssistScenarioTests` (the second-turn website scenario): S7b3a (ba22ac3de, piece head fc8093e07) brought in the mac's round-four rule that a record naming no site is not a website (`PlanTheRecords`, `if (marker == current && netlifySite is null) continue;`). The Windows scenario fixture wrote `{"name": ...}` only, so the second turn found nothing to cut loose. The product is right (it follows the mac); the fixture now names its site as deploy.py writes one and as the mac's fixture does (`{"id": "last-year", ...}`). The contract's scenario unchanged.
+
+Must-fail rows: `vm-tools/guest/949-int48fix-mustfail.json` (4 rows, not run by the writer). VM A (the director moved this piece off `vmb`).

@@ -111,6 +111,7 @@ public class QuestionDialogScanTests
     /// </summary>
     private static readonly Dictionary<string, int> AskedWithNoDefault = new()
     {
+        ["MainWindow.EditMenu.cs"] = 1,            // #949 S7c1: Delete the new website too? (Round 33: no default, Keep Website on Escape)
         ["MainWindow.xaml.cs"] = 2,                // the quit question; the synced folder
         ["Views/AssistantSettingsPane.cs"] = 1,    // Remove the downloaded assistant (D22)
         ["Views/FormBuilders.cs"] = 1,             // Remove a Course Settings list entry
