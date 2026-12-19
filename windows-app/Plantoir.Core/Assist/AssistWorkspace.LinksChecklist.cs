@@ -567,15 +567,22 @@ public sealed partial class AssistWorkspace
                 // A refused step puts the bring-in back first (#949 S7b3b).
                 throw RefusalForARolloverThatStopped(error, "the section's record and website", section, released);
             }
-            // Only leftovers moved (no record): an entry of their own, the
-            // mac's literal (AssistToolRunner 5985-5993; no contract key holds it).
-            string later = released is { Moved.Count: 0, SetAside.Count: > 0 }
-                ? $"set aside old website records no deploy reads for Section {section}"
-                : $"started a new website for Section {section}";
-            recording.DoneInTwo(later, TheRecordsMoved(step, released));
+            recording.DoneInTwo(TheWebsitesEntry(released, section), TheRecordsMoved(step, released));
         }
         if (newWebsite is not null) newWebsite.Released = released;
     }
+
+    /// <summary>
+    /// The description of the website's own entry of today's undo, after the
+    /// page record's or the re-date's (the mac's <c>finishTheWebsite</c>):
+    /// "started a new website" (AssistToolRunner 5998), or, when only
+    /// leftovers moved (no record), their own (5985-5993). The mac's
+    /// literals; no contract key holds them.
+    /// </summary>
+    private static string TheWebsitesEntry(SiteRelease? released, int section) =>
+        released is { Moved.Count: 0, SetAside.Count: > 0 }
+            ? $"set aside old website records no deploy reads for Section {section}"
+            : $"started a new website for Section {section}";
 
     /// <summary>The records' and set-aside leftovers' old and kept places, as today's undo was told of them: the mac's "started a new website" entry (its release.savedFiles, 5998-6006), or its leftovers' own entry.</summary>
     private static List<string> TheRecordsMoved(UndoActionStep step, SiteRelease? released)
@@ -606,8 +613,12 @@ public sealed partial class AssistWorkspace
     /// A test's kill point in the bring-in (#949 S7b3b; the mac's
     /// <c>DeployCommand.bringInDiesAfterWriting</c>): asked with the copy's
     /// path once a record is written beside its place and before it is
-    /// renamed in; true stops the bring-in there, as a process that died
-    /// there would. Null in the app. Per workspace, as
+    /// renamed in; true leaves the copy where a process that died there
+    /// would leave it, and the record is not placed (<c>PlaceWhole</c>
+    /// returns false). The code after it still runs, as after a write that
+    /// failed: the record's aside is renamed back, a folder the bring-in made
+    /// is removed, and the rollover goes on (as
+    /// <c>ARefusedBringInLeavesNoRecordAndNoFolderItMade</c> uses it). Null in the app. Per workspace, as
     /// <see cref="MomentOfTheRollover"/>, so nothing is shared between threads.
     /// </summary>
     internal Func<string, bool>? BringInDiesAfterWriting { get; set; }
