@@ -122,5 +122,18 @@
    "testEverySweepCaseIsTheContracts"
   ],
   "breaks": "a file or a symbolic link named deploy- is removed"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoKeptPlaceSweep.swift",
+  "find": "        if writer.fold.unreadableLines > 0 || !writer.fold.barriers.isEmpty {\n            return\n        }\n",
+  "replace": "",
+  "classes": [
+   "UndoKeptPlaceSweepTests"
+  ],
+  "mustFail": [
+   "testAFolderALineThatCannotBeReadNamesIsKept"
+  ],
+  "breaks": "a kept folder named only by a line this version cannot read is swept away (review of batches 4 and 6, L1)"
  }
 ]

@@ -229,6 +229,20 @@ final class UndoKeptPlaceSweepTests: XCTestCase {
         XCTAssertTrue(exists(named))
     }
 
+    /// A list holding a line this version cannot read (a newer format)
+    /// that names a kept folder: the folder stays, as a line that cannot be
+    /// read protects what it names (batch 6's review, L1).
+    func testAFolderALineThatCannotBeReadNamesIsKept() throws {
+        try writeStep(namingKeptFolder: nil, closedInFlight: false)
+        let name: String = keptName(pid: try aFinishedProcessID())
+        let named: URL = heldPlace.appendingPathComponent(name, isDirectory: true)
+        try makeFolder(named)
+        let line: String = "{\"v\":2,\"seq\":2,\"event\":\"begin\",\"step\":{\"seq\":2,\"ops\":[{\"kind\":\"folderDeploy\",\"keptIn\":\"\(UndoHeldByZip.heldPlace)/\(name)\"}]}}"
+        try UndoContractReplay.appendRaw(line, to: journal)
+        try pruneNow()
+        XCTAssertTrue(exists(named))
+    }
+
     /// Only the first prune of a working folder in a process sweeps: a
     /// leftover made after it stays until a later start.
     func testTheSweepRunsOncePerWorkingFolder() throws {

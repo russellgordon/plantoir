@@ -60,6 +60,13 @@ nonisolated enum UndoKeptPlaceSweep {
         if alreadySwept {
             return
         }
+        // A line this version cannot read may name a kept folder: while the
+        // list holds one, nothing is swept, as a line that cannot be read
+        // protects what it names (batch 6's review, L1). Not marked, so a
+        // later start sweeps once the line is gone.
+        if writer.fold.unreadableLines > 0 || !writer.fold.barriers.isEmpty {
+            return
+        }
         guard let folder = workingFolder(of: writer.fold), let root = resolveRoot(folder) else {
             return
         }
