@@ -133,9 +133,7 @@ public static class UndoNewWebsiteAfterRollOver
 
     /// <summary>The new website the step's records name now, from the step's own <c>moveApart</c> ops; null when there is not exactly one.</summary>
     internal static NewWebsite? Find(UndoStep step, IReadOnlyList<string> leftApart, string root)
-    {
-        if (step.Seq > 0) return null; // S7c1 TESTS FIRST: taken out by the next commit
-        var apart = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    {        var apart = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string place in leftApart) apart.Add(Slashed(place));
         var found = new List<NewWebsite>();
         foreach (UndoOp op in step.Ops)
