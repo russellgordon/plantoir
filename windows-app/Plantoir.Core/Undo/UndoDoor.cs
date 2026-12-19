@@ -782,7 +782,7 @@ internal sealed partial class UndoDoor
         string label = $"{seq}-" + (backward ? "undo" : "redo");
         // Each place left apart, the plan's then the swap's (#899 Win-28).
         var everyPlaceLeftApart = new List<string>(ready.LeftApart);
-        switch (UndoSwap.Swap(TargetsOf(ready, root), label, RootOrNull(root), _seams, _places, notTaken.OutgoingOf,
+        switch (UndoSwap.Swap(TargetsOf(ready, root, NoteFor(record.Step, _trail)), label, RootOrNull(root), _seams, _places, notTaken.OutgoingOf,
                               leaveApart: everyPlaceLeftApart.Add))
         {
             case UndoSwapResult.StoppedByATest:
@@ -917,8 +917,18 @@ internal sealed partial class UndoDoor
             return new UndoRecoveryRun([], StoppedByATest: false, NotRun: $"{error.GetType().Name}: {error.Message}");
         }
         if (!run.StoppedByATest) RederiveWhatRecoverySettled(run);
+        SettleCutOffWebsitesInTheBackground();
         return run;
     }
+
+    /// <summary>
+    /// After this recovery, with the list free: a cut-off step that sets a
+    /// website is settled through the host in the background (#1071 D3b),
+    /// awaited by nothing here.
+    /// </summary>
+    private void SettleCutOffWebsitesInTheBackground() =>
+        UndoWebsiteRecovery.StartSettling(_journal, places => new UndoDoor(_journal, _maintainers, _seams, trail: _trail, places: places),
+                                          _places is UndoMovePlaces moving ? moving.Base : _places);
 
     /// <summary>
     /// The only way the door prunes: recovery on the ordinary path's
@@ -998,7 +1008,7 @@ internal sealed partial class UndoDoor
                 ?? throw new UndoJournalException(UndoJournalFailure.CouldNotWrite, "The working folder's identifier could not be read or made.");
             folder = new JsonObject { ["id"] = identity, ["pathAtTheTime"] = workingFolder };
         }
-        return _journal.WithLock(writer =>
+        long begun = _journal.WithLock(writer =>
         {
             // Recovery first, before the number is taken, on the ordinary
             // path's schedule; a plain write never lands over a page a gone
@@ -1037,6 +1047,8 @@ internal sealed partial class UndoDoor
             }
             return seq;
         });
+        SettleCutOffWebsitesInTheBackground();
+        return begun;
     }
 
     // ---- A step's hold on the 785 store (opKinds.storeHeld, #899 W9b) ---------------
@@ -1213,18 +1225,28 @@ internal sealed partial class UndoDoor
     /// every file in the order the check met it, a carried one staged only at
     /// its turn, then the other whole ops (#899 W8-2).
     /// </summary>
-    internal static List<UndoSwapTarget> TargetsOf(UndoCheck.PlanResult.Ready ready, string root)
+    /// <param name="noteAFolderMove">Where a folder deploy's move writes its one trail line, the words only (#1071 D4a2).</param>
+    internal static List<UndoSwapTarget> TargetsOf(UndoCheck.PlanResult.Ready ready, string root, Action<string>? noteAFolderMove = null)
     {
         // Every web host's leg first (#1071 D3a1; undo.deployStep.order).
         var targets = new List<UndoSwapTarget>(ready.Websites);
         // Then every folder deploy's move (#1071 D4a1).
-        targets.AddRange(ready.Folders);
+        foreach (UndoSwapTarget folder in ready.Folders)
+        {
+            targets.Add(folder.Change is UndoSwapChange.FolderMove move && noteAFolderMove is not null
+                ? folder with { Change = move with { Note = noteAFolderMove } }
+                : folder);
+        }
         targets.AddRange(ready.Leading);
         foreach ((string path, byte[]? expected, byte[]? replacement) in ready.InOrder)
             targets.Add(new UndoSwapTarget(FullPath(root, path), path, expected, replacement) { StagesAtItsTurn = ready.StagedAtItsTurn.Contains(path) });
         targets.AddRange(ready.Whole);
         return targets;
     }
+
+    /// <summary>A folder deploy's trail words as the step's line (<c>action met an error</c>), or null with no trail.</summary>
+    internal static Action<string>? NoteFor(UndoStep step, Action<UndoTrailLine>? trail) =>
+        trail is null ? null : words => trail(new UndoTrailLine(ActivityTrail.Event.ActionMetAnError, step.Course, step.Section, words));
 
     internal static UndoRefusal RefusalOf(UndoCheck.PlanResult plan) => plan switch
     {

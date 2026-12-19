@@ -349,6 +349,7 @@ public partial class App : Application
         // never gets this far (Program.Main), so it never opens the list. With
         // the switch off it only records what it finds; it never stops, slows
         // or changes the launch, and says only in the startup log.
+        Plantoir.Core.Undo.UndoAtLaunch.UseTheAppsWebsiteHost(LogDiagnostic);
         _ = Plantoir.Core.Undo.UndoAtLaunch.Recover(LogDiagnostic);
 
         // Windows has no system restoration: the remembered list is the

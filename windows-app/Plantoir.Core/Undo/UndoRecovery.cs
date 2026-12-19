@@ -1021,12 +1021,20 @@ internal static class UndoRecovery
     /// <see cref="FileStates"/> judged it under (<see cref="UndoOp.PlaceName"/>),
     /// took effect (the mac's <c>settle</c>).
     /// </summary>
-    internal static List<UndoOp> OpsToPutBack(UndoStep step, IReadOnlyCollection<string> endPaths)
+    internal static List<UndoOp> OpsToPutBack(UndoStep step, IReadOnlyCollection<string> endPaths, string root)
     {
         var ops = new List<UndoOp>();
         foreach (UndoOp op in step.Ops)
         {
             if (op.Kind == UndoOp.Recompute) continue;
+            // A folder deploy is judged file by file, each under its place in
+            // the deploy folder (#1071 D4a2 fix B); its move back leaves a file
+            // already on the side wanted where it is.
+            if (op.Kind == UndoOp.FolderDeploy)
+            {
+                if (endPaths.Any(place => UndoFolderDeploy.NamesThePlace(op, place, root))) ops.Add(op);
+                continue;
+            }
             if (endPaths.Contains(op.PlaceName)) ops.Add(op);
         }
         return ops;
@@ -1061,6 +1069,18 @@ internal static class UndoRecovery
         Dictionary<string, UndoOp> carriers = UndoCheck.Carriers(step.Ops);
         foreach (UndoOp op in step.Ops)
         {
+            if (op.Kind == UndoOp.FolderDeploy && op.IsWhole && UndoPlaces.FirstPlaceLeadingOut(root, op) is null)
+            {
+                // A folder deploy is judged FILE BY FILE (undo.rule.recovery;
+                // #1071 D4a2 fix B), each file under its own place in the
+                // deploy folder, so two folder ops of one step never share one.
+                foreach ((string filePlace, UndoOpState fileState) in UndoFolderDeploy.StatesOfEachFile(op, root))
+                {
+                    if (!states.ContainsKey(filePlace)) order.Add(filePlace);
+                    states[filePlace] = fileState;
+                }
+                continue;
+            }
             if (op.IsWhole)
             {
                 // A move, a tree or an external op is one place of its own,
@@ -1185,8 +1205,34 @@ internal static class UndoRecovery
         return result;
     }
 
+    /// <summary>
+    /// The trail words a folder deploy's settle gave during one recovery of
+    /// one step, held until it is known whether recovery writes its own line
+    /// (#1071 D4a2 fix D, L2: undo.rule.recovery, "one trail line"). One per
+    /// call, never shared.
+    /// </summary>
+    private sealed class SettleNotes
+    {
+        internal List<string> Words { get; } = [];
+        internal bool RecoveryWroteItsLine { get; set; }
+    }
+
     private static SettleAnswer Settle(UndoFoldedStep record, string root, UndoJournalWriter writer, UndoJournal journal,
                                        Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places)
+    {
+        // A settle's own line is folded into recovery's closing line when
+        // there is one; otherwise (left in flight, nothing written) it is said.
+        var notes = new SettleNotes();
+        SettleAnswer answer = Settle(record, root, writer, journal, trail, seams, places, notes);
+        if (!notes.RecoveryWroteItsLine && UndoDoor.NoteFor(record.Step, trail) is { } note)
+        {
+            foreach (string words in notes.Words) note(words);
+        }
+        return answer;
+    }
+
+    private static SettleAnswer Settle(UndoFoldedStep record, string root, UndoJournalWriter writer, UndoJournal journal,
+                                       Action<UndoTrailLine>? trail, UndoSeams? seams, IUndoExternalPlaces places, SettleNotes notes)
     {
         // Files a restore replaced while the step was in flight are never
         // judged, written or re-derived (#899, the director's ruling on M2):
@@ -1220,6 +1266,23 @@ internal static class UndoRecovery
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             if (seams?.Stops("afterRecoveryTidied") == true) return SettleAnswer.Halted;
         }
+        // A folder deploy's cut-off exchanges are settled before it is judged
+        // (#1071 D4a2 fix B), in the deploy folder too, with the move's own
+        // trail line; one that cannot be settled leaves the step in flight and
+        // the held place's copy, maybe the only one, kept.
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Kind != UndoOp.FolderDeploy) continue;
+            if (UndoFolderDeploy.SettleEveryLeftover(op, root, seams, notes.Words.Add) is { } notSettled)
+            {
+                // A rename the system refused is said as the move says it, so a
+                // step chosen again gives the alert its first refusal gave (#1071,
+                // D4a2 fix C); one with no error known: cannot tell now, as before.
+                if (notSettled.Error != 0 && op.Destination is { } deployFolder)
+                    return SettleAnswer.AgainFor(UndoSwap.RefusalOfAFolderFailure(notSettled, deployFolder));
+                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, notSettled.File));
+            }
+        }
 
         bool startedFromBefore = phase is UndoPhase.Begin or UndoPhase.Redoing;
         UndoOpState startState = startedFromBefore ? UndoOpState.Before : UndoOpState.After;
@@ -1242,7 +1305,42 @@ internal static class UndoRecovery
         {
             if (op.Kind == UndoOp.External && op.Target is { } target) targets.Add(target);
         }
-        List<string> PathsOnly(IEnumerable<string> places) => places.Where(place => !targets.Contains(place)).ToList();
+        // A folder deploy's file is named by its path WITHIN the deploy folder
+        // (undo.rule.recovery, "naming the files in the way by path"; #1071
+        // D4a2 fix D), never by its full place outside the working folder.
+        string? InTheDeployFolder(string place)
+        {
+            foreach (UndoOp op in step.Ops)
+            {
+                if (op.Kind == UndoOp.FolderDeploy && UndoFolderDeploy.PathInTheDeployFolder(op, place) is { } path) return path;
+            }
+            return null;
+        }
+        List<string> PathsOnly(IEnumerable<string> places)
+        {
+            var named = new List<string>();
+            foreach (string place in places)
+            {
+                if (targets.Contains(place)) continue;
+                if (!Path.IsPathRooted(place)) named.Add(place);
+                else if (InTheDeployFolder(place) is { } path) named.Add(path);
+            }
+            return named;
+        }
+        // A file changed by hand whose teacher's old page is now only in a
+        // folder deploy's held place: the step is left where it stands, so
+        // that copy is never cleared away (#1071 D4a2 fix D; the contract is
+        // silent on it).
+        UndoRefusal? OldPageOnlyHeld(IReadOnlyCollection<string> changed)
+        {
+            foreach (UndoOp op in step.Ops)
+            {
+                if (op.Kind != UndoOp.FolderDeploy || op.Destination is not { } deployFolder) continue;
+                if (UndoFolderDeploy.FileWhoseOldPageIsOnlyHeld(op, startedFromBefore, root, changed) is not null)
+                    return new UndoRefusal(UndoRefusalKind.ChangedSince, deployFolder);
+            }
+            return null;
+        }
         // A file that could not be read now is never judged changed by hand:
         // tried again on the schedule, as for a file in use (ruling 4).
         foreach ((string path, UndoOpState state) in files)
@@ -1287,9 +1385,37 @@ internal static class UndoRecovery
         }
         else
         {
-            if (endPaths.Count > 0)
+            // A folder deploy is put back FILE BY FILE (undo.rule.recovery, any
+            // file NEITHER: every file that can be verified is put back; #1071
+            // D4a2 fix D): only the files judged at the end are moved, a file
+            // changed by hand is left exactly as it is. The other ops go by the
+            // plan as before.
+            List<UndoOp> opsToPutBack = endPaths.Count > 0 ? OpsToPutBack(step, endPaths, root) : [];
+            int folderFilesPutBack = 0;
+            if (opsToPutBack.Any(op => op.Kind == UndoOp.FolderDeploy))
             {
-                List<UndoOp> opsToPutBack = OpsToPutBack(step, endPaths);
+                var judgedAtTheEnd = new HashSet<string>(endPaths, StringComparer.Ordinal);
+                UndoSeams? exchangeSeams = seams is null ? null : new UndoSeams { FolderExchangeStopsAt = seams.FolderExchangeStopsAt };
+                foreach (UndoOp op in opsToPutBack)
+                {
+                    if (op.Kind != UndoOp.FolderDeploy) continue;
+                    (int movedBack, UndoFolderDeploy.Failure? failed) result;
+                    try { result = UndoFolderDeploy.PutBackEachFileJudged(op, startedFromBefore, root, judgedAtTheEnd, exchangeSeams); }
+                    catch (UndoFolderDeploy.CutOffByATest) { return SettleAnswer.Halted; }
+                    folderFilesPutBack += result.movedBack;
+                    if (result.failed is { } failed)
+                    {
+                        // Left part way, in flight: the next recovery judges it again.
+                        if (failed.Error != 0 && op.Destination is { } deployFolder)
+                            return SettleAnswer.AgainFor(UndoSwap.RefusalOfAFolderFailure(failed, deployFolder));
+                        return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, failed.File));
+                    }
+                }
+                opsToPutBack = opsToPutBack.Where(op => op.Kind != UndoOp.FolderDeploy).ToList();
+            }
+            putBack = folderFilesPutBack;
+            if (opsToPutBack.Count > 0)
+            {
                 UndoCheck.PlanResult plan;
                 // Content the list no longer holds is taken from the step's own
                 // kept original beside the page when its hash is the one
@@ -1341,10 +1467,11 @@ internal static class UndoRecovery
                             keepingTheOriginalsOf = notTaken.OutgoingOf;
                             keptNotTaken = notTaken.KeptOriginalsHolding;
                         }
-                        List<UndoSwapTarget> putBackTargets = UndoDoor.TargetsOf(ready, root);
+                        List<UndoSwapTarget> putBackTargets = UndoDoor.TargetsOf(ready, root, UndoDoor.NoteFor(step, trail));
                         UndoSeams? recoverySeams = seams is null ? null : new UndoSeams
                         {
                             StopsHere = (point, index) => seams.Stops(point == "beforeSwap" ? "recoveryBeforeSwap" : point, index),
+                            FolderExchangeStopsAt = seams.FolderExchangeStopsAt,
                         };
                         // A course's contents that took effect (#949 S4a's leftover, the mac's
                         // UndoRecovery 1246) are put back first, and only by the same staged
@@ -1368,18 +1495,19 @@ internal static class UndoRecovery
                             case UndoSwapResult.StoppedByATest: return SettleAnswer.Halted;
                             case UndoSwapResult.Refused refused: return SettleAnswer.AgainFor(refused.Refusal);   // a file in use: tried again on the schedule
                         }
-                        putBack = putBackTargets.Count + contentsPutBack;
+                        putBack = folderFilesPutBack + putBackTargets.Count + contentsPutBack;
                         break;
                     }
                     default:
                     {
                         // It can never be put back (its content missing): closed,
                         // never left in flight (the director's ruling 4).
-                        var leftPartWay = endPaths.OrderBy(path => path, StringComparer.Ordinal).ToList();
+                        var leftPartWay = endPaths.Where(path => InTheDeployFolder(path) is null).OrderBy(path => path, StringComparer.Ordinal).ToList();   // a folder deploy's files are put back already
                         foreach (string path in inTheWay)
                         {
                             if (!leftPartWay.Contains(path)) leftPartWay.Add(path);
                         }
+                        if (OldPageOnlyHeld(inTheWay) is { } keptHeld) return SettleAnswer.AgainFor(keptHeld);
                         events.Add(Interrupted(step.Seq, phaseWord, "couldNotPutBack", PathsOnly(leftPartWay)));
                         events.Add(new JsonObject { ["event"] = "cleared", ["reason"] = "interrupted" });
                         if (seams?.Stops("recoveryBeforeWriting") == true) return SettleAnswer.Halted;
@@ -1402,6 +1530,7 @@ internal static class UndoRecovery
                         // what is still hidden.
                         KeepPagesWhosePlaceIsTaken(step, root, trail);
                         List<string> keptLeft = KeptOriginalsLeft(step, root);
+                        notes.RecoveryWroteItsLine = true;
                         trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.UndoCouldNotPutBack, course, section,
                                                         UndoTrail.CouldNotPutBackWords(phase, leftPartWay.Count, keptLeft), keptLeft));
                         return new SettleAnswer(new UndoRecoveryResult(step.Seq, phase, UndoRecoveryOutcome.Interrupted, step, root, 0, leftPartWay.Count), false, false);
@@ -1416,6 +1545,7 @@ internal static class UndoRecovery
             }
             else
             {
+                if (OldPageOnlyHeld(inTheWay) is { } keptHeld) return SettleAnswer.AgainFor(keptHeld);
                 outcome = UndoRecoveryOutcome.Interrupted;
                 events.Add(Interrupted(step.Seq, phaseWord, "changedByHand", PathsOnly(inTheWay)));
                 events.Add(new JsonObject { ["event"] = "cleared", ["reason"] = "interrupted" });
@@ -1438,7 +1568,11 @@ internal static class UndoRecovery
             SayTheSettleFailed(record, journal, trail, failure);
             return SettleAnswer.Nothing;
         }
-        if (line is not null) trail?.Invoke(line);
+        if (line is not null)
+        {
+            notes.RecoveryWroteItsLine = true;
+            trail?.Invoke(line);
+        }
         if (outcome is UndoRecoveryOutcome.Completed or UndoRecoveryOutcome.NothingTookEffect or UndoRecoveryOutcome.RolledBack)
         {
             // Settled: its kept originals are needed no more, except one whose

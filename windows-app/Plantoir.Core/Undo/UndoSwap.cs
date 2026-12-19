@@ -40,6 +40,9 @@ internal sealed record UndoRefusal(UndoRefusalKind Kind, string? Path = null, in
     /// <summary>A refusal of a folder deploy's move (#1071 D4a1): the deploy's folder (its destination), which the alert names; <see cref="Path"/> is then the file that failed, by its full path.</summary>
     internal string? DeployFolder { get; init; }
 
+    /// <summary>A folder deploy's move that could not put a file back on the side it started from (#1071, D4a2's review, HIGH 1): the step is left part way.</summary>
+    internal bool LeftAFolderPartWay { get; init; }
+
     /// <summary>Windows said access denied (Win32 5) on a file that is not read-only: no permission, unless a holder is found (Round 39 number 1).</summary>
     internal bool AccessDenied { get; init; }
 
@@ -111,6 +114,15 @@ internal sealed class UndoSeams
 
     /// <summary>Called with a folder deploy's destination file once both copies of its exchange stand beside their places and before either rename (#1071 D4a1); true stops the exchange there.</summary>
     internal Func<string, bool>? FolderExchangeStopsAfterTheCopies { get; init; }
+
+    /// <summary>
+    /// Asked at each of a folder deploy's cut points with the destination file (#1071 D4a2, the mac's
+    /// <c>stopsAt</c>): true at <see cref="UndoFolderDeploy.ExchangeStop.AfterTheCopies"/> or
+    /// <see cref="UndoFolderDeploy.ExchangeStop.AfterTheFirstRename"/> stops the swap there as a process
+    /// killed there would (nothing reversed, nothing tidied); true at
+    /// <see cref="UndoFolderDeploy.ExchangeStop.AtTheSettleRename"/> stands for that rename refused.
+    /// </summary>
+    internal Func<UndoFolderDeploy.ExchangeStop, string, bool>? FolderExchangeStopsAt { get; init; }
 
     /// <summary>Called with the index and the target's full path after its original is kept and before the rename (a test writes into the page in place there, L4).</summary>
     internal Action<int, string>? BetweenKeepingAndRenaming { get; init; }
@@ -306,7 +318,7 @@ internal static class UndoSwap
                         if (places is null || !places.Write(external.Target, external.Expected)) whole = false;
                         continue;
                     case UndoSwapChange.FolderMove folder:
-                        if (UndoFolderDeploy.Move(folder.Op, !folder.Backward, folder.Root) is not null) whole = false;
+                        if (UndoFolderDeploy.Move(folder.Op, !folder.Backward, folder.Root, seams: null, folder.Note) is not null) whole = false;
                         continue;
                     case UndoSwapChange.RenameTrashed trashed:
                         if (RenameWithRetries(target.FullPath, trashed.FromFull, replace: false, seams) != 0) whole = false;
@@ -523,9 +535,17 @@ internal static class UndoSwap
                             ownLeftOut.TryAdd(inside, absent);
                     }
                 }
-                refusal = root is not null && PlaceLeadingOut(target, root) is { } leadingOut
-                    ? new UndoRefusal(UndoRefusalKind.ChangedSince, leadingOut)
-                    : SwapAWholeOp(target, index, label, seams, places, stagedFolders, asideFolders, ownLeftOut, foldersLeftOutOfAMove);
+                try
+                {
+                    refusal = root is not null && PlaceLeadingOut(target, root) is { } leadingOut
+                        ? new UndoRefusal(UndoRefusalKind.ChangedSince, leadingOut)
+                        : SwapAWholeOp(target, index, label, seams, places, stagedFolders, asideFolders, ownLeftOut, foldersLeftOutOfAMove);
+                }
+                catch (UndoFolderDeploy.CutOffByATest)
+                {
+                    // A folder deploy's move a test cut off part way (#1071 D4a2): a process that died there.
+                    return new UndoSwapResult.StoppedByATest();
+                }
                 if (refusal is not null && leaveApart is not null && target.Change is UndoSwapChange.SetExternal external
                     && external.Target.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal))
                 {
@@ -544,7 +564,7 @@ internal static class UndoSwap
             {
                 bool reversed = Reverse();
                 Tidy();
-                return new UndoSwapResult.Refused(refusal) { LeftPartWay = !reversed };
+                return new UndoSwapResult.Refused(refusal) { LeftPartWay = !reversed || refusal.LeftAFolderPartWay };
             }
         }
 
@@ -786,13 +806,20 @@ internal static class UndoSwap
             case UndoFolderDeploy.VerdictKind.InUse:
                 return new UndoRefusal(UndoRefusalKind.FileIsInUse, verdict.File) { SharingViolation = true, DeployFolder = target.RelativePath };
         }
-        if (UndoFolderDeploy.Move(folder.Op, folder.Backward, folder.Root, seams) is not { } failed) return null;
+        if (UndoFolderDeploy.Move(folder.Op, folder.Backward, folder.Root, seams, folder.Note) is not { } failed) return null;
+        return RefusalOfAFolderFailure(failed, target.RelativePath);
+    }
+
+    /// <summary>A folder deploy's refused file as the alert reads it: in use, or not written (a full disk said so), the deploy's folder carried.</summary>
+    internal static UndoRefusal RefusalOfAFolderFailure(UndoFolderDeploy.Failure failed, string deployFolder)
+    {
         int error = failed.Error;
+        bool partWay = failed.LeftPartWay;
         if (UndoFolderDeploy.IsInUse(error))
-            return new UndoRefusal(UndoRefusalKind.FileIsInUse, failed.File) { SharingViolation = true, DeployFolder = target.RelativePath };
+            return new UndoRefusal(UndoRefusalKind.FileIsInUse, failed.File) { SharingViolation = true, DeployFolder = deployFolder, LeftAFolderPartWay = partWay };
         if (error == 5 && !IsReadOnly(failed.File))
-            return new UndoRefusal(UndoRefusalKind.FileIsInUse, failed.File) { AccessDenied = true, DeployFolder = target.RelativePath };
-        return new UndoRefusal(UndoRefusalKind.CouldNotWrite, failed.File) { DiskIsFull = error is 39 or 112, DeployFolder = target.RelativePath };
+            return new UndoRefusal(UndoRefusalKind.FileIsInUse, failed.File) { AccessDenied = true, DeployFolder = deployFolder, LeftAFolderPartWay = partWay };
+        return new UndoRefusal(UndoRefusalKind.CouldNotWrite, failed.File) { DiskIsFull = error is 39 or 112, DeployFolder = deployFolder, LeftAFolderPartWay = partWay };
     }
 
     /// <summary>

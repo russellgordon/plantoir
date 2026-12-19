@@ -98,4 +98,13 @@ public static class UndoAtLaunch
 {
     /// <summary>Recovery at launch for this process, on a thread of its own; never throws, never waited for by a UI thread.</summary>
     public static Task Recover(Action<string>? diagnostic = null) => UndoLists.RecoverThisProcessAtLaunch(diagnostic);
+
+    /// <summary>
+    /// The app's website host for the background settling of a cut-off step
+    /// that sets a website (#1071 D3b): set once, before <see cref="Recover"/>,
+    /// by <c>Plantoir.exe</c> only; a new host, so a fresh credential read, for
+    /// each settling. A test never sets it.
+    /// </summary>
+    public static void UseTheAppsWebsiteHost(Action<string>? diagnostic = null) =>
+        UndoWebsiteRecovery.UseHost(() => UndoWebsiteHostOverHttps.ForTheApp(), diagnostic);
 }

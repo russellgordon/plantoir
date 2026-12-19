@@ -95,9 +95,28 @@ internal static class UndoLimits
     /// </summary>
     /// <param name="isAlive">Whether the process a step in flight names is still running.</param>
     /// <param name="canReach">Whether a step's working folder can be reached (ruling 10).</param>
+    /// <param name="givenUpOnHere">
+    /// The Edit menu's reading only (#1071, D4a2 fix C): whether a step in
+    /// flight is one THIS process gave up on, left part way by a refused
+    /// Undo or Redo. Such a step is offered as it will be once settled (an
+    /// Undo's back to done, a Redo's back to undone), because choosing it has
+    /// the door's recovery settle it first. Null: every step as it stands.
+    /// </param>
     internal static UndoOffered Offer(UndoFolded folded, DateTimeOffset now,
-                                      Func<UndoProcess?, bool> isAlive, Func<UndoStep, bool> canReach)
+                                      Func<UndoProcess?, bool> isAlive, Func<UndoStep, bool> canReach,
+                                      Func<UndoFoldedStep, bool>? givenUpOnHere = null)
     {
+        UndoStepState StateOf(UndoFoldedStep step)
+        {
+            if (givenUpOnHere is null || !givenUpOnHere(step)) return step.State;
+            return step.State switch
+            {
+                UndoStepState.Undoing => UndoStepState.Done,
+                UndoStepState.Redoing => UndoStepState.Undone,
+                _ => step.State,
+            };
+        }
+
         Dictionary<long, DateTimeOffset> times = StepTimes(folded);
         DateTimeOffset judged = JudgedAt(now, times.Values);
         var listed = folded.OnTheList.ToList();
@@ -116,12 +135,12 @@ internal static class UndoLimits
         UndoFoldedStep? newest = null;
         foreach (UndoFoldedStep step in offered)
         {
-            if (step.State != UndoStepState.Undone) newest = step;
+            if (StateOf(step) != UndoStepState.Undone) newest = step;
         }
         UndoFoldedStep? head = null;
         foreach (UndoFoldedStep step in offered)
         {
-            if (step.State == UndoStepState.Done) head = step;
+            if (StateOf(step) == UndoStepState.Done) head = step;
         }
 
         bool blocked = false;
@@ -142,7 +161,7 @@ internal static class UndoLimits
         UndoOffered Answer(UndoAnswer undo, UndoAnswer redo) =>
             new() { Undo = undo, Redo = redo, Head = head, Offered = offered, JudgedAt = judged };
 
-        if (newest is not null && newest.IsInFlight)
+        if (newest is not null && StateOf(newest) is UndoStepState.Begun or UndoStepState.Undoing or UndoStepState.Redoing)
         {
             // A newer step still being made, undone or redone refuses both,
             // unless its process is gone and its folder cannot be reached:
@@ -154,7 +173,7 @@ internal static class UndoLimits
         }
 
         long floor = newest?.Seq ?? 0;
-        UndoFoldedStep? candidate = offered.FirstOrDefault(step => step.State == UndoStepState.Undone && step.Seq > floor);
+        UndoFoldedStep? candidate = offered.FirstOrDefault(step => StateOf(step) == UndoStepState.Undone && step.Seq > floor);
 
         if (blocked || newest is { Readable: false })
             return Answer(new UndoAnswer(UndoAnswerKind.NotAvailable), new UndoAnswer(UndoAnswerKind.NotAvailable));
