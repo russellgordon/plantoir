@@ -90,18 +90,18 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
 
     private static void Write(string path, string text) => Write(path, Encoding.UTF8.GetBytes(text));
 
-    private AssistWorkspace Workspace(AssistSurface surface = AssistSurface.LocalWindow) =>
+    private AssistWorkspace Workspace(AssistSurface surface = AssistSurface.LocalWindow, UndoSeams? seams = null, long? pid = null) =>
         new(Folder, new FakeLauncher())
         {
             Surface = surface,
             UndoList = new UndoForThisProcess(_scribe.JournalFolder, null, _scribe.Clock),
-            UndoDoorOfATest = _scribe.Door(),
+            UndoDoorOfATest = _scribe.Door(seams, pid),
             MomentOfTheRollover = new DateTime(2026, 9, 8, 7, 0, 0),
         };
 
-    private string RollOverOntoANewWebsite()
+    private string RollOverOntoANewWebsite(AssistWorkspace? workspace = null)
     {
-        CallToolResult answered = new PlantoirTools(Workspace())
+        CallToolResult answered = new PlantoirTools(workspace ?? Workspace())
             .ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default, pages: null, meetings: null,
                            firstDay: "", startYear: 0, website: "new", rollover: "yes")
             .GetAwaiter().GetResult();
@@ -343,5 +343,283 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
         Assert.Contains("legacy-other", File.ReadAllText(Leftover(2)));
         Assert.Contains("older-leftover", File.ReadAllText(Leftover()));
+    }
+
+    // ---- #949 S7b3b: the bring-in is all or nothing ------------------------------
+
+    /// <summary>The legacy record of a home as the teacher is told of it (<c>section1/.netlify_site.json</c>).</summary>
+    private string LegacyName(string home) => Path.GetFileName(Path.GetDirectoryName(Home(home))) + "/.netlify_site.json";
+
+    /// <summary>Every file of the course and of the legacy home, by its bytes.</summary>
+    private SortedDictionary<string, string> Contents(string home)
+    {
+        var contents = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string root in new[] { Course, Path.GetDirectoryName(Home(home))! })
+        {
+            if (!Directory.Exists(root)) continue;
+            foreach (string path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            {
+                if (Path.GetRelativePath(Course, path) == Path.Combine("section1", "index.md")) continue;
+                contents[path] = Convert.ToBase64String(File.ReadAllBytes(path));
+            }
+            foreach (string path in Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories))
+                if (path == Sites) contents[path] = "folder";
+        }
+        return contents;
+    }
+
+    /// <summary>
+    /// Seams that refuse the step whole: the first file the swap reaches that
+    /// is there is held open by another program. With <paramref name="blockTheHome"/>
+    /// a folder is also put where the legacy record lay, so it cannot go back.
+    /// </summary>
+    private UndoSeams HeldAtTheFirstSwap(List<FileStream> held, string? blockTheHome = null) => new()
+    {
+        BeforeEachSwap = (index, path) =>
+        {
+            if (held.Count > 0 || !File.Exists(path)) return;
+            if (blockTheHome is not null) Directory.CreateDirectory(blockTheHome);
+            held.Add(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read));
+        },
+    };
+
+    private string RollOverRefused(string? blockTheHome = null)
+    {
+        var held = new List<FileStream>();
+        try { return RollOverOntoANewWebsite(Workspace(seams: HeldAtTheFirstSwap(held, blockTheHome))); }
+        finally { foreach (FileStream stream in held) stream.Dispose(); }
+    }
+
+    /// <summary>The contract's four sentences for what is still moved, letter for letter (<c>undo.wording</c>).</summary>
+    [Fact]
+    public void TheStillMovedSentencesAreTheContracts()
+    {
+        JsonNode wording = ContractLoader.LoadJson("shared-rules.json")["undo"]!["wording"]!;
+        Assert.Equal((string)wording["rolloverNothingElseWasChanged"]!, RolloverStillMovedWording.NothingElseWasChangedTemplate);
+        Assert.Equal((string)wording["rolloverRecordStillMoved"]!, RolloverStillMovedWording.RecordStillMovedTemplate);
+        Assert.Equal((string)wording["rolloverLeftoverStillMoved"]!, RolloverStillMovedWording.LeftoverStillMovedTemplate);
+        Assert.Equal((string)wording["rolloverUnreadableStillMoved"]!, RolloverStillMovedWording.UnreadableStillMovedTemplate);
+    }
+
+    /// <summary>
+    /// The mac's 771: a step refused after the bring-in puts the record, a
+    /// leftover, and a current record set aside as unreadable back where each
+    /// was, so "Nothing was changed" is true of every file. MUST FAIL with no
+    /// put-back, or with the unreadable copy left aside.
+    /// </summary>
+    [Theory]
+    [InlineData(BuildRoot, "alone")]
+    [InlineData(MergedOutput, "alone")]
+    [InlineData(BuildRoot, "leftover")]
+    [InlineData(MergedOutput, "leftover")]
+    [InlineData(BuildRoot, "unreadable")]
+    [InlineData(MergedOutput, "unreadable")]
+    public void ARefusedStepPutsTheBroughtInRecordBackSoNothingWasChanged(string home, string state)
+    {
+        if (state == "leftover") Write(Netlify, """{"id": "current-site"}""");
+        if (state == "unreadable") Write(Netlify, """{"id": "cur""");
+        Write(Home(home), state == "leftover" ? """{"id": "legacy-other"}""" : """{"id": "legacy-good"}""");
+        var before = Contents(home);
+
+        string said = RollOverRefused();
+
+        Assert.Contains(AssistWorkspace.NothingWasChanged(""), said);
+        Assert.DoesNotContain("Nothing else was changed", said);
+        Assert.Equal(before, Contents(home));
+    }
+
+    /// <summary>The mac's 1324: a refused step after a bring-in that made <c>.netlify_sites</c> removes the folder again. MUST FAIL with the empty folder left.</summary>
+    [Theory]
+    [InlineData(BuildRoot)]
+    [InlineData(MergedOutput)]
+    public void ARefusedStepRemovesTheEmptyFolderTheBringInMade(string home)
+    {
+        Write(Home(home), """{"id": "legacy-good"}""");
+
+        string said = RollOverRefused();
+
+        Assert.Contains(AssistWorkspace.NothingWasChanged(""), said);
+        Assert.True(File.Exists(Home(home)));
+        Assert.False(Directory.Exists(Sites), "the folder the bring-in made is gone");
+    }
+
+    /// <summary>
+    /// The mac's 794: a refused step whose brought-in record cannot go back
+    /// never says "Nothing was changed": it says what moved, each sentence by
+    /// its contract key, and a deploy still reads the same website. MUST FAIL
+    /// with the plain "Nothing was changed", or a sentence in other words.
+    /// </summary>
+    [Theory]
+    [InlineData(BuildRoot, "alone")]
+    [InlineData(MergedOutput, "alone")]
+    [InlineData(BuildRoot, "leftover")]
+    [InlineData(MergedOutput, "leftover")]
+    [InlineData(BuildRoot, "unreadable")]
+    [InlineData(MergedOutput, "unreadable")]
+    public void ARefusedStepThatCannotPutTheRecordBackSaysWhatMoved(string home, string state)
+    {
+        if (state == "leftover") Write(Netlify, """{"id": "current-site"}""");
+        if (state == "unreadable") Write(Netlify, """{"id": "cur""");
+        Write(Home(home), state == "leftover" ? """{"id": "legacy-other"}""" : """{"id": "legacy-good"}""");
+
+        string said = RollOverRefused(blockTheHome: Home(home));
+
+        Assert.DoesNotContain("Nothing was changed", said);
+        Assert.Contains(RolloverStillMovedWording.NothingElseWasChanged(""), said);
+        if (state == "leftover")
+        {
+            Assert.Contains(RolloverStillMovedWording.LeftoverStillMoved(LegacyName(home), ".netlify_sites/section1.from-built-output.json"), said);
+            Assert.Equal("current-site", NetlifyRecords.SiteADeployGoesOnWith(Netlify, Legacies));
+            return;
+        }
+        Assert.Contains(RolloverStillMovedWording.RecordStillMoved(LegacyName(home), ".netlify_sites/section1.json"), said);
+        if (state == "unreadable")
+            Assert.Contains(RolloverStillMovedWording.UnreadableStillMoved(".netlify_sites/section1.json", ".netlify_sites/section1.unreadable.json"), said);
+        else
+            Assert.DoesNotContain("which no deploy could read", said);
+        Assert.Equal("legacy-good", NetlifyRecords.SiteADeployGoesOnWith(Netlify, Legacies));
+    }
+
+    /// <summary>The mac's 616: a process that dies after the bring-in and before the step leaves a folder a deploy reads the same site from. MUST FAIL with the legacy record moved outside the step.</summary>
+    [Theory]
+    [InlineData(BuildRoot)]
+    [InlineData(MergedOutput)]
+    public void ACrashBetweenBringingInTheLegacyRecordAndTheStepLeavesAFolderADeployReads(string home)
+    {
+        Write(Home(home), """{"id": "legacy-good"}""");
+        var seams = new UndoSeams { StopsHere = (at, where) => at == "afterBegin" };
+
+        try { RollOverOntoANewWebsite(Workspace(seams: seams, pid: UndoScribe.AProcessThatIsGone)); }
+        catch (Exception) { }
+        _scribe.Door().Recover();
+
+        Assert.Equal("""{"id": "legacy-good"}""", File.ReadAllText(Netlify));
+        Assert.False(File.Exists(Home(home)));
+        Assert.Equal("legacy-good", Site);
+    }
+
+    /// <summary>
+    /// The mac's 741: a different leftover, the process killed at each point
+    /// and settled by recovery: whole in its old year (the record a deploy
+    /// reads, the leftover beside it) or whole in its new one, never back in
+    /// the built output. MUST FAIL with a split settle.
+    /// </summary>
+    [Theory]
+    [InlineData(BuildRoot, "afterBegin", -1)]
+    [InlineData(MergedOutput, "afterBegin", -1)]
+    [InlineData(BuildRoot, "beforeSwap", 1)]
+    [InlineData(MergedOutput, "beforeSwap", 1)]
+    [InlineData(BuildRoot, "beforeSwap", 2)]
+    [InlineData(MergedOutput, "beforeSwap", 2)]
+    [InlineData(BuildRoot, "beforeApplied", -1)]
+    [InlineData(MergedOutput, "beforeApplied", -1)]
+    public void ADifferentLeftoverKilledAtEachPointIsSettledByRecovery(string home, string point, int index)
+    {
+        Write(Netlify, """{"id": "current-site"}""");
+        Write(Home(home), """{"id": "legacy-other"}""");
+        var seams = new UndoSeams { StopsHere = (at, where) => at == point && (index < 0 || where == index) };
+
+        try { RollOverOntoANewWebsite(Workspace(seams: seams, pid: UndoScribe.AProcessThatIsGone)); }
+        catch (Exception) { }
+        _scribe.Door().Recover();
+
+        Assert.False(File.Exists(Home(home)), "never back in the built output");
+        string keptLeftover = Path.Combine(Sites, $"section1.from-built-output.previous-{Stamp}.json");
+        if (Site == "current-site")
+        {
+            Assert.Equal("""{"id": "legacy-other"}""", File.ReadAllText(Leftover()));
+            Assert.False(File.Exists(keptLeftover));
+        }
+        else
+        {
+            Assert.Equal("none", Site);
+            Assert.False(File.Exists(Leftover()));
+            Assert.Equal("""{"id": "legacy-other"}""", File.ReadAllText(keptLeftover));
+        }
+    }
+
+    /// <summary>
+    /// The mac's 948: a bring-in that dies part way through writing the record
+    /// leaves no partial record where a deploy reads one; the next rollover
+    /// brings the good legacy record in and leaves no half-written copy. MUST
+    /// FAIL with the record written in place.
+    /// </summary>
+    [Theory]
+    [InlineData(BuildRoot)]
+    [InlineData(MergedOutput)]
+    public void ABringInKilledMidWriteLeavesNoPartialRecord(string home)
+    {
+        Write(Home(home), """{"id": "legacy-good"}""");
+        AssistWorkspace dying = Workspace();
+        dying.BringInDiesAfterWriting = written =>
+        {
+            File.WriteAllText(written, """{"id": "la""");
+            return true;
+        };
+
+        RollOverOntoANewWebsite(dying);
+
+        Assert.False(File.Exists(Netlify), "no partial record where a deploy reads one");
+        Assert.Equal("legacy-good", Site);
+
+        RollOverOntoANewWebsite();
+        Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
+        Assert.Equal("""{"id": "legacy-good"}""", File.ReadAllText(Netlify));
+        Assert.False(File.Exists(Leftover()), "the good record was never taken for a stale one");
+        foreach (string entry in Directory.EnumerateFileSystemEntries(Sites))
+            Assert.DoesNotContain(".bringing-in-", Path.GetFileName(entry));
+    }
+
+    /// <summary>
+    /// The mac's 974: a bring-in refused after it made <c>.netlify_sites</c>
+    /// (the record could not be written whole) leaves no current record and no
+    /// folder it made; Windows says its still-pinned sentence (the director's
+    /// call). MUST FAIL with the folder left.
+    /// </summary>
+    [Theory]
+    [InlineData(BuildRoot)]
+    [InlineData(MergedOutput)]
+    public void ARefusedBringInLeavesNoRecordAndNoFolderItMade(string home)
+    {
+        Write(Home(home), """{"id": "legacy-good"}""");
+        AssistWorkspace refusing = Workspace();
+        refusing.BringInDiesAfterWriting = written =>
+        {
+            File.Delete(written);
+            return true;
+        };
+
+        string said = RollOverOntoANewWebsite(refusing);
+
+        Assert.Contains(AssistWording.RolloverCouldNotStartANewWebsite(LegacyName(home)), said);
+        Assert.False(Directory.Exists(Sites), "the folder it made is gone");
+        Assert.True(File.Exists(Home(home)));
+        Assert.Equal("legacy-good", Site);
+    }
+
+    /// <summary>
+    /// The mac's 645, in its Windows form: a legacy record that cannot be
+    /// removed from its home is not brought in; the current record written is
+    /// removed again and Windows says its still-pinned sentence (the
+    /// director's call: no contract key is cut). MUST FAIL with the record
+    /// left in both places.
+    /// </summary>
+    [Theory]
+    [InlineData(BuildRoot)]
+    [InlineData(MergedOutput)]
+    public void ALegacyRecordThatCannotBeBroughtInIsStillPinned(string home)
+    {
+        Write(Home(home), """{"id": "legacy-good"}""");
+
+        string said;
+        using (new FileStream(Home(home), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            said = RollOverOntoANewWebsite();
+        }
+
+        Assert.Contains(AssistWording.RolloverCouldNotStartANewWebsite(LegacyName(home)), said);
+        Assert.False(File.Exists(Netlify), "the current record written was removed again");
+        Assert.True(File.Exists(Home(home)));
+        Assert.Equal("legacy-good", Site);
     }
 }

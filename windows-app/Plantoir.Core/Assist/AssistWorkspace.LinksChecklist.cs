@@ -586,6 +586,16 @@ public sealed partial class AssistWorkspace
     /// </summary>
     internal DateTime? MomentOfTheRollover { get; set; }
 
+    /// <summary>
+    /// A test's kill point in the bring-in (#949 S7b3b; the mac's
+    /// <c>DeployCommand.bringInDiesAfterWriting</c>): asked with the copy's
+    /// path once a record is written beside its place and before it is
+    /// renamed in; true stops the bring-in there, as a process that died
+    /// there would. Null in the app. Per workspace, as
+    /// <see cref="MomentOfTheRollover"/>, so nothing is shared between threads.
+    /// </summary>
+    internal Func<string, bool>? BringInDiesAfterWriting { get; set; }
+
     // ---- The trail (activityTrail.mustRecord) ----------------------------
 
     /// <summary>Record that the sheet was shown. <paramref name="occasion"/> is in words: "after a preview", "from the menu".</summary>
