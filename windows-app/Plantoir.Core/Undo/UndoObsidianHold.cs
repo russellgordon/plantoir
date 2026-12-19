@@ -103,6 +103,7 @@ internal static class UndoObsidianHold
         "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed.\n\n{scheduledDeploys}\n\nProceed, closing Obsidian for you?";
     internal const string RedoRemoveCourseWords =
         "Redo Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?";
+    internal const string RedoRemoveCourseWithScheduledDeploysWords = "";
     internal const string RemoveCourseButtonWords = "Close Obsidian and Remove";
     internal const string UndoButtonWords = "Close Obsidian and Undo";
     internal const string RedoButtonWords = "Close Obsidian and Redo";
@@ -125,6 +126,8 @@ internal static class UndoObsidianHold
             default: return UndoKeepACopyForReferenceWords;
         }
     }
+
+    internal static string QuestionText(Request request) => QuestionText(request.Question, request.OpenVaultPaths.Count);
 
     /// <summary>The question's title: the rename's own (<c>undoObsidianHoldTitle</c>).</summary>
     internal static string TitleText(string course) => CourseRenamer.ObsidianHoldTitle(course);
