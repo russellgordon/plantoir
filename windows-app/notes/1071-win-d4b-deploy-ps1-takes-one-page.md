@@ -30,3 +30,7 @@ Run with it: `PublishAndLauncherContractTests`, `NamedGapLedgerTests`, `Contract
 ## Set aside
 
 - none.
+
+## Runs
+
+- VM B, a5f0e6037, the six classes (`DeployTakesOnePageTests`, `PublishAndLauncherContractTests`, `NamedGapLedgerTests`, `ContractTests`, `DeployFolderLegSaysWhatItReplacedTests`, `LauncherRulesContractTests`): 90 passed of 90. RED at 955a236f4 left to the clerk (the markers do not exist there, so every test fails its marker assert).
