@@ -1781,7 +1781,8 @@ public sealed partial class SidebarPane : UserControl
         }
 
         // #949 E3f, #1092 (Round 37 number 10): a whole course open in
-        // Obsidian (the only section's removal included) is asked the Obsidian
+        // Obsidian (sectionNumber is null: the only section's removal included,
+        // since it was made a whole-course removal above) is asked the Obsidian
         // question IN PLACE of the one above, never after it; on yes Obsidian
         // is quit and nothing is written, the archive included, until it has
         // gone. A course not open there is asked nothing new.
