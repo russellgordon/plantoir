@@ -73,7 +73,7 @@ public sealed record EditUndoTextBox(bool CanUndo, bool CanRedo, Action Undo, Ac
 /// ready, so the menu never waits. A choice moves exactly the step it named.
 /// </summary>
 internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string?, UndoForThisProcess> listFor, EditUndoObsidian? obsidian = null,
-                                    IProgramUsingAFile? programs = null)
+                                    IProgramUsingAFile? programs = null, Func<IUndoWebsiteHost>? website = null)
 {
     // ---- Stored properties ---------------------------------------------------------
 
@@ -109,10 +109,19 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
 
     /// <summary>The app's lists, by the front window's folder.</summary>
     internal static EditUndoMenu ForTheApp(Func<string?> frontWorkingFolder, EditUndoObsidian? obsidian = null) =>
-        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian);
+        new(frontWorkingFolder, folder => UndoLists.Current.ForWorkingFolder(folder), obsidian, website: () => UndoWebsiteHostOverHttps.ForTheApp());
+
+    /// <summary>
+    /// A new host for one move to read and roll websites back through (#1071 D3a2):
+    /// the app's is the real one; with none given, no host. Made afresh at every
+    /// read, as the mac makes a new <c>UndoWebsiteHostOverHTTPS</c> for every
+    /// move, so a token (or a failed read of one) is never kept from one move to
+    /// the next (D3a2's review, MEDIUM 1).
+    /// </summary>
+    internal IUndoWebsiteHost WebsiteHost => website?.Invoke() ?? new UndoNoWebsiteHost();
 
     /// <summary>#949 E5: the same lists and Obsidian half, judged for one folder (the assistant window's), whatever is in front.</summary>
-    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs);
+    internal EditUndoMenu ForFolder(string folder) => new(() => folder, listFor, obsidian, programs, website);
 
     /// <summary>
     /// A refresh point (a change to the list made here, a window activated or
@@ -341,19 +350,40 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     {
         try
         {
-            return await Task.Run(() =>
+            return await Task.Run(async () =>
             {
                 UndoForThisProcess list = listFor(folder);
+                // #1071 D3a1: every website the step names read before the
+                // list's lock is taken, awaited; no host is asked inside it.
+                // The app's menu passes the real host (#1071 D3a2), a new
+                // one for this move alone: its tokens are read once here and
+                // dropped with it.
+                var places = new UndoMovePlaces(null, WebsiteHost);
+                if (HeadStep(list, seq, backward) is { } step) await places.ReadAheadAsync(step).ConfigureAwait(false);
                 // #949 E6 (the mac's readBefore): the step's pages just before
                 // it moves, on every path here, inside Obsidian's close too.
                 UndoDeployOffer.Before? before = ReadBefore(list, folder, seq, backward);
                 // The step's lease held while it moves, and let go however it ends (#949 E2).
-                return new MoveResult(UndoLeaseTaking.Move(list, backward, seq), before);
+                return new MoveResult(UndoLeaseTaking.Move(list, backward, seq, places), before);
             });
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {
             return new MoveResult(new UndoOutcome(UndoOutcomeKind.ListUnavailable), null);
+        }
+    }
+
+    /// <summary>The step this move names, read outside every lock so its websites can be read ahead (#1071 D3a1); null when the list cannot be read.</summary>
+    private static UndoStep? HeadStep(UndoForThisProcess list, long seq, bool backward)
+    {
+        try
+        {
+            UndoObsidianHold.Direction direction = backward ? UndoObsidianHold.Direction.Undo : UndoObsidianHold.Direction.Redo;
+            return UndoObsidianHold.NewestStep(list.Journal, direction) is { } step && step.Seq == seq ? step : null;
+        }
+        catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

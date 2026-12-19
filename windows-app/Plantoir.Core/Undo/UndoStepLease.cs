@@ -127,12 +127,12 @@ internal static class UndoLeaseTaking
     // ---- Functions -------------------------------------------------------------------
 
     /// <summary>The step <paramref name="namedSeq"/> moved in <paramref name="list"/>, on the calling thread (never the UI's).</summary>
-    internal static UndoOutcome Move(UndoForThisProcess list, bool backward, long namedSeq)
+    internal static UndoOutcome Move(UndoForThisProcess list, bool backward, long namedSeq, IUndoExternalPlaces? places = null)
     {
         // 0. Recovery first, holding what it moves (the mac's u7-10c, LOW 1):
         // the step judged is then the step the move finds.
         UndoRecoveryLeases.RecoverHolding(list);
-        UndoDoor door = list.Door();
+        UndoDoor door = list.Door(places);
         // 1. What the menu would answer now, holds included.
         UndoMenuJudged judged = UndoMenuReading.WithHolds(door.JudgeForTheMenu(backward), UndoHoldsInThisCopy.Now());
         AfterTheJudging?.Invoke();
