@@ -186,6 +186,34 @@ public sealed class UndoKeptPlaceSweepTests : IDisposable
         Assert.DoesNotContain(UndoDeployRecord.RemovingAKeptFolder, TrailText());
     }
 
+    /// <summary>
+    /// A leftover holding a read-only file is still removed, and the trail
+    /// gets no error line (the review of batch 7, LOW 1): the read-only marks
+    /// are cleared first, as the step's own prune does.
+    /// </summary>
+    [Fact]
+    public void ALeftoverHoldingAReadOnlyFileIsStillRemoved()
+    {
+        UndoScribe scribe = NewScribe();
+        string leftover = MakeKeptFolder(scribe, AGonePidsName);
+        string inner = Path.Combine(leftover, "media");
+        Directory.CreateDirectory(inner);
+        string readOnly = Path.Combine(inner, "photo.png");
+        File.WriteAllText(readOnly, "png");
+        File.SetAttributes(readOnly, FileAttributes.ReadOnly);
+        File.SetAttributes(Path.Combine(leftover, "Day 1.html"), FileAttributes.ReadOnly);
+        try
+        {
+            scribe.Prune();
+            Assert.False(Directory.Exists(leftover), "the leftover with a read-only file stayed");
+            Assert.DoesNotContain(UndoDeployRecord.RemovingAKeptFolder, TrailText());
+        }
+        finally
+        {
+            if (File.Exists(readOnly)) File.SetAttributes(readOnly, FileAttributes.Normal);
+        }
+    }
+
     /// <summary>(3) A folder of a process running on this computer (a deploy under way) is kept, asked of the real process table.</summary>
     [Fact]
     public void ARunningDeploysFolderIsKept()
