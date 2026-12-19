@@ -40,16 +40,16 @@
  },
  {
   "row": 4,
-  "file": "mac-app/Tests/QuartzTeachersTests/UndoSweepFindingsTests.swift",
-  "find": "        let ours: [String: String] = [\n",
-  "replace": "        let ours: [String: String] = [\n            \"redoRemoveCourseObsidianQuestionWithScheduledDeploys\": \"made up\",\n",
+  "file": "contracts/shared-rules.json",
+  "find": "      \"editUndoDeployWebsiteFileInUseByAnotherProgram\": \"Plantoir could not undo Deploy, because another program is using one of the website's files. Close any program that has the website's folder open, then choose Edit > Undo again.\",\n",
+  "replace": "",
   "classes": [
    "UndoSweepFindingsTests"
   ],
   "mustFail": [
    "testTheUndoLinesSentencesAreTheContracts"
   ],
-  "breaks": "the Mac says a row while it is still held as not yet said, so the hold would never be let go"
+  "breaks": "a saidOnlyOnWindows entry outlives its row: the contract no longer has a Round 40 sentence the Mac still skips (only the new saidOnlyOnWindows check sees it; the old row 4 also failed the equality check, so it aimed at nothing of its own)"
  },
  {
   "row": 5,
@@ -76,5 +76,18 @@
    "EveryHeldUndoSentenceIsStillInTheContractAndNotYetSaidHere"
   ],
   "breaks": "Windows says editUndoKeptFilesDeleted while its ledger row still holds it"
+ },
+ {
+  "row": 7,
+  "file": "windows-app/Plantoir.Core/Undo/EditUndoWording.cs",
+  "find": "    internal const string EarlierChangesGone = ",
+  "replace": "    internal const string RedoRemoveCourseQuestionMustFail = \"Redo Remove Course takes away this course’s folder, which is currently open in Obsidian.\\n\\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed.\\n\\n{scheduledDeploys}\\n\\nProceed, closing Obsidian for you?\";\n    internal const string EarlierChangesGone = ",
+  "classes": [
+   "UndoWordingHeldHereTests"
+  ],
+  "mustFail": [
+   "EveryHeldUndoSentenceIsStillInTheContractAndNotYetSaidHere"
+  ],
+  "breaks": "Windows says redoRemoveCourseObsidianQuestionWithScheduledDeploys as a C# literal with \\n breaks while its ledger row still holds it"
  }
 ]

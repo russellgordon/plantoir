@@ -52,10 +52,14 @@ public sealed class UndoWordingHeldHereTests
         {
             bool macOnlyKey = Array.IndexOf(SaidOnlyOnTheMac, key) >= 0;
             if (!macOnlyKey) named.Add(key);
-            string quoted = "\"" + value!.ToString() + "\"";
+            string sentence = value!.ToString();
+            string quoted = "\"" + sentence + "\"";
+            // A C# literal writes a line break as \n (and a quote or backslash
+            // escaped), so a sentence with paragraph breaks is looked for that way too.
+            string escaped = "\"" + sentence.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
             foreach (string code in everyCode)
             {
-                if (code.Contains(quoted, StringComparison.Ordinal))
+                if (code.Contains(quoted, StringComparison.Ordinal) || code.Contains(escaped, StringComparison.Ordinal))
                 {
                     Assert.False(macOnlyKey, $"{key} is said only on the Mac (Round 38 numbers 8 and 9), and Windows code says it.");
                     saidHere.Add(key);

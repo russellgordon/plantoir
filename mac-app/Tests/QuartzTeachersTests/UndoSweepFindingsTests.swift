@@ -353,6 +353,9 @@ final class UndoSweepFindingsTests: XCTestCase {
             "editUndoKeptFilesDeleted", "editRedoKeptFilesDeleted",
         ]
         let contractWording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        for key in saidOnlyOnWindows {
+            XCTAssertNotNil(contractWording[key] as? String, "\(key) is held as said only on Windows, so it must still be a sentence in the contract")
+        }
         for key in notYetSaidOnTheMac {
             XCTAssertNotNil(contractWording[key] as? String, "\(key) is held as not yet said, so it must still be a sentence in the contract")
         }

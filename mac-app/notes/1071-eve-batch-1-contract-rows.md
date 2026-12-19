@@ -22,3 +22,14 @@ Started 20:36, hard stop 22:06 (90 minutes). Base e8e92b859 (`origin/int/47-depl
 - Windows: see the hand-back.
 
 Must-fail rows: `mac-app/notes/1071-eve-batch-1-mustfail.json` (rows 1-4 Mac, 5-6 Windows).
+
+## Fix round (review M1 and L1 to L5), 2026-12-18
+Started 20:58, hard stop 21:48 (50 minutes). Brief `vm-tools/briefs/2026-12-18-eve-batch-1-fix-the-sweep-rule-on-windows.md`; base 5e56ed7bd.
+- M1: `folderLeg`, `opKinds.folderDeploy` and `keptPlaceSweepCasesHow` now say liveness is judged by the process id alone, whatever the name: kept while any process with that id runs. `WorkLease.cs` has no public helper that answers by the id alone (`OwnerIsAlive` with no name answers false at 463-466; `IsAliveOnThisMachine` is private and takes a name), so for Windows the contract says "a check by the process id alone" and names `OwnerIsAlive` only as what it is not; batch 7 builds it. The Mac's `ProcessLiveness.ownerIsAlive` stays named.
+- Premise reconciled: the brief says a pid "not decimal digits" is kept, while Round 39 number 5's earlier rule and case 8 remove a name whose pid cannot be read. Both kept: a name with NO pid part (`deploy-<uuid>`, the dev-build leftover, case 8, unchanged) is removed; a pid part present but not decimal digits is kept (new case 12).
+- L1: `folderLeg` is now the field list (each field whole), then Undo/Redo/changed since, then the sweep sentences, then "The rows are undo.keptPlaceSweepCases."
+- L2: `scheduledDeployCancellation.order` says only what S2 did, and that Round 37 number 11's Archived listing is E3g's.
+- L3: cases 10 (pid 0, `zero`), 11 (`cannotTell`), 12 (`notDigits`), all kept; existing numbers unchanged; the new process values named in the How.
+- L4: the new `XCTAssertNil(ours[key])` cannot be aimed at alone: any held key put into `ours` also fails `XCTAssertEqual(ours, wording)`, since `wording` skips held keys. It stays for its message. Row 4 now aims at the new `saidOnlyOnWindows` check instead (a Round 40 row deleted from the contract while the Mac still skips it), which only that check sees.
+- L5: Mac `saidOnlyOnWindows` entries are now each asserted still a contract sentence. Windows `UndoWordingHeldHereTests` looks for each sentence also as a C# literal writes it (`\n`, `\"`, `\\` escaped), so the Redo Remove Course hold turns red when Windows says it; the ledger reason no longer says "removed by hand". New must-fail row 7 (Windows) is that break.
+- `Plantoir --write-contracts contracts`: see Runs below.
