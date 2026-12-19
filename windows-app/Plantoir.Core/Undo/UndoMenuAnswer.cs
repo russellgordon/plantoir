@@ -280,7 +280,11 @@ internal sealed partial class UndoDoor
     internal UndoMenuJudged JudgeForTheMenu(bool backward)
     {
         UndoReading reading = _journal.Read();
-        UndoOffered offered = _journal.Offer(reading);
+        // A step this process left part way by a refused Undo or Redo stays
+        // live, as its alert says ("choose Edit > Redo again"): choosing it
+        // has recovery settle it first (#1071, D4a2 fix C). A step another
+        // live process holds is never one: only this process's own id is noted.
+        UndoOffered offered = _journal.Offer(reading, GivenUpOnHere);
         UndoAnswer answer = backward ? offered.Undo : offered.Redo;
         if (answer.Kind != UndoAnswerKind.Step || answer.Step is not { } record) return UndoMenuJudged.GreyedPlain(backward);
         UndoStep step = record.Step;
@@ -305,6 +309,12 @@ internal sealed partial class UndoDoor
         if (RefusalOf(plan).Kind == UndoRefusalKind.ChangedSince) return UndoMenuJudged.Titled(backward, step, isEnabled: false, noun, root);
         return UndoMenuJudged.Titled(backward, step, isEnabled: true, noun, root);
     }
+
+    /// <summary>Whether a step in flight is one this process gave up on (<see cref="UndoRecovery.AbandonedKeyOf"/>).</summary>
+    private bool GivenUpOnHere(UndoFoldedStep record) =>
+        record.State is UndoStepState.Undoing or UndoStepState.Redoing
+        && record.Process?.Pid == OwnPid
+        && _journal.Memory.IsAbandoned(UndoRecovery.AbandonedKeyOf(_journal, record.Seq, record.State, OwnPid));
 
     /// <summary>Undoes the step the Edit menu named; another step newest now: <see cref="UndoOutcomeKind.AnotherChangeIsUnderWay"/>, nothing moved.</summary>
     internal UndoOutcome Undo(long namedSeq) => Move(backward: true, namedSeq);

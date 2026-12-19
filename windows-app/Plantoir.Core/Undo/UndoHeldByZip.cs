@@ -357,8 +357,7 @@ internal static class UndoHeldByZip
             if (op.Kind == UndoOp.FolderDeploy && op.KeptIn is { } keptIn && IsInTheHeldPlace(keptIn))
             {
                 string keptPath = UndoDoor.FullPath(root, keptIn);
-                try { if (Directory.Exists(keptPath)) Directory.Delete(keptPath, recursive: true); }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                UndoFolderDeploy.DeleteTheKeptFolder(keptPath);
                 continue;
             }
             if (op.HeldBy is not { } heldBy) continue;

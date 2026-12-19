@@ -391,6 +391,11 @@ internal static class UndoFolderDeploy
     private static Failure PutTheDestinationBack(string first, bool firstHolds, string secondCopy, UndoSeams? seams, Failure refused)
     {
         string firstCopy = CopyPlace(first);
+        // The destination's file as the first rename left it: on an Undo the
+        // teacher's restored page. Its read-only mark is cleared only so the
+        // put-back can replace or remove it, and given back if that is refused
+        // (the re-review of fix A, L1): the teacher's file keeps what it had.
+        FileAttributes? attributesBefore = System.IO.File.Exists(first) ? System.IO.File.GetAttributes(first) : null;
         try
         {
             // What the destination holds now is Plantoir's own copy of the held file.
@@ -412,8 +417,37 @@ internal static class UndoFolderDeploy
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             DeleteIfThere(firstCopy);
+            GiveBackTheAttributes(first, attributesBefore);
             return refused with { LeftPartWay = true };
         }
+    }
+
+    /// <summary>
+    /// The prune's delete of a step's kept folder in the held place: each
+    /// read-only file in it is cleared first, since a recursive delete refuses
+    /// one and would leave the folder for good (the re-review of fix A, L3).
+    /// The folder is Plantoir's own; a refusal leaves it for the next prune.
+    /// </summary>
+    internal static void DeleteTheKeptFolder(string keptPath)
+    {
+        try
+        {
+            if (!Directory.Exists(keptPath)) return;
+            foreach (string file in Directory.EnumerateFiles(keptPath, "*", SearchOption.AllDirectories)) ClearReadOnly(file);
+            Directory.Delete(keptPath, recursive: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Gives a file still in its place the attributes it had before the put-back cleared its read-only mark.</summary>
+    private static void GiveBackTheAttributes(string path, FileAttributes? attributesBefore)
+    {
+        if (attributesBefore is not { } before || !System.IO.File.Exists(path)) return;
+        try
+        {
+            if (System.IO.File.GetAttributes(path) != before) System.IO.File.SetAttributes(path, before);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Clears a read-only attribute on a file of Plantoir's own, when it is there.</summary>

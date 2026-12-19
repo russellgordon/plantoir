@@ -759,9 +759,9 @@ internal sealed class UndoJournal
     /// is the last state read, and on a first read that is an empty list that
     /// would say "Nothing to undo" (the W1 review's M2).
     /// </summary>
-    internal UndoOffered Offer(UndoReading reading)
+    internal UndoOffered Offer(UndoReading reading, Func<UndoFoldedStep, bool>? givenUpOnHere = null)
     {
-        UndoOffered offered = Offer(reading.Folded);
+        UndoOffered offered = UndoLimits.Offer(reading.Folded, Now, IsAlive, CanReach, givenUpOnHere);
         if (reading.IsFresh) return offered;
         var greyed = new UndoAnswer(UndoAnswerKind.NotAvailable);
         return offered with { Undo = greyed, Redo = greyed };
