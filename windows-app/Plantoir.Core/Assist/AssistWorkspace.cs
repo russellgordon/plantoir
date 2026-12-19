@@ -3061,11 +3061,12 @@ public sealed partial class AssistWorkspace
         // whole leaves every record where it was, so each is still pinned.
         var step = NewUndoStep("rollOver", course.Code, sectionNumber);
         var planned = PlanSiteRelease(step, course, sectionNumber);
-        if (planned.KeptFiles.Count == 0) return planned;
+        if (!step.ChangesAnything) return planned;
         using var recording = UndoHistory.Record(_undo, $"cut section {sectionNumber} loose from its website");
         try { MakeTheUndoStep(step); recording.Done(); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            if (error is not UndoStepLeftPartWayException) planned.BroughtIn?.PutBack();
             var stillPinned = new List<string>(planned.StillPinned);
             foreach (string marker in planned.Moved) stillPinned.Add(NameForTeacher(marker));
             return new SiteRelease([], stillPinned, planned.CouldNotRead);
@@ -3076,47 +3077,348 @@ public sealed partial class AssistWorkspace
     /// <summary>
     /// Plans the release of a section's website records into
     /// <paramref name="step"/> (#949 S7b2a; the mac's
-    /// <c>DeployCommand.planSiteRelease</c>): each record the release walks
-    /// (<see cref="MarkersTheReleaseWalks"/>) is read now and planned as a
+    /// <c>DeployCommand.planSiteRelease</c>). First the Netlify record a
+    /// deploy reads is brought into <c>.netlify_sites</c>
+    /// (<see cref="BringInTheLegacyRecords"/>, #949 S7b3a, before the step and
+    /// not in it); then each current record is read now and planned as a
     /// <c>moveApart</c> op to its kept name, so the records stand apart
-    /// together at Undo once a deploy has written a new one. Writes nothing.
-    /// A record that cannot be read (a folder in its place, a file shut to
-    /// readers) is filed under could-not-read and not planned, exactly as
-    /// before; one that cannot be moved is found when the step is made,
-    /// which refuses the step whole. The legacy marker in the build root,
-    /// outside the working folder, is not planned (#949 S7b3's).
+    /// together at Undo once a deploy has written a new one, and each
+    /// <c>from-built-output</c> leftover as a <c>setAside</c> op of its own,
+    /// never in the kept files the teacher is told. A Netlify record no deploy
+    /// goes on with a site from is never moved. A record that cannot be read
+    /// (a folder in its place, a file shut to readers) is filed under
+    /// could-not-read and not planned; one that cannot be moved is found when
+    /// the step is made, which refuses the step whole.
     /// </summary>
     internal SiteRelease PlanSiteRelease(UndoActionStep step, Course course, int sectionNumber)
     {
         var kept = new List<string>();
         var moved = new List<string>();
+        var stillPinned = new List<string>();
         var couldNotRead = new List<string>();
+        LegacyRecordsBroughtIn? broughtIn = BringInTheLegacyRecords(course, sectionNumber, stillPinned, couldNotRead);
+        try { return PlanTheRecords(step, course, sectionNumber, kept, moved, stillPinned, couldNotRead) with { BroughtIn = broughtIn }; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Exception said = StoppedAfterTheBringIn(error, broughtIn);
+            if (ReferenceEquals(said, error)) throw;
+            throw said;
+        }
+    }
+
+    /// <summary>The records' ops of <see cref="PlanSiteRelease"/>, once the bring-in is made.</summary>
+    private SiteRelease PlanTheRecords(UndoActionStep step, Course course, int sectionNumber, List<string> kept,
+                                       List<string> moved, List<string> stillPinned, List<string> couldNotRead)
+    {
+        string current = Path.Combine(course.DirectoryPath, ".netlify_sites", $"section{sectionNumber}.json");
+        string? netlifySite = NetlifyRecords.SiteADeployGoesOnWith(current, LegacyRecords(_folder, course, sectionNumber));
         string stamp = DateText.Invariant(MomentOfTheRollover ?? DateTime.Now, "yyyy-MM-dd_HHmmss");
         var names = new KeptNames();
-        foreach (string marker in MarkersTheReleaseWalks(_folder, course, sectionNumber))
+        foreach (string marker in CurrentMarkers(course, sectionNumber))
         {
-            if (!IsInsideTheWorkingFolder(marker)) continue;
             if (Directory.Exists(marker)) { couldNotRead.Add(NameForTeacher(marker)); continue; }
             if (!File.Exists(marker)) continue;   // nothing pinning this destination
-            try { using (File.OpenRead(marker)) { } }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                couldNotRead.Add(NameForTeacher(marker));
-                continue;
-            }
+            if (NetlifyRecords.BytesOf(marker) is null) { couldNotRead.Add(NameForTeacher(marker)); continue; }
+            // Read, and no deploy goes on with a site from it: not the
+            // section's website, never moved and never pinned (the mac's
+            // round four).
+            if (marker == current && netlifySite is null) continue;
             string keptPath = names.Choose(marker, stamp);
             step.MoveAFile(marker, keptPath, UndoOp.MoveApart, todaysUndoKeepsIt: true);
             kept.Add(NameForTeacher(keptPath));
             moved.Add(marker);
         }
-        return new SiteRelease(kept, [], couldNotRead) { Moved = moved };
+        // The stale leftovers brought in from the built output (now or by an
+        // earlier rollover), each set aside on its own and in today's undo
+        // with the records, never in the kept files.
+        string sites = Path.Combine(course.DirectoryPath, ".netlify_sites");
+        var setAside = new List<string>();
+        foreach (string leftover in NetlifyRecords.Leftovers(sites, NetlifyRecords.FromBuiltOutput, sectionNumber))
+        {
+            if (NetlifyRecords.BytesOf(leftover) is null) continue;
+            step.MoveAFile(leftover, names.Choose(leftover, stamp), UndoOp.SetAside, todaysUndoKeepsIt: true);
+            setAside.Add(leftover);
+        }
+        return new SiteRelease(kept, stillPinned, couldNotRead) { Moved = moved, SetAside = setAside };
     }
 
-    /// <summary>Whether a place is inside this working folder, where a step can name it.</summary>
-    private bool IsInsideTheWorkingFolder(string fullPath)
+    /// <summary>The section's current records, <c>.netlify_sites</c> then <c>.cloudflare_sites</c>.</summary>
+    private static List<string> CurrentMarkers(Course course, int sectionNumber)
     {
-        string relative = Path.GetRelativePath(Path.GetFullPath(_folder), Path.GetFullPath(fullPath));
-        return !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative);
+        var markers = new List<string>();
+        foreach (string folder in new[] { ".netlify_sites", ".cloudflare_sites" })
+            markers.Add(Path.Combine(course.DirectoryPath, folder, $"section{sectionNumber}.json"));
+        return markers;
+    }
+
+    /// <summary>The legacy Netlify record's place in each of <see cref="LegacyMarkerHomes"/>, in their order.</summary>
+    private static List<string> LegacyRecords(string workingFolder, Course course, int sectionNumber)
+    {
+        var records = new List<string>();
+        foreach (string home in LegacyMarkerHomes(workingFolder, course, sectionNumber))
+            records.Add(Path.Combine(home, LegacyMarkerFileName));
+        return records;
+    }
+
+    /// <summary>
+    /// Brings the section's legacy Netlify records into <c>.netlify_sites</c>
+    /// (#949 S7b3a; the mac's <c>LegacyNetlifyRecord.moveTheLegacyMarkerIn</c>),
+    /// before the rollover's step, so the step can name what it moves. Only
+    /// for a section on a website (<see cref="NetlifyRecords.SiteADeployGoesOnWith"/>):
+    /// <list type="bullet">
+    /// <item>the legacy record a deploy reads (no current record that
+    /// parses) is written whole in the current record's place and removed
+    /// from its home, as a deploy's migration does; a current record there
+    /// that does not parse is first moved to
+    /// <c>section&lt;N&gt;.unreadable[.&lt;k&gt;].json</c>, never moved again;</item>
+    /// <item>every other legacy record that parses must leave its home: one
+    /// saying the same as the current record (parsed, never by bytes), or
+    /// holding a leftover's bytes, is only removed; any other comes in as
+    /// <c>section&lt;N&gt;.from-built-output[.&lt;k&gt;].json</c>, which the
+    /// step sets aside.</item>
+    /// </list>
+    /// A legacy record that does not parse stays where it is: no deploy reads
+    /// it. A record that cannot be read is filed under could-not-read; a part
+    /// that cannot be written or removed changes back what came before it and
+    /// leaves that legacy record still pinned (today's sentences; the mac's own
+    /// refusal has no Windows constant).
+    /// </summary>
+    private LegacyRecordsBroughtIn? BringInTheLegacyRecords(Course course, int sectionNumber, List<string> stillPinned, List<string> couldNotRead)
+    {
+        string sites = Path.Combine(course.DirectoryPath, ".netlify_sites");
+        string current = Path.Combine(sites, $"section{sectionNumber}.json");
+        List<string> legacies = LegacyRecords(_folder, course, sectionNumber);
+        var legacyBytes = new List<(string Path, byte[] Bytes)>();
+        foreach (string legacy in legacies)
+        {
+            if (!File.Exists(legacy) && !Directory.Exists(legacy)) continue;
+            if (NetlifyRecords.BytesOf(legacy) is { } bytes) legacyBytes.Add((legacy, bytes));
+            else couldNotRead.Add(NameForTeacher(legacy));
+        }
+        if (legacyBytes.Count == 0) return null;
+        // A current record there that cannot be read: what a deploy reads
+        // cannot be told now, so nothing is brought in (the planner files it).
+        if ((File.Exists(current) || Directory.Exists(current)) && NetlifyRecords.BytesOf(current) is null) return null;
+        bool madeTheFolder = !Directory.Exists(sites);
+        NetlifyRecords.RemoveHalfWrittenCopies(sites, sectionNumber);
+        if (NetlifyRecords.SiteADeployGoesOnWith(current, legacies) is null) return null;
+
+        var broughtIn = new LegacyRecordsBroughtIn(sites, current, madeTheFolder);
+        string? read = NetlifyRecords.RecordADeployReads(current, legacies);
+        if (read is not null && read != current)
+        {
+            byte[] bytes = legacyBytes.Find(each => each.Path == read).Bytes;
+            if (!BringInTheSectionsRecord(bytes, read, current, sectionNumber, madeTheFolder, BringInDiesAfterWriting, out string? aside))
+            {
+                stillPinned.Add(NameForTeacher(read));
+                return null;
+            }
+            broughtIn.Records.Add((read, current, bytes));
+            broughtIn.UnreadableSetAsideAt = aside;
+        }
+        System.Text.Json.JsonElement? currentParsed = NetlifyRecords.BytesOf(current) is { } now ? NetlifyRecords.Parsed(now) : null;
+        foreach ((string legacy, byte[] bytes) in legacyBytes)
+        {
+            if (legacy == read) continue;
+            if (NetlifyRecords.Parsed(bytes) is not { } parsed) continue;   // no deploy reads it, before or after
+            bool sameAsARecordThere = currentParsed is { } there && System.Text.Json.JsonElement.DeepEquals(there, parsed);
+            foreach (string leftover in NetlifyRecords.Leftovers(sites, NetlifyRecords.FromBuiltOutput, sectionNumber))
+            {
+                if (NetlifyRecords.BytesOf(leftover) is { } leftoverBytes && leftoverBytes.AsSpan().SequenceEqual(bytes))
+                    sameAsARecordThere = true;
+            }
+            if (sameAsARecordThere)
+            {
+                if (TryDelete(legacy)) broughtIn.Records.Add((legacy, null, bytes));
+                else stillPinned.Add(NameForTeacher(legacy));
+                continue;
+            }
+            string place = NetlifyRecords.NextFreeLeftover(sites, NetlifyRecords.FromBuiltOutput, sectionNumber);
+            if (!NetlifyRecords.PlaceWhole(bytes, place, BringInDiesAfterWriting)) { stillPinned.Add(NameForTeacher(legacy)); continue; }
+            if (TryDelete(legacy)) broughtIn.Records.Add((legacy, place, bytes));
+            else
+            {
+                TryDelete(place);
+                stillPinned.Add(NameForTeacher(legacy));
+            }
+        }
+        return broughtIn.Records.Count > 0 ? broughtIn : null;
+    }
+
+    /// <summary>
+    /// The legacy record a deploy reads, written whole in the current
+    /// record's place and removed from its home; a current record there that
+    /// no deploy can parse moved out of the way first. Each part that fails
+    /// changes back what came before it; false then.
+    /// </summary>
+    private static bool BringInTheSectionsRecord(byte[] bytes, string legacy, string current, int sectionNumber, bool madeTheFolder,
+                                                 Func<string, bool>? diesAfterWriting, out string? aside)
+    {
+        string sites = Path.GetDirectoryName(current)!;
+        aside = null;
+        if (File.Exists(current))
+        {
+            string place = NetlifyRecords.NextFreeLeftover(sites, NetlifyRecords.Unreadable, sectionNumber);
+            try { File.Move(current, place, overwrite: false); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+            aside = place;
+        }
+        bool placed = NetlifyRecords.PlaceWhole(bytes, current, diesAfterWriting);
+        if (placed && TryDelete(legacy)) return true;
+        if (placed) TryDelete(current);
+        if (aside is not null)
+        {
+            try { File.Move(aside, current, overwrite: false); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+        aside = null;
+        if (madeTheFolder) NetlifyRecords.RemoveIfEmpty(sites);
+        return false;
+    }
+
+    /// <summary>
+    /// What a refused rollover says after its bring-in (#949 S7b3b; the mac's
+    /// <c>makeTheRolloverStep</c> and <c>RolloverStoppedAfterARecordMoved</c>):
+    /// the bring-in is put back, and <paramref name="error"/> itself is
+    /// answered when everything went back, so "Nothing was changed" is true;
+    /// otherwise a <see cref="RolloverStoppedAfterARecordMovedException"/>
+    /// saying what is still moved. Never for a step left part way or stopped
+    /// at a kill: the step's own before names the record where it is, and
+    /// recovery settles the step from that.
+    /// </summary>
+    private Exception StoppedAfterTheBringIn(Exception error, LegacyRecordsBroughtIn? broughtIn)
+    {
+        if (broughtIn is null || error is UndoStepLeftPartWayException or RolloverStoppedAfterARecordMovedException) return error;
+        LegacyRecordsBroughtIn.NotPutBack stillMoved = broughtIn.PutBack();
+        if (stillMoved.Records.Count == 0 && stillMoved.UnreadableStillAt is null) return error;
+        string said = ReasonItStopped(error);
+        foreach ((string legacy, string place) in stillMoved.Records)
+        {
+            said += " " + (place == broughtIn.Current
+                ? RolloverStillMovedWording.RecordStillMoved(NameForTeacher(legacy), NameForTeacher(place))
+                : RolloverStillMovedWording.LeftoverStillMoved(NameForTeacher(legacy), NameForTeacher(place)));
+        }
+        if (stillMoved.UnreadableStillAt is { } aside)
+            said += " " + RolloverStillMovedWording.UnreadableStillMoved(NameForTeacher(broughtIn.Current), NameForTeacher(aside));
+        return new RolloverStoppedAfterARecordMovedException(said, error);
+    }
+
+    /// <summary>
+    /// What a rollover says when its one step did not go in (#949 S7b3b; the
+    /// mac's <c>saidWhenTheRolloverStopped</c>): as any action's
+    /// (<see cref="RefusalForAStepThatStopped"/>), after the bring-in is put
+    /// back; when it could not wholly be, "Nothing else was changed:" and what
+    /// is still moved.
+    /// </summary>
+    internal AssistRefusal RefusalForARolloverThatStopped(Exception error, string what, int section, SiteRelease? released)
+    {
+        Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn);
+        if (said is RolloverStoppedAfterARecordMovedException moved)
+            return new AssistRefusal(RolloverStillMovedWording.NothingElseWasChanged(moved.Message));
+        return RefusalForAStepThatStopped(said, what, section);
+    }
+
+    /// <summary>A rollover refused after its bring-in, which could not wholly be put back: its message is what is said after "Nothing else was changed:".</summary>
+    internal sealed class RolloverStoppedAfterARecordMovedException(string said, Exception underlying) : IOException(said, underlying);
+
+    /// <summary>
+    /// What <see cref="BringInTheLegacyRecords"/> did, so a rollover refused
+    /// after it can put it back (the mac's <c>LegacyMarkerBroughtIn</c>).
+    /// Made and read by one planning call and its caller, on one thread.
+    /// </summary>
+    internal sealed class LegacyRecordsBroughtIn(string sites, string current, bool madeTheFolder)
+    {
+        // ---- Stored properties ----
+
+        /// <summary>The <c>.netlify_sites</c> folder.</summary>
+        internal string Sites { get; } = sites;
+
+        /// <summary>The current record's place.</summary>
+        internal string Current { get; } = current;
+
+        /// <summary>Whether the bring-in made <see cref="Sites"/>.</summary>
+        internal bool MadeTheFolder { get; } = madeTheFolder;
+
+        /// <summary>Each legacy record that left its home: where it was, where its bytes are now (null: only removed, a record there says the same), and its bytes.</summary>
+        internal List<(string Legacy, string? Place, byte[] Bytes)> Records { get; } = [];
+
+        /// <summary>Where a current record no deploy could read was moved to free its place, or null.</summary>
+        internal string? UnreadableSetAsideAt { get; set; }
+
+        /// <summary>What could not be put back: each record still at its place, and the unreadable record still aside.</summary>
+        internal sealed record NotPutBack(List<(string Legacy, string Place)> Records, string? UnreadableStillAt);
+
+        // ---- Functions ----
+
+        /// <summary>
+        /// Puts each legacy record back in its home, whole and never over
+        /// anything, and removes it from its place only while that still holds
+        /// exactly its bytes; then the unreadable record back in its place,
+        /// once that is free; then the folder the bring-in made, when empty.
+        /// </summary>
+        internal NotPutBack PutBack()
+        {
+            var stillMoved = new List<(string Legacy, string Place)>();
+            bool currentIsFree = true;
+            for (int index = Records.Count - 1; index >= 0; index--)
+            {
+                (string legacy, string? place, byte[] bytes) = Records[index];
+                if (!PutBackOne(legacy, place, bytes))
+                {
+                    if (place is not null) stillMoved.Add((legacy, place));
+                    if (place == Current) currentIsFree = false;
+                }
+            }
+            stillMoved.Reverse();
+            string? unreadableStillAt = UnreadableSetAsideAt;
+            if (unreadableStillAt is not null && currentIsFree && !File.Exists(Current) && !Directory.Exists(Current))
+            {
+                try { File.Move(unreadableStillAt, Current, overwrite: false); unreadableStillAt = null; }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            }
+            if (MadeTheFolder) NetlifyRecords.RemoveIfEmpty(Sites);
+            return new NotPutBack(stillMoved, unreadableStillAt);
+        }
+
+        private static bool PutBackOne(string legacy, string? place, byte[] bytes)
+        {
+            if (File.Exists(legacy) || Directory.Exists(legacy)) return false;
+            if (!NetlifyRecords.PlaceWhole(bytes, legacy)) return false;
+            if (place is null) return true;
+            if (NetlifyRecords.BytesOf(place) is { } there && there.AsSpan().SequenceEqual(bytes) && TryDelete(place)) return true;
+            TryDelete(legacy);
+            return false;
+        }
+    }
+
+    /// <summary>Deletes one file by its path; false when it is still there.</summary>
+    private static bool TryDelete(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        return !File.Exists(path);
+    }
+
+    /// <summary>
+    /// Whether a section is on a website a rollover would release (the mac's
+    /// <c>DeployCommand.sectionIsPinned</c>; <c>rollOverSheet.factKeys.sectionIsPinned</c>):
+    /// a Cloudflare record there; a Netlify record, current or legacy, that
+    /// cannot be read (what it names cannot be told); or a site a deploy goes
+    /// on with, by the same rule the release asks.
+    /// </summary>
+    public static bool SectionIsPinned(string workingFolder, Course course, int sectionNumber)
+    {
+        List<string> markers = CurrentMarkers(course, sectionNumber);
+        string current = markers[0];
+        string cloudflare = markers[1];
+        if (File.Exists(cloudflare) || Directory.Exists(cloudflare)) return true;
+        List<string> legacies = LegacyRecords(workingFolder, course, sectionNumber);
+        foreach (string record in (string[])[current, .. legacies])
+        {
+            // A folder in the record's place is an unreadable record, as on the mac (#899 night-2w).
+            if ((File.Exists(record) || Directory.Exists(record)) && NetlifyRecords.BytesOf(record) is null) return true;
+        }
+        return NetlifyRecords.SiteADeployGoesOnWith(current, legacies) is not null;
     }
 
     /// <summary>
@@ -3181,24 +3483,6 @@ public sealed partial class AssistWorkspace
     private const string LegacyMarkerFileName = ".netlify_site.json";
 
     /// <summary>
-    /// Every marker <see cref="ReleaseSite"/> walks for a section, in its
-    /// order: <c>.netlify_sites</c> and <c>.cloudflare_sites</c>
-    /// <c>section&lt;N&gt;.json</c>, then the legacy <c>.netlify_site.json</c>
-    /// in each of its homes. ONE list, so Roll Over to a New Year…'s
-    /// <c>sectionIsPinned</c> (#954, <c>subjectMenus.rollOverSheet</c>) asks
-    /// about exactly the files a rollover onto a new website would move.
-    /// </summary>
-    public static IReadOnlyList<string> MarkersTheReleaseWalks(string workingFolder, Course course, int sectionNumber)
-    {
-        var markers = new List<string>();
-        foreach (string folder in new[] { ".netlify_sites", ".cloudflare_sites" })
-            markers.Add(Path.Combine(course.DirectoryPath, folder, $"section{sectionNumber}.json"));
-        foreach (string sectionOutput in LegacyMarkerHomes(workingFolder, course, sectionNumber))
-            markers.Add(Path.Combine(sectionOutput, LegacyMarkerFileName));
-        return markers;
-    }
-
-    /// <summary>
     /// The name a released marker is kept under.
     ///
     /// <para><b>Frozen, and shared with the mac</b> (<c>DeployCommand.releasedMarkerName</c>),
@@ -3241,6 +3525,12 @@ public sealed partial class AssistWorkspace
     {
         /// <summary>The records planned to move, full paths, in the order walked.</summary>
         internal IReadOnlyList<string> Moved { get; init; } = [];
+
+        /// <summary>The stale leftovers planned to be set aside, full paths (#949 S7b3 fix): in today's undo with the records, as the mac's planSiteRelease puts them (499-510).</summary>
+        internal IReadOnlyList<string> SetAside { get; init; } = [];
+
+        /// <summary>What the bring-in before the step did, put back when the step is then refused (#949 S7b3b); null when it moved nothing.</summary>
+        internal LegacyRecordsBroughtIn? BroughtIn { get; init; }
 
         /// <summary>Whether this section was pinned to any website at all.</summary>
         public bool ReleasedAnything => KeptFiles.Count > 0;
@@ -3478,9 +3768,8 @@ public sealed partial class AssistWorkspace
             // paragraphs, the course's own class word (#899 Win-36).
             if (error is UndoStepAnotherChangeException another && !isARollover)
                 throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.RedateClasses(nouns, section, course.Code, another.ListIsBusy));
-            if (error is not UndoStepLeftPartWayException) throw new AssistRefusal(NothingWasChanged(error));
-            NoteAChangeWithNoUndoEntry();
-            throw new AssistRefusal(StoppedPartWay("the section's class dates", error, section));
+            // A rollover puts its bring-in back first (#949 S7b3b).
+            throw RefusalForARolloverThatStopped(error, "the section's class dates", section, released);
         }
 
         recording.Done();

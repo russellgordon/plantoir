@@ -438,6 +438,75 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Contains(KeptNetlify, website.Files.Keys);
     }
 
+    private string Leftover => Path.Combine(Course, ".netlify_sites", "section1.from-built-output.json");
+    private string KeptLeftover => Path.Combine(Course, ".netlify_sites", $"section1.from-built-output.previous-{Stamp}.json");
+    private const string LeftoverText = """{"site_id": "an-earlier-leftover"}""";
+
+    /// <summary>
+    /// The dates already right, onto a new website, with a stale leftover set
+    /// aside: its two halves are in the "started a new website" entry with the
+    /// records, as the mac's <c>planSiteRelease</c> puts them (499-510) and its
+    /// entry holds them (<c>AssistToolRunner.swift</c> 5998-6006), never in
+    /// the page record's; undoing that one entry puts the leftover back byte
+    /// for byte. The mac has no test of its own for this. MUST FAIL with the
+    /// leftover's pairs left out of the website's entry.
+    /// </summary>
+    [Fact]
+    public void ALeftoverSetAsideIsInTheNewWebsitesEntryForTodayAndComesBackWithIt()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        File.WriteAllText(Leftover, LeftoverText);
+        byte[] leftoverBytes = File.ReadAllBytes(Leftover);
+        var history = new UndoHistory();
+        var workspace = Workspace(history: history);
+        workspace.ReleasePublishedPagesForARollover(workspace.Course("ICS3U")!, 1, new AssistWorkspace.WebsiteRelease());
+
+        Assert.Equal(2, history.Entries.Count);
+        UndoHistory.Entry pageRecord = history.Entries[0];
+        UndoHistory.Entry website = history.Entries[1];
+        Assert.Equal("started a new website for Section 1", website.Description);
+        Assert.DoesNotContain(Leftover, pageRecord.Files.Keys);
+        Assert.DoesNotContain(KeptLeftover, pageRecord.Files.Keys);
+        Assert.Equal(4, website.Files.Count);
+        Assert.Contains(Leftover, website.Files.Keys);
+        Assert.Contains(KeptLeftover, website.Files.Keys);
+
+        history.Undo();
+        Assert.Equal(leftoverBytes, File.ReadAllBytes(Leftover));
+        Assert.False(File.Exists(KeptLeftover));
+    }
+
+    /// <summary>
+    /// The dates already right, onto a new website, and only a leftover moved
+    /// (no record a deploy reads): an entry of its own, the mac's literal
+    /// "set aside old website records no deploy reads for Section {N}"
+    /// (<c>AssistToolRunner.swift</c> 5985-5993), holding exactly the
+    /// leftover's two halves. The mac has no test of its own for this. MUST
+    /// FAIL with the leftover left in the page record's entry or the entry
+    /// named otherwise.
+    /// </summary>
+    [Fact]
+    public void OnlyALeftoverMovedIsAnEntryOfItsOwnForToday()
+    {
+        LastYearsLeftovers();
+        Directory.CreateDirectory(Path.GetDirectoryName(Leftover)!);
+        File.WriteAllText(Leftover, LeftoverText);
+        var history = new UndoHistory();
+        var workspace = Workspace(history: history);
+        workspace.ReleasePublishedPagesForARollover(workspace.Course("ICS3U")!, 1, new AssistWorkspace.WebsiteRelease());
+
+        Assert.Equal(2, history.Entries.Count);
+        UndoHistory.Entry pageRecord = history.Entries[0];
+        UndoHistory.Entry leftovers = history.Entries[1];
+        Assert.Equal("set aside the record of pages published last year", pageRecord.Description);
+        Assert.DoesNotContain(Leftover, pageRecord.Files.Keys);
+        Assert.Equal("set aside old website records no deploy reads for Section 1", leftovers.Description);
+        Assert.Equal(2, leftovers.Files.Count);
+        Assert.Contains(Leftover, leftovers.Files.Keys);
+        Assert.Contains(KeptLeftover, leftovers.Files.Keys);
+    }
+
     /// <summary>
     /// The dates already right and last year's record open in another program
     /// that lets others read it: the rollover is refused whole with the door's
@@ -461,8 +530,32 @@ public sealed class UndoRolloverStepTests : IDisposable
             said = RollOver(Workspace(surface), website: "new");
         }
 
-        Assert.Contains(AssistWorkspace.NothingWasChanged(""), said);
+        Assert.Contains(AssistWorkspace.NothingWasChanged("“section1.json” is in use by another program."), said);
         Assert.Equal(before, Contents());
+    }
+
+    /// <summary>
+    /// The dates already right and the step left PART WAY: said with
+    /// <c>wording.publishStoppedPartWay</c> and the mac's own literal for it
+    /// (<c>AssistToolRunner.swift</c> 5351), never as the tool's general
+    /// failure. MUST FAIL with the part-way exception left for no one to say.
+    /// </summary>
+    [Fact]
+    public void ADatesAlreadyRightStepLeftPartWayIsSaidAsPartWay()
+    {
+        LastYearsRecords();
+        RollOver(Workspace(), website: "same");
+        // Leftovers again, so the step writes a file whose put-back can fail
+        // before the deploy set for later is refused (as the re-date's own test).
+        LastYearsLeftovers();
+        string kept = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        Scheduler.RefusesToDelete.Add(kept);
+        var seams = new UndoSeams { PutBackFailsAt = index => index == 0 };
+
+        string said = RollOver(Workspace(seams: seams, places: TaskSchedulerPlaces), website: "new");
+
+        Assert.Contains(AssistWording.PublishStoppedPartWay("the section's record and website", ""), said);
+        Assert.DoesNotContain("Nothing was changed", said);
     }
 
     [Fact]

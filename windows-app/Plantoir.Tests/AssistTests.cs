@@ -2169,7 +2169,7 @@ public class AssistWorkspaceTests : IDisposable
         string directory = Path.Combine(_folder, "courses", code, ".netlify_sites");
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, $"section{section}.json"),
-            $$"""{"name": "{{code.ToLowerInvariant()}}-s{{section}}-2026-gordon"}""");
+            $$"""{"id": "{{code.ToLowerInvariant()}}-s{{section}}-2026-gordon", "name": "{{code.ToLowerInvariant()}}-s{{section}}-2026-gordon"}""");
     }
 
     /// <summary>A class page: inside the per-section folder, with a date.</summary>

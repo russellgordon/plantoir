@@ -1636,21 +1636,6 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         + AssistWording.RolloverWebsiteNotDecided;
 
     /// <summary>
-    /// What a rollover says about the website, and what it does about it.
-    /// Returns the empty string for an ORDINARY re-date, which must never be
-    /// asked.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>The question is answered by SAYING one of two things, not by a
-    /// dialog, and that is the whole design.</b> A dialog cannot appear for a
-    /// request arriving over MCP — and this server advertises the rollover
-    /// phrasing to Claude Code — so a dialog would leave that path silently
-    /// pinned to last year's site with the write already done. Answering in
-    /// words works identically in both clients, and the reply always states
-    /// which of the two happened, so a question nobody answers is visible
-    /// rather than silent.</para>
-    /// </remarks>
-    /// <summary>
     /// Whether this rollover cuts the section loose from its website, decided
     /// BEFORE its one step (#949 S7b2a): a holder for the release when it
     /// does, which the step fills, else null. The same choices
@@ -1674,6 +1659,21 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     private static AssistWorkspace.SiteRelease ReleasedBy(AssistWorkspace.WebsiteRelease? newWebsite) =>
         newWebsite?.Released ?? new AssistWorkspace.SiteRelease([], [], []);
 
+    /// <summary>
+    /// What a rollover says about the website, and what it does about it.
+    /// Returns the empty string for an ORDINARY re-date, which must never be
+    /// asked.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The question is answered by SAYING one of two things, not by a
+    /// dialog, and that is the whole design.</b> A dialog cannot appear for a
+    /// request arriving over MCP — and this server advertises the rollover
+    /// phrasing to Claude Code — so a dialog would leave that path silently
+    /// pinned to last year's site with the write already done. Answering in
+    /// words works identically in both clients, and the reply always states
+    /// which of the two happened, so a question nobody answers is visible
+    /// rather than silent.</para>
+    /// </remarks>
     private string SettleTheWebsiteAfterARollover(
         Course course, int sectionNumber, string website, string rollover, bool releasedWithTheDates,
         AssistWorkspace.WebsiteRelease? newWebsite)
@@ -1778,10 +1778,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// dialog never sends one, but a deploy between opening it and pressing
     /// Roll Over can make it so), and the new-website line ends on a sentence
     /// true on Cloudflare. Settled before the tool returns, so before the
-    /// window rebuilds the preview. The markers move through
-    /// <see cref="AssistWorkspace.ReleaseSite"/>, the window's own path, and
-    /// its own undo entry (the journal step that makes the rollover ONE step
-    /// is Windows Undo W7's, #899).
+    /// window rebuilds the preview. The records moved inside the rollover's
+    /// one step (<see cref="AssistWorkspace.PlanSiteRelease"/>, #949 S7b2a);
+    /// this only says what that step released (<paramref name="newWebsite"/>).
     /// </summary>
     private string SettleTheWebsiteFromTheMenu(Course course, int sectionNumber, string website,
                                                AssistWorkspace.WebsiteRelease? newWebsite)

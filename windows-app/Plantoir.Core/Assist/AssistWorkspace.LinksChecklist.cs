@@ -536,8 +536,17 @@ public sealed partial class AssistWorkspace
         // AssistRefusal both the window's and the menu's callers answer.
         var step = NewUndoStep("rollOver", course.Code, section);
         LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
-        SiteRelease? released = newWebsite is null ? null : PlanSiteRelease(step, course, section);
-        if (released is { ReleasedAnything: true }) PlanScheduledPublishesOff(step, course, section, newWebsite!);
+        SiteRelease? released = null;
+        try
+        {
+            released = newWebsite is null ? null : PlanSiteRelease(step, course, section);
+            if (released is { ReleasedAnything: true }) PlanScheduledPublishesOff(step, course, section, newWebsite!);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Planned after the bring-in: it is put back first (#949 S7b3b).
+            throw RefusalForARolloverThatStopped(error, "the section's record and website", section, released);
+        }
         if (step.ChangesAnything)
         {
             // Today's in-memory undo keeps the mac's TWO entries, in its
@@ -552,24 +561,30 @@ public sealed partial class AssistWorkspace
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                // A step left part way is said by the mac with its own phrase
-                // for "the section's record and website", which Windows has no
-                // constant for: parked for the director (S7b2 fix notes).
-                if (error is UndoStepLeftPartWayException) throw;
-                throw new AssistRefusal(NothingWasChanged(error));
+                // A step left part way is said with publishStoppedPartWay and
+                // the mac's own literal (AssistToolRunner 5351), as ApplyReDate
+                // says "the section's class dates".
+                // A refused step puts the bring-in back first (#949 S7b3b).
+                throw RefusalForARolloverThatStopped(error, "the section's record and website", section, released);
             }
-            recording.DoneInTwo($"started a new website for Section {section}", TheRecordsMoved(step, released));
+            // Only leftovers moved (no record): an entry of their own, the
+            // mac's literal (AssistToolRunner 5985-5993; no contract key holds it).
+            string later = released is { Moved.Count: 0, SetAside.Count: > 0 }
+                ? $"set aside old website records no deploy reads for Section {section}"
+                : $"started a new website for Section {section}";
+            recording.DoneInTwo(later, TheRecordsMoved(step, released));
         }
         if (newWebsite is not null) newWebsite.Released = released;
     }
 
-    /// <summary>The records' old and kept places, as today's undo was told of them: the mac's "started a new website" entry.</summary>
+    /// <summary>The records' and set-aside leftovers' old and kept places, as today's undo was told of them: the mac's "started a new website" entry (its release.savedFiles, 5998-6006), or its leftovers' own entry.</summary>
     private static List<string> TheRecordsMoved(UndoActionStep step, SiteRelease? released)
     {
         var paths = new List<string>();
         if (released is null) return paths;
         var moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string record in released.Moved) moved.Add(Path.GetFullPath(record));
+        foreach (string leftover in released.SetAside) moved.Add(Path.GetFullPath(leftover));
         foreach (var (from, to) in step.MovesTodaysUndoKeeps)
         {
             if (!moved.Contains(Path.GetFullPath(from))) continue;
@@ -586,6 +601,16 @@ public sealed partial class AssistWorkspace
     /// the workspace's own thread, so nothing is shared between threads.
     /// </summary>
     internal DateTime? MomentOfTheRollover { get; set; }
+
+    /// <summary>
+    /// A test's kill point in the bring-in (#949 S7b3b; the mac's
+    /// <c>DeployCommand.bringInDiesAfterWriting</c>): asked with the copy's
+    /// path once a record is written beside its place and before it is
+    /// renamed in; true stops the bring-in there, as a process that died
+    /// there would. Null in the app. Per workspace, as
+    /// <see cref="MomentOfTheRollover"/>, so nothing is shared between threads.
+    /// </summary>
+    internal Func<string, bool>? BringInDiesAfterWriting { get; set; }
 
     // ---- The trail (activityTrail.mustRecord) ----------------------------
 

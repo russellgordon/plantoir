@@ -118,7 +118,6 @@ public sealed class RollOverFromTheMenuTests : IDisposable
         var course = workspace.Course("ICS3U");
 
         Assert.Equal(RollOverFromTheMenu.Website.Asked, RollOverFromTheMenu.WebsiteFor(_folder, course, 1, 2026));
-        Assert.Contains(legacy, AssistWorkspace.MarkersTheReleaseWalks(_folder, course, 1));
 
         var released = workspace.ReleaseSite(course, 1);
         Assert.Single(released.KeptFiles);
@@ -292,7 +291,7 @@ public sealed class RollOverFromTheMenuTests : IDisposable
         string directory = Path.Combine(_course, folder);
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "section1.json");
-        File.WriteAllText(path, $$"""{"name": "{{name}}"}""");
+        File.WriteAllText(path, $$"""{"id": "{{name}}", "name": "{{name}}"}""");
         return path;
     }
 

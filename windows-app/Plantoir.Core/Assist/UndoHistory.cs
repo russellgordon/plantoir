@@ -106,10 +106,6 @@ public sealed class UndoHistory
         }
 
         /// <summary>
-        /// Left without finishing, so nothing is remembered. A nested scope
-        /// does nothing at all here: the outermost call owns the entry.
-        /// </summary>
-        /// <summary>
         /// Finish as TWO entries, as the mac's dates-already-right rollover
         /// records them (#949 S7b2 fix): the files in <paramref name="laterPaths"/>
         /// become a later entry named <paramref name="laterDescription"/>, the
@@ -122,6 +118,10 @@ public sealed class UndoHistory
             _history!.EndInTwo(laterDescription, laterPaths);
         }
 
+        /// <summary>
+        /// Left without finishing, so nothing is remembered. A nested scope
+        /// does nothing at all here: the outermost call owns the entry.
+        /// </summary>
         public void Dispose()
         {
             if (_settled || !_owns) return;
