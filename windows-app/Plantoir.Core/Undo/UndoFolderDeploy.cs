@@ -236,11 +236,14 @@ internal static class UndoFolderDeploy
 
     private static int ErrorOf(Exception error) => error is UnauthorizedAccessException ? 5 : error.HResult & 0xFFFF;
 
+    /// <summary>Removes a copy of the move's own, even one that took a read-only file's attribute from the file it copies.</summary>
     private static void DeleteIfThere(string path)
     {
         try
         {
-            if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            if (!System.IO.File.Exists(path)) return;
+            System.IO.File.SetAttributes(path, FileAttributes.Normal);
+            System.IO.File.Delete(path);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
