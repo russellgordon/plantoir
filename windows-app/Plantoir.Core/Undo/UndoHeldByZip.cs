@@ -354,7 +354,8 @@ internal static class UndoHeldByZip
     /// teacher's and is never deleted here.
     /// </summary>
     /// <param name="neverWhollyMade">The step failed, was rolled back or was interrupted: a zip at its move's <c>from</c> in the held place was never listed for it, so it is renamed back to <c>heldBy</c>'s zip (listed under Archived, as a refused removal's archive always was), never deleted (the mac's <c>putBack</c>).</param>
-    internal static void ReleaseZipsInTheHeldPlace(UndoStep step, string root, IReadOnlySet<string>? namedOnTheList = null, bool neverWhollyMade = false)
+    /// <param name="namedByANewerStep">True for a held zip a NEWER step in the list's files (on the list or not) names by heldBy: it is never put back, whatever order the steps are released in (#949 E3g2's low; that step's own release deletes it, S1).</param>
+    internal static void ReleaseZipsInTheHeldPlace(UndoStep step, string root, IReadOnlySet<string>? namedOnTheList = null, bool neverWhollyMade = false, Func<string, bool>? namedByANewerStep = null)
     {
         foreach (UndoOp op in step.Ops)
         {
@@ -377,7 +378,8 @@ internal static class UndoHeldByZip
                 // #949 E3g2: never an archive a step on the list names (a restore of it holds it there).
                 if (neverWhollyMade)
                 {
-                    if (namedOnTheList is null || !namedOnTheList.Contains(from)) PutBack(from, heldBy.Zip, heldBy.Identity, root);
+                    bool namedElsewhere = (namedOnTheList is not null && namedOnTheList.Contains(from)) || (namedByANewerStep is not null && namedByANewerStep(from));
+                    if (!namedElsewhere) PutBack(from, heldBy.Zip, heldBy.Identity, root);
                 }
                 else held.Add((from, heldBy.Identity));
             }

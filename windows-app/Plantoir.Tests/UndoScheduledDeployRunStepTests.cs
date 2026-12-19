@@ -614,6 +614,50 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// (The D6b review's L1) The build ran without capture, so no report line
+    /// was handed over though its report file was written: nothing lands, the
+    /// deploy is still a step, and D2c's dropped line is in the trail.
+    /// </summary>
+    [Fact]
+    public void AReportWithNoLineHandedOverIsNotedAsDropped()
+    {
+        var (jobPath, task, work, lists, scheduler) = AJobSetForLater();
+        using (scheduler)
+        {
+            UndoForThisProcess list = lists.ForWorkingFolder(work);
+            LayAScheduleDeployStep(list, 1, task, "menu");
+            var (bytes, _, page) = AReportFor(work);
+            string? reportFile = null;
+            Assert.Equal(ScheduledRun.Ending.Deployed, ScheduledRun.Execute(jobPath, TheWorld(lists, (legs, text) =>
+            {
+                reportFile = ReportFileIn(text);
+                File.WriteAllBytes(reportFile!, bytes);
+                Hand(legs, "fingerprint\tfp-run", "leg\t0\t0", NetlifyLine);
+            })));
+
+            Assert.Single(DeployStepsOn(list));
+            Assert.DoesNotContain("date: 2026-09-08", File.ReadAllText(page));
+            Assert.False(File.Exists(reportFile), "the report file was left behind");
+            string trail = TrailText();
+            Assert.Equal(1, TimesIn(trail, UndoDeployRecord.RecordingWhatTheBuildFound));
+            Assert.Equal(1, TimesIn(trail, UndoDeployRecord.TheNextBuildFindsThemAgain));
+            Assert.DoesNotContain(UndoDeployRecord.TheReportWasDroppedNext, trail, StringComparison.Ordinal);
+        }
+    }
+
+    private static int TimesIn(string text, string words)
+    {
+        int count = 0;
+        int at = text.IndexOf(words, StringComparison.Ordinal);
+        while (at >= 0)
+        {
+            count++;
+            at = text.IndexOf(words, at + words.Length, StringComparison.Ordinal);
+        }
+        return count;
+    }
+
     /// <summary>(D6b 6) No leg succeeded: the report lands nothing and its file is removed.</summary>
     [Fact]
     public void TheReportFileIsRemovedAfterARunWithNoSuccessfulLeg()
@@ -672,5 +716,34 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
         Assert.Equal(2, keptLines);       // the captured line and the plain one, for the folder leg alone
         Assert.Equal(2, reportLines);     // the captured build and the plain one
         Assert.Contains("report`t", File.ReadAllText(script!));
+    }
+
+    /// <summary>
+    /// (Replaces D6b's must-fail row 7) A folder leg AHEAD of a web leg: the
+    /// kept place goes with the folder leg, by its own place in the list, and
+    /// the web leg carries none.
+    /// </summary>
+    [Fact]
+    public void AFolderLegAheadOfAWebLegKeepsItsOwnPlace()
+    {
+        using var scheduler = new FakeScheduler(Path.Combine(_folder, "ahead"));
+        string legs = Path.Combine(_folder, "ahead.legs");
+        string kept = Path.Combine(_folder, ".plantoir-undo-held", "deploy-k");
+        string? script = TaskScheduling.WriteWrapperScript("Plantoir-d6b-" + Guid.NewGuid().ToString("N"), _folder,
+            Path.Combine(_folder, "deploy.ps1"), "ICS3U", 1, CourseDirectory, Array.Empty<string>(),
+            [new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_folder, "out")),
+             new CourseConfiguration.DeployDestination("netlify", "")], "acct", legs,
+            [kept, null], null);
+        int keptLines = 0;
+        foreach (string line in File.ReadAllLines(script!))
+        {
+            if (line.Contains("--keep-replaced-in", StringComparison.Ordinal))
+            {
+                keptLines++;
+                Assert.Contains("--to-folder", line);
+                Assert.Contains(kept, line);
+            }
+        }
+        Assert.Equal(2, keptLines);       // the captured line and the plain one, for the folder leg alone
     }
 }

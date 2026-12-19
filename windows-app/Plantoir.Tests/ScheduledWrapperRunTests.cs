@@ -107,7 +107,9 @@ public class ScheduledWrapperRunTests : IDisposable
                                                      string deployBody = "Write-Host 'DEPLOY RAN'\nexit 0",
                                                      string destinationType = "local_folder",
                                                      IReadOnlyDictionary<string, string>? environment = null,
-                                                     string? destinationPath = null)
+                                                     string? destinationPath = null,
+                                                     IReadOnlyList<string?>? keptPlaces = null,
+                                                     string? buildReportPath = null)
     {
         // "work with spaces" by DEFAULT, deliberately. Every fixture here used
         // a space-free temp path at first, and that hid a real defect: the
@@ -127,7 +129,7 @@ public class ScheduledWrapperRunTests : IDisposable
             "ICS3U", 1, Path.Combine(work, "courses", "ICS3U"),
             Array.Empty<string>(),
             new[] { new CourseConfiguration.DeployDestination(destinationType, destinationPath ?? _root) },
-            "", _lastLegsPath, [], null);
+            "", _lastLegsPath, keptPlaces ?? [], buildReportPath);
         Assert.NotNull(script);
         // The file the PRODUCT wrote carries the byte order mark (#1112; the
         // review's L1): the copy below is written again, so it cannot show it.
@@ -351,6 +353,39 @@ public class ScheduledWrapperRunTests : IDisposable
         Assert.True(exitCode == 0, output);
         Assert.Equal(new[] { "leg\t0\t0" }, LegLines());
         ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder(name));
+    }
+
+    /// <summary>
+    /// (The D6b review's L2) A kept place and a report file, both under the
+    /// working folder "work with spaces", reach the deploy and the build of a
+    /// real run of the wrapper as themselves.
+    /// </summary>
+    [Fact]
+    public void AKeptPlaceAndAReportFileReachTheDeployAndTheBuild()
+    {
+        if (!PowerShellIsAvailable) return;
+        string work = WorkFolder();
+        string kept = Path.Combine(work, ".plantoir-undo-held", "deploy-k");
+        string reportFile = Path.Combine(work, "builds", "run.report.json");
+        string buildReceived = Path.Combine(_root, "build-args.txt");
+        string deployReceived = Path.Combine(_root, "deploy-args.txt");
+        string SaveArgs(string place) =>
+            "Set-Content -LiteralPath '" + place.Replace("'", "''") + "' -Value $args -Encoding utf8\n";
+
+        var (exitCode, output) = RunWrapper(SaveArgs(buildReceived) + "Write-Host 'Static build complete.'\nexit 0",
+            deployBody: SaveArgs(deployReceived) + "Write-Host 'DEPLOY RAN'\nexit 0",
+            keptPlaces: [kept], buildReportPath: reportFile);
+
+        Assert.True(exitCode == 0, output);
+        string[] buildArgs = File.ReadAllLines(buildReceived);
+        int reportAt = Array.IndexOf(buildArgs, "--report-preflight-changes");
+        Assert.True(reportAt >= 0 && reportAt + 1 < buildArgs.Length, string.Join(" | ", buildArgs));
+        Assert.Equal(reportFile, buildArgs[reportAt + 1]);
+        string[] deployArgs = File.ReadAllLines(deployReceived);
+        int keptAt = Array.IndexOf(deployArgs, "--keep-replaced-in");
+        Assert.True(keptAt >= 0 && keptAt + 1 < deployArgs.Length, string.Join(" | ", deployArgs));
+        Assert.Equal(kept, deployArgs[keptAt + 1]);
+        ScheduledHealthFindings.Take("ICS3U", 1, work);
     }
 
     /// <summary>

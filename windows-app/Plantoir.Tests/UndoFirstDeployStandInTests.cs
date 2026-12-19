@@ -487,6 +487,40 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         Assert.Equal(new UndoWebsiteLive.Version("d-new"), _host.Shown("netlify", "s-1"));
     }
 
+    // ---- D4c3's review, LOW 2: two paths with no test (#949 D line lows 4) ----------
+
+    [Fact]
+    public async Task ALostAnswerAndAHostNotAnsweringTheReadBackIsTheHostAlertAndKeepsTheList()
+    {
+        Deployed(FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        _host.LoseTheAnswer = true;
+        _host.TheLostUploadLands = false;
+        _host.AtEveryStandIn = () => _host.Show("cloudflare_pages", "p-1", new UndoWebsiteLive.NotAnswered());
+        UndoOutcome outcome = await Undo();
+        Assert.Equal(UndoRefusalKind.CouldNotWrite, outcome.Refusal?.Kind);
+        Assert.False(outcome.ClearedTheList);
+        Assert.True(StepIsOnTheList());
+        Assert.DoesNotContain(LinesWritten(), line => line["stoodIn"] is not null);
+        Assert.Contains("onePageLive cloudflare_pages p-1", _host.Calls());
+    }
+
+    [Fact]
+    public async Task ACloudflareSecondRoundWithALostAnswerRecordsTheNewPageAndRedoJudgesAgainstIt()
+    {
+        Deployed(FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
+        Assert.Equal(UndoOutcomeKind.Redone, (await Redo()).Kind);
+        _host.StandInVersion = "one-page-2";
+        _host.LoseTheAnswer = true;
+        Assert.Equal(UndoOutcomeKind.Undone, (await Undo()).Kind);
+        string second = new JsonObject { [Cloudflare] = Version("project", "p-1", "one-page-2") }.ToJsonString();
+        Assert.Equal(second, StoodInOf(LinesWritten().Last(line => (string?)line["event"] == "undone")));
+        Assert.Equal(second, JsonSerializerOf(_scribe.Fold().Steps[1].StoodIn));
+        Assert.Null(await UndoRedoChangedSince.ReasonFromTheHostAsync(_scribe.Fold().Steps[1], _host));
+        Assert.Equal(UndoOutcomeKind.Redone, (await Redo()).Kind);
+        Assert.Equal(new UndoWebsiteLive.Version("cf-new"), _host.Shown("cloudflare_pages", "p-1"));
+    }
+
     [Fact]
     public void TheRealHostWaitsOnTheJobWhenNoChildHoldsTheOutput()
     {

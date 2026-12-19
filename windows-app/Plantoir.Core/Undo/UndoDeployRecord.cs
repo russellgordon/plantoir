@@ -293,6 +293,9 @@ internal static class UndoDeployRecord
     /// <summary>What comes next when the build's report is dropped (the mac's words).</summary>
     internal const string TheReportWasDroppedNext = "A page or the settings changed during the upload; the next build finds them again.";
 
+    /// <summary>What comes next when a deploy set for later had a build that handed no line over (nothing changed during the upload); Russell's ruling of 2026-12-19.</summary>
+    internal const string TheNextBuildFindsThemAgain = "The next build finds them again.";
+
     /// <summary>
     /// As above, with the report of the build before the deploy
     /// (<paramref name="heldReport"/>, #1071 D2c): planned LAST into the same
