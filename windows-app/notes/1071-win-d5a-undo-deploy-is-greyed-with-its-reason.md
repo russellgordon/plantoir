@@ -17,6 +17,12 @@ Started 21:40 (2026-12-18); hard stop 23:30 (110 minutes). Base 9ed5934a8 (D4a2'
 
 The Windows menus draw no reason under any menu-bar item today. The "Available once ..." reasons (`SpecialNames.RenameCourseUnderWayMenuReason` and the rest, `CourseActivity.LongChangeMenuReason`) are shown beside buttons (`CourseSettingsView.xaml.cs` 839 to 848, `SaveStatus.Text`), never in a `MenuFlyoutItem`; `MainWindow.Menus.cs`, `MainWindow.Verbs.cs` and `MainWindow.xaml` have none. So, as the brief says, nothing new is drawn: `MainWindow.EditMenu.cs` is unchanged, the item is greyed with its title, and the reason is in the menu answer (`EditMenuItemShown.Reason`) for when Russell rules how it is drawn. No tooltip. No picture taken (there is nothing new to show).
 
+Later the same evening Russell ruled the drawing (Round 40 number 3: a separate greyed line directly under the item, as `SidebarPane.xaml.cs` 1132-1134 and 1183-1184 do). It arrived after this piece was past its budget, so it is NOT built here: it is the next piece, in `MainWindow.EditMenu.cs` / `MainWindow.xaml` only, reading `EditMenuItemShown.Reason`.
+
+## Proof (vmb, at 967abd020)
+
+Red at the tests-first commit 9b42c1fd8: `UndoDeployGreyedTests` 13 of 15 failed. Green at 967abd020: UndoDeployGreyedTests 15/15, UndoWebsiteHostOverHttpsTests 19/19, UndoDeployStepTests 12/12, UndoDeployWebHostTests 16/16, EditUndoMenuTests 10/10, EditUndoCommandsTests 8/8, AssistUndoIsEditUndoTests 10/10, UndoWriterScanTests 4 passed 1 skipped, NamedGapLedgerTests 8/8. Must-fail rows: `vm-tools/guest/1071-wd5a-mustfail.json` (9), not run by the writer.
+
 ## Interface rules relied on
 
 Apple HIG, Menus (read live 2026-12-18): "Show people when a menu item is unavailable." "An unavailable menu item often appears dimmed and doesn't respond to interactions." The greyed item keeps the step's title; Ctrl+Z on it does nothing (the window's existing `IsEnabled` path).
