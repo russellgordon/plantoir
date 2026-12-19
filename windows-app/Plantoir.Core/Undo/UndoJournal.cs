@@ -128,6 +128,13 @@ internal sealed class UndoJournal
 
     /// <summary>A test's seam: true for a journal built with its own <see cref="CanReach"/>; false for this process's list (<see cref="UndoForThisProcess"/>).</summary>
     internal bool TrustsItsOwnCanReach { get; init; } = true;
+
+    /// <summary>
+    /// #1071 eve batch 7: whether a kept folder's <c>&lt;pid&gt;</c> may be a
+    /// process running on this computer, judged by the id alone; true when it
+    /// cannot be told (<see cref="UndoKeptPlaceSweep"/>). A test's seam.
+    /// </summary>
+    internal Func<int, bool> KeptPlaceOwnerMayBeRunning { get; init; } = UndoKeptPlaceSweep.ProcessMayBeRunning;
     internal UndoProcessMemory Memory { get; }
     internal long SegmentBytes { get; }
 

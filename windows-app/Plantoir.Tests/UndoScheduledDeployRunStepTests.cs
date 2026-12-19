@@ -520,7 +520,8 @@ public sealed class UndoScheduledDeployRunStepTests : IDisposable
             Assert.True(folderOp >= 0, "no folderDeploy op");
             Assert.True(stamp > folderOp, "the stamp is not after the folder op");
             Assert.True(Directory.Exists(kept), "the recorded kept place was removed");
-            Assert.StartsWith(UndoDeployRecord.KeptFolderPrefix, Path.GetFileName(kept!));
+            // #1071 eve batch 7: the run's kept place names the run's own process, deploy-<pid>-<uuid>.
+            Assert.StartsWith(UndoDeployRecord.KeptFolderPrefix + Environment.ProcessId + "-", Path.GetFileName(kept!), StringComparison.Ordinal);
         }
     }
 

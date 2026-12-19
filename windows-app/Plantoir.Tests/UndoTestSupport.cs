@@ -82,7 +82,8 @@ internal sealed class UndoScribe : IDisposable
     private readonly Dictionary<string, string> _folderIds = new(StringComparer.Ordinal);
 
     /// <param name="segmentBytes">Where a new segment starts: 4 MiB as in the app, smaller where a test needs segments.</param>
-    internal UndoScribe(long segmentBytes = UndoJournal.SegmentBytesInTheApp)
+    /// <param name="keptPlaceOwnerMayBeRunning">#1071 eve batch 7: whether a kept folder's process may be running, for the sweep (this computer's process table when null).</param>
+    internal UndoScribe(long segmentBytes = UndoJournal.SegmentBytesInTheApp, Func<int, bool>? keptPlaceOwnerMayBeRunning = null)
     {
         _root = RunOwnedTempFolders.Create(FolderPrefix);
         Clock = new UndoTestClock(new DateTimeOffset(2026, 11, 14, 12, 0, 0, TimeSpan.Zero));
@@ -98,8 +99,14 @@ internal sealed class UndoScribe : IDisposable
         }
         Journal = new UndoJournal(JournalFolder, Clock, process => process is not null && _alive.Contains(process.Pid),
                                   step => UndoJournalChecks.FolderIsReachable(step, Clock), readRetry: TimeSpan.Zero,
-                                  memory: new UndoProcessMemory(), segmentBytes: segmentBytes);
+                                  memory: new UndoProcessMemory(), segmentBytes: segmentBytes)
+        {
+            KeptPlaceOwnerMayBeRunning = keptPlaceOwnerMayBeRunning ?? UndoKeptPlaceSweep.ProcessMayBeRunning,
+        };
     }
+
+    /// <summary>The working folder's own path (its key, <c>A</c> or <c>B</c>).</summary>
+    internal string FolderPath(string folder) => _folders[folder];
 
     internal UndoTestClock Clock { get; }
     internal UndoJournal Journal { get; }
