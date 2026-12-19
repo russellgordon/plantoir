@@ -144,7 +144,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             // The list opened off this thread too: opening it reads the
             // folder's identity file, which a cloud folder may have to fetch
             // (E1a's review, MEDIUM 1).
-            answers = await UndoMenuReading.JudgeOffTheUiThread(() => listFor(folder).Door());
+            answers = await UndoMenuReading.JudgeOffTheUiThread(() => listFor(folder).Door(), DeployFacts);
         }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException)
         {

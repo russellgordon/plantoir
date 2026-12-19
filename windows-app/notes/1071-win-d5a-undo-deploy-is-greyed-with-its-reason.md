@@ -1,0 +1,28 @@
+# #1071 D5a (Windows): Undo Deploy and Redo Deploy are greyed, with one line saying why
+
+Started 21:40 (2026-12-18); hard stop 23:30 (110 minutes). Base 9ed5934a8 (D4a2's head: dev plus the two folder pieces of Undo Deploy).
+
+## What landed
+
+- `Plantoir.Core/Undo/UndoDeployGreying.cs` (new): `UndoDeployFacts` (the one facts seam: connected, token present, now; each null when it cannot be told; `KnowsNothing` never greys; `Live` knows nothing under the test host, xUnit loaded), `UndoDeployGreying.Reason(step, backward, facts, root)` (the mac's `UndoDeployGreying.reason`, 75-127: connected asked once per step, the token only when connected, the time once; `ChangedAfterTheUndo` false, D5b's), `MadeAt` (ISO 8601 with or without fractions), `UndoDeployNetwork` (`NetworkInterface.GetIsNetworkAvailable()`; only "no connection" reads offline), `UndoDeployTokens.IsSaved` (presence only).
+- `UndoCredentialManager.IsSaved(target)` (`UndoWebsiteHostOverHttps.cs`): `CredRead`, then the blob's size only; the blob is never copied; `CredFree` at once. Not found (1168) is false; any other error is null (cannot tell, never greys). A Netlify token also reads present while the folder has deploy.ps1's legacy `courses\.internal\tokens.json` (deploy.ps1 still reads it and moves it into Credential Manager at the next deploy, 1626-1660), so it never greys wrongly.
+- `UndoDoor.JudgeForTheMenu(backward, deployFacts)`: after the round-4 changed-since grey, a deploy that would be enabled is greyed, titled, with the reason. `UndoMenuJudged.Reason`, `UndoMenuItem.Reason`, `EditMenuItemShown.Reason` carry it; nothing else sets it, so ruling 10's plain grey and round 4's titled grey keep none.
+- Held elsewhere wins, with no line (the mac's `answer`, `UndoMenuAnswer.swift` 626: `.heldElsewhere` before `.step`'s greying): `UndoMenuReading.WithHolds`.
+- `EditUndoMenu` takes the facts (`deployFacts`, the app's `UndoDeployFacts.Live` from `ForTheApp`, passed on by `ForFolder`, so the assistant window's "undo that" is greyed the same). Every fact is read inside `JudgeOffTheUiThread`'s `Task.Run`.
+- New refresh point: `NetworkChange.NetworkAvailabilityChanged` raises `EditMenuUndo.ListGivenBack` (the window already moves it to its own thread). Never a timer, never when the menu opens. Not proven live in the app (it is unpackaged, installed by Inno Setup, so the packaged-app question does not arise; switching the VM's network off was not tried tonight).
+- `NamedGapLedger.cs` 957: `undo.websiteReachCases` replayed by `UndoDeployGreyedTests.TheWebsiteReachCasesReplay` (its one changed-after-the-Undo row through `UndoDeployStep.GreyedReason`, the step-level reason checked to give nothing for it yet: D5b's).
+- Rider (D3a2's re-review): `UndoWebsiteHostOverHttpsTests.OneUndoDeployMakesExactlyOneHostAndUsesItForTheReadAndTheSwap`, through `EditUndoMenu.Choose`: a counting factory sees exactly one host, which got both the read-ahead and the roll-back.
+
+## The drawing: left undrawn
+
+The Windows menus draw no reason under any menu-bar item today. The "Available once ..." reasons (`SpecialNames.RenameCourseUnderWayMenuReason` and the rest, `CourseActivity.LongChangeMenuReason`) are shown beside buttons (`CourseSettingsView.xaml.cs` 839 to 848, `SaveStatus.Text`), never in a `MenuFlyoutItem`; `MainWindow.Menus.cs`, `MainWindow.Verbs.cs` and `MainWindow.xaml` have none. So, as the brief says, nothing new is drawn: `MainWindow.EditMenu.cs` is unchanged, the item is greyed with its title, and the reason is in the menu answer (`EditMenuItemShown.Reason`) for when Russell rules how it is drawn. No tooltip. No picture taken (there is nothing new to show).
+
+## Interface rules relied on
+
+Apple HIG, Menus (read live 2026-12-18): "Show people when a menu item is unavailable." "An unavailable menu item often appears dimmed and doesn't respond to interactions." The greyed item keeps the step's title; Ctrl+Z on it does nothing (the window's existing `IsEnabled` path).
+
+## Set aside (very unlikely; with the line that would show each)
+
+- A credential whose blob is only spaces reads present here, while the host's own reader trims it to none: Undo Deploy offered, and the move is refused (the trail's `undo or redo refused` line).
+- The credential store locked or not answering, or the network reading failing: offered; the move finds the truth (`undo or redo refused`, or D3a1's host alert).
+- Connected but the host cannot be reached (a captive portal): offered; D3a1's "did not answer" alert.

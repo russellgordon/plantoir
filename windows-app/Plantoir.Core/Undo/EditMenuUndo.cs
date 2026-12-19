@@ -101,6 +101,9 @@ public sealed class EditMenuUndo
         Models.CourseActivity.PublishChanged += () => ListGivenBack?.Invoke();
         Models.CourseActivity.FolderRenameChanged += () => ListGivenBack?.Invoke();
         Assist.AssistActivity.Changed += () => ListGivenBack?.Invoke();
+        // #1071 D5a: the network came or went (Undo Deploy greyed while
+        // offline): judged again on the system's event, never on a timer.
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += (sender, change) => ListGivenBack?.Invoke();
     }
 
     internal EditMenuUndo(EditUndoMenu menu, Action<UndoTrailLine>? trail)
