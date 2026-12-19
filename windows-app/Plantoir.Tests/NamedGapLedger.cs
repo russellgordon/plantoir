@@ -608,7 +608,6 @@ internal static class NamedGapLedger
     // the Windows copy of U5
     // the Windows copy of U7
     private const string Reason1071EveBatch1KeptFilesDeleted = "#1071 eve batch 1 (2026-12-18, Round 39 number 7): a step whose kept content is gone (contentMissing) says editUndoKeptFilesDeleted or editRedoKeptFilesDeleted (shared-rules.json -> undo.wording.keptFilesDeleted), whatever file it names, a Settings change with \"this change\"; the step leaves the list as ruling 22 already does. Windows builds it as batch 3; until then neither is said here";
-    private const string Reason1071EveBatch1RedoRemoveCourseQuestion = "#1071 eve batch 1 (2026-12-18, Round 39 number 3): Redo Remove Course's Obsidian question carries the scheduled deploys' sentence when the course has a deploy set for later (redoRemoveCourseObsidianQuestionWithScheduledDeploys, as removeCourseObsidianQuestionWithScheduledDeploys). Windows builds it as batch 5 (with E3f's RemoveTree case), and UndoWordingHeldHereTests finds it said as a C# literal with \\n breaks, so this row must go with it";
     private const string Reason899U7 = "the mac's u7-9 for #899 (2026-12-13): setting a deploy for later (scheduleDeploy, made by the sheet or either assistant) and cancelling one (cancelScheduledDeploy, made by the menu or either assistant) are each ONE section step whose one op is the external target scheduledDeploy:<label>, standing apart: a set from not set (or, setting the section again, from the earlier job) to the new job, a cancel from the job to not set; Undo puts the schedule back as it was (a job whose moment has passed is left apart and named), Redo does it again; a step of external ops alone names no file (undo-action-steps.json's scheduleDeploy, scheduleDeployReplacing and cancelScheduledDeploy, whose traces have no hashed path and no hand edit); Windows' copy of U7 makes its Task Scheduler task the same step and replays these (documentation 12); until then this replay makes no such step";
 
     /// <summary>
@@ -924,8 +923,7 @@ internal static class NamedGapLedger
         // #1071 eve batch 1 (2026-12-18): Round 39 numbers 7 and 3, both platforms; Round 40 number 2's four Windows rows are not held (D4a1 says them).
         Owed(UndoWordingHeldHere, 1071, V200, Reason1071EveBatch1KeptFilesDeleted,
              "editUndoKeptFilesDeleted", "editRedoKeptFilesDeleted"),
-        Owed(UndoWordingHeldHere, 1071, V200, Reason1071EveBatch1RedoRemoveCourseQuestion,
-             "redoRemoveCourseObsidianQuestionWithScheduledDeploys"),
+        // Round 39 number 3 (redoRemoveCourseObsidianQuestionWithScheduledDeploys) is said on Windows since #1092 eve batch 5 (RemoveCourseAsksAboutObsidianTests): none is held.
         // #1071 D4d: undo.stoodInCases is read by no Windows replay yet; held whole (Reason1071D4d: the mac's #1071 D4d, 2026-12-17: stoodIn on the undoing and undone lines of an Undo of a first deploy; Windows' copy of #1071 folds it).
         // #1071 D2: undo.websiteCheckCases and undo.deployStepCases are replayed on Windows since #1071 D1b (UndoDeployStepTests); undo.websiteReachCases is replayed on Windows since #1071 D5a (UndoDeployGreyedTests.TheWebsiteReachCasesReplay).
         // #1071 D2: the external family website and the op kind folderDeploy are read by Windows since #1071 D1b; the website family is read through the host seam since #1071 D3a1 (UndoMovePlaces); folderDeploy is read and moved by UndoFolderDeploy since #1071 D4a1.
