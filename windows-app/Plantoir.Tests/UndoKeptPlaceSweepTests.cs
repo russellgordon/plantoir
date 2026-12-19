@@ -243,6 +243,20 @@ public sealed class UndoKeptPlaceSweepTests : IDisposable
         Assert.False(Directory.Exists(ofAnother), "another working folder's first prune did not sweep");
     }
 
+    /// <summary>(6b) The sweep runs only after recovery, in the same hold: a prune with no recovery is refused and sweeps nothing.</summary>
+    [Fact]
+    public void TheSweepNeverRunsBeforeRecovery()
+    {
+        UndoScribe scribe = NewScribe();
+        string leftover = MakeKeptFolder(scribe, AGonePidsName);
+        MakeKeptFolder(scribe, AnotherStepsName);
+        StepNaming(scribe, 1, AnotherStepsName);
+        scribe.Journal.WithLock(writer => Assert.Throws<InvalidOperationException>(() => scribe.Journal.Prune(writer)));
+        Assert.True(Directory.Exists(leftover), "the sweep ran before recovery");
+        scribe.Prune();
+        Assert.False(Directory.Exists(leftover), "the first prune after recovery did not sweep");
+    }
+
     /// <summary>(7) While the list holds a line this version cannot read, nothing is swept: that line may name the folder.</summary>
     [Fact]
     public void ALineThatCannotBeReadStopsTheSweep()

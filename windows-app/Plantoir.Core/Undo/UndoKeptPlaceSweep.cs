@@ -76,7 +76,9 @@ internal static class UndoKeptPlaceSweep
             if (!step.Readable) return;
         }
         if (NewestWorkingFolderStep(folded) is not { } newest || journal.ReachedRoot(newest) is not { } root) return;
-        if (!SweptLists.TryAdd(listKey, 0)) return;
+        // Marked once the working folder is reached; the list's hold keeps
+        // two prunes of one list from running at once.
+        SweptLists[listKey] = 0;
         Sweep(root, KeptFolderNames(folded), journal.KeptPlaceOwnerMayBeRunning);
     }
 
