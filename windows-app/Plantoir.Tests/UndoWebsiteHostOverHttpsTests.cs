@@ -232,12 +232,17 @@ public sealed class UndoWebsiteHostOverHttpsTests
 
         Assert.Equal(UndoRefusalKind.CannotTellNow, outcome.Refusal?.Kind);
         Assert.NotEmpty(_http.Seen());
-        Assert.NotEmpty(lines);
+        // The menu's own "undo or redo refused" line for this outcome, and the alert it shows.
+        var judged = new UndoMenuJudged { Backward = true, IsEnabled = true, Name = "Deploy", Seq = 1, Course = "TST1O", Section = 1 };
+        lines.Add(EditUndoWording.RefusedTrailLine(judged, EditUndoWording.Reason(outcome) ?? "", outcome.ClearedTheList));
+        EditUndoSaid? said = EditUndoWording.WhatToSay(outcome, true, judged);
+        Assert.NotNull(said);
         foreach (UndoTrailLine line in lines)
         {
             string all = line.Words + " " + string.Join(" ", line.Kept ?? []) + " " + string.Join(" ", line.NoLongerInTheList ?? []);
             Assert.DoesNotContain(NetlifyToken, all, StringComparison.Ordinal);
         }
+        Assert.DoesNotContain(NetlifyToken, said!.Title + " " + said.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(NetlifyToken, outcome.Refusal?.Path ?? "", StringComparison.Ordinal);
     }
 
