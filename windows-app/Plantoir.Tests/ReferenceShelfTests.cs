@@ -53,6 +53,14 @@ public sealed class ReferenceShelfTests : IDisposable
 
     private string Trail() => File.Exists(TrailPath) ? File.ReadAllText(TrailPath) : "";
 
+    /// <summary>How each event the cases name begins its line: the trail holds what happened, not the event's name.</summary>
+    private static readonly Dictionary<string, string> LineOf = new()
+    {
+        ["reference course moved to a group"] = " moved ICS3U (ICS3U-2025) from ",
+        ["reference groups not changed"] = " did not move ICS3U (ICS3U-2025) to ",
+        ["reference group removed"] = " removed the group ",
+    };
+
     private static byte[]? TextBytes(JsonNode? text) => text is null ? null : new UTF8Encoding(false).GetBytes(text.ToString());
 
     private static byte[]? FileOf(JsonNode theCase)
@@ -403,7 +411,7 @@ public sealed class ReferenceShelfTests : IDisposable
             if (theCase["expectPlacements"] is { } placements)
                 Assert.True(Texts(placements).OrderBy(pair => pair.Key).SequenceEqual(now.Placements.OrderBy(pair => pair.Key)), name);
             string trail = Trail()[trailBefore..];
-            if (theCase["trail"] is { } line) Assert.True(trail.Contains(line.ToString(), StringComparison.Ordinal), $"{name}: {trail}");
+            if (theCase["trail"] is { } line) Assert.True(trail.Contains(LineOf[line.ToString()], StringComparison.Ordinal), $"{name}: {trail}");
             else Assert.True(trail == "", $"{name}: {trail}");
             foreach (ReferenceShelf.Entry one in entries)
                 Assert.True(manifests[one.FolderName].SequenceEqual(ReferenceFixtures.Manifest(Path.Combine(courses, one.FolderName))), name);
@@ -506,7 +514,7 @@ public sealed class ReferenceShelfTests : IDisposable
                 }
             }
             AssertRemoved();
-            Assert.Contains(theCase["trail"]!.ToString(), Trail(), StringComparison.Ordinal);
+            Assert.Contains(LineOf[theCase["trail"]!.ToString()], Trail(), StringComparison.Ordinal);
 
             Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
             Assert.True(before.AsSpan().SequenceEqual(ShelfBytes(courses)), $"{name}: an Undo did not give the file back");
