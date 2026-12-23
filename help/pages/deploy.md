@@ -77,8 +77,8 @@ To have a section deploy at a later time without you, see [Schedule a deploy for
 
 ## If it does not work
 
-- **An alert titled {{control:cannotDeployYet}} appears.** Something the deploy needs is missing, and the alert says what. Two examples are a Cloudflare Account ID, and the folder a course deploys into. When the Account ID is missing, the alert also has an {{control:openSettings}} button.
-- **{{control:deployButton}} is greyed.** The section is already being deployed, a copy of the course is being saved, or the working folder is still being made ready. Hold the pointer over the button: when the course is being previewed or deployed somewhere else on this {{machine}}, the button's help says so.
+- **An alert titled {{control:cannotDeployYet}} appears.** Something the deploy needs is missing, and the alert says what. One example is a Cloudflare Account ID. When that is missing, the alert also has an {{control:openSettings}} button.
+- **{{control:deployButton}} is greyed.** The section is already being deployed, a copy of the course is being saved, or the working folder is still being made ready. It is also greyed when the course deploys to a folder that is missing or cannot be written to. See [Deploy to a folder for your school's web space](page:folder-deploy). Hold the pointer over the button: the button's help says when the folder cannot be used. It also says when the course is being previewed or deployed somewhere else on this {{machine}}.
 - **There is no {{control:deployButton}} button.** The course is kept for reference, and {{menu:deploy}} is greyed for it too. A course kept for reference is never deployed.
 - **You pressed {{control:cancel}} on the question about later classes.** Nothing was deployed.
 - **The window says something went wrong.** It gives an explanation. See [A deploy did not work](page:deploy-failed).

@@ -4,6 +4,7 @@ checked: 2.0.0
 covers:
 - mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift
 - mac-app/QuartzTeachers/Models/CourseConfiguration.swift
+- mac-app/QuartzTeachers/Models/DeployFolder.swift
 - mac-app/QuartzTeachers/Views/Console/TaskProgressView.swift
 - contracts/shared-rules.json
 - contracts/app-rules.json
@@ -26,11 +27,13 @@ If your school gives you web space, a course can deploy into a folder on this {{
 ## Choose the folder
 
 1. In the sidebar, select the course. Its settings show.
-2. In the {{control:deployingPart}} part, open {{control:deployingPartDeployTo}} and choose {{control:deployToAFolderOnThisMac}}.
-3. Press {{control:deployingPartChooseFolderButton}} and choose the folder. You can make a new folder there. You can also type the folder's full location in the {{control:deployingPartFolderField}} field.
+2. In the {{control:deployingPart}} part, open {{control:deployingPartDeployTo}} and choose {{control:deployToAFolderOnThisMac}}. The first time, a window for choosing a folder opens.
+3. Choose the folder. You can make a new folder there.
+
+The folder's location then shows beside {{control:deployingPartFolderField}}. To use a different folder later, press {{control:deployingPartChooseFolderButton}}.
 
 {{picture:folder-deploy-1}}
-alt: The Deploying part of a course's settings set to a folder on this {{machine}}, with the Folder field and the Choose… button.
+alt: The Deploying part of a course's settings set to a folder on this {{machine}}, with the folder's location and the Choose… button.
 
 
 ## Deploy, then upload
@@ -59,6 +62,6 @@ A later deploy copies only the files that have changed. Upload again after each 
 
 ## If it does not work
 
-- **A sentence shows under the {{control:deployingPartFolderField}} field.** The text says what is wrong. No folder is chosen, or what you typed is not a full location. The folder does not exist, is a file, or cannot be written to. Press {{control:deployingPartChooseFolderButton}} to pick a folder or make one.
-- **An alert titled {{control:cannotDeployYet}} appears.** No folder is chosen. Choose one in the course's settings, and deploy again.
+- **{{control:deployButton}} is greyed, and the course's settings ask for a new folder.** They say: {{say:shared-rules#courseSettingsWording.deployFolderGone}} The folder was moved or deleted, it is on a drive that is not connected, or it cannot be written to. Connect the drive, or press {{control:deployingPartChooseFolderButton}} and choose a folder.
+- **{{control:deployButton}} is greyed, and no folder shows in the course's settings.** No folder is chosen. Press {{control:deployingPartChooseFolderButton}} and choose one.
 - **The copy into the folder did not finish.** Plantoir counts that as a failure, even if part of the website was copied, and does not say the section was deployed. Deploy again. See [A deploy did not work](page:deploy-failed).
