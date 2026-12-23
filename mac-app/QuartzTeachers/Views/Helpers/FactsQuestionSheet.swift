@@ -118,25 +118,7 @@ struct FactsQuestionSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Form {
-                Section {
-                    ForEach(question.rows) { (row: FactsQuestionRow) in
-                        LabeledContent(row.label) {
-                            Text(row.value)
-                                .multilineTextAlignment(.trailing)
-                                .textSelection(.enabled)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("\(identifier)Row")
-                    }
-                }
-            }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
-            // As tall as its rows: a sheet is hosted at the width it sets
-            // itself, so this is not the detail column's rigid sentence
-            // (`documentation/09-mac-app.md` → "A blank window").
-            .fixedSize(horizontal: false, vertical: true)
+            FactsQuestionFacts(rows: question.rows, identifier: identifier)
             HStack {
                 Spacer()
                 // Cancel leads and the action trails, as the Alerts page
@@ -176,6 +158,44 @@ struct FactsQuestionSheet: View {
         .onExitCommand {
             cancel()
         }
+    }
+}
+
+/// A question's facts, in two columns (#1000).
+struct FactsQuestionFacts: View {
+
+    // MARK: - Stored properties
+
+    let rows: [FactsQuestionRow]
+
+    /// Prefixes the rows' accessibility identifiers.
+    let identifier: String
+
+    /// The tint behind the facts.
+    static let tint: NSColor = NSColor.clear
+
+    // MARK: - Body
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(rows) { (row: FactsQuestionRow) in
+                    LabeledContent(row.label) {
+                        Text(row.value)
+                            .multilineTextAlignment(.trailing)
+                            .textSelection(.enabled)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("\(identifier)Row")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        // As tall as its rows: a sheet is hosted at the width it sets
+        // itself, so this is not the detail column's rigid sentence
+        // (`documentation/09-mac-app.md` → "A blank window").
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
