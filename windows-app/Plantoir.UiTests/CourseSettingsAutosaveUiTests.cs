@@ -234,7 +234,8 @@ public class CourseSettingsAutosaveUiTests
         app.SelectCourse(Code);
         Type(app, "Half");
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
-        Assert.True(Retry.WhileFalse(() => Name(path) == "Half", Patience).Result, "switching app did not write the name");
+        Assert.True(Retry.WhileFalse(() => Name(path) == "Half", Patience).Result,
+                    $"switching app did not write the name: the file says \"{Name(path)}\", the trail ends \"{File.ReadLines(Path.Combine(app.StateDirectory, "activity.txt")).LastOrDefault()}\"");
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
         app.BringToFront();
         Assert.True(Retry.WhileFalse(() => app.Find("courseNameField", "Course name").Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the field lost the keyboard");
