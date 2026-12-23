@@ -13,6 +13,6 @@ Departures from the brief:
 - Delete Archive writes nothing to the shelf's file; the stale entry is pruned by the next change. The trash door plans no other op in its step, and dropping the entry in a second step would make one action two.
 - `undo-action-steps.json` records Remove Group on an EMPTY group, since the file has no form for a `removeTree` (Remove Course is not in it either).
 - A zip that fails no longer leaves its partial file in Archived or Backups (`CourseArchiver.archive`).
-- The tests were written after the code; each must-fail row is a behaviour whose check should be seen red.
+- The tests were written after the code, then seen red with rows 1, 3, 7, 8 and 9 of the must-fail file applied together (the window test among them); rows 2, 4, 5 and 6 have not been run.
 
 Must-fail rows: `vm-tools/guest/mac-1002-b-remove-group-mustfail.json`.
