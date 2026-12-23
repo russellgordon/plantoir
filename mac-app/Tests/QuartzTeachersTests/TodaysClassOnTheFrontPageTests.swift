@@ -412,7 +412,7 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
         XCTAssertEqual(view.components(separatedBy: "todaysClassOffer()").count - 1, 2,
                        "todaysClassOffer() is declared once and called only from pressPreview()")
 
-        let start: String = try TodaysClassOnTheFrontPageTests.body(of: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> String? {", in: view)
+        let start: String = try TodaysClassOnTheFrontPageTests.body(of: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> SectionWindowControllers.PreviewAnswer? {", in: view)
         XCTAssertFalse(start.contains("todaysClass"), "startPreview() must never ask")
         XCTAssertFalse(start.contains("pressPreview"), "startPreview() must never ask")
 
@@ -749,7 +749,7 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
     }
 
     /// The text of a function, from its signature to the next `    func `.
-    private static func body(of signature: String, in source: String) throws -> String {
+    static func body(of signature: String, in source: String) throws -> String {
         let start: Range<String.Index> = try XCTUnwrap(source.range(of: signature), signature)
         let rest: Substring = source[start.upperBound...]
         if let next = rest.range(of: "\n    func ") {

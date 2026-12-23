@@ -219,6 +219,75 @@ final class SectionVerbsTests: XCTestCase {
         XCTAssertTrue(source.contains("pressPreview: { return startPreview() }"), "the window hands its answer over")
     }
 
+    /// #1033: a refusal the window has shown in its own alert gets no result
+    /// sheet as well; one it has not shown (a copy, a folder change, an
+    /// Undo) still gets it. Either way the answer carries the sentence, which
+    /// is what the assistant's window says.
+    func testARefusalTheWindowHasShownGetsNoSecondSheet() async throws {
+        let made = try AssistFixture.makeRunner(surface: .menu)
+        defer {
+            FakePreview.shared.previewRefusal = nil
+            FakePreview.shared.refusalIsShownInTheWindow = false
+            FakePreview.shared.forget()
+            SectionWindowControllers.shared.forgetAll()
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let sentence: String = "A refusal invented for this test."
+        let verbs: SectionVerbs = SectionVerbs(
+            folderPath: made.root.path, siteWork: StubSiteWork(),
+            today: { return CalendarDay(year: 2026, month: 9, day: 8)! }
+        )
+        for shown in [true, false] {
+            FakePreview.shared.register(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1, running: true)
+            FakePreview.shared.previewRefusal = sentence
+            FakePreview.shared.refusalIsShownInTheWindow = shown
+            let outcome: AssistToolOutcome = await verbs.perform(
+                SectionVerbs.rebuildPreview(course: "ICS3U", section: 1),
+                item: .rebuildPreview, courseCode: "ICS3U", sectionNumber: 1
+            )
+            XCTAssertEqual(outcome.summary, sentence)
+            XCTAssertEqual(
+                SectionDetailView.theTeacherHasSeenTheAnswer(
+                    outcome, item: .rebuildPreview, courseCode: "ICS3U", sectionNumber: 1
+                ),
+                shown, "shown in the window: \(shown)"
+            )
+        }
+    }
+
+    /// The window's half (#1033): every alert `startPreview` raises is also
+    /// its answer, marked as shown, and `runAtOnce` asks before its sheet.
+    func testEveryAlertOfStartPreviewIsAnsweredAsShown() throws {
+        let sources: URL = ActivityTrailWiringTests.productSourceFolderURL().appendingPathComponent("Views/Section")
+        let view: String = try String(contentsOf: sources.appendingPathComponent("SectionDetailView.swift"), encoding: .utf8)
+        let start: String = try TodaysClassOnTheFrontPageTests.body(of: "func startPreview(at request:", in: view)
+        let beforeTheWait: String = try XCTUnwrap(start.components(separatedBy: "Task { @MainActor").first)
+        let alerts: Int = beforeTheWait.components(separatedBy: "showPreviewRefusal(").count - 1
+        let answered: Int = beforeTheWait.components(separatedBy: "return showPreviewRefusal(").count - 1
+        XCTAssertEqual(alerts, 3)
+        XCTAssertEqual(answered, alerts)
+        let shows: String = try TodaysClassOnTheFrontPageTests.body(of: "func showPreviewRefusal(", in: view)
+        XCTAssertTrue(shows.contains("isShownInTheWindow: true"))
+        let verbs: String = try String(contentsOf: sources.appendingPathComponent("SectionDetailVerbs.swift"), encoding: .utf8)
+        let atOnce: String = try TodaysClassOnTheFrontPageTests.body(of: "func runAtOnce(", in: verbs)
+        XCTAssertTrue(atOnce.contains("SectionDetailView.theTeacherHasSeenTheAnswer("))
+    }
+
+    /// #1033: a preview refused because a folder of the course is being
+    /// renamed says so, in the sentence every other act gives.
+    func testAPreviewDuringAFolderRenameSaysTheRename() throws {
+        let folderPath: String = "/tmp/plantoir-preview-during-a-rename"
+        let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(
+            CourseActivity.beginFolderRename(folderPath: folderPath, courseCode: "ICS3U")
+        )
+        let during: SectionWindowControllers.PreviewAnswer = SectionDetailView.answerDuringALongChange(
+            folderPath: folderPath, courseCode: "ICS3U", sectionNumber: 1
+        )
+        CourseActivity.endFolderRename(claim)
+        XCTAssertEqual(during.sentence, CourseActivity.folderRenameIsUnderWay(course: "ICS3U"))
+        XCTAssertFalse(during.isShownInTheWindow, "no alert was raised, so the menu shows its sheet")
+    }
+
     // MARK: - The gate
 
     /// A course kept for reference: every writing call from the menu is

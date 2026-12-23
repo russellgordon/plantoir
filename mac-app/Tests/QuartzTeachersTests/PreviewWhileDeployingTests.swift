@@ -98,7 +98,7 @@ final class PreviewWhileDeployingTests: XCTestCase {
     /// a port is leased, before other programs' leases are read. Read from
     /// the source because nothing in the suite constructs the view.
     func testStartPreviewAsksBeforeAnythingIsTaken() throws {
-        let body: String = try codeLines(of: "SectionDetailView.swift", from: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> String? {",
+        let body: String = try codeLines(of: "SectionDetailView.swift", from: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> SectionWindowControllers.PreviewAnswer? {",
                                           to: "        Task { @MainActor in")
         let asked: Range<String.Index> = try XCTUnwrap(
             body.range(of: "SectionDetailView.refusalWhileThisSectionDeploys("),
@@ -234,7 +234,7 @@ final class PreviewWhileDeployingTests: XCTestCase {
             ran += 1
         }
         XCTAssertEqual(ran, cases.count, "A case was not run.")
-        let body: String = try codeLines(of: "SectionDetailView.swift", from: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> String? {",
+        let body: String = try codeLines(of: "SectionDetailView.swift", from: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> SectionWindowControllers.PreviewAnswer? {",
                                           to: "        Task { @MainActor in")
         XCTAssertTrue(body.contains("SectionDetailView.previewDeclinedSentence("),
                       "startPreview chooses its lease-layer sentence somewhere else")

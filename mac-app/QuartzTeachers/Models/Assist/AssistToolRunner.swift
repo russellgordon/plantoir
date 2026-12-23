@@ -2296,14 +2296,15 @@ final class AssistToolRunner {
         guard case .success(let located) = found else {
             return AssistToolOutcome.refused(refusal(from: found).message)
         }
-        var message: String = await bringThePreviewUpToDate(
+        let answer: SectionWindowControllers.PreviewAnswer = await answerOfBringingThePreviewUpToDate(
             for: located.course, sectionNumber: located.sectionNumber, afterAChange: false
         )
+        var message: String = answer.sentence
         // The one sentence on this path that asks to be asked again (#457).
         if surface == .menu && message == AssistWording.courseIsBeingCopied(course: located.course.code) {
             message = AssistWording.courseIsBeingCopiedFromTheMenu(course: located.course.code)
         }
-        return AssistToolOutcome.wrote(message, detail: message)
+        return AssistToolOutcome.wrote(message, detail: message, isShownInTheWindow: answer.isShownInTheWindow)
     }
 
     /// Open in Obsidian, asked of the assistant (#610): the section window's
@@ -2793,23 +2794,33 @@ final class AssistToolRunner {
     ///   out in time. Nobody can be shown anything, so the site is brought
     ///   up to date on disk and the answer says so plainly rather than
     ///   claiming a preview that does not exist.
+    private func bringThePreviewUpToDate(
+        for course: Course, sectionNumber: Int
+    ) async -> String {
+        return await answerOfBringingThePreviewUpToDate(
+            for: course, sectionNumber: sectionNumber, afterAChange: true
+        ).sentence
+    }
+
+    /// `bringThePreviewUpToDate`, with whether the section's window has
+    /// already shown the answer (#1033).
     ///
     /// `afterAChange` is false only for `rebuild_preview` itself: everywhere
     /// else this runs after a change that has ALREADY been written, so
     /// nothing it says to an outside assistant may read as a refusal (#433).
-    private func bringThePreviewUpToDate(
-        for course: Course, sectionNumber: Int, afterAChange: Bool = true
-    ) async -> String {
+    private func answerOfBringingThePreviewUpToDate(
+        for course: Course, sectionNumber: Int, afterAChange: Bool
+    ) async -> SectionWindowControllers.PreviewAnswer {
         // Before anything is stopped (#351's second review, SF1): while a copy
         // of the course is being zipped the window's own Preview refuses, so
         // stopping a running preview first would end it and start nothing.
         if let folder = workspace.workspaceURL,
            CourseActivity.courseIsBeingCopied(folderPath: folder.path, courseCode: course.code) {
-            return AssistWording.courseIsBeingCopied(course: course.code)
+            return SectionWindowControllers.PreviewAnswer(sentence: AssistWording.courseIsBeingCopied(course: course.code))
         }
         if let folder = workspace.workspaceURL,
            CourseActivity.courseIsRenamingAFolder(folderPath: folder.path, courseCode: course.code) {
-            return CourseActivity.folderRenameIsUnderWay(course: course.code)
+            return SectionWindowControllers.PreviewAnswer(sentence: CourseActivity.folderRenameIsUnderWay(course: course.code))
         }
         // A preview of a section cannot start while this copy of Plantoir is
         // deploying that same section (#381). Asked here, before a window is
@@ -2825,9 +2836,9 @@ final class AssistToolRunner {
             WorkLeaseRegistry.noteDeclinedWhileItsSectionDeploys(
                 courseCode: course.code, sectionNumber: sectionNumber
             )
-            return AssistWording.sectionIsBeingDeployed(
+            return SectionWindowControllers.PreviewAnswer(sentence: AssistWording.sectionIsBeingDeployed(
                 course: course.code, section: String(sectionNumber)
-            )
+            ))
         }
         // An outside assistant (#433, Russell 2026-10-03). It has no window,
         // so whatever it does here is the headless rebuild, which would end
@@ -2840,18 +2851,18 @@ final class AssistToolRunner {
         if surface == .mcp {
             switch outsideChangeMeets(course, section: sectionNumber) {
             case .previewServed:
-                return leftTheOpenPreviewAlone(course: course, sectionNumber: sectionNumber, afterAChange: afterAChange)
+                return SectionWindowControllers.PreviewAnswer(sentence: leftTheOpenPreviewAlone(course: course, sectionNumber: sectionNumber, afterAChange: afterAChange))
             case .building(let holding):
                 if afterAChange {
-                    return AssistWording.changesAreSavedWhileTheCourseIsBuilt(
+                    return SectionWindowControllers.PreviewAnswer(sentence: AssistWording.changesAreSavedWhileTheCourseIsBuilt(
                         course: course.code, section: String(sectionNumber)
-                    )
+                    ))
                 }
                 WorkLeaseRegistry.noteDeclined(
                     act: WorkLeaseRegistry.assistantsAct("rebuild"), courseCode: course.code,
                     sectionNumber: sectionNumber, holding: holding
                 )
-                return AssistWording.courseIsBeingBuilt(course: course.code)
+                return SectionWindowControllers.PreviewAnswer(sentence: AssistWording.courseIsBeingBuilt(course: course.code))
             case .clear:
                 break
             }
@@ -2865,7 +2876,7 @@ final class AssistToolRunner {
                 act: WorkLeaseRegistry.assistantsAct("rebuild"), courseCode: course.code,
                 sectionNumber: sectionNumber, holding: holding
             )
-            return builtElsewhereSentence(for: course)
+            return SectionWindowControllers.PreviewAnswer(sentence: builtElsewhereSentence(for: course))
         }
         if sectionWindow(for: course, sectionNumber: sectionNumber) == nil {
             _ = await revealSectionOnScreen(course: course, sectionNumber: sectionNumber)
@@ -2887,9 +2898,9 @@ final class AssistToolRunner {
             if let refusal = window.startPreview() {
                 return refusal
             }
-            return AssistWording.previewIsRebuilding(
+            return SectionWindowControllers.PreviewAnswer(sentence: AssistWording.previewIsRebuilding(
                 course: course.code, section: String(sectionNumber)
-            )
+            ))
         }
 
         let rebuild: AssistSiteWorkResult = await siteWork.rebuildPreview(
@@ -2902,19 +2913,19 @@ final class AssistToolRunner {
                 // assistant has made, still said as saved (#433).
                 if surface == .mcp && afterAChange {
                     if case .previewServed = outsideChangeMeets(course, section: sectionNumber) {
-                        return leftTheOpenPreviewAlone(course: course, sectionNumber: sectionNumber, afterAChange: true)
+                        return SectionWindowControllers.PreviewAnswer(sentence: leftTheOpenPreviewAlone(course: course, sectionNumber: sectionNumber, afterAChange: true))
                     }
-                    return AssistWording.changesAreSavedWhileTheCourseIsBuilt(
+                    return SectionWindowControllers.PreviewAnswer(sentence: AssistWording.changesAreSavedWhileTheCourseIsBuilt(
                         course: course.code, section: String(sectionNumber)
-                    )
+                    ))
                 }
-                return builtElsewhereSentence(for: course)
+                return SectionWindowControllers.PreviewAnswer(sentence: builtElsewhereSentence(for: course))
             }
-            return rebuild.message
+            return SectionWindowControllers.PreviewAnswer(sentence: rebuild.message)
         }
-        return AssistWording.builtWithNoWindowOpen(
+        return SectionWindowControllers.PreviewAnswer(sentence: AssistWording.builtWithNoWindowOpen(
             course: course.code, section: String(sectionNumber)
-        )
+        ))
     }
 
     /// An outside assistant's change, or its rebuild, left another program's

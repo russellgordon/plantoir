@@ -32,6 +32,19 @@ import Foundation
 @MainActor
 final class SectionWindowControllers {
 
+    /// What a preview that was asked for is answered with (#1033).
+    struct PreviewAnswer: Equatable {
+
+        // MARK: - Stored properties
+
+        let sentence: String
+
+        /// True when the section's window has already shown the sentence, in
+        /// its own alert or in the Coverage tab: a menu command then shows
+        /// it no second time.
+        var isShownInTheWindow: Bool = false
+    }
+
     // MARK: - Types
 
     /// Which section a window is showing.
@@ -86,9 +99,9 @@ final class SectionWindowControllers {
 
         let previewState: () -> PreviewState
 
-        /// Presses this window's Preview and answers with the sentence it
-        /// was refused with, or nil when it went ahead (#1033).
-        let pressPreview: () -> String?
+        /// Presses this window's Preview and answers with what it was
+        /// refused with, or nil when it went ahead (#1033).
+        let pressPreview: () -> PreviewAnswer?
 
         /// Asynchronous, and that is the whole point of it.
         ///
@@ -163,7 +176,7 @@ final class SectionWindowControllers {
         /// The caller that reports to the teacher reads the answer; one that
         /// only wants the preview back need not.
         @discardableResult
-        func startPreview() -> String? {
+        func startPreview() -> PreviewAnswer? {
             return pressPreview()
         }
     }

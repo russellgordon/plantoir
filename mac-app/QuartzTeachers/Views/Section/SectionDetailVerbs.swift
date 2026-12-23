@@ -280,8 +280,9 @@ extension SectionDetailView {
                 call, item: item, courseCode: course.code, sectionNumber: sectionNumber
             )
             refreshEditedMarker()
-            if item == .rebuildPreview
-                && outcome.summary == AssistWording.previewIsRebuilding(course: course.code, section: String(sectionNumber)) {
+            if SectionDetailView.theTeacherHasSeenTheAnswer(
+                outcome, item: item, courseCode: course.code, sectionNumber: sectionNumber
+            ) {
                 return
             }
             let ownSheetIsUp: Bool = working != nil && verbSheet?.id == working?.id
@@ -301,6 +302,21 @@ extension SectionDetailView {
                 }
             }
         }
+    }
+
+    /// Whether Rebuild Preview's answer needs no sheet: the teacher is
+    /// watching the rebuild, or the window has just shown the refusal in its
+    /// own alert and would say it twice (#1033).
+    static func theTeacherHasSeenTheAnswer(
+        _ outcome: AssistToolOutcome, item: SubjectMenuRules.Item, courseCode: String, sectionNumber: Int
+    ) -> Bool {
+        if item != .rebuildPreview {
+            return false
+        }
+        if outcome.isShownInTheWindow {
+            return true
+        }
+        return outcome.summary == AssistWording.previewIsRebuilding(course: courseCode, section: String(sectionNumber))
     }
 
     /// Where the answer to a function with no sheet of its own goes.

@@ -28,6 +28,9 @@ final class FakePreview {
 
     /// The sentence the window's Preview is refused with (#1033), or nil.
     var previewRefusal: String?
+
+    /// Whether the window shows that refusal in its own alert.
+    var refusalIsShownInTheWindow: Bool = false
     private var watchedURL: URL?
     private var textWhenWatched: String?
 
@@ -79,7 +82,9 @@ final class FakePreview {
                 pressPreview: { [weak self] in
                     if let refusal = self?.previewRefusal {
                         self?.events.append("start-refused")
-                        return refusal
+                        return SectionWindowControllers.PreviewAnswer(
+                            sentence: refusal, isShownInTheWindow: self?.refusalIsShownInTheWindow ?? false
+                        )
                     }
                     self?.noteWriteIfItHappened()
                     self?.state = .showing
