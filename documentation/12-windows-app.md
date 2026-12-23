@@ -18713,11 +18713,11 @@ Notes: `windows-app/notes/949-e3f.md`, `949-e3g.md`, `1092-eve-batch-5-win-redo-
 
 ### What Windows has built: naming the program that holds a file (Round 38)
 
-When Windows says a file is in use, the refusal names the program if exactly one is known to hold it and says "another program" otherwise (`IProgramUsingAFile`, `EditUndoWording.ShownInUse`). A teacher's page keeps its own sentence.
+When an Undo or Redo is refused because a file that is not a teacher's page is in use, the message names the program if Windows' Restart Manager gives one name for every holder, and says "another program" otherwise (`IProgramUsingAFile`, `EditUndoWording.ShownInUse`, `editUndoInUseByAProgram` and its three siblings). It is said only for a sharing violation or a holder other than Plantoir. A teacher's page keeps "“page” could not be changed". The Mac never says these: there, one program cannot stop another changing a file (Round 38 number 8).
 
 ### What the Mac need only know from these pieces
 
-The Mac has each behaviour above already; Windows copied it. The differences, none of which the Mac has to match:
+The Mac has each behaviour above already, except naming the program that holds a file, which is Windows' alone; Windows copied the rest. The differences, none of which the Mac has to match:
 
 - **D4c1.** The one page is uploaded by `deploy.ps1` under PowerShell, held in a Job Object with a completion port, because Windows has no process group to wait on.
 - **D4c1, both platforms.** The page is uploaded to the website the section's record names; the step's website is compared only afterwards. The two agree in every way the review could find.

@@ -23,7 +23,7 @@ The notes of every piece merged since 2026-12-17, folded. Details: documentation
 - **Windows #1071 D1a to D2c, D6a to D6b:** every deploy the app makes, scheduled ones included, is one step holding its websites, folders, records and what its build found. Owed to #1097 on both platforms: `deploy.py`'s own rebuild under a deploy's leg still writes outside the step.
 - **Windows #1071 D3a1 to D5b:** Undo Deploy and Redo Deploy put back a website, a folder and a first deploy (the one page), settle what was cut off, and are greyed with the reason on a line under the item.
 - **Windows #949 E3f, E3g, #1092:** Remove Course asks before it closes a course open in Obsidian; an undone removal is not listed under Archived.
-- **Windows Round 38 and the D line lows:** a file in use names the program that holds it; the lows of the deploy reviews are in `windows-app/notes/949-win-d-line-lows.md`.
+- **Windows Round 38 and the D line lows:** a file in use names the program that holds it (Windows only). #1112: one function quotes text for PowerShell, and the scheduled deploy's wrapper is written as UTF-8 with a BOM, so accents in it survive. The other lows are in `windows-app/notes/949-win-d-line-lows.md`.
 - **Both, #1071 eve batches 1, 2, 3, 6 and 7:** a step whose kept files are gone says so; kept copies no step owns are removed.
 - **Mac #899 C, D and E, #1098, #1099, #1111, #1114, #1094:** documentation 09. **Mac #1095, #1108:** `verify.sh` runs 44 standard-library checks four at a time (`VERIFY_JOBS`), and the port blocks check is faster.
 

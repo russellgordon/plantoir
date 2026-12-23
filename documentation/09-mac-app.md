@@ -24906,9 +24906,12 @@ Tests of the stopped-step classes (`UndoRestoreSetAsideTests`, `StartOfYearResto
 Notes: `mac-app/notes/`, by issue number.
 
 - **Get Ready's own undo mode is gone (Mac C).** Edit ▸ Undo is the way back.
+- **The front page's runner is registered at the app's start (Mac D).** `UndoAppStartUp.registerTheAppsMaintainers` runs from `PlantoirMain.main`, before any window. Without it the real app could not run a step's `recompute sectionFrontPage`, which publishing and hiding pages record; only the tests had registered it.
+- **A file that cannot be written (Mac E, Round 38).** For a file that is not a teacher's page, the message says whether it is locked or read-only (`editUndoFileLocked`, `editUndoFileReadOnly`). The Mac never says that another program is using a file.
+- **Remove Course (Mac E, Round 38 number 2).** The Obsidian question carries the plain question's sentence about deploys set for later.
 - **Kept files gone (#1071 batch 2).** Every Undo or Redo refused because a step's kept files were deleted says `editUndoKeptFilesDeleted` or `editRedoKeptFilesDeleted`, whatever file the refusal names; a Settings change says it with "this change".
 - **Kept copies no step owns (#1071 batch 6).** They are removed when the list is next pruned, by the contract's `keptPlaceSweepCases`: a folder is kept while the process its name carries is running, and a name of any other shape is kept.
 - **Redo Remove Course (#1092).** When the course has deploys set for later, the Obsidian question says so.
-- **A refused move of a deploy's folder (#1111).** The files already moved are put back, each judged on its own; a move that cannot be put back stays in flight, and choosing the item again finishes it. A folder move cut off part way is put back when Plantoir next starts.
+- **A refused move of a deploy's folder (#1111).** The files already moved are put back, each judged on its own; a move that cannot be put back stays in flight, and choosing the item again finishes it. A folder move cut off part way is put back when Plantoir next starts. A file changed by hand is never moved or overwritten.
 - **The archive of a removal (#1114).** The prune knows the archive a removal made, and never deletes one a step on the list still names. A new archive never takes a name already in Archived or in the held place: the time in its name steps on one second until the name is free (Windows waits for the clock instead).
 - **The deploy's record (#1098, #1099).** A run ends only after its last line has been read, so the line saying what a deploy replaced is not lost; and a folder deploy records the section's folder, not the one above it.
