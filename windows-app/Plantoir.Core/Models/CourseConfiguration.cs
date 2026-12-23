@@ -764,8 +764,42 @@ public sealed class CourseConfiguration
         catch { return; }
         JObject? lastRead = null;
         try { if (_lastSavedData.Length > 0) lastRead = ParseObject(_lastSavedData); } catch { lastRead = null; }
-        _values = lastRead is null ? onDisk : Merged(lastRead, onDisk, _values).Written;
+        JObject mine = _values;
+        _values = lastRead is null ? onDisk : Merged(lastRead, onDisk, mine).Written;
+        if (lastRead is not null) KeepOnlyTheAddressesTyped(mine, lastRead, onDisk);
         _lastSavedData = data;
+    }
+
+    /// <summary>
+    /// The custom domains are one setting for every section: only the
+    /// addresses typed in <paramref name="mine"/> since <paramref name="lastRead"/>
+    /// are kept, the rest are the file's (the mac's <c>takeWhatWasTyped</c>).
+    /// </summary>
+    private void KeepOnlyTheAddressesTyped(JObject mine, JObject lastRead, JObject onDisk)
+    {
+        const string key = "custom_domains";
+        if (JToken.DeepEquals(mine[key], lastRead[key])) return;   // nothing typed: already the file's
+        if (onDisk[key] is { } stored) _values[key] = stored.DeepClone();
+        else _values.Remove(key);
+
+        var typedCopy = new CourseConfiguration(mine, []);
+        var earlierCopy = new CourseConfiguration(lastRead, []);
+        var sectionKeys = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (JObject values in new[] { mine, lastRead })
+        {
+            if (values[key] is not JObject outer || outer["sections"] is not JObject sections) continue;
+            foreach (JProperty each in sections.Properties()) sectionKeys.Add(each.Name);
+        }
+        foreach (string sectionKey in sectionKeys)
+        {
+            if (!sectionKey.StartsWith("section", StringComparison.Ordinal)
+                || !int.TryParse(sectionKey["section".Length..], out int section)) continue;
+            foreach (string destinationType in DestinationTypesWithAnAddress)
+            {
+                string typed = typedCopy.CustomDomain(section, destinationType);
+                if (typed != earlierCopy.CustomDomain(section, destinationType)) SetCustomDomain(section, destinationType, typed);
+            }
+        }
     }
 
     /// <summary>

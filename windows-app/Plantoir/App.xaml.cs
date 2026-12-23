@@ -545,7 +545,8 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Finishes what is being typed in every window's Course Settings, and
+    /// Finishes what is being typed in every window's Course Settings and in
+    /// the Settings window (an Account ID), and
     /// returns once every write has ended (#986 c): the quit an update asks
     /// for raises no window's Closing, where a close does the same. A write
     /// that fails has ended too. Callable on any thread; the fields are read
@@ -561,6 +562,8 @@ public partial class App : Application
                 try { window.FinishWhatIsTypedInCourseSettings(); }
                 catch (Exception ex) { LogDiagnostic($"finishing what is typed before an update: {ex.Message}"); }
             }
+            // The Settings window's own change, as a close commits it.
+            Views.SettingsWindow.CommitWhatIsTyped();
             finished.SetResult();
         }
         if (_uiThread is null || _uiThread.HasThreadAccess) finish();
@@ -570,6 +573,7 @@ public partial class App : Application
             finished.SetResult();
         }
         await finished.Task;
+        await Settings.WhenTheChangesInHandEnd();
         await SettingsAutosave.WhenEveryWriteEnds();
     }
 

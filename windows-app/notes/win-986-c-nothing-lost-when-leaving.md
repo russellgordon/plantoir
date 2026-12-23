@@ -20,17 +20,17 @@ Started 05:38 on 2026-12-23; hard stop 07:08. Base 1b1de9a4c of the Mac's branch
 ## How it works now
 - `TakeTheWaitingChangesAsTheyAreNow` holds a setting back only when it was typed in since the change was lined up.
 - `EveryEditEnded(afterTheWait: true)`: the close that comes back begins only what was typed since.
-- `App.FinishWhatIsTypedInEveryWindow` runs before an update's installer starts.
+- `App.FinishWhatIsTypedInEveryWindow` runs before an update's installer starts. It also commits an Account ID typed in the Settings window and waits for its write.
+- Courses read again keep only the address typed here; another section's address comes from the file (`CourseConfiguration.RebaseOn`).
 - On switching app `PutRight` leaves a half-typed address in its box (`_staysHalfTyped`), as the Mac does. Enter or leaving the field shows the good one. An emptied course name still fills with its title, as the contract says.
 
 ## Not proven
 - The box that keeps a half-typed address when the form is drawn again (`BuildFormKeepingTheField`) has no test.
-- The update's offer is a dialog and takes the keyboard from the field first, so a window test cannot show the loss; the source test pins the order.
+- An update's quit with text still typed has no window test; the source test pins the order. The offer is a dialog and takes the keyboard from the field first, but an update held for work under way installs by itself once the work ends (`AppUpdater.InstallWhenFreeAsync(askedAgain: true)`), with no new offer, so a teacher can be typing then. To be tried by hand at the next update rehearsal.
 - Log out and restart: by reading, the same Closing path.
 
 ## Set aside
 - A course renamed from a second window while a change to it waits: written to the old path, so it fails with the trail line.
-- Settings' own Account ID during an update's quit: committed there, its write not waited for.
 
 ## One failure not explained
 `SwitchingAppWritesTheName...` failed once, on the tests-first commit, in the first window run after the VM woke: ten seconds after the window was minimised the name was not in the file. The same commit then passed four times and the finished code seven. That run's trail was not kept; the test now prints the trail's end when it fails.

@@ -97,12 +97,21 @@ public sealed class SettingsWindow : Window
     /// </summary>
     public static void NoteBeforeQuit()
     {
-        try
-        {
-            _ = _open?._deploying.NoteTheChange();
-            _open?._assistant.DetachFromStores();
-        }
+        CommitWhatIsTyped();
+        try { _open?._assistant.DetachFromStores(); }
         catch (Exception ex) { App.LogDiagnostic($"Settings at quit: {ex.Message}"); }
+    }
+
+    /// <summary>
+    /// Begins the write of an Account ID typed and not yet committed, and
+    /// nothing else: the window stays as it is, since an update's installer
+    /// may not start. The write is waited for with
+    /// <c>AppSettings.WhenTheChangesInHandEnd</c>. On the windows' thread.
+    /// </summary>
+    public static void CommitWhatIsTyped()
+    {
+        try { _ = _open?._deploying.NoteTheChange(); }
+        catch (Exception ex) { App.LogDiagnostic($"finishing Settings: {ex.Message}"); }
     }
 
     private SettingsWindow()

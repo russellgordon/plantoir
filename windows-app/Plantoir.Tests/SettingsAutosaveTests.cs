@@ -1019,6 +1019,46 @@ public sealed partial class SettingsAutosaveTests : IDisposable
         Assert.True(finishes > 0 && finishes < starts, "the installer starts with settings still typed and not written");
     }
 
+    /// <summary>The review of #986 c, LOW 1: the Settings window's own change (an Account ID typed) is committed on the windows' thread and waited for, as a close waits for it.</summary>
+    [Fact]
+    public void AQuitToInstallAnUpdateWaitsForTheSettingsWindowsOwnChange()
+    {
+        string app = AppSource("App.xaml.cs");
+        int from = app.IndexOf("public static async Task FinishWhatIsTypedInEveryWindow()", StringComparison.Ordinal);
+        string finishing = app[from..app.IndexOf("\n    }\n", from, StringComparison.Ordinal)];
+        int commits = finishing.IndexOf("Views.SettingsWindow.CommitWhatIsTyped();", StringComparison.Ordinal);
+        int handedOver = finishing.IndexOf("finished.SetResult();", StringComparison.Ordinal);
+        int waits = finishing.IndexOf("await Settings.WhenTheChangesInHandEnd();", StringComparison.Ordinal);
+        Assert.True(commits > 0 && commits < handedOver, "an Account ID typed is not committed before the installer starts");
+        Assert.True(waits > finishing.IndexOf("await finished.Task;", StringComparison.Ordinal), "the Account ID's write is not waited for");
+    }
+
+    /// <summary>The review of #986 c, LOW 2: every section's address is one setting, so a re-read keeps only the address typed here and takes the file's for the rest.</summary>
+    [Fact]
+    public void AReReadKeepsOnlyTheAddressTypedHere()
+    {
+        var start = CourseConfiguration.Load(ConfigPath);
+        start.SetCustomDomain(1, "cloudflare_pages", "one.example.com");
+        start.SetCustomDomain(2, "cloudflare_pages", "two.example.com");
+        start.SetCustomDomain(3, "cloudflare_pages", "three.example.com");
+        start.Write(ConfigPath);
+        var typedHere = CourseConfiguration.Load(ConfigPath);
+        typedHere.SetCustomDomain(1, "cloudflare_pages", "typed.example.com");
+        typedHere.SetCustomDomain(3, "cloudflare_pages", "");
+        var elsewhere = CourseConfiguration.Load(ConfigPath);
+        elsewhere.SetCustomDomain(2, "cloudflare_pages", "changed.example.com");
+        elsewhere.SetCustomDomain(2, "netlify", "added.example.com");
+        elsewhere.Write(ConfigPath);
+
+        typedHere.RebaseOn(CourseConfiguration.Load(ConfigPath));
+
+        Assert.Equal("typed.example.com", typedHere.CustomDomain(1, "cloudflare_pages"));
+        Assert.Equal("changed.example.com", typedHere.CustomDomain(2, "cloudflare_pages"));
+        Assert.Equal("added.example.com", typedHere.CustomDomain(2, "netlify"));
+        Assert.Equal("", typedHere.CustomDomain(3, "cloudflare_pages"));
+        Assert.True(typedHere.HasUnsavedChanges);
+    }
+
     // ---- The page ------------------------------------------------------------------------------
 
     private static string AppSource(params string[] parts) =>
