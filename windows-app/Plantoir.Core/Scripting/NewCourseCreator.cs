@@ -146,6 +146,13 @@ public sealed class NewCourseCreator
         }
     }
 
+    /// <summary>The folder a reference course landed in (#823).</summary>
+    public string? MadeReferenceFolderName { get; private set; }
+
+    /// <summary>Not built yet: the tests come first (#823).</summary>
+    public Task CreateReferenceCourse(JObject configuration, int? schoolYear, string workspacePath,
+        IReadOnlyCollection<string> existingFolderNames, IReadOnlyCollection<ReferenceCourse.Shelved> shelved) => Task.CompletedTask;
+
     private async Task MakeTheClaimedCourse(JObject configuration, string workspacePath,
         string coursesDirectory, string claimedName)
     {
