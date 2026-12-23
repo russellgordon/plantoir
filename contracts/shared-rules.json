@@ -3749,6 +3749,153 @@
         "why": "#942 (rule labelledSecret): the value runs to the next space, through every field of a JSON object written with no spaces. A pattern that stopped at the next field was tried in this batch and kept the secret (`token=[removed: token],\"value\":\"xq7Kp2mZ\"}`, measured)."
       }
     ],
+    "longValueCases": {
+      "rule": "A credential the rules would take out of a short text goes from a text that also holds a very long value. Each `input` is a template: `{long}` is `repeated.text` written `repeated.times` times, filled by the test before redacting. The redacted text holds none of the strings in `gone` and every string in `stays`; where `longValueGoes` is true it does not hold `repeated.text` written twenty times in a row either. The whole redacted text is not compared: a rule that finishes takes only the value and keeps its label, and a rule whose matcher gives up on a line may replace that whole line with the token placeholder, so two platforms may differ in what else they lose.",
+      "why": "#1141, measured on the mac: its pattern matcher gives up on a value that runs unbroken for a few hundred thousand characters, says nothing unless asked, and leaves every match after that point in the text, so a real token further down was written out. Nine of the rules can do it, the home-folder and account rules among them, and `labelledSecret` does it on a long run with no label at all. A run is stored as a count because the text is hundreds of thousands of characters long.",
+      "cases": [
+        {
+          "why": "The case in the issue: one label's value is very long, and the same rule has a secret above it and one below.",
+          "input": "api_key=example-first\ntoken={long}\npassword: example-last\nBuilt 12 pages",
+          "repeated": {
+            "text": "x,",
+            "times": 200000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "example-first",
+            "example-last"
+          ],
+          "stays": [
+            "api_key=",
+            "password: ",
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "No label at all on the long run. There is nothing in it to take, and it still stopped the rule.",
+          "input": "{long}\npassword: example-last\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "longValueGoes": false,
+          "gone": [
+            "example-last"
+          ],
+          "stays": [
+            "password: ",
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "The Bearer rule.",
+          "input": "Bearer {long}\nBearer example-last\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "example-last"
+          ],
+          "stays": [
+            "Bearer [removed: token]\nBuilt 12 pages"
+          ]
+        },
+        {
+          "why": "The home-folder rule: an account name further down.",
+          "input": "/Users/{long}\n/Users/example-name/Documents\nBuilt 12 pages",
+          "repeated": {
+            "text": "n",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "example-name"
+          ],
+          "stays": [
+            "/Users/person/Documents\nBuilt 12 pages"
+          ]
+        },
+        {
+          "why": "The account rule.",
+          "input": "--account {long}\n--account 0a1b2c3d4e5f60718293a4b5c6d7e8f9\nBuilt 12 pages",
+          "repeated": {
+            "text": "0",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "0a1b2c3d4e5f60718293a4b5c6d7e8f9"
+          ],
+          "stays": [
+            "--account [removed: account id]\nBuilt 12 pages"
+          ]
+        },
+        {
+          "why": "Two long values, so finding one is not enough.",
+          "input": "token={long}\npassword: example-middle\nsecret={long}\napi_key: example-last\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "example-middle",
+            "example-last"
+          ],
+          "stays": [
+            "password: ",
+            "api_key: ",
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "The long line ends with a label and its value is on the line below. A line removed whole takes its label with it, so it must take that value too.",
+          "input": "{long} token:\nexample-below\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "longValueGoes": false,
+          "gone": [
+            "example-below"
+          ],
+          "stays": [
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "The same, where another rule than the label's is the one that gives up.",
+          "input": "/Users/{long}/ password:\nexample-below\nBuilt 12 pages",
+          "repeated": {
+            "text": "n",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "example-below"
+          ],
+          "stays": [
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "No one line is too long: a label, hundreds of thousands of blank lines, then its value. Losing the whole text is allowed here; keeping the value is not.",
+          "input": "token:{long}example-below\npassword: example-last",
+          "repeated": {
+            "text": "\n",
+            "times": 400000
+          },
+          "longValueGoes": false,
+          "gone": [
+            "example-below",
+            "example-last"
+          ],
+          "stays": []
+        }
+      ]
+    },
     "note": "What is taken OUT of a problem report before it is written to disk, and - just as important - what is KEPT. Redaction happens as the file is written, never as it is sent: a report that is only safe when it leaves by the right button leaks the first time somebody opens the folder it sits in, and writing it safe is what lets a teacher open the file and see for themselves what they are about to send. The rules lean towards removing too much, because removing a build hash by mistake costs a moment of puzzlement while a surviving token costs the teacher their account - but the KEPT cases below are load-bearing, and a redactor that swallows them produces reports nobody can diagnose from. There is no way to switch this off in a development build: a redactor that is off while it is being worked on is a redactor nobody has run.",
     "placeholders": {
       "account": "[removed: account id]",
