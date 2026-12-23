@@ -136,6 +136,20 @@ final class ClubShortLabelTests: XCTestCase {
         XCTAssertEqual(ClubShortLabel.held(typed: "Robotics and Codings", insteadOf: "Robotics and Coding"), "Robotics and Coding")
     }
 
+    /// In a label from the file that is already too long, one letter may
+    /// still be typed over another, and nothing is lost to typing that
+    /// cannot fit.
+    func testTypingOverALetterOfALongLabelLosesNothing() {
+        XCTAssertEqual(
+            ClubShortLabel.held(typed: "robotics and Coding", insteadOf: "Robotics and Coding", afterTheCaret: "obotics and Coding"),
+            "robotics and Coding"
+        )
+        XCTAssertEqual(
+            ClubShortLabel.held(typed: "Aerobotics and Coding", insteadOf: "Robotics and Coding", afterTheCaret: "obotics and Coding"),
+            "Robotics and Coding"
+        )
+    }
+
     /// Edit > Undo in the box still takes back what was typed before the
     /// character that was not taken.
     func testUndoInTheBoxGetsPastWhatWasNotTaken() throws {
@@ -174,6 +188,46 @@ final class ClubShortLabelTests: XCTestCase {
         XCTAssertTrue(seen.contains("Mine"), "Undo never got back to what was there: \(seen)")
     }
 
+    /// One more character in a full box is never in the box's Undo either:
+    /// nothing Undo or Redo does shows a 13th.
+    func testUndoInAFullBoxNeverBringsBackWhatWasNotTaken() throws {
+        let made: Course = try CourseSettingsGestureScript.makeCourse(in: rootURL)
+        made.configuration.setCourseCode("CODING")
+        made.configuration.customShortName = "Robotics Clu"
+        let window: NSWindow = show(CourseDetailContent(
+            course: made, session: CourseSettingsSession(), showsPlanning: false
+        ) {
+            Color.white
+        })
+        defer {
+            window.close()
+        }
+        var found: NSTextField? = nil
+        XCTAssertTrue(runUntil {
+            found = editableField(under: window.contentView!, showing: "Robotics Clu")
+            return found != nil
+        })
+        let field: NSTextField = try XCTUnwrap(found)
+        XCTAssertTrue(window.makeFirstResponder(field))
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        let editor: NSTextView = try XCTUnwrap(field.currentEditor() as? NSTextView)
+        editor.setSelectedRange(NSRange(location: 12, length: 0))
+        editor.insertText("b", replacementRange: editor.selectedRange())
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        XCTAssertEqual(editor.string, "Robotics Clu")
+        let undo: UndoManager = try XCTUnwrap(editor.undoManager)
+        if undo.canUndo {
+            undo.undo()
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+        XCTAssertEqual(editor.string, "Robotics Clu", "after Undo")
+        if undo.canRedo {
+            undo.redo()
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+        XCTAssertEqual(editor.string, "Robotics Clu", "after Redo")
+    }
+
     func testTheBoxInCourseSettings() throws {
         let made: Course = try CourseSettingsGestureScript.makeCourse(in: rootURL)
         made.configuration.setCourseCode("CODING")
@@ -206,7 +260,8 @@ final class ClubShortLabelTests: XCTestCase {
         codeEditor.insertText("CODING", replacementRange: codeEditor.selectedRange())
         XCTAssertTrue(runUntil {
             let boxes: [NSTextField] = editableFields(under: content)
-            return boxes.count > 2 && boxes[1].placeholderString == "CODING"
+            // The box under the name was the section numbers, "1", until then.
+            return boxes.count > 2 && boxes[1].placeholderString == "CODING" && boxes[2].stringValue.isEmpty
         }, "the window never took the code")
         let label: NSTextField = editableFields(under: content)[2]
         XCTAssertTrue(window.makeFirstResponder(label))

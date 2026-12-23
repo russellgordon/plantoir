@@ -15,6 +15,8 @@ struct ClubShortLabelField: View {
     /// window and no other.
     @State private var boxWindow: FinishesTheEditAsItsWindowCloses.FormWindow = .init()
 
+    @FocusState private var hasTheKeyboard: Bool
+
     // MARK: - Computed properties
 
     private var limitedLabel: Binding<String> {
@@ -33,6 +35,12 @@ struct ClubShortLabelField: View {
     var body: some View {
         TextField(title, text: limitedLabel)
             .borderedTextField()
+            .focused($hasTheKeyboard)
+            .onChange(of: hasTheKeyboard) { (_: Bool, hasItNow: Bool) in
+                if hasItNow {
+                    refuseWhatDoesNotFit()
+                }
+            }
             .background(WindowAccessor { (window: NSWindow) in
                 boxWindow.window = window
             })
@@ -40,6 +48,16 @@ struct ClubShortLabelField: View {
 
     // MARK: - Functions
 
+    /// The box being typed into asks `ClubShortLabelFormatter` about each edit
+    /// before it is made, so what is refused is never in the box's Undo.
+    private func refuseWhatDoesNotFit() {
+        let editor: NSTextView? = boxWindow.window?.firstResponder as? NSTextView
+        if let field = editor?.delegate as? NSTextField, !(field.formatter is ClubShortLabelFormatter) {
+            field.formatter = ClubShortLabelFormatter()
+        }
+    }
+
+    /// What the box now holds, for an edit no formatter was asked about.
     private func take(_ typed: String) {
         let editor: NSTextView? = editorHolding(typed)
         var afterTheCaret: String? = nil
@@ -51,9 +69,8 @@ struct ClubShortLabelField: View {
         if let editor, kept != typed {
             // The value may be what it was, and then the box is not drawn
             // again: what was not taken is taken out of it here.
-            let caret: Int = (kept as NSString).length - ((afterTheCaret ?? "") as NSString).length
             editor.insertText(kept, replacementRange: NSRange(location: 0, length: (typed as NSString).length))
-            editor.setSelectedRange(NSRange(location: max(0, caret), length: 0))
+            editor.setSelectedRange(ClubShortLabel.caret(in: kept, before: afterTheCaret ?? ""))
         }
     }
 
@@ -66,5 +83,49 @@ struct ClubShortLabelField: View {
             return editor
         }
         return nil
+    }
+}
+
+/// Refuses, as it is typed or pasted, what a club's short label has no room
+/// for. AppKit asks before the box's text changes.
+nonisolated final class ClubShortLabelFormatter: Formatter {
+
+    // MARK: - Functions
+
+    override func string(for obj: Any?) -> String? {
+        return obj as? String
+    }
+
+    override func getObjectValue(
+        _ obj: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for string: String,
+        errorDescription error: AutoreleasingUnsafeMutablePointer<NSString?>?
+    ) -> Bool {
+        obj?.pointee = string as NSString
+        return true
+    }
+
+    override func isPartialStringValid(
+        _ partialStringPtr: AutoreleasingUnsafeMutablePointer<NSString>,
+        proposedSelectedRange proposedSelRangePtr: NSRangePointer?,
+        originalString origString: String,
+        originalSelectedRange origSelRange: NSRange,
+        errorDescription error: AutoreleasingUnsafeMutablePointer<NSString?>?
+    ) -> Bool {
+        let typed: NSString = partialStringPtr.pointee
+        guard let proposedSelRangePtr else {
+            return true
+        }
+        let afterTheCaret: String = typed.substring(from: NSMaxRange(proposedSelRangePtr.pointee))
+        let kept: String = ClubShortLabel.held(
+            typed: typed as String, insteadOf: origString, afterTheCaret: afterTheCaret
+        )
+        if kept == typed as String {
+            return true
+        }
+        if kept != origString {
+            partialStringPtr.pointee = kept as NSString
+            proposedSelRangePtr.pointee = ClubShortLabel.caret(in: kept, before: afterTheCaret)
+        }
+        return false
     }
 }
