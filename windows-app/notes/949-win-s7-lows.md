@@ -11,3 +11,5 @@ Started 22:18; hard stop 00:18 (120 minutes). Base 14e36f706.
 Seen, not changed: `ApplyReDate`'s sentence to the teacher counts a class that was only hidden (its date already right) as re-dated (`classes`, `AssistWorkspace.cs`); the Mac counts only dates written (`SectionReDatePlanner.swift` 326-333).
 
 Must-fail rows: `vm-tools/guest/949-ws7lows-mustfail.json`, 7, not run by the writer.
+
+Proof (vmb, 565814b46): seen red on 9ae200ffb, 12 of 73; then every class that touches today's undo, a rollover or a re-date, 793 passed, 1 skipped, 0 failed; the app project builds.
