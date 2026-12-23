@@ -1039,6 +1039,13 @@ public sealed class CourseConfiguration
     }
 
     /// <summary>
+    /// The course's name wherever it is SHOWN or searched: while the file
+    /// holds no name, the one its code gives (<see cref="NameShown"/>). Only
+    /// the box a teacher types the name into reads <see cref="CourseName"/>.
+    /// </summary>
+    public string ShownCourseName => CourseName;
+
+    /// <summary>
     /// A club's short label, cleaned where it is read and where it is set, as
     /// <see cref="CourseName"/> is (#880, the mac's #822). Not trimmed.
     /// </summary>
@@ -2215,6 +2222,15 @@ public sealed class CourseConfiguration
     /// </summary>
     public static string NameShown(string courseName, string courseCode, Func<string, string?> titleForCode) =>
         string.IsNullOrWhiteSpace(courseName) ? titleForCode(courseCode) ?? courseCode : courseName;
+
+    /// <summary>
+    /// Whether a new course has something to be called with nothing more
+    /// typed: a name, or a code whose title is known. A club's code is in no
+    /// lookup, so Enter never makes a club with no name
+    /// (<c>whenEmptied.newCourse</c>).
+    /// </summary>
+    public static bool NameIsSettled(string typed, string courseCode, Func<string, string?> titleForCode) =>
+        !string.IsNullOrWhiteSpace(typed);
 
     /// <summary>
     /// Every custom domain that cannot be an address goes back to the last

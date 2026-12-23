@@ -367,6 +367,48 @@ public class NewCourseWizardUiTests
     }
 
     /// <summary>
+    /// Round 43 ruling 84: a code never fills in the name. The empty box shows
+    /// the code's title, or a club's own code, as its placeholder, and follows
+    /// the code; a suggested name goes when the code changes, a typed one stays;
+    /// and a club made with no name has none in its file.
+    /// </summary>
+    [UiFact]
+    public void TheNameStaysEmptyWithAPlaceholderThatFollowsTheCode()
+    {
+        const string name = "newCourseNameBox";
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        OpenWizard(app);
+        PutCodeIn(app, "ICS3U");
+        CourseSettingsAutosaveUiTests.IsEmptyAndHints(app, name, "Intro to Comp Sci", "with ICS3U typed");
+
+        const string suggested = "Introduction to Computer Science, Grade 11, U";
+        var button = Retry.WhileNull(() => app.Window.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName(suggested))),
+                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+        Assert.True(button is not null, "the suggested name's button never came");
+        button!.AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => app.Find(name, "the name box").AsTextBox().Text == suggested, TimeSpan.FromSeconds(10)).Result, "the suggested name was not filled in");
+
+        PutCodeIn(app, "MFM2P");
+        CourseSettingsAutosaveUiTests.IsEmptyAndHints(app, name, "Foundations of Math", "with the code changed to MFM2P");
+
+        app.Find(name, "the name box").Patterns.Value.Pattern.SetValue("My own name");
+        PutCodeIn(app, "CHESS");
+        Assert.True(Retry.WhileNull(() => app.FindOrNull("clubToggle", TimeSpan.Zero) is { } box
+                                          && box.Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.On ? box : null, TimeSpan.FromSeconds(10)).Result is not null,
+                    "CHESS never ticked the club box");
+        Assert.Equal("My own name", app.Find(name, "the name box").AsTextBox().Text);
+        app.Find(name, "the name box").Patterns.Value.Pattern.SetValue("");
+        CourseSettingsAutosaveUiTests.IsEmptyAndHints(app, name, "CHESS", "with a club's code");
+
+        var create = app.Find("PrimaryButton", "the wizard's Create button");
+        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result, "Create never became available");
+        create.AsButton().Invoke();
+        WaitForTheWorkToFinish(app);
+        var made = JsonNode.Parse(File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", "CHESS", "course_config.json")))!;
+        Assert.Equal("", made["course_name"]?.ToString());
+    }
+
+    /// <summary>
     /// Escape is never trapped (#491 item 1): the wizard opens with the cursor
     /// in Course code (the mac's order), typing draws the list, the first
     /// Escape closes only the list, and the next closes the wizard — which,

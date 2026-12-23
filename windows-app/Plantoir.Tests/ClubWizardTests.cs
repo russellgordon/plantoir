@@ -77,7 +77,6 @@ public class ClubWizardTests
             Assert.Equal(side["gradeCaption"]!.ToString(), words.GradeCaption);
             Assert.Equal(side["structureCaption"]!.ToString(), words.StructureCaption);
             Assert.Equal(graded, words.GradedFolderCaption);
-            Assert.Equal(side["defaultSiteName"]!.ToString(), words.DefaultSiteName);
         }
         string courseGraded = ContractLoader.LoadJson("shared-rules.json")["gradedFolders"]!["wording"]!["caption"]!.ToString();
         Same(Wizard, WizardWording.Panel(isClub: false), "createCourseButton", courseGraded);

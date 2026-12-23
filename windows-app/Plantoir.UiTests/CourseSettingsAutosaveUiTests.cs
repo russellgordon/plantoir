@@ -126,30 +126,80 @@ public class CourseSettingsAutosaveUiTests
         Assert.True(Retry.WhileFalse(() => Shown(app, field) == text, Patience).Result, $"{field} reads \"{Shown(app, field)}\", not \"{text}\"");
     }
 
-    /// <summary>#986 d: emptied and left, the course name is the title of its code, and one Undo gives the earlier name back.</summary>
+    /// <summary>The placeholder a box shows, or "" while it shows none: it is drawn inside the box, in the raw view alone.</summary>
+    internal static string Hint(DrivenApp app, string field)
+    {
+        var walker = app.Window.Automation.TreeWalkerFactory.GetRawViewWalker();
+        var drawn = new List<string>();
+        void Read(FlaUI.Core.AutomationElements.AutomationElement parent)
+        {
+            for (var child = walker.GetFirstChild(parent); child is not null; child = walker.GetNextSibling(child))
+            {
+                if (child.Properties.ControlType.ValueOrDefault == FlaUI.Core.Definitions.ControlType.Text) drawn.Add(child.Properties.Name.ValueOrDefault ?? "");
+                Read(child);
+            }
+        }
+        Read(app.Find(field, field));
+        return string.Join("|", drawn);
+    }
+
+    /// <summary>The box is empty and its placeholder is <paramref name="hint"/>.</summary>
+    internal static void IsEmptyAndHints(DrivenApp app, string field, string hint, string when)
+    {
+        Assert.True(Retry.WhileFalse(() => Shown(app, field) == "" && Hint(app, field) == hint, Patience).Result,
+                    $"{when}, {field} reads \"{Shown(app, field)}\" with the placeholder \"{Hint(app, field)}\", not an empty box with \"{hint}\"");
+    }
+
+    /// <summary>Round 43 rulings 52 and 84: emptied, the course name stays empty in the box and in the file, the box shows its code's title as a placeholder, and one Undo gives the earlier name back.</summary>
     [UiFact]
-    public void AnEmptiedCourseNameTakesTheTitleOfItsCodeAndUndoGivesTheEarlierBack()
+    public void AnEmptiedCourseNameStaysEmptyWithTheTitleOfItsCodeAsThePlaceholder()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
         string path = ConfigPath(app);
         app.SelectCourse(Code);
         Type(app, "Mine");
+        Assert.Equal("", Hint(app, "courseNameField"));
         Keyboard.Type(VirtualKeyShort.RETURN);
         Assert.True(Retry.WhileFalse(() => Name(path) == "Mine", Patience).Result, "Enter did not write the name");
 
         TypeIn(app, "courseNameField", "");
+        IsEmptyAndHints(app, "courseNameField", "Functions", "while it is typed in");
         Assert.Equal("Mine", Name(path));
-        Keyboard.Type(VirtualKeyShort.RETURN);   // the field keeps the keyboard, and still shows it
-        Assert.True(Retry.WhileFalse(() => Name(path) == "Functions", Patience).Result, $"the file says \"{Name(path)}\"");
-        Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") == "Functions", Patience).Result, "the field never showed the title");
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Assert.True(Retry.WhileFalse(() => Name(path) == "", Patience).Result, $"the file says \"{Name(path)}\"");
+        IsEmptyAndHints(app, "courseNameField", "Functions", "after Enter");
         Assert.Null(app.OpenDialog());
 
         // While a field has the keyboard, Edit > Undo is the field's own.
         Keyboard.Type(VirtualKeyShort.TAB);
         Assert.True(Retry.WhileFalse(() => !app.Find("courseNameField", "Course name").Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "Tab did not leave the field");
+        IsEmptyAndHints(app, "courseNameField", "Functions", "once it is left");
+        Assert.Equal("", Name(path));
         EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
         Assert.True(Retry.WhileFalse(() => Name(path) == "Mine", Patience).Result, "Undo did not give the earlier name back");
         Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") == "Mine", Patience).Result, "the field never showed the Undo");
+    }
+
+    /// <summary>A code in no lookup is its own placeholder; the box stays empty when Plantoir leaves the front, and Preview and Deploy are as they were.</summary>
+    [UiFact]
+    public void AnEmptiedNameStaysEmptyWhenPlantoirLeavesTheFrontAndGreysNothing()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        string path = Path.Combine(app.WorkspacePath, "courses", CourseFixtures.Club, "course_config.json");
+        app.SelectSection(CourseFixtures.Club, 1);
+        bool previews = app.Find("previewButton", "the Preview button").IsEnabled, deploys = app.Find("deployButton", "Deploy").IsEnabled;
+
+        app.SelectCourse(CourseFixtures.Club);
+        TypeIn(app, "courseNameField", "");
+        Assert.Equal("Coding Club", Name(path));
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
+        Assert.True(Retry.WhileFalse(() => Name(path) == "", Patience).Result, $"leaving the front wrote \"{Name(path)}\"");
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
+        IsEmptyAndHints(app, "courseNameField", CourseFixtures.Club, "back in front");
+
+        app.SelectSection(CourseFixtures.Club, 1);
+        Assert.Equal(previews, app.Find("previewButton", "the Preview button").IsEnabled);
+        Assert.Equal(deploys, app.Find("deployButton", "Deploy").IsEnabled);
     }
 
     /// <summary>#986 d: a domain that cannot be an address is anything while it is typed, and goes back when the field is left, the file untouched.</summary>
