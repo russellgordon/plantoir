@@ -20481,7 +20481,7 @@ this is the app's half.
 - **Never safer than the site** (implementation review H1): a marker left in
   state `sending` by a share that stopped part way reads as
   `words.lastShareUnfinished` (the plans may be open), and one in state
-  `stopping` as `words.stopUnconfirmed`, each with Stop Sharing
+  `stopping` as a banner, each with Stop Sharing
   (`PlanSharing.barStatus`, `barCases`).
 - **The banner (#1087)**: `PlanSharing.notice` gives `PlanShareNoticeView` its
   words: Stopping sharing… while a Stop Sharing runs, then, after a minute,

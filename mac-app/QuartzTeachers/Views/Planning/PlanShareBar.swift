@@ -260,8 +260,18 @@ struct PlanShareBar: View {
     /// confirmed may still be answering.
     @ViewBuilder
     func statusLines(_ marker: PlanSharing.Marker) -> some View {
+        if let notice = PlanSharing.notice(for: marker, isStoppingNow: isStopping(marker)) {
+            PlanShareNoticeView(notice: notice, isBusy: isBusy, tryAgain: tryAgain(notice, marker: marker))
+        } else {
+            plainStatusLines(marker)
+        }
+    }
+
+    /// The status when no banner says it.
+    @ViewBuilder
+    func plainStatusLines(_ marker: PlanSharing.Marker) -> some View {
         switch PlanSharing.barStatus(for: marker) {
-        // The three lines that say the share may not be what the teacher
+        // The lines that say the share may not be what the teacher
         // expects wear the caution's colour and triangle (#993, D19), so
         // they are told apart from the plain status lines by more than
         // their words; VoiceOver hears the sentence alone.
@@ -269,10 +279,9 @@ struct PlanShareBar: View {
             StatusColour.warning.sentence(PlanSharingWording.lastShareUnfinished)
                 .font(.callout)
                 .accessibilityIdentifier("planShareUnfinished")
-        case .stopping:
-            StatusColour.warning.sentence(PlanSharingWording.stopUnconfirmed)
-                .font(.callout)
-                .accessibilityIdentifier("planShareStopping")
+        case .stopping, .stillOpen:
+            // Said by the banner (`PlanSharing.notice`), always.
+            EmptyView()
         case .protected:
             Text(PlanSharingWording.withPassword)
                 .font(.callout)
@@ -304,7 +313,8 @@ struct PlanShareBar: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
-                if PlanSharing.barStatus(for: marker) == .stopping || PlanSharing.barStatus(for: marker) == .unfinished
+                if PlanSharing.notice(for: marker, isStoppingNow: isStopping(marker)) != nil
+                    || PlanSharing.barStatus(for: marker) == .unfinished
                     || PlanSharing.showsOldCopies(marker) || PlanSharing.showsNewPasswordWaiting(marker) {
                     statusLines(marker)
                 }
@@ -318,6 +328,32 @@ struct PlanShareBar: View {
     }
 
     // MARK: - Functions
+
+    /// Whether a Stop Sharing of this school year is running now.
+    func isStopping(_ marker: PlanSharing.Marker) -> Bool {
+        return isBusy && planRunner.choice == .stop && planRunner.year == marker.year
+    }
+
+    /// What a banner's Try Again does. A Stop Sharing was agreed to already,
+    /// so it is not asked about twice. A share again sends what is in the
+    /// plans now, so it is offered for this school year only, as the Share
+    /// Again button is.
+    func tryAgain(_ notice: PlanSharing.Notice, marker: PlanSharing.Marker) -> (() -> Void)? {
+        guard let choice = notice.tryAgain else {
+            return nil
+        }
+        if choice == .stop {
+            return {
+                start(.stop, year: marker.year)
+            }
+        }
+        if marker.year != thisYear {
+            return nil
+        }
+        return {
+            choose(choice)
+        }
+    }
 
     func lookAgain() {
         markers = PlanSharing.markers(courseDirectory: course.directoryURL)
@@ -344,5 +380,53 @@ struct PlanShareBar: View {
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
             warns: warns
         )
+    }
+}
+
+/// A banner on the share bar (#1087): what is happening to a school year's
+/// plans, or that their address is still open, with Try Again.
+struct PlanShareNoticeView: View {
+
+    // MARK: - Stored properties
+
+    let notice: PlanSharing.Notice
+
+    /// True while a share or a Stop Sharing runs: Try Again waits.
+    let isBusy: Bool
+
+    /// Nil when there is nothing to try.
+    let tryAgain: (() -> Void)?
+
+    // MARK: - Body
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            if notice.tryAgain != nil {
+                Image(systemName: StatusColour.warning.symbolName)
+                    .foregroundStyle(StatusColour.warning.style)
+                    // Decorative: the words beside it say it all (#993, D20).
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(notice.title)
+                    .bold()
+                ForEach(notice.lines, id: \.self) { (line: String) in
+                    Text(line)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .font(.callout)
+            Spacer()
+            if let tryAgain {
+                Button(PlanSharingWording.tryAgain) {
+                    tryAgain()
+                }
+                .disabled(isBusy)
+                .accessibilityIdentifier("planShareTryAgain")
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("planShareNotice")
     }
 }

@@ -84,8 +84,13 @@ STALE_SECONDS = 600
 CREDENTIAL_ROOT = Path("/tmp")
 
 PROOF_SECONDS = 60
-STOP_SECONDS = 30
+STOP_SECONDS = 60
+CLOSE_SECONDS = 60
 PROOF_EVERY = 2
+# How many answers in a row must agree before an address is called closed
+# (#1087): while Cloudflare is slow, one of its servers can say an address is
+# gone while another still answers with the plans.
+AGREEING_ANSWERS = 3
 NEW_PROJECT_SECONDS = 60
 NAME_TRIES = 3
 
@@ -158,6 +163,15 @@ def say_refused(course: str, key: str, count: int | None = None, **values) -> No
     print(f"❌ {sentence}")
     tail = f" {count}" if count is not None else ""
     print(f"{REFUSED_MARKER} {code_word(course)} {key}{tail}", flush=True)
+
+
+def say_still_open(course: str) -> None:
+    """The banner's words in the console too (words.stillOpen…, #1087)."""
+    words = share_words()["words"]
+    print("❌ " + words["stillOpenTitle"])
+    print("   " + words["stillOpenMessage"])
+    print("   " + words["stillOpenAdvice"])
+    print(f"{REFUSED_MARKER} {code_word(course)} stillOpenWithoutPassword", flush=True)
 
 
 def marker_path(course_dir: Path, year: int) -> Path:
@@ -368,9 +382,43 @@ def _proven_once(address: str, protected: bool, credential: str | None, token: s
     return canonical.get("uses_functions") is True
 
 
-def delete_older_deployments(token: str, account: str, name: str) -> int:
+def opens_without_the_password(address: str) -> bool:
+    """What a visitor with no password meets: the plans, or not."""
+    status, _ = fetch_address(address)
+    return status == 200
+
+
+def still_open_without_the_password(addresses: list) -> list:
+    """The addresses a visitor with no password can open now."""
+    found = []
+    for address in addresses:
+        if opens_without_the_password(address):
+            found.append(address)
+    return found
+
+
+def wait_until_the_password_is_asked_for(addresses: list) -> list:
+    """unitPlanning.share.oldDeployments: waits until none of these addresses
+    has opened without the password AGREEING_ANSWERS times in a row, for up
+    to CLOSE_SECONDS. Returns those still open at the end, empty when the
+    password is on. Cloudflare can accept a delete and go on answering from
+    the deleted copy for a while (#1087)."""
+    start = now()
+    agreeing = 0
+    while True:
+        found = still_open_without_the_password(addresses)
+        agreeing = 0 if found else agreeing + 1
+        if agreeing >= AGREEING_ANSWERS:
+            return []
+        if found and now() - start >= CLOSE_SECONDS:
+            return found
+        sleep(PROOF_EVERY)
+
+
+def delete_older_deployments(token: str, account: str, name: str, deleted: list | None = None) -> int:
     """Deletes every deployment but the canonical one; returns how many are
-    still there afterwards (0 when all went)."""
+    still there afterwards (0 when all went). `deleted` is given the address
+    of each one Cloudflare agreed to delete."""
     remaining = 0
     for _ in range(5):
         try:
@@ -384,15 +432,17 @@ def delete_older_deployments(token: str, account: str, name: str) -> int:
         older = []
         for deployment in deployments or []:
             if deployment.get("id") and deployment.get("id") != canonical_id:
-                older.append(deployment["id"])
+                older.append(deployment)
         if not older:
             return 0
         remaining = 0
         deleted_any = False
-        for deployment_id in older:
+        for deployment in older:
             try:
-                cloudflare_api("DELETE", project_path(account, name) + f"/deployments/{deployment_id}?force=true", token)
+                cloudflare_api("DELETE", project_path(account, name) + f"/deployments/{deployment['id']}?force=true", token)
                 deleted_any = True
+                if deleted is not None and deployment.get("url"):
+                    deleted.append(deployment["url"].rstrip("/") + "/")
             except Exception:
                 remaining += 1
         if not deleted_any:
@@ -662,6 +712,8 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
             "documentsHeldBack": staged.documents_held_back,
         }
         sending.update(carried(before, choices))
+        if protected and before.get("stillOpen"):
+            sending["stillOpen"] = before["stillOpen"]
         write_marker(path, sending)
 
         fail_closed = set_fail_closed(token, account, name)
@@ -718,8 +770,32 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
     # A new password waiting for a share stops waiting only once the
     # address is proved (changePasswordCases).
     record.update(carried(marker, choices, proven=proven))
+    if protected and (marker or {}).get("stillOpen"):
+        record["stillOpen"] = marker["stillOpen"]
     write_marker(path, record)
-    old_copies = delete_older_deployments(token, account, name)
+    deleted: list = []
+    old_copies = delete_older_deployments(token, account, name, deleted)
+    if protected:
+        # The marker says an older copy may still open until every address is
+        # seen to ask for the password, so a Cancel here says no more than
+        # the site does (#1087).
+        addresses = [address]
+        for older_address in list((marker or {}).get("stillOpen") or []) + deleted:
+            if older_address not in addresses:
+                addresses.append(older_address)
+        if proven:
+            still_open = wait_until_the_password_is_asked_for(addresses)
+        else:
+            still_open = still_open_without_the_password(addresses)
+        if still_open:
+            record["state"] = "sending"
+            record["protected"] = False
+            record["stillOpen"] = still_open
+            record["oldCopies"] = old_copies
+            write_marker(path, record)
+            say_still_open(course)
+            return 1
+        record.pop("stillOpen", None)
     record["oldCopies"] = old_copies
     write_marker(path, record)
     if not proven:
@@ -788,12 +864,28 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
         print("❌ " + share_words()["words"]["stopFailed"])
         print(f"{STOPPED_MARKER} {code_word(course)} {year} {address} failed", flush=True)
         return 1
-    # Stopped only on an answer that proves it (fix review M2): a share
-    # that cannot tell keeps the marker, the row and the saved password.
+    # Stopped only on answers that prove it (fix review M2), and on
+    # AGREEING_ANSWERS of them in a row (#1087): a share that cannot tell
+    # keeps the marker, the row and the saved password. A copy that was still
+    # open when a password was added is waited for with the main address.
+    copies = []
+    if marker.get("asked") == "protected":
+        copies = list(marker.get("stillOpen") or [])
     start = now()
-    while what_the_address_says(address) != "gone":
-        if now() - start >= STOP_SECONDS:
-            print("❌ " + share_words()["words"]["stopUnconfirmed"])
+    agreeing = 0
+    while True:
+        gone = what_the_address_says(address) == "gone"
+        for copy in copies:
+            if copy != address and what_the_address_says(copy) == "plans":
+                gone = False
+        agreeing = agreeing + 1 if gone else 0
+        if agreeing >= AGREEING_ANSWERS:
+            break
+        if not gone and now() - start >= STOP_SECONDS:
+            words = share_words()["words"]
+            print("❌ " + words["stopUnconfirmedTitle"])
+            print("   " + words["stopUnconfirmedMessage"])
+            print("   " + words["stopUnconfirmedAdvice"])
             print(f"{STOPPED_MARKER} {code_word(course)} {year} {address} unconfirmed", flush=True)
             return 1
         sleep(PROOF_EVERY)

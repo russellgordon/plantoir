@@ -150,6 +150,54 @@ final class PlanSharingTests: XCTestCase {
         }
     }
 
+    /// #1087, drawing 14: the banner's words and what its Try Again does.
+    func testTheBannerWaitsThenSaysWhatIsStillOpen() throws {
+        let words: [String: String] = try XCTUnwrap(try PlanSharingTests.share()["words"] as? [String: String])
+        func marker(_ json: String) throws -> PlanSharing.Marker {
+            return try XCTUnwrap(PlanSharing.marker(from: Data(json.utf8), year: 2026))
+        }
+        let shared: PlanSharing.Marker = try marker(
+            #"{"address": "https://x.pages.dev/", "state": "shared", "asked": "protected", "protected": true}"#
+        )
+        XCTAssertNil(PlanSharing.notice(for: shared, isStoppingNow: false))
+        XCTAssertEqual(
+            PlanSharing.notice(for: shared, isStoppingNow: true),
+            PlanSharing.Notice(
+                title: try XCTUnwrap(words["stoppingTitle"]), lines: [try XCTUnwrap(words["stoppingMessage"])], tryAgain: nil
+            )
+        )
+        let stopping: PlanSharing.Marker = try marker(
+            #"{"address": "https://x.pages.dev/", "state": "stopping", "asked": "open", "protected": false}"#
+        )
+        XCTAssertEqual(
+            PlanSharing.notice(for: stopping, isStoppingNow: false),
+            PlanSharing.Notice(
+                title: try XCTUnwrap(words["stopUnconfirmedTitle"]),
+                lines: [try XCTUnwrap(words["stopUnconfirmedMessage"]), try XCTUnwrap(words["stopUnconfirmedAdvice"])],
+                tryAgain: .stop
+            )
+        )
+        let open: PlanSharing.Marker = try marker("""
+            {"address": "https://x.pages.dev/", "state": "sending", "asked": "protected", "protected": false,
+             "stillOpen": ["https://abcd1234.x.pages.dev/"]}
+            """)
+        XCTAssertEqual(
+            PlanSharing.notice(for: open, isStoppingNow: false),
+            PlanSharing.Notice(
+                title: try XCTUnwrap(words["stillOpenTitle"]),
+                lines: [try XCTUnwrap(words["stillOpenMessage"]), try XCTUnwrap(words["stillOpenAdvice"])],
+                tryAgain: .shareAgain
+            )
+        )
+    }
+
+    /// Every reason `share_plan.py` can print reaches the trail.
+    func testAStillOpenShareIsOnTheTrail() {
+        let lines = PlanShareReport.lines(in: "PLANTOIR_PLAN_REFUSED: SNC2D stillOpenWithoutPassword\n")
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(lines.first?.event, .unitPlanShareRefused)
+    }
+
     func testTheInterruptionCasesNameOnlyBarsTheBarKnows() throws {
         for testCase in try PlanSharingTests.cases("interruptionCases") {
             let bar: String = try XCTUnwrap(testCase["bar"] as? String)
@@ -354,31 +402,6 @@ final class PlanSharingTests: XCTestCase {
         XCTAssertEqual(CredentialRequestSheet.answerToSend(" science ", for: CredentialRequest.unitPlanUsername), "science")
     }
 
-    func testThePlansQuestionsAreTheirOwnRequests() {
-        XCTAssertEqual(CredentialRequest.matching("Choose a username for these unit plans: ")?.name, "unitPlanUsername")
-        XCTAssertEqual(CredentialRequest.matching("Choose a password for these unit plans (8 to 64 characters): ")?.name, "unitPlanPassword")
-        XCTAssertEqual(CredentialRequest.matching("Please choose a password of 8 to 64 letters, digits, spaces or symbols: ")?.isSecret, true)
-        XCTAssertEqual(CredentialRequest.unitPlanUsername.isSecret, false)
-        XCTAssertEqual(CredentialRequest.matching("Paste Cloudflare token: ")?.name, "cloudflareToken")
-    }
-
-    /// The username request's explanation is written in the contract with
-    /// `{machine}` where the computer is named (#863), so Windows shows its
-    /// own word; this app fills in "Mac" and shows what it always showed.
-    func testTheUsernameExplanationNamesTheMachineByPlaceholder() throws {
-        let readout: [String: Any] = try XCTUnwrap(try PlanSharingTests.contract("app-rules")["credentialRequests"] as? [String: Any])
-        let requests: [[String: Any]] = try XCTUnwrap(readout["requests"] as? [[String: Any]])
-        var written: String?
-        for request in requests where request["name"] as? String == "unitPlanUsername" {
-            written = request["explanation"] as? String
-        }
-        let explanation: String = try XCTUnwrap(written, "No unitPlanUsername in credentialRequests")
-        XCTAssertTrue(explanation.contains(MachineWord.placeholder), explanation)
-        XCTAssertFalse(explanation.contains(MachineWord.onThisPlatform), explanation)
-        XCTAssertEqual(MachineWord.filling(explanation), CredentialRequest.unitPlanUsername.explanation)
-        XCTAssertNotEqual(explanation, CredentialRequest.unitPlanUsername.explanation, "the app fills the placeholder")
-    }
-}
     /// #922, drawing 8: a password that cannot be used is said at once, and
     /// Continue waits.
     func testEveryPasswordCheckCase() throws {
@@ -410,3 +433,28 @@ final class PlanSharingTests: XCTestCase {
         XCTAssertFalse(CredentialRequestSheet.canSend("abc", for: CredentialRequest.unitPlanPassword))
     }
 
+    func testThePlansQuestionsAreTheirOwnRequests() {
+        XCTAssertEqual(CredentialRequest.matching("Choose a username for these unit plans: ")?.name, "unitPlanUsername")
+        XCTAssertEqual(CredentialRequest.matching("Choose a password for these unit plans (8 to 64 characters): ")?.name, "unitPlanPassword")
+        XCTAssertEqual(CredentialRequest.matching("Please choose a password of 8 to 64 letters, digits, spaces or symbols: ")?.isSecret, true)
+        XCTAssertEqual(CredentialRequest.unitPlanUsername.isSecret, false)
+        XCTAssertEqual(CredentialRequest.matching("Paste Cloudflare token: ")?.name, "cloudflareToken")
+    }
+
+    /// The username request's explanation is written in the contract with
+    /// `{machine}` where the computer is named (#863), so Windows shows its
+    /// own word; this app fills in "Mac" and shows what it always showed.
+    func testTheUsernameExplanationNamesTheMachineByPlaceholder() throws {
+        let readout: [String: Any] = try XCTUnwrap(try PlanSharingTests.contract("app-rules")["credentialRequests"] as? [String: Any])
+        let requests: [[String: Any]] = try XCTUnwrap(readout["requests"] as? [[String: Any]])
+        var written: String?
+        for request in requests where request["name"] as? String == "unitPlanUsername" {
+            written = request["explanation"] as? String
+        }
+        let explanation: String = try XCTUnwrap(written, "No unitPlanUsername in credentialRequests")
+        XCTAssertTrue(explanation.contains(MachineWord.placeholder), explanation)
+        XCTAssertFalse(explanation.contains(MachineWord.onThisPlatform), explanation)
+        XCTAssertEqual(MachineWord.filling(explanation), CredentialRequest.unitPlanUsername.explanation)
+        XCTAssertNotEqual(explanation, CredentialRequest.unitPlanUsername.explanation, "the app fills the placeholder")
+    }
+}

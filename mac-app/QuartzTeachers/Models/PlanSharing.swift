@@ -52,8 +52,23 @@ nonisolated enum PlanSharing {
         case unfinished
         /// A Stop Sharing that was not confirmed: the address may still work.
         case stopping
+        /// A minute after Cloudflare took a password, an address the plans
+        /// had still opened without it (#1087).
+        case stillOpen
         case protected
         case open
+    }
+
+    /// A banner on the share bar.
+    struct Notice: Equatable {
+
+        // MARK: - Stored properties
+
+        var title: String
+        var lines: [String]
+
+        /// What its Try Again does; nil while there is nothing to try.
+        var tryAgain: Choice?
     }
 
     /// One school year's marker, as `share_plan.py` wrote it.
@@ -85,6 +100,10 @@ nonisolated enum PlanSharing {
         /// A new password was saved and no share has proved it yet
         /// (unitPlanning.share.changePasswordCases).
         var newPasswordWaiting: Bool = false
+
+        /// The addresses that still opened without the password a minute
+        /// after Cloudflare took it (#1087); empty when the password is on.
+        var stillOpen: [String] = []
 
         // MARK: - Computed properties
 
@@ -190,7 +209,8 @@ nonisolated enum PlanSharing {
             oldCopies: object["oldCopies"] as? Int ?? 0,
             documentsShared: object["documentsShared"] as? Int ?? 0,
             documentsHeldBack: object["documentsHeldBack"] as? Int ?? 0,
-            newPasswordWaiting: object["newPasswordWaiting"] as? Bool ?? false
+            newPasswordWaiting: object["newPasswordWaiting"] as? Bool ?? false,
+            stillOpen: object["stillOpen"] as? [String] ?? []
         )
     }
 
@@ -200,13 +220,43 @@ nonisolated enum PlanSharing {
         guard let marker = marker else {
             return .notShared
         }
-        if marker.state == "sending" {
-            return .unfinished
-        }
         if marker.state == "stopping" {
             return .stopping
         }
+        if marker.askedForProtection && !marker.stillOpen.isEmpty {
+            return .stillOpen
+        }
+        if marker.state == "sending" {
+            return .unfinished
+        }
         return marker.isProtected ? .protected : .open
+    }
+
+    /// The banner a school year's plans show, or nil for none (#1087):
+    /// while a Stop Sharing waits for the address to close, and when an
+    /// address was still open after a minute.
+    static func notice(for marker: Marker, isStoppingNow: Bool) -> Notice? {
+        if isStoppingNow {
+            return Notice(
+                title: PlanSharingWording.stoppingTitle, lines: [PlanSharingWording.stoppingMessage], tryAgain: nil
+            )
+        }
+        switch barStatus(for: marker) {
+        case .stopping:
+            return Notice(
+                title: PlanSharingWording.stopUnconfirmedTitle,
+                lines: [PlanSharingWording.stopUnconfirmedMessage, PlanSharingWording.stopUnconfirmedAdvice],
+                tryAgain: .stop
+            )
+        case .stillOpen:
+            return Notice(
+                title: PlanSharingWording.stillOpenTitle,
+                lines: [PlanSharingWording.stillOpenMessage, PlanSharingWording.stillOpenAdvice],
+                tryAgain: .shareAgain
+            )
+        case .notShared, .unfinished, .protected, .open:
+            return nil
+        }
     }
 
     /// Whether the bar says an older copy may still answer at its own
@@ -554,56 +604,6 @@ nonisolated struct PlanShareLists: Equatable {
     }
 }
 
-/// The share bar's words (contracts/shared-rules.json → unitPlanning.share
-/// .words). Named by key in every test; `PlanSharingTests` compares each with
-/// the contract, so a sentence is changed in both places or the suite fails.
-nonisolated enum PlanSharingWording {
-
-    // MARK: - Stored properties
-
-    static let sharedThroughCloudflare: String = "Unit plans are shared as a small website of their own on Cloudflare Pages, one for each school year."
-    static let netlifyTeacher: String = "Your class websites go to Netlify, but unit plans are shared through Cloudflare Pages, because Netlify's free plan cannot ask for a password. The first time, you will be asked for a Cloudflare token."
-    static let protect: String = "Protect with a Username and Password"
-    static let includeAnswerKeys: String = "Include Answer Keys"
-    static let share: String = "Share Unit Plans"
-    static let shareAgain: String = "Share Again"
-    static let changePassword: String = "Change Password…"
-    static let addPassword: String = "Add a Password…"
-    static let removePassword: String = "Remove Password…"
-    static let stopSharing: String = "Stop Sharing"
-    static let copyLink: String = "Copy Link"
-    static let withPassword: String = "Shared with a username and password."
-    static let openToAnyone: String = "Open to anyone with the address."
-    static let lastShared: String = "Last shared {when}."
-    static let answerKeysLeftOut: String = "{n} answer key(s) left out. Protect the plans with a password, or tick Include Answer Keys, to share them."
-    static let crawlerWarningTitle: String = "Share without a password?"
-    static let crawlerWarningMessage: String = "Anyone with the address can open these plans."
-    static let crawlerRowLabel: String = "Search engines and AI crawlers"
-    static let crawlerRowValue: String = "Asked not to read or keep them, but they can ignore that"
-    static let documentsRowLabel: String = "Documents"
-    static let documentsRowValue: String = "{shared} shared, {heldBack} held back"
-    static let answerKeysRowLabel: String = "Answer keys"
-    static let answerKeysRowValue: String = "Includes {n} answer key(s)"
-    static let passwordRowLabel: String = "To require a password"
-    static let passwordRowValue: String = "Choose Protect with a Username and Password"
-    static let shareAnyway: String = "Share Without a Password"
-    static let floodClosed: String = "If someone floods this address with requests, Cloudflare closes the plans until midnight UTC rather than opening them."
-    static let floodOpen: String = "Cloudflare did not accept the setting that keeps the plans closed if this address is flooded with requests. If that happened, anyone with the address could open the plans until midnight UTC. The address ends in random letters, so it is hard to guess."
-    static let stopTitle: String = "Stop sharing the {year} unit plans?"
-    static let stopMessage: String = "The address {address} stops working within a minute, and anyone you gave it to can no longer open the plans. Your plans stay on this Mac."
-    static let stopFailed: String = "Plantoir could not stop sharing these plans, so the address still works. Try Stop Sharing again in a few minutes."
-    static let notSharedHere: String = "This page is not shared at this address."
-    static let earlierYear: String = "{year}: {address}"
-    static let lastShareUnfinished: String = "The last share of these plans did not finish, so they may be open to anyone with the address. Share Again to finish it, or Stop Sharing."
-    static let stopUnconfirmed: String = "Plantoir asked Cloudflare to stop sharing these plans, but the address still answers, so they may still be open. Try Stop Sharing again in a few minutes."
-    /// unitPlanning.share.refusals.oldCopyStillThere, shown on the bar while
-    /// the marker's oldCopies is above 0 (review M2).
-    static let oldCopyStillThere: String = "These plans are shared as you asked, but an earlier copy could not be removed and may still open at its own address. Share Again to try once more."
-    static let listsSheetTitle: String = "Share these files?"
-    static let consoleSheetTitle: String = "Sharing unit plans"
-    static let listsByName: String = "Both lists are by file name only. Plantoir has not read the files, so an answer written inside a page or a PDF is shared with it."
-    static let listsShareButton: String = "Share"
-    static let courseBusy: String = "Another program is working on this course right now, so the plans were not shared. Share them again once it has finished."
 /// What is wrong with a unit plan's password as it is typed (#922,
 /// unitPlanning.share.credential.passwordCheck). A password still too short is
 /// not wrong yet: Continue waits, and nothing is marked.
@@ -667,6 +667,64 @@ nonisolated enum PlanPasswordCheck {
     }
 }
 
+/// The share bar's words (contracts/shared-rules.json → unitPlanning.share
+/// .words). Named by key in every test; `PlanSharingTests` compares each with
+/// the contract, so a sentence is changed in both places or the suite fails.
+nonisolated enum PlanSharingWording {
+
+    // MARK: - Stored properties
+
+    static let sharedThroughCloudflare: String = "Unit plans are shared as a small website of their own on Cloudflare Pages, one for each school year."
+    static let netlifyTeacher: String = "Your class websites go to Netlify, but unit plans are shared through Cloudflare Pages, because Netlify's free plan cannot ask for a password. The first time, you will be asked for a Cloudflare token."
+    static let protect: String = "Protect with a Username and Password"
+    static let includeAnswerKeys: String = "Include Answer Keys"
+    static let share: String = "Share Unit Plans"
+    static let shareAgain: String = "Share Again"
+    static let changePassword: String = "Change Password…"
+    static let addPassword: String = "Add a Password…"
+    static let removePassword: String = "Remove Password…"
+    static let stopSharing: String = "Stop Sharing"
+    static let copyLink: String = "Copy Link"
+    static let withPassword: String = "Shared with a username and password."
+    static let openToAnyone: String = "Open to anyone with the address."
+    static let lastShared: String = "Last shared {when}."
+    static let answerKeysLeftOut: String = "{n} answer key(s) left out. Protect the plans with a password, or tick Include Answer Keys, to share them."
+    static let crawlerWarningTitle: String = "Share without a password?"
+    static let crawlerWarningMessage: String = "Anyone with the address can open these plans."
+    static let crawlerRowLabel: String = "Search engines and AI crawlers"
+    static let crawlerRowValue: String = "Asked not to read or keep them, but they can ignore that"
+    static let documentsRowLabel: String = "Documents"
+    static let documentsRowValue: String = "{shared} shared, {heldBack} held back"
+    static let answerKeysRowLabel: String = "Answer keys"
+    static let answerKeysRowValue: String = "Includes {n} answer key(s)"
+    static let passwordRowLabel: String = "To require a password"
+    static let passwordRowValue: String = "Choose Protect with a Username and Password"
+    static let shareAnyway: String = "Share Without a Password"
+    static let floodClosed: String = "If someone floods this address with requests, Cloudflare closes the plans until midnight UTC rather than opening them."
+    static let floodOpen: String = "Cloudflare did not accept the setting that keeps the plans closed if this address is flooded with requests. If that happened, anyone with the address could open the plans until midnight UTC. The address ends in random letters, so it is hard to guess."
+    static let stopTitle: String = "Stop sharing the {year} unit plans?"
+    static let stopMessage: String = "The address {address} stops working within a minute, and anyone you gave it to can no longer open the plans. Your plans stay on this Mac."
+    static let stopFailed: String = "Plantoir could not stop sharing these plans, so the address still works. Try Stop Sharing again in a few minutes."
+    static let notSharedHere: String = "This page is not shared at this address."
+    static let earlierYear: String = "{year}: {address}"
+    static let lastShareUnfinished: String = "The last share of these plans did not finish, so they may be open to anyone with the address. Share Again to finish it, or Stop Sharing."
+    static let stoppingTitle: String = "Stopping sharing…"
+    static let stoppingMessage: String = "Waiting for the address to close."
+    static let stopUnconfirmedTitle: String = "These plans may still be open."
+    static let stopUnconfirmedMessage: String = "Plantoir asked Cloudflare to stop sharing them, but the address still opens. Cloudflare may be slow right now."
+    static let stopUnconfirmedAdvice: String = "Wait a few minutes, then choose Try Again."
+    static let stillOpenTitle: String = "These plans still open without the password."
+    static let stillOpenMessage: String = "Cloudflare has the new password but may be slow to use it."
+    static let stillOpenAdvice: String = "Wait a few minutes, then choose Try Again. To close them now, choose Stop Sharing."
+    static let tryAgain: String = "Try Again"
+    /// unitPlanning.share.refusals.oldCopyStillThere, shown on the bar while
+    /// the marker's oldCopies is above 0 (review M2).
+    static let oldCopyStillThere: String = "These plans are shared as you asked, but an earlier copy could not be removed and may still open at its own address. Share Again to try once more."
+    static let listsSheetTitle: String = "Share these files?"
+    static let consoleSheetTitle: String = "Sharing unit plans"
+    static let listsByName: String = "Both lists are by file name only. Plantoir has not read the files, so an answer written inside a page or a PDF is shared with it."
+    static let listsShareButton: String = "Share"
+    static let courseBusy: String = "Another program is working on this course right now, so the plans were not shared. Share them again once it has finished."
     static let changePasswordNote: String = "A new password applies to this school year's plans once they are shared again; an earlier year keeps the password it was shared with."
     static let newPasswordSavedTitle: String = "Share the plans again with the new password?"
     static let newPasswordSavedMessage: String = "The new password is not in use yet."
@@ -724,7 +782,15 @@ nonisolated enum PlanPasswordCheck {
             "courseBusy": courseBusy,
             "consoleSheetTitle": consoleSheetTitle,
             "lastShareUnfinished": lastShareUnfinished,
-            "stopUnconfirmed": stopUnconfirmed,
+            "stoppingTitle": stoppingTitle,
+            "stoppingMessage": stoppingMessage,
+            "stopUnconfirmedTitle": stopUnconfirmedTitle,
+            "stopUnconfirmedMessage": stopUnconfirmedMessage,
+            "stopUnconfirmedAdvice": stopUnconfirmedAdvice,
+            "stillOpenTitle": stillOpenTitle,
+            "stillOpenMessage": stillOpenMessage,
+            "stillOpenAdvice": stillOpenAdvice,
+            "tryAgain": tryAgain,
             "newPasswordSavedTitle": newPasswordSavedTitle,
             "newPasswordSavedMessage": newPasswordSavedMessage,
             "askedForNowLabel": askedForNowLabel,

@@ -2432,7 +2432,8 @@ keys were left out while the address may still serve one (fix review M1);
 after the proof with `state: shared` and the older copies
 counted before the deletes; and before a Stop Sharing with `state: stopping`.
 The bar reads `sending` as "may be open" (`words.lastShareUnfinished`, with
-Share Again and Stop Sharing) and `stopping` as `words.stopUnconfirmed`, and
+Share Again and Stop Sharing) and `stopping` as the `words.stopUnconfirmed…`
+banner with Try Again (#1087), and
 shows `refusals.oldCopyStillThere` while `oldCopies` is above 0 (M2). Every
 point a share can stop at is a case (`interruptionCases`, 8, run by
 `test_share_plan.py`; `barCases`, 8, by `PlanSharingTests`); seven of them
@@ -2449,17 +2450,44 @@ and nothing reads a name of that shape.
 stopped resolving after about 100 s, and never answered 200 again in 3
 minutes. So Stop Sharing says stopped only on an answer that PROVES the site is gone
 (`stopCases`): 522 or 530, or the name no longer resolving, fetched every 2 s
-for up to 30 s. A 404 from the delete proves nothing on its own, because the
+for up to 60 s, and only on THREE such answers in a row (#1087). A 404 from the delete proves nothing on its own, because the
 token or `--account` may now reach another account while the site in the
 first is still up (review M5); and no answer at all, a school filter's 403, a
 5xx or a 404 from the address prove nothing either (fix review M2: the first
 fix read all of those as stopped, and deploy.sh then deleted the saved
-password). Not proven at 30 s:
-`words.stopUnconfirmed`, the marker kept as `stopping`, Stop Sharing still on
-the bar, and the saved username and password kept. A deleted project's `*.pages.dev` name could later be taken by
+password). Not proven at 60 s:
+`words.stopUnconfirmedTitle` and the two sentences after it, the marker kept as
+`stopping`, the bar's banner with Try Again (which stops again without asking a
+second time), and the saved username and password kept. A deleted project's `*.pages.dev` name could later be taken by
 another account, so an old link could one day show somebody else's site; the
 suffix makes that a matter of chance, not of guessing (not measured: it needs
 a second account).
+
+### An address that is slow to close (#1087)
+
+On 2026-12-17, while Cloudflare reported degraded performance for Workers, the
+deploy check saw two things said too soon: a password was on while the open
+copy's own address still answered 200 to a visitor with none, and Stop Sharing
+had stopped while the main address still answered (it closed within 30 s). One
+"gone" answer comes from one of Cloudflare's servers, and a delete it has
+accepted takes a while to reach the rest. So both now need three agreeing
+answers in a row, 2 s apart (about 4 s more on a good day), for up to a minute
+(Russell's ruling 103: a minute, not five).
+
+A protected share looks, as a visitor with no password, at its main address and
+at each deleted deployment's own address (`url` in Cloudflare's list, noted as
+it is deleted). Only a 200 counts as open: a deleted copy answers 404, or
+nothing while its certificate is not made. Still open at the end: the marker's
+`stillOpen` names the addresses, `protected` is false, the refusal key is
+`stillOpenWithoutPassword`, and the bar shows the `words.stillOpen…` banner,
+whose Try Again is Share Again. The list is carried to the next protected share
+because a deleted copy is no longer in Cloudflare's list, and Stop Sharing
+waits for those addresses as well. A copy Cloudflare REFUSED to delete is still
+`refusals.oldCopyStillThere`: waiting cannot close it.
+
+Not measured: a slow day itself. The rules were tested against a stand-in
+Cloudflare (`StillOpenTests`, `VerifiedStopTests`); the real deploy check runs
+them on an ordinary day.
 
 ### Measured timings (2026-11-12, the teacher's free account, wrangler 4.156.0)
 

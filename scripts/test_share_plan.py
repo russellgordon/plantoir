@@ -111,7 +111,8 @@ class FakeCloudflare:
         if len(parts) == 7 and method == "GET":
             listed = []
             for deployment in project["deployments"]:
-                listed.append({"id": deployment["id"], "uses_functions": deployment["worker"]})
+                listed.append({"id": deployment["id"], "uses_functions": deployment["worker"],
+                               "url": f"https://{deployment['id']}.{project['subdomain']}"})
             return listed
         if len(parts) == 8 and method == "DELETE":
             deployment_id = parts[7]
@@ -431,10 +432,10 @@ class ProtectedShareTests(ShareTestCase):
     def test_a_protected_share_the_address_does_not_prove_is_not_called_protected(self):
         self.give_credential()
 
-        def always_open(url, credential=None):
-            return 200, {}
+        def never_answers(url, credential=None):
+            return None, {}
 
-        share_plan.fetch_address = always_open
+        share_plan.fetch_address = never_answers
         status, text = self.run_share("--protect")
         self.assertEqual(status, 1)
         self.assertIn("PLANTOIR_PLAN_REFUSED: SNC2D notProtectedYet", text)
@@ -501,6 +502,122 @@ class ProtectedShareTests(ShareTestCase):
         self.assertFalse(self.cred_file.exists())
         self.assertFalse(Path(seen[0]).exists())
         self.assertNotIn(PASSWORD, text)
+
+
+class StillOpenTests(ShareTestCase):
+    """#1087: a password is said to be on only once no address the plans had
+    opens without it. MUST-FAIL before it: the share said shared as soon as
+    Cloudflare accepted the delete."""
+
+    def setUp(self):
+        super().setUp()
+        self.run_share()
+        self.address = self.marker()["address"]
+        self.old_copy = "https://dep1." + self.marker()["subdomain"] + "/"
+        self.looks = []
+        self.give_credential()
+
+    def the_old_copy_answers(self, answers):
+        """The first copy's own address gives `answers` in order, the last
+        repeated; every other address answers as the site does."""
+        fake_fetch = self.cloudflare.fetch
+        waiting = list(answers)
+
+        def answering(url, credential=None):
+            if url == self.old_copy:
+                self.assertIsNone(credential, "looked at as a visitor with no password")
+                self.looks.append(url)
+                return (waiting.pop(0) if len(waiting) > 1 else waiting[0]), {}
+            return fake_fetch(url, credential)
+
+        share_plan.fetch_address = answering
+
+    def test_a_deleted_copy_that_closes_late_is_waited_for(self):
+        self.the_old_copy_answers([200, 200, 404])
+        status, text = self.run_share("--protect")
+        self.assertEqual(status, 0, text)
+        self.assertEqual(len(self.looks), 5)
+        self.assertTrue(self.marker()["protected"])
+        self.assertNotIn("stillOpen", self.marker())
+        self.assert_no_secret_anywhere()
+
+    def test_a_copy_that_closes_and_opens_again_starts_the_count_again(self):
+        self.the_old_copy_answers([404, 404, 200, 404])
+        status, text = self.run_share("--protect")
+        self.assertEqual(status, 0, text)
+        self.assertEqual(len(self.looks), 6)
+
+    def test_a_copy_still_open_after_a_minute_is_said_and_never_called_protected(self):
+        self.the_old_copy_answers([200])
+        status, text = self.run_share("--protect")
+        self.assertEqual(status, 1, text)
+        self.assertGreaterEqual(self.clock.seconds, 60)
+        for key in ("stillOpenTitle", "stillOpenMessage", "stillOpenAdvice"):
+            self.assertIn(share_plan.share_words()["words"][key], text)
+        self.assertIn("PLANTOIR_PLAN_REFUSED: SNC2D stillOpenWithoutPassword", text)
+        self.assertNotIn("PLANTOIR_PLAN_SHARED", text)
+        marker = self.marker()
+        self.assertFalse(marker["protected"])
+        self.assertEqual(marker["stillOpen"], [self.old_copy])
+        self.assertEqual(bar_for(marker), "stillOpen")
+
+    def test_trying_again_looks_at_the_same_copy_again(self):
+        self.the_old_copy_answers([200])
+        self.run_share("--protect")
+        self.give_credential()
+        status, text = self.run_share("--protect")
+        self.assertEqual(status, 1, "the copy is no longer in Cloudflare's list, and it is still open")
+        self.assertEqual(self.marker()["stillOpen"], [self.old_copy])
+        self.the_old_copy_answers([404])
+        self.give_credential()
+        status, text = self.run_share("--protect")
+        self.assertEqual(status, 0, text)
+        self.assertEqual(bar_for(self.marker()), "protected")
+
+    def test_a_cancel_while_trying_again_never_says_protected(self):
+        self.the_old_copy_answers([200])
+        self.run_share("--protect")
+        self.give_credential()
+
+        def cancelled(addresses):
+            raise Interrupted()
+
+        original = share_plan.wait_until_the_password_is_asked_for
+        share_plan.wait_until_the_password_is_asked_for = cancelled
+        self.addCleanup(setattr, share_plan, "wait_until_the_password_is_asked_for", original)
+        with self.assertRaises(Interrupted):
+            self.run_share("--protect")
+        self.assertEqual(bar_for(self.marker()), "stillOpen")
+
+    def test_stop_sharing_waits_for_that_copy_too(self):
+        self.the_old_copy_answers([200])
+        self.run_share("--protect")
+        status, text = self.run_share("--stop")
+        self.assertEqual(status, 1, text)
+        self.assertEqual(bar_for(self.marker()), "stopping")
+        self.the_old_copy_answers([404])
+        status, text = self.run_share("--stop")
+        self.assertEqual(status, 0, text)
+        self.assertIsNone(self.marker())
+
+    def test_a_main_address_that_never_asks_is_said_to_be_open(self):
+        def always_open(url, credential=None):
+            return 200, {}
+
+        share_plan.fetch_address = always_open
+        status, text = self.run_share("--protect")
+        self.assertEqual(status, 1, text)
+        self.assertIn("stillOpenWithoutPassword", text)
+        self.assertEqual(self.marker()["stillOpen"], [self.address, self.old_copy])
+
+    def test_removing_the_password_drops_the_list(self):
+        self.the_old_copy_answers([200])
+        self.run_share("--protect")
+        self.looks = []
+        status, text = self.run_share("--remove-password")
+        self.assertEqual(status, 0, text)
+        self.assertEqual(self.looks, [], "a share with no password has nothing to wait for")
+        self.assertNotIn("stillOpen", self.marker())
 
 
 class EdgeCacheTests(ShareTestCase):
@@ -608,7 +725,7 @@ class MarkerTests(ShareTestCase):
         marker = self.marker()
         expected = []
         for key in share_plan.share_words()["markerFile"]["keys"]:
-            if key != "newPasswordWaiting":
+            if key not in ("newPasswordWaiting", "stillOpen"):
                 expected.append(key)
         self.assertEqual(sorted(marker), sorted(expected))
         self.assertNotIn("account_id", marker)
@@ -636,10 +753,12 @@ def bar_for(marker):
     written out here so the interruption cases can say what a teacher sees."""
     if not marker or not marker.get("address"):
         return "notShared"
-    if marker.get("state") == "sending":
-        return "unfinished"
     if marker.get("state") == "stopping":
         return "stopping"
+    if marker.get("asked") == "protected" and marker.get("stillOpen"):
+        return "stillOpen"
+    if marker.get("state") == "sending":
+        return "unfinished"
     return "protected" if marker.get("protected") else "open"
 
 
@@ -1212,18 +1331,25 @@ class VerifiedStopTests(ShareTestCase):
                 if case["delete"] == "alreadyGone":
                     del self.cloudflare.projects[name]
                 answers = list(case["answers"])
+                fetches = []
                 cloudflare = self.cloudflare
 
                 def answering(url, credential=None):
+                    fetches.append(url)
                     word = answers.pop(0) if len(answers) > 1 else answers[0]
+                    if case.get("repeats") == "all":
+                        answers.append(word)
                     if word == "200":
                         return cloudflare.answer(deployment, url, address, credential)
                     return self.ANSWERS[word]
 
                 share_plan.fetch_address = answering
                 status, text = self.run_share("--stop")
+                if "fetches" in case:
+                    self.assertEqual(len(fetches), case["fetches"], text)
                 if case["outcome"] == "unconfirmed":
                     self.assertEqual(status, 1, text)
+                    self.assertGreaterEqual(self.clock.seconds, 60)
                     self.assertIn(" unconfirmed", text)
                     self.assertEqual(self.marker()["state"], "stopping")
                 else:
@@ -1246,7 +1372,8 @@ class VerifiedStopTests(ShareTestCase):
         status, text = self.run_share("--stop")
         self.assertEqual(status, 1, text)
         self.assertIn(" unconfirmed", text)
-        self.assertIn(share_plan.share_words()["words"]["stopUnconfirmed"], text)
+        for key in ("stopUnconfirmedTitle", "stopUnconfirmedMessage", "stopUnconfirmedAdvice"):
+            self.assertIn(share_plan.share_words()["words"][key], text)
         self.assertEqual(self.marker()["state"], "stopping")
         self.assertEqual(bar_for(self.marker()), "stopping")
 
