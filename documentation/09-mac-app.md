@@ -24611,7 +24611,7 @@ After a live Undo, `WorkspaceModel.afterUndoMove` asks `UndoWebsite.answer` (rul
 
 ### 1071-D1: a deploy says what it replaced
 
-Every deploy leg that succeeds prints one machine line, `PLANTOIR_DEPLOY_REPLACED: {json}`, after its upload and beside `record_published_pages` (#1071 D1): what the destination showed just before (`before`) and the new version (`after`), so Undo Deploy can roll the website back with the host's own call and Redo can roll it forward. Nothing a teacher sees changed; the console never shows the line (`transcriptStripping.machineLines`). The shape, the folder leg's `--keep-replaced-in`, and what was measured are in `documentation/07-deployment.md` → "What a deploy replaced: the machine line (#1071 D1)". Windows runs the same `deploy.py`; its folder leg (`deploy.ps1`) copies later, under `Reason899U7`.
+Every deploy leg that succeeds prints one machine line, `PLANTOIR_DEPLOY_REPLACED: {json}`, after its upload and beside `record_published_pages` (#1071 D1): what the destination showed just before (`before`) and the new version (`after`), so Undo Deploy can roll the website back with the host's own call and Redo can roll it forward. Nothing a teacher sees changed; the console never shows the line (`transcriptStripping.machineLines`). The shape, the folder leg's `--keep-replaced-in`, and what was measured are in `documentation/07-deployment.md` → "What a deploy replaced: the machine line (#1071 D1)". Windows runs the same `deploy.py`; its folder leg (`deploy.ps1`) prints the same line (`-KeepReplacedIn`).
 
 ### u7-2: a folder held by a zip
 
