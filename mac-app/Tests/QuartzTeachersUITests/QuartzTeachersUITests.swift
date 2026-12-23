@@ -609,10 +609,16 @@ final class QuartzTeachersUITests: XCTestCase {
 
         let codeField: XCUIElement = application.textFields["wizardCourseCodeField"]
         XCTAssertTrue(codeField.waitForExistence(timeout: 10), "The wizard sheet should appear")
-        codeField.click()
 
+        // The wizard opens with the cursor already in this field and the
+        // list closed, until something is typed, the down arrow is pressed
+        // or the chevron is clicked (Russell, #457). So a click into the
+        // field changes no focus and opens nothing (#981): the down arrow
+        // opens the list here.
         let suggestionsList: XCUIElement = application.scrollViews["courseCodeSuggestionsList"]
-        XCTAssertTrue(suggestionsList.waitForExistence(timeout: 5), "Clicking into the field should open the popup")
+        XCTAssertFalse(suggestionsList.exists, "The list should be closed when the wizard opens")
+        codeField.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertTrue(suggestionsList.waitForExistence(timeout: 5), "The down arrow should open the popup")
 
         codeField.typeKey(.escape, modifierFlags: [])
         let closedExpectation: XCTNSPredicateExpectation = XCTNSPredicateExpectation(
