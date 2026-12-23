@@ -134,6 +134,10 @@ final class SettingsAutosave {
     /// Tells the teacher once that a change could not be written, given why.
     private let couldNotBeWritten: @MainActor (any Error) -> Void
 
+    /// Told each time a change ends with nothing left that a write could not
+    /// keep: there is nothing to try again.
+    private let everythingIsKept: @MainActor () -> Void
+
     /// The footer box's pause; throws when more is typed meanwhile.
     private let pause: @MainActor () async throws -> Void
 
@@ -150,7 +154,7 @@ final class SettingsAutosave {
     private var addedFolders: [AddedFolder] = []
 
     /// The setting each field with the keyboard is typing into.
-    private var fieldsBeingEdited: [UUID: String] = [:]
+    private(set) var fieldsBeingEdited: [UUID: String] = [:]
 
     /// The writing under way, if any.
     private var writing: Task<Void, Never>? = nil
@@ -166,6 +170,17 @@ final class SettingsAutosave {
         return keys
     }
 
+    /// What is on screen and not in the file: what is being typed, and what
+    /// a write could not keep.
+    var keysNotWritten: Set<String> {
+        return keysBeingTyped.union(notKept)
+    }
+
+    /// Whether a write could not keep something: Try Again has work to do.
+    var hasSomethingToTryAgain: Bool {
+        return !notKept.isEmpty
+    }
+
     // MARK: - Initializer
 
     /// `earlier` wrote for the same page before the course was read again: a
@@ -175,6 +190,7 @@ final class SettingsAutosave {
         takingOverFrom earlier: SettingsAutosave? = nil,
         write: @escaping @MainActor (Change) async -> Outcome,
         couldNotBeWritten: @escaping @MainActor (any Error) -> Void,
+        everythingIsKept: @escaping @MainActor () -> Void = {},
         pause: @escaping @MainActor () async throws -> Void = {
             try await Task.sleep(for: .seconds(SettingsAutosave.footerPauseSeconds))
         }
@@ -182,6 +198,7 @@ final class SettingsAutosave {
         self.course = course
         self.write = write
         self.couldNotBeWritten = couldNotBeWritten
+        self.everythingIsKept = everythingIsKept
         self.pause = pause
         self.lastSeen = course.configuration.savedValues
         if let earlier {
@@ -261,6 +278,27 @@ final class SettingsAutosave {
         }
     }
 
+    /// Writes what an earlier write could not keep, with nothing else having
+    /// changed: Try Again was pressed, or Put It Back was chosen and changes
+    /// had been waiting behind the write that stopped. Pressing Try Again
+    /// finishes an edit as Return does (`evenWhileEdited`): a click leaves the
+    /// keyboard in its field.
+    func writeWhatWasNotKept(evenWhileEdited: Bool = false) {
+        var change: Change = Change()
+        for key in notKept {
+            if evenWhileEdited || !fieldsBeingEdited.values.contains(key) {
+                change.take(key, from: course.configuration.values)
+            }
+        }
+        change.folders = takeFoldersToMake()
+        if change.isEmpty {
+            tellIfEverythingIsKept()
+            return
+        }
+        lastSeen = change.applied(to: lastSeen)
+        lineUp(change)
+    }
+
     // MARK: - Private helpers
 
     /// Lines up what changed since the last look as ONE change, leaving out
@@ -292,16 +330,34 @@ final class SettingsAutosave {
             }
             change.take(key, from: current)
         }
-        for folder in addedFolders {
-            if !folder.isInAChange {
-                folder.isInAChange = true
-                change.folders.append(folder)
-            }
-        }
+        change.folders = takeFoldersToMake()
         if change.isEmpty {
             return
         }
         lastSeen = change.applied(to: lastSeen)
+        lineUp(change)
+    }
+
+    /// The folders no change holds yet. One whose name has left its list
+    /// again since is forgotten, never made.
+    private func takeFoldersToMake() -> [AddedFolder] {
+        var folders: [AddedFolder] = []
+        for folder in addedFolders {
+            if folder.isInAChange {
+                continue
+            }
+            if isStillListed(folder) {
+                folder.isInAChange = true
+                folders.append(folder)
+            } else {
+                forget([folder])
+            }
+        }
+        return folders
+    }
+
+    /// Puts a change behind those waiting, and starts writing if nothing is.
+    private func lineUp(_ change: Change) {
         waiting.append(change)
         if writing == nil {
             writing = Task { @MainActor in
@@ -334,6 +390,7 @@ final class SettingsAutosave {
             case .done:
                 notKept.subtract(change.keys)
                 forget(change.folders)
+                tellIfEverythingIsKept()
             case .stoppedPartWay:
                 // The teacher is being asked: nothing more is written
                 // behind the question.
@@ -346,6 +403,12 @@ final class SettingsAutosave {
                 keepForTheNextWrite(change)
                 couldNotBeWritten(error)
             }
+        }
+    }
+
+    private func tellIfEverythingIsKept() {
+        if !hasSomethingToTryAgain {
+            everythingIsKept()
         }
     }
 

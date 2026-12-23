@@ -40,8 +40,6 @@ final class SubjectMenuRulesTests: XCTestCase {
         }
         situation.reviseBlocked = blocked
         situation.obsidianInstalled = try XCTUnwrap(merged["obsidianInstalled"] as? Bool)
-        situation.settingsMaySave = try XCTUnwrap(merged["settingsMaySave"] as? Bool)
-        situation.settingsMayRevert = try XCTUnwrap(merged["settingsMayRevert"] as? Bool)
         situation.previewButtonEnabled = try XCTUnwrap(merged["previewButtonEnabled"] as? Bool)
         situation.deployButtonEnabled = try XCTUnwrap(merged["deployButtonEnabled"] as? Bool)
         situation.previewIsShowing = try XCTUnwrap(merged["previewIsShowing"] as? Bool)
@@ -108,8 +106,6 @@ final class SubjectMenuRulesTests: XCTestCase {
             situation.previewButtonEnabled = true
             situation.deployButtonEnabled = true
             situation.previewIsShowing = true
-            situation.settingsMaySave = true
-            situation.settingsMayRevert = true
             situation.sheetIsUp = true
             XCTAssertEqual(SubjectMenuRules.enabledItems(situation), [], "row \(row.rawValue)")
         }

@@ -3,14 +3,11 @@ import SwiftUI
 import XCTest
 @testable import QuartzTeachers
 
-/// What enables Course Settings' Save and Revert (#364, #373), run from
-/// `contracts/shared-rules.json` → `savingSettings.whatEnablesSave`.
-///
-/// #364 and #373 were filed as one comparison wrong in both directions, and
-/// measured right in both: a fresh course reads clean, and every per-section
-/// change enables Save. These tests pin both directions so the comparison
-/// cannot regress, the destination rule that was the likeliest real #373, and
-/// the accent Save wears only when it can be pressed.
+/// What Course Settings writes and what it leaves alone (#364, #373, #986):
+/// a freshly opened course reads clean and nothing is written by opening it;
+/// a change made only on a section's page is a change, and is written. The
+/// shapes and the changes are in `Tests/Goldens/course-settings-shapes.json`,
+/// kept from the contract block that said what enabled Save.
 ///
 /// Every real-window test has a MODEL half that never skips and an
 /// accessibility half that skips when the window cannot be read (a locked
@@ -41,55 +38,7 @@ final class SaveEnablesTests: XCTestCase {
         try? FileManager.default.removeItem(at: scratchURL)
     }
 
-    // MARK: - The rule, as pure functions
-
-    func testTheTruthTable() {
-        let problem: SaveEnablement.DestinationProblem = SaveEnablement.DestinationProblem(
-            sentence: "That folder doesn’t exist.", check: .deployFolder
-        )
-        // Nothing unsaved: neither button, and no accent.
-        XCTAssertFalse(SaveEnablement.saveIsEnabled(hasUnsavedChanges: false, holdingProblem: nil))
-        XCTAssertFalse(SaveEnablement.revertIsEnabled(hasUnsavedChanges: false))
-        XCTAssertFalse(SaveEnablement.saveWearsTheAccent(hasUnsavedChanges: false, holdingProblem: nil))
-        XCTAssertFalse(SaveEnablement.saveIsHeldBack(hasUnsavedChanges: false, holdingProblem: problem))
-        // Unsaved, nothing holding it back: Save, Revert and the accent.
-        XCTAssertTrue(SaveEnablement.saveIsEnabled(hasUnsavedChanges: true, holdingProblem: nil))
-        XCTAssertTrue(SaveEnablement.revertIsEnabled(hasUnsavedChanges: true))
-        XCTAssertTrue(SaveEnablement.saveWearsTheAccent(hasUnsavedChanges: true, holdingProblem: nil))
-        // Unsaved and held back: Revert only, no accent, and the reason said.
-        XCTAssertFalse(SaveEnablement.saveIsEnabled(hasUnsavedChanges: true, holdingProblem: problem))
-        XCTAssertFalse(SaveEnablement.saveWearsTheAccent(hasUnsavedChanges: true, holdingProblem: problem))
-        XCTAssertTrue(SaveEnablement.saveIsHeldBack(hasUnsavedChanges: true, holdingProblem: problem))
-        // A destination problem holds Save back only when the destination moved.
-        XCTAssertNil(SaveEnablement.holdingProblem(destinationProblem: problem, destinationsChanged: false))
-        XCTAssertEqual(SaveEnablement.holdingProblem(destinationProblem: problem, destinationsChanged: true), problem)
-        // The trail: once, on the change into the state.
-        XCTAssertTrue(SaveEnablement.shouldNoteHeldBack(wasHeldBack: false, isHeldBack: true, alreadyNoted: false))
-        XCTAssertFalse(SaveEnablement.shouldNoteHeldBack(wasHeldBack: false, isHeldBack: true, alreadyNoted: true))
-        XCTAssertFalse(SaveEnablement.shouldNoteHeldBack(wasHeldBack: true, isHeldBack: true, alreadyNoted: false))
-        XCTAssertFalse(SaveEnablement.shouldNoteHeldBack(wasHeldBack: true, isHeldBack: false, alreadyNoted: false))
-    }
-
-    /// Save's accent is drawn in ONE place, inside the branch that only an
-    /// enabled Save takes (#364). A second `.borderedProminent` anywhere in
-    /// the form is how a disabled Save comes to look pressable again.
-    func testSaveWearsTheAccentOnlyWhenItCanBePressed() throws {
-        let source: String = try String(
-            contentsOf: UserFacingLabelWordsTests.macAppRoot()
-                .appendingPathComponent("QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"),
-            encoding: .utf8
-        )
-        let start: Range<String.Index> = try XCTUnwrap(source.range(of: "var saveButton: some View {"))
-        let rest: Substring = source[start.upperBound...]
-        let branchStart: Range<Substring.Index> = try XCTUnwrap(rest.range(of: "SaveEnablement.saveWearsTheAccent("))
-        let elseStart: Range<Substring.Index> = try XCTUnwrap(rest.range(of: "} else {"))
-        let accentBranch: Substring = rest[branchStart.lowerBound..<elseStart.lowerBound]
-        XCTAssertEqual(SaveEnablesTests.occurrences(of: ".borderedProminent", in: String(accentBranch)), 1)
-        XCTAssertEqual(
-            SaveEnablesTests.occurrences(of: ".borderedProminent", in: source), 1,
-            "CourseSettingsView.swift draws .borderedProminent outside Save's enabled branch"
-        )
-    }
+    // MARK: - The shapes
 
     /// Every per-section key the rule lists is one the file format documents.
     func testEveryPerSectionKeyIsInTheFileFormatsContract() throws {
@@ -109,7 +58,7 @@ final class SaveEnablesTests: XCTestCase {
         }
     }
 
-    // MARK: - Direction 1: a freshly opened course has nothing to save
+    // MARK: - Direction 1: a freshly opened course writes nothing
 
     /// Model half, no window: each shape reads clean the moment it is loaded.
     func testEveryFreshOpenShapeLoadsClean() throws {
@@ -132,10 +81,11 @@ final class SaveEnablesTests: XCTestCase {
 
     /// The real window: each shape is opened, its settings shown and left to
     /// settle, and nothing has been written — the check that catches a child
-    /// view writing on draw. Then Save and Revert are read through
-    /// accessibility, and so are the Class Pages rows (#376: an ordinary
+    /// view writing on draw. The file is compared too: since #986 a
+    /// value written on draw would reach it at once. Then the window is read
+    /// through accessibility: no Save, no Revert, and the Class Pages rows (#376: an ordinary
     /// course shows none of them, a club all three).
-    func testEveryFreshOpenShapeHasNothingToSaveInTheRealWindow() async throws {
+    func testEveryFreshOpenShapeWritesNothingInTheRealWindow() async throws {
         let block: [String: Any] = try SaveEnablesTests.block()
         let cases: [[String: Any]] = try XCTUnwrap(block["freshOpenCases"] as? [[String: Any]])
         let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first, "No window model; the interface is not on screen")
@@ -147,10 +97,19 @@ final class SaveEnablesTests: XCTestCase {
                 course.configuration.hasUnsavedChanges,
                 name + ": the form wrote something on open: " + SaveEnablesTests.differingKeys(course.configuration, fileURL: course.configFileURL).joined(separator: ", ")
             )
+            let untouched: URL = try writeConfiguration(
+                for: testCase, code: "EXC2O", into: scratchURL.appendingPathComponent(UUID().uuidString)
+            )
+            XCTAssertTrue(
+                NSDictionary(dictionary: try SaveEnablesTests.readJSON(course.configFileURL))
+                    .isEqual(to: try SaveEnablesTests.readJSON(untouched)),
+                name + ": opening Course Settings changed the file"
+            )
             if SaveEnablesTests.windowCanBeRead(workspace) {
                 accessibilityWasRead = true
-                XCTAssertEqual(SaveEnablesTests.enabledState("saveButton"), "disabled", name)
-                XCTAssertEqual(SaveEnablesTests.enabledState("revertButton"), "disabled", name)
+                for retired in ["saveButton", "revertButton"] {
+                    XCTAssertNil(AccessibilityInspector.frame(forIdentifier: retired), name + ": " + retired + " is back")
+                }
                 let isClub: Bool = (testCase["set"] as? [String: Any])?["class_noun"] != nil
                 if isClub {
                     XCTAssertNotNil(AccessibilityInspector.frame(forIdentifier: "pageNamingValue"), name)
@@ -165,15 +124,15 @@ final class SaveEnablesTests: XCTestCase {
             await settle(seconds: 0.4)
         }
         if !accessibilityWasRead {
-            throw XCTSkip("The model half ran; the window could not be read, so Save and Revert were not checked through accessibility.")
+            throw XCTSkip("The model half ran; the window could not be read, so its controls were not checked through accessibility.")
         }
     }
 
-    // MARK: - Direction 2: a change made only on a section's page enables Save
+    // MARK: - Direction 2: a change made only on a section's page is written
 
     /// Model half: each change is made through the section's own binding,
-    /// Save is enabled, and Save writes it — and nothing else in that map.
-    func testEveryPerSectionEditEnablesSave() throws {
+    /// it counts as a change, and it is written — and nothing else in that map.
+    func testEveryPerSectionEditIsWritten() throws {
         let block: [String: Any] = try SaveEnablesTests.block()
         let cases: [[String: Any]] = try XCTUnwrap(block["perSectionEditCases"] as? [[String: Any]])
         XCTAssertGreaterThanOrEqual(cases.count, 7, "perSectionEditCases has shrunk")
@@ -188,13 +147,7 @@ final class SaveEnablesTests: XCTestCase {
             keysCovered.insert(try XCTUnwrap(change["key"] as? String))
             try SaveEnablesTests.apply(change, to: configuration, placeholders: placeholders())
 
-            let holding: SaveEnablement.DestinationProblem? = SaveEnablement.holdingProblem(
-                destinationProblem: SaveEnablement.destinationProblem(for: configuration, cloudflareAccountID: ""),
-                destinationsChanged: configuration.deployDestinationsDifferFromSaved
-            )
             XCTAssertTrue(configuration.hasUnsavedChanges, name)
-            XCTAssertTrue(SaveEnablement.saveIsEnabled(hasUnsavedChanges: configuration.hasUnsavedChanges, holdingProblem: holding), name)
-            XCTAssertTrue(SaveEnablement.revertIsEnabled(hasUnsavedChanges: configuration.hasUnsavedChanges), name)
 
             try configuration.write(to: fileURL)
             let written: [String: Any] = try SaveEnablesTests.readJSON(fileURL)
@@ -220,10 +173,10 @@ final class SaveEnablesTests: XCTestCase {
         let course: Course = try await openInTheRealWindow(["name": "base", "set": [String: Any](), "remove": [String]()], workspace: workspace)
         XCTAssertFalse(course.configuration.hasUnsavedChanges)
         guard SaveEnablesTests.windowCanBeRead(workspace) else {
-            // The model half of this direction is testEveryPerSectionEditEnablesSave.
+            // The model half of this direction is testEveryPerSectionEditIsWritten.
             course.configuration.setShowsGradeInTitle(false, forSection: 2)
             XCTAssertTrue(course.configuration.hasUnsavedChanges)
-            try course.configuration.revertToFile(at: course.configFileURL)
+            try course.configuration.write(to: course.configFileURL)
             workspace.selection = nil
             throw XCTSkip("The window could not be read, so the toggle was not pressed through accessibility.")
         }
@@ -236,42 +189,7 @@ final class SaveEnablesTests: XCTestCase {
         await settle(seconds: 0.4)
     }
 
-    // MARK: - The destination rule, and saying why
-
-    func testTheHeldBackCases() throws {
-        let block: [String: Any] = try SaveEnablesTests.block()
-        let wording: [String: Any] = try SharedRulesContractTests.section("courseSettingsWording")
-        let template: String = try XCTUnwrap(wording["saveHeldBack"] as? String)
-        let cases: [[String: Any]] = try XCTUnwrap(block["heldBackCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 7, "heldBackCases has shrunk")
-        for testCase in cases {
-            let name: String = try XCTUnwrap(testCase["name"] as? String)
-            let fileURL: URL = try writeConfiguration(for: testCase, code: "EXC2O", into: scratchURL.appendingPathComponent(UUID().uuidString))
-            let configuration: CourseConfiguration = try CourseConfiguration(contentsOf: fileURL)
-            for change in try XCTUnwrap(testCase["changes"] as? [[String: Any]]) {
-                try SaveEnablesTests.apply(change, to: configuration, placeholders: placeholders())
-            }
-            let accountID: String = try XCTUnwrap(testCase["cloudflareAccountIDOnThisMac"] as? String)
-            let holding: SaveEnablement.DestinationProblem? = SaveEnablement.holdingProblem(
-                destinationProblem: SaveEnablement.destinationProblem(for: configuration, cloudflareAccountID: accountID),
-                destinationsChanged: configuration.deployDestinationsDifferFromSaved
-            )
-            let dirty: Bool = configuration.hasUnsavedChanges
-            let expect: [String: Any] = try XCTUnwrap(testCase["expect"] as? [String: Any])
-            XCTAssertEqual(SaveEnablement.saveIsEnabled(hasUnsavedChanges: dirty, holdingProblem: holding), expect["saveEnabled"] as? Bool, name)
-            XCTAssertEqual(SaveEnablement.revertIsEnabled(hasUnsavedChanges: dirty), expect["revertEnabled"] as? Bool, name)
-            XCTAssertEqual(SaveEnablement.saveIsHeldBack(hasUnsavedChanges: dirty, holdingProblem: holding), expect["heldBack"] as? Bool, name)
-            if let check = expect["check"] as? String {
-                XCTAssertEqual(holding?.check.rawValue, check, name)
-                let reason: String = try XCTUnwrap(expect["reason"] as? String)
-                XCTAssertEqual(holding?.sentence, reason, name)
-                XCTAssertEqual(
-                    CourseSettingsWording.saveHeldBack(reason: reason),
-                    template.replacingOccurrences(of: "{reason}", with: reason), name
-                )
-            }
-        }
-    }
+    // MARK: - A destination that is not there
 
     /// The real window: an edit that moves the course to a folder that does
     /// not exist is written like any other, and nothing is held back or said
@@ -359,8 +277,10 @@ final class SaveEnablesTests: XCTestCase {
     }
 
     static func block() throws -> [String: Any] {
-        let saving: [String: Any] = try SharedRulesContractTests.section("savingSettings")
-        return try XCTUnwrap(saving["whatEnablesSave"] as? [String: Any])
+        let shapes: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Goldens/course-settings-shapes.json")
+        return try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: shapes)) as? [String: Any])
     }
 
     /// Makes one change the way the form makes it.
@@ -464,20 +384,6 @@ final class SaveEnablesTests: XCTestCase {
         } catch {
             return false
         }
-    }
-
-    /// "enabled", "disabled" or "not found", read through accessibility.
-    static func enabledState(_ identifier: String) -> String {
-        let application: AXUIElement = AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier)
-        guard let element = findElement(application, identifier, 0) else {
-            return "not found"
-        }
-        var enabled: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXEnabledAttribute as CFString, &enabled)
-        if let isEnabled = enabled as? Bool, isEnabled {
-            return "enabled"
-        }
-        return "disabled"
     }
 
     static func findElement(_ element: AXUIElement, _ identifier: String, _ depth: Int) -> AXUIElement? {

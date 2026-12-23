@@ -93,4 +93,4 @@ Plantoir remembers the last page for each section, and keeps it when you quit. O
 - **{{menu:rebuildPreview}} is greyed.** It is live only while a preview is running. Press {{control:previewButton}} instead.
 - **A sheet titled {{control:rebuildPreviewTitle}} appears.** The preview could not be made again at that moment, and the sheet says why.
 - **{{control:openInBrowser}} is greyed.** No preview is running. A course that deploys to a folder is the exception. With no preview showing, the button opens the deployed website. See [Deploy to a folder for your school's web space](page:folder-deploy).
-- **The preview does not show a change to the course's settings.** A preview uses the settings as they were last saved, and a notice says so. Save them, then preview again.
+- **The preview does not show a change to the course's settings.** A running preview keeps the settings it started with. Preview again.

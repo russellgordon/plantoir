@@ -82,4 +82,4 @@ To have a section deploy at a later time without you, see [Schedule a deploy for
 - **There is no {{control:deployButton}} button.** The course is kept for reference, and {{menu:deploy}} is greyed for it too. A course kept for reference is never deployed.
 - **You pressed {{control:cancel}} on the question about later classes.** Nothing was deployed.
 - **The window says something went wrong.** It gives an explanation. See [A deploy did not work](page:deploy-failed).
-- **A change to the course's settings did not go out.** A deploy uses the settings as they were last saved, and a notice says so. Save them, then deploy again.
+- **A change to the course's settings did not go out.** A deploy uses the settings as they are when it starts. Deploy again.

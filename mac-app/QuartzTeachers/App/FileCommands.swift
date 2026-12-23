@@ -42,7 +42,7 @@ struct FileCommands: Commands {
 
     var enabled: Set<SubjectMenuRules.Item> {
         return SubjectMenuRules.enabledItems(MenuSituation.assemble(
-            workspace: workspace, sidebar: nil, site: nil, settings: nil, previewController: nil
+            workspace: workspace, sidebar: nil, site: nil, previewController: nil
         ).withArchivedRow(workspace?.selectedArchivedItem != nil))
     }
 

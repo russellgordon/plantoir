@@ -296,6 +296,10 @@ final class SheetWaitsInSightTests: XCTestCase {
         var notice: String? = nil
 
         let seen: SheetSeen = try await pressWhileTheListIsBusy {
+            // As the list's editor does: the name is in the list first, and
+            // its folder is made in the step that writes it (#986).
+            course.configuration.perSectionFolders.append("Labs")
+            view.folderWasAdded("Labs", scope: .perSection)
             notice = await view.noticeAfterAddingAFolder("Labs", scope: .perSection)
         }
 
@@ -379,8 +383,6 @@ final class SheetWaitsInSightTests: XCTestCase {
         let sheets: [(file: String, mustUse: String, mustNotUse: String, offTheAccent: String)] = [
             ("Views/Wizard/AddSectionSheet.swift", "SectionAdder.addSectionOffTheMainActor(", "SectionAdder.addSection(",
              "whyAddWaits == nil && !addWait.isWaiting)"),
-            ("Views/CourseSettings/CourseSettingsView.swift", "writeAsOneStepOffTheMainActor(", "writeAsOneStep(",
-             "if !saveWait.isWaiting && SaveEnablement.saveWearsTheAccent("),
             ("Views/CourseSettings/StringListEditorView.swift", "Button(\"Add\") {\n                    addNewItemAndClose()",
              "Button(\"Add\") {\n                    addNewItem()\n",
              "canAdd && !addWait.isWaiting)"),

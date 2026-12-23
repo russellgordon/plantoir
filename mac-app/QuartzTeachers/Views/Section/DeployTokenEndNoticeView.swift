@@ -7,7 +7,7 @@ import SwiftUI
 /// Drawn from the end date the last check or deploy read and the app keeps
 /// (`AppSettings.cloudflareTokenEndsOn`), never from a request made when the
 /// screen opens (review MUST 2). No `fixedSize` on the sentence, for the
-/// reason `UnsavedSettingsNoticeView` gives.
+/// reason `DeployedFolderNoticeView` gives.
 struct DeployTokenEndNoticeView: View {
 
     // MARK: - Stored properties

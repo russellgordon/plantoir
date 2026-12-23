@@ -7,8 +7,7 @@ import XCTest
 /// The course page's two tabs are never layered (#708, 708 fix review H1):
 /// with Planning showing, the settings form is not in the window at all, so
 /// no setting can take a key; what the teacher typed lives in the course's
-/// model and survives the switch; a switch clears Undo; and ⌘S on Planning
-/// saves what was typed on Settings.
+/// model, survives the switch and is written; and a switch clears Undo.
 ///
 /// Each test draws the REAL page content (`CourseDetailContent`, with the
 /// real `CourseSettingsView`) in an `NSWindow` that is never put on screen,
@@ -21,11 +20,7 @@ import XCTest
 /// `testWithPlanningShowingNoSettingsControlIsInTheWindow` then finds the
 /// form's fields, box and tables, and `testTheFooterBoxTakesNoKeyOnPlanning`
 /// sees the footer change. `testASwitchClearsUndo` fails when the
-/// `removeAllActions()` line in `CourseDetailTabs.choose` is deleted, and
-/// `testADraftSurvivesASwitchAndSaveOnPlanningWritesIt` when
-/// `planningCommands`' `perform` stops calling the form's Save, and
-/// `testASaveOnPlanningThatFailsTakesTheTeacherToSettings` when it stops
-/// calling `showSettings` after `afterASave` says so.
+/// `removeAllActions()` line in `CourseDetailTabs.choose` is deleted.
 @MainActor
 final class CourseDetailStructureTests: XCTestCase {
 
@@ -232,7 +227,7 @@ final class CourseDetailStructureTests: XCTestCase {
         XCTAssertFalse(undo.canUndo, "a switch leaves nothing to undo")
     }
 
-    func testADraftSurvivesASwitchAndSaveOnPlanningWritesIt() throws {
+    func testADraftSurvivesASwitchAndIsWritten() throws {
         let root: URL = try XCTUnwrap(rootURL)
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
         let session: CourseSettingsSession = CourseSettingsSession()
@@ -248,6 +243,9 @@ final class CourseDetailStructureTests: XCTestCase {
         })
         let field: NSTextField = try XCTUnwrap(found)
         XCTAssertTrue(window.makeFirstResponder(field))
+        // As for a teacher, the field has the keyboard before anything is
+        // typed, so what is typed waits until the field is left.
+        XCTAssertTrue(runUntil(timeout: 5) { !session.autosave(for: course).fieldsBeingEdited.isEmpty }, "the field never said it is being edited")
         let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView, "a field editor edits Course name")
         editor.selectAll(nil)
         editor.insertText("Typed on Settings", replacementRange: editor.selectedRange())
@@ -258,28 +256,12 @@ final class CourseDetailStructureTests: XCTestCase {
         shown.planning = true
         XCTAssertTrue(runUntil(timeout: 5) { courseNameField(under: host, showing: "Typed on Settings") == nil }, "the form left the window")
         XCTAssertEqual(course.configuration.courseName, "Typed on Settings", "the draft outlives the form")
-        XCTAssertTrue(course.configuration.hasUnsavedChanges)
 
-        // Course ▸ Save on the Planning tab.
-        var sentToSettings: Int = 0
-        let commands: CourseSettingsCommands = CourseDetailTabs.planningCommands(
-            course: course, session: session, showSettings: {
-                sentToSettings += 1
-            }
-        )
-        XCTAssertTrue(commands.maySave)
-        XCTAssertFalse(commands.mayRevert, "Revert is not offered out of sight")
-        XCTAssertEqual(commands.revertHelp, PlanningWording.revertOnPlanning, "and its help tag says why (#990 review)")
-        commands.perform(.saveCourseSettings)
-        XCTAssertTrue(session.saveWait.isWaiting, "the Save is in hand, greyed on both tabs")
-        // Read as soon as the Save ends: "Saved ✓" fades on a clock of its
-        // own (708 fix review 2, L4).
-        XCTAssertTrue(runUntil(timeout: 10) { !session.saveWait.isWaiting }, "the Save ended")
-        XCTAssertTrue(session.didJustSave, "the Planning tab says Saved")
-        XCTAssertNil(session.saveProblem, "the Save on Planning reported no problem")
-        XCTAssertEqual(sentToSettings, 0, "a Save that worked stays on Planning")
+        // The field left the window, which ends its edit: it is written.
+        XCTAssertTrue(runUntil(timeout: 10) { !course.configuration.hasUnsavedChanges }, "the draft was never written")
+        XCTAssertNil(session.saveProblem)
         let saved: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
-        XCTAssertEqual(saved.courseName, "Typed on Settings", "Save on Planning wrote what was typed on Settings")
+        XCTAssertEqual(saved.courseName, "Typed on Settings", "what was typed on Settings is written with Planning showing")
         XCTAssertFalse(course.configuration.hasUnsavedChanges)
 
         CourseDetailTabs.choose(.settings, current: &tab, undoManager: window.undoManager)
@@ -292,51 +274,69 @@ final class CourseDetailStructureTests: XCTestCase {
         XCTAssertEqual(back?.stringValue, "Typed on Settings")
     }
 
-    /// `unitPlanning.tab.saveOnPlanning.cases`, through the rule.
-    func testWhatASaveOnPlanningDoesIsTheContracts() throws {
-        let unitPlanning: [String: Any] = try SharedRulesContractTests.section("unitPlanning")
-        let tab: [String: Any] = try XCTUnwrap(unitPlanning["tab"] as? [String: Any])
-        let block: [String: Any] = try XCTUnwrap(tab["saveOnPlanning"] as? [String: Any])
-        let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 4)
-        for testCase in cases {
-            let name: String = try XCTUnwrap(testCase["name"] as? String)
-            let session: CourseSettingsSession = CourseSettingsSession()
-            if try XCTUnwrap(testCase["problem"] as? Bool) {
-                session.saveProblem = "a reason"
-            }
-            if try XCTUnwrap(testCase["notice"] as? Bool) {
-                session.saveNotice = SettingsSaveNotice(sentences: ["a notice"], sectionsToPreviewAgain: [])
-            }
-            XCTAssertEqual(CourseDetailTabs.afterASave(session).rawValue, testCase["expect"] as? String, name)
+    /// A field's write that fails with Planning chosen is never silent: the
+    /// alert is on the course page, and Settings has Try Again when the
+    /// teacher comes back to it. MUST FAIL with the alert on the form.
+    func testAWriteThatFailsWithPlanningShowingIsSaid() throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: try XCTUnwrap(rootURL))
+        let folder: String = course.directoryURL.path
+        defer {
+            chmod(folder, 0o755)
         }
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let shown: Shown = Shown()
+        let (window, host) = window(showing: Page(course: course, session: session, shown: shown))
+        window.orderFrontRegardless()
+        defer {
+            window.close()
+        }
+        var found: NSTextField? = nil
+        XCTAssertTrue(runUntil(timeout: 5) {
+            found = courseNameField(under: host, showing: course.configuration.courseName)
+            return found != nil
+        })
+        let field: NSTextField = try XCTUnwrap(found)
+        XCTAssertTrue(window.makeFirstResponder(field))
+        XCTAssertTrue(runUntil(timeout: 5) { !session.autosave(for: course).fieldsBeingEdited.isEmpty })
+        let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+        editor.selectAll(nil)
+        editor.insertText("Typed on Settings", replacementRange: editor.selectedRange())
+        XCTAssertTrue(runUntil(timeout: 2) { course.configuration.courseName == "Typed on Settings" })
+
+        chmod(folder, 0o555)
+        shown.planning = true
+        XCTAssertTrue(runUntil(timeout: 10) { session.couldNotBeSaved }, "the write never failed")
+        XCTAssertTrue(runUntil(timeout: 5) { window.attachedSheet != nil }, "nothing was said on Planning")
+        var words: [String] = []
+        for view in allViews(under: try XCTUnwrap(window.attachedSheet?.contentView)) {
+            if let text = view as? NSTextField {
+                words.append(text.stringValue)
+            }
+        }
+        XCTAssertTrue(words.contains(CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode)), "\(words)")
+
+        session.couldNotBeSaved = false
+        XCTAssertTrue(runUntil(timeout: 5) { window.attachedSheet == nil })
+        shown.planning = false
+        XCTAssertTrue(runUntil(timeout: 5) { courseNameField(under: host, showing: "Typed on Settings") != nil })
+        XCTAssertTrue(session.canTryAgain, "Settings offers Try Again")
     }
 
-    /// A Save on Planning that fails is never silent: the page goes to
-    /// Settings, where the form's own sentence is (708 fix review 2, L3).
-    /// The course's folder is made read-only, so the write fails at once.
-    func testASaveOnPlanningThatFailsTakesTheTeacherToSettings() throws {
+    /// The offer to put a stopped write back is on the page too. MUST FAIL
+    /// with the offer on the form.
+    func testTheOfferToPutBackIsMadeWithPlanningShowing() throws {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: try XCTUnwrap(rootURL))
-        course.configuration.courseName = "Typed on Settings"
         let session: CourseSettingsSession = CourseSettingsSession()
-        let folder: String = course.directoryURL.path
-        let file: String = course.configFileURL.path
-        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file)
-        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+        let shown: Shown = Shown()
+        shown.planning = true
+        let (window, _) = window(showing: Page(course: course, session: session, shown: shown))
+        window.orderFrontRegardless()
         defer {
-            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
-            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file)
+            window.close()
         }
-        var sentToSettings: Int = 0
-        let commands: CourseSettingsCommands = CourseDetailTabs.planningCommands(
-            course: course, session: session, showSettings: {
-                sentToSettings += 1
-            }
-        )
-        commands.perform(.saveCourseSettings)
-        XCTAssertTrue(runUntil(timeout: 10) { !session.saveWait.isWaiting }, "the Save ended")
-        XCTAssertNotNil(session.saveProblem, "the write failed and the form has its sentence")
-        XCTAssertFalse(session.didJustSave)
-        XCTAssertEqual(sentToSettings, 1, "and the teacher is taken to Settings to read it")
+        session.putBackOffer = SettingPutBackOffer(seq: 1, setting: "course name", valueBefore: "Before")
+        XCTAssertTrue(runUntil(timeout: 5) { window.attachedSheet != nil }, "nothing was offered on Planning")
+        session.putBackOffer = nil
+        XCTAssertTrue(runUntil(timeout: 5) { window.attachedSheet == nil })
     }
 }

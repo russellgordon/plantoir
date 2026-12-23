@@ -18,7 +18,7 @@ extension UndoActionStepsTests {
         recorded.append(try await record("saveCourseSettings", root: saveRoot) {
             saved.configuration.gradedFolders = ["Tests"]
             saved.configuration.hiddenItems = ["Media"]
-            await CourseSettingsView(course: saved).saveNow()
+            await CourseSettingsView(course: saved).writeWhatChanged()
         })
 
         let folderRoot: URL = try UndoActionStepsTests.settingsRoot()

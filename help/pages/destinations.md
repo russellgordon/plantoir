@@ -45,7 +45,7 @@ A course's sections can deploy to Cloudflare Pages, to Netlify, or to a folder o
 {{picture:destinations-1}}
 alt: The Deploying part of a course's settings with Deploy to open, showing the three places and the Also deploy to switches under it.
 
-4. Press {{control:courseSettingsSaveButton}}. The next deploy of each section goes to the place you chose.
+The next deploy of each section goes to the place you chose.
 
 The same part is in the {{control:newCourseOrClub}} sheet, so you can choose when you make the course.
 
@@ -54,7 +54,7 @@ The same part is in the {{control:newCourseOrClub}} sheet, so you can choose whe
 Under {{control:deployingPartAlsoDeployTo}} there is one switch for each place other than the one you chose above. Most teachers leave them off.
 
 1. Turn on a switch. That place's own fields appear.
-2. Fill them in, and press {{control:courseSettingsSaveButton}}.
+2. Fill them in.
 
 A deploy then sends the website to each place, one after another. If one of them cannot be reached, the others still receive it. The finished deploy lists each place that received the website.
 
@@ -65,7 +65,6 @@ A section's website can use an address on a domain that you or your school owns.
 1. Select the course, and scroll to the end of its settings. There is one part for each section, headed with the section's number.
 2. In that section's part, open {{control:sectionSettingsAdvanced}}.
 3. Type the domain in the {{control:sectionSettingsCustomDomain}} field. If you paste a whole address, Plantoir keeps only the domain.
-4. Press {{control:courseSettingsSaveButton}}.
 
 After the section's next deploy, the link to the live website uses your domain. Leave the field empty to use the address that Cloudflare or Netlify gives.
 
@@ -75,7 +74,7 @@ After the section's next deploy, the link to the live website uses your domain. 
 
 ## If it does not work
 
-- **{{control:courseSettingsSaveButton}} is greyed after you chose Cloudflare Pages.** The reason shows beside the button: no Cloudflare Account ID is saved in Plantoir's settings, or the one saved is not a valid one. See [Put your site online with Cloudflare Pages](page:cloudflare). A course that deployed to Cloudflare Pages already can still be saved without the ID. It is stopped when you deploy instead.
+- **Deploying says something is missing after you chose Cloudflare Pages.** No Cloudflare Account ID is saved in Plantoir's settings, or the one saved is not a valid one. The choice is kept, and a deploy is stopped until the ID is there. See [Put your site online with Cloudflare Pages](page:cloudflare).
 - **Orange text under the domain says it does not look like a domain.** It has a space in it, or no dot. Plantoir still accepts what you typed, so correct it before you save.
 - **A course says Netlify and you never chose it.** A course made before these choices existed, and the example course, deploy to Netlify until you choose another place.
 - **The website does not open at your domain.** Plantoir only uses the domain in its links. The domain must be set up in Cloudflare or Netlify.

@@ -300,19 +300,7 @@ final class CourseRestoreGreysTests: XCTestCase {
         let settings: String = try String(
             contentsOf: views.appendingPathComponent("CourseSettings/CourseSettingsView.swift"), encoding: .utf8
         )
-        XCTAssertTrue(settings.contains("if course.isRenamingAFolder || course.isBeingRestored {"), "Save is greyed")
-        XCTAssertTrue(
-            settings.contains("} else if course.isBeingRestored && course.configuration.hasUnsavedChanges {"),
-            "and says why beside it"
-        )
-        XCTAssertTrue(settings.contains("Text(CourseActivity.availableOnceTheCourseIsRestored)"))
-        let detail: String = try String(
-            contentsOf: views.appendingPathComponent("CourseSettings/CourseDetailView.swift"), encoding: .utf8
-        )
-        XCTAssertEqual(
-            detail.components(separatedBy: "course.isRenamingAFolder || course.isBeingRestored").count - 1, 2,
-            "⌘S and Save in the menu bar"
-        )
+        XCTAssertTrue(settings.contains("CourseSettingsView.whyTheUnitWordRenameWaits(course: course)"), "the Unit word's Rename… says why")
         let assistant: String = try String(
             contentsOf: views.appendingPathComponent("Assist/AssistWindowView.swift"), encoding: .utf8
         )
@@ -346,7 +334,7 @@ final class CourseRestoreGreysTests: XCTestCase {
             courseLine
         )
         // Course Settings' Save line.
-        XCTAssertEqual(CourseSettingsView.whySaveWaitsForTheRename(folderPath: folderPath, courseCode: "ICS3U"), courseLine)
+        XCTAssertEqual(CourseSettingsView.whyAControlWaitsForTheRename(folderPath: folderPath, courseCode: "ICS3U"), courseLine)
         // A whole-course restore's refusal, at the click and in the restore.
         XCTAssertEqual(
             WholeCourseRestore.sentence(for: WholeCourseRestore.Refusal.folderRenameUnderWay, courseCode: "ICS3U", assistant: nil),

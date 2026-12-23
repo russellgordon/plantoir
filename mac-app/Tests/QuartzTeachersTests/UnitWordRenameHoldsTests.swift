@@ -159,10 +159,6 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         )
         let form: CourseSettingsView = CourseSettingsView(course: course, session: CourseSettingsSession())
         XCTAssertEqual(form.folderRenameProblem("Concepts", to: "Ideas", scope: FolderScope.shared), reason, "Rename Folder")
-        // An unsaved edit, so Save would be enabled but for the rename
-        // (u7-19d: with nothing to save it was greyed anyway).
-        course.configuration.courseName = "Computer Science, Renamed"
-        XCTAssertFalse(form.saveIsEnabled, "Save")
         XCTAssertEqual(CopyPageSheet.whyTheSourceWaits(workspacePath: folderPath, source: course), reason)
         XCTAssertEqual(CopyPageSheet.whyTheDestinationWaits(workspacePath: folderPath, destination: course), reason)
 
@@ -172,7 +168,6 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         XCTAssertFalse(workspace.longChangeIsUnderWay("ICS3U"))
         XCTAssertFalse(AssistSectionRestore.waitsForARename(courseCode: "ICS3U", coursesDirectoryURL: workspace.coursesDirectoryURL))
         XCTAssertNil(form.folderRenameProblem("Concepts", to: "Ideas", scope: FolderScope.shared))
-        XCTAssertTrue(form.saveIsEnabled, "Save with an unsaved edit, once the rename ends")
         XCTAssertNil(CopyPageSheet.whyTheSourceWaits(workspacePath: folderPath, source: course))
     }
 

@@ -326,15 +326,7 @@ final class AssistToolchainWork: AssistSiteWork {
         let destinations: [CourseConfiguration.DeployDestination] = course.configuration.allDeployDestinations
         let buildReason: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: course, sectionNumber: sectionNumber)
         // `course` here is already the saved copy — #322's reading at the
-        // call — so the deploy follows the file. What an in-app assistant
-        // adds is the SAYING (#335): when a window holds unsaved Course
-        // Settings edits, the conversation is told the deploy used the saved
-        // ones, as the window would be. In-process only: the MCP server is
-        // another process with no window models, so nothing unsaved exists
-        // that it could see, and it says nothing.
-        let notice: String? = SettingsSaveNotice.whenDeployStarts(
-            settingsHaveUnsavedChanges: WorkspaceModel.anyCopyHasUnsavedChanges(configFileURL: course.configFileURL)
-        )
+        // call — so the deploy follows the file.
         CourseActivity.beginPublish(
             folderPath: workspaceURL.path, courseCode: course.code, sectionNumber: sectionNumber
         )
@@ -363,14 +355,6 @@ final class AssistToolchainWork: AssistSiteWork {
             return AssistSiteWorkResult.builtElsewhere(course: course)
         }
 
-        // Noted once nothing can refuse it any more.
-        if notice != nil {
-            SettingsSaveNotice.noteDeployUsedTheSavedSettings(
-                act: "deployed by the assistant with no section window open",
-                saved: course, windowCourse: nil, sectionNumber: sectionNumber
-            )
-        }
-
         // The same sequencer the Deploy button uses. Built separately
         // here once, this path sent a Cloudflare course to Netlify —
         // `--target` and `--account` were never passed, and `deploy.sh`
@@ -397,9 +381,8 @@ final class AssistToolchainWork: AssistSiteWork {
         )
 
         if deployRunner.legs.first?.buildNeededAnAnswer == true {
-            let message: String = SettingsSaveNotice.addingTheNotice(
-                notice,
-                to: AssistWording.deployNeedsAnAnswer(course: course.code, section: String(sectionNumber))
+            let message: String = AssistWording.deployNeedsAnAnswer(
+                course: course.code, section: String(sectionNumber)
             )
             return AssistSiteWorkResult(succeeded: false, message: message)
         }
@@ -417,7 +400,6 @@ final class AssistToolchainWork: AssistSiteWork {
             if let runner = deployRunner.legs.first?.runner {
                 message = SiteHealthFinding.appending(to: message, from: runner, courseDirectory: course.directoryURL)
             }
-            message = SettingsSaveNotice.addingTheNotice(notice, to: message)
             return AssistSiteWorkResult(succeeded: false, message: message)
         }
 
@@ -433,7 +415,6 @@ final class AssistToolchainWork: AssistSiteWork {
         if let runner = deployRunner.legs.first?.runner {
             message = SiteHealthFinding.appending(to: message, from: runner, courseDirectory: course.directoryURL)
         }
-        message = SettingsSaveNotice.addingTheNotice(notice, to: message)
         return AssistSiteWorkResult(
             succeeded: outcome.succeeded,
             message: message,

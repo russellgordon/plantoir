@@ -47,13 +47,12 @@ alt: One section's part of the course's settings, with the Colour scheme choice 
 {{picture:section-look-2}}
 alt: The Header & body fonts and Code font choices in a section's part, each with a sample sentence.
 
-6. Press {{control:courseSettingsSaveButton}} at the bottom of the form.
 
 ## See the change
 
 The new look shows the next time the section is previewed.
 
-- If a preview of the course is open when you save, a notice appears. Press its {{control:courseSettingsPreviewAgain}} button.
+- If a preview of the course is open when you change a setting, a notice appears. Press its {{control:courseSettingsPreviewAgain}} button.
 - Otherwise, select the section and press {{control:previewButton}}.
 
 Students see the new look after the section is next deployed.
@@ -66,6 +65,6 @@ The rest of the form applies to the whole course. See [Change a course's setting
 
 ## If it does not work
 
-- **The preview still shows the old look.** A preview uses the settings as they were last saved, and a running preview keeps the settings it started with. Save, then preview again.
+- **The preview still shows the old look.** A running preview keeps the settings it started with. Preview again.
 - **The website students see has not changed.** Deploy the section.
-- **You changed the wrong section.** Each part is headed with its section's number. Press {{control:courseSettingsRevertButton}} before saving to put the form back.
+- **You changed the wrong section.** Each part is headed with its section's number. Choose {{menu:editUndo}} to take the change back.

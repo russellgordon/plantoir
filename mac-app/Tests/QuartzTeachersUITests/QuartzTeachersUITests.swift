@@ -133,17 +133,14 @@ final class QuartzTeachersUITests: XCTestCase {
 
         saveScreenshot(named: "02-settings-form", of: application)
 
-        // Toggle the reading-time setting and save.
+        // Toggle the reading-time setting: it is written as it changes, and
+        // the form offers no Save and no Revert (#986).
         let readingTimeToggle: XCUIElement = application.descendants(matching: .any).matching(identifier: "readingTimeToggle").firstMatch
         XCTAssertTrue(readingTimeToggle.waitForExistence(timeout: 5))
         readingTimeToggle.click()
 
-        let saveButton: XCUIElement = application.buttons["saveButton"]
-        XCTAssertTrue(saveButton.isEnabled, "Save should enable after an edit")
-        saveButton.click()
-
-        let savedLabel: XCUIElement = application.staticTexts["savedConfirmation"]
-        XCTAssertTrue(savedLabel.waitForExistence(timeout: 5), "Saving should confirm")
+        XCTAssertFalse(application.buttons["saveButton"].exists, "Save is back")
+        XCTAssertFalse(application.buttons["revertButton"].exists, "Revert is back")
 
         saveScreenshot(named: "03-after-save", of: application)
     }
@@ -843,27 +840,6 @@ final class QuartzTeachersUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.25)
         }
         return linesIn(url) >= count
-    }
-
-    func testCancelRevertsEdits() throws {
-        let application: XCUIApplication = try launchApp()
-
-        let courseRow: XCUIElement = application.outlines.staticTexts["EXC2O"]
-        XCTAssertTrue(courseRow.waitForExistence(timeout: 10))
-        courseRow.click()
-
-        let readingTimeToggle: XCUIElement = application.descendants(matching: .any).matching(identifier: "readingTimeToggle").firstMatch
-        XCTAssertTrue(readingTimeToggle.waitForExistence(timeout: 10))
-        let initialValue: String = "\(readingTimeToggle.value ?? "")"
-
-        readingTimeToggle.click()
-
-        let revertButton: XCUIElement = application.buttons["revertButton"]
-        XCTAssertTrue(revertButton.isEnabled, "Revert should enable after an edit")
-        revertButton.click()
-
-        let restoredValue: String = "\(readingTimeToggle.value ?? "")"
-        XCTAssertEqual(initialValue, restoredValue, "Cancel should revert the toggle")
     }
 
     /// The skeleton toggle, driven for real: typing a code with no

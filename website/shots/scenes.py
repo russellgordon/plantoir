@@ -107,7 +107,7 @@ SCENES: list[Scene] = [
     Scene(
         name="curriculum-settings", produces=["curriculum-settings"], kind="ui-test",
         test="testDeclareSecondCurriculum",
-        identifiers=["courseNameField", "saveButton"],
+        identifiers=["courseNameField"],
         # #128's list is a MembershipToggleListView titled "Curriculum folders":
         # the table is `table-<title>`, each row `toggle-<folder>`.
         identifiers_pending={"symbol:CurriculumFoldersOffer": "#128 (its Curriculum folders list, table-Curriculum folders)"},

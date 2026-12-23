@@ -27,16 +27,6 @@ import SwiftUI
 /// ⌘Z on Settings undoes what was typed since the teacher last came to it;
 /// on Planning there is nothing to undo.
 ///
-/// **⌘S on Planning saves the settings as the teacher left them**, the same
-/// Save as the form's (`CourseDetailTabs.planningCommands`): only edits made
-/// on Settings can be there, because nothing on Planning edits a setting.
-/// It is never silent: a Save that worked says the form's "Saved ✓" on the
-/// Planning tab; one refused, failed or with something to say takes the
-/// teacher to Settings, where the form shows its own sentence by the field.
-/// Revert is dimmed on Planning, because it would discard edits the teacher
-/// cannot see, and its help tag says so (`PlanningWording.revertOnPlanning`;
-/// a grey line under it until #990).
-///
 /// **No assistant, no tab.** With neither installed the page is exactly what
 /// it was before #708: no tabs and no word about planning (Russell,
 /// 2026-11-01: absent, never disabled). A course kept for reference never
@@ -96,14 +86,6 @@ struct CourseDetailView: View {
         )
     }
 
-    /// Course ▸ Save and Revert while Planning shows.
-    var planningCommands: CourseSettingsCommands {
-        let tabs: Binding<CourseDetailTab> = tabBinding
-        return CourseDetailTabs.planningCommands(course: course, session: settingsSession, showSettings: {
-            tabs.wrappedValue = .settings
-        })
-    }
-
     // MARK: - Body
 
     var body: some View {
@@ -125,18 +107,6 @@ struct CourseDetailView: View {
                     PlanningTabView(course: course, folder: folder, model: planning)
                         .navigationTitle(course.displayCode)
                         .navigationSubtitle(course.configuration.courseName)
-                        .overlay(alignment: .bottomTrailing) {
-                            // ⌘S here said so, in the form's words, for as
-                            // long as the form would (708 fix review 2, L3).
-                            if settingsSession.didJustSave {
-                                Text(CourseSettingsView.savedConfirmation)
-                                    .padding(8)
-                                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
-                                    .padding(12)
-                                    .accessibilityIdentifier("planningSavedConfirmation")
-                            }
-                        }
-                        .focusedSceneValue(\.courseSettingsMenu, planningCommands)
                 }
             }
         }
@@ -165,7 +135,9 @@ struct CourseDetailView: View {
 /// The page under the tabs: the settings form, or the Planning tab, never
 /// both. Its own view, with the Planning half handed in, so a test can draw
 /// it with no window model and look at what is in the tree
-/// (`CourseDetailStructureTests`).
+/// (`CourseDetailStructureTests`). The alerts about a change that was not
+/// written are here, not on the form: a field's write can fail after Planning
+/// is chosen, when the form is gone (#986).
 struct CourseDetailContent<Planning: View>: View {
 
     // MARK: - Stored properties
@@ -174,6 +146,12 @@ struct CourseDetailContent<Planning: View>: View {
     let session: CourseSettingsSession
     let showsPlanning: Bool
     @ViewBuilder let planning: () -> Planning
+
+    // MARK: - Computed properties
+
+    var form: CourseSettingsView {
+        return CourseSettingsView(course: course, session: session)
+    }
 
     // MARK: - Body
 
@@ -184,14 +162,25 @@ struct CourseDetailContent<Planning: View>: View {
             if showsPlanning {
                 planning()
             } else {
-                CourseSettingsView(course: course, session: session)
+                form
             }
+        }
+        .alert(
+            CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode),
+            isPresented: Bindable(session).couldNotBeSaved
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(CourseSettingsWording.couldNotBeSavedMessage)
+        }
+        .settingPutBackAlert(offer: Bindable(session).putBackOffer) { answer, shown in
+            form.answerTheOffer(answer, to: shown)
         }
     }
 }
 
-/// The two rules of the course page's tabs that are not drawing: what a
-/// switch does to Undo, and what Course ▸ Save does on Planning.
+/// The rule of the course page's tabs that is not drawing: what a switch
+/// does to Undo.
 enum CourseDetailTabs {
 
     // MARK: - Functions
@@ -206,63 +195,5 @@ enum CourseDetailTabs {
         }
         undoManager?.removeAllActions()
         current = chosen
-    }
-
-    /// What the Planning tab does after a Save run there
-    /// (`unitPlanning.tab.saveOnPlanningCases`).
-    enum AfterASave: String {
-        /// Saved, with nothing more to say: the tab says the form's
-        /// `savedConfirmation` for as long as the form would.
-        case staysOnPlanning
-        /// Refused, failed, or saved with something to say (a preview
-        /// running, another window's change replaced): the page goes to
-        /// Settings, where the form shows its own sentence beside the field.
-        case showsSettings
-    }
-
-    /// The rule, from what the form's Save left in the session. Never
-    /// silent: a Save that said nothing on Planning would leave a refused
-    /// or failed Save unseen (708 fix review 2, L3).
-    static func afterASave(_ session: CourseSettingsSession) -> AfterASave {
-        if session.saveProblem != nil || session.saveNotice != nil {
-            return .showsSettings
-        }
-        return .staysOnPlanning
-    }
-
-    /// Course ▸ Save on the Planning tab: the settings form's own Save, run
-    /// on the page's session, so its sentences are the form's. The form's
-    /// Save reads only the course, the session and app-wide settings,
-    /// nothing SwiftUI keeps for a drawn view. It is offered whenever there
-    /// is something unsaved, held back or not, so a held-back Save is
-    /// pressed, refused with the form's own reason, and shown on Settings
-    /// rather than dimmed with none (`afterASave`). Revert is dimmed here:
-    /// it would throw away edits the teacher cannot see, and
-    /// `PlanningWording.revertOnPlanning` says so as the item's help tag
-    /// (`revertHelp`). Until #990 it was a grey line under the item; the
-    /// menus hold no text rows since, Russell's ruling Q14.
-    static func planningCommands(
-        course: Course, session: CourseSettingsSession, showSettings: @escaping () -> Void
-    ) -> CourseSettingsCommands {
-        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
-        return CourseSettingsCommands(
-            maySave: course.configuration.hasUnsavedChanges && !session.saveWait.isWaiting
-                && !(course.isRenamingAFolder || course.isBeingRestored || course.isRenamingItsUnitWord || course.isBeingUndone),
-            mayRevert: false,
-            perform: { (item: SubjectMenuRules.Item) in
-                if item != .saveCourseSettings || !course.configuration.hasUnsavedChanges
-                    || (course.isRenamingAFolder || course.isBeingRestored || course.isRenamingItsUnitWord || course.isBeingUndone) {
-                    return
-                }
-                // Read when the Save has ended, not at the press: the
-                // Save waits for the Undo list off the main actor.
-                form.save(afterwards: {
-                    if afterASave(session) == .showsSettings {
-                        showSettings()
-                    }
-                })
-            },
-            revertHelp: PlanningWording.revertOnPlanning
-        )
     }
 }

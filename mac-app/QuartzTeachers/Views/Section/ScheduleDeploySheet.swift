@@ -30,16 +30,14 @@ struct ScheduleDeploySheet: View {
 
     /// What the sheet shows, read from the SAVED settings at every redraw
     /// (#335) — see `whatTheSheetShows`.
-    var shown: (plan: ScheduledDeployPlan?, unreadable: String?, notice: String?) {
+    var shown: (plan: ScheduledDeployPlan?, unreadable: String?) {
         return ScheduleDeploySheet.whatTheSheetShows(
             windowCourse: course,
             sectionNumber: sectionNumber,
             when: when,
             now: Date(),
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
-            workspaceURL: workspaceURL,
-            anyCopyUnsaved: course.configuration.hasUnsavedChanges
-                || WorkspaceModel.anyCopyHasUnsavedChanges(configFileURL: course.configFileURL)
+            workspaceURL: workspaceURL
         )
     }
 
@@ -56,22 +54,8 @@ struct ScheduleDeploySheet: View {
     // MARK: - Body
 
     var body: some View {
-        let shown: (plan: ScheduledDeployPlan?, unreadable: String?, notice: String?) = self.shown
+        let shown: (plan: ScheduledDeployPlan?, unreadable: String?) = self.shown
         VStack(alignment: .leading, spacing: 12) {
-            if let notice = shown.notice {
-                HStack(alignment: .firstTextBaseline) {
-                    Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
-                        // Decorative: the sentence beside it says it all (#993, D20).
-                        .accessibilityHidden(true)
-                    Text(notice)
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                }
-                .accessibilityIdentifier("scheduleDeployUsesSavedSettings")
-            }
-
             DatePicker(
                 "Deploy at",
                 selection: $when,
@@ -162,9 +146,8 @@ struct ScheduleDeploySheet: View {
     }
 
     /// What the sheet shows (#335): the plan worked out from the course as
-    /// its settings file says it is NOW, why it cannot be worked out when the
-    /// file cannot be read, and the sentence to show when any window holds
-    /// unsaved Course Settings edits.
+    /// its settings file says it is NOW, or why it cannot be worked out when the
+    /// file cannot be read.
     ///
     /// **Never from `windowCourse`'s settings.** Since #323 the run reads the
     /// file when it fires, so a sheet that followed unsaved edits could
@@ -177,18 +160,15 @@ struct ScheduleDeploySheet: View {
         when: Date,
         now: Date,
         cloudflareAccountID: String,
-        workspaceURL: URL,
-        anyCopyUnsaved: Bool
-    ) -> (plan: ScheduledDeployPlan?, unreadable: String?, notice: String?) {
-        let notice: String? = SettingsSaveNotice.whenSchedulingOpens(settingsHaveUnsavedChanges: anyCopyUnsaved)
+        workspaceURL: URL
+    ) -> (plan: ScheduledDeployPlan?, unreadable: String?) {
         let saved: Course
         do {
             saved = try windowCourse.asSavedNow()
         } catch {
             return (
                 plan: nil,
-                unreadable: SpecialNames.settingsCouldNotBeReadToDeploy(course: windowCourse.displayCode),
-                notice: notice
+                unreadable: SpecialNames.settingsCouldNotBeReadToDeploy(course: windowCourse.displayCode)
             )
         }
         let plan: ScheduledDeployPlan = ScheduledDeploy.plan(
@@ -199,7 +179,7 @@ struct ScheduleDeploySheet: View {
             cloudflareAccountID: cloudflareAccountID,
             inWorkingFolder: workspaceURL
         )
-        return (plan: plan, unreadable: nil, notice: notice)
+        return (plan: plan, unreadable: nil)
     }
 
     /// Tomorrow at 6:30 AM — before the first class, and after the Mac has
@@ -217,15 +197,12 @@ struct ScheduleDeploySheet: View {
 
     func schedule() {
         failure = nil
-        let anyCopyUnsaved: Bool = course.configuration.hasUnsavedChanges
-            || WorkspaceModel.anyCopyHasUnsavedChanges(configFileURL: course.configFileURL)
         if let problem = ScheduleDeploySheet.scheduleFromTheSavedSettings(
             windowCourse: course,
             sectionNumber: sectionNumber,
             when: when,
             workspaceURL: workspaceURL,
-            cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
-            anyCopyUnsaved: anyCopyUnsaved
+            cloudflareAccountID: AppSettings.shared.cloudflareAccountID
         ) {
             failure = problem
             return
@@ -255,7 +232,6 @@ struct ScheduleDeploySheet: View {
         when: Date,
         workspaceURL: URL,
         cloudflareAccountID: String,
-        anyCopyUnsaved: Bool,
         runner: LaunchControlRunning = LaunchControl()
     ) -> String? {
         let saved: Course
@@ -291,12 +267,6 @@ struct ScheduleDeploySheet: View {
             runner: runner
         ) {
             return problem
-        }
-        if anyCopyUnsaved {
-            SettingsSaveNotice.noteDeployUsedTheSavedSettings(
-                act: "set a deploy for \(ScheduledDeploy.dayAndTimeText(when))",
-                saved: saved, windowCourse: windowCourse, sectionNumber: sectionNumber
-            )
         }
         return nil
     }

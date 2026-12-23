@@ -35,7 +35,6 @@ Plantoir knows a page is an expectation by its name. Codes shaped like `A1.1`, `
 2. In Plantoir's sidebar, select the course. Its settings appear.
 3. Find the part named {{control:contentStructurePart}}.
 4. Under {{control:curriculumFolders}}, tick the new folder. Leave the first folder ticked. The list is shown only when the course has two or more folders to choose from. A course that had one curriculum folder did not show it before.
-5. Press {{control:saveCourseSettings}}.
 
 {{picture:second-curriculum-1}}
 alt: The Curriculum folders list in a course's settings, with two folders ticked.

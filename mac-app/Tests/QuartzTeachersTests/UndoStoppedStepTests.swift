@@ -483,6 +483,88 @@ final class UndoStoppedStepTests: XCTestCase {
         XCTAssertEqual(course.configuration.footerHTML, "half ty")
     }
 
+    /// #986: a second change already finished while the first was stopping
+    /// stays on screen and is written once Put It Back has been chosen.
+    /// MUST FAIL with only what is being typed kept.
+    func testAChangeFinishedBehindAStopIsKeptAndWritten() async throws {
+        let course: Course = try courseIn2026()
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        course.configuration.courseName = "Computer Science"
+        stopTheSwapPartWay(holding: .unreadable)
+        session.autosave(for: course).valuesChanged()
+        course.configuration.locale = "fr-CA"
+        session.autosave(for: course).valuesChanged()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        clearTheStop()
+        chmod(course.configFileURL.path, 0o644)
+
+        let offer: SettingPutBackOffer = try XCTUnwrap(session.putBackOffer)
+        XCTAssertNil(form.putBackKeepingWhatIsTyped(offer))
+        await session.autosave(for: course).untilEverythingIsWritten()
+
+        XCTAssertEqual(course.configuration.locale, "fr-CA")
+        let written: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
+        XCTAssertEqual(written.locale, "fr-CA")
+        XCTAssertEqual(written.courseName, "Introduction to Computer Science")
+    }
+
+    /// #986: Not Now, with a second change waiting behind the one that
+    /// stopped: Try Again is there for it. MUST FAIL with Not Now only noted.
+    func testNotNowLeavesTryAgainForAChangeBehindTheStop() async throws {
+        let course: Course = try courseIn2026()
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        course.configuration.courseName = "Computer Science"
+        stopTheSwapPartWay(holding: .unreadable)
+        session.autosave(for: course).valuesChanged()
+        course.configuration.locale = "fr-CA"
+        session.autosave(for: course).valuesChanged()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        clearTheStop()
+        chmod(course.configFileURL.path, 0o644)
+
+        let offer: SettingPutBackOffer = try XCTUnwrap(session.putBackOffer)
+        form.answerTheOffer(.notNow, to: offer)
+        XCTAssertTrue(session.canTryAgain)
+        XCTAssertEqual(session.saveProblem, CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode))
+    }
+
+    /// #986: Put It Back failed too, with the file holding the old value.
+    /// Its sentence stays when the form looks at the values read again, and
+    /// goes with the next change that is written. MUST FAIL with any change
+    /// that ends taking every sentence away.
+    func testThePutBacksOwnFailureIsNotTakenAwayAtOnce() async throws {
+        let course: Course = try courseIn2026()
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        let before: Data = try Data(contentsOf: course.configFileURL)
+        course.configuration.courseName = "Computer Science"
+        stopTheSwapPartWay(holding: .unreadable)
+        session.autosave(for: course).valuesChanged()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        clearTheStop()
+        chmod(course.configFileURL.path, 0o644)
+        let offer: SettingPutBackOffer = try XCTUnwrap(session.putBackOffer)
+        try before.write(to: course.configFileURL)
+
+        // A step the list does not hold cannot be put back.
+        form.answerTheOffer(.putItBack, to: SettingPutBackOffer(seq: 999, setting: offer.setting, valueBefore: offer.valueBefore))
+        let said: String = try XCTUnwrap(session.saveProblem, "the premise: the put-back failed")
+        XCTAssertEqual(course.configuration.courseName, "Introduction to Computer Science", "the premise: the values were read again")
+        session.autosave(for: course).valuesChanged()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(session.saveProblem, said, "gone before it could be read")
+        XCTAssertFalse(session.canTryAgain)
+
+        XCTAssertNil(CourseSettingsView.putBack(offer, course: course), "the premise: nothing is stopped any more")
+        course.configuration.locale = "fr-CA"
+        session.autosave(for: course).valuesChanged()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(try CourseConfiguration(contentsOf: course.configFileURL).locale, "fr-CA")
+        XCTAssertNil(session.saveProblem)
+    }
+
     /// Several settings at once: the offer names the course settings and
     /// puts them back as they were (wording parked for the director).
     func testSaveCourseSettingsOfSeveralFieldsOffersThemBackTogether() throws {

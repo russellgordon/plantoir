@@ -45,10 +45,6 @@ final class SectionDeployRun {
     /// on a view that came back later is aimed at the right place.
     var folder: URL?
 
-    /// The unsaved-settings sentence the deploy said when it started
-    /// (#335), so a view that comes back can say it too.
-    var unsavedSettingsNotice: String?
-
     /// True when the deploy has ended and its folder problems have not yet
     /// been put in front of the teacher. Taken — read and cleared — by
     /// exactly one view (`takeFindings()`), so two windows on the same

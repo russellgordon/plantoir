@@ -198,21 +198,6 @@ struct SectionDetailView: View {
     /// teacher has dismissed it.
     @State var stoppedScheduledPublish: ScheduledPublishOutcome.Stopped?
 
-    /// Said when a preview starts while Course Settings holds changes nobody
-    /// saved (issue #265): the preview reads the saved settings, so the
-    /// switches and the page can disagree. Cleared when the preview stops or
-    /// starts again with nothing unsaved. Since #335 a deploy says its own
-    /// sentence here too — see `unsavedSettingsNoticeOwner`.
-    @State var unsavedSettingsNotice: String? = nil
-
-    /// Whose sentence `unsavedSettingsNotice` is (#335, the implementation
-    /// review's F3). A preview's end clears only the PREVIEW's sentence:
-    /// `releasePreviewLease()` is also reached from the preview's wait loops,
-    /// which poll once a second and can wake after a deploy has set its own
-    /// sentence, so relying on the deploy setting it after the stop was a
-    /// race that usually went the right way. A state, not an ordering.
-    @State var unsavedSettingsNoticeOwner: UnsavedSettingsNoticeOwner? = nil
-
     /// The folder problems the alert about new problems offers to repair
     /// (#717): its NEW rows that have a repair, as the findings
     /// `SiteHealthRepair` acts on. Empty when nothing new can be repaired.
@@ -690,12 +675,6 @@ struct SectionDetailView: View {
             // The Cloudflare token ends in under 30 days, or has ended
             // (#696), from the date Plantoir last read.
             deployTokenEndNotice
-            if let unsavedSettingsNotice {
-                // Its own view, and never `fixedSize` — see the view. Since
-                // #335 it may be a deploy's sentence, named for UI tests by
-                // whose it is.
-                UnsavedSettingsNoticeView(sentence: unsavedSettingsNotice, identifier: unsavedSettingsNoticeIdentifier)
-            }
             // Website | Coverage | Problems (#717, #793): Coverage while the
             // course has curriculum expectations, Problems while the
             // section's last build found something. A section with neither
@@ -1011,7 +990,7 @@ struct SectionDetailView: View {
                 // ending some view has already shown is kept off this console
                 // first (#706 review, M1), before this view counts as showing it.
                 deployEndingHiddenHere = deployRun.endingToHideOnAppearing()
-                takeWhatTheDeployLeft(onAppearing: true)
+                takeWhatTheDeployLeft()
                 guard let folder = workspace.workspaceURL else {
                     return
                 }
@@ -1035,7 +1014,7 @@ struct SectionDetailView: View {
                         },
                         startPreview: { startPreview() },
                         stopPreview: { await stopPreviewAndWait() },
-                        deploy: { maker in await deployAndWait(pressedByTheAssistant: true, maker: maker) },
+                        deploy: { maker in await deployAndWait(maker: maker) },
                         // #475: the in-app assistant's deploy asks HERE, before
                         // it stops anything, as the Deploy button does.
                         askAboutClassesDatedLater: {
@@ -1321,24 +1300,19 @@ struct SectionDetailView: View {
             // A deploy of this section ended — started here, or by a view of it
             // that has since gone (#706).
             .onChange(of: deployRun.endings) { _, _ in
-                takeWhatTheDeployLeft(onAppearing: false)
+                takeWhatTheDeployLeft()
             }
     }
 
     /// Takes what this section's deploy left for the view showing it
-    /// (#706): its folder problems once it has ended, and — on appearing,
-    /// while it still runs — the sentence it said about unsaved settings.
+    /// (#706): its folder problems, once it has ended.
     ///
     /// The findings are TAKEN, read and cleared on the run, so exactly one
     /// view raises the dialog: the one showing the section when the deploy
     /// ended, or else the next one to appear. Two windows on one section
     /// would otherwise both raise it (#706 plan review, L5).
-    func takeWhatTheDeployLeft(onAppearing: Bool) {
+    func takeWhatTheDeployLeft() {
         let run: SectionDeployRun = deployRun
-        if onAppearing, run.isBusy, unsavedSettingsNotice == nil, let notice = run.unsavedSettingsNotice {
-            unsavedSettingsNotice = notice
-            unsavedSettingsNoticeOwner = .deploy
-        }
         // The findings a deploy left are routed for the links checklist
         // (#379) and nothing more: the alert about them is the Problems
         // record's, raised below once the deploy has ended — one dialog,
@@ -2583,22 +2557,6 @@ struct SectionDetailView: View {
             showPreviewRefusal(title: "Cannot Preview Yet", sentence: sentence)
             return
         }
-        // Every window's copy of this course, not only this window's: the
-        // unsaved switches may be in another window's Course Settings.
-        let anyWindowHasUnsavedSettings: Bool = course.configuration.hasUnsavedChanges
-            || WorkspaceModel.anyCopyHasUnsavedChanges(configFileURL: course.configFileURL)
-        unsavedSettingsNotice = SettingsSaveNotice.whenPreviewStarts(
-            settingsHaveUnsavedChanges: anyWindowHasUnsavedSettings
-        )
-        unsavedSettingsNoticeOwner = unsavedSettingsNotice == nil ? nil : .preview
-        if unsavedSettingsNotice != nil {
-            ActivityTrail.note(
-                .previewStartedWithUnsavedSettings,
-                "started a preview while Course Settings had changes nobody saved — told it uses the saved settings",
-                course: course.code,
-                section: sectionNumber
-            )
-        }
         previewRunner.milestones = TaskMilestones.preview
 
         Task { @MainActor in
@@ -2804,12 +2762,6 @@ struct SectionDetailView: View {
             PreviewLeases.release(lease)
             previewLease = nil
         }
-        // The notice was about the preview that just ended — unless it is a
-        // deploy's, which a preview ending must not take away (#335, F3).
-        if SectionDetailView.previewEndClearsTheNotice(owner: unsavedSettingsNoticeOwner) {
-            unsavedSettingsNotice = nil
-            unsavedSettingsNoticeOwner = nil
-        }
     }
 
     /// Why a preview of this section cannot start now, or nil when nothing in
@@ -2861,8 +2813,8 @@ struct SectionDetailView: View {
     }
 
     /// What a deploy from this window uses (#335): the course as its settings
-    /// file says it is at this moment, where that sends it, why it would be
-    /// refused, and what to say when some window holds unsaved edits.
+    /// file says it is at this moment, where that sends it, and why it would be
+    /// refused.
     ///
     /// **Read from the file, never from `windowCourse`'s settings.** The
     /// launcher's own deploy reads the file for everything but the
@@ -2874,9 +2826,8 @@ struct SectionDetailView: View {
     /// (#323's rule), so the window's copy is never used in its place.
     static func whatADeployUses(
         windowCourse: Course,
-        anyCopyUnsaved: Bool,
         cloudflareAccountID: String
-    ) -> (course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?, notice: String?) {
+    ) -> (course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?) {
         let saved: Course
         do {
             saved = try windowCourse.asSavedNow()
@@ -2884,8 +2835,7 @@ struct SectionDetailView: View {
             return (
                 course: nil,
                 destinations: [],
-                refusal: SpecialNames.settingsCouldNotBeReadToDeploy(course: windowCourse.displayCode),
-                notice: nil
+                refusal: SpecialNames.settingsCouldNotBeReadToDeploy(course: windowCourse.displayCode)
             )
         }
         return (
@@ -2893,42 +2843,8 @@ struct SectionDetailView: View {
             destinations: saved.configuration.allDeployDestinations,
             refusal: SectionDetailView.deployRefusalReason(
                 configuration: saved.configuration, cloudflareAccountID: cloudflareAccountID
-            ),
-            notice: SettingsSaveNotice.whenDeployStarts(settingsHaveUnsavedChanges: anyCopyUnsaved)
+            )
         )
-    }
-
-    /// What a deploy's caller is told (#335): when the assistant pressed the
-    /// button and the deploy used the saved settings over unsaved edits, the
-    /// window's sentence is added to the result it reads out, so the
-    /// conversation says what the window says. The button's own result is
-    /// never changed — the window already shows the sentence.
-    static func whatTheAssistantIsTold(
-        _ result: AssistSiteWorkResult, notice: String?, pressedByTheAssistant: Bool
-    ) -> AssistSiteWorkResult {
-        if !pressedByTheAssistant {
-            return result
-        }
-        return AssistSiteWorkResult(
-            succeeded: result.succeeded,
-            message: SettingsSaveNotice.addingTheNotice(notice, to: result.message),
-            isAboutTheDestination: result.isAboutTheDestination,
-            wasBuiltElsewhere: result.wasBuiltElsewhere
-        )
-    }
-
-    /// The notice's accessibility identifier, by whose sentence it is (#335).
-    var unsavedSettingsNoticeIdentifier: String {
-        if unsavedSettingsNoticeOwner == .deploy {
-            return "deployUsesSavedSettingsNotice"
-        }
-        return "previewUsesSavedSettingsNotice"
-    }
-
-    /// Whether a preview ending takes the unsaved-settings sentence away:
-    /// only when it is the preview's own, or nobody's (#335, F3).
-    static func previewEndClearsTheNotice(owner: UnsavedSettingsNoticeOwner?) -> Bool {
-        return owner != .deploy
     }
 
     /// The Deploy button. The work itself is `deployAndWait()`, so the
@@ -2942,7 +2858,7 @@ struct SectionDetailView: View {
             if answer == .cancelled || answer == .cannotAsk {
                 return
             }
-            let result: AssistSiteWorkResult = await deployAndWait(pressedByTheAssistant: false)
+            let result: AssistSiteWorkResult = await deployAndWait()
             // A refusal reaches the teacher as the alert this window has
             // always shown. The assistant's copy of the same sentence goes
             // into the conversation instead — see `deployAndWait()`.
@@ -2965,12 +2881,9 @@ struct SectionDetailView: View {
     /// caller is how a Cloudflare course quietly starts deploying to Netlify
     /// from one of the two paths, so there is only ever one.
     ///
-    /// `pressedByTheAssistant` so the conversation says what the window says:
-    /// when the deploy used the saved settings over unsaved edits (#335), the
-    /// same sentence is added to the result the assistant reads out.
     /// `maker`: who the deploy's step is made by (#1071 D3a): the Deploy
     /// button's is a sheet's; the assistant pressing it passes its own.
-    func deployAndWait(pressedByTheAssistant: Bool, maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)) async -> AssistSiteWorkResult {
+    func deployAndWait(maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)) async -> AssistSiteWorkResult {
         // FIRST — before the busy check, before the destination check, before
         // any preview is stopped. A course kept for reference is never
         // deployed, and the teacher meets that as a missing button rather
@@ -3031,16 +2944,12 @@ struct SectionDetailView: View {
         }
 
         // Everything from here reads the settings as SAVED in the file at
-        // this moment (#335), never this window's copy, which may hold Course
-        // Settings edits nobody has saved. Every window's copy is asked about
-        // unsaved edits, not only this one's, as the preview does.
-        let anyWindowHasUnsavedSettings: Bool = course.configuration.hasUnsavedChanges
-            || WorkspaceModel.anyCopyHasUnsavedChanges(configFileURL: course.configFileURL)
+        // this moment (#335), never this window's copy, which may hold a change
+        // still being typed.
         let uses: (
-            course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?, notice: String?
+            course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?
         ) = SectionDetailView.whatADeployUses(
             windowCourse: course,
-            anyCopyUnsaved: anyWindowHasUnsavedSettings,
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID
         )
         guard let saved = uses.course else {
@@ -3143,28 +3052,6 @@ struct SectionDetailView: View {
             )
         }
 
-        // The unsaved-settings sentence, set AFTER the preview is stopped:
-        // stopping it runs `releasePreviewLease()`, which clears the notice,
-        // so setting it first would have the stop wipe it (#335). It stays
-        // up after this deploy ends — a teacher reading the console must
-        // still see why — and the next preview or deploy replaces it.
-        unsavedSettingsNotice = uses.notice
-        unsavedSettingsNoticeOwner = uses.notice == nil ? nil : .deploy
-        run.unsavedSettingsNotice = uses.notice
-        if uses.notice != nil {
-            SettingsSaveNotice.noteDeployUsedTheSavedSettings(
-                act: pressedByTheAssistant
-                    ? "deployed by the assistant through the section window" : "deployed from the section window",
-                saved: saved, windowCourse: course, sectionNumber: sectionNumber
-            )
-        }
-        // What the assistant is told carries the same sentence.
-        func said(_ result: AssistSiteWorkResult) -> AssistSiteWorkResult {
-            return SectionDetailView.whatTheAssistantIsTold(
-                result, notice: uses.notice, pressedByTheAssistant: pressedByTheAssistant
-            )
-        }
-
         // The note `startPreview()` makes, made here for the deploy —
         // AFTER any running preview has been stopped, never before. A
         // preview already running belongs to the folder IT started in, and
@@ -3178,12 +3065,12 @@ struct SectionDetailView: View {
         // assistant reaches this by pressing the button while a deploy is
         // already running in this window.
         if run.runner.isRunning {
-            return said(AssistSiteWorkResult(
+            return AssistSiteWorkResult(
                 succeeded: false,
                 message: AssistWording.sectionIsBusy(
                     course: course.code, section: String(sectionNumber)
                 )
-            ))
+            )
         }
 
         let buildReason: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: saved, sectionNumber: sectionNumber)
@@ -3225,7 +3112,7 @@ struct SectionDetailView: View {
             // Through the run (#706): the view that pressed Deploy may have
             // gone, and whichever view shows the section takes them.
             run.noteEnded()
-            return said(buildAnswer)
+            return buildAnswer
         }
 
         // What the build said about this course's folders — AFTER the failure
@@ -3235,12 +3122,12 @@ struct SectionDetailView: View {
         // Handed over through the run, as above (#706).
         run.noteEnded()
 
-        return said(MultiDestinationDeployRunner.result(
+        return MultiDestinationDeployRunner.result(
             course: course.code,
             section: String(sectionNumber),
             destinationCount: destinations.count,
             outcome: run.runner.outcome
-        ))
+        )
     }
 
     /// Opens the page currently shown in the preview (not just the site
