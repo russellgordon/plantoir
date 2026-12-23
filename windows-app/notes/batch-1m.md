@@ -1,0 +1,7 @@
+# Batch 1m: Windows tests (#931, #1120, #770 items 1 to 3)
+
+- **#931.** `ScheduledPublishOutcomeTests.Run` started the deploy-later wrapper with no `PLANTOIR_TRAIL_DIR`; six lines a suite went into the real trail. It hands its own folder now, and `TestTrailRedirect` sets the variable for the whole test process. The other classes that start PowerShell hand a trail, move `LOCALAPPDATA`, or run a piece that writes none.
+- **#1120.** The race was in the app: a look at a marker (`File.ReadAllText`) refuses its owner's delete while it is open. `ReadMarker` shares the delete. `LookingAtAMarkerNeverStopsItsOwnerTakingItAway` deletes inside a look, through the `MarkerIsOpen` seam (null in the app).
+- **#770 item 1.** The window test closes the second window once it shows its courses. Window test owed on a VM; the cause is likely, not proven.
+- **#770 item 2.** There never was a 5 s limit: the wait is ten minutes, and the build ENDED at 5 s with a refusal or a fault whose text was not kept. One way to that today, found by reading: the test named `preview.ps1` with no folder, and #828's look counts a build whose folder it cannot tell, so two suites on one PC refuse each other. Three tests now name the launcher by its whole path (`NoTestStartsALauncherByItsBareName`). #828 is two days younger than the failure, so this is not proven to be what was seen on 2026-11-11.
+- **#770 item 3.** Already done on `dev`: the 5 s limit is a byte compare (`ASecondPassChangesNoByteAndWritesNoLine`).

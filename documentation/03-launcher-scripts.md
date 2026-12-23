@@ -3359,6 +3359,17 @@ after that call, checks the line lands in the run's folder and nothing is
 written under `HOME`, and reads the script for the one top-level call. With
 that call taken out the self-test reads 87 passed, 1 failed.
 
+**The Windows C# tests and the trail (#931).** Most start a launcher through
+the app's own code, which hands over the suite's scratch trail.
+`ScheduledPublishOutcomeTests` started the generated deploy-later wrapper with
+its own `ProcessStartInfo` and handed it nothing, so every run of the suite left
+six "ICS3U/1 · built the website before deploying it" lines in the real
+`%LOCALAPPDATA%\Plantoir\Logs\activity.txt` (300 of them on the PC between
+2026-12-15 and 12-19). It now hands its own folder and counts its lines there,
+and `TestTrailRedirect` sets `PLANTOIR_TRAIL_DIR` for the whole test process
+before any test, so a program a test starts its own way inherits the scratch
+trail (`AppDataRedirectTests.AProgramATestStartsInheritsTheSuitesTrailFolder`).
+
 **Windows (#682).** `Write-TrailLine` in `preview.ps1` and `deploy.ps1` (one
 function, byte-identical in both) takes `PLANTOIR_TRAIL_DIR` when it is
 absolute and falls back to `%LOCALAPPDATA%\Plantoir\Logs` otherwise. The
