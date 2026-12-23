@@ -298,7 +298,11 @@ public class CourseSettingsAutosaveUiTests
         app.SelectCourse(Code);
         Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") != "Coding Club", Patience).Result, "the course's page never came back");
         app.Find("sectionAdvanced", "Advanced").Patterns.ExpandCollapse.Pattern.Expand();
-        Assert.Equal("cs.school.ca", Shown(app, field));
+        // The file first: it never holds the bad address, whatever the box is still to show.
+        string inTheFile = Bytes(path), firstShown = Shown(app, field);
+        Assert.False(inTheFile.Contains("nowhere"), $"the page back, {field} shows \"{firstShown}\" and the file holds: {inTheFile}");
+        Assert.True(Retry.WhileFalse(() => Shown(app, field) == "cs.school.ca", Patience).Result,
+                    $"the page back, {field} first showed \"{firstShown}\", still shows \"{Shown(app, field)}\", and the file holds: {Bytes(path)}");
         Assert.Equal(good, Bytes(path));
 
         // The window closes.
