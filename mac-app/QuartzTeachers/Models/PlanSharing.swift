@@ -763,7 +763,7 @@ nonisolated enum PlanSharingWording {
     static let stillOpenTitle: String = "These plans still open without the password."
     static let stillOpenMessage: String = "Cloudflare has the new password but may be slow to use it."
     static let stillOpenAdvice: String = "Wait a few minutes, then choose Try Again. To close them now, choose Stop Sharing."
-    /// Proposed, not yet ruled (unitPlanning.share.wordsProposed).
+    /// Ruling 169: an earlier school year has no Try Again to name.
     static let stillOpenAdviceEarlierYear: String = "To close them now, choose Stop Sharing."
     static let tryAgain: String = "Try Again"
     /// unitPlanning.share.refusals.oldCopyStillThere, shown on the bar while

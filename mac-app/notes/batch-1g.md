@@ -14,5 +14,5 @@ Started 13:47; hard stop 16:47. Branch `batch/1g-web-hosts` from `dev` 7eb114a4c
 - New marker key `notSeenClosed`, kept apart from `stillOpen`: the first is "not yet seen closed", the second "last answered as open". The review's H3 fix put the watched addresses in `stillOpen`, which would have had the bar say they still open after a Cancel, before anything was looked at.
 - `scripts/test_share_plan.py`'s new tests were run against db1aacaa0's `share_plan.py`: red there, green here.
 - **#723 built**: `deploy.CloudflareAccountFull` on code 8000027, the deploy's lines, `FailureExplainer.cloudflareAccountFullExplanation`. The code is unproven. Drawing 15's own title and its Open Cloudflare button are not here: the failure sheet's titles are being changed on `batch/1f-macos-floor-grove`.
-- **Words waiting for Russell** (`unitPlanning.share.wordsProposed`): `stillOpenAdviceEarlierYear`. `stopNotCheckedMessage` was ruled that afternoon (ruling 156).
+- **Words ruled that afternoon**: `stopNotCheckedMessage` (156), `stillOpenAdviceEarlierYear` (169); the trail's reason for `stillOpenWithoutPassword` is kept as written (167). None is left proposed.
 - **For the next real deploy check**: what a copy's own address answers after its whole project is deleted (documentation/07-deployment.md, "Not measured").
