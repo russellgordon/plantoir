@@ -233,14 +233,6 @@ public class CopyAPageDialogUiTests
             try { Directory.Delete(releaseFolder, recursive: true); } catch { }
         }
     }
-}
-
-/// <summary>The dialog's automation ids, spelled once for the tests.</summary>
-internal static class CopyAPageDialogIds
-{
-    public const string Primary = "copyPagePrimary";
-    public const string Close = "copyPageClose";
-    public const string Scroll = "copyPageScroll";
 
     // MARK: - #1064: the dialog stays while it copies
 
@@ -295,4 +287,12 @@ internal static class CopyAPageDialogIds
             try { Directory.Delete(releaseFolder, recursive: true); } catch { }
         }
     }
+}
+
+/// <summary>The dialog's automation ids, spelled once for the tests.</summary>
+internal static class CopyAPageDialogIds
+{
+    public const string Primary = "copyPagePrimary";
+    public const string Close = "copyPageClose";
+    public const string Scroll = "copyPageScroll";
 }
