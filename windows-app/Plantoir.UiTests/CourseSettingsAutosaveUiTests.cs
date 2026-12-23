@@ -195,7 +195,8 @@ public class CourseSettingsAutosaveUiTests
         TypeIn(app, "courseNameField", "");
         Assert.Equal("Coding Club", Name(path));
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
-        Assert.True(Retry.WhileFalse(() => Name(path) == "", Patience).Result, $"leaving the front wrote \"{Name(path)}\"");
+        Assert.True(Retry.WhileFalse(() => Name(path) == "", Patience).Result,
+                    $"leaving the front wrote \"{Name(path)}\"; a dialog is open: {app.OpenDialog() is not null}; the trail: {Bytes(Path.Combine(app.StateDirectory, "Logs", "activity.txt"))}");
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
         IsEmptyAndHints(app, "courseNameField", CourseFixtures.Club, "back in front");
 
