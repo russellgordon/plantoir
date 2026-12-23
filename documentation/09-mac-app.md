@@ -22069,7 +22069,8 @@ in `windows-app/notes/899-u7-11-no-lock-wait.md`. Also in
 | Write How I Teach / start the page from Course Settings | `writeHowITeach` / `HowITeachPage.startOrFindOffTheMainActor` | `writeHowITeach` / `startHowITeachPage` | the page, `holds: course`, no section |
 | Get Ready for the Start of the Year | `StartOfYearPlanner.apply` | `getReadyForTheStartOfTheYear` | every page hidden and every stray per-section key set, front page as recompute |
 | Today's class on the front page / Not Today | `TodaysClassOnTheFrontPage.show` / `NotToday.write` | `showTodaysClassOnTheFrontPage` / `notTodayOnTheFrontPage` | the front page (content) / `section<N>.front-page-not-today.json` |
-| Publish pages links lead to (the links checklist), Not Now | `LinksChecklistPublisher.publish` / `LinksChecklistAnswered.write` | `answerTheLinksChecklist` | the pages, `section<N>.links-checklist-answered.json`, and the later classes it published kept, in ONE step (the front page is not repointed, #379 ruling F1) |
+| Publish pages links lead to (the links checklist; its Not Now makes no step, #991) | `LinksChecklistPublisher.publish` | `answerTheLinksChecklist` | the pages, `section<N>.links-checklist-answered.json`, and the later classes it published kept, in ONE step (the front page is not repointed, #379 ruling F1) |
+| Dismiss, on the section page's line about hidden pages (#991) | `LinksChecklistPublisher.dismiss` | `dismissHiddenPagesLine` | `section<N>.links-checklist-answered.json` |
 | Classes dated later kept at Deploy | `ClassesDatedLater.keep` / `KeptRecord.write` | `keepClassesDatedLater` | `section<N>.later-classes-kept.json` |
 
 `madeBy` is the runner's surface: `menu`, `builtInAssistant:<id>`, or
