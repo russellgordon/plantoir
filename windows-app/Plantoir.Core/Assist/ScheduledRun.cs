@@ -660,6 +660,11 @@ public static class ScheduledRun
             process.WaitForExit();
             return process.ExitCode;
         }
-        catch { return 1; }
+        catch (Exception error)
+        {
+            Plantoir.Core.Scripting.ActivityTrail.NoteRunCouldNotBeLaunched(
+                Path.GetFileName(script), Plantoir.Core.Scripting.ActivityTrail.WhatTheSystemSaid(error));
+            return 1;
+        }
     }
 }

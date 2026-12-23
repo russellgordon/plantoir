@@ -33,7 +33,8 @@ public sealed class LauncherRunner : ILauncherRunner
         string script = Path.Combine(workingFolder, launcher + (OperatingSystem.IsWindows() ? ".ps1" : ".sh"));
         var task = new TrailedTask(Path.GetFileName(script), arguments);
         if (!File.Exists(script))
-            return task.CouldNotStart(new LaunchOutcome(false, $"This working folder has no {Path.GetFileName(script)}."));
+            return task.CouldNotBeLaunched(new LaunchOutcome(false, $"This working folder has no {Path.GetFileName(script)}."),
+                                           ActivityTrail.NoSuchLauncher(Path.GetFileName(script)));
         // #473: Plantoir is copying its tools into this folder right now (the
         // first window after an update does, in the background), so a build
         // started here would read a half-copied folder. The app's marker file
@@ -165,7 +166,11 @@ public sealed class LauncherRunner : ILauncherRunner
         process.ErrorDataReceived += (_, e) => capture.Take(e.Data);
 
         try { process.Start(); }
-        catch (Exception error) { return task.CouldNotStart(new LaunchOutcome(false, $"{Path.GetFileName(script)} could not be started: {error.Message}")); }
+        catch (Exception error)
+        {
+            return task.CouldNotBeLaunched(new LaunchOutcome(false, $"{Path.GetFileName(script)} could not be started: {error.Message}"),
+                                           ActivityTrail.WhatTheSystemSaid(error));
+        }
         task.Started();
 
         process.BeginOutputReadLine();
@@ -206,8 +211,9 @@ public sealed class LauncherRunner : ILauncherRunner
     /// course and section the arguments name through
     /// <see cref="ActivityTrail.Place"/>, and the arguments are redacted with
     /// the line on the way in, so <c>--account</c> and a token never reach
-    /// the file. A run that never started writes "could not start …", as the
-    /// window does for a missing launcher.
+    /// the file. A run that could not be launched writes
+    /// <c>run could not be launched</c> instead (#930), as the window does; one
+    /// held back while the folder's tools are copied writes "could not start …".
     /// </summary>
     private sealed class TrailedTask
     {
@@ -237,6 +243,12 @@ public sealed class LauncherRunner : ILauncherRunner
         public void Finished(string outcome) =>
             ActivityTrail.Note(ActivityTrail.Event.TaskFinished,
                 ActivityTrail.TaskFinishedWords(_launcherFile, outcome, _clock.Elapsed), _course, _section);
+
+        public LaunchOutcome CouldNotBeLaunched(LaunchOutcome outcome, string detail)
+        {
+            ActivityTrail.NoteRunCouldNotBeLaunched(_launcherFile, detail, _course, _section);
+            return outcome;
+        }
 
         public LaunchOutcome CouldNotStart(LaunchOutcome outcome)
         {

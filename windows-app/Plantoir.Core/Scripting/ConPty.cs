@@ -81,80 +81,103 @@ public sealed class ConPtyProcess : IDisposable
                                       short columns = 400, short rows = 30,
                                       IReadOnlyDictionary<string, string>? extraEnvironment = null)
     {
-        // Pipes: child's stdin comes from inputRead; child's stdout/stderr go to outputWrite.
-        if (!CreatePipe(out var inputRead, out var inputWrite, nint.Zero, 0))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "CreatePipe (input)");
-        if (!CreatePipe(out var outputRead, out var outputWrite, nint.Zero, 0))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "CreatePipe (output)");
-
-        var size = new COORD { X = columns, Y = rows };
-        int hr = CreatePseudoConsole(size, inputRead, outputWrite, 0, out var pseudoConsole);
-        if (hr != 0) throw new Win32Exception(hr, "CreatePseudoConsole");
-
-        // The pseudo console holds its own duplicates of the child-side ends.
-        inputRead.Dispose();
-        outputWrite.Dispose();
-
-        // Attribute list carrying the pseudo console handle.
-        nint attributeListSize = nint.Zero;
-        InitializeProcThreadAttributeList(nint.Zero, 1, 0, ref attributeListSize);
-        nint attributeList = Marshal.AllocHGlobal(attributeListSize);
-        if (!InitializeProcThreadAttributeList(attributeList, 1, 0, ref attributeListSize))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "InitializeProcThreadAttributeList");
-        if (!UpdateProcThreadAttribute(attributeList, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
-                                       pseudoConsole, nint.Size, nint.Zero, nint.Zero))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "UpdateProcThreadAttribute");
-
-        var startupInfo = new STARTUPINFOEX();
-        startupInfo.StartupInfo.cb = Marshal.SizeOf<STARTUPINFOEX>();
-        startupInfo.lpAttributeList = attributeList;
-
-        string? environmentBlock = BuildEnvironmentBlock(extraEnvironment);
-
-        // #155: a creator whose OWN std handles are pipes (a test host, a
-        // shell redirect) hands them to the child instead of the pseudo
-        // console — measured: from `dotnet test`'s host (stdout=pipe,
-        // stderr=pipe) "cmd /c echo PTY-OK" left only ConPTY's two mode
-        // sequences in the transcript; with the handles zeroed around
-        // CreateProcessW it arrives. Zeroed under ONE process-wide gate and
-        // put back in finally, so two Starts cannot interleave and leave a
-        // handle zeroed. Rejected: FreeConsole (#155 — it detaches the whole
-        // process), and reusing the per-instance _ptyGate (it would not
-        // serialise two Starts). Cost: while the gate is held, another thread
-        // writing to Console loses that output; the GUI app writes none.
-        bool created;
-        PROCESS_INFORMATION processInfo;
-        lock (s_stdHandleGate)
+        // Everything opened below, given back if the launch is refused (#930):
+        // nothing will ever read this terminal.
+        SafeFileHandle? inputRead = null, inputWrite = null, outputRead = null, outputWrite = null;
+        nint pseudoConsole = nint.Zero, attributeList = nint.Zero;
+        bool attributeListIsReady = false;
+        void GiveEverythingBack()
         {
-            nint savedIn = GetStdHandle(STD_INPUT_HANDLE), savedOut = GetStdHandle(STD_OUTPUT_HANDLE), savedErr = GetStdHandle(STD_ERROR_HANDLE);
-            try
-            {
-                SetStdHandle(STD_INPUT_HANDLE, nint.Zero);
-                SetStdHandle(STD_OUTPUT_HANDLE, nint.Zero);
-                SetStdHandle(STD_ERROR_HANDLE, nint.Zero);
-                created = CreateProcessW(
-                    null, commandLine, nint.Zero, nint.Zero, bInheritHandles: false,
-                    EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
-                    environmentBlock, workingDirectory, ref startupInfo, out processInfo);
-            }
-            finally
-            {
-                SetStdHandle(STD_INPUT_HANDLE, savedIn);
-                SetStdHandle(STD_OUTPUT_HANDLE, savedOut);
-                SetStdHandle(STD_ERROR_HANDLE, savedErr);
-            }
+            // The pipes first: closing a pseudo console can wait for its
+            // output to be read, unless the reading end is already closed.
+            inputRead?.Dispose();
+            inputWrite?.Dispose();
+            outputRead?.Dispose();
+            outputWrite?.Dispose();
+            if (pseudoConsole != nint.Zero) ClosePseudoConsole(pseudoConsole);
+            if (attributeListIsReady) DeleteProcThreadAttributeList(attributeList);
+            if (attributeList != nint.Zero) Marshal.FreeHGlobal(attributeList);
         }
-        if (!created)
+        try
         {
-            int error = Marshal.GetLastWin32Error();
-            Marshal.FreeHGlobal(attributeList);
-            ClosePseudoConsole(pseudoConsole);
-            throw new Win32Exception(error, $"CreateProcess: {commandLine}");
-        }
+            // Pipes: child's stdin comes from inputRead; child's stdout/stderr go to outputWrite.
+            if (!CreatePipe(out inputRead, out inputWrite, nint.Zero, 0))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "CreatePipe (input)");
+            if (!CreatePipe(out outputRead, out outputWrite, nint.Zero, 0))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "CreatePipe (output)");
 
-        return new ConPtyProcess(inputWrite, outputRead, pseudoConsole,
-                                 processInfo.hProcess, processInfo.hThread,
-                                 attributeList, processInfo.dwProcessId);
+            var size = new COORD { X = columns, Y = rows };
+            int hr = CreatePseudoConsole(size, inputRead, outputWrite, 0, out pseudoConsole);
+            if (hr != 0) throw new Win32Exception(hr, "CreatePseudoConsole");
+
+            // The pseudo console holds its own duplicates of the child-side ends.
+            inputRead.Dispose();
+            outputWrite.Dispose();
+
+            // Attribute list carrying the pseudo console handle.
+            nint attributeListSize = nint.Zero;
+            InitializeProcThreadAttributeList(nint.Zero, 1, 0, ref attributeListSize);
+            attributeList = Marshal.AllocHGlobal(attributeListSize);
+            if (!InitializeProcThreadAttributeList(attributeList, 1, 0, ref attributeListSize))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "InitializeProcThreadAttributeList");
+            attributeListIsReady = true;
+            if (!UpdateProcThreadAttribute(attributeList, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
+                                           pseudoConsole, nint.Size, nint.Zero, nint.Zero))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "UpdateProcThreadAttribute");
+
+            var startupInfo = new STARTUPINFOEX();
+            startupInfo.StartupInfo.cb = Marshal.SizeOf<STARTUPINFOEX>();
+            startupInfo.lpAttributeList = attributeList;
+
+            string? environmentBlock = BuildEnvironmentBlock(extraEnvironment);
+
+            // #155: a creator whose OWN std handles are pipes (a test host, a
+            // shell redirect) hands them to the child instead of the pseudo
+            // console — measured: from `dotnet test`'s host (stdout=pipe,
+            // stderr=pipe) "cmd /c echo PTY-OK" left only ConPTY's two mode
+            // sequences in the transcript; with the handles zeroed around
+            // CreateProcessW it arrives. Zeroed under ONE process-wide gate and
+            // put back in finally, so two Starts cannot interleave and leave a
+            // handle zeroed. Rejected: FreeConsole (#155 — it detaches the whole
+            // process), and reusing the per-instance _ptyGate (it would not
+            // serialise two Starts). Cost: while the gate is held, another thread
+            // writing to Console loses that output; the GUI app writes none.
+            bool created;
+            int refusedBecause = 0;
+            PROCESS_INFORMATION processInfo;
+            lock (s_stdHandleGate)
+            {
+                nint savedIn = GetStdHandle(STD_INPUT_HANDLE), savedOut = GetStdHandle(STD_OUTPUT_HANDLE), savedErr = GetStdHandle(STD_ERROR_HANDLE);
+                try
+                {
+                    SetStdHandle(STD_INPUT_HANDLE, nint.Zero);
+                    SetStdHandle(STD_OUTPUT_HANDLE, nint.Zero);
+                    SetStdHandle(STD_ERROR_HANDLE, nint.Zero);
+                    created = CreateProcessW(
+                        null, commandLine, nint.Zero, nint.Zero, bInheritHandles: false,
+                        EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
+                        environmentBlock, workingDirectory, ref startupInfo, out processInfo);
+                    // Read here: putting the handles back below sets it again.
+                    if (!created) refusedBecause = Marshal.GetLastWin32Error();
+                }
+                finally
+                {
+                    SetStdHandle(STD_INPUT_HANDLE, savedIn);
+                    SetStdHandle(STD_OUTPUT_HANDLE, savedOut);
+                    SetStdHandle(STD_ERROR_HANDLE, savedErr);
+                }
+            }
+            if (!created) throw new Win32Exception(refusedBecause, $"CreateProcess: {commandLine}");
+
+            return new ConPtyProcess(inputWrite, outputRead, pseudoConsole,
+                                     processInfo.hProcess, processInfo.hThread,
+                                     attributeList, processInfo.dwProcessId);
+        }
+        catch
+        {
+            GiveEverythingBack();
+            throw;
+        }
     }
 
     private static string? BuildEnvironmentBlock(IReadOnlyDictionary<string, string>? extra)

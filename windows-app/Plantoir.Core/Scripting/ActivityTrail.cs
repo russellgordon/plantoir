@@ -632,6 +632,12 @@ public static class ActivityTrail
         /// </summary>
         PreviewCouldNotStart,
         /// <summary>
+        /// Any run that could not be launched (#930): the launcher's file name
+        /// and what lies behind it. Written where each run is launched, so a
+        /// deploy, a set-up, an assistant's run and a scheduled one leave it too.
+        /// </summary>
+        RunCouldNotBeLaunched,
+        /// <summary>
         /// deploy.py made a section's Cloudflare Pages project again because it
         /// was gone from the account (#395). Carries the project and the
         /// address the site answers at now — the address can change.
@@ -1146,6 +1152,7 @@ public static class ActivityTrail
         Event.PreviewAlreadyStarting => "preview already starting",
         Event.PreviewAgainAbandoned => "preview again abandoned",
         Event.PreviewCouldNotStart => "preview could not start",
+        Event.RunCouldNotBeLaunched => "run could not be launched",
         Event.CloudflareProjectMadeAgain => "cloudflare project made again",
         Event.CourseKeptForReference => "course kept for reference",
         Event.CourseCouldNotBeKeptForReference => "course could not be kept for reference",
@@ -1365,6 +1372,29 @@ public static class ActivityTrail
     /// <summary><c>task finished</c>'s words: "finished deploy.ps1 — succeeded after 12s".</summary>
     public static string TaskFinishedWords(string launcherFile, string outcome, TimeSpan? elapsed) =>
         $"finished {launcherFile} — {outcome}{(elapsed is { } took ? DurationWords(took) : "")}";
+
+    /// <summary>What lies behind a run whose launcher is not in the working folder.</summary>
+    public static string NoSuchLauncher(string launcherFile) => "the working folder has no " + launcherFile;
+
+    /// <summary>
+    /// What lies behind a launch the system refused: Windows' own description
+    /// of the error alone, since the exception's message can carry the whole
+    /// command line.
+    /// </summary>
+    public static string WhatTheSystemSaid(Exception error) =>
+        "the system said: " + (error is System.ComponentModel.Win32Exception refused
+            ? new System.ComponentModel.Win32Exception(refused.NativeErrorCode).Message
+            : error.Message);
+
+    /// <summary>
+    /// The one line of a run that could not be launched (#930), and never on
+    /// the console. Returns the detail, for the caller that keeps it.
+    /// </summary>
+    public static string NoteRunCouldNotBeLaunched(string launcherFile, string detail, string course = "", int section = 0)
+    {
+        Note(Event.RunCouldNotBeLaunched, $"{launcherFile} could not be launched: {detail}", course, section);
+        return detail;
+    }
 
     /// <summary>How long a task took, in the window's words: " after 12s", " after 3m 4s".</summary>
     public static string DurationWords(TimeSpan elapsed) =>

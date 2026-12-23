@@ -33,7 +33,19 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
   went wrong". That is deliberate, the safe direction — an end is never hidden
   — not a bug. Once a serving preview ends, the window also gives up its
   `preview` work lease (`WorkLease.LetGoWhenAServingPreviewEnds`), so an
-  outside assistant is no longer told a preview is open.
+  outside assistant is no longer told a preview is open. Since #929 it gives
+  up its preview lease with it, and ends any wait still open
+  (`ScriptRunner.WhenAServedRunEndsByItself`, set when the page answers and
+  told at the run's end unless the teacher stopped it): the lease used to stay,
+  and the next press of Preview was refused by the window's own lease with the
+  sentence about another window.
+- **A run that could not be launched (#930).** Every place that launches a run
+  (`ScriptRunner.Run`, the MCP server's `LauncherRunner`, the scheduled
+  deploy's wrapper) writes one `run could not be launched` line, with the
+  launcher's name and Windows' own description of the error, never the command
+  line. `ConPtyProcess.Start` reads that error before it puts the standard
+  handles back (`SetStdHandle` sets it again), and closes the pipes, the pseudo
+  console and the attribute list of a refused launch.
 - **The address (#278).** `ScriptRunner.CapturePreviewAddress` reads COMPLETE
   lines only: the unfinished tail waits for the next piece, colour codes come out
   per line, the carry is flushed when the run ends, and nothing is read back off

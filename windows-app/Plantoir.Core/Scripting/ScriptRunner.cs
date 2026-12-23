@@ -77,7 +77,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// (#928 items 8 and 9, the mac's <c>launchProblemDetail</c>). The
     /// section's preview writes it to the trail after the sentence
     /// (<c>preview could not start</c>); <see cref="LaunchProblem"/> names no
-    /// file and carries no system text.
+    /// file and carries no system text. Every run writes it itself as well
+    /// (<c>run could not be launched</c>, #930), so a deploy, a set-up and the
+    /// assistant's rebuild keep it too.
     /// </summary>
     public string? LaunchProblemDetail { get; private set; }
 
@@ -282,6 +284,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         WasStoppedByUser = false;
         WasClosedForADeploy = false;
         HasBeenServing = false;
+        WhenAServedRunEndsByItself = null;
         _runArguments = arguments.ToArray();
         // IsBetweenPhases is cleared only once this run is running, or has
         // failed to start (#1009's review): cleared here, the next line's
@@ -335,13 +338,12 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         if (!File.Exists(scriptPath))
         {
             LaunchProblem = FolderIsMissingAPiece;
-            LaunchProblemDetail = "the working folder has no " + scriptName;
-            Notify(nameof(LaunchProblem));
             // A task that never started still happened to the teacher — a
             // launch that fails silently is how a problem report arrives
             // carrying "the last 0 tasks" after three visible failures.
-            ActivityTrail.Note(ActivityTrail.Event.TaskFinished,
-                $"could not start {scriptName} — {LaunchProblemDetail}");
+            LaunchProblemDetail = ActivityTrail.NoteRunCouldNotBeLaunched(
+                scriptName, ActivityTrail.NoSuchLauncher(scriptName));
+            Notify(nameof(LaunchProblem));
             IsBetweenPhases = false;
             preflightReport?.Finish();
             return;
@@ -374,7 +376,8 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         catch (Exception error)
         {
             LaunchProblem = CouldNotGetStarted;
-            LaunchProblemDetail = "the system said: " + error.Message;
+            LaunchProblemDetail = ActivityTrail.NoteRunCouldNotBeLaunched(
+                scriptName, ActivityTrail.WhatTheSystemSaid(error));
             Notify(nameof(LaunchProblem));
             IsBetweenPhases = false;
             preflightReport?.Finish();
@@ -756,7 +759,11 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // synchronously replaces _runEnded, and completing the new one would
         // strand everyone waiting on this run (#1016 review).
         TaskCompletionSource<bool> thisRunEnded = _runEnded;
+        // Taken before it for the same reason: a run a handler starts clears them.
+        Action? tellTheWindow = HasBeenServing && !WasStoppedByUser ? WhenAServedRunEndsByItself : null;
+        WhenAServedRunEndsByItself = null;
         NotifyRunState();
+        tellTheWindow?.Invoke();
         thisRunEnded.TrySetResult(exitCode == 0);
     }
 
