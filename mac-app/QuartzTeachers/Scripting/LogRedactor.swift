@@ -192,10 +192,13 @@ nonisolated enum LogRedactor {
         // quotes as well: `"secret": {"token": "abc…"}` leaves the inner
         // label to take its own value.
         //
-        // The value stops before the next field of a JSON line written with
-        // no spaces, `,"note":`. Without that, `{"token":null,"note":
-        // "password: abc…"}` (one line) lost `"note":"password:` with the
-        // `null` and kept the password.
+        // The value runs to the next space, through every field of a JSON
+        // line written with no spaces, so that
+        // `token={"id":"1","value":"abc…"}` goes whole. Stopping at the next
+        // field kept that value. The price is a line such as
+        // `{"token":null,"note":"password: abc…"}`, which loses the second
+        // label with the `null` and keeps what follows it (documentation 09
+        // names it).
         RedactionRule(
             name: "basicAuthHeader",
             pattern: #"(?i)(\bAuthorization["']?\s*[:=]\s*["']?\s*Basic\s+)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Basic\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
@@ -208,7 +211,7 @@ nonisolated enum LogRedactor {
         ),
         RedactionRule(
             name: "labelledSecret",
-            pattern: #"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s*)(?>(?:["'][ \t]*)?(?:Basic\s+)*)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))(?:(?!,["'][\w.\-]+["']:)\S)+"#,
+            pattern: #"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s*)(?>(?:["'][ \t]*)?(?:Basic\s+)*)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
             replacement: "$1" + removedToken
         ),
         RedactionRule(

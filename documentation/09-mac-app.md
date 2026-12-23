@@ -17069,26 +17069,32 @@ atomic group as `Basic`, so a second pass over `"token": "[removed: token]"`
 cannot give the quote up and take it as the value. With a quoted label read,
 `"secret": {"token": "…"}` would have lost `{"token":` and kept the secret, so
 the refusals of all three label rules look past opening brackets and quotes
-(`[{\[("']*`) for another rule's label. And the value stops before the next
-field of a JSON line written with no spaces (`,"note":`). The batch's review
-found that without it `{"token":null,"note":"password: …"}` on one line lost
-`"note":"password:` with the `null` and kept the password, which the old
-patterns removed.
+(`[{\[("']*`) for another rule's label.
 
 Measured with the old and the new file compiled alone side by side, every
-value invented: the first six new cases that remove something and one of the four new redacted-again
-cases are red on the old patterns; every other case comes out as before (the
-seventh, the compact line, is red on the patterns the review read). Two
-corpora, 25 shapes put two at a time into frames with and without quotes and
-brackets. Of 8,750 lines with spaces between the fields, 3,848 kept a piece of
-a secret before and 446 do now. Of 5,000 compact JSON lines, 2,508 did before,
-2,062 with the patterns the review read, and 880 do now. No line changes on a
-second pass, and every line in them that is worse than before (186 and 172)
-has a command line's `-u name:password` or `--user` as a
-quoted label's own value, where the label takes the flag and leaves the pair,
-as a bare `password: -u …` always has. No product line has that shape. Lines of
-quotes, commas and labels repeated grew at most 9.1 times from 10,000 to
-100,000 characters.
+value invented: six of the seven new cases that remove something and one of
+the four new redacted-again cases are red on the old patterns; every other
+case comes out as before. Two corpora, 25 shapes put two at a time into frames
+with and without quotes and brackets. Of 8,750 lines with spaces between the
+fields, 3,848 kept a piece of a secret before and 446 do now; of 5,000 compact
+JSON lines, 2,508 before and 2,062 now. No line changes on a second pass.
+Lines of quotes, commas and labels repeated grew at most 9.1 times from 10,000
+to 100,000 characters.
+
+Some lines come out worse than before (186 and 437 of those), of two kinds,
+and no product line was found with either:
+- A command line's `-u name:password` or `--user` as a quoted label's own
+  value: the label takes the flag and leaves the pair, as a bare
+  `password: -u …` always has.
+- **A known miss:** compact JSON with a quoted label first and a secret in a
+  later field, `{"token":null,"note":"password: …"}`. The value runs to the
+  next space, so the first label takes `null` and the second label with it, and
+  what follows is kept. An unquoted `token:` always did this.
+
+Rejected: ending the value at the next JSON field (`,"note":`), which closes
+that miss. It was built in this batch, and the follow-up review found it kept
+the secret in `token={"id":"1","value":"…"}`, which the old patterns removed
+and which is a likelier line. The seventh new case pins that one.
 
 Still missed, named: a value in quotes with a space in it keeps its later
 words (`password: "two words"`), as before; a label whose quotes are escaped

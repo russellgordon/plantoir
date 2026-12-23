@@ -8,11 +8,10 @@ in the tools repository. This page is what Windows copies.
 ## Redactor (#942, #943, #944)
 - `LogRedactor.cs`: the three label rules, `basicAuthHeader`, `bearerHeader`
   and `labelledSecret`, character for character from `LogRedactor.swift`
-  (a `"` doubled for a C# verbatim string), with the end of
-  `labelledSecret`'s value, which stops before `,"key":`. Every other rule is
-  unchanged.
+  (a `"` doubled for a C# verbatim string). Every other rule is unchanged. A value
+  still runs to the next space (`\S+`); do not stop it at the next JSON field.
 - Contract: `problemReportRedaction.cases` 50 to 58, `redactedAgainCases` 15
-  to 20, `ruleOrder.cases` 2 to 3. The third order case is red on Windows if
+  to 19, `ruleOrder.cases` 2 to 3. The third order case is red on Windows if
   `emailAddress` runs before `labelledSecret`.
 - #944: a source scan like `testProductCodeNeverPassesARuleOrderOfItsOwn`:
   nothing in `Plantoir.Core`, `Plantoir.Mcp` or the app but
