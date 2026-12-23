@@ -1,12 +1,16 @@
 import SwiftUI
 
 /// A picker over the toolchain's colour schemes, with a small swatch of
-/// each scheme's light-mode colours beside its name.
+/// each scheme's light-mode colours beside its name where asked.
 struct ColourSchemePickerView: View {
 
     // MARK: - Stored properties
 
     @Binding var selectedSchemeID: String
+
+    /// Whether the chosen scheme's colours are drawn under the picker: in the
+    /// new-course sheet, not in Course Settings (#986).
+    var showsSample: Bool = true
 
     // MARK: - Body
 
@@ -30,7 +34,7 @@ struct ColourSchemePickerView: View {
             // The visible title, said explicitly (#993, D40).
             .accessibilityLabel(Text("Colour scheme"))
 
-            if let scheme = ColourSchemeCatalog.scheme(withID: selectedSchemeID) {
+            if showsSample, let scheme = ColourSchemeCatalog.scheme(withID: selectedSchemeID) {
                 SampleBox {
                     HStack(spacing: 4) {
                         Text("Preview:")

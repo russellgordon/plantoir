@@ -33,6 +33,12 @@ enum CourseSettingsWording {
     nonisolated static let deployFolderGone: String =
         "Select a new folder to make it possible to deploy your site."
 
+    /// Heads the one group of section settings (#986).
+    nonisolated static let sectionSettingsHeader: String = "Section Settings"
+
+    /// Beside the pop-up button that chooses whose settings are shown (#986).
+    nonisolated static let settingsForLabel: String = "Settings for"
+
     // MARK: Printing (#454) - Course Settings' Printing section
 
     nonisolated static let printingHeader: String = "Printing"

@@ -375,12 +375,7 @@ struct CourseSettingsView: View {
                     FormSectionHeader("Sidebar Visibility")
                 }
 
-                ForEach(course.sectionNumbers, id: \.self) { sectionNumber in
-                    SectionSettingsView(
-                        configuration: configuration,
-                        sectionNumber: sectionNumber
-                    )
-                }
+                ChosenSectionSettingsView(configuration: configuration, session: settingsSession)
             }
             .formStyle(.grouped)
 

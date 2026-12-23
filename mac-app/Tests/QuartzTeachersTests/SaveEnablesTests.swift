@@ -174,17 +174,17 @@ final class SaveEnablesTests: XCTestCase {
         XCTAssertFalse(course.configuration.hasUnsavedChanges)
         guard SaveEnablesTests.windowCanBeRead(workspace) else {
             // The model half of this direction is testEveryPerSectionEditIsWritten.
-            course.configuration.setShowsGradeInTitle(false, forSection: 2)
+            course.configuration.setShowsGradeInTitle(false, forSection: 1)
             XCTAssertTrue(course.configuration.hasUnsavedChanges)
             try course.configuration.write(to: course.configFileURL)
             workspace.selection = nil
             throw XCTSkip("The window could not be read, so the toggle was not pressed through accessibility.")
         }
-        XCTAssertTrue(AccessibilityInspector.press(identifier: "gradeInTitleToggle-section2"), "the section's toggle could not be pressed")
+        XCTAssertTrue(AccessibilityInspector.press(identifier: "gradeInTitleToggle-section1"), "the section's toggle could not be pressed")
         await settle(seconds: 0.8)
         XCTAssertFalse(course.configuration.hasUnsavedChanges)
         let written: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
-        XCTAssertFalse(written.showsGradeInTitle(forSection: 2), "the toggle is not in the file")
+        XCTAssertFalse(written.showsGradeInTitle(forSection: 1), "the toggle is not in the file")
         workspace.selection = nil
         await settle(seconds: 0.4)
     }
@@ -302,7 +302,9 @@ final class SaveEnablesTests: XCTestCase {
         }
         let section: Int = try XCTUnwrap(change["section"] as? Int)
         let key: String = try XCTUnwrap(change["key"] as? String)
-        let view: SectionSettingsView = SectionSettingsView(configuration: configuration, sectionNumber: section)
+        let view: SectionSettingsView = SectionSettingsView(
+            configuration: configuration, sectionNumber: section, showsAdvanced: .constant(false)
+        )
         switch key {
         case "emojis.sections.section<N>":
             view.emojiBinding.wrappedValue = try XCTUnwrap(change["value"] as? String)

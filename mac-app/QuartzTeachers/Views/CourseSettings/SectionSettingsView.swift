@@ -1,7 +1,11 @@
 import SwiftUI
 
-/// The per-section settings for one section of a course: header emoji,
-/// colour scheme, fonts, and the "S1" marker toggle.
+/// The controls for one section's settings: header emoji, the "S1" marker
+/// and grade switches, colour scheme, fonts, and its own domain.
+///
+/// Every control reads and writes the section in `sectionNumber`, a constant.
+/// `ChosenSectionSettingsView` makes new controls for each section chosen, so
+/// a field still being edited belongs to the section it was typed for.
 struct SectionSettingsView: View {
 
     // MARK: - Stored properties
@@ -9,6 +13,9 @@ struct SectionSettingsView: View {
     @Bindable var configuration: CourseConfiguration
 
     let sectionNumber: Int
+
+    /// Whether the Advanced part is open, kept for the whole group.
+    @Binding var showsAdvanced: Bool
 
     // MARK: - Computed properties
 
@@ -77,76 +84,58 @@ struct SectionSettingsView: View {
     // MARK: - Body
 
     var body: some View {
-        Section {
-            EmojiChoiceField(label: "Header emoji", emoji: emojiBinding)
+        EmojiChoiceField(label: "Header emoji", emoji: emojiBinding)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Toggle("Show section marker in the site title", isOn: markerBinding)
-                ExampleCaption("e.g. “S\(sectionNumber)” appears beside the course code")
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Show section marker in the site title", isOn: markerBinding)
+            ExampleCaption("e.g. “S\(sectionNumber)” appears beside the course code")
+        }
+
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Show the grade in the site title", isOn: gradeInTitleBinding)
+                .accessibilityIdentifier("gradeInTitleToggle-section\(sectionNumber)")
+            if let warning = CourseConfiguration.gradeInTitleWarning(
+                courseName: configuration.courseName,
+                courseCode: configuration.courseCode,
+                showsGrade: configuration.showsGradeInTitle(forSection: sectionNumber)
+            ) {
+                StatusColour.warning.sentence(warning)
+                    .font(.caption)
+                    .accessibilityIdentifier("gradeInTitleWarning-section\(sectionNumber)")
+            } else {
+                ExampleCaption("e.g. “Grade 12” before the course name — applied the next time this section builds")
             }
+        }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Toggle("Show the grade in the site title", isOn: gradeInTitleBinding)
-                    .accessibilityIdentifier("gradeInTitleToggle-section\(sectionNumber)")
-                if let warning = CourseConfiguration.gradeInTitleWarning(
-                    courseName: configuration.courseName,
-                    courseCode: configuration.courseCode,
-                    showsGrade: configuration.showsGradeInTitle(forSection: sectionNumber)
-                ) {
-                    StatusColour.warning.sentence(warning)
-                        .font(.caption)
-                        .accessibilityIdentifier("gradeInTitleWarning-section\(sectionNumber)")
-                } else {
-                    ExampleCaption("e.g. “Grade 12” before the course name — applied the next time this section builds")
-                }
-            }
+        ColourSchemePickerView(selectedSchemeID: schemeBinding, showsSample: false)
 
-            ColourSchemePickerView(selectedSchemeID: schemeBinding)
+        FontChoiceEditorView(choice: fontBinding, showsPairingSample: false)
 
-            // The sample shows the landing title as the build will
-            // actually compute it — grade prefix and section marker
-            // included, exactly as this section's switches say.
-            FontChoiceEditorView(
-                choice: fontBinding,
-                sampleHeadline: configuration.courseName.trimmingCharacters(in: .whitespaces).isEmpty
-                    ? ""
-                    : CourseConfiguration.landingTitle(
-                        courseName: configuration.courseName,
-                        courseCode: configuration.courseCode,
-                        showsGrade: configuration.showsGradeInTitle(forSection: sectionNumber),
-                        showsSectionMarker: configuration.showsSectionMarker(forSection: sectionNumber),
-                        sectionNumber: sectionNumber
-                    )
-            )
-
-            DisclosureGroup("Advanced") {
-                VStack(alignment: .leading, spacing: 16) {
-                    // One field per destination that can even HAVE a
-                    // domain (never a local folder) — labelled by service
-                    // name only once there is more than one to tell apart,
-                    // so the overwhelming majority of courses (one
-                    // destination) see exactly the field they always have.
-                    ForEach(customDomainDestinations, id: \.type) { destination in
-                        VStack(alignment: .leading, spacing: 4) {
-                            TextField(
-                                SectionSettingsView.customDomainFieldLabel(
-                                    destination: destination,
-                                    destinationCount: customDomainDestinations.count
-                                ),
-                                text: customDomainBinding(forDestinationType: destination.type)
-                            )
-                            .borderedTextField()
-                            .autocorrectionDisabled()
-                            .accessibilityIdentifier("customDomainField-section\(sectionNumber)-\(destination.type)")
-                            .writtenWhenTheEditEnds("custom_domains")
-                            ExampleCaption(SectionSettingsView.customDomainCaption(forDestinationType: destination.type))
-                        }
+        DisclosureGroup("Advanced", isExpanded: $showsAdvanced) {
+            VStack(alignment: .leading, spacing: 16) {
+                // One field per destination that can even HAVE a
+                // domain (never a local folder) — labelled by service
+                // name only once there is more than one to tell apart,
+                // so the overwhelming majority of courses (one
+                // destination) see exactly the field they always have.
+                ForEach(customDomainDestinations, id: \.type) { destination in
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField(
+                            SectionSettingsView.customDomainFieldLabel(
+                                destination: destination,
+                                destinationCount: customDomainDestinations.count
+                            ),
+                            text: customDomainBinding(forDestinationType: destination.type)
+                        )
+                        .borderedTextField()
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("customDomainField-section\(sectionNumber)-\(destination.type)")
+                        .writtenWhenTheEditEnds("custom_domains")
+                        ExampleCaption(SectionSettingsView.customDomainCaption(forDestinationType: destination.type))
                     }
                 }
-                .padding(.top, 4)
             }
-        } header: {
-            FormSectionHeader("Section \(sectionNumber) Settings")
+            .padding(.top, 4)
         }
     }
 

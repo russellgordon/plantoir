@@ -21,6 +21,11 @@ import Observation
 ///   not written (#986), raised on the page (`CourseDetailContent`): a field's
 ///   edit can end as the form goes away.
 ///
+/// - `chosenSection`: the section whose settings are shown (#986), so a look
+///   at the plan and back keeps it.
+/// - `showsAdvancedSectionSettings`: whether that group's Advanced part is
+///   open, so choosing another section does not close it.
+///
 /// It starts afresh for each course: the page is rebuilt per course
 /// (`.id(code)` in `MainWindowView`), and so is this.
 @Observable
@@ -51,6 +56,12 @@ final class CourseSettingsSession {
     /// The course `madeAutosave` writes for. Reading the courses again, as
     /// every Edit > Undo does, gives the same page a new `Course`.
     @ObservationIgnored private var autosavesCourse: Course? = nil
+
+    /// The section the "Settings for" pop-up button names; nil until the
+    /// form has been shown, or when the course has no sections.
+    var chosenSection: Int? = nil
+
+    var showsAdvancedSectionSettings: Bool = false
 
     // MARK: - Functions
 
@@ -107,5 +118,23 @@ final class CourseSettingsSession {
         madeAutosave = made
         autosavesCourse = course
         return made
+    }
+
+    /// Keeps the choice on a section the course has: the one chosen while it
+    /// is there (adding a section never moves it), otherwise the first.
+    func settleChosenSection(among sectionNumbers: [Int]) {
+        let settled: Int? = sectionToShow(among: sectionNumbers)
+        if chosenSection != settled {
+            chosenSection = settled
+        }
+    }
+
+    /// The section whose settings are shown for a course with these sections:
+    /// always one of them, even before the choice has settled.
+    func sectionToShow(among sectionNumbers: [Int]) -> Int? {
+        if let chosenSection, sectionNumbers.contains(chosenSection) {
+            return chosenSection
+        }
+        return sectionNumbers.first
     }
 }

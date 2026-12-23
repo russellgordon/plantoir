@@ -215,7 +215,9 @@ final class TypedValuesResolveTests: XCTestCase {
                     "custom_domains": before,
                 ])
                 let bytesBefore: Data = try Data(contentsOf: course.configFileURL)
-                let form: SectionSettingsView = SectionSettingsView(configuration: course.configuration, sectionNumber: 1)
+                let form: SectionSettingsView = SectionSettingsView(
+                    configuration: course.configuration, sectionNumber: 1, showsAdvanced: .constant(false)
+                )
                 let autosave: SettingsAutosave = session.autosave(for: course)
                 let field: UUID = UUID()
 
