@@ -45,7 +45,7 @@ final class DeployAsksAboutLaterClassesTests: XCTestCase {
         let asks: Range<String.Index> = try XCTUnwrap(start.range(of: "askAboutClassesDatedLater(route: \"Deploy\")"))
         let deploys: Range<String.Index> = try XCTUnwrap(start.range(of: "deployAndWait(pressedByTheAssistant: false)"))
         XCTAssertLessThan(asks.lowerBound, deploys.lowerBound, "the Deploy button asks before it deploys")
-        XCTAssertTrue(view.contains("await askAboutClassesDatedLater(route: \"the assistant's deploy\", askedByTheAssistant: true)"),
+        XCTAssertTrue(view.contains("await askAboutClassesDatedLater(route: \"the in-app assistant's deploy\", askedByTheAssistant: true)"),
                       "the window hands the question to the in-app assistant, saying it is the assistant's")
 
         let verbs: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
@@ -61,6 +61,32 @@ final class DeployAsksAboutLaterClassesTests: XCTestCase {
         let held: Range<String.Index> = try XCTUnwrap(deploy.range(of: "classesDatedLaterHoldTheDeploy(located)"))
         let stops: Range<String.Index> = try XCTUnwrap(deploy.range(of: "stopThePreviewBeforeWriting("))
         XCTAssertLessThan(held.lowerBound, stops.lowerBound, "asked before the preview is stopped")
+    }
+
+    /// #533: the answer is written once the hide's outcome is known, so a
+    /// hide that left a class visible never reads "N hidden". MUST FAIL with
+    /// the line written before the hide.
+    func testTheAnswerIsWrittenOnceTheHideIsKnown() throws {
+        let verbs: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
+            "mac-app/QuartzTeachers/Views/Section/SectionDetailVerbs.swift"
+        ))
+        let answer: String = try DeployAsksAboutLaterClassesTests.body(of: "    func answerAtDeploy(", in: verbs)
+        XCTAssertFalse(answer.contains("ActivityTrail.note("), "one place writes the line: noteLaterClassesAnswer")
+        let hides: Range<String.Index> = try XCTUnwrap(answer.range(of: "await verbs.perform("))
+        let beforeTheHide: String = String(answer[..<hides.lowerBound])
+        let afterTheHide: String = String(answer[hides.upperBound...])
+        // Before the hide the line is written only where no hide follows:
+        // nothing was unticked, or there is nothing to hide with.
+        XCTAssertEqual(beforeTheHide.components(separatedBy: "noteLaterClassesAnswer(").count - 1, 2)
+        let nothingToHide: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "if hidden.isEmpty {"))
+        let firstLine: Range<String.Index> = try XCTUnwrap(beforeTheHide.range(of: "noteLaterClassesAnswer("))
+        XCTAssertLessThan(nothingToHide.lowerBound, firstLine.lowerBound)
+
+        let stillShowing: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "if stillShowing {"))
+        let failed: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)"))
+        let worked: Range<String.Index> = try XCTUnwrap(afterTheHide.range(of: "noteLaterClassesAnswer(model, hidden: hidden.count, kept: kept.count, cancelled: false)"))
+        XCTAssertLessThan(stillShowing.lowerBound, failed.lowerBound, "a hide that failed reads as cancelled")
+        XCTAssertLessThan(failed.lowerBound, worked.lowerBound)
     }
 
     /// #532: the held-back line is the contract's `line`, nobody named —
