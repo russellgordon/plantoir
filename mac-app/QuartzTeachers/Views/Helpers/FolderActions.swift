@@ -421,15 +421,24 @@ enum FolderActions {
     /// rename. An extra window is a small price; the alternative is a
     /// permission prompt for every teacher.
     static var openVaultPathsNow: [String] {
-        if !FolderActions.obsidianIsRunning {
-            return []
-        }
-        if FolderActions.obsidianWindowCount() == 0 {
-            return []
-        }
         return FolderActions.openVaultPaths(
+            obsidianRunning: FolderActions.obsidianIsRunning,
+            windowCount: FolderActions.obsidianWindowCount(),
             registryData: try? Data(contentsOf: FolderActions.obsidianRegistryFileURL)
         )
+    }
+
+    /// The rule behind `openVaultPathsNow`, as a pure function: the marks in
+    /// the registry count only while Obsidian is running with a window on
+    /// screen.
+    nonisolated static func openVaultPaths(obsidianRunning: Bool, windowCount: Int, registryData: Data?) -> [String] {
+        if !obsidianRunning {
+            return []
+        }
+        if windowCount == 0 {
+            return []
+        }
+        return FolderActions.openVaultPaths(registryData: registryData)
     }
 
     /// How many ordinary windows Obsidian has on screen.

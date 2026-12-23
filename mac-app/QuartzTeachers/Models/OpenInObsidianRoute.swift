@@ -574,7 +574,7 @@ extension WorkspaceModel {
     /// (`obsidianClosingRequest`). Plantoir never closes Obsidian unasked.
     ///
     /// Obsidian starting between this check and the open is caught too: the
-    /// open then hands nothing over and answers false, and the question is
+    /// open then hands nothing over and answers `.mustCloseFirst`, and the question is
     /// asked instead of the press doing nothing.
     @discardableResult
     private func openObsidian(_ folder: URL, page: URL?, course: Course) -> ObsidianHandOver {
@@ -610,7 +610,8 @@ extension WorkspaceModel {
     /// The one place Open in Obsidian hands Obsidian something: the page the
     /// section's preview was showing when there is one (#518), the folder
     /// (its front page, or the course) otherwise.
-    /// False: nothing was handed over, because Obsidian would have to close.
+    /// `.mustCloseFirst`: nothing was handed over, because Obsidian would have
+    /// to close. `.refused`: the Mac did not take the link (#721).
     @discardableResult
     private func handToObsidian(_ folder: URL, page: URL?, course: Course) -> ObsidianHandOver {
         if let page {

@@ -194,15 +194,18 @@ final class ObsidianLinkTests: XCTestCase {
 
     /// The pairing itself: with Obsidian closed the answer is nothing at
     /// all, whatever the registry still says.
-    @MainActor
+    ///
+    /// Asked of the rule, not of this Mac: the suite leaves Obsidian alone
+    /// (#817), so what is running here never reaches it.
     func testNothingIsOpenWhileObsidianIsNotRunning() {
-        if FolderActions.obsidianIsRunning {
-            // Nothing to prove on a machine that is using Obsidian right now.
-            return
-        }
-        XCTAssertTrue(
-            FolderActions.openVaultPathsNow.isEmpty,
+        let marked: Data = Data(#"{"vaults":{"a":{"path":"/Users/t/ICS3U","ts":1,"open":true}}}"#.utf8)
+        XCTAssertEqual(
+            FolderActions.openVaultPaths(obsidianRunning: false, windowCount: 1, registryData: marked), [],
             "A stale mark in the registry must not be read as an open vault"
+        )
+        XCTAssertEqual(
+            FolderActions.openVaultPaths(obsidianRunning: true, windowCount: 1, registryData: marked), ["/Users/t/ICS3U"],
+            "running with a window on screen, the mark counts"
         )
     }
 
@@ -210,19 +213,10 @@ final class ObsidianLinkTests: XCTestCase {
     /// running — measured with every vault closed and Obsidian still up: no
     /// windows on screen, and one vault still marked open. So the marks are
     /// trusted only while Obsidian actually has a window.
-    ///
-    /// Conditional on the machine's state, and it asserts for real in exactly
-    /// the state that was reported broken: Obsidian running, nothing open.
-    @MainActor
     func testNothingIsOpenWhileObsidianHasNoWindowsOnScreen() {
-        if !FolderActions.obsidianIsRunning {
-            return
-        }
-        if FolderActions.obsidianWindowCount() > 0 {
-            return
-        }
-        XCTAssertTrue(
-            FolderActions.openVaultPathsNow.isEmpty,
+        let marked: Data = Data(#"{"vaults":{"a":{"path":"/Users/t/ICS3U","ts":1,"open":true}}}"#.utf8)
+        XCTAssertEqual(
+            FolderActions.openVaultPaths(obsidianRunning: true, windowCount: 0, registryData: marked), [],
             "A mark left behind by a CLOSED vault must not read as a vault that is open"
         )
     }

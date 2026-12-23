@@ -9461,8 +9461,8 @@ that Obsidian is open and closes; `.closed` adds neither.
   missing registry while the real Obsidian ran read as open, said as a fact.
   The #742 plan review measured it by compiling `RealHome.swift` on its own
   with `--state-dir`: the registry read was nil and the old `courseIsOpen`
-  answered true. That a redirected app drives the real Obsidian at all is a
-  separate issue.
+  answered true. Since #817 a redirected app leaves the real Obsidian alone
+  (see "Refused under the flag").
 - **No list at all is closed.** Russell's ruling on #742 (2026-11-12):
   Obsidian writes its list of vaults when a vault opens, so with no list none
   is open. `ObsidianOpening.readRegistry` keeps the two cases apart: nil only
@@ -18957,7 +18957,12 @@ Mac-wide setting per bundle identifier); the quit-time container stop
 test now — the quit script has a `colima stop` branch, CLAUDE.md rule 7); and
 the updater (`AppUpdates.shouldStart` — Sparkle opens the host bundle's
 defaults itself, past `PlantoirDefaults`, and could replace the app a test
-drives). **A malformed flag ends the launch**: a missing value, a relative
+drives); and Obsidian (`FolderActions.obsidianIsOutOfReach`, #817 — the app
+reads the state folder's own copy of Obsidian's list, which the real Obsidian
+never sees, so a press could close the teacher's Obsidian and hand it a course
+it had no vault for. Such a run treats Obsidian as not installed and not
+running, so Open in Obsidian is greyed; add `--reach-obsidian` to use the real
+one). **A malformed flag ends the launch**: a missing value, a relative
 path, `~/…` (not expanded, deliberately) or the flag twice prints to stderr
 and exits 64 in `QuartzTeachersApp.init`, before the server, the scheduled run
 or `--write-contracts` — a redirect that silently did not happen is a test
