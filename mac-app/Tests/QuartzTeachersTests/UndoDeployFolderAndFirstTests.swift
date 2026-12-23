@@ -750,9 +750,13 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
     /// target) and had moved its first `files` files (sorted, as it moves
     /// them) when it was closed. Stood in by a close after the last swap,
     /// then the files it had not reached exchanged back through the mover.
-    func cutAfter(_ direction: UndoDirection, files: Int) throws {
+    ///
+    /// `point` is where the close is stood in. The folder is the first
+    /// target of a deploy with no web leg, so `.beforeSwap(1)` leaves the
+    /// step's own pages untouched, as a real close in the folder does.
+    func cutAfter(_ direction: UndoDirection, files: Int, at point: UndoKillPoint = .afterTheLastSwap) throws {
         UndoKillPoints.hook = { (stop: UndoKillPoint) -> Bool in
-            return stop == .afterTheLastSwap
+            return stop == point
         }
         _ = try move(direction, with: UndoFolderMover.standard)
         UndoKillPoints.hook = nil
@@ -817,6 +821,20 @@ final class UndoDeployFolderAndFirstTests: XCTestCase {
         XCTAssertEqual(copiesLeft(), [], "no spare copy is left")
         XCTAssertEqual(try record().phase, .undone, "back on the Redo list")
         XCTAssertNotNil(try redoCandidate())
+        XCTAssertEqual(rolledBackLines(.redoing), 1, "one trail line")
+    }
+
+    /// The common real cut (review of part b, LOW 1): closed inside the
+    /// folder, before any of the step's own pages was reached. The files
+    /// put back make it rolled back, with its trail line, never "not made".
+    /// MUST FAIL with the settle not told how many files were put back.
+    func testARedoCutInTheFolderBeforeTheStepsPagesIsRolledBack() async throws {
+        try await deploy()
+        try await choose(.backward)
+        try cutAfter(.forward, files: 1, at: .beforeSwap(1))
+        try await recoverAtTheNextStart()
+        XCTAssertEqual(files(under: siteFolder), siteBefore, "every file is the teacher's old one")
+        XCTAssertEqual(try record().phase, .undone, "back on the Redo list")
         XCTAssertEqual(rolledBackLines(.redoing), 1, "one trail line")
     }
 
