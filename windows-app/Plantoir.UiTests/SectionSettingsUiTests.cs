@@ -191,6 +191,13 @@ public class SectionSettingsUiTests
         OnlySectionShown(app, 1, of: 6);
         app.BringToFront();
         app.Find("settingsForSection", "Settings for").Focus();
+        // The arrow keys choose in the combo box, which keeps the keyboard and its place on the page.
+        Eventually(() => app.Find("settingsForSection", "Settings for").Properties.HasKeyboardFocus.ValueOrDefault, "Settings for never had the keyboard");
+        int top = app.Find("settingsForSection", "Settings for").BoundingRectangle.Top;
+        Keyboard.Type(VirtualKeyShort.DOWN);
+        OnlySectionShown(app, 2, of: 6);
+        Assert.True(app.Find("settingsForSection", "Settings for").Properties.HasKeyboardFocus.ValueOrDefault, "choosing a section took the keyboard away from Settings for");
+        Assert.Equal(top, app.Find("settingsForSection", "Settings for").BoundingRectangle.Top);
         for (int section = 1; section <= 6; section++)
         {
             Keyboard.Type(VirtualKeyShort.TAB);
@@ -199,8 +206,10 @@ public class SectionSettingsUiTests
             Eventually(() => app.Find("sectionPreviews", "the row").BoundingRectangle.Contains(Preview(app, here).BoundingRectangle),
                        $"Section {here}'s preview has the keyboard and is not in view");
         }
+        top = Preview(app, 6).BoundingRectangle.Top;
         Keyboard.Type(VirtualKeyShort.SPACE);
         OnlySectionShown(app, 6, of: 6);
+        Assert.Equal(top, Preview(app, 6).BoundingRectangle.Top);
         Assert.True(Preview(app, 6).Properties.HasKeyboardFocus.ValueOrDefault, "choosing a section took the keyboard away from its preview");
     }
 
