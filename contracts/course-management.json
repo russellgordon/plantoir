@@ -2849,7 +2849,61 @@
       { "code": "CODING", "expect": null, "why": "A club code is in no lookup, so nothing is filled in and the teacher types their own name." },
       { "code": "", "expect": null }
     ],
-    "note": "The course name a NEW course starts with, filled in from the code. It is the SHORT name from the regional course registries (support/*_secondary_courses.json), not the formal one. The formal name is the ministry's string — \"Introduction to Computer Science, Grade 11, U\" — which is correct and which almost nobody wants as a website title: defaulting to it only means the teacher deletes it before typing what they actually call the course. Both names stay one button away in the wizard, and the command-line wizard offers them in the same order (short first, then formal, then a custom name). The fill only ever replaces an empty field or a previous fill of its own, so a teacher's own typing is never overwritten."
+    "note": "The course name a NEW course starts with, filled in from the code. It is the SHORT name from the regional course registries (support/*_secondary_courses.json), not the formal one. The formal name is the ministry's string — \"Introduction to Computer Science, Grade 11, U\" — which is correct and which almost nobody wants as a website title: defaulting to it only means the teacher deletes it before typing what they actually call the course. Both names stay one button away in the wizard, and the command-line wizard offers them in the same order (short first, then formal, then a custom name). The fill only ever replaces an empty field or a previous fill of its own, so a teacher's own typing is never overwritten.",
+    "whenEmptied": {
+      "rule": "When an edit of the course name in Course Settings ends (Return, or the field is left) with the name empty or only spaces, the name becomes the one a new course with this code would start with (cases above), and the course's own code when the code is in no lookup. A name with anything else in it is left exactly as typed. Nothing is said and nothing is greyed. The name is written once, already put right, as the edit's one Undo step, so Undo gives the earlier name back; the file never holds the empty name. An edit that ends with the name the course already had writes nothing and is no step. While the field is still being edited it may be empty.",
+      "why": "#986, ruled by Russell 2026-12-22 (Round 42 item 38): \"A title looked up from known codes is what I meant. Otherwise it defaults to the course code.\"",
+      "casesShape": "code is the course's code, before the name the course had, typed what the field holds when the edit ends, expect the name afterwards, steps the number of Undo steps the edit makes.",
+      "cases": [
+        {
+          "code": "ICS3U",
+          "before": "Computer Science",
+          "typed": "",
+          "expect": "Intro to Comp Sci",
+          "steps": 1
+        },
+        {
+          "code": "ICS3U",
+          "before": "Computer Science",
+          "typed": "   ",
+          "expect": "Intro to Comp Sci",
+          "steps": 1,
+          "why": "Only spaces is empty."
+        },
+        {
+          "code": "MCMPR11",
+          "before": "Grade 11 Programming",
+          "typed": "",
+          "expect": "Computer Programming",
+          "steps": 1,
+          "why": "A British Columbia code."
+        },
+        {
+          "code": "CODING",
+          "before": "Coding Club",
+          "typed": "",
+          "expect": "CODING",
+          "steps": 1,
+          "why": "A club's code is in no lookup, so its code is the name."
+        },
+        {
+          "code": "ICS3U",
+          "before": "Intro to Comp Sci",
+          "typed": "",
+          "expect": "Intro to Comp Sci",
+          "steps": 0,
+          "why": "It is the name the course had: nothing is written."
+        },
+        {
+          "code": "ICS3U",
+          "before": "Intro to Comp Sci",
+          "typed": "Computer Science 11",
+          "expect": "Computer Science 11",
+          "steps": 1,
+          "why": "A name typed properly is untouched."
+        }
+      ]
+    }
   },
   "foldersAddedLater": {
     "cases": [
