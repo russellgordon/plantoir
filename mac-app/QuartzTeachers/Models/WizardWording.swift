@@ -10,6 +10,10 @@ enum WizardWording {
 
     // MARK: - Stored properties
 
+    /// The switch that offers one school's own folder and file names
+    /// (`shared-rules.json` → `wizard.terminologySwitchLabel`; ruling 105).
+    nonisolated static let terminologySwitchLabel: String = "Use Grove-specific terminology"
+
     /// The club choice (#267), beside the course code. Authored in
     /// `contracts/shared-rules.json` → `wizard.clubToggle`.
     nonisolated static let clubToggleLabel: String = "This is a club"

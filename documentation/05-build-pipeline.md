@@ -1817,7 +1817,7 @@ bring; such a build shows its rows on the next build instead.
 Until #128 a course had ONE coverage map, built from ONE folder, and its
 expectation pages had to be named like `A1.1`. A course keeping both an
 `Ontario Curriculum` and a `College Board Curriculum` folder (every course made with the
-terminology switch the wizard offered until #891 has both) got a map from Ontario only, while Course Settings and "Folders
+"Use Grove-specific terminology" switch has both) got a map from Ontario only, while Course Settings and "Folders
 Plantoir uses" named College Board — and College Board's pages, named `1.A`,
 were never expectations to the build at all (#90, measured on this Mac
 2026-09-06). Now every curriculum folder the course DECLARES that holds an

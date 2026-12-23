@@ -73,3 +73,19 @@ Example Course) needs a build that can run there, so it waits for a candidate.
 
 Words as approved. Approving by team ID on a managed Mac is still untried; if
 it does not work, that half of its sentence goes before the site is deployed.
+
+## #891: "Use Grove-specific terminology"
+
+Put back by reversing the commit that took it out (f9925bceb), so it does what
+it did before; then its words were changed. The label is Russell's (ruling 105)
+and stands alone: the old caption is not restored, because he has since ruled
+that the interface carries no explaining lines. The command line asks the same
+words with a question mark.
+
+The stored setting keeps its older name (`use_lcs_terminology`), and so do the
+contract's `lcs` list and `usesLCSTerminology`. Windows' tests already read
+those when they are there, so they do not go red.
+
+Must-fail rows for the app's half of this batch: `vm-tools/guest/batch-1f-mustfail.json`.
+Seen red by hand instead: the launchers' half of #969 (six failures before the
+change, `scripts/test_helper_bootstrap.py`).
