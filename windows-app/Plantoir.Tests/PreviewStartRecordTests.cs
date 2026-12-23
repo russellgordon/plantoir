@@ -300,7 +300,7 @@ public class PreviewStartRecordTests : IDisposable
         foreach (var began in new[] { leftBehind, current, other, elsewhere }) began.Record?.Dispose();
     }
 
-    /// <summary>A start that already let go never removes a later lease equal to its own in every field.</summary>
+    /// <summary>A start that already let go never removes a later lease of the same window, section and port.</summary>
     [Fact]
     public void AReleaseRemovesOnlyTheLeaseItsStartTook()
     {
@@ -308,7 +308,8 @@ public class PreviewStartRecordTests : IDisposable
         var first = PreviewLeases.Take(Folder, Course, Section, window);
         PreviewLeases.Release(first);
         var second = PreviewLeases.Take(Folder, Course, Section, window);
-        Assert.Equal(first, second);   // the same window, section and port: equal, not the same
+        Assert.Equal((first.Port, first.SectionNumber, first.Owner), (second.Port, second.SectionNumber, second.Owner));
+        Assert.NotEqual(first.Start, second.Start);   // another start (Round 43 ruling 72)
 
         PreviewLeases.Release(first);
 
