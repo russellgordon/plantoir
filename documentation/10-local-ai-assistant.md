@@ -2240,7 +2240,16 @@ reply is the no-change sentence, `AssistWording.everyPageIsAlreadyOnItsDay`
 (the one a plan that changes nothing gets), or, when a page was declined, the
 declined sentence alone, since that page is not on its day (the
 implementation review's F4; "only the 0 pages" was the first fix's answer). Windows had the same subtraction in
-two places. Cases: `class-planning.json` → `reDatingASection.reportedCounts`.
+two places. Cases: `class-planning.json` → `reDatingASection.reportedCounts`,
+and since #1118 (2026-12-23) Windows runs all five through its re-date tool. Its
+PLAN had differed: it took classes by the dates they carried, so a section part
+way through being re-dated gave Day 1 the last meeting; it spread them over the
+dates on file where the mac gives the first class the first date; and it moved a
+page by its class's shift, so a page whose class was already right stayed on last
+year's date. It now plans as `SectionReDatePlanner` does (`PlanReDate`,
+`PagesTheClassesBring`). Two differences stand: a timetable handed over with the
+call by an outside assistant is still spread evenly, and Windows still writes the
+first day of class into the curriculum pages' own files.
 
 **What the teacher is told.** The plan and the reply name the linked classes
 that were left alone (`AssistWording.linkedClassesWereLeftAlone`, said once via

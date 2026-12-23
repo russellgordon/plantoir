@@ -12417,7 +12417,7 @@ how a renamed folder lost its protection. The callers:
 |---|---|
 | `AssistWorkspace.ProtectedFromHiding` | pages a draft flag must never be set on |
 | `AssistWorkspace.IsCurriculumPage` (planned page) → `ReasonToKeep` and the #617 publish trim | the hide sweep keeps it; the publish plan leaves it out of "already visible" |
-| `AssistWorkspace.ReferenceDates` | rolled-over reference pages dated to the first day |
+| `AssistWorkspace.ReferencePages` | rolled-over reference pages dated to the first day |
 | the Start of Year plan's `StartOfYearPages` (`StartOfYearKind.Curriculum`) | never drafted |
 | `PlanReDate`'s `CurriculumCount` (`ReDatePlan`, the mac's `SectionReDatePlanner`) | the curriculum pages a re-date counts on its card |
 | `AssistWorkspace.CurriculumExpectations` | the curriculum tools' list of expectations |
@@ -12469,7 +12469,7 @@ No real course has been seen with either, so no contract case was added.
 
 **A name that cannot be normalised.** NTFS allows a lone surrogate in a
 folder name, and `string.Normalize()` throws `ArgumentException` on one.
-`ProtectedFromHiding` and the `ReferenceDates` loop do not catch around the
+`ProtectedFromHiding` and the `ReferencePages` loop do not catch around the
 predicate, so a throw there would have failed the whole plan. The rule
 therefore normalises inside a try and falls back to comparing the names as
 they are (`CurriculumPredicateTests.AFolderNameThatCannotBeNormalisedIsComparedAsItIs`).
@@ -13698,9 +13698,16 @@ release carries 1.2.1 yet, so Pillow stays at 12.3.0 and the social sharing
 card opens only the fonts `shared-rules.json` → `socialCardFonts` lists
 (05 → "The social sharing card opens only Plantoir's own fonts (#766)"),
 which matters more here than on the mac: the decoder runs on the teacher's
-PC with no container around it. What the mac could not measure (that the
-runtime's installed Pillow is that wheel, and its LICENSE line) is on the
-`windows` issue from #766. The full record is
+PC with no container around it. **Measured by #809 (2026-12-23, Windows VM A, Windows 11 Pro ARM64 on the Mac):**
+the fetched runtime holds `pillow-12.3.0.dist-info` tagged
+`cp314-cp314-win_amd64`; its `_imagingft.cp314-win_amd64.pyd`, its `RECORD` line
+and the same file in the PyPI wheel all have SHA-256
+`93c3ca5a3e7119897be9825a0a4228d485410fc8f1e42257edf7e89052c79bce`; its
+`licenses/LICENSE` has the `===== brotli-1.2.0 =====` line; and `unicodedata`
+imports. `RuntimePythonTests.TheRuntimesPillowCarriesTheContractsBrotli` checks
+the tag and the line from here on. The settings preview takes a font's file from
+`FontCatalog.BundledFile`, which answers only for the names in
+`socialCardFonts.fonts`. The full record is
 [02 → Pillow's Brotli (#766)](02-docker-image.md#pillows-brotli-766).
 
 ## Python 3.14.10 in the runtime: a supported OpenSSL (#764, Windows 1.9.3)
