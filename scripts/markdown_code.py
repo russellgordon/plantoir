@@ -415,6 +415,183 @@ def _without_comments(text: str):
     return "".join(kept_pieces), origin
 
 
+# ---- Where a fence line is not a fence (#937) ------------------------------
+#
+# The site's parser opens no fence inside an HTML block (a `<!-- ... -->`
+# comment over several lines, a `<div>`), nor on a line indented four columns
+# or more past the text it belongs to (that is a paragraph carrying on, or
+# indented code). What follows is CommonMark's own rules for those two, read
+# a line at a time. Where a page is too deeply nested for it to be sure, it
+# answers "a fence may open": a simulation fetched for nothing costs bytes,
+# while one missed is a hole in the page.
+
+_RAW_HTML_NAMES = "pre|script|style|textarea"
+_BLOCK_HTML_NAMES = (
+    "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl"
+    "|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend"
+    "|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td"
+    "|tfoot|th|thead|title|tr|track|ul")
+_BLANK_LINE = re.compile(r"^[ \t]*$")
+# How each kind of HTML block starts, and what a line holds when it ends.
+_HTML_BLOCKS = (
+    (re.compile(rf"<(?:{_RAW_HTML_NAMES})(?:[ \t>]|$)", re.I), re.compile(rf"</(?:{_RAW_HTML_NAMES})>", re.I)),
+    (re.compile(r"<!--"), re.compile(r"-->")),
+    (re.compile(r"<\?"), re.compile(r"\?>")),
+    (re.compile(r"<![A-Za-z]"), re.compile(r">")),
+    (re.compile(r"<!\[CDATA\["), re.compile(r"\]\]>")),
+    (re.compile(rf"</?(?:{_BLOCK_HTML_NAMES})(?:[ \t]|/?>|$)", re.I), _BLANK_LINE),
+)
+# Any other whole tag, alone on its line. It cannot end a paragraph.
+_LONE_TAG = re.compile(
+    r"(?:<[A-Za-z][A-Za-z0-9-]*"
+    r"(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:[^ \t\"'=<>`]+|'[^']*'|\"[^\"]*\"))?)*"
+    r"[ \t]*/?>|</[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$")
+_RULE_LINE = re.compile(r"(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$")
+_UNDERLINE = re.compile(r"(?:=+|-+)[ \t]*$")
+_ITEM_MARKER = re.compile(r"(?:[-*+]|([0-9]{1,9})[.)])(?=[ \t]|$)")
+_FOOTNOTE = re.compile(r"\[\^[^\]\s]+\]:")
+
+
+class _FencesTheSiteDoesNotOpen:
+    """Told every line that is outside a fence, in order: `opens_none` says
+    whether the site opens no fence on it."""
+
+    def __init__(self):
+        # For each quote depth, the columns the text of the open list items
+        # starts at, outermost first.
+        self._item_columns = {}
+        self._paragraph_depth = None
+        self._html_end = None
+        self._html_depth = 0
+        self._html_column = 0
+
+    def opens_none(self, line: str) -> bool:
+        depth, _ = _quote_depth_and_body(line)
+        if self._html_end is not None:
+            if self._still_in_the_html(line, depth):
+                return True
+            self._html_end = None
+        return self._read(line, depth)
+
+    def fence_opened(self) -> None:
+        self._paragraph_depth = None
+
+    def _still_in_the_html(self, line: str, depth: int) -> bool:
+        if depth < self._html_depth:
+            return False
+        indent, text = self._indent_and_text(line, self._html_depth)
+        if text and indent < self._html_column:
+            return False
+        if self._html_end.search(text):
+            self._html_end = None
+        return True
+
+    @staticmethod
+    def _indent_and_text(line: str, depth: int):
+        """The columns between the quote markers and the text, and the text.
+        A tab stops where it does on the whole line."""
+        quoted = len(line) - len(_strip_quote_markers(line, depth))
+        start = _column(line[:quoted])
+        if quoted and line[quoted - 1] == ">" and line[quoted:quoted + 1] == "\t":
+            # The one space a marker takes is the tab's first column.
+            start += 1
+        text = line[quoted:].lstrip(_WHITESPACE)
+        return _column(line[:len(line) - len(text)]) - start, text
+
+    def _read(self, line: str, depth: int) -> bool:
+        indent, text = self._indent_and_text(line, depth)
+        if not text:
+            self._paragraph_depth = None
+            return False
+        if self._paragraph_depth is not None and depth > self._paragraph_depth:
+            self._paragraph_depth = None
+        if self._paragraph_depth is None:
+            for deeper in [known for known in self._item_columns if known > depth]:
+                del self._item_columns[deeper]
+        items = self._item_columns.setdefault(depth, [])
+        while True:
+            holding = self._items_holding(items, indent)
+            within = indent - (holding[-1] if holding else 0)
+            if within >= 4:
+                # A paragraph carrying on, or indented code.
+                if self._paragraph_depth is None:
+                    items[:] = holding
+                return True
+            marker = None
+            if not _RULE_LINE.match(text):
+                marker = _FOOTNOTE.match(text) or self._item_marker(text, depth, items, holding)
+            if marker is None:
+                break
+            items[:] = holding
+            after = text[marker.end():]
+            rest = after.lstrip(_WHITESPACE)
+            if marker.re is _FOOTNOTE:
+                # Four columns past what holds it, wherever its marker sits.
+                items.append((holding[-1] if holding else 0) + 4)
+                self._paragraph_depth = depth if rest else None
+                return False
+            self._paragraph_depth = None
+            marker_end = indent + marker.end()
+            text_column = _column(line[:len(line) - len(rest)]) - _column(line[:len(line) - len(text)]) + indent
+            if not rest or text_column - marker_end > 4:
+                items.append(marker_end + 1)
+            else:
+                items.append(text_column)
+            if not rest:
+                return False
+            indent, text = text_column, rest
+        return self._read_text(text, depth, items, holding)
+
+    @staticmethod
+    def _items_holding(items: list, indent: int) -> list:
+        holding = []
+        for column in items:
+            if column > indent:
+                break
+            holding.append(column)
+        return holding
+
+    def _item_marker(self, text: str, depth: int, items: list, holding: list):
+        """The list marker `text` starts with, or None. Straight after a
+        paragraph line of the same item, only a bullet or a 1 with words
+        after it starts a list."""
+        marker = _ITEM_MARKER.match(text)
+        if marker is None or self._paragraph_depth != depth or len(holding) < len(items):
+            return marker
+        number = marker.group(1)
+        if number is not None and int(number) != 1:
+            return None
+        if _is_blank(text[marker.end():]):
+            return None
+        return marker
+
+    def _read_text(self, text: str, depth: int, items: list, holding: list) -> bool:
+        fence = _FENCE.match(text)
+        if fence and not (fence.group(1)[0] == "`" and "`" in fence.group(2)):
+            items[:] = holding
+            return False
+        in_paragraph = self._paragraph_depth is not None
+        if text.startswith("<"):
+            for starts, ends in _HTML_BLOCKS + ((_LONE_TAG, _BLANK_LINE),):
+                if not starts.match(text) or (starts is _LONE_TAG and in_paragraph):
+                    continue
+                items[:] = holding
+                self._paragraph_depth = None
+                if not ends.search(text):
+                    self._html_end = ends
+                    self._html_depth = depth
+                    self._html_column = holding[-1] if holding else 0
+                return True
+        if _RULE_LINE.match(text) or _HEADING.match(text) or (self._paragraph_depth == depth and _UNDERLINE.match(text)):
+            items[:] = holding
+            self._paragraph_depth = None
+            return False
+        if not in_paragraph:
+            items[:] = holding
+            self._paragraph_depth = depth
+        return False
+
+
 def fenced_blocks(text: str) -> list:
     """
     Every fenced code block on the page, in order, as dicts:
@@ -438,7 +615,26 @@ def fenced_blocks(text: str) -> list:
     opening one and misread every fence after it. Callers decide what a
     nested block is worth - figures and runnable code both leave it alone,
     as they always did. `code_ranges` keeps its #313 rule unchanged.
+
+    This is the reader both apps carry a copy of (`FigureFenceScan`, which
+    says whether a course uses the figure add-ons). What the BUILD acts on is
+    `fenced_blocks_the_site_shows`.
     """
+    return _read_fenced_blocks(text, None)
+
+
+def fenced_blocks_the_site_shows(text: str) -> list:
+    """
+    `fenced_blocks`, without those the site's parser opens no fence for: a
+    fence line inside an HTML block, or indented four columns past its text
+    (#937). A simulation commented out with `<!-- -->` is not a simulation.
+    """
+    return _read_fenced_blocks(text, _FencesTheSiteDoesNotOpen())
+
+
+def _read_fenced_blocks(text: str, not_fences) -> list:
+    """The walk behind both readers above. `not_fences`, when given, is asked
+    about every line outside a fence."""
     stripped, origin = _without_comments(text)
     found = []
     open_block = None
@@ -479,7 +675,7 @@ def fenced_blocks(text: str) -> list:
                 close()
             else:
                 open_block["lines"].append(_without_indent(content, open_block["indent"]))
-        else:
+        elif not_fences is None or not not_fences.opens_none(line):
             fence = _FENCE.match(body)
             marker = 0
             nested = False
@@ -519,6 +715,8 @@ def fenced_blocks(text: str) -> list:
                     "lines": [],
                     "nested": nested,
                 }
+                if not_fences is not None:
+                    not_fences.fence_opened()
 
         if newline < 0:
             break

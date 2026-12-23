@@ -30842,7 +30842,7 @@
   "figureFences": {
     "rule": "#485 E1. A ```tikz fence (a LaTeX TikZ picture, written as the Obsidian TikZJax plugin reads it) is DRAWN when the site is built, by the same TeX engine that plugin carries (node-tikzjax 1.0.5: its tex.wasm, core.dump and all 212 TeX files are byte-identical to obsidian-tikzjax 0.5.2's, measured by SHA-256), and placed in the page as an SVG: students download no engine. A ```functionplot fence (a graph of y = f(x), in obsidian-functionplot 1.2.1's syntax) is CHECKED when the site is built, with the evaluator the site draws it with (function-plot 1.25.4), and drawn in the student's browser from function-plot served by the site itself - never from another address. Both are emitted as printablePages.figures says (`<figure class=\"pl-figure pl-tikz\">` / `pl-functionplot`) with a figcaption holding the description a screen reader reads. A figure that cannot be drawn shows words.site.diagramCouldNotBeDrawn or graphCouldNotBeDrawn to students and is reported to the teacher (siteHealth.checks -> figuresCouldNotBeDrawn, one finding per section build) and to an assistant (a `plantoir: error:` line per figure, issue #485 section 7.5). Only pages students can see count; the fence IS the opt-in, so there is no page setting and no course switch.",
     "fences": {
-      "rule": "The fence's language is the info string's FIRST WORD, exactly `tikz` or `functionplot` - the names the two plugins register; the rest of the info string is ignored. Found with readingALink.whatIsCode's fence rule, after every `%%` comment is removed as Quartz removes it: at any quote depth (a callout, folded or not), in a list item's indented content or on the list marker's own line (`- ```tikz`, review S1), with backticks or tildes. `block` counts each engine's fences on the page from 1; `line` is the opening fence's line; `body`, where a case gives one, is the content the engines are handed. Whether Obsidian also reads another capitalisation was not measured (review N6); the guidance always writes lowercase.",
+      "rule": "The fence's language is the info string's FIRST WORD, exactly `tikz` or `functionplot` - the names the two plugins register; the rest of the info string is ignored. Found with readingALink.whatIsCode's fence rule, after every `%%` comment is removed as Quartz removes it: at any quote depth (a callout, folded or not), in a list item's indented content or on the list marker's own line (`- ```tikz`, review S1), with backticks or tildes. `block` counts each engine's fences on the page from 1; `line` is the opening fence's line; `body`, where a case gives one, is the content the engines are handed. Whether Obsidian also reads another capitalisation was not measured (review N6); the guidance always writes lowercase. The build then leaves out a fence the site's reader opens none for (#937: inside an HTML block, a comment over several lines among them, or indented four columns past its text), as phetFences.fences does; the apps' scan for the figure add-ons still counts one, so these cases do not hold it.",
       "cases": [
         {
           "name": "a tikz fence",
@@ -30979,6 +30979,39 @@
               "engine": "tikz",
               "block": 2,
               "line": 13
+            }
+          ]
+        },
+        {
+          "name": "after a comment that has ended",
+          "page": "<!-- a note\nto myself -->\n```tikz\n\\begin{document}\n\\end{document}\n```\n",
+          "found": [
+            {
+              "engine": "tikz",
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "inside a <div>, after a blank line",
+          "page": "<div>\n\n```tikz\n\\begin{document}\n\\end{document}\n```\n\n</div>\n",
+          "found": [
+            {
+              "engine": "tikz",
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "indented four spaces inside a list item",
+          "page": "- An item.\n\n    ```tikz\n    \\begin{document}\n    \\end{document}\n    ```\n",
+          "found": [
+            {
+              "engine": "tikz",
+              "block": 1,
+              "line": 3
             }
           ]
         }
@@ -31589,7 +31622,7 @@
   "geogebraFences": {
     "rule": "#578 (v1.9.0). A ```geogebra fence (or ~~~geogebra) on a page students can see becomes a GeoGebra sketch they can drag, opened with a tap and served by the class site itself - never by geogebra.org. Python prepares and Quartz places, as for figureFences: scripts/geogebra.py reads every fence on the pages students can see (by the gate's own visibility rule), finds the sketch's file, takes its size and its thumbnail, and hands the site's transformer (support/quartz/plugins/transformers/plantoirGeoGebra.ts) a manifest in quartz/plantoir-geogebra/; the loader (support/quartz/components/scripts/geogebra.inline.ts) loads GeoGebra's engine from static/geogebra only when a student taps. A fence that cannot be shown stays the plain code block it always was, and the teacher is told where (siteHealth -> geogebraSketchesNotReady, and a `plantoir: error:` line). A site with no sketch carries no static/geogebra, no manifest, and its pages are byte for byte as before.",
     "fences": {
-      "rule": "The info string's FIRST WORD, exactly `geogebra` (the name the Obsidian GeoGebra plugin registers); backticks or tildes; at any quote depth, in a list item, %% comments removed - figureFences.fences' reader (markdown_code.fenced_blocks), a fence opened after a second container on a list marker's line excluded, as figures exclude it. Pages students can see are found with ONE page scan for the word `geogebra` alone, as phetFences.fences does (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` geogebra is a sketch to the site, so the scans for ```geogebra and ~~~geogebra missed it and the page deployed with a code block where the sketch belongs, #938); sketches_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_geogebra.ContractCaseTests).",
+      "rule": "The info string's FIRST WORD, exactly `geogebra` (the name the Obsidian GeoGebra plugin registers); backticks or tildes; at any quote depth, in a list item, %% comments removed - figureFences.fences' reader (markdown_code.fenced_blocks_the_site_shows), a fence opened after a second container on a list marker's line excluded, as figures exclude it. Pages students can see are found with ONE page scan for the word `geogebra` alone, as phetFences.fences does (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` geogebra is a sketch to the site, so the scans for ```geogebra and ~~~geogebra missed it and the page deployed with a code block where the sketch belongs, #938); sketches_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_geogebra.ContractCaseTests).",
       "cases": [
         {"name": "a geogebra fence", "page": "Intro.\n\n```geogebra\nf(x) = x^2\n```\n", "found": [{"block": 1, "line": 3}]},
         {"name": "tildes", "page": "~~~geogebra\nf(x) = x^2\n~~~\n", "found": [{"block": 1, "line": 1}]},
@@ -31598,7 +31631,52 @@
         {"name": "a space before the language", "page": "Intro.\n\n``` geogebra\nf(x) = x^2\n```\n", "found": [{"block": 1, "line": 3}]},
         {"name": "tildes with spaces before the language", "page": "~~~   geogebra\nf(x) = x^2\n~~~\n", "found": [{"block": 1, "line": 1}]},
         {"name": "inside a folded callout", "page": "> [!example]- A sketch\n> ```geogebra\n> f(x) = x^2\n> ```\n", "found": [{"block": 1, "line": 2}]},
-        {"name": "two on a page", "page": "```geogebra\nf(x) = x\n```\n\n~~~geogebra\ng(x) = 2x\n~~~\n", "found": [{"block": 1, "line": 1}, {"block": 2, "line": 5}]}
+        {"name": "two on a page", "page": "```geogebra\nf(x) = x\n```\n\n~~~geogebra\ng(x) = 2x\n~~~\n", "found": [{"block": 1, "line": 1}, {"block": 2, "line": 5}]},
+        {
+          "name": "commented out with <!-- --> over several lines (#937)",
+          "page": "Intro.\n\n<!--\n```geogebra\nf(x) = x^2\n```\n-->\n",
+          "found": []
+        },
+        {
+          "name": "after a comment that has ended",
+          "page": "<!-- a note\nto myself -->\n```geogebra\nf(x) = x^2\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "inside a <div> with no blank line (#937)",
+          "page": "<div>\n```geogebra\nf(x) = x^2\n```\n</div>\n",
+          "found": []
+        },
+        {
+          "name": "inside a <div>, after a blank line",
+          "page": "<div>\n\n```geogebra\nf(x) = x^2\n```\n\n</div>\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "indented four spaces straight after a line of a paragraph (#937)",
+          "page": "Some words.\n    ```geogebra\n    f(x) = x^2\n    ```\n",
+          "found": []
+        },
+        {
+          "name": "indented four spaces inside a list item",
+          "page": "- An item.\n\n    ```geogebra\n    f(x) = x^2\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        }
       ]
     },
     "settings": {
@@ -32162,7 +32240,7 @@
   "phetFences": {
     "rule": "#674 (v2.0.0). A ```phet fence (or ~~~phet) on a page students can see becomes a card with the simulation's picture, its title, the teacher's description and a button; a tap opens the simulation in place, from the class site's OWN copy, and a student's browser asks PhET nothing. Python prepares and Quartz places, as for geogebraFences: scripts/phet.py reads every fence on the pages students can see (by the gate's own visibility rule), finds the simulation among the copies kept on this computer or downloads it from PhET now (keptDownloads; ruling: downloaded only when a page uses it, and kept), writes it into the site at static/phet/<sim>/ and hands the site's transformer (support/quartz/plugins/transformers/plantoirPhet.ts) a manifest in quartz/plantoir-phet/; the loader (support/quartz/components/scripts/phet.inline.ts) makes the frame only when a student taps. A fence that cannot be shown stays the code block it was and is a folder problem (siteHealth -> phetSimulationsNotReady); a simulation that is not kept and cannot be downloaded STOPS the build (stop). Measured 2026-11-13: documentation/05-build-pipeline.md -> PhET simulations: what the build does; documentation/06-quartz-customizations.md -> S.",
     "fences": {
-      "rule": "The info string's FIRST WORD, exactly `phet`; backticks or tildes; at any quote depth, in a list item, %% comments removed: markdown_code.fenced_blocks, as geogebraFences.fences. Found with ONE page scan for the word `phet` alone (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` phet is a simulation to the site, so a scan for ```phet missed it and the page deployed without its simulation, measured 2026-11-13 by the fix review); simulations_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_phet.FenceTests).",
+      "rule": "The info string's FIRST WORD, exactly `phet`; backticks or tildes; at any quote depth, in a list item, %% comments removed: markdown_code.fenced_blocks_the_site_shows, as geogebraFences.fences. Found with ONE page scan for the word `phet` alone (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` phet is a simulation to the site, so a scan for ```phet missed it and the page deployed without its simulation, measured 2026-11-13 by the fix review); simulations_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_phet.FenceTests). Not a fence, as the site's reader has it (#937): one inside an HTML block (a comment over several lines runs to its `-->`; a <div> and other tags to the next blank line), and one indented four columns or more past the text it sits in.",
       "cases": [
         {
           "name": "a phet fence",
@@ -32228,6 +32306,51 @@
           "name": "a word that only starts with phet",
           "page": "```phetio\nsim: ph-scale\n```\n",
           "found": []
+        },
+        {
+          "name": "commented out with <!-- --> over several lines (#937)",
+          "page": "Intro.\n\n<!--\n```phet\nsim: ph-scale\n```\n-->\n",
+          "found": []
+        },
+        {
+          "name": "after a comment that has ended",
+          "page": "<!-- a note\nto myself -->\n```phet\nsim: ph-scale\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "inside a <div> with no blank line (#937)",
+          "page": "<div>\n```phet\nsim: ph-scale\n```\n</div>\n",
+          "found": []
+        },
+        {
+          "name": "inside a <div>, after a blank line",
+          "page": "<div>\n\n```phet\nsim: ph-scale\n```\n\n</div>\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "indented four spaces straight after a line of a paragraph (#937)",
+          "page": "Some words.\n    ```phet\n    sim: ph-scale\n    ```\n",
+          "found": []
+        },
+        {
+          "name": "indented four spaces inside a list item",
+          "page": "- An item.\n\n    ```phet\n    sim: ph-scale\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
         }
       ]
     },
@@ -35236,7 +35359,7 @@
       "Ids are positional: a runnable block inserted ABOVE others gives every block below it a new id, which sets aside students' saved edits on those blocks. Add new blocks after the ones students already use.",
       "Each Run starts from a reset interpreter (harness), but a program can still leave residue in the same page visit: a standard-library module it changed stays changed, and `random`'s state carries on (S3). Stop, then Run, starts clean.",
       "The build's fence reader and the site's parser can still read a shape nobody has measured differently (pageShapes); the site then shows plain code and says so on a `plantoir: error:` line and as a folder problem (siteDisagrees, siteHealth.checks -> runnableCodeShownAsPlainCode).",
-      "Measured by fuzzing (review N2, 2026-10-17): the build's reader also counts a fence indented four spaces at the top of a page (indented code to the site) and a fence inside an HTML block such as <div> - the site then carries the engine for nothing, which costs bytes and nothing else; the site, for its part, decodes a character reference in the info string (`&#114;un` reads as `run`), keeps a fence inside a `$$` maths block as maths, and reads a few deeper quote-and-list nestings differently - each of those shows as plain code with the safety net's line; and a lazy line that leaves a list fence open makes the build's reader carry on and count a block the site shows as code text (bytes only). Fuzz: 856 random pages, 38 disagreeing, every one in these groups (a second fuzz by the review, 1,284 pages, found the last group 3 times).",
+      "Measured by fuzzing (review N2, 2026-10-17): the build's reader also counted a fence indented four spaces at the top of a page (indented code to the site) and a fence inside an HTML block such as <div>, until #937 taught it both; the site, for its part, decodes a character reference in the info string (`&#114;un` reads as `run`), keeps a fence inside a `$$` maths block as maths, and reads a few deeper quote-and-list nestings differently - each of those shows as plain code with the safety net's line; and a lazy line that leaves a list fence open makes the build's reader carry on and count a block the site shows as code text (bytes only). Fuzz: 856 random pages, 38 disagreeing, every one in these groups (a second fuzz by the review, 1,284 pages, found the last group 3 times).",
       "The page's code needs a browser that runs module workers: Safari and iPadOS 15 or later, Chrome 80 or later, Firefox 114 or later.",
       "A site opened as files on a computer, rather than from its web address, cannot run code: Safari 26.6 and Chrome for Testing 155 run none of a page's scripts from a file (measured 2026-10-17), so the blocks show as their highlighted code with no Run button; a browser that does run them is told words.needsWebAddress. KaTeX's faces DID load from a file in both (measured), so the maths keeps its look.",
       "Swift blocks are read-only (#493 Path A): a student changes the input and runs it again, never the code. Editing would need a compiler somewhere other than the student's browser - the compile service of #493 §7, specified and deliberately not built.",

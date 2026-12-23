@@ -152,7 +152,7 @@ def figures_on_page(text: str) -> list:
     """
     found = []
     counts = {engine: 0 for engine in ENGINES}
-    for block in markdown_code.fenced_blocks(text):
+    for block in markdown_code.fenced_blocks_the_site_shows(text):
         engine = block["lang"]
         if engine not in ENGINES or block["nested"]:
             # A fence opened after a second container on a list marker's line

@@ -374,14 +374,14 @@ def runner_for(lang, meta, opted_in):
 def runner_fences(body: str, opted_in) -> list:
     """
     The runnable blocks on one page's body, in order, read with the #313 fence
-    rule (markdown_code.fenced_blocks): [{"fence", "flags", "line", "body"}].
+    rule (markdown_code.fenced_blocks_the_site_shows): [{"fence", "flags", "line", "body"}].
     A block opened after a second container on a list marker's line is not
     runnable (codeRunnerBlocks.fences.pageShapes), on either side.
     """
     if not opts_in(opted_in) or ("```" not in body and "~~~" not in body):
         return []
     found = []
-    for block in markdown_code.fenced_blocks(body):
+    for block in markdown_code.fenced_blocks_the_site_shows(body):
         if block["nested"]:
             continue
         # The raw info string, split as the site splits it (INFO_SPACE).

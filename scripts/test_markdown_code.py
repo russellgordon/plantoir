@@ -136,6 +136,52 @@ class CommentTests(unittest.TestCase):
         self.assertEqual(unlinked, "%% was [[Old]] %% now Old\n")
 
 
+class WhereAFenceDoesNotOpenTests(unittest.TestCase):
+    """#937: what the site's parser reads as an HTML block, a paragraph or
+    indented code. Each answer is the site's own (mdast-util-from-markdown
+    with GFM); the contract's fence cases go through that parser in the gate."""
+
+    def _fence_lines(self, page: str) -> list:
+        lines = []
+        for block in markdown_code.fenced_blocks_the_site_shows(page):
+            lines.append(block["line"])
+        return lines
+
+    def test_a_fence_the_site_opens(self):
+        pages = {
+            "a tab after a quote marker": (">\t```x\n>\ta\n>\t```\n", [1]),
+            "in a list item in a list item, by tabs": ("- a\n\t- b\n\n\t\t```x\n\t\ta\n\t\t```\n", [4]),
+            "in a footnote": ("[^1]: Words.\n\n    ```x\n    a\n    ```\n", [3]),
+            "after a comment on one line": ("<!-- a -->\n```x\na\n```\n", [2]),
+            "after a comment that begins inside a sentence": ("Words <!--\n```x\na\n```\n-->\n", [2]),
+            "after a tag of no known name in a paragraph": ("Words\n<span>\n```x\na\n```\n", [3]),
+            "after a comment in a callout that has ended": ("> <!--\n```x\na\n```\n", [2]),
+            "after a comment in a list item that has ended": ("- <!--\n\n```x\na\n```\n", [3]),
+        }
+        for name, (page, lines) in pages.items():
+            with self.subTest(page=name):
+                self.assertEqual(self._fence_lines(page), lines)
+
+    def test_a_fence_the_site_does_not_open(self):
+        pages = {
+            "indented four at the top of a page": "    ```x\n    a\n    ```\n",
+            "indented six past a list item": "- a\n\n        ```x\n        a\n        ```\n",
+            "a comment with an empty line in it": "<!--\n\n```x\na\n```\n\n-->\n",
+            "a comment in a callout": "> <!--\n> ```x\n> a\n> ```\n> -->\n",
+            "a comment in a list item": "- <!--\n  ```x\n  a\n  ```\n  -->\n",
+            "a script": "<script>\n\n```x\na\n```\n</script>\n",
+            "a lone tag of no known name": "<span>\n```x\na\n```\n</span>\n",
+        }
+        for name, page in pages.items():
+            with self.subTest(page=name):
+                self.assertEqual(self._fence_lines(page), [])
+
+    def test_the_reader_the_apps_copied_is_unchanged(self):
+        # FigureFenceScan in each app is held to it, page by generated page.
+        blocks = markdown_code.fenced_blocks("<!--\n```tikz\na\n```\n-->\n")
+        self.assertEqual(len(blocks), 1)
+
+
 class CoverageTests(unittest.TestCase):
     """The coverage map counts nothing written inside code."""
 

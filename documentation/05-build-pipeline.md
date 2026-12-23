@@ -3082,10 +3082,23 @@ cases: `contracts/shared-rules.json` → `figureFences`.
 2. **Which pages.** `figures.pages_students_see`: every processed page the
    gate's own rule (`_is_draft`) shows, outside Media. The fence is the
    opt-in — no page setting, no course switch.
-3. **Finding fences.** `markdown_code.fenced_blocks`: the #313 fence rule
-   (any quote depth, list items, backticks or tildes), run after every `%%`
-   comment is removed as Quartz removes it. The language is the info
-   string's first word, exactly.
+3. **Finding fences.** `markdown_code.fenced_blocks_the_site_shows`: the
+   #313 fence rule (any quote depth, list items, backticks or tildes), run
+   after every `%%` comment is removed as Quartz removes it. The language is
+   the info string's first word, exactly. Simulations, sketches and runnable
+   code are found by the same call. Since #937 it leaves out a fence the
+   site's parser opens none for: inside an HTML block (a `<!-- -->` comment
+   over several lines, a `<div>` up to its first empty line), or indented four
+   columns or more past the text it sits in. Until then a simulation commented
+   out with `<!-- -->` stopped a build made offline. Fuzzed against the site's
+   parser on 30,000 deliberately tangled pages: 18,590 read wrongly before,
+   1,011 after, 19 of them a block now missed, the ones looked at each after
+   an unclosed or badly indented list fence that the walk already
+   misread; no block in `support/`'s pages reads differently. The plain
+   `fenced_blocks` is kept as it was, because each app carries a copy of it
+   (`FigureFenceScan`, for the figure add-ons) and Windows' suite compares the
+   two page by page; the only cost of the difference is an add-on offered for
+   a figure that is commented out.
 4. **Keys and the cache.** A figure is named by SHA-256 of its *tidied*
    fence (obsidian-tikzjax's own tidying: drop `&nbsp;`, trim each line with
    JavaScript's trim set, drop empty lines). The cache is

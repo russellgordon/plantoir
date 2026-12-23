@@ -1956,9 +1956,9 @@ never shows "isn't on this site yet" for ever because of it. So:
 **Fuzzed** (review N2's generator, 2026-10-17): 856 random pages over 28
 placements (428 with Unicode separators, 428 ASCII), each read by
 `findRunners` over Quartz's parser and by `runner_fences`. 38 disagree, all
-in known groups: the build alone counts a fence indented four spaces at the
-top of a page or inside an HTML block (the site carries the engine for
-nothing); the site alone decodes a character reference in the info string
+in known groups: the build alone counted a fence indented four spaces at the
+top of a page or inside an HTML block (until #937, documentation/05 →
+"Finding fences"); the site alone decodes a character reference in the info string
 (`&#114;un`), keeps a fence inside `$$` as maths, rejects a backtick in a
 backtick fence's info string differently, and reads a few deeper
 quote-and-list nestings differently — each of those shows as plain code
