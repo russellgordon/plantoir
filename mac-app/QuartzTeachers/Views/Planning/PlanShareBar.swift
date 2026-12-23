@@ -412,7 +412,6 @@ struct PlanShareNoticeView: View {
                     .bold()
                 ForEach(notice.lines, id: \.self) { (line: String) in
                     Text(line)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .font(.callout)
