@@ -155,6 +155,23 @@ final class WhileACopyIsSavedTests: XCTestCase {
         XCTAssertEqual(made.siteWork.previewRebuilds, 0, "a build was started during the copy")
     }
 
+    /// Asked for a rebuild while a folder of the course is being renamed,
+    /// the assistant answers with the rename's own sentence, never that the
+    /// preview did not build (Round 43 number 69;
+    /// `undo.wording.renameFolderUnderWay`).
+    func testTheAssistantsRebuildDuringAFolderRenameSaysTheRename() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(
+            CourseActivity.beginFolderRename(folderPath: made.root.path, courseCode: "ICS3U")
+        )
+        defer { CourseActivity.endFolderRename(claim) }
+        let outcome: AssistToolOutcome = await AssistFixture.run("rebuild_preview", with: [:], on: made.runner)
+        XCTAssertTrue(outcome.detail.contains(CourseActivity.folderRenameIsUnderWay(course: "ICS3U")), outcome.detail)
+        XCTAssertFalse(outcome.detail.contains("did not finish building"), outcome.detail)
+        XCTAssertEqual(made.siteWork.previewRebuilds, 0, "a build was started during the rename")
+    }
+
     /// With no window, the site work itself refuses — the build and the
     /// publish both.
     func testTheSiteWorkRefusesToBuildOrPublishWhileACopyIsSaved() async throws {
