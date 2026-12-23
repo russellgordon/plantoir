@@ -287,7 +287,7 @@ public sealed partial class CourseSettingsView : UserControl
             take();
             _autosave.FieldWasLeft(field);
             ShowWhatTheFieldsHold();
-            if (IsElsewhere(FocusManager.GetFocusedElement(box.XamlRoot) as DependencyObject, box)) box.ClearUndoRedoHistory();
+            if (box.XamlRoot is { } root && IsElsewhere(FocusManager.GetFocusedElement(root) as DependencyObject, box)) box.ClearUndoRedoHistory();
         };
         // Left by way of a menu, or given text by Plantoir while it was not the
         // one being typed in: seen as the keyboard comes back.
