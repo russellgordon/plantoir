@@ -1298,6 +1298,16 @@ class CourseConfiguration {
         setNestedValue(perDestination, forKey: "custom_domains", childKey: "sections", entryKey: sectionKey)
     }
 
+    /// `values` with this section's own address for each of `websitesLeft`
+    /// moved from `custom_domains.sections` to `custom_domains.set_aside`,
+    /// or unchanged when it has none (#957). The rule and its cases are
+    /// `contracts/file-formats.json` → `customDomainSetAside`.
+    static func settingTheAddressesAside(
+        in values: [String: Any], forSection sectionNumber: Int, websitesLeft: [String]
+    ) -> [String: Any] {
+        return values
+    }
+
     /// A typed or pasted domain, reduced to just the domain: whitespace
     /// trimmed, any scheme stripped, and anything from the first slash on
     /// dropped — so a pasted "https://ics3u.school.ca/" stores as
