@@ -1466,6 +1466,8 @@ nonisolated enum EditUndoWording {
             return "Keep a Copy for Reference"
         case .undoRestoreFromArchive:
             return "Restore from Archive"
+        case .undoRestoreFromBackup:
+            return "Restore from Backup"
         case .redoRemoveCourse:
             return "Remove Course"
         }

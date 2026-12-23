@@ -520,6 +520,9 @@ enum CourseRenamer {
         case .undoRestoreFromArchive:
             return "Undo Restore from Archive removes this course’s folder, which is currently open in Obsidian.\n\n"
                 + removedReason
+        case .undoRestoreFromBackup:
+            return "Undo Restore from Backup removes this course’s folder, which is currently open in Obsidian.\n\n"
+                + removedReason
         case .redoRemoveCourse:
             return "Redo Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\n"
                 + removedReason
