@@ -561,11 +561,13 @@
             { "name": "another course is said on its own", "readings": [
               {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]},
               {"folder": "A", "course": "ICS4U", "set": [1], "refused": [1], "said": [1]},
+              {"folder": "A", "course": "ICS4U", "set": [], "refused": [], "said": []},
               {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": []}
             ] },
             { "name": "another working folder is said on its own", "readings": [
               {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]},
               {"folder": "B", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]},
+              {"folder": "B", "course": "ICS3U", "set": [], "refused": [], "said": []},
               {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": []}
             ] },
             { "name": "a new launch says it again", "readings": [
