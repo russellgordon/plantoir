@@ -533,11 +533,12 @@ public class ReDateTests : IDisposable
     [Fact]
     public void ThePlanSaysCurriculumDatesWillNotShowOnTheSite()
     {
-        // build_site.py gives every curriculum page the newest class's date
-        // when it builds, and that stays. Setting the source date is still
-        // right — the build only overwrites a date that is absent or OLDER,
-        // so a page left on a later date from a previous year would survive —
-        // but claiming a change the teacher cannot see would be dishonest.
+        // What Windows does today, not a settled rule: whether a re-date
+        // changes the dates inside curriculum pages waits for Russell's ruling
+        // (#1118). The build dates most of them itself: a page no class reaches
+        // gets the first day of class, whatever its own date, and one a class
+        // links to directly gets that class's day. Only a page reached through
+        // another page keeps the date in the teacher's file on the site.
         Class("Unit 1, Day 1", "2026-09-08");
         Material("Ontario Curriculum/A1.1.md", "2025-08-01");
         Material("Ontario Curriculum/A1.2.md", "2025-08-01");

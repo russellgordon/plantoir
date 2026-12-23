@@ -282,6 +282,12 @@ if ($env:VERIFY_DEPLOY_NS_CALL_WAIT) { $script:NsCallWait = [int]$env:VERIFY_DEP
 # When the Check-Engine call now running began, or $null outside one.
 $script:NsCallClock = $null
 
+# The clock a deadline is read from, and the wait between two asks. Functions,
+# so -SelfTest can put its own time in their place: its deadline cases then do
+# not depend on how fast the machine is.
+function Start-NsClock { return [Diagnostics.Stopwatch]::StartNew() }
+function Wait-NsPoll { Start-Sleep -Seconds $script:NsPoll }
+
 # Says one fetch that was asked again, and writes it down for the Result block.
 function Add-Retry([string]$Url, [int]$Tries, [int]$Waited, [bool]$Good) {
     $line = "  [again] a brand-new site: $Url needed $Tries $(if ($Tries -eq 1) { 'retry' } else { 'retries' }) over $Waited s ($(if ($Good) { 'then answered' } else { 'never answered as wanted' }))"
@@ -302,7 +308,7 @@ function Add-Retry([string]$Url, [int]$Tries, [int]$Waited, [bool]$Good) {
 # answer takes, so nothing may pin that number (the self-test asserts a
 # range - the mac's fixed "8 retries" failed 3 runs in 9).
 function Get-CheckedResponse([string]$Want, [string]$Url, [string]$SaveTo = "NUL") {
-    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $clock = Start-NsClock
     $tries = 0
     $follow = $Want -in 'page', 'runner', 'isolated'
     while ($true) {
@@ -318,7 +324,7 @@ function Get-CheckedResponse([string]$Want, [string]$Url, [string]$SaveTo = "NUL
         if ($clock.Elapsed.TotalSeconds -ge $script:NsWait) { break }
         if ($script:NsCallClock -and $script:NsCallClock.Elapsed.TotalSeconds -ge $script:NsCallWait) { break }
         $tries++
-        Start-Sleep -Seconds $script:NsPoll
+        Wait-NsPoll
     }
     if ($tries -gt 0) { Add-Retry $Url $tries $waited $good }
     return $r
@@ -451,7 +457,7 @@ function Check-Engine([string]$What, [string]$Base) {
     # earlier leg already checked counts only its own retries (the mac's #740
     # review).
     $script:RetryLog = @()
-    $script:NsCallClock = [Diagnostics.Stopwatch]::StartNew()
+    $script:NsCallClock = Start-NsClock
     foreach ($name in @('pyodide.asm.wasm', 'pyodide.asm.mjs', 'pyodide.mjs', 'plantoir-worker.js', 'python_stdlib.zip', 'pyodide-lock.json')) {
         $r = Get-CheckedResponse '200' "${Base}static/pyodide/$name"
         $type = ([string]$r.Headers['content-type']).ToLowerInvariant()
@@ -533,7 +539,7 @@ function Check-Engine([string]$What, [string]$Base) {
 # both or neither. The eight cases are the mac's, by the same names. Since
 # #743 a second stub (the mac's files.py, also copied byte for byte) proves
 # Get-CheckedResponse with the mac's five #740 cases, and since #877 a third
-# (its whole.py) the real page and link checks with its #869 cases: 24 in all.
+# (its whole.py) the real page and link checks with its #869 cases: 25 in all.
 function Invoke-SelfTest {
     $st = Join-Path ([IO.Path]::GetTempPath()) ("plantoir-deploy-selftest-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     $script:CfPoll = 1
@@ -892,6 +898,22 @@ server.serve_forever()
             $script:NsSaid = @(); $script:Measured = @()
         }
         function Measure-Engine { Measure-Case { Check-Engine 'case' $script:WholeUrl } }
+        # The same call on time of its own, for the cases about a deadline: only
+        # the wait between two asks passes any, so how long an answer takes on a
+        # busy PC cannot change which fetches are asked again.
+        $script:OwnSeconds = 0
+        function Measure-EngineOnItsOwnTime {
+            Measure-Case {
+                function Start-NsClock {
+                    $began = $script:OwnSeconds
+                    $clock = New-Object PSObject -Property @{ Began = $began }
+                    $clock | Add-Member -MemberType ScriptProperty -Name Elapsed -Value { [TimeSpan]::FromSeconds($script:OwnSeconds - $this.Began) }
+                    return $clock
+                }
+                function Wait-NsPoll { $script:OwnSeconds += $script:NsPoll }
+                Check-Engine 'case' $script:WholeUrl
+            }
+        }
         function Measure-Links { Measure-Case { Check-PageLinks 'case' $script:WholeUrl 'cloudflare' } }
         # What a case that went wrong says, for its No line.
         function Get-CaseWords($Case) { "$($Case.Passes) ok line(s), failed: $(@($Case.Failures | Select-Object -First 4) -join ' | ') said: $($script:NsSaid -join ' | ') measured: $($script:Measured -join ' | ')" }
@@ -919,20 +941,26 @@ server.serve_forever()
             Stop-Stub
         }
 
-        # Three fetches of the page (its block, its isolation, its CSP) each
-        # ask again until $NsWait, so at least 12 s; the ceiling is wide for a
-        # slow machine.
+        # The front page's own wait, inside Check-Engine: a late answer passes.
+        Start-WholeStub good '522:2' good
+        $case = Measure-Engine
+        if ($case.Failures.Count -eq 0 -and $case.Passes -ge 20 -and ($script:NsSaid -join ' | ') -match '127\.0\.0\.1:\d+/ needed 2 retries' -and
+            ($script:Measured -join ' | ') -like 'case, *(#740, #869): 1 file(s) needed asking again, 2 retries in all*') {
+            Ok "a brand-new site's front page answers 522 twice, then the page: Check-Engine asks again and passes, counted in the Result block"
+        } else { No "a brand-new site's front page answers 522 twice: $(Get-CaseWords $case)" }
+        Stop-Stub
+
+        # Three fetches of the page (its block, its isolation, its CSP) are
+        # each asked again until $NsWait: three lines, never fewer.
         $script:NsWait = 4
         Start-WholeStub '522:inf' good good
-        $clock = [Diagnostics.Stopwatch]::StartNew()
-        $case = Measure-Engine
-        $elapsed = [int][Math]::Floor($clock.Elapsed.TotalSeconds)
+        $case = Measure-EngineOnItsOwnTime
         $failed = $case.Failures -join ' | '
+        $asked = @($script:NsSaid | Where-Object { $_ -like '*Runner-Deploy-Check needed 4 retries over 4 s (never answered as wanted)*' }).Count
         if ($failed -like '*page of runnable code answered HTTP 522 or carries no runnable block*' -and
-            $failed -like '*page of runnable code carries no Swift program*' -and
-            ($script:NsSaid -join ' | ') -match 'Runner-Deploy-Check needed \d+ retr.*never answered as wanted' -and $elapsed -ge 12 -and $elapsed -le 90) {
-            Ok "a brand-new site's page that never comes is still the checks' failure, judged on the last answer (HTTP 522, $elapsed s in all)"
-        } else { No "a brand-new site's page that never comes: $elapsed s, $(Get-CaseWords $case)" }
+            $failed -like '*page of runnable code carries no Swift program*' -and $asked -eq 3 -and $script:NsSaid.Count -eq 3) {
+            Ok "a brand-new site's page that never comes is still the checks' failure, judged on the last answer (HTTP 522, each of its three fetches asked again)"
+        } else { No "a brand-new site's page that never comes: $asked fetches asked again to the end, $(Get-CaseWords $case)" }
         # A negative check passes only on a real answer.
         if ($failed -like "*case's page of runnable code answered HTTP 522, so whether its CSP names a CDN could not be judged*") {
             Ok "a page of runnable code that never answers fails the CSP check rather than passing it"
@@ -951,25 +979,25 @@ server.serve_forever()
 
         $script:NsWait = 4
         Start-WholeStub good '522:inf' good
-        $case = Measure-Engine
+        $case = Measure-EngineOnItsOwnTime
         if (($case.Failures -join ' | ') -like "*case's front page answered HTTP 522, so whether it sends COEP could not be judged*") {
             Ok "a front page that never answers fails the no-COEP check rather than passing it"
         } else { No "a front page that never answers: $(Get-CaseWords $case)" }
         Stop-Stub
 
         # One deadline per call: once it has passed, the fetches left are asked
-        # once. Both waits are the same length here, and longer than the mac's
-        # 4 s because the fetches before the page start more slowly on Windows
-        # and must be over inside the call's wait.
-        $script:NsWait = 15; $script:NsCallWait = 15
+        # once. Both waits are the mac's 4 s.
+        $script:NsWait = 4; $script:NsCallWait = 4
         Start-WholeStub '522:inf' good good
-        $case = Measure-Engine
+        $case = Measure-EngineOnItsOwnTime
         $asked = @($script:NsSaid | Where-Object { $_ -like '*Runner-Deploy-Check needed*' }).Count
         if ($asked -eq 1 -and ($case.Failures -join ' | ') -like '*page of runnable code carries no Swift program*') {
             Ok "Check-Engine's call deadline: of the page's three fetches only the first is asked again, and the checks still fail"
         } else { No "Check-Engine's call deadline: $asked fetches asked again, $(Get-CaseWords $case)" }
         Stop-Stub
-        $script:NsWait = 4; $script:NsCallWait = 4
+        # The links program keeps real time, so its waits are longer than the
+        # mac's 4 s: the front page must be asked twice inside them.
+        $script:NsWait = 15; $script:NsCallWait = 15
         Start-WholeStub good '404:inf' '404:inf'
         $case = Measure-Links
         $said = $script:NsSaid -join ' | '

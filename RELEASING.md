@@ -694,7 +694,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > deployment, and the launchers' trail kept in the run's own folder
    > (#829's sweep). It reads 93 passed, 0 failed on
    > the mac (about 2 minutes; counted on `issue/800-deploy-freshness` with
-   > stack 12 and `dev` d75c36543 merged, 2026-11-14), and 24 passed, 0 failed on Windows (since #877, which brought #869's cases) until
+   > stack 12 and `dev` d75c36543 merged, 2026-11-14), and 25 passed, 0 failed on Windows (since #877, which brought #869's cases) until
    > Windows has #762's, #597's and #892's.
 3. **Build the signed Windows bundle**, after re-running the runtime fetch
    (it is quick when nothing changed, and the build refuses a runtime made

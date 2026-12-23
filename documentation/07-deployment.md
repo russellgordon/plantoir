@@ -2988,7 +2988,13 @@ same pages and links again: `Get-CheckedResponse` has the three wants,
 page-links program is given its five optional arguments (`false` first on a
 plain run, which still asks once: #762 on Windows is #917). The front page's
 no-COEP check and the page's CSP check fail on any answer but 200, on every
-run. `-SelfTest` runs the real checks against a copy of `whole.py`.
+run. `-SelfTest` runs the real checks against a copy of `whole.py`. Its cases
+about `Check-Engine`'s deadlines run on time of their own (`Start-NsClock` and
+`Wait-NsPoll` are functions so that the self-test can replace them): only the
+wait between two asks passes any, so a slow machine cannot change which fetches
+are asked again, and the page that never comes must show all three of its
+fetches asked to the end. One case is Windows' alone so far: the front page
+answering 522 twice inside `Check-Engine`, then passing.
 
 **A plain run asks again too, counted (#762, 2026-11-13).** Seen at the
 v1.9.3 gate (2026-11-10, `dev` 1d32c3ef5, the scratch folder's ADA1O section

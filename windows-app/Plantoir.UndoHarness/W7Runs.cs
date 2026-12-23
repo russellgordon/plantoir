@@ -272,7 +272,7 @@ internal static class W7Runs
     /// <summary>
     /// The re-dating child (#899 W7b2-10, review 3 L3): the REAL Re-date
     /// Classes (<see cref="Plantoir.Core.Assist.AssistWorkspace.ApplyReDate"/>)
-    /// on the scratch course, block F's three meetings spread over its three
+    /// on the scratch course, block F's three meetings on its three
     /// classes, so the step is the one the action plans (its pages in its own
     /// order, the timetable written down after them, the front page kept
     /// true), made through a door that stops at <paramref name="point"/>.

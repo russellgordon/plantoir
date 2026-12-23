@@ -39,13 +39,6 @@ public sealed class Timetable
     public required string DateFormat { get; init; }
 
     /// <summary>
-    /// The section's own recorded class dates, which classes take by POSITION
-    /// (the first class the first date), as on the mac; a timetable read from
-    /// a sheet is spread instead (<see cref="EvenSpread"/>).
-    /// </summary>
-    public bool IsTheDatesOnFile { get; init; }
-
-    /// <summary>
     /// The academic year that a date with no year belongs to, worked out from
     /// today. A school year is named for the calendar year it starts in, and
     /// starts in the late summer — so in August 2026 the year is 2026/2027,
@@ -274,34 +267,7 @@ public sealed class Timetable
             NonTeachingDays = Array.Empty<NonTeachingDay>(),
             AvailableBlocks = Array.Empty<string>(),
             DateFormat = "yyyy-MM-dd",
-            IsTheDatesOnFile = true,
         };
-    }
-
-    /// <summary>
-    /// An even spread of <paramref name="count"/> classes across the
-    /// meetings — the STARTING POINT, not the answer.
-    ///
-    /// Which lesson belongs on which day is a judgement about content: a
-    /// double period, a lesson that must follow an investigation, a class that
-    /// would be left holding nothing but a warm-up if it were split. The tool
-    /// cannot see any of that, so it offers a sensible spread and expects to
-    /// be overruled by whoever can read the agendas.
-    /// </summary>
-    public List<Meeting> EvenSpread(int count)
-    {
-        if (count <= 0) return new List<Meeting>();
-        if (count >= Meetings.Count) return Meetings.Take(count).ToList();
-
-        var chosen = new List<Meeting>(count);
-        for (int i = 0; i < count; i++)
-        {
-            // Anchors the first class on the first meeting and the last on the
-            // last, so a re-dated course spans the year it was given.
-            int index = count == 1 ? 0 : (int)Math.Round(i * (Meetings.Count - 1.0) / (count - 1));
-            chosen.Add(Meetings[index]);
-        }
-        return chosen;
     }
 
     /// <summary>
@@ -328,7 +294,6 @@ public sealed class Timetable
             NonTeachingDays = NonTeachingDays.Where(d => d.Date >= firstDay).ToList(),
             AvailableBlocks = AvailableBlocks,
             DateFormat = DateFormat,
-            IsTheDatesOnFile = IsTheDatesOnFile,
         };
     }
 
