@@ -31,8 +31,8 @@ branch, and the trail does not name it.
 
 A new PAGE goes in by a rename that replaces nothing, refused `changedSince`
 when a page appeared there. exFAT answers "Operation not supported" to that
-rename (measured 2026-12-23; FAT and HFS+ take it), so there the plain rename is
-used as before.
+rename (measured 2026-12-23; FAT and HFS+ take it), so there it
+looks first and then renames plainly (#1124, `notes/1124.md`).
 
 **#1030.** `AssistTurnRecord.askedLines` and `lines` go through
 `ProblemReportStore.safeTrailLine`: redact, clean, redact.

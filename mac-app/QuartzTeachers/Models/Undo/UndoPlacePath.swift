@@ -187,11 +187,28 @@ nonisolated enum UndoPlacePath {
         if !hasNoExclusiveRename(failure) {
             return failure
         }
+        // Only "not there" is free: a drive that could not look just now has
+        // not said so, and its own error is the answer.
         let place: String = String(cString: to)
-        if somethingIsAt(place) && !isOneItemSpelledTwoWays(String(cString: from), place) {
-            return EEXIST
+        let looked: Int32 = lookAt(place)
+        if looked == 0 {
+            if !isOneItemSpelledTwoWays(String(cString: from), place) {
+                return EEXIST
+            }
+        } else if looked != ENOENT && looked != ENOTDIR {
+            return looked
         }
         return Darwin.rename(from, to) == 0 ? 0 : errno
+    }
+
+    /// Looks at a place: 0 when something is there, otherwise the error
+    /// number (`ENOENT` or `ENOTDIR` when nothing is).
+    static func lookAt(_ place: String) -> Int32 {
+        if let answered = UndoKillPoints.lookBeforeARenameFails?(place) {
+            return answered
+        }
+        var information: stat = stat()
+        return lstat(place, &information) == 0 ? 0 : errno
     }
 
     /// Whether an error number says the drive has no rename that never

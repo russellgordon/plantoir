@@ -30,6 +30,7 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
         UndoKillPoints.hook = nil
         UndoKillPoints.beforeTheRename = nil
         UndoKillPoints.exclusiveRenameFails = nil
+        UndoKillPoints.lookBeforeARenameFails = nil
         try? FileManager.default.removeItem(at: parent)
     }
 
@@ -357,6 +358,27 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
 
         let names: [String] = try FileManager.default.contentsOfDirectory(atPath: parent.path).sorted()
         XCTAssertEqual(names, ["Empty", "Media"])
+    }
+
+    /// A drive that could not look at the place just now has not said it is
+    /// free: the rename is refused with the drive's own error, and the file
+    /// that was there all along is not replaced.
+    func testAPlaceThatCouldNotBeLookedAtIsNotTakenAsFree() throws {
+        let mine: String = parent.path + "/mine.md"
+        let theirs: String = parent.path + "/theirs.md"
+        try Data("Mine.\n".utf8).write(to: URL(fileURLWithPath: mine))
+        try Data("Theirs.\n".utf8).write(to: URL(fileURLWithPath: theirs))
+        UndoKillPoints.exclusiveRenameFails = { _, _ in
+            return ENOTSUP
+        }
+        UndoKillPoints.lookBeforeARenameFails = { _ in
+            return EIO
+        }
+
+        XCTAssertEqual(UndoPlacePath.renameRefusingWhatIsThere(mine, theirs), EIO)
+
+        XCTAssertEqual(try String(contentsOfFile: theirs, encoding: .utf8), "Theirs.\n")
+        XCTAssertEqual(try String(contentsOfFile: mine, encoding: .utf8), "Mine.\n")
     }
 
     /// A folder that could not be taken out is called in use only when it

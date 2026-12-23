@@ -21506,7 +21506,7 @@ off.
   deleted the kept copy, losing last year's site id (`stackCases` 'a deploy
   wrote a new marker in its place'). The move itself is ONE rename that
   never replaces (`renamex_np` with `RENAME_EXCL`), the pair re-read just
-  before it. The containment check (the place inside the working folder, links resolved) runs at plan time, before staging, before each change, before a re-derivation and in the tidying; the change itself is a second system call, so a link swapped in during that one call is not caught (`undo.knownLimits.linkBetweenTheCheckAndTheChange`; closing it needs `renameat` against an open folder handle, U7 or later). Rejected: a move as a `writeFile` pair (a copy written and the
+  before it. exFAT has no such rename (`ENOTSUP`, measured), so every rename that never replaces goes through one helper, `UndoPlacePath.renameRefusingWhatIsThere`, which there looks that nothing is at the place and then renames plainly; something put there between the look and the rename is not seen, and is replaced if it is a file or an empty folder (#1124). The containment check (the place inside the working folder, links resolved) runs at plan time, before staging, before each change, before a re-derivation and in the tidying; the change itself is a second system call, so a link swapped in during that one call is not caught (`undo.knownLimits.linkBetweenTheCheckAndTheChange`; closing it needs `renameat` against an open folder handle, U7 or later). Rejected: a move as a `writeFile` pair (a copy written and the
   original deleted), which loses the file's mode (a Cloudflare marker is
   0600, #961) and is two changes where the rename is one.
 - **`createTree` and `removeTree`**: a folder made or removed, everything in

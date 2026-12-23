@@ -1260,6 +1260,11 @@ nonisolated enum UndoKillPoints {
     /// instant. Set only by tests.
     static let exclusiveRenameFailsSeam: UndoSeam<(@Sendable (String, String) -> Int32?)?> = UndoSeam(nil)
 
+    /// Answers an error number to make the look before a plain rename fail,
+    /// as a drive failing in that instant does (`UndoPlacePath.lookAt`); nil
+    /// lets it look. Set only by tests.
+    static let lookBeforeARenameFailsSeam: UndoSeam<(@Sendable (String) -> Int32?)?> = UndoSeam(nil)
+
     /// Answers true to make putting a file back fail at this index while a
     /// swap is being reversed, as a file another program holds does on
     /// Windows. Set only by tests.
@@ -1392,6 +1397,16 @@ nonisolated enum UndoKillPoints {
         }
         set {
             exclusiveRenameFailsSeam.value = newValue
+        }
+    }
+
+    /// `lookBeforeARenameFailsSeam`'s value, read and written under its lock.
+    static var lookBeforeARenameFails: (@Sendable (String) -> Int32?)? {
+        get {
+            return lookBeforeARenameFailsSeam.value
+        }
+        set {
+            lookBeforeARenameFailsSeam.value = newValue
         }
     }
 
