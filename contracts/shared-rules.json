@@ -1344,7 +1344,7 @@
         "carries": "the course and section, whether a preview or a deploy found it, how many problems were new and how many gone, and the KINDS of each (sectionProblems.kinds' names) - never a page, which is the teacher's own name; and, as a second line of the same event, which answer the teacher gave the band's line (Show or Dismiss)",
         "line": "{course}/{section} · the {occasion} found {new} new and {gone} fewer problems (new: {kinds}; gone: {kinds})",
         "answerLine": "{course}/{section} · answered the line about new problems: {answer}",
-        "why": "#717. The Problems tab and its marker show what the last build found; nothing shows when a problem first appeared, or that one a teacher swears they fixed came back. Written once per alertKey (sectionProblems.alert), by the app when it first reads a record whose set changed - a run it watched, or later, for a scheduled deploy, the assistant, the MCP server or a terminal - and remembered beside the answers, so a relaunch does not write it again. No line for a tick or for opening the tab: neither changes anything."
+        "why": "#717. The Problems tab and its marker show what the last build found; nothing shows when a problem first appeared, or that one a teacher swears they fixed came back. Written once per alertKey (sectionProblems.band), by the app when it first reads a record whose set changed - a run it watched, or later, for a scheduled deploy, the assistant, the MCP server or a terminal - and remembered beside the answers, so a relaunch does not write it again. No line for a tick or for opening the tab: neither changes anything."
       },
       {
         "event": "asked an assistant to fix problems",

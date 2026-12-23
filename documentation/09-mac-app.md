@@ -18096,28 +18096,9 @@ The section window's answer to #333's alert. The rule that chooses the pages
 is the build's (shared Python, `documentation/05-build-pipeline.md` → "The
 links checklist (#379)"); this is the app's half.
 
-- **Where it comes from.** `ScriptRunner` collects `PLANTOIR_LINKS_CHECKLIST:`
-  lines as they arrive (`linksChecklistMarkers`), beside the health findings.
-  `SectionDetailView.showHealthFindings` routes the #333 finding through
-  `LinksChecklistRouting.route` (pure, unit-tested): a course kept for
-  reference → the alert; no marker yet and the build still going → HELD
-  (`heldLinksFinding`), because the finding is announced before the date
-  passes and the offer after them; the build finished with no marker (a
-  builder older than the app) → the alert; a marker whose `buildId` matches
-  the offer file → the checklist, and the finding leaves the alert. The
-  marker's arrival (`onChange` of the markers' count) and the end of the
-  preview wait / deploy settle a held finding.
-- **Publishes it did not watch.** When the window appears, becomes key, or
-  stops being busy, `offerTheLinksChecklistIfWaiting` reads the offer and shows
-  it when it is FRESH (written after the course's newest content change —
-  `BuildFreshness.newestContentDate`, hidden entries skipped), holds a page the
-  teacher has not answered, the course is not kept for reference and is not
-  being published. The scheduled run's folder-problem record drops the #333
-  finding only when that holds too; otherwise the alert is the floor.
-- **One alert at a time.** Other findings are shown first; the checklist waits
-  in `pendingLinksChecklist` and `showAnythingWaiting` presents it after the
-  alert has gone. Each build's offer is put in front of the teacher once per
-  window (`linksChecklistBuildsHandled`).
+- **How the teacher hears of it.** A line in the band at the top of the
+  section's page, never the list by itself (#991; "What a build found is a
+  line in a band", at the end of this page).
 - **The sheet** (`LinksChecklistSheet` + `LinksChecklistSheetModel`, testable
   without a window): three groups under headings, each row a checkbox with a
   second line — the date it will have, or "first used in …" for a page that
@@ -25040,3 +25021,28 @@ The details and the measurements are in `mac-app/notes/batch-B.md` and
 - **The Go button's blue and the deploying symbol are Color Sets (#1122)**,
   `GoButtonTint` and `DeployingSymbol`. The Go button is that blue for the
   Multicolor and Blue accents, and the teacher's own accent colour otherwise.
+
+## What a build found is a line in a band (#991)
+
+New problems used to raise an alert, and links to hidden pages opened a sheet.
+Both interrupted unasked (HIG, Alerts: "Avoid using an alert merely to provide
+information"). `SectionFindingsBand` now says both at the top of the section's
+page, below the other notices and above the tabs; `SectionDetailFindings.swift`
+holds where the sentences come from and what the buttons do.
+
+- **The problems line stays until it is answered.** "New" is not the last
+  build's `changed.new`: a teacher who ignores a preview's line and deploys
+  would lose it. A row is new until an answer (Show or Dismiss) covered it;
+  `SectionProblemsRules.unansweredIDs` and `seenIDs`, and `seen` in the answers
+  file (`sectionProblems.band`, `sequences`).
+- **The hidden pages line** counts the offer on disk unless an answer covers it
+  (`LinksChecklistGate.bandCount`). Publish and Dismiss answer; Not Now does
+  not. An offer older than the course's newest change keeps its line, and
+  Review… then says a preview is needed first, as the menu item does.
+- **Band and list agree** because the builder offers only pages that a page
+  students can see links to (`_links_checklist_offer`).
+- **When it is read:** `markersArrived`, which both build markers move for any
+  run in the app; the section appearing; a run ending; the app or a window
+  coming to the front; the list closing. Never from a view's `body`.
+- **Help ▸ Publishing and Deploying** opens Help's page of that name; it was an
+  alert too.
