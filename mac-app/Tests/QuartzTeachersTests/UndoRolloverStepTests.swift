@@ -341,6 +341,7 @@ final class UndoRolloverStepTests: XCTestCase {
             in: UndoDeployRecord.fragmentFolder(courseDirectory: made.course.directoryURL, section: 1)
         )
         try "{\"places\": []}".write(to: root.appendingPathComponent(newFragment), atomically: true, encoding: .utf8)
+        try UndoFilePermissionsTests.set("600", on: root.appendingPathComponent(newFragment))
         let deployed: JournaledStep = JournaledStep(
             course: made.course, section: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)
         )
@@ -352,6 +353,11 @@ final class UndoRolloverStepTests: XCTestCase {
             into: deployed, courseDirectory: made.course.directoryURL, section: 1, workingFolder: root, before: namesBefore
         )
         try deployed.make()
+        var fragmentPermissions: String? = nil
+        for op in try journal().read().records[3]?.step.ops ?? [] where op.path == newFragment {
+            fragmentPermissions = op.permissions
+        }
+        XCTAssertEqual(fragmentPermissions, "600", "the deploy's step carries its fragment's permissions (#961)")
         let host: StandInWebsiteHost = StandInWebsiteHost()
         host.show("netlify", "this-year", UndoWebsiteLive.version("first"))
 

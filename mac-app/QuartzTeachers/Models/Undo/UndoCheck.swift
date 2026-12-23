@@ -548,6 +548,7 @@ nonisolated enum UndoCheck {
                     let otherSha: String? = direction == .backward ? op.afterSha : op.beforeSha
                     keptOriginalUsed?(UndoKeptOriginalUse(path: path, kept: kept, otherSha: otherSha, outgoing: current))
                     working[path] = .file(kept)
+                    permissions[path] = op.permissions
                     continue
                 }
                 // None matches. The check goes on, so every page in the way

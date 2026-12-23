@@ -130,6 +130,28 @@ final class UndoFilePermissionsTests: XCTestCase {
         }
     }
 
+    /// A removed file put back from the original kept beside its place, the
+    /// list having lost its content, has its permissions too (the review of
+    /// #961, L1). MUST FAIL with that branch not passing them on.
+    func testAFilePutBackFromItsKeptOriginalHasItsPermissions() throws {
+        let words: Data = Data("words".utf8)
+        let op: UndoOp = UndoOp.writeFile(
+            path: "courses/ICS3U/gone.json", beforeSha: UndoHash.sha256(of: words), afterSha: nil, permissions: "600"
+        )
+        let emptyList: UndoJournal = UndoJournal(folderURL: root.appendingPathComponent("empty-list", isDirectory: true))
+        let plan: UndoPlan = UndoCheck.plan(
+            [op], direction: .backward, root: root, journal: emptyList,
+            keptOriginal: { (_: String, _: String) -> Data? in
+                return words
+            }
+        )
+        guard case .ready(let targets, _, _) = plan else {
+            return XCTFail("not planned: \(plan)")
+        }
+        XCTAssertEqual(targets.first?.replacement, words)
+        XCTAssertEqual(targets.first?.permissions, "600")
+    }
+
     /// An outside assistant's own undo (today's in-memory list) puts a
     /// Cloudflare marker back as `deploy.py` saved it. MUST FAIL with the
     /// marker written back with default permissions.
