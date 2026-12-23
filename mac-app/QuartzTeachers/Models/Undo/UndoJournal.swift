@@ -1603,7 +1603,7 @@ nonisolated enum UndoIdentifierFile {
                 guard let from, let to else {
                     return -1
                 }
-                return renamex_np(from, to, UInt32(RENAME_EXCL))
+                return UndoPlacePath.renameRefusingWhatIsThere(from, to)
             }
         }
         if putBack == 0 {

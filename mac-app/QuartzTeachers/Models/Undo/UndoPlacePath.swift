@@ -159,11 +159,65 @@ nonisolated enum UndoPlacePath {
         return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
     }
 
-    /// A rename onto `to` that never replaces what is there (`RENAME_EXCL`):
-    /// false when anything is there, or it failed. A new entry at `to` has
-    /// exactly `to`'s bytes.
+    /// A rename onto `to` that never replaces what is there: false when
+    /// anything is there, or it failed, with `errno` saying which. A new
+    /// entry at `to` has exactly `to`'s bytes.
     static func renameExclusively(_ from: String, onto to: String) -> Bool {
-        return renamex_np(from, to, UInt32(RENAME_EXCL)) == 0
+        let failure: Int32 = renameRefusingWhatIsThere(from, to)
+        errno = failure
+        return failure == 0
+    }
+
+    /// The one rename that never replaces (`RENAME_EXCL`): 0 when it went,
+    /// `EEXIST` when anything is at `to`, otherwise the error number.
+    ///
+    /// Some drives have no such rename: exFAT, which many USB sticks use,
+    /// answers `ENOTSUP` for a file and a folder alike (measured
+    /// 2026-12-23), others may answer `EINVAL`. There it looks first and
+    /// then renames plainly (#1124). The look is what keeps the promise: a
+    /// plain rename replaces a file, and an empty folder, without a word.
+    /// Something put at `to` in the instant between the two is not seen.
+    static func renameRefusingWhatIsThere(_ from: UnsafePointer<CChar>, _ to: UnsafePointer<CChar>) -> Int32 {
+        var failure: Int32 = 0
+        if let answered = UndoKillPoints.exclusiveRenameFails?(String(cString: from), String(cString: to)) {
+            failure = answered
+        } else if renamex_np(from, to, UInt32(RENAME_EXCL)) != 0 {
+            failure = errno
+        }
+        if !hasNoExclusiveRename(failure) {
+            return failure
+        }
+        let place: String = String(cString: to)
+        if somethingIsAt(place) && !isOneItemSpelledTwoWays(String(cString: from), place) {
+            return EEXIST
+        }
+        return Darwin.rename(from, to) == 0 ? 0 : errno
+    }
+
+    /// Whether an error number says the drive has no rename that never
+    /// replaces, rather than that this one failed.
+    static func hasNoExclusiveRename(_ failure: Int32) -> Bool {
+        return failure == ENOTSUP || failure == EINVAL
+    }
+
+    /// Whether two paths are one item whose name differs only in its
+    /// capitals, on a drive that does not tell them apart: what is "at" the
+    /// new spelling is then the item itself, and nothing is in its way.
+    static func isOneItemSpelledTwoWays(_ first: String, _ second: String) -> Bool {
+        if lastPart(of: first).caseInsensitiveCompare(lastPart(of: second)) != .orderedSame {
+            return false
+        }
+        var firstItem: stat = stat()
+        var secondItem: stat = stat()
+        if lstat(first, &firstItem) != 0 || lstat(second, &secondItem) != 0 {
+            return false
+        }
+        // Two names of one file by a hard link are two items here, and only
+        // a file has them: a plain rename of one onto the other does nothing.
+        if firstItem.st_nlink > 1 && firstItem.st_mode & S_IFMT != S_IFDIR {
+            return false
+        }
+        return firstItem.st_dev == secondItem.st_dev && firstItem.st_ino == secondItem.st_ino
     }
 
     /// A rename onto `to`, replacing what is there (which keeps its name).

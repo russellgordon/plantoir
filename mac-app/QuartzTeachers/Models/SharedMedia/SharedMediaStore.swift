@@ -1598,25 +1598,17 @@ nonisolated struct SharedMediaStore: Sendable {
     }
 
     /// Moves a finished zip to its name, refusing one that is there
-    /// (`RENAME_EXCL`); on a volume that cannot refuse (some network and
-    /// FAT drives answer `ENOTSUP`), it looks first.
+    /// (`UndoPlacePath.renameRefusingWhatIsThere`, which looks first on a
+    /// drive that has no such rename).
     static func moveRefusingAnExistingName(from source: URL, to destination: URL) throws {
-        if renamex_np(source.path, destination.path, UInt32(RENAME_EXCL)) == 0 {
+        let failure: Int32 = UndoPlacePath.renameRefusingWhatIsThere(source.path, destination.path)
+        if failure == 0 {
             return
         }
-        let failure: Int32 = errno
         if failure == EEXIST {
             throw Problem.nameAlreadyTaken(destination.lastPathComponent)
         }
-        if failure == ENOTSUP || failure == EINVAL {
-            if FileManager.default.fileExists(atPath: destination.path) {
-                throw Problem.nameAlreadyTaken(destination.lastPathComponent)
-            }
-            if rename(source.path, destination.path) == 0 {
-                return
-            }
-        }
-        throw Problem.couldNotSave(String(cString: strerror(errno)))
+        throw Problem.couldNotSave(String(cString: strerror(failure)))
     }
 
     /// A name as `zip -x` reads it literally (`ObsidianFigureAddOns.zipLiteral`

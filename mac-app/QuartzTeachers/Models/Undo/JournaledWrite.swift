@@ -1253,6 +1253,13 @@ nonisolated enum UndoKillPoints {
     /// tests.
     static let beforeTheRenameSeam: UndoSeam<(@Sendable (Int, URL) -> Void)?> = UndoSeam(nil)
 
+    /// Told the two paths of each rename that never replaces, just before
+    /// it: an error number makes it answer that, as a drive without such a
+    /// rename does (`ENOTSUP`, `EINVAL`), nil lets it go ahead (#1124). A
+    /// test may change the disk here, as another program could in that
+    /// instant. Set only by tests.
+    static let exclusiveRenameFailsSeam: UndoSeam<(@Sendable (String, String) -> Int32?)?> = UndoSeam(nil)
+
     /// Answers true to make putting a file back fail at this index while a
     /// swap is being reversed, as a file another program holds does on
     /// Windows. Set only by tests.
@@ -1375,6 +1382,16 @@ nonisolated enum UndoKillPoints {
         }
         set {
             beforeTheRenameSeam.value = newValue
+        }
+    }
+
+    /// `exclusiveRenameFailsSeam`'s value, read and written under its lock.
+    static var exclusiveRenameFails: (@Sendable (String, String) -> Int32?)? {
+        get {
+            return exclusiveRenameFailsSeam.value
+        }
+        set {
+            exclusiveRenameFailsSeam.value = newValue
         }
     }
 

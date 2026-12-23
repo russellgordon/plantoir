@@ -29,6 +29,7 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
         UndoKillPoints.fileInUseAtSwap = nil
         UndoKillPoints.hook = nil
         UndoKillPoints.beforeTheRename = nil
+        UndoKillPoints.exclusiveRenameFails = nil
         try? FileManager.default.removeItem(at: parent)
     }
 
@@ -266,6 +267,122 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: outer.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: built.staged.path))
+    }
+
+    /// The same, written in the instant between the look at its place and
+    /// the rename: seen once it is under its staged name, and put back whole.
+    func testAFolderWrittenInJustAsItIsTakenBackIsPutBackWhole() throws {
+        let laid: LaidStep = try layTwoNewFolders(named: "folders-instant")
+        let theirs: URL = laid.root.appendingPathComponent(fileInUnit2)
+        UndoKillPoints.exclusiveRenameFails = { from, _ in
+            if from.hasSuffix("/Unit 2") {
+                try? Data("Someone else's.\n".utf8).write(to: theirs)
+            }
+            return nil
+        }
+        let result: UndoSwapResult = try refuseTheLastSwap(of: laid, writingFirst: nil, at: fileInUnit2)
+        guard case .notPutBack = result else {
+            return XCTFail("the swap came to \(result), not notPutBack")
+        }
+        XCTAssertEqual(try text(at: fileInUnit2, in: laid.root), "Someone else's.\n")
+        XCTAssertEqual(try text(at: section + "Unit 2/index.md", in: laid.root), "# Unit 2\n")
+    }
+
+    /// A folder another program has already written in is never moved from
+    /// its place, not even for a moment: under its staged name, recovery
+    /// would remove it without looking inside (#1124).
+    func testAFolderAlreadyWrittenInIsNeverMovedFromItsPlace() throws {
+        let laid: LaidStep = try layTwoNewFolders(named: "folders-never-moved")
+        let movedAway: UndoSeam<[String]> = UndoSeam([])
+        UndoKillPoints.exclusiveRenameFails = { from, to in
+            if from.hasSuffix("/Unit 2") {
+                movedAway.change { (all: inout [String]) in
+                    all.append(to)
+                }
+            }
+            return nil
+        }
+        _ = try refuseTheLastSwap(of: laid, writingFirst: "Someone else's.\n", at: fileInUnit2)
+        XCTAssertEqual(movedAway.value, [])
+        XCTAssertEqual(try text(at: fileInUnit2, in: laid.root), "Someone else's.\n")
+    }
+
+    // MARK: - A drive with no rename that never replaces (#1124)
+
+    /// Whichever of the two error numbers such a drive answers with, a new
+    /// page and a new folder go in; a page that just appeared is not
+    /// replaced.
+    func testBothAnswersOfADriveWithoutTheRenameAreUnderstood() throws {
+        for answer in [ENOTSUP, EINVAL] {
+            UndoKillPoints.exclusiveRenameFails = { _, _ in
+                return answer
+            }
+            let pages: LaidStep = try layAPlainNewPageStep(named: "no-rename-pages-\(answer)")
+            try makeItForward(pages)
+            XCTAssertEqual(try text(at: day(3), in: pages.root), "New.\n")
+
+            let folders: LaidStep = try layTwoNewFolders(named: "no-rename-folders-\(answer)")
+            try makeItForward(folders)
+            XCTAssertEqual(try text(at: section + "Unit 2/index.md", in: folders.root), "# Unit 2\n")
+
+            let appeared: LaidStep = try layAPlainNewPageStep(named: "no-rename-appeared-\(answer)")
+            let targets: [UndoSwapTarget] = try readyTargets(
+                UndoCheck.plan(appeared.ops, direction: .forward, root: appeared.root, journal: appeared.journal)
+            )
+            UndoKillPoints.beforeTheRename = { index, url in
+                if index == 1 {
+                    try? Data("Someone else's.\n".utf8).write(to: url)
+                }
+            }
+            let result: UndoSwapResult = UndoSwap.swap(targets, label: "1-apply", root: appeared.root)
+            UndoKillPoints.beforeTheRename = nil
+            XCTAssertEqual(result, .refused(.changedSince(firstPath: day(3), others: 0)))
+            XCTAssertEqual(try text(at: day(3), in: appeared.root), "Someone else's.\n")
+        }
+    }
+
+    /// There too, an item whose name changes only in its capitals is not in
+    /// its own way, and an empty folder at the place is.
+    func testOnlyTheItemItselfMayBeAtThePlaceOnSuchADrive() throws {
+        UndoKillPoints.exclusiveRenameFails = { _, _ in
+            return ENOTSUP
+        }
+        let folder: String = parent.path + "/media"
+        let empty: String = parent.path + "/Empty"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(atPath: empty, withIntermediateDirectories: true)
+
+        XCTAssertEqual(UndoPlacePath.renameRefusingWhatIsThere(folder, empty), EEXIST)
+        XCTAssertEqual(UndoPlacePath.renameRefusingWhatIsThere(folder, parent.path + "/Media"), 0)
+
+        let names: [String] = try FileManager.default.contentsOfDirectory(atPath: parent.path).sorted()
+        XCTAssertEqual(names, ["Empty", "Media"])
+    }
+
+    /// A folder that could not be taken out is called in use only when it
+    /// may be: never when it is locked or the drive cannot do it.
+    func testAFolderThatCannotBeTakenOutIsNotCalledInUse() throws {
+        XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a", failure: ENOTSUP), .couldNotWrite(path: "a"))
+        XCTAssertEqual(UndoSwap.refusal(forAFailedChangeOf: "a", failure: EINVAL), .couldNotWrite(path: "a"))
+        let answers: [(failure: Int32, refusal: UndoRefusal)] = [
+            (failure: EPERM, refusal: .couldNotWrite(path: section + "Unit 2", problem: .locked)),
+            (failure: EBUSY, refusal: .fileIsInUse(path: section + "Unit 2")),
+        ]
+        for answer in answers {
+            let built: BuiltFolder = try buildAFolder(named: "take-out-\(answer.failure)")
+            try FileManager.default.moveItem(at: built.staged, to: built.place)
+            let listingSha: String = try XCTUnwrap(UndoTreeReading.read(at: built.place, rule: .everyItem).listingSha)
+            let takenOut: UndoSwapTarget = UndoSwapTarget(
+                url: built.place, relativePath: section + "Unit 2", change: .takeTree(listingSha: listingSha, rule: .everyItem)
+            )
+            let failure: Int32 = answer.failure
+            UndoKillPoints.exclusiveRenameFails = { _, _ in
+                return failure
+            }
+            XCTAssertEqual(UndoSwap.swap([takenOut], label: "1-undo", root: built.root), .refused(answer.refusal))
+            UndoKillPoints.exclusiveRenameFails = nil
+            XCTAssertTrue(FileManager.default.fileExists(atPath: built.place.path))
+        }
     }
 
     // MARK: - Laying a step
