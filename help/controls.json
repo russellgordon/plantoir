@@ -1255,14 +1255,20 @@
    "mac": {
     "say": "shared-rules#courseSettingsWording.sectionSettingsHeader"
    },
-   "windows": null
+   "windows": {
+    "label": "Section Settings",
+    "say": "shared-rules#courseSettingsWording.sectionSettingsHeader"
+   }
   },
   "sectionSettingsFor": {
    "label": "Settings for",
    "mac": {
     "say": "shared-rules#courseSettingsWording.settingsForLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Settings for",
+    "say": "shared-rules#courseSettingsWording.settingsForLabel"
+   }
   },
   "sectionSettingsColourScheme": {
    "label": "Colour scheme",
