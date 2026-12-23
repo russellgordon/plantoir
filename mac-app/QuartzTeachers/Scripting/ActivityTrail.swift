@@ -109,6 +109,10 @@ nonisolated enum ActivityTrail {
         /// sentence (#812's review). Until then the window waited ten
         /// minutes in silence and every later Preview in it did nothing.
         case previewCouldNotStart = "preview could not start"
+        /// Any run that could not be launched, with the launcher's name and
+        /// what lay behind it (#930). Written by `ScriptRunner.run`, so a
+        /// deploy, a set-up and the assistant's rebuild leave it too.
+        case runCouldNotBeLaunched = "run could not be launched"
         /// A launcher started, with its arguments (redacted). deploy.sh also
         /// writes a line of this event itself when a deploy running outside
         /// Plantoir takes its section's work leases (#829): the contract's

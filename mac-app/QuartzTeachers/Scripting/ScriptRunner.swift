@@ -32,10 +32,9 @@ class ScriptRunner {
     /// What lies behind a launch problem, for the trail and never for a
     /// teacher: which piece the folder is missing, or what the system said
     /// when a run could not get started. Nil for every other launch
-    /// problem, and cleared at the start of every run. Only a section
-    /// window's preview writes it to the trail today (`preview could not
-    /// start`, redacted on the way in); a deploy, a set-up or the
-    /// assistant's rebuild that meets the same problem keeps it nowhere.
+    /// problem, and cleared at the start of every run. Every run writes it
+    /// to the trail (`run could not be launched`, #930); a section window's
+    /// preview adds it to its own `preview could not start` as well.
     var launchProblemDetail: String?
 
     /// When output last arrived — used to sense a stalled prompt.
@@ -298,8 +297,8 @@ class ScriptRunner {
     /// by the system's own description, which named the app's internal
     /// module and error type ("QuartzTeachers.PseudoTerminalError error 0")
     /// and gave nothing to act on; that description is kept in
-    /// `launchProblemDetail` instead, which a section window's preview
-    /// writes to the trail. The remedy is the one the launchers
+    /// `launchProblemDetail` instead, which `run` writes to the trail
+    /// (#930). The remedy is the one the launchers
     /// already give when the website builder will not start
     /// (`hostBlockClash.saysWhenAStartIsRefused` in `app-rules.json`):
     /// both failures are the Mac running short of something, which a
@@ -466,7 +465,7 @@ class ScriptRunner {
         let scriptURL: URL = workingDirectory.appendingPathComponent(scriptName)
         if !FileManager.default.fileExists(atPath: scriptURL.path) {
             launchProblem = ScriptRunner.folderIsMissingAPiece
-            launchProblemDetail = "the working folder has no " + scriptName
+            noteItCouldNotBeLaunched(scriptName, because: "the working folder has no " + scriptName)
             return
         }
 
@@ -475,7 +474,7 @@ class ScriptRunner {
             newTerminal = try PseudoTerminal()
         } catch {
             launchProblem = ScriptRunner.couldNotGetStarted
-            launchProblemDetail = "the system said: " + error.localizedDescription
+            noteItCouldNotBeLaunched(scriptName, because: "the system said: " + error.localizedDescription)
             return
         }
 
@@ -526,7 +525,11 @@ class ScriptRunner {
             try newProcess.run()
         } catch {
             launchProblem = ScriptRunner.couldNotGetStarted
-            launchProblemDetail = "the system said: " + error.localizedDescription
+            noteItCouldNotBeLaunched(scriptName, because: "the system said: " + error.localizedDescription)
+            // Nothing will read this terminal, so give it back (#930).
+            newTerminal.masterHandle.readabilityHandler = nil
+            try? newTerminal.masterHandle.close()
+            try? newTerminal.slaveHandle.close()
             return
         }
 
@@ -566,6 +569,17 @@ class ScriptRunner {
         }
         writeRecordOfRun(exitCode: nil)
         ActivityTrail.note(.taskStarted, "started " + LogRedactor.redacting(([scriptName] + arguments).joined(separator: " ")))
+    }
+
+    /// Keeps what lies behind a run that could not be launched, for the
+    /// trail and never for the console (#930): the one place every kind of
+    /// run comes through.
+    private func noteItCouldNotBeLaunched(_ scriptName: String, because detail: String) {
+        launchProblemDetail = detail
+        ActivityTrail.note(
+            .runCouldNotBeLaunched,
+            LogRedactor.redacting(scriptName + " could not be launched: " + detail)
+        )
     }
 
     /// Waits for the current run to finish; true when it succeeded.
