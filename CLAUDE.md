@@ -130,6 +130,16 @@ rule is in full, with its reasons, in
   never type one of the assistant's sentences into a document or a test — name
   it (`AssistWording.deployWasCancelled`). Work to do is in GitHub issues and
   nowhere else; do not recreate the handoff documents.
+- **Interface questions go to Russell as one prototype page** (his ruling,
+  2026-12-23: "I love this method of answering questions about UI. It feels WAY
+  more efficient. Always use this."). Before interface work is cut, find the
+  facts in the code, read the matching Apple Human Interface Guidelines pages
+  live, then make one private page: before and after drawings in a macOS look,
+  one Windows drawing, every proposed sentence exactly as it would be shown, and
+  a short numbered "For you to decide" list with the recommendation first in
+  each. He answers by letter and number; only a follow-up ambiguity is asked
+  separately. When in doubt, do what Apple's own apps do. The first such page
+  settled #1129 (deploy accounts).
 
 ## Testing — what gates what, in brief
 
