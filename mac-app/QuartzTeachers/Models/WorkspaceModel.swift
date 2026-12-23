@@ -1401,6 +1401,9 @@ class WorkspaceModel {
         // rule's day of waiting needs before space comes back.
         if let coursesDirectoryURL {
             SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
+            // Copies an outside assistant saved while no window had the
+            // folder open come back to five (#1145). Not awaited.
+            CourseArchiver.startPruningEveryCourse(coursesDirectoryURL: coursesDirectoryURL)
         }
         WorkspaceModel.watchTheLeasesOfTheOpenFolders()
         // The first folder opened in a window takes the steps made with no
@@ -4382,6 +4385,19 @@ class WorkspaceModel {
         }
         if let request = backupDeleteForGoodRequest, !listed.contains(request.id) {
             backupDeleteForGoodRequest = nil
+        }
+    }
+
+    /// Every window on this folder lists the backups that are there now,
+    /// after Plantoir removed some by itself.
+    static func readTheBackupsAgain(inCoursesDirectory coursesDirectoryURL: URL) {
+        let folder: String = BackupSpace.comparablePath(coursesDirectoryURL)
+        for model in WorkspaceModel.windowModels {
+            guard let theirs = model.coursesDirectoryURL, BackupSpace.comparablePath(theirs) == folder else {
+                continue
+            }
+            model.backupItems = WorkspaceModel.findBackupItems(in: theirs)
+            model.letGoOfBackupsThatAreGone()
         }
     }
 

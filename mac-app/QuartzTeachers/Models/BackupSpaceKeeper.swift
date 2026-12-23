@@ -115,6 +115,9 @@ enum BackupSpaceKeeper {
             passesUnderWay -= 1
         }
         #endif
+        // The fives of every course first (#1145), alert answered or not:
+        // copies an outside assistant made are cleared by nothing else.
+        let prunedByTheFives: Int = await CourseArchiver.pruneEveryCourse(coursesDirectoryURL: coursesDirectoryURL)
         let measured: [BackupSpace.Entry] = await BackupSpace.measured(inCoursesDirectory: coursesDirectoryURL)
         #if DEBUG
         onceMeasuredForTests?()
@@ -130,7 +133,7 @@ enum BackupSpaceKeeper {
             )
         }
         outcome.inUse = BackupSpace.inUse(staying)
-        if !outcome.moved.isEmpty {
+        if !outcome.moved.isEmpty || prunedByTheFives > 0 {
             SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
         }
         if let line = trailLine(for: outcome) {
@@ -240,7 +243,7 @@ enum BackupSpaceKeeper {
         for backup in backups {
             let course: String = backup.fileURL.deletingLastPathComponent().lastPathComponent.lowercased()
             var isHeld: Bool = busyCourses.contains(course)
-            if let sessionBegan = others.earliestSession, backup.backedUpAt >= sessionBegan {
+            if backup.isTheAssistants, let sessionBegan = others.earliestSession, backup.backedUpAt >= sessionBegan {
                 isHeld = true
             }
             if isHeld {
@@ -283,15 +286,14 @@ enum BackupSpaceKeeper {
         limit: BackupSpaceLimit,
         alertIsDue: Bool
     ) {
+        if !outcome.moved.isEmpty {
+            WorkspaceModel.readTheBackupsAgain(inCoursesDirectory: coursesDirectoryURL)
+        }
         let folder: String = BackupSpace.comparablePath(coursesDirectoryURL)
         var isStillDue: Bool = alertIsDue
         for model in WorkspaceModel.windowModels {
             guard let theirs = model.coursesDirectoryURL, BackupSpace.comparablePath(theirs) == folder else {
                 continue
-            }
-            if !outcome.moved.isEmpty {
-                model.backupItems = WorkspaceModel.findBackupItems(in: theirs)
-                model.letGoOfBackupsThatAreGone()
             }
             if isStillDue {
                 model.backupSpaceNotice = BackupSpaceNotice(inUse: outcome.inUse, limit: limit)

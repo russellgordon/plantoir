@@ -14477,8 +14477,11 @@ A held one still counts among the five; one the Undo list names does not, as
 before. `backUpCourse` ends its own copy's record before it prunes, because a
 course being copied holds all of its backups and nothing would ever be pruned.
 In the process an outside assistant talks to it deletes nothing, like the
-pass, so a course only ever changed from there keeps more than five until the
-app next saves a backup of it.
+pass, so the app does it instead (`pruneEveryCourse`): every course, when a
+window opens the folder and at the start of each pass. Without that a course
+only ever changed from Claude, Codex or GitHub Copilot kept every copy. The
+listing runs off the main actor and only the courses past five come back to
+it, so the window never waits.
 Until the teacher has answered the one alert nothing is removed (ruling
 181), judged when the backup is saved.
 A removed small backup's pictures are held as Delete Backup holds them

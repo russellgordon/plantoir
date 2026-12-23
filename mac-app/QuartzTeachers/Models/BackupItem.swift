@@ -352,5 +352,15 @@ struct BackupItem: Identifiable, Hashable {
     }
 }
 
-/// Its file and its stamp are what `BackupSpaceKeeper.heldPaths` asks about.
-extension BackupItem: StampedBackup {}
+/// What `BackupSpaceKeeper.heldPaths` asks about.
+nonisolated extension BackupItem: StampedBackup {
+
+    // MARK: - Computed properties
+
+    var isTheAssistants: Bool {
+        if case .assistant = maker {
+            return true
+        }
+        return false
+    }
+}

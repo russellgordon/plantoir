@@ -56,13 +56,16 @@ nonisolated enum BackupSpaceLimit: String, CaseIterable, Identifiable, Sendable 
     }
 }
 
-/// A backup by its file and its stamp: all that asking who holds one needs
-/// (`BackupSpaceKeeper.heldPaths`).
+/// A backup by its file, its stamp and whether the assistant made it: all
+/// that asking who holds one needs (`BackupSpaceKeeper.heldPaths`).
 nonisolated protocol StampedBackup {
 
     var fileURL: URL { get }
 
     var backedUpAt: Date { get }
+
+    /// Only one of these can be an outside session's own.
+    var isTheAssistants: Bool { get }
 }
 
 /// What one working folder's backups use on the disk, and which of them the
@@ -93,6 +96,9 @@ nonisolated enum BackupSpace {
         /// A small backup whose picture list did not read: which pictures it
         /// needs is not known, so it is never removed.
         var listIsUnreadable: Bool = false
+
+        /// True unless said otherwise, which only keeps a backup longer.
+        var isTheAssistants: Bool = true
     }
 
     /// What the limit asks for.
@@ -293,7 +299,8 @@ nonisolated enum BackupSpace {
             isTheTeachers: isTheTeachers,
             bytes: Int64(values?.fileSize ?? 0),
             pictures: pictures,
-            listIsUnreadable: listIsUnreadable
+            listIsUnreadable: listIsUnreadable,
+            isTheAssistants: backup.isTheAssistants
         )
     }
 

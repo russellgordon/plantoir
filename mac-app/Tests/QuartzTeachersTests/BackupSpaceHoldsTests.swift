@@ -158,6 +158,16 @@ final class BackupSpaceHoldsTests: BackupSpaceTestCase {
         try await assertStays(unrecorded, newestDay: 9)
     }
 
+    /// No session makes a menu's copy, so an open one does not hold it
+    /// (#1145's review, L1).
+    func testAnotherSessionDoesNotHoldAMenusCopy() async throws {
+        let menus: URL = try makeBackup("ICS3U_backup_2026-09-05_120000_menu-section1.zip", course: "ICS3U", megabytes: 700)
+        let newest: URL = try makeAssistants(day: 9, megabytes: 600)
+        try writeOthersLease(kind: "assist", taken: "2026-09-04T00:00:00.0000000Z")
+        _ = await startPass(after: newest, settings: makeSettings()).value
+        XCTAssertTrue(isInTheTrash(menus))
+    }
+
     func testABackupOfACourseAnotherProgramIsWritingStays() async throws {
         let restoring: URL = try makeAssistants(day: 1, megabytes: 700)
         try writeOthersLease(kind: "build", taken: "2026-09-04T00:00:00.0000000Z")
@@ -320,14 +330,6 @@ final class BackupSpaceHoldsTests: BackupSpaceTestCase {
         let newest: URL = try makeAssistants(day: newestDay, course: newestCourse, megabytes: 600)
         _ = await startPass(after: newest, settings: makeSettings()).value
         XCTAssertTrue(isThere(held), "moved to the Trash", line: line)
-    }
-
-    private func writeOthersLease(kind: String, taken: String) throws {
-        let pid: Int32 = try otherProgram()
-        let start: String = ProcessLiveness.startTime(ofProcess: pid) ?? ""
-        try writeOthers(
-            WorkLeaseFiles.fileName(courseCode: "ICS3U", kind: kind, pid: pid), "\(pid)\nsleep\n\(taken)\n\(start)\n"
-        )
     }
 
     /// A small backup of 1 September: 100 MB, and one picture in the store

@@ -108,6 +108,94 @@ final class KeepFiveHoldsTests: BackupSpaceTestCase {
         XCTAssertTrue(isThere(oldest))
     }
 
+    // MARK: - Copies an outside assistant made
+
+    /// Its process deletes nothing, so the app does when it opens the folder:
+    /// every course back to five, a held one passed over, the teacher's own
+    /// and an archive untouched, and the window's list with it.
+    func testOpeningTheFolderBringsAnOutsideAssistantsCopiesBackToFive() async throws {
+        let course: Course = try makeCourse()
+        let teachers: URL = try makeBackup("ICS3U_backup_2026-08-01_120000.zip", course: "ICS3U", megabytes: 0)
+        let archive: URL = try makeBackup("ICS3U_2026-08-01_120000.zip", course: "ICS3U", megabytes: 0)
+        AssistMCPServer.isServing = true
+        for _ in 1...8 {
+            try await saveAnAssistantsCopy(of: course)
+        }
+        AssistMCPServer.isServing = false
+        XCTAssertEqual(try backupNames().count, 10, "its own process deletes nothing")
+        var others: [URL] = []
+        for day in 1...7 {
+            others.append(try makeAssistants(day: day, course: "MPM2D", megabytes: 0))
+        }
+        BackupsInUse.begin(others[1])
+        defer {
+            BackupsInUse.end(others[1])
+        }
+
+        let model: WorkspaceModel = openAWindow()
+        _ = await CourseArchiver.lastPrunedEveryCourse?.value
+
+        XCTAssertEqual(try backupNames().count, 7, "five of the assistant's, the teacher's own and the archive")
+        XCTAssertTrue(isThere(teachers))
+        XCTAssertTrue(isThere(archive))
+        XCTAssertFalse(isThere(others[0]))
+        XCTAssertTrue(isThere(others[1]), "deleted while it was being read")
+        XCTAssertEqual(model.backupItems.count, 12, "the window lists what is there now")
+    }
+
+    /// In a space pass too, for every course, before the alert was answered.
+    func testASpacePassBringsEveryCourseBackToFive() async throws {
+        for day in 1...7 {
+            _ = try makeAssistants(day: day, megabytes: 0)
+        }
+        let saved: URL = try makeAssistants(day: 8, course: "MPM2D", megabytes: 0)
+
+        _ = await startPass(after: saved, settings: makeSettings(told: false)).value
+
+        XCTAssertEqual(try backupNames().count, 5)
+        XCTAssertTrue(isThere(saved))
+    }
+
+    /// Opening the folder in the process an outside assistant talks to, or
+    /// with holds that cannot be read, deletes nothing.
+    func testOpeningTheFolderDeletesNothingWhenItCannotKnow() async throws {
+        for day in 1...7 {
+            _ = try makeAssistants(day: day, megabytes: 0)
+        }
+        AssistMCPServer.isServing = true
+        _ = openAWindow()
+        _ = await CourseArchiver.lastPrunedEveryCourse?.value
+        XCTAssertEqual(try backupNames().count, 7)
+        AssistMCPServer.isServing = false
+
+        let letGo: () async throws -> Void = try othersRecord(saying: "")
+        _ = openAWindow()
+        _ = await CourseArchiver.lastPrunedEveryCourse?.value
+        XCTAssertEqual(try backupNames().count, 7)
+        try await letGo()
+    }
+
+    /// Twenty courses of 28 copies each come back to five. The times are
+    /// printed, not judged: how long one takes differs from Mac to Mac.
+    func testAFullFolderComesBackToFiveInEveryCourse() async throws {
+        for courseNumber in 10...29 {
+            for day in 1...28 {
+                _ = try makeAssistants(day: day, course: "FUL\(courseNumber)", megabytes: 0)
+            }
+        }
+        let clock: ContinuousClock = ContinuousClock()
+        var deleted: Int = 0
+        let withMuchToDo: Duration = await clock.measure {
+            deleted = await CourseArchiver.pruneEveryCourse(coursesDirectoryURL: courses)
+        }
+        let withNothingToDo: Duration = await clock.measure {
+            _ = await CourseArchiver.pruneEveryCourse(coursesDirectoryURL: courses)
+        }
+        print("KEEP-FIVE TIMES 460 to delete: \(withMuchToDo); nothing to delete: \(withNothingToDo)")
+        XCTAssertEqual(deleted, 20 * 23)
+        XCTAssertEqual(WorkspaceModel.findBackupItems(in: courses).count, 20 * 5)
+    }
+
     // MARK: - The contract
 
     func testThePruneHoldsAreWhatTheContractSays() async throws {
@@ -132,11 +220,13 @@ final class KeepFiveHoldsTests: BackupSpaceTestCase {
                 heldBackup = folder.appendingPathComponent(fileName)
             }
 
-            let letGo: () throws -> Void = try hold(heldBackup, by: heldBy, caseName: name)
+            let letGo: () async throws -> Void = try hold(
+                heldBackup, by: heldBy, sessionBegan: each["sessionBegan"] as? String, caseName: name
+            )
             CourseArchiver.pruneBackups(forCourseCode: "ICS3U", coursesDirectoryURL: courses)
             XCTAssertEqual(try backupNames(), names(existing, without: expectDeleted), name)
 
-            try letGo()
+            try await letGo()
             if let onceFree = each["expectDeletedOnceFree"] as? [String] {
                 CourseArchiver.pruneBackups(forCourseCode: "ICS3U", coursesDirectoryURL: courses)
                 XCTAssertEqual(
@@ -152,7 +242,9 @@ final class KeepFiveHoldsTests: BackupSpaceTestCase {
     // MARK: - Helpers
 
     /// Puts one of the contract's holds in force; the answer lets it go.
-    private func hold(_ backup: URL?, by kind: String, caseName: String) throws -> () throws -> Void {
+    private func hold(
+        _ backup: URL?, by kind: String, sessionBegan: String?, caseName: String
+    ) throws -> () async throws -> Void {
         switch kind {
         case "conversation":
             let held: URL = try XCTUnwrap(backup)
@@ -194,15 +286,39 @@ final class KeepFiveHoldsTests: BackupSpaceTestCase {
             return {
                 AssistMCPServer.isServing = false
             }
+        case "anotherCopy":
+            CourseActivity.beginCopy(folderPath: rootURL.path, courseCode: "ICS3U")
+            return {
+                CourseActivity.endCopy(folderPath: self.rootURL.path, courseCode: "ICS3U")
+            }
+        case "outsideBuild":
+            return try othersLease(kind: "build", taken: "2026-09-04T00:00:00.0000000Z")
+        case "sinceASessionBegan":
+            return try othersLease(kind: "assist", taken: try XCTUnwrap(sessionBegan))
+        case "waitingForItsPass":
+            let pass: Task<BackupSpaceKeeper.Outcome, Never> = startPass(
+                after: try XCTUnwrap(backup), settings: makeSettings()
+            )
+            return {
+                _ = await pass.value
+            }
         default:
             XCTFail("\(caseName): no such hold \(kind)")
             return {}
         }
     }
 
-    private func othersRecord(saying text: String) throws -> () throws -> Void {
+    private func othersRecord(saying text: String) throws -> () async throws -> Void {
         let name: String = "ICS3U.held-backup.\(try otherProgram())"
         try writeOthers(name, text)
+        return {
+            try FileManager.default.removeItem(at: self.activityFolder.appendingPathComponent(name))
+        }
+    }
+
+    private func othersLease(kind: String, taken: String) throws -> () async throws -> Void {
+        try writeOthersLease(kind: kind, taken: taken)
+        let name: String = WorkLeaseFiles.fileName(courseCode: "ICS3U", kind: kind, pid: try otherProgram())
         return {
             try FileManager.default.removeItem(at: self.activityFolder.appendingPathComponent(name))
         }

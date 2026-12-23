@@ -17,7 +17,13 @@ enum CourseArchiver {
     /// A teacher's OWN backups are never counted here and never pruned. They
     /// made those on purpose; deciding on their behalf that a backup from
     /// last month has expired is not the app's call to make.
-    static let mostBackupsKept: Int = 5
+    nonisolated static let mostBackupsKept: Int = 5
+
+    #if DEBUG
+    /// The pruning the last opening of a folder started, so a test can await
+    /// it. Nothing in the product reads it.
+    static var lastPrunedEveryCourse: Task<Int, Never>?
+    #endif
 
     /// Saves a copy of an entire course — and touches nothing: the course
     /// stays exactly where it is. Made on purpose before risky editing so
@@ -86,20 +92,13 @@ enum CourseArchiver {
     /// (`BackupSpaceKeeper.heldPaths`), and goes at a later pruning once it is
     /// free. When that cannot be told, nothing is deleted. The process an
     /// outside assistant talks to deletes nothing: it cannot see what the
-    /// app's windows hold.
+    /// app's windows hold. The app deletes for it (`pruneEveryCourse`).
     static func pruneBackups(
         forCourseCode courseCode: String,
         coursesDirectoryURL: URL,
         undoJournal: UndoJournal? = nil
     ) {
-        let backupsURL: URL = coursesDirectoryURL
-            .appendingPathComponent("_backups")
-            .appendingPathComponent(courseCode)
-        guard let contents = try? FileManager.default.contentsOfDirectory(
-            at: backupsURL,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        ) else {
+        guard let contents = filesInTheBackups(ofCourse: courseCode, coursesDirectoryURL: coursesDirectoryURL) else {
             return
         }
         // One sweep after the removals, every time (785b-8): the only way a
@@ -108,8 +107,100 @@ enum CourseArchiver {
         defer {
             SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
         }
+        deleteThosePastTheFive(
+            among: [courseCode: contents], coursesDirectoryURL: coursesDirectoryURL, undoJournal: undoJournal
+        )
+    }
+
+    /// `pruneBackups` for every course of a working folder, in one turn
+    /// (#1145, `backups.pruneHolds.appPrunes`): run when a window opens the
+    /// folder and in each space pass, because the process an outside
+    /// assistant talks to deletes nothing, and may be the only one that ever
+    /// saves a copy of a course. Answers how many went.
+    ///
+    /// The listing runs off the main actor, and only courses that hold more
+    /// than the five come back for the turn that asks and deletes, so an
+    /// ordinary folder costs the window nothing.
+    @discardableResult
+    static func pruneEveryCourse(coursesDirectoryURL: URL) async -> Int {
         if AssistMCPServer.isServing {
-            return
+            return 0
+        }
+        let crowded: [String] = await coursesWithMoreThanTheFive(coursesDirectoryURL: coursesDirectoryURL)
+        if crowded.isEmpty {
+            return 0
+        }
+        // From here to the end there is no `await`: one turn. Listed again,
+        // because a backup may have come or gone since.
+        var contents: [String: [URL]] = [:]
+        for courseCode in crowded {
+            contents[courseCode] = filesInTheBackups(ofCourse: courseCode, coursesDirectoryURL: coursesDirectoryURL)
+        }
+        let deleted: Int = deleteThosePastTheFive(among: contents, coursesDirectoryURL: coursesDirectoryURL)
+        if deleted > 0 {
+            WorkspaceModel.readTheBackupsAgain(inCoursesDirectory: coursesDirectoryURL)
+        }
+        return deleted
+    }
+
+    /// Starts `pruneEveryCourse` for a folder a window has just opened, and
+    /// returns at once; one sweep follows when something went.
+    static func startPruningEveryCourse(coursesDirectoryURL: URL) {
+        let pruning: Task<Int, Never> = Task {
+            let deleted: Int = await pruneEveryCourse(coursesDirectoryURL: coursesDirectoryURL)
+            if deleted > 0 {
+                SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
+            }
+            return deleted
+        }
+        #if DEBUG
+        lastPrunedEveryCourse = pruning
+        #endif
+    }
+
+    /// The codes of the courses with a backup past the five.
+    @concurrent
+    private static func coursesWithMoreThanTheFive(coursesDirectoryURL: URL) async -> [String] {
+        let backupsURL: URL = coursesDirectoryURL.appendingPathComponent("_backups")
+        let courseFolders: [URL] = (try? FileManager.default.contentsOfDirectory(
+            at: backupsURL, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
+        )) ?? []
+        var crowded: [String] = []
+        for courseFolder in courseFolders {
+            let courseCode: String = courseFolder.lastPathComponent
+            guard let contents = filesInTheBackups(ofCourse: courseCode, coursesDirectoryURL: coursesDirectoryURL) else {
+                continue
+            }
+            if !pastTheFive(among: contents, ofCourse: courseCode, notCounting: []).isEmpty {
+                crowded.append(courseCode)
+            }
+        }
+        return crowded
+    }
+
+    /// What is in one course's folder of backups, or nil when it does not list.
+    nonisolated private static func filesInTheBackups(ofCourse courseCode: String, coursesDirectoryURL: URL) -> [URL]? {
+        let backupsURL: URL = coursesDirectoryURL
+            .appendingPathComponent("_backups")
+            .appendingPathComponent(courseCode)
+        return try? FileManager.default.contentsOfDirectory(
+            at: backupsURL,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        )
+    }
+
+    /// Deletes the backups past the five of each course in `contents` that
+    /// nothing holds, and answers how many. Asked and deleted in one turn of
+    /// the main actor, so nothing can take hold of one between the two.
+    @discardableResult
+    private static func deleteThosePastTheFive(
+        among contents: [String: [URL]],
+        coursesDirectoryURL: URL,
+        undoJournal: UndoJournal? = nil
+    ) -> Int {
+        if AssistMCPServer.isServing {
+            return 0
         }
         // A zip a step on the Undo list names (#899 u7-2, `heldBy`) holds
         // that step's folder: never pruned while the step is on the list,
@@ -117,9 +208,37 @@ enum CourseArchiver {
         // own (#899 M1); a folder with no identifier has never had a step.
         let root: URL = coursesDirectoryURL.deletingLastPathComponent()
         guard let heldByTheList = UndoHeldByZip.zipsTheListMayNeed(root: root, journal: undoJournal) else {
-            return
+            return 0
         }
+        var leaving: [BackupItem] = []
+        for (courseCode, files) in contents {
+            leaving.append(contentsOf: pastTheFive(among: files, ofCourse: courseCode, notCounting: heldByTheList))
+        }
+        if leaving.isEmpty {
+            return 0
+        }
+        guard let heldPaths = BackupSpaceKeeper.heldPaths(of: leaving, inCoursesDirectory: coursesDirectoryURL) else {
+            return 0
+        }
+        var deleted: Int = 0
+        for backup in leaving where !heldPaths.contains(BackupSpace.comparablePath(backup.fileURL)) {
+            do {
+                try FileManager.default.removeItem(at: backup.fileURL)
+                deleted += 1
+            } catch {
+                // Tried again at the next pruning, as ever.
+                continue
+            }
+        }
+        return deleted
+    }
 
+    /// The assistant's backups past its five newest, and the menus' past
+    /// theirs, among one course's `contents`. `heldByTheList` (paths of zips
+    /// the Undo list names) are not counted.
+    nonisolated private static func pastTheFive(
+        among contents: [URL], ofCourse courseCode: String, notCounting heldByTheList: Set<String>
+    ) -> [BackupItem] {
         // ONLY the assistant's own backups are pruned.
         //
         // A teacher's backup is a decision — they pressed Back Up because they
@@ -171,24 +290,11 @@ enum CourseArchiver {
             }
             backups.append(backup)
         }
-        let pastTheFive: [BackupItem] = allButTheNewest(of: backups) + allButTheNewest(of: menuBackups)
-        if pastTheFive.isEmpty {
-            return
-        }
-        // Asked and deleted in one turn of the main actor, so nothing can
-        // take hold of one between the two.
-        guard let heldPaths = BackupSpaceKeeper.heldPaths(
-            of: pastTheFive, inCoursesDirectory: coursesDirectoryURL
-        ) else {
-            return
-        }
-        for backup in pastTheFive where !heldPaths.contains(BackupSpace.comparablePath(backup.fileURL)) {
-            try? FileManager.default.removeItem(at: backup.fileURL)
-        }
+        return allButTheNewest(of: backups) + allButTheNewest(of: menuBackups)
     }
 
     /// All but the `mostBackupsKept` newest of `backups`.
-    private static func allButTheNewest(of backups: [BackupItem]) -> [BackupItem] {
+    nonisolated private static func allButTheNewest(of backups: [BackupItem]) -> [BackupItem] {
         if backups.count <= mostBackupsKept {
             return []
         }

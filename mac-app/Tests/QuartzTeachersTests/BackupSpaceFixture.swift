@@ -163,6 +163,14 @@ class BackupSpaceTestCase: XCTestCase {
         try Data(text.utf8).write(to: activityFolder.appendingPathComponent(name))
     }
 
+    func writeOthersLease(kind: String, taken: String) throws {
+        let pid: Int32 = try otherProgram()
+        let start: String = ProcessLiveness.startTime(ofProcess: pid) ?? ""
+        try writeOthers(
+            WorkLeaseFiles.fileName(courseCode: "ICS3U", kind: kind, pid: pid), "\(pid)\nsleep\n\(taken)\n\(start)\n"
+        )
+    }
+
     func spaceLimit() throws -> [String: Any] {
         return try XCTUnwrap(try backupsContract()["spaceLimit"] as? [String: Any])
     }
