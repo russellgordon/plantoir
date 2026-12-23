@@ -257,6 +257,10 @@ if (-not $WithoutAssistantEngine) {
     Write-Host "The assistant's engine is in the published folder (llama\, $($AssistantEngineFiles.Count) files checked)." -ForegroundColor Green
 }
 
+# No compiled Python in the recipe the app carries (#808).
+& (Join-Path $PSScriptRoot 'check-no-bytecode.ps1') $publishDir
+if ($LASTEXITCODE -ne 0) { throw "The published folder carries compiled Python, or could not be checked for it (see above)." }
+
 # ---- Sign (our own binaries; third-party DLLs carry their makers' signatures)
 if ($Sign) {
     # plantoir-mcp.exe is ours too, and an unsigned executable sitting beside
