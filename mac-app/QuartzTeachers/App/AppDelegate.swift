@@ -46,6 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A key let go while another app is in front is never seen here, so
         // the Preview button must not go on saying Option is held (#504).
         OptionKeyWatcher.shared.appResignedActive()
+        // What is being typed in Course Settings is written now (#986).
+        SettingsAutosave.finishWhatIsBeingTypedEverywhere()
     }
 
     /// Which outside assistants are installed is asked again whenever the
@@ -295,6 +297,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static func quitWaitsAfterHaltingWhatOnlyPlans() -> Bool {
         FolderRenameRun.quitIsGoingAhead = true
         FolderRenameRun.haltEveryRunStillPlanning()
+        // What is being typed in Course Settings is written before the app
+        // goes (#986); called off above, the quit never comes here.
+        SettingsAutosave.finishWhatIsBeingTypedEverywhere()
         let workUnderWay: Bool = quitWaitsForWorkUnderWay(
             toolchainCopying: ToolchainReadiness.shared.anyCopyIsRunning,
             renamingAFolder: CourseActivity.anyFolderRenameSwapIsUnderWay,
@@ -303,13 +308,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A sheet's or form's change in hand, waiting for the list (#899
         // u7-11b-3): handed over, it cannot be called back, so it is made
         // before the app goes, as Windows waits for a change in hand.
-        return workUnderWay || ButtonWaitsForTheList.anyPressIsWaiting
+        return workUnderWay || ButtonWaitsForTheList.anyPressIsWaiting || SettingsAutosave.anyIsWriting
     }
 
     /// What a quit that answered `.terminateLater` waits for before it
     /// finishes: every tools copy (#476) and every Rename folder whose swap
     /// has begun (#899 U4b, U4b2-7) and every Go of Get Ready for the Start
-    /// of the Year whose copy is saved (#912 pm-7) to end, each an event,
+    /// of the Year whose copy is saved (#912 pm-7) and every write of Course
+    /// Settings (#986) to end, each an event,
     /// never a time. One function, so the quit's own
     /// wait is what the test runs (U4b part seven's review, L6).
     static func waitForWorkUnderWay() async {
@@ -317,6 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         await CourseActivity.waitForEveryFolderRenameSwap()
         await CourseActivity.waitForEveryStartOfYearRun()
         await ButtonWaitsForTheList.waitForEveryPress()
+        await SettingsAutosave.untilEveryWriteHasEnded()
     }
 
     /// The trail's last word from this process (#560), written as late as
