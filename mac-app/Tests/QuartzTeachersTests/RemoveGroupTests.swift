@@ -2,6 +2,16 @@ import SwiftUI
 import XCTest
 @testable import QuartzTeachers
 
+/// Whether a removal a test started has ended, watched beside what is held.
+@MainActor
+@Observable
+final class RemovalUnderWay {
+
+    // MARK: - Stored properties
+
+    var hasEnded: Bool = false
+}
+
 /// Remove Group (#1002): the group and every course in it go to Archived at
 /// once, in ONE step, and one Undo brings all of it back. Real folders, the
 /// list in a folder of its own, and every course read again from disk.
@@ -188,7 +198,198 @@ final class RemoveGroupTests: XCTestCase {
         return condition()
     }
 
+    /// True once the group's second course (ICS3U-2025) is being zipped;
+    /// false when the removal ended without that.
+    func secondCourseIsBeingZipped(by removal: RemovalUnderWay) async -> Bool {
+        while true {
+            if CourseActivity.courseIsBeingCopied(folderPath: root.path, courseCode: RemoveGroupTests.firstFolder) {
+                return true
+            }
+            if removal.hasEnded {
+                return false
+            }
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                withObservationTracking {
+                    _ = CourseActivity.activeCopies
+                    _ = removal.hasEnded
+                } onChange: {
+                    continuation.resume()
+                }
+            }
+        }
+    }
+
+    /// Whether another program finds a lease of Plantoir's on the course.
+    func isHeldForOtherPrograms(_ code: String) -> Bool {
+        return !WorkLeaseFiles.heldElsewhere(courseCode: code, coursesDirectory: coursesURL, ownPID: 0).isEmpty
+    }
+
+    func assertNothingIsHeld(_ message: String, line: UInt = #line) {
+        XCTAssertEqual(UndoHoldsInThisCopy.now().held, [], message, line: line)
+        for code in [RemoveGroupTests.firstFolder, RemoveGroupTests.secondFolder] {
+            XCTAssertFalse(isHeldForOtherPrograms(code), "\(message): \(code)", line: line)
+        }
+    }
+
+    /// Every page of the course is locked, as a reference course's are.
+    func assertIsLocked(_ code: String, line: UInt = #line) {
+        let pageURL: URL = folder(of: code).appendingPathComponent("section1/index.md")
+        XCTAssertTrue(ReferenceLock.isLocked(pageURL), "\(code) can be written to", line: line)
+    }
+
+    /// A deploy of the course's Section 1 set for an hour from now.
+    func scheduleADeploy(of code: String) throws -> URL {
+        let label: String = ScheduledDeploy.agentLabel(courseCode: code, sectionNumber: 1, workingFolder: root)
+        let plist: [String: Any] = [
+            "Label": label,
+            "WorkingDirectory": root.path,
+            "ProgramArguments": [
+                "/Applications/Plantoir.app/Contents/MacOS/Plantoir",
+                ScheduledDeploy.runFlag,
+                ScheduledDeploy.scriptURL(label: label).path,
+                ScheduledDeploy.sectionFlag,
+                root.path,
+                code,
+                "1",
+            ],
+            "EnvironmentVariables": [
+                ScheduledDeploy.scheduledForKey: ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600))
+            ],
+        ]
+        let plistURL: URL = ScheduledDeploy.plistURL(label: label)
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: plistURL)
+        try Data("#!/bin/bash\n".utf8).write(to: ScheduledDeploy.scriptURL(label: label))
+        return plistURL
+    }
+
+    // MARK: - Functions: tests, the hold
+
+    /// While the second course is zipped the first is held whole, so what
+    /// starts work on it or removes it is greyed, here and in other programs.
+    func testEveryCourseIsHeldUntilTheRemovalEnds() async throws {
+        let workspace: WorkspaceModel = freshWorkspace()
+        let removal: RemovalUnderWay = RemovalUnderWay()
+        let removing: Task<Void, Error> = Task { @MainActor in
+            defer {
+                removal.hasEnded = true
+            }
+            try await removeTheGroup(in: workspace)
+        }
+
+        let isBeingZipped: Bool = await secondCourseIsBeingZipped(by: removal)
+        XCTAssertTrue(isBeingZipped, "the second course was never zipped")
+        XCTAssertFalse(workspace.isBeingCopied(RemoveGroupTests.secondFolder), "the first zip is done")
+        XCTAssertTrue(workspace.isBeingUndone(RemoveGroupTests.secondFolder), "Remove Course is offered on the first course")
+        XCTAssertTrue(
+            workspace.isBeingUndone(RemoveGroupTests.secondFolder, section: 1), "Preview is offered on the first course"
+        )
+        XCTAssertTrue(isHeldForOtherPrograms(RemoveGroupTests.secondFolder), "another program may start on it")
+        XCTAssertFalse(workspace.isBeingUndone(RemoveGroupTests.keptFolder), "a course outside the group is free")
+
+        try await removing.value
+        XCTAssertNil(workspace.referenceGroupProblem?.sentence)
+        XCTAssertEqual(courseCodes(in: workspace), [RemoveGroupTests.keptFolder])
+        assertNothingIsHeld("after the removal")
+    }
+
+    /// One course held by an Undo: nothing is taken, removed or said.
+    func testOneCourseHeldAlreadyLeavesTheGroupAloneAndSaysNothing() async throws {
+        let before: [String: Data] = try snapshot()
+        let workspace: WorkspaceModel = freshWorkspace()
+        let made: ReferenceShelfGroup = try group(in: workspace)
+        let courses: [Course] = workspace.referenceCourses(in: made)
+        let undoing: UndoStepLease = UndoStepLease(
+            folderPath: FolderIdentity.canonicalPath(root.path), courseCode: RemoveGroupTests.firstFolder, section: nil
+        )
+        CourseActivity.beginUndoMove(undoing)
+
+        XCTAssertFalse(workspace.mayRemoveReferenceGroup(made))
+        try await removeTheGroup(in: workspace)
+        // Past the greyed item, the removal's own look.
+        let result: ScheduledDeployCleanup.GroupRemovalResult = await ScheduledDeployCleanup.removeGroup(
+            withID: RemoveGroupTests.groupID, courses: courses, coursesDirectoryURL: coursesURL, runner: FakeLaunchControl()
+        )
+
+        XCTAssertFalse(result.didRemove, "a course was removed from under an Undo")
+        XCTAssertNil(result.problem)
+        XCTAssertNil(workspace.referenceGroupProblem)
+        XCTAssertEqual(CourseActivity.activeUndoMoves, [undoing], "all or none: no other course stays held")
+        assertSame(try snapshot(), before)
+        XCTAssertEqual(archivedCodes(in: freshWorkspace()), [])
+        CourseActivity.endUndoMove(undoing)
+        XCTAssertTrue(workspace.mayRemoveReferenceGroup(made))
+    }
+
+    /// Another program building or deploying a course: found after the
+    /// taking, so every lease is let go again. An outside assistant's session
+    /// holds back no removal (#458).
+    func testAnotherProgramsBuildLeavesTheGroupAloneAndAnAssistantDoesNot() async throws {
+        let workspace: WorkspaceModel = freshWorkspace()
+        let leases: UndoHoldsTheLeaseTests = UndoHoldsTheLeaseTests()
+        try leases.writeLeaseOfAnotherProgram(
+            kind: WorkLeaseFiles.buildKind, sections: nil, course: RemoveGroupTests.firstFolder, root: root
+        )
+
+        try await removeTheGroup(in: workspace)
+
+        XCTAssertEqual(courseCodes(in: freshWorkspace()).count, 3, "removed from under another program's build")
+        XCTAssertNil(workspace.referenceGroupProblem)
+        XCTAssertEqual(UndoHoldsInThisCopy.now().held, [])
+
+        let leaseURL: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: coursesURL).appendingPathComponent(
+            WorkLeaseFiles.fileName(courseCode: RemoveGroupTests.firstFolder, kind: WorkLeaseFiles.buildKind, pid: getppid())
+        )
+        try FileManager.default.removeItem(at: leaseURL)
+        try leases.writeLeaseOfAnotherProgram(
+            kind: WorkLeaseFiles.assistKind, sections: nil, course: RemoveGroupTests.firstFolder, root: root
+        )
+        try await removeTheGroup(in: workspace)
+        XCTAssertEqual(courseCodes(in: freshWorkspace()), [RemoveGroupTests.keptFolder])
+    }
+
     // MARK: - Functions: tests, the removal
+
+    /// A deploy set for later goes with its course, the banner names the
+    /// course, and Undo sets it again.
+    func testADeploySetForLaterIsTurnedOffAndUndoSetsItAgain() async throws {
+        let workspace: WorkspaceModel = freshWorkspace()
+        // Set after the folder is read: reading it turns off a reference
+        // course's deploys.
+        let plistURL: URL = try scheduleADeploy(of: RemoveGroupTests.secondFolder)
+        var displayCode: String = ""
+        for course in workspace.courses where course.code == RemoveGroupTests.secondFolder {
+            displayCode = course.displayCode
+        }
+
+        try await removeTheGroup(in: workspace)
+
+        XCTAssertNil(workspace.referenceGroupProblem?.sentence)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: plistURL.path), "the deploy is still set")
+        XCTAssertEqual(workspace.turnedOffDeployBanners.count, 1)
+        let banner: TurnedOffDeployBanner = try XCTUnwrap(workspace.turnedOffDeployBanners.first)
+        XCTAssertNil(banner.sectionNumber)
+        XCTAssertEqual(banner.course, displayCode, "the banner names the course")
+
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: FakeLaunchControl()))
+        let undone: UndoOutcome = await UndoLeaseTaking.move(.backward, in: journal(), resolveRoot: resolve(), places: places)
+        XCTAssertEqual(undone, .undone(seq: 1))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: plistURL.path), "Undo must set the deploy again")
+    }
+
+    /// An archive is called gone only when Archived was listed: one that
+    /// cannot be listed just then drops no entry.
+    func testAnArchivedFolderThatCannotBeListedDropsNoEntry() async throws {
+        let workspace: WorkspaceModel = freshWorkspace()
+        try await removeTheGroup(in: workspace)
+        let backupsPath: String = coursesURL.appendingPathComponent("_backups").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: backupsPath)
+
+        let problem: String? = workspace.makeReferenceGroup(named: "Department shares")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: backupsPath)
+        XCTAssertNil(problem)
+        XCTAssertEqual(arrangement.archivedGroups.count, 2)
+    }
 
     func testTheGroupAndItsCoursesGoToArchivedInOneStepAndUndoAndRedoMoveAllOfIt() async throws {
         let before: [String: Data] = try snapshot()
@@ -246,6 +447,7 @@ final class RemoveGroupTests: XCTestCase {
         XCTAssertNotNil(workspace.referenceGroupProblem, "the teacher is told")
         assertSame(try snapshot(), before)
         XCTAssertEqual(archivedCodes(in: freshWorkspace()), [], "no archive is left behind")
+        assertNothingIsHeld("after a failure")
         XCTAssertEqual(try journal().read().records.count, 0)
     }
 
@@ -271,9 +473,12 @@ final class RemoveGroupTests: XCTestCase {
         let nextLaunch: UndoJournal = UndoJournal(
             folderURL: listFolder.appendingPathComponent("list"), processIsAlive: { _ in false }
         )
+        assertNothingIsHeld("after the step was cut off")
         await UndoRecoveryLeases.recoverHolding(nextLaunch, resolveRoot: resolve(), places: UndoMemoryPlaces())
 
         assertSame(try snapshot(), before)
+        assertIsLocked(RemoveGroupTests.firstFolder)
+        assertIsLocked(RemoveGroupTests.secondFolder)
         let back: WorkspaceModel = freshWorkspace()
         XCTAssertEqual(courseCodes(in: back).count, 3)
         XCTAssertEqual(archivedCodes(in: back), [])

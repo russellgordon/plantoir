@@ -13037,6 +13037,14 @@ taken before the list's, and both are held inside one detached task, so the
 main actor never waits for a lock whose holder needs the main actor. Any
 failure before the step takes the new archives away again.
 
+Every course of the group is held whole, all or none, from the first look until
+the removal ends (`ScheduledDeployCleanup.removeGroup`, the lease its Undo takes,
+#1127): while one course is zipped, Preview, Back Up Now and Remove Course are
+greyed on the others too, and other programs see the lease. If one is held
+already, nothing is removed and nothing is said; Remove Group is greyed by the
+same look. The one hold the menu cannot show is another program's build or
+deploy, whose lease is read from disk after the press.
+
 `archivedGroups` in `reference-shelf.json` says which group each archive's
 course was in, for Archived to draw (1002-c). Restore takes its entry out in
 its own step. Delete Archive writes nothing: an entry whose archive is neither

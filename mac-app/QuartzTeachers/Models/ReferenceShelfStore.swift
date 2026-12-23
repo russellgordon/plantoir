@@ -262,13 +262,18 @@ nonisolated enum ReferenceShelfStore {
         if let refusal = apply(&arrangement) {
             return .refused(refusal)
         }
+        // Listed once for the change, not once per entry.
+        var archives: ArchivesListed = ArchivesListed()
+        if !arrangement.archivedGroups.isEmpty {
+            archives = ArchivesListed.read(inCoursesDirectory: coursesDirectoryURL)
+        }
         arrangement = ReferenceShelf.pruned(
             arrangement,
             folderIsThere: { folderName in
                 return ReferenceShelfStore.folderIsThere(folderName, inCoursesDirectory: coursesDirectoryURL)
             },
             archiveIsThere: { archiveName in
-                return ReferenceShelfStore.archiveIsThere(archiveName, inCoursesDirectory: coursesDirectoryURL)
+                return archives.mayHold(archiveName)
             }
         )
 
@@ -413,26 +418,53 @@ nonisolated enum ReferenceShelfStore {
         return false
     }
 
-    /// Whether an archive is under Archived (`courses/_backups/<folder>/`),
-    /// or held for an Undo or for the step that will list it.
-    static func archiveIsThere(_ archiveName: String, inCoursesDirectory coursesDirectoryURL: URL) -> Bool {
-        let fileManager: FileManager = FileManager.default
-        let heldURL: URL = coursesDirectoryURL.deletingLastPathComponent()
-            .appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
-        if fileManager.fileExists(atPath: heldURL.appendingPathComponent(archiveName).path) {
-            return true
+    /// The archives under Archived (`courses/_backups/<folder>/`), and those
+    /// held there for an Undo or for the step that will list them
+    /// (`UndoHeldByZip.heldPlace` is a folder of it), as one listing.
+    struct ArchivesListed {
+
+        // MARK: - Stored properties
+
+        var names: Set<String> = []
+
+        /// A folder that is there could not be listed just now, so no
+        /// archive may be called gone.
+        var isIncomplete: Bool = false
+
+        // MARK: - Functions
+
+        /// False only when the archive is known to be gone.
+        func mayHold(_ archiveName: String) -> Bool {
+            return isIncomplete || names.contains(archiveName)
         }
-        let backupsURL: URL = coursesDirectoryURL.appendingPathComponent("_backups", isDirectory: true)
-        guard let folderNames = try? fileManager.contentsOfDirectory(atPath: backupsURL.path) else {
-            return false
-        }
-        for folderName in folderNames {
-            let archiveURL: URL = backupsURL.appendingPathComponent(folderName).appendingPathComponent(archiveName)
-            if fileManager.fileExists(atPath: archiveURL.path) {
-                return true
+
+        static func read(inCoursesDirectory coursesDirectoryURL: URL) -> ArchivesListed {
+            let fileManager: FileManager = FileManager.default
+            let backupsURL: URL = coursesDirectoryURL.appendingPathComponent("_backups", isDirectory: true)
+            var listed: ArchivesListed = ArchivesListed()
+            let folderNames: [String]
+            do {
+                folderNames = try fileManager.contentsOfDirectory(atPath: backupsURL.path)
+            } catch CocoaError.fileReadNoSuchFile {
+                return listed
+            } catch {
+                listed.isIncomplete = true
+                return listed
             }
+            for folderName in folderNames {
+                let folderURL: URL = backupsURL.appendingPathComponent(folderName)
+                var isAFolder: ObjCBool = false
+                if !fileManager.fileExists(atPath: folderURL.path, isDirectory: &isAFolder) || !isAFolder.boolValue {
+                    continue
+                }
+                do {
+                    listed.names.formUnion(try fileManager.contentsOfDirectory(atPath: folderURL.path))
+                } catch {
+                    listed.isIncomplete = true
+                }
+            }
+            return listed
         }
-        return false
     }
 
     /// Tells every window on that folder to read the shelf again.

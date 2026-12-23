@@ -183,8 +183,14 @@ extension WorkspaceModel {
         guard let workspaceURL else {
             return false
         }
+        let inTheGroup: [Course] = referenceCourses(in: group)
+        if ScheduledDeployCleanup.isAnyHeldInThisCopy(
+            ScheduledDeployCleanup.leasesOfAGroup(inTheGroup, workingFolderURL: workspaceURL)
+        ) {
+            return false
+        }
         var coursePaths: [String] = []
-        for course in referenceCourses(in: group) {
+        for course in inTheGroup {
             if restoreFromArchivedWaits(course.code) || CourseActivity.courseIsBusy(
                 folderPath: workspaceURL.path, courseCode: course.code
             ) {
@@ -224,6 +230,9 @@ extension WorkspaceModel {
         let result: ScheduledDeployCleanup.GroupRemovalResult = await ScheduledDeployCleanup.removeGroup(
             withID: id, courses: leaving, coursesDirectoryURL: coursesDirectoryURL, runner: runner
         )
+        if result.wasHeld {
+            return
+        }
         if !result.didRemove {
             let sentence: String = result.problem ?? ReferenceGroupWording.couldNotSaveGroups
             ActivityTrail.note(

@@ -449,6 +449,24 @@ enum ScheduledDeployCleanup {
             plannedByCourse.append((course: course, planned: planned))
             deploys.append(contentsOf: planned.deploys)
         }
+        // Every course is held whole until the removal ends, all or none, as
+        // its Undo holds them (#1127): while one is zipped, nothing starts on
+        // another. Nothing is awaited between the look and the taking.
+        let leases: [UndoStepLease] = leasesOfAGroup(courses, workingFolderURL: workingFolderURL)
+        if isAnyHeldInThisCopy(leases) {
+            return GroupRemovalResult(wasHeld: true)
+        }
+        for lease in leases {
+            CourseActivity.beginUndoMove(lease)
+        }
+        defer {
+            for lease in leases {
+                CourseActivity.endUndoMove(lease)
+            }
+        }
+        if await isAnyBuiltElsewhere(leases) {
+            return GroupRemovalResult(wasHeld: true)
+        }
         do {
             try await CourseArchiver.archiveAndRemoveGroup(
                 withID: groupID, courses: courses, coursesDirectoryURL: coursesDirectoryURL,
@@ -496,6 +514,48 @@ enum ScheduledDeployCleanup {
         return GroupRemovalResult(didRemove: true, stoppedCourses: stoppedCourses)
     }
 
+    /// The whole-course lease of each course of a group.
+    static func leasesOfAGroup(_ courses: [Course], workingFolderURL: URL) -> [UndoStepLease] {
+        let folderPath: String = FolderIdentity.canonicalPath(workingFolderURL.path)
+        var leases: [UndoStepLease] = []
+        for course in courses {
+            leases.append(UndoStepLease(folderPath: folderPath, courseCode: course.code.uppercased(), section: nil))
+        }
+        return leases
+    }
+
+    /// Whether anything this copy of Plantoir is doing, an Undo among it,
+    /// holds one of `leases`: what Remove Group is greyed by.
+    static func isAnyHeldInThisCopy(_ leases: [UndoStepLease]) -> Bool {
+        let holds: UndoHoldsInThisCopy = UndoHoldsInThisCopy.now()
+        for lease in leases {
+            for work in holds.held where lease.meets(
+                folderPath: work.folderPath, courseCode: work.courseCode, section: work.section
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Whether another program is building or deploying one of the courses,
+    /// read off the main actor. An outside assistant's session holds back no
+    /// removal (#458's ruling 2), and neither does a preview only up there.
+    @concurrent
+    nonisolated private static func isAnyBuiltElsewhere(_ leases: [UndoStepLease]) async -> Bool {
+        for lease in leases {
+            let coursesDirectory: URL = URL(fileURLWithPath: lease.folderPath, isDirectory: true)
+                .appendingPathComponent("courses", isDirectory: true)
+            for holding in WorkLeaseFiles.heldElsewhere(courseCode: lease.courseCode, coursesDirectory: coursesDirectory) {
+                let kind: String = holding.kind.lowercased()
+                if kind == WorkLeaseFiles.buildKind || kind == WorkLeaseFiles.publishKind {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
     /// What became of a group's removal.
     struct GroupRemovalResult {
 
@@ -511,6 +571,10 @@ enum ScheduledDeployCleanup {
 
         /// Why nothing was removed, in words for the teacher.
         var problem: String?
+
+        /// True when a course of the group was held by other work, so nothing
+        /// was removed and nothing is said: Remove Group is greyed meanwhile.
+        var wasHeld: Bool = false
     }
 
     /// The deploys set for later a removal turns off, each planned as an
