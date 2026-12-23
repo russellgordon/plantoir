@@ -248,12 +248,13 @@ enum SettingsPane: String {
     /// it shows (#1028). Chosen by measuring each pane from 500 to 660
     /// points wide: Obsidian and Other Assistants are as wide as it takes
     /// for their first sentence not to leave a word or two on a line of its
-    /// own, and Assistant, with the longest explanations, is the widest.
+    /// own, and Assistant is as wide as it takes for the size of either
+    /// download to stay on the line that offers it.
     /// Every pane button fits in the narrowest.
     var width: CGFloat {
         switch self {
         case .assistant:
-            return 600
+            return 650
         case .preview:
             return 540
         case .obsidian:

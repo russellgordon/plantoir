@@ -4623,9 +4623,8 @@ brought to match in stage 3.
   screen stays where it was put, and one on the upper of two stacked
   displays whose bottom hangs onto the lower display's visible area is
   not lifted when a taller pane grows it (the fourth review found a
-  300 pt jump there, with nothing hidden). HIG, Windows:
-  people "can reposition them", and "the system remembers window size and
-  placement". The second version moved it on every one of those
+  300 pt jump there, with nothing hidden). HIG, Windows,
+  macOS: "People can move a window by dragging the frame". The second version moved it on every one of those
   notifications, and the third review found it snapped back on every
   click. (AppKit's own `constrainFrameRect(_:to:)` keeps only the top edge
   on screen, so it does not cover the bottom.) `LayoutAndSmallBehaviourTests`
@@ -4641,13 +4640,16 @@ brought to match in stage 3.
 
   **The width changes with the pane too (#1028).** As in Safari's
   Settings, choosing a pane gives the window that pane's width: Assistant
-  600, Obsidian 580, Other Assistants 560, Preview and Deploying 540.
+  650, Obsidian 580, Other Assistants 560, Preview and Deploying 540.
   Nothing is stored and the window has no resize handle. A wider pane
   grows the window to the right from its left edge, so the rule above
   holds across the screen as well (`leftAfterResize`,
   `rightEdgeIsShown`, `SettingsWindowLift.owedAcross`): it moves left only
   when widening hid its right edge on every display, just far enough, and
-  goes back when a narrower pane is chosen. Measured on the running window
+  goes back when a narrower pane is chosen. A pane chosen while Settings
+  is closed resizes the window before it is shown (measured), and the same
+  rule holds then (`hasBeenShown`); only a window never yet shown is left
+  to AppKit. Measured on the running window
   on a real display on 2026-12-23: each pane change is one resize with no
   size in between, so there is no animation for Reduce Motion to stop.
 

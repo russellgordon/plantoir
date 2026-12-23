@@ -219,8 +219,7 @@ enum SettingsPaneHeight {
     /// a taller pane never hides more than was hidden before. Never so far
     /// its title bar leaves the top. Where the person put the window is
     /// never, by itself, a reason to move it: the HIG's Windows page,
-    /// "people can reposition them", and "the system remembers window
-    /// size and placement".
+    /// under macOS, "People can move a window by dragging the frame".
     ///
     /// Across the screen the rule is the same (#1028): a wider pane grows
     /// the window to the right from its left edge, so its right edge is
@@ -437,6 +436,12 @@ final class SettingsWindowPlacement {
     /// `didMoveNotification` that move posts is not taken for the person's.
     @ObservationIgnored var isMovingTheWindowItself: Bool = false
 
+    /// Whether the window has been shown since it was made. Until then
+    /// AppKit is still giving it its place, so it is left alone; from then
+    /// on that place is kept, also while Settings is closed and a pane
+    /// chosen elsewhere (a course's Open Settings…) resizes it (#1028).
+    @ObservationIgnored var hasBeenShown: Bool = false
+
     @ObservationIgnored let center: NotificationCenter
 
     @ObservationIgnored var observers: [NSObjectProtocol] = []
@@ -476,18 +481,23 @@ final class SettingsWindowPlacement {
         }
         observers = []
         frameBeforeResize = window.frame
-        let capNames: [Notification.Name] = [
-            NSWindow.didChangeScreenNotification,
-            NSWindow.didBecomeKeyNotification,
-        ]
-        for name in capNames {
-            let observer: NSObjectProtocol = center.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.refreshCap()
-                }
+        let becameKey: NSObjectProtocol = center.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: window, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.hasBeenShown = true
+                self?.refreshCap()
             }
-            observers.append(observer)
         }
+        observers.append(becameKey)
+        let changedScreen: NSObjectProtocol = center.addObserver(
+            forName: NSWindow.didChangeScreenNotification, object: window, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.refreshCap()
+            }
+        }
+        observers.append(changedScreen)
         let resized: NSObjectProtocol = center.addObserver(
             forName: NSWindow.didResizeNotification, object: window, queue: nil
         ) { [weak self] _ in
@@ -552,6 +562,9 @@ final class SettingsWindowPlacement {
         guard let window, !isMovingTheWindowItself else {
             return
         }
+        if window.isVisible {
+            hasBeenShown = true
+        }
         let now: NSRect = window.frame
         guard let known = frameBeforeResize else {
             frameBeforeResize = now
@@ -570,11 +583,14 @@ final class SettingsWindowPlacement {
         guard let window else {
             return
         }
+        if window.isVisible {
+            hasBeenShown = true
+        }
         let after: NSRect = window.frame
         let before: NSRect = frameBeforeResize ?? after
         frameBeforeResize = after
         // A person dragging an edge is placing the window themselves.
-        if window.isVisible && !window.inLiveResize, let visible = visibleFrame() {
+        if hasBeenShown && !window.inLiveResize, let visible = visibleFrame() {
             var shownAreas: [NSRect] = []
             for area in screens() {
                 shownAreas.append(area.visibleFrame)

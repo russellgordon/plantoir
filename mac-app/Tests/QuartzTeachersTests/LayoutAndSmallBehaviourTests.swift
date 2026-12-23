@@ -336,7 +336,7 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
         for size in [assistant, preview, obsidian, deploying, otherAssistants] {
             XCTAssertGreaterThan(size.height, 100, "a pane folded to nothing")
         }
-        XCTAssertEqual(assistant.width, 600)
+        XCTAssertEqual(assistant.width, 650)
         XCTAssertEqual(preview.width, 540)
         XCTAssertEqual(obsidian.width, 580)
         XCTAssertEqual(deploying.width, 540)
@@ -363,7 +363,7 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
         SettingsPane.select(.preview)
         let previewAgain: NSSize = LayoutAndSmallBehaviourTests.settingsViewSize()
         print("LayoutAndSmallBehaviourTests: the Settings view is \(preview) on Preview and \(assistant) on Assistant")
-        XCTAssertEqual(assistant.width - preview.width, 60, accuracy: 0.5, "the Settings view is not as wide as the chosen pane")
+        XCTAssertEqual(assistant.width - preview.width, 110, accuracy: 0.5, "the Settings view is not as wide as the chosen pane")
         XCTAssertGreaterThan(assistant.height, preview.height + 100, "the Settings view is not as tall as the chosen pane")
         XCTAssertEqual(previewAgain, preview, "coming back to a pane did not bring back its size")
     }
@@ -865,5 +865,33 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
         shown.resize(toHeight: 300)
         XCTAssertEqual(shown.window.frame.height, 300, accuracy: 0.5)
         XCTAssertEqual(shown.window.askedOrigins, [], "a window left low was moved by a resize that did not grow it")
+    }
+
+    /// A pane changed while Settings is closed (a course's Open Settings…
+    /// asks for Deploying) resizes the window before it is shown again. It
+    /// is kept on the screen then too (#1028).
+    func testAPaneChangedWhileSettingsIsClosedKeepsTheWindowOnTheScreen() throws {
+        let shown: ShownSettingsWindow = ShownSettingsWindow(bottomAboveTheVisibleArea: 100)
+        defer {
+            shown.close()
+        }
+        shown.center.post(name: NSWindow.didBecomeKeyNotification, object: shown.window)
+        shown.window.orderOut(nil)
+        XCTAssertFalse(shown.window.isVisible, "the window is still shown, so nothing about a closed one is tested")
+        shown.resize(toHeight: 700)
+        let moved: NSPoint = try XCTUnwrap(shown.window.askedOrigins.last, "a taller pane chosen while Settings was closed pushed its bottom off the screen and it was not moved")
+        XCTAssertEqual(moved.y, shown.visible.minY, accuracy: 0.5)
+    }
+
+    /// Before it is shown for the first time the window has no place of the
+    /// person's to keep: AppKit is still making it, so it is not moved.
+    func testASettingsWindowNotYetShownIsNotMoved() {
+        let shown: ShownSettingsWindow = ShownSettingsWindow(bottomAboveTheVisibleArea: 100)
+        defer {
+            shown.close()
+        }
+        shown.window.orderOut(nil)
+        shown.resize(toHeight: 700)
+        XCTAssertEqual(shown.window.askedOrigins, [], "a window not yet shown was moved")
     }
 }
