@@ -171,6 +171,11 @@ internal sealed class UndoRedoHostAsking(Action<string>? diagnostic = null)
                 _cameToTheFront = false;
                 _asked.Clear();
             }
+            if (now is null) return;
+            bool IsEarlier(UndoRedoAsked state) => state.ListFolder == now.ListFolder && state != now;
+            _asked.RemoveWhere(IsEarlier);
+            foreach (UndoRedoAsked state in _kept.Keys.Where(IsEarlier).ToList()) _kept.Remove(state);
+            foreach (UndoRedoAsked state in _newestAskingFor.Keys.Where(IsEarlier).ToList()) _newestAskingFor.Remove(state);
         }
     }
 
@@ -241,6 +246,11 @@ internal sealed class UndoRedoHostAsking(Action<string>? diagnostic = null)
                 _kept[answer.Asked] = answer;
             }
             await landed(answer.Asked).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            // Nothing awaits an asking, so this is the last place its failure can be seen. The kind only: no address, no token.
+            (diagnostic ?? UndoReach.Diagnostic)?.Invoke($"undo could not use the host's answer about a Redo Deploy: {error.GetType().Name}");
         }
         finally
         {
