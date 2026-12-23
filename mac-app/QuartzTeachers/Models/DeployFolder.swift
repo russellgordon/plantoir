@@ -181,7 +181,8 @@ final class DeployFolderWatch {
     }
 }
 
-/// Runs `look` at each event after which a folder may have gone or come back:
+/// Runs `look` at each event after which a folder may have gone or come back
+/// (a deploy folder, or any folder of a trail):
 /// a window coming to the front (the teacher was in the Finder), and a drive
 /// connected or disconnected.
 struct LooksAgainAtDeployFolders: ViewModifier {

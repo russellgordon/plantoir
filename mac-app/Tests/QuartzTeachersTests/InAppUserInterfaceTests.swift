@@ -146,9 +146,14 @@ final class InAppUserInterfaceTests: XCTestCase {
             to: screenshotDirectory + "/05-font-previews.png"
         )
 
-        // 5c. Render the Finder-style path bar for visual review.
+        // 5c. Render the Finder-style path bar for visual review, once each
+        // folder's name and icon have been looked up.
+        let desktop: URL = URL(fileURLWithPath: NSHomeDirectory() + "/Desktop")
+        FolderCrumbLooks.shared.look(atTrail: FinderPathBarView.ancestorPaths(for: desktop))
+        await settle()
         try WindowCapture.captureView(
-            FinderPathBarView(folderURL: URL(fileURLWithPath: NSHomeDirectory() + "/Desktop")).pathRow                .padding(12)
+            FinderPathBarView(folderURL: desktop).pathRow
+                .padding(12)
                 .background(.white),
             size: CGSize(width: 560, height: 44),
             to: screenshotDirectory + "/08-path-bar.png"

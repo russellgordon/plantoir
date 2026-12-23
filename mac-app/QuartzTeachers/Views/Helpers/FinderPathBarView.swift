@@ -1,6 +1,105 @@
 import AppKit
+import Observation
 import SwiftUI
 import UniformTypeIdentifiers
+
+/// What the disk said about one folder of a trail.
+struct FolderCrumb: Sendable {
+
+    // MARK: - Stored properties
+
+    let isThere: Bool
+
+    /// The name the Finder shows, such as "Macintosh HD" for "/".
+    let name: String
+
+    let icon: NSImage
+}
+
+/// What was found the last time each folder of a trail was looked at, one
+/// answer for the whole app.
+///
+/// The disk is asked off the main actor, because a network drive that has
+/// stopped answering can hold the question for half a minute. Meanwhile the
+/// last answer stands. A trail's folders are asked about one after another,
+/// so a drive that does not answer holds one thread and not one per folder.
+@Observable
+@MainActor
+final class FolderCrumbLooks {
+
+    // MARK: - Stored properties
+
+    static let shared: FolderCrumbLooks = FolderCrumbLooks()
+
+    /// The last answer for each folder looked at, by its path.
+    private(set) var crumbs: [String: FolderCrumb] = [:]
+
+    /// The trails being looked at now.
+    @ObservationIgnored private var beingLookedAt: Set<[String]> = []
+
+    /// Trails asked about again while a look was running. That look may have
+    /// started before the drive came back, so another follows it.
+    @ObservationIgnored private var askedAgain: Set<[String]> = []
+
+    /// Asks the disk about one folder. A test hands in its own.
+    @ObservationIgnored private let askAbout: @Sendable (String) -> FolderCrumb
+
+    // MARK: - Initializer
+
+    init(askAbout: @escaping @Sendable (String) -> FolderCrumb = FolderCrumbLooks.askTheDisk) {
+        self.askAbout = askAbout
+    }
+
+    // MARK: - Functions
+
+    /// A folder that is gone gets a plain folder's icon: the Finder's own
+    /// lookup would draw a blank document.
+    nonisolated static func askTheDisk(path: String) -> FolderCrumb {
+        let isThere: Bool = FileManager.default.fileExists(atPath: path)
+        var icon: NSImage = NSWorkspace.shared.icon(for: UTType.folder)
+        if isThere {
+            icon = NSWorkspace.shared.icon(forFile: path)
+        }
+        return FolderCrumb(isThere: isThere, name: FileManager.default.displayName(atPath: path), icon: icon)
+    }
+
+    /// Looks at a trail's folders again and returns at once; each answer
+    /// arrives in `crumbs`.
+    func look(atTrail paths: [String]) {
+        if beingLookedAt.contains(paths) {
+            askedAgain.insert(paths)
+            return
+        }
+        beingLookedAt.insert(paths)
+        Task { @MainActor in
+            await askAboutEach(of: paths)
+            while askedAgain.remove(paths) != nil {
+                await askAboutEach(of: paths)
+            }
+            beingLookedAt.remove(paths)
+        }
+    }
+
+    private func askAboutEach(of paths: [String]) async {
+        let askAbout: @Sendable (String) -> FolderCrumb = self.askAbout
+        for path in paths {
+            crumbs[path] = await Task.detached(priority: .userInitiated) {
+                return askAbout(path)
+            }.value
+        }
+    }
+
+    /// What a crumb shows: the last answer, or, before the first one, a plain
+    /// folder with the name its path gives it.
+    func crumb(forFolder path: String) -> FolderCrumb {
+        if let known = crumbs[path] {
+            return known
+        }
+        return FolderCrumb(
+            isThere: true, name: (path as NSString).lastPathComponent, icon: NSWorkspace.shared.icon(for: UTType.folder)
+        )
+    }
+}
 
 /// Shows a folder's location the way Finder's Path Bar does: each
 /// ancestor folder with its real Finder icon and localized name,
@@ -20,6 +119,10 @@ struct FinderPathBarView: View {
     var lastCrumbIsQuestioned: Bool = false
 
     var identifier: String = "finderPathBar"
+
+    /// What is known about each folder. Drawing reads it and never asks the
+    /// disk.
+    var looks: FolderCrumbLooks = FolderCrumbLooks.shared
 
     // MARK: - Computed properties
 
@@ -57,6 +160,12 @@ struct FinderPathBarView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Folder location: \(folderURL.path)")
         .accessibilityIdentifier(identifier)
+        .onChange(of: folderURL, initial: true) { _, newFolderURL in
+            looks.look(atTrail: FinderPathBarView.ancestorPaths(for: newFolderURL))
+        }
+        .modifier(LooksAgainAtDeployFolders {
+            looks.look(atTrail: ancestorPaths)
+        })
     }
 
     /// Every crumb named — what a teacher sees whenever there is room.
@@ -107,12 +216,12 @@ struct FinderPathBarView: View {
                         Image(systemName: "folder.badge.questionmark")
                             .foregroundStyle(.secondary)
                     } else {
-                        Image(nsImage: FinderPathBarView.icon(forFolder: ancestorPaths[index]))
+                        Image(nsImage: looks.crumb(forFolder: ancestorPaths[index]).icon)
                             .resizable()
                             .frame(width: 16, height: 16)
                     }
                     if namingEveryCrumb || index == ancestorPaths.count - 1 {
-                        Text(FileManager.default.displayName(atPath: ancestorPaths[index]))
+                        Text(looks.crumb(forFolder: ancestorPaths[index]).name)
                             .font(.callout)
                     }
                 }
@@ -129,13 +238,13 @@ struct FinderPathBarView: View {
                     Button("Show in Finder", systemImage: "finder") {
                         FinderPathBarView.revealInFinder(ancestorPaths[index])
                     }
-                    .disabled(!FileManager.default.fileExists(atPath: ancestorPaths[index]))
+                    .disabled(!looks.crumb(forFolder: ancestorPaths[index]).isThere)
                     // The "opens elsewhere" arrow, as against revealing the
                     // folder inside its parent.
                     Button("Open Folder", systemImage: "arrow.up.forward.app") {
                         FinderPathBarView.openInFinder(ancestorPaths[index])
                     }
-                    .disabled(!FileManager.default.fileExists(atPath: ancestorPaths[index]))
+                    .disabled(!looks.crumb(forFolder: ancestorPaths[index]).isThere)
                 }
                 .help(ancestorPaths[index])
             }
@@ -147,15 +256,6 @@ struct FinderPathBarView: View {
 
     func crumbIsQuestioned(at index: Int) -> Bool {
         return lastCrumbIsQuestioned && index == ancestorPaths.count - 1
-    }
-
-    /// The folder's own Finder icon, or a plain folder for one that is gone,
-    /// which the Finder's lookup would draw as a blank document.
-    static func icon(forFolder path: String) -> NSImage {
-        if FileManager.default.fileExists(atPath: path) {
-            return NSWorkspace.shared.icon(forFile: path)
-        }
-        return NSWorkspace.shared.icon(for: UTType.folder)
     }
 
     /// Opens a folder in Finder, as double-clicking it there would.
