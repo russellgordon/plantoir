@@ -1212,6 +1212,13 @@ public sealed class CourseConfiguration
     }
 
     /// <summary>
+    /// <see cref="AllDeployDestinations"/> of the settings as last read or
+    /// written, not as edited: what a deploy pressed now would use (#986).
+    /// </summary>
+    public List<DeployDestination> SavedDeployDestinations =>
+        LastReadOrWritten() is { } saved ? FromDictionary(saved).AllDeployDestinations : AllDeployDestinations;
+
+    /// <summary>
     /// The folder local-folder publishes land in; each section gets its own
     /// sectionN subfolder inside it.
     /// </summary>
@@ -1251,15 +1258,8 @@ public sealed class CourseConfiguration
     /// </summary>
     public static string? DeployFolderProblem(string rawPath)
     {
+        if (DeployFolderLocationProblem(rawPath) is { } problem) return problem;
         string path = rawPath.Trim();
-        if (path.Length == 0) return "Choose the folder this course deploys into.";
-        // #304 (mac #227): a partial path is refused BEFORE the folder is looked
-        // for. Directory.Exists would resolve it against THIS app's current
-        // folder while deploy.ps1 publishes from the working folder - checked
-        // in one place and published into another. IsPathFullyQualified also
-        // refuses drive-relative "C:out" and root-relative "\out".
-        if (!Path.IsPathFullyQualified(path))
-            return "That isn’t a full folder location — use Choose… to pick the folder.";
         if (File.Exists(path)) return "That’s a file — deploying needs a folder.";
         if (!Directory.Exists(path)) return "That folder doesn’t exist — use Choose… to pick or create one.";
         try
@@ -1272,6 +1272,25 @@ public sealed class CourseConfiguration
         {
             return "That folder can’t be written to — choose a different one.";
         }
+        return null;
+    }
+
+    /// <summary>
+    /// The part of <see cref="DeployFolderProblem"/> the location's text
+    /// answers by itself, without asking the disk (#986): nothing chosen, or a
+    /// partial path.
+    /// </summary>
+    public static string? DeployFolderLocationProblem(string rawPath)
+    {
+        string path = rawPath.Trim();
+        if (path.Length == 0) return "Choose the folder this course deploys into.";
+        // #304 (mac #227): a partial path is refused BEFORE the folder is looked
+        // for. Directory.Exists would resolve it against THIS app's current
+        // folder while deploy.ps1 publishes from the working folder - checked
+        // in one place and published into another. IsPathFullyQualified also
+        // refuses drive-relative "C:out" and root-relative "\out".
+        if (!Path.IsPathFullyQualified(path))
+            return "That isn’t a full folder location — use Choose… to pick the folder.";
         return null;
     }
 

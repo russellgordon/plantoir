@@ -1311,11 +1311,9 @@ public sealed partial class CourseSettingsView : UserControl
             // settings, shown here read-only and changed in File ▸ Settings ▸
             // Deploying (#491) — typed here, it changed every other course too.
             () => _window.Workspace.Settings.CloudflareAccountId,
-            () => Config.AdditionalDeployTargets, v => Config.AdditionalDeployTargets = v.ToList());
+            () => Config.AdditionalDeployTargets, v => Config.AdditionalDeployTargets = v.ToList(),
+            onScreen: () => _window.CourseSettingsOnScreen(_course)?._publishingChoice);
         _publishingChoice.Changed += MarkChanged;
-        // Its fields write their own setting as they are typed in.
-        _publishingChoice.FollowTypedFolders((box, key) =>
-            FollowTheEdit(box, key, key, () => box.Text, () => { }, new TypedText(box.Text), returnEndsIt: true));
         Form.Children.Add(_publishingChoice.Root);
 
         // -------- Footer --------

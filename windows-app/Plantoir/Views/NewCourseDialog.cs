@@ -673,6 +673,7 @@ public sealed class NewCourseDialog : ContentDialog
             () => _window.Workspace.Settings.CloudflareAccountId,
             () => _additionalDeployTargets,
             v => _additionalDeployTargets = v.ToList(),
+            onScreen: () => _publishingChoice,
             // A MISSING ID is a warning here, not a refusal (#739): the
             // sentence stays beside Open Settings… with accountIDCanWait after
             // it, and the first deploy refuses instead. One that cannot be an
@@ -681,6 +682,8 @@ public sealed class NewCourseDialog : ContentDialog
         _publishingChoice.Changed += RefreshCreateEnabled;
         // An ID typed or changed in Settings re-reads Create at once.
         _publishingChoice.AccountRefreshed += RefreshCreateEnabled;
+        // And so does a deploy folder found gone, or back (#986).
+        _publishingChoice.FoldersLookedAt += RefreshCreateEnabled;
         form.Children.Add(_publishingChoice.Root);
 
         // -------- Structure (long lists stay collapsed) --------

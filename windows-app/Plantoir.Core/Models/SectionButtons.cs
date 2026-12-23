@@ -56,12 +56,15 @@ public static class SectionButtons
     /// copy being zipped, the mac's <c>deployButtonIsEnabled</c>), or while this
     /// app saves a copy of the course (<paramref name="copying"/>, 873-9d3, the
     /// mac's <c>deployIsAvailable</c> 588), which adds no reason (ruling 7).
+    /// Nor while a folder the course deploys to cannot be used
+    /// (<paramref name="deployFoldersAreUsable"/>, #986), said last, as on the mac.
     /// </summary>
-    public static Look Deploy(bool deployUnderWay, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null)
+    public static Look Deploy(bool deployUnderWay, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null, bool deployFoldersAreUsable = true)
     {
         string? greyed = GreyedReason(notReady, renamingAFolder, heldReason);
-        return new Look(!deployUnderWay && !building && !copying && greyed is null,
-            greyed ?? (building ? BuildingElsewhere(courseCode) : DeployOrdinaryHelp),
-            greyed ?? "");
+        string? noFolder = deployFoldersAreUsable ? null : CourseSettingsWording.DeployFolderGone;
+        return new Look(!deployUnderWay && !building && !copying && greyed is null && noFolder is null,
+            greyed ?? (building ? BuildingElsewhere(courseCode) : noFolder ?? DeployOrdinaryHelp),
+            greyed ?? (building ? "" : noFolder ?? ""));
     }
 }

@@ -1,0 +1,39 @@
+<UserControl
+    x:Class="Plantoir.Views.FolderTrail"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- The one trail in the app: the working folder's under the main window,
+         the picker's candidate, and a course's deploy folder (#986). -->
+    <BreadcrumbBar x:Name="Crumbs" VerticalAlignment="Center" ItemClicked="Crumbs_ItemClicked">
+        <BreadcrumbBar.ItemTemplate>
+            <DataTemplate>
+                <!-- BreadcrumbBar generates its own BreadcrumbBarItem
+                     container per entry — this template supplies only
+                     that container's CONTENT, never another
+                     BreadcrumbBarItem (nesting one broke rendering
+                     entirely: every crumb fell back to the bound
+                     object's ToString()). Tooltip, context menu and
+                     double-click attach to this root panel instead. -->
+                <StackPanel Orientation="Horizontal" Spacing="6"
+                            ToolTipService.ToolTip="{Binding Path}"
+                            DoubleTapped="Crumb_DoubleTapped">
+                    <StackPanel.ContextFlyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem Text="Show in File Explorer" Click="CrumbShowInExplorer_Click" IsEnabled="{Binding IsThere}" />
+                            <MenuFlyoutItem Text="Open Folder" Click="CrumbOpenFolder_Click" IsEnabled="{Binding IsThere}" />
+                        </MenuFlyout>
+                    </StackPanel.ContextFlyout>
+                    <Grid Width="16" Height="16" VerticalAlignment="Center" Margin="0,2,0,0">
+                        <Image Source="{Binding Icon}" />
+                        <!-- A folder that is gone has no icon of its own. -->
+                        <FontIcon Glyph="&#xE8B7;" FontSize="16" Visibility="{Binding PlainFolder}" />
+                        <FontIcon Glyph="&#xE897;" FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Margin="0,3,0,0" Visibility="{Binding QuestionMark}" />
+                    </Grid>
+                    <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
+                </StackPanel>
+            </DataTemplate>
+        </BreadcrumbBar.ItemTemplate>
+    </BreadcrumbBar>
+</UserControl>

@@ -17,6 +17,12 @@ public static class CourseSettingsWording
     public const string LocaleCaption = "Used for dates and the words on your website’s own pages.";
     public const string ColourSchemeNoneChosen = "Standard colours (none chosen)";
 
+    /// <summary>
+    /// Under a deploy folder's trail when the folder can no longer be used,
+    /// and the help of a Deploy greyed for it (#986).
+    /// </summary>
+    public const string DeployFolderGone = "Select a new folder to make it possible to deploy your site.";
+
     // ---- Printing (#496; mac #454, #499) ------------------------------------
     // courseSettingsWording.printing*, pinned key by key by
     // PrintablePagesTests.EveryPrintingWordIsTheContracts, which fails on a

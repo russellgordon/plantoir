@@ -905,10 +905,6 @@ public sealed class SettingsAutosaveTests : IDisposable
         Assert.Equal(5, Regex.Matches(built, @"new TextBox\b").Count);
         Assert.Single(Regex.Matches(built, "orAfterAPause: true"));
         Assert.Contains("FollowTypedField(footerBox, \"footer_html\"", built);
-        Assert.Contains("_publishingChoice.FollowTypedFolders(", built);
-        string choice = AppSource("Views", "PublishingChoiceView.cs");
-        Assert.Contains("follow(_pathBox, \"deploy_folder_path\");", choice);
-        Assert.Contains("_followTypedFolder?.Invoke(folderBox, \"additional_deploy_targets\");", choice);
     }
 
     [Fact]

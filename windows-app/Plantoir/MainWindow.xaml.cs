@@ -149,6 +149,7 @@ public sealed partial class MainWindow : Window
         // Quitting here is closing the LAST window. Never when Windows itself
         // is ending the session: SessionEnding hears WM_QUERYENDSESSION first.
         Services.SessionEnding.Watch(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        Services.DriveChanges.Watch(WinRT.Interop.WindowNative.GetWindowHandle(this));
         AppWindow.Closing += AskBeforeQuittingThroughWork;
 
         Picker.Attach(this);
@@ -175,6 +176,7 @@ public sealed partial class MainWindow : Window
                 // window on the same section, would otherwise sit invisible
                 // here until something else happened to reload the tree.
                 if (Workspace.State == WorkspaceState.Ready) Sidebar.Refresh();
+                RefreshPathBar();   // the same folder: its crumbs are looked at again
                 ApplyMenuEnablement();
                 // #734: a build this window did not watch — the MCP server's, a
                 // terminal's, a scheduled run's — may have rewritten a section's
@@ -1441,53 +1443,7 @@ public sealed partial class MainWindow : Window
     private void RefreshPathBar()
     {
         if (Workspace.WorkspacePath is null) return;
-        var crumbs = FolderCrumb.ForPath(Workspace.WorkspacePath).ConvertAll(c => new PathBarCrumb(c));
-        FolderCrumbs.ItemsSource = crumbs;
-        _ = LoadCrumbIconsAsync(crumbs);
-    }
-
-    /// <summary>Populates each crumb's shell icon after the bar is already
-    /// showing names — a slow shell lookup should never delay the bar
-    /// itself, only fill in the icon once it arrives.</summary>
-    private static async Task LoadCrumbIconsAsync(List<PathBarCrumb> crumbs)
-    {
-        foreach (var crumb in crumbs)
-        {
-            crumb.Icon = await FolderIcons.ForPathAsync(crumb.Path);
-        }
-    }
-
-    /// <summary>Matches the mac's own path bar: a plain click selects
-    /// nothing. Revealing and opening are deliberately gated behind the
-    /// gestures a teacher already knows from their file manager — double-
-    /// click to open, right-click to reveal — not a bare click
-    /// (contracts/shared-rules.json -> workingFolderPathBar).</summary>
-    private void FolderCrumbs_ItemClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
-    {
-    }
-
-    private void CrumbShowInExplorer_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: PathBarCrumb crumb })
-        {
-            FolderActions.ShowInFileExplorer(crumb.Path);
-        }
-    }
-
-    private void CrumbOpenFolder_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: PathBarCrumb crumb })
-        {
-            FolderActions.OpenFolder(crumb.Path);
-        }
-    }
-
-    private void Crumb_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: PathBarCrumb crumb })
-        {
-            FolderActions.OpenFolder(crumb.Path);
-        }
+        WorkingFolderTrail.Show(Workspace.WorkspacePath);
     }
 
     // ---- Detail routing --------------------------------------------------
