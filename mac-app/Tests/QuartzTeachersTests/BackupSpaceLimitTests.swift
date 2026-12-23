@@ -4,7 +4,7 @@ import XCTest
 /// The limit on what a working folder's backups use (#1063): the contract's
 /// `backups.spaceLimit`, and the pass that keeps to it.
 @MainActor
-final class BackupSpaceLimitTests: XCTestCase {
+final class BackupSpaceLimitTests: BackupSpaceTestCase {
 
     // MARK: - Types
 
@@ -16,23 +16,6 @@ final class BackupSpaceLimitTests: XCTestCase {
         func moveToTrash(_ url: URL) throws -> URL {
             throw CocoaError(.featureUnsupported)
         }
-    }
-
-    // MARK: - Stored properties
-
-    private var rootURL: URL?
-
-    // MARK: - Setting up
-
-    override func tearDown() async throws {
-        UndoTrashLocation.override = nil
-        AssistActivity.store.active = nil
-        AssistActivity.store.heldBackups = nil
-        if let rootURL {
-            try? FileManager.default.removeItem(at: rootURL)
-        }
-        rootURL = nil
-        try await super.tearDown()
     }
 
     // MARK: - The contract
@@ -115,12 +98,10 @@ final class BackupSpaceLimitTests: XCTestCase {
     /// measuring: the oldest goes to the Trash, and is told on the trail
     /// without a size.
     func testAPassMovesTheOldestToTheTrashAndTheRestFit() async throws {
-        let courses: URL = try makeCourses()
-        let trash: URL = try useAFolderTrash()
-        let oldest: URL = try makeBackup("MPM2D_backup_2026-08-30_120000_menu-section1.zip", course: "MPM2D", megabytes: 400, in: courses)
-        let teachers: URL = try makeBackup("ICS3U_backup_2026-08-01_120000.zip", course: "ICS3U", megabytes: 300, in: courses)
-        let newest: URL = try makeBackup("ICS3U_backup_2026-09-02_120000_assistant-section1.zip", course: "ICS3U", megabytes: 400, in: courses)
-        let settings: AppSettings = try makeSettings()
+        let oldest: URL = try makeBackup("MPM2D_backup_2026-08-30_120000_menu-section1.zip", course: "MPM2D", megabytes: 400)
+        let teachers: URL = try makeBackup("ICS3U_backup_2026-08-01_120000.zip", course: "ICS3U", megabytes: 300)
+        let newest: URL = try makeBackup("ICS3U_backup_2026-09-02_120000_assistant-section1.zip", course: "ICS3U", megabytes: 400)
+        let settings: AppSettings = makeSettings()
 
         let outcome: BackupSpaceKeeper.Outcome = await BackupSpaceKeeper.start(
             after: newest, for: .assistant(sectionNumber: 1), coursesDirectoryURL: courses, settings: settings
@@ -138,13 +119,11 @@ final class BackupSpaceLimitTests: XCTestCase {
     }
 
     func testABackUpTheTeacherPressedRemovesNothing() async throws {
-        let courses: URL = try makeCourses()
-        _ = try useAFolderTrash()
-        let older: URL = try makeBackup("ICS3U_backup_2026-09-01_120000_assistant-section1.zip", course: "ICS3U", megabytes: 900, in: courses)
-        let pressed: URL = try makeBackup("ICS3U_backup_2026-09-02_120000.zip", course: "ICS3U", megabytes: 300, in: courses)
+        let older: URL = try makeBackup("ICS3U_backup_2026-09-01_120000_assistant-section1.zip", course: "ICS3U", megabytes: 900)
+        let pressed: URL = try makeBackup("ICS3U_backup_2026-09-02_120000.zip", course: "ICS3U", megabytes: 300)
 
         let outcome: BackupSpaceKeeper.Outcome = await BackupSpaceKeeper.start(
-            after: pressed, for: .teacherPressedBackUp, coursesDirectoryURL: courses, settings: try makeSettings()
+            after: pressed, for: .teacherPressedBackUp, coursesDirectoryURL: courses, settings: makeSettings()
         ).value
 
         XCTAssertEqual(outcome.moved, [])
@@ -152,13 +131,12 @@ final class BackupSpaceLimitTests: XCTestCase {
     }
 
     func testADriveWithNoTrashLosesNothing() async throws {
-        let courses: URL = try makeCourses()
         UndoTrashLocation.override = NoTrash()
-        let older: URL = try makeBackup("ICS3U_backup_2026-09-01_120000_assistant-section1.zip", course: "ICS3U", megabytes: 900, in: courses)
-        let newest: URL = try makeBackup("ICS3U_backup_2026-09-02_120000_assistant-section1.zip", course: "ICS3U", megabytes: 300, in: courses)
+        let older: URL = try makeBackup("ICS3U_backup_2026-09-01_120000_assistant-section1.zip", course: "ICS3U", megabytes: 900)
+        let newest: URL = try makeBackup("ICS3U_backup_2026-09-02_120000_assistant-section1.zip", course: "ICS3U", megabytes: 300)
 
         let outcome: BackupSpaceKeeper.Outcome = await BackupSpaceKeeper.start(
-            after: newest, for: .beforeAnAction, coursesDirectoryURL: courses, settings: try makeSettings()
+            after: newest, for: .beforeAnAction, coursesDirectoryURL: courses, settings: makeSettings()
         ).value
 
         XCTAssertTrue(outcome.hasNoTrash)
@@ -167,11 +145,9 @@ final class BackupSpaceLimitTests: XCTestCase {
     }
 
     func testABackupAnOpenConversationCanRestoreFromStays() async throws {
-        let courses: URL = try makeCourses()
-        _ = try useAFolderTrash()
-        let held: URL = try makeBackup("ICS3U_backup_2026-09-01_120000_assistant-section1.zip", course: "ICS3U", megabytes: 500, in: courses)
-        let next: URL = try makeBackup("ICS3U_backup_2026-09-02_120000_assistant-section1.zip", course: "ICS3U", megabytes: 500, in: courses)
-        let newest: URL = try makeBackup("ICS3U_backup_2026-09-03_120000_menu-section1.zip", course: "ICS3U", megabytes: 100, in: courses)
+        let held: URL = try makeBackup("ICS3U_backup_2026-09-01_120000_assistant-section1.zip", course: "ICS3U", megabytes: 500)
+        let next: URL = try makeBackup("ICS3U_backup_2026-09-02_120000_assistant-section1.zip", course: "ICS3U", megabytes: 500)
+        let newest: URL = try makeBackup("ICS3U_backup_2026-09-03_120000_menu-section1.zip", course: "ICS3U", megabytes: 100)
         let folderPath: String = courses.deletingLastPathComponent().path
         AssistActivity.begin(folderPath: folderPath, courseCode: "ICS3U", sectionNumber: 1)
         AssistActivity.holdBackups(folderPath: folderPath, courseCode: "ICS3U", sectionNumber: 1) {
@@ -179,7 +155,7 @@ final class BackupSpaceLimitTests: XCTestCase {
         }
 
         let outcome: BackupSpaceKeeper.Outcome = await BackupSpaceKeeper.start(
-            after: newest, for: .menu(sectionNumber: 1, inMenu: .section), coursesDirectoryURL: courses, settings: try makeSettings()
+            after: newest, for: .menu(sectionNumber: 1, inMenu: .section), coursesDirectoryURL: courses, settings: makeSettings()
         ).value
 
         XCTAssertEqual(outcome.moved.count, 1)
@@ -189,38 +165,89 @@ final class BackupSpaceLimitTests: XCTestCase {
 
     // MARK: - The one alert
 
-    func testTheAlertIsDueOnceAtEightyPerCent() async throws {
-        XCTAssertFalse(BackupSpaceKeeper.isClose(799_999_999, to: .gigabytes1))
-        XCTAssertTrue(BackupSpaceKeeper.isClose(800_000_000, to: .gigabytes1))
-        XCTAssertFalse(BackupSpaceKeeper.isClose(9_000_000_000, to: .none))
-
-        let courses: URL = try makeCourses()
-        let backup: URL = try makeBackup("ICS3U_backup_2026-09-01_120000.zip", course: "ICS3U", megabytes: 820, in: courses)
-        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
-        model.chooseWorkspace(at: courses.deletingLastPathComponent())
-        WorkspaceModel.registerWindowModel(model)
-        defer {
-            WorkspaceModel.unregisterWindowModel(model)
+    func testWhenTheAlertIsDue() throws {
+        let alert: [String: Any] = try XCTUnwrap(try spaceLimit()["alert"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(alert["dueCases"] as? [[String: Any]])
+        XCTAssertGreaterThan(cases.count, 5)
+        for each in cases {
+            let limit: BackupSpaceLimit = try XCTUnwrap(BackupSpaceLimit(rawValue: each["limit"] as? String ?? ""))
+            var entries: [BackupSpace.Entry] = []
+            for (key, isTheTeachers) in ["teachersOwn": true, "plantoirs": false] {
+                entries.append(BackupSpace.Entry(
+                    fileURL: URL(fileURLWithPath: "/nowhere/\(key).zip"), backedUpAt: Date(), isTheTeachers: isTheTeachers,
+                    bytes: try XCTUnwrap(each[key] as? NSNumber).int64Value, pictures: [:]
+                ))
+            }
+            XCTAssertEqual(
+                BackupSpace.isAlertDue(entries, limit: limit), each["expectDue"] as? Bool, each["name"] as? String ?? "?"
+            )
         }
-        let settings: AppSettings = try makeSettings()
+    }
 
-        _ = await BackupSpaceKeeper.start(
-            after: backup, for: .teacherPressedBackUp, coursesDirectoryURL: courses, settings: settings
-        ).value
-        XCTAssertEqual(model.backupSpaceNotice, BackupSpaceNotice(inUse: 820_000_000, limit: .gigabytes1))
+    /// Ruling 181: already over the limit, the alert comes first and nothing
+    /// goes; the next backup after the answer makes the room; and the alert
+    /// never comes back.
+    func testTheAlertComesFirstAndNothingGoesUntilTheNextBackup() async throws {
+        let oldest: URL = try makeAssistants(day: 1, megabytes: 700)
+        let second: URL = try makeAssistants(day: 2, megabytes: 700)
+        let model: WorkspaceModel = openAWindow()
+        let settings: AppSettings = makeSettings(told: false)
+
+        let first: BackupSpaceKeeper.Outcome = await startPass(after: second, settings: settings).value
+        XCTAssertEqual(first.moved, [])
+        XCTAssertTrue(isThere(oldest))
+        XCTAssertEqual(model.backupSpaceNotice, BackupSpaceNotice(inUse: 1_400_000_000, limit: .gigabytes1))
 
         model.backupSpaceNotice = nil
         settings.hasBeenToldAboutBackupSpace = true
-        _ = await BackupSpaceKeeper.start(
-            after: backup, for: .teacherPressedBackUp, coursesDirectoryURL: courses, settings: settings
-        ).value
+        let next: BackupSpaceKeeper.Outcome = await startPass(after: second, settings: settings).value
+        XCTAssertEqual(next.moved.count, 1)
+        XCTAssertTrue(isInTheTrash(oldest))
         XCTAssertNil(model.backupSpaceNotice, "told a second time")
+    }
+
+    /// Answered while the pass measured: that backup was saved before the
+    /// answer, so it still removes nothing.
+    func testABackupSavedBeforeTheAnswerRemovesNothing() async throws {
+        let oldest: URL = try makeAssistants(day: 1, megabytes: 700)
+        let second: URL = try makeAssistants(day: 2, megabytes: 700)
+        let settings: AppSettings = makeSettings(told: false)
+        BackupSpaceKeeper.onceMeasuredForTests = {
+            settings.hasBeenToldAboutBackupSpace = true
+        }
+
+        _ = await startPass(after: second, settings: settings).value
+
+        XCTAssertTrue(isThere(oldest))
+    }
+
+    /// No window on the folder, so nobody could be told: nothing goes, and
+    /// the alert stays owed.
+    func testWithNoWindowToTellNothingGoes() async throws {
+        let oldest: URL = try makeAssistants(day: 1, megabytes: 700)
+        let second: URL = try makeAssistants(day: 2, megabytes: 700)
+        let settings: AppSettings = makeSettings(told: false)
+
+        _ = await startPass(after: second, settings: settings).value
+
+        XCTAssertTrue(isThere(oldest))
+        XCTAssertFalse(settings.storedToldAboutBackupSpace)
+    }
+
+    /// Only the teacher's choice in the menu is written on the trail, never
+    /// an Undo of it.
+    func testOnlyAChoiceInTheMenuIsOnTheTrail() throws {
+        let settings: AppSettings = makeSettings()
+        settings.backupSpaceLimit = .gigabytes5
+        XCTAssertFalse(trailText().contains(BackupsSettingsView.limitChangedWords))
+        BackupsSettingsView.choose(.gigabytes2, in: settings)
+        XCTAssertEqual(settings.storedBackupSpaceLimitNow, .gigabytes2)
+        XCTAssertTrue(trailText().contains(BackupsSettingsView.limitChangedWords))
     }
 
     // MARK: - The pane
 
     func testThePaneNamesTheFolderInFrontOnlyWhenTwoAreOpen() throws {
-        let courses: URL = try makeCourses()
         let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         model.chooseWorkspace(at: courses.deletingLastPathComponent())
         let second: URL = courses.deletingLastPathComponent().appendingPathComponent("Second")
@@ -237,16 +264,13 @@ final class BackupSpaceLimitTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func spaceLimit() throws -> [String: Any] {
-        let url: URL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("contracts/course-management.json")
-        let whole: [String: Any] = try XCTUnwrap(
-            try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as? [String: Any]
-        )
-        let backups: [String: Any] = try XCTUnwrap(whole["backups"] as? [String: Any])
-        return try XCTUnwrap(backups["spaceLimit"] as? [String: Any])
+    private func trailText() -> String {
+        var text: String = ""
+        let folder: URL = rootURL.appendingPathComponent("trail")
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] {
+            text += (try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)) ?? ""
+        }
+        return text
     }
 
     private func entry(from backup: [String: Any]) throws -> BackupSpace.Entry {
@@ -260,37 +284,8 @@ final class BackupSpaceLimitTests: XCTestCase {
         }
         return BackupSpace.Entry(
             fileURL: url, backedUpAt: item.backedUpAt, isTheTeachers: item.maker == .teacher,
-            bytes: try XCTUnwrap(backup["bytes"] as? NSNumber).int64Value, pictures: pictures
+            bytes: try XCTUnwrap(backup["bytes"] as? NSNumber).int64Value, pictures: pictures,
+            listIsUnreadable: backup["listUnreadable"] as? Bool ?? false
         )
-    }
-
-    private func makeCourses() throws -> URL {
-        let root: URL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("BackupSpaceLimitTests-\(UUID().uuidString)", isDirectory: true)
-        rootURL = root
-        let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
-        try FileManager.default.createDirectory(at: courses, withIntermediateDirectories: true)
-        return courses
-    }
-
-    private func useAFolderTrash() throws -> URL {
-        let trash: URL = try XCTUnwrap(rootURL).appendingPathComponent("Trash", isDirectory: true)
-        UndoTrashLocation.override = UndoFolderTrash(folder: trash)
-        return trash
-    }
-
-    private func makeBackup(_ name: String, course: String, megabytes: UInt64, in courses: URL) throws -> URL {
-        let folder: URL = courses.appendingPathComponent("_backups/\(course)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url: URL = folder.appendingPathComponent(name)
-        XCTAssertTrue(FileManager.default.createFile(atPath: url.path, contents: nil))
-        let handle: FileHandle = try FileHandle(forWritingTo: url)
-        try handle.truncate(atOffset: megabytes * 1_000_000)
-        try handle.close()
-        return url
-    }
-
-    private func makeSettings() throws -> AppSettings {
-        return AppSettings(store: .suite(name: "BackupSpaceLimitTests-\(UUID().uuidString)"))
     }
 }

@@ -1962,20 +1962,22 @@ final class AssistToolRunner {
             return false
         }
         let saving: Task<URL?, Never> = Task { @MainActor in
-            return try? await self.savingACopy(
+            guard let backupURL = try? await self.savingACopy(
                 of: course, forSection: sectionNumber, coursesDirectoryURL: coursesDirectoryURL
-            )
+            ) else {
+                return nil
+            }
+            // Here, in the same turn as the copy's last step, so nothing that
+            // removes backups can run before the conversation holds it (#1063).
+            // Another door (start of the year) may have saved one while this
+            // was zipping; the first copy stays the conversation's way back.
+            self.rememberConversationBackup(backupURL, forCourse: code)
+            return backupURL
         }
         backupsInFlight[code] = saving
         let savedURL: URL? = await saving.value
         backupsInFlight[code] = nil
-        guard let backupURL = savedURL else {
-            return false
-        }
-        // Another door (start of the year) may have saved one while this was
-        // zipping; the first copy stays the conversation's way back.
-        rememberConversationBackup(backupURL, forCourse: code)
-        return true
+        return savedURL != nil
     }
 
     /// Makes a backup this conversation's way back for a course, if it has

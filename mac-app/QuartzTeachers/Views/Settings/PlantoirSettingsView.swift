@@ -12,8 +12,8 @@ import SwiftUI
 /// answer in one list, and the teacher would have to work out which was which
 /// every time they opened it.
 ///
-/// **Six panes since #1063, with Backups after Deploying.** Five panes since #855 — Assistant, Preview, Obsidian, Deploying and
-/// Other Assistants. Four panes since #495 — Assistant, Preview, Obsidian
+/// **Six panes: Assistant, Preview, Obsidian, Deploying, Backups (#1063) and
+/// Other Assistants (#855).** Four panes since #495 — Assistant, Preview, Obsidian
 /// and Deploying.
 /// Three panes since #504 — Assistant, Preview and Deploying. Two panes,
 /// Assistant and Deploying, in a `TabView` since the HIG sweep

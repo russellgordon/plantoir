@@ -546,6 +546,18 @@ class AppSettings {
         return AssistModelChoice(rawValue: storedChoice) ?? .automatic
     }
 
+    /// The limit as the store has it now, for a removal of backups: never a
+    /// copy another process's change has not reached.
+    var storedBackupSpaceLimitNow: BackupSpaceLimit {
+        return AppSettings.storedBackupSpaceLimit(in: defaults)
+    }
+
+    /// Whether the one alert about that limit was answered, as the store has
+    /// it now.
+    var storedToldAboutBackupSpace: Bool {
+        return defaults.bool(forKey: AppSettings.toldAboutBackupSpaceKey)
+    }
+
     /// The limit on what backups use, as stored.
     static func storedBackupSpaceLimit(in defaults: UserDefaults) -> BackupSpaceLimit {
         return BackupSpaceLimit.reading(stored: defaults.string(forKey: AppSettings.backupSpaceLimitKey))

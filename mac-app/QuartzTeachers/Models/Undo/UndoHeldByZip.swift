@@ -369,6 +369,29 @@ nonisolated enum UndoHeldByZip {
         return zipsNamed(onTheListOf: fold, inWorkingFolder: folderID, root: root)
     }
 
+    /// `zipsNamedOnTheList` for a removal that may never take a zip a step
+    /// needs (#1063): nil when the list, its identifier, a step or a line on
+    /// it is there and cannot be read, so what it holds is not known. Empty
+    /// for a working folder that never had a step.
+    static func zipsTheListMayNeed(root: URL) -> Set<String>? {
+        let identifierURL: URL = FolderIdentityFile.fileURL(forWorkingFolder: root)
+        do {
+            guard let folderID = try UndoIdentifierFile.readStrictly(at: identifierURL) else {
+                return FileManager.default.fileExists(atPath: identifierURL.path) ? nil : []
+            }
+            let fold: UndoFold = try UndoJournalLocation.journal(forWorkingFolderID: folderID).read()
+            if !fold.barriers.isEmpty {
+                return nil
+            }
+            for record in fold.stepsOnTheList where !record.isReadable {
+                return nil
+            }
+            return zipsNamed(onTheListOf: fold, inWorkingFolder: folderID, root: root)
+        } catch {
+            return nil
+        }
+    }
+
     /// Every zip a step on the list of `fold` names in the working folder
     /// told by `folderID`, as absolute paths in it (`root`): read inside
     /// the lock by the list's own prune (#1114), as `zipsNamedOnTheList`

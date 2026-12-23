@@ -80,6 +80,10 @@ nonisolated enum BackupSpace {
 
         /// The shared pictures it lists, by checksum, with their sizes.
         let pictures: [String: Int64]
+
+        /// A small backup whose picture list did not read: which pictures it
+        /// needs is not known, so it is never removed.
+        var listIsUnreadable: Bool = false
     }
 
     /// What the limit asks for.
@@ -119,24 +123,63 @@ nonisolated enum BackupSpace {
         return inUse(own)
     }
 
+    /// The newest backup, by its stamp and then its name, of those whose
+    /// stamp can be true.
+    static func newest(of entries: [Entry]) -> Entry? {
+        var newest: Entry?
+        for entry in entries where ArchiveStamp.couldHaveBeenStamped(entry.backedUpAt) {
+            guard let soFar = newest else {
+                newest = entry
+                continue
+            }
+            if isOlder(soFar, than: entry) {
+                newest = entry
+            }
+        }
+        return newest
+    }
+
+    private static func isOlder(_ first: Entry, than second: Entry) -> Bool {
+        if first.backedUpAt == second.backedUpAt {
+            return first.fileURL.lastPathComponent < second.fileURL.lastPathComponent
+        }
+        return first.backedUpAt < second.backedUpAt
+    }
+
+    /// Whether the one alert is due: at 80% of the limit or past it, unless
+    /// the teacher's own backups alone pass it, which the pane says.
+    static func isAlertDue(_ entries: [Entry], limit: BackupSpaceLimit) -> Bool {
+        guard let limitBytes = limit.bytes else {
+            return false
+        }
+        if inUseByTheTeachersOwn(entries) > limitBytes {
+            return false
+        }
+        return inUse(entries) * 100 >= limitBytes * 80
+    }
+
     /// Which backups go. `heldPaths` holds comparable paths
-    /// (`comparablePath`) of those that must stay: named on the Undo list,
-    /// restorable from an open conversation, or just made.
+    /// (`comparablePath`) of those that must stay (`BackupSpaceKeeper.heldPaths`).
+    /// The newest always stays.
     static func decide(_ entries: [Entry], limit: BackupSpaceLimit, heldPaths: Set<String>) -> Decision {
         guard let limitBytes = limit.bytes else {
             return Decision(toRemove: [], fits: true)
         }
+        let newestURL: URL? = newest(of: entries)?.fileURL
         var staying: [Entry] = []
         var removable: [Entry] = []
         for entry in entries {
             let isHeld: Bool = heldPaths.contains(comparablePath(entry.fileURL))
-            if entry.isTheTeachers || isHeld || !ArchiveStamp.couldHaveBeenStamped(entry.backedUpAt) {
+            let isTheNewest: Bool = entry.fileURL == newestURL
+            if entry.isTheTeachers || isHeld || isTheNewest || entry.listIsUnreadable
+                || !ArchiveStamp.couldHaveBeenStamped(entry.backedUpAt) {
                 staying.append(entry)
             } else {
                 removable.append(entry)
             }
         }
-        if inUse(entries) <= limitBytes {
+        var stillInUse: Int64 = inUse(entries)
+        if stillInUse <= limitBytes {
             return Decision(toRemove: [], fits: true)
         }
         // They cannot be made to fit: Plantoir's own stay too (R43-92).
@@ -144,14 +187,29 @@ nonisolated enum BackupSpace {
             return Decision(toRemove: [], fits: false)
         }
         removable.sort { (first: Entry, second: Entry) -> Bool in
-            if first.backedUpAt == second.backedUpAt {
-                return first.fileURL.lastPathComponent < second.fileURL.lastPathComponent
+            return isOlder(first, than: second)
+        }
+        // How many backups list each picture: it is freed with the last.
+        var timesListed: [String: Int] = [:]
+        for entry in entries {
+            for (checksum, _) in entry.pictures {
+                timesListed[checksum, default: 0] += 1
             }
-            return first.backedUpAt < second.backedUpAt
         }
         var toRemove: [Entry] = []
-        while !removable.isEmpty && inUse(staying + removable) > limitBytes {
-            toRemove.append(removable.removeFirst())
+        for entry in removable {
+            if stillInUse <= limitBytes {
+                break
+            }
+            toRemove.append(entry)
+            stillInUse -= entry.bytes
+            for (checksum, size) in entry.pictures {
+                let others: Int = timesListed[checksum, default: 1] - 1
+                timesListed[checksum] = others
+                if others == 0 {
+                    stillInUse -= size
+                }
+            }
         }
         return Decision(toRemove: toRemove, fits: true)
     }
@@ -165,6 +223,7 @@ nonisolated enum BackupSpace {
     /// list that cannot be read counts its zip alone.
     static func entries(inCoursesDirectory coursesDirectoryURL: URL) -> [Entry] {
         let backupsURL: URL = coursesDirectoryURL.appendingPathComponent("_backups", isDirectory: true)
+        let store: SharedMediaStore = SharedMediaStore(coursesDirectoryURL: coursesDirectoryURL)
         var found: [Entry] = []
         for courseFolderURL in contents(of: backupsURL) {
             let courseCode: String = courseFolderURL.lastPathComponent
@@ -172,24 +231,46 @@ nonisolated enum BackupSpace {
                 guard let backup = BackupItem.from(fileURL: fileURL, courseCode: courseCode) else {
                     continue
                 }
-                found.append(entry(for: backup))
+                found.append(entry(for: backup, in: store))
             }
         }
         return found
     }
 
-    /// `entries(inCoursesDirectory:)`, always off the main actor: it opens
-    /// every small backup to read its picture list.
+    /// `entries(inCoursesDirectory:)`, always off the main actor: it reads
+    /// every small backup's picture list.
     @concurrent
     static func measured(inCoursesDirectory coursesDirectoryURL: URL) async -> [Entry] {
+        noteTheThread()
         return entries(inCoursesDirectory: coursesDirectoryURL)
     }
 
-    private static func entry(for backup: BackupItem) -> Entry {
+    #if DEBUG
+    /// Whether the last measuring ran on the main thread, read by one test:
+    /// `@concurrent` can be lost in an edit without anything failing.
+    static let lastMeasuredOnTheMainThread: LockedValue<Bool?> = LockedValue(nil)
+    #endif
+
+    /// A synchronous function, so `Thread.isMainThread` can be asked.
+    private static func noteTheThread() {
+        #if DEBUG
+        lastMeasuredOnTheMainThread.value = Thread.isMainThread
+        #endif
+    }
+
+    private static func entry(for backup: BackupItem, in store: SharedMediaStore) -> Entry {
         var pictures: [String: Int64] = [:]
-        if backup.isSmall, let list = try? SharedMediaStore.list(insideZipAt: backup.fileURL) {
-            for file in list.media {
-                pictures[file.sha256] = file.size
+        var listIsUnreadable: Bool = false
+        if backup.isSmall {
+            do {
+                let list: SharedMediaList = try store.list(
+                    ofBackupNamed: backup.fileURL.lastPathComponent, zipURL: backup.fileURL
+                )
+                for file in list.media {
+                    pictures[file.sha256] = file.size
+                }
+            } catch {
+                listIsUnreadable = true
             }
         }
         var isTheTeachers: Bool = false
@@ -202,7 +283,8 @@ nonisolated enum BackupSpace {
             backedUpAt: backup.backedUpAt,
             isTheTeachers: isTheTeachers,
             bytes: Int64(values?.fileSize ?? 0),
-            pictures: pictures
+            pictures: pictures,
+            listIsUnreadable: listIsUnreadable
         )
     }
 

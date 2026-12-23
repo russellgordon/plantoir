@@ -14453,9 +14453,24 @@ choice, `BackupSpace` the count and the rule (`backups.spaceLimit` in
 `contracts/course-management.json`), `BackupSpaceKeeper` the pass started
 after every saved copy, not awaited. What a backup uses is its zip and the
 shared pictures it lists, each picture once for the folder; removing one of
-two backups that list the same pictures frees only its zip. The pass measures
-off the main actor, then asks who holds a backup and moves files to the Trash
-in ONE turn of the main actor, so a hold taken during the measuring is seen.
+two backups that list the same pictures frees only its zip. The passes of
+one working folder run one after another (`BackupSpaceKeeper.start` awaits the
+one before): two together each kept their own backup and took the other's, and
+left none. A pass measures off the main actor, then asks who holds a backup
+and moves files to the Trash in ONE turn of the main actor, so a hold taken
+during the measuring is seen. What is held is `heldPaths`
+(`spaceLimit.neverRemoved`); when it cannot be told (an Undo list, a lease or
+a record that does not read) nothing is removed. The strict readings are
+`UndoHeldByZip.zipsTheListMayNeed` and `WorkLeaseFiles.whatOtherProgramsMayNeed`,
+beside the lenient ones the keep-five rule and Delete Backup use.
+**Only the app removes.** The process an outside assistant talks to cannot see
+what the app's windows hold, so it starts no pass; the app's next one makes the
+room. Until the teacher has answered the one alert nothing is removed (ruling
+181), judged when the backup is saved.
+A removed small backup's pictures are held as Delete Backup holds them
+(`SharedMediaStore.keepForUndo`, 61 days, `undo-space-<UUID>.json`), or it is
+not moved: without that the sweep took them a day later and a backup put back
+from the Trash had lost them.
 When the backups cannot be made to fit, nothing is removed: taking Plantoir's
 own away would cost the teacher ways back and still leave them over (R43-92).
 It is not a step on the Undo list, being no action of the teacher's; the Trash

@@ -39,7 +39,7 @@ struct BackupsSettingsView: View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Picker(usesLabel, selection: $settings.backupSpaceLimit) {
+                    Picker(usesLabel, selection: chosenLimit) {
                         ForEach(BackupSpaceLimit.allCases) { limit in
                             Text(limit.title).tag(limit)
                         }
@@ -47,9 +47,8 @@ struct BackupsSettingsView: View {
                     .pickerStyle(.menu)
                     .accessibilityIdentifier("backupSpaceLimitPicker")
                     if let overTheLimit {
-                        Label(overTheLimit, systemImage: "exclamationmark.triangle")
+                        StatusColour.warning.sentence(overTheLimit)
                             .font(.callout)
-                            .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("backupsOverTheLimit")
                     }
@@ -76,13 +75,23 @@ struct BackupsSettingsView: View {
         .task(id: frontFolder) {
             await measure()
         }
-        .onChange(of: settings.backupSpaceLimit) {
-            ActivityTrail.note(.backupSpaceLimitChosen, BackupsSettingsView.limitChangedWords)
-        }
         // `.contain` BEFORE the identifier (#353): without it SwiftUI puts
         // the container's identifier on every element inside it.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("backupsSettings")
+    }
+
+    /// The menu's choice. The trail line is written here, so an Undo of the
+    /// choice, which is not a choice in this menu, writes none.
+    private var chosenLimit: Binding<BackupSpaceLimit> {
+        return Binding(
+            get: {
+                return settings.backupSpaceLimit
+            },
+            set: { limit in
+                BackupsSettingsView.choose(limit, in: settings)
+            }
+        )
     }
 
     /// "Backups use 640 MB", or the pane's own name while there is no
@@ -99,6 +108,15 @@ struct BackupsSettingsView: View {
     }
 
     // MARK: - Functions
+
+    /// The teacher chose `limit` in the menu.
+    static func choose(_ limit: BackupSpaceLimit, in settings: AppSettings) {
+        if limit == settings.backupSpaceLimit {
+            return
+        }
+        settings.backupSpaceLimit = limit
+        ActivityTrail.note(.backupSpaceLimitChosen, limitChangedWords)
+    }
 
     /// The trail's words for a new choice: never a size.
     static let limitChangedWords: String = "Settings ▸ Backups — changed how much space backups may use"

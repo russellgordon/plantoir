@@ -391,8 +391,8 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
         ]
         print("LayoutAndSmallBehaviourTests: exact heights \(heights)")
         for (name, height) in heights {
-            // Backups, one row, is the shortest: 78 pt (#1063).
-            XCTAssertGreaterThan(height, 70, "\(name) folded to nothing")
+            // Backups is one row, 78 pt (#1063).
+            XCTAssertGreaterThan(height, name == "Backups" ? 70 : 100, "\(name) folded to nothing")
             XCTAssertEqual(height, height.rounded(.up), "\(name) asks for part of a point")
         }
         XCTAssertEqual(heights["a view 151.5 points tall"], 152)

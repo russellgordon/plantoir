@@ -775,9 +775,12 @@ struct ImportCoursesForReferenceSheet: View {
         // it, exactly as a course folder chosen on its own is read.
         var folderToRead: URL = chosenURL
         if ReferenceZipSource.isAZip(chosenURL) {
+            // It may be a backup of this folder: kept while it is read (#1063).
+            BackupsInUse.begin(chosenURL)
             let opened: ReferenceZipSource.Outcome = await ReferenceZipSource.open(
                 chosenURL, copyingInto: workspace.coursesDirectoryURL
             )
+            BackupsInUse.end(chosenURL)
             switch opened {
             case .refused(let sentence):
                 ActivityTrail.note(
