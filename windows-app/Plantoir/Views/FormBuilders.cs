@@ -584,6 +584,40 @@ public static class FormBuilders
         return panel;
     }
 
+    /// <summary>
+    /// The box for a club's short label: it takes no 13th character
+    /// (<see cref="ClubShortLabel"/>; TextBox.MaxLength counts UTF-16 units,
+    /// so an emoji would be two). Text that Plantoir itself puts there is
+    /// <paramref name="setting"/>'s and is never cut.
+    /// </summary>
+    public static TextBox ClubShortLabelBox(string text, Func<string>? setting = null)
+    {
+        var box = new TextBox { Text = text };
+        // What the box is to hold instead of what was just put in it, and where the caret goes.
+        (string Kept, int Caret)? instead = null;
+        box.BeforeTextChanging += (_, args) =>
+        {
+            instead = null;
+            string typed = args.NewText;
+            if (setting is not null && typed == setting()) return;
+            // The box still has its text and selection from before the edit.
+            string afterTheCaret = box.Text[Math.Min(box.Text.Length, box.SelectionStart + box.SelectionLength)..];
+            string kept = ClubShortLabel.Held(typed, box.Text, afterTheCaret);
+            if (kept == typed) return;
+            if (kept == box.Text) args.Cancel = true;   // the typing is not taken, and the caret stays
+            else instead = (kept, Math.Max(0, kept.Length - afterTheCaret.Length));
+        };
+        // Raised before the text is drawn: a longer paste shows only what fits.
+        box.TextChanging += (_, _) =>
+        {
+            if (instead is not { } put) return;
+            instead = null;
+            box.Text = put.Kept;
+            box.SelectionStart = put.Caret;
+        };
+        return box;
+    }
+
     /// <summary>Preset menu + one-emoji field + a hint at the system panel (Win+.).</summary>
     public static StackPanel EmojiChoiceField(string label, Func<string> get, Action<string> set, Action changed,
                                               Action<TextBox, Action>? follow = null)

@@ -1074,7 +1074,9 @@ public sealed partial class SettingsAutosaveTests : IDisposable
         string built = View[form..];
         foreach (Match box in Regex.Matches(built, @"var (\w+) = new TextBox\b"))
             Assert.Contains($"FollowTypedField({box.Groups[1].Value},", built);
-        Assert.Equal(5, Regex.Matches(built, @"new TextBox\b").Count);
+        Assert.Equal(4, Regex.Matches(built, @"new TextBox\b").Count);
+        Assert.Contains("TextBox shortBox = FormBuilders.ClubShortLabelBox(", built);
+        Assert.Contains("FollowTypedField(shortBox, \"custom_short_name\"", built);
         Assert.Single(Regex.Matches(built, "orAfterAPause: true"));
         Assert.Contains("FollowTypedField(footerBox, \"footer_html\"", built);
     }

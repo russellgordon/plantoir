@@ -1267,7 +1267,8 @@ public sealed partial class CourseSettingsView : UserControl
 
         if (Config.IsClub(CourseNameCatalogs.Shared))
         {
-            var shortBox = new TextBox { Text = Config.CustomShortName, MaxLength = 12 };
+            TextBox shortBox = FormBuilders.ClubShortLabelBox(Config.CustomShortName, setting: () => Config.CustomShortName);
+            AutomationProperties.SetAutomationId(shortBox, "clubShortLabelField");
             FollowTypedField(shortBox, "custom_short_name", "custom_short_name", () => Config.CustomShortName, v => Config.CustomShortName = v);
             Form.Children.Add(FormBuilders.LabeledRow("Short label beside emoji (clubs, ≤ 12 characters)", shortBox));
         }

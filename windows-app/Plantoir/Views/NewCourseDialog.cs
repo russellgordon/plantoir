@@ -51,7 +51,7 @@ public sealed class NewCourseDialog : ContentDialog
 
     private readonly TextBlock _codeWarning;
     private readonly TextBox _nameBox = new();
-    private readonly TextBox _shortBox = new() { MaxLength = 12 };
+    private readonly TextBox _shortBox = FormBuilders.ClubShortLabelBox("");
     private readonly StackPanel _shortRow;
     private readonly TextBox _sectionsBox = new() { Text = "1" };
     // What this course calls a unit. Asked of EVERY course, ready-made ones
