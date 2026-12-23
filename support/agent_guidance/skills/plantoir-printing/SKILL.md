@@ -73,7 +73,10 @@ That prints "3. Simplify." with a) and b) side by side, and in the answer
 key "3. a) 7x - 2y  b) 7a - 11b".
 
 - **Give final answers only**, the way an answer key does: the result, not
-  the working, unless the teacher asks for worked solutions.
+  the working, unless the teacher asks for worked solutions. Worked solutions
+  on a page are set out as `plantoir-handouts` section 15 says: one step per
+  line, an equals sign starting the first line. Answers written as sentences
+  carry that section's note about wording.
 - **Always leave an empty `>` line after the callout's first line.** Without
   it, a callout inside a list puts its whole body into the title, so the
   answer shows on screen with the callout closed and prints as the label.

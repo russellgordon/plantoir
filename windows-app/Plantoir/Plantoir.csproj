@@ -224,7 +224,10 @@
        3.0.13 under every Netlify and Cloudflare request, and the fetch
        refuses to replace Python in place, so _PlantoirRuntimePython (held to
        contracts/toolchain.json -> windowsPython -> version) stops the build
-       the same way. -->
+       the same way. And since #1119 the packages moved inside Quartz's tree and
+       the TikZ engine's lockfile: neither changes a version the manifest had,
+       so a runtime fetched before the move would have shipped the old ones.
+       Both values are held to fetch-runtime.ps1 by scripts/test_npm_audit.py. -->
   <Target Name="CheckNativeRuntimeManifest" Condition="Exists('..\Vendor\runtime\manifest.json')">
     <PropertyGroup>
       <_PlantoirRuntimeManifest>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\..\Vendor\runtime\manifest.json'))</_PlantoirRuntimeManifest>
@@ -234,6 +237,11 @@
       <_PlantoirRuntimeWranglerPattern>&quot;wrangler&quot;\s*:\s*&quot;$(_PlantoirRuntimeWrangler.Replace('.', '\.'))&quot;</_PlantoirRuntimeWranglerPattern>
       <_PlantoirRuntimePython>3.14.10</_PlantoirRuntimePython>
       <_PlantoirRuntimePythonPattern>&quot;python&quot;\s*:\s*&quot;$(_PlantoirRuntimePython.Replace('.', '\.'))&quot;</_PlantoirRuntimePythonPattern>
+      <!-- #1119: what fetch-runtime.ps1 records as $QuartzPackages and $TikzLockfileSha256. -->
+      <_PlantoirRuntimeQuartzPackages>ws 8.23.1, cross-spawn 7.1.2, parse5 8.1.1, hast-util-raw 9.2.2</_PlantoirRuntimeQuartzPackages>
+      <_PlantoirRuntimeQuartzPackagesPattern>&quot;quartzPackages&quot;\s*:\s*&quot;$(_PlantoirRuntimeQuartzPackages.Replace('.', '\.'))&quot;</_PlantoirRuntimeQuartzPackagesPattern>
+      <_PlantoirRuntimeTikzLockfile>8edc8d8c11739c34bd44b61a6778c6626d6a7b60b0840796c62744c5010303ce</_PlantoirRuntimeTikzLockfile>
+      <_PlantoirRuntimeTikzLockfilePattern>&quot;tikzLockfile&quot;\s*:\s*&quot;$(_PlantoirRuntimeTikzLockfile)&quot;</_PlantoirRuntimeTikzLockfilePattern>
       <!-- #965: vcruntime140.dll beside node.exe (contracts/toolchain.json -> windowsNodeVcRuntime). -->
       <_PlantoirRuntimeVcRuntime>14.52.37029.0</_PlantoirRuntimeVcRuntime>
       <_PlantoirRuntimeVcRuntimePattern>&quot;nodeVcRuntime&quot;\s*:\s*&quot;$(_PlantoirRuntimeVcRuntime.Replace('.', '\.'))&quot;</_PlantoirRuntimeVcRuntimePattern>
@@ -251,8 +259,12 @@
            Text="windows-app\Vendor\runtime does not carry Node $(_PlantoirRuntimeNode) (its manifest.json names another). Delete windows-app\Vendor\runtime, re-run windows-app\Vendor\fetch-runtime.ps1 (a full fetch, about 600 MB) and build again." />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($(_PlantoirRuntimeManifest), $(_PlantoirRuntimeWranglerPattern)))"
            Text="windows-app\Vendor\runtime does not carry wrangler $(_PlantoirRuntimeWrangler) (its manifest.json names another). Delete windows-app\Vendor\runtime, re-run windows-app\Vendor\fetch-runtime.ps1 (a full fetch, about 600 MB) and build again." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($(_PlantoirRuntimeManifest), $(_PlantoirRuntimeQuartzPackagesPattern)))"
+           Text="windows-app\Vendor\runtime does not carry Quartz's packages as pinned, $(_PlantoirRuntimeQuartzPackages) (#1119; its manifest.json records others, or none). Delete windows-app\Vendor\runtime, re-run windows-app\Vendor\fetch-runtime.ps1 (a full fetch, about 600 MB) and build again." />
     <Error Condition="!$(_PlantoirRuntimeManifest.Contains('&quot;pagedjs&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;latinModern&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;functionPlot&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;nodeTikzjax&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;pyodide&quot;')) Or !$(_PlantoirRuntimeManifest.Contains('&quot;geogebra&quot;'))"
            Text="windows-app\Vendor\runtime predates the page features (Paged.js, Latin Modern, function-plot, the TikZ engine, Pyodide, GeoGebra): its manifest.json lacks their keys. Re-run windows-app\Vendor\fetch-runtime.ps1 and build again: it fetches only runtime\vendor, unless it says the runtime's Node (or another base part) differs from the pin, and then delete windows-app\Vendor\runtime first." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($(_PlantoirRuntimeManifest), $(_PlantoirRuntimeTikzLockfilePattern)))"
+           Text="windows-app\Vendor\runtime carries a TikZ engine installed from another support\figures\package-lock.json (#1119; its manifest.json has no such tikzLockfile). Re-run windows-app\Vendor\fetch-runtime.ps1 (it fetches only runtime\vendor) and build again." />
   </Target>
   <Target Name="CopyNativeRuntime" AfterTargets="Build" DependsOnTargets="CheckNativeRuntimeManifest" Condition="Exists('..\Vendor\runtime\manifest.json')">
     <Exec Command="robocopy &quot;$(MSBuildProjectDirectory)\..\Vendor\runtime&quot; &quot;$(TargetDir)runtime&quot; /MIR /NFL /NDL /NJH /NJS /NP &amp; if %25errorlevel%25 lss 8 exit /b 0" />

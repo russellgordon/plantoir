@@ -2178,7 +2178,22 @@ if [[ "$PLANS_MODE" != "true" && "$TARGET_WAS_GIVEN" != "true" && -z "$TO_FOLDER
     exit 1
   fi
   the_one_saved_destination "$_kind" "$_path"
-  echo "🎯 Deploying to $(destination_words "$_kind"), as ${COURSE_CODE}'s settings say."
+  # Not for --reset-token or --logout, which deploy nothing (#914).
+  if [[ "$RESET_TOKEN" != "true" ]]; then
+    echo "🎯 Deploying to $(destination_words "$_kind"), as ${COURSE_CODE}'s settings say."
+  fi
+fi
+
+# --reset-token or --logout with a FOLDER destination is refused (#914, and
+# #799 on Windows; Russell's ruling 2026-11-13): a folder has nothing to sign
+# out of. The folder is a typed --to-folder, or the course's main saved
+# destination, the only one these flags look at (above). The sentence is
+# contracts/app-rules.json -> launcherFlags.deployExtras, "--logout" ->
+# refusedWithAFolder, word for word; scripts/test_deploy_sh_destination.py
+# compares them. Before this, the folder was copied and no token was cleared.
+if [[ "$RESET_TOKEN" == "true" && -n "$TO_FOLDER" ]]; then
+  echo "❌ A folder on this computer has no sign-in to clear, so nothing was deployed and nothing was cleared: to sign out of Netlify or Cloudflare, give --logout with --target netlify or --target cloudflare."
+  exit 1
 fi
 
 # >>> DEPLOY WHILE ITS SECTION DEPLOYS GUARD >>> — identical in deploy.sh and

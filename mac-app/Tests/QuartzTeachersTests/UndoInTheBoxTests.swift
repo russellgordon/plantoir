@@ -43,6 +43,21 @@ final class UndoInTheBoxTests: XCTestCase {
         }
     }
 
+    /// Counts the "text changed" notices a box gives.
+    @MainActor
+    final class NoticeCounter: NSObject {
+
+        // MARK: - Stored properties
+
+        var total: Int = 0
+
+        // MARK: - Functions
+
+        @objc func count(_ notification: Notification) {
+            total += 1
+        }
+    }
+
     /// Whether the sidebar's rename field is open beside the form.
     @Observable
     final class Renaming {
@@ -367,6 +382,87 @@ final class UndoInTheBoxTests: XCTestCase {
     /// The footer is a `TextEditor`, not a `borderedTextField()`.
     func testUndoInTheFooterBox() throws {
         try checkUndoThenLeave(UndoInTheBoxTests.footer)
+    }
+
+    // MARK: - Undo as soon as the box is entered
+
+    /// Typing and Undo before the run loop turns once, so before SwiftUI has
+    /// heard that the box has the keyboard (#1137).
+    func checkUndoStraightAfterEntering(_ box: Box, line: UInt = #line) throws {
+        let course: Course = try makeClub()
+        let window: NSWindow = settingsForm(of: course)
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        XCTAssertTrue(window.makeFirstResponder(try drawn(box, in: window)), line: line)
+        let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView, box.key)
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        XCTAssertEqual(autosave.keysBeingTyped, [], "SwiftUI has already heard, so this checks nothing", line: line)
+        editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+        try type("a", into: editor)
+        try type("b", into: editor)
+        choose("undo", in: editor)
+        XCTAssertEqual(editor.string, box.holds + "a", "the box after Undo", line: line)
+        try wait(box.key + " has the keyboard", until: { return autosave.keysBeingTyped == [box.key] })
+        XCTAssertEqual(editor.string, box.holds + "a", "the box once SwiftUI has heard", line: line)
+        XCTAssertEqual(value(of: box, in: course.configuration), box.holds + "a", "the form after Undo", line: line)
+        try leave(box, of: course, in: window)
+        XCTAssertEqual(try valueInTheFile(of: box, for: course), box.holds + "a", "the file", line: line)
+        XCTAssertEqual(try stepCount(), 1, line: line)
+    }
+
+    func testUndoStraightAfterEnteringTheCourseNameBox() throws {
+        try checkUndoStraightAfterEntering(UndoInTheBoxTests.courseName)
+    }
+
+    func testUndoStraightAfterEnteringAWebAddressBox() throws {
+        try checkUndoStraightAfterEntering(UndoInTheBoxTests.webAddress)
+    }
+
+    func testUndoStraightAfterEnteringTheFooterBox() throws {
+        try checkUndoStraightAfterEntering(UndoInTheBoxTests.footer)
+    }
+
+    // MARK: - One notice for one Undo
+
+    /// Every box in a window shares the window's one listener: an Undo gives
+    /// the box one notice, not one for each box in the form (#1137).
+    func testOneUndoGivesOneNotice() throws {
+        let course: Course = try makeClub()
+        let window: NSWindow = settingsForm(of: course)
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let editor: NSTextView = try startTyping(in: UndoInTheBoxTests.courseName, of: course, in: window)
+        try type("a", into: editor)
+        let notices: NoticeCounter = NoticeCounter()
+        NotificationCenter.default.addObserver(
+            notices, selector: #selector(NoticeCounter.count), name: NSText.didChangeNotification, object: editor
+        )
+        choose("undo", in: editor)
+        XCTAssertEqual(notices.total, 1)
+    }
+
+    /// A text view that looks after its own Undo (Class Dates), in a window
+    /// whose only box is a field, keeps its typing when it is left.
+    func testATextViewThatDidNotAskKeepsItsTypingWhenLeft() throws {
+        let window: NSWindow = shown(
+            TextField("A field", text: Binding.constant("")).borderedTextField(), size: NSSize(width: 300, height: 200)
+        )
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        try wait("the field is drawn", until: { return !boxes(in: window.contentView).isEmpty })
+        let box: NSTextView = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 60))
+        box.allowsUndo = true
+        window.contentView?.addSubview(box)
+        XCTAssertTrue(window.makeFirstResponder(box))
+        try type("a", into: box)
+        XCTAssertTrue(window.makeFirstResponder(nil))
+        XCTAssertEqual(box.undoManager?.canUndo, true)
     }
 
     // MARK: - Redo, then leave
@@ -710,9 +806,10 @@ final class UndoInTheBoxTests: XCTestCase {
     /// Create Course, by Return with the keyboard still in the name box after
     /// an Undo, makes the course with the name the box shows. The folder's
     /// setup script is a stand-in that keeps what it was given.
-    // Waits for #1137: the Undo listener starts a moment after a box takes the keyboard, so this test's first Undo can be lost. Un-skip with that fix.
+    ///
+    /// The code is there from the start, never typed: typing one opens the
+    /// list of codes, which has Return while it is open.
     func testNewCourseIsCreatedWithWhatTheBoxShows() throws {
-        throw XCTSkip("Waits for #1137: the Undo listener starts a moment after a box takes the keyboard, so this test's first Undo can be lost. Un-skip with that fix.")
         let given: URL = root.appendingPathComponent("given.json")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("courses"), withIntermediateDirectories: true)
         let script: URL = root.appendingPathComponent("setup.sh")
@@ -723,19 +820,15 @@ final class UndoInTheBoxTests: XCTestCase {
         let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         workspace.workspaceURL = root
         let window: NSWindow = shown(
-            NewCourseWizardView().environment(workspace), size: NSSize(width: 800, height: 1600)
+            NewCourseWizardView(courseCode: "ROBOT").environment(workspace), size: NSSize(width: 800, height: 1600)
         )
         defer {
             window.orderOut(nil)
             window.contentView = nil
             window.close()
         }
-        try wait("the window is drawn", until: { return boxes(in: window.contentView).count > 1 })
-        XCTAssertTrue(window.makeFirstResponder(boxes(in: window.contentView)[0]))
-        let codeEditor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
-        codeEditor.insertText("ROBOT", replacementRange: codeEditor.selectedRange())
         var nameBox: NSTextField? = nil
-        try wait("the window takes the code", until: {
+        try wait("the name box is drawn", until: {
             for box in boxes(in: window.contentView) {
                 if let field = box as? NSTextField, field.placeholderString == "ROBOT" {
                     nameBox = field

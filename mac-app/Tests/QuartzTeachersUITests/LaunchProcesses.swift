@@ -131,6 +131,46 @@ enum LaunchProcesses {
         return matching
     }
 
+    /// The running copies of Plantoir whose arguments name one of the
+    /// folders: a launch's own copy, never one opened by anybody else, even
+    /// from the same build (#985). Asked of the kernel, so a copy that has
+    /// just ended is never listed.
+    static func copiesOfPlantoir(naming folderPaths: [String]) -> [Int32] {
+        var copies: [Int32] = []
+        for processIdentifier in processes(naming: folderPaths) {
+            if isPlantoir(arguments(ofProcess: processIdentifier)) {
+                copies.append(processIdentifier)
+            }
+        }
+        return copies
+    }
+
+    /// True when the kernel's answers can be trusted to say that a process is
+    /// NOT running: a read that failed gives an empty list, which looks the
+    /// same as "none" (#985). This runner is always running, so a list
+    /// without it, or no arguments for it, is a failed read.
+    static func canBeRead() -> Bool {
+        return showThisRunner(
+            processIdentifiers: processIdentifiersOfThisAccount(),
+            ownArguments: arguments(ofProcess: getpid())
+        )
+    }
+
+    /// `canBeRead`'s rule, apart from the reads, so a test can give it a
+    /// failed one.
+    static func showThisRunner(processIdentifiers: [Int32], ownArguments: [String]) -> Bool {
+        return processIdentifiers.contains(getpid()) && ownArguments.isEmpty == false
+    }
+
+    /// True when the arguments are those of Plantoir itself: the program,
+    /// which comes first, is the app's own executable.
+    static func isPlantoir(_ arguments: [String]) -> Bool {
+        guard let program = arguments.first else {
+            return false
+        }
+        return URL(fileURLWithPath: program).lastPathComponent == "Plantoir"
+    }
+
     /// The user id a process runs as, asked of the kernel. Nil when no
     /// process holds that id.
     static func owner(ofProcess processIdentifier: Int32) -> uid_t? {
@@ -165,6 +205,15 @@ enum LaunchProcesses {
         return false
     }
 
+    /// True when the process is still the one the stamp was taken from and
+    /// its arguments still name one of the folders.
+    static func isStill(_ process: ProcessStamp, naming folderPaths: [String]) -> Bool {
+        if stamp(ofProcess: process.processIdentifier) != process {
+            return false
+        }
+        return stillNames(process.processIdentifier, oneOf: folderPaths)
+    }
+
     /// Waits until every process in the list has exited, or until the
     /// deadline, whichever comes first, by asking the kernel to report each
     /// one's exit (`kqueue`, `EVFILT_PROC` with `NOTE_EXIT`): a wait on the
@@ -175,12 +224,21 @@ enum LaunchProcesses {
         var stillRunning: Set<Int32> = []
         let queue: Int32 = kqueue()
         if queue < 0 {
-            for processIdentifier in processIdentifiers {
-                if hasGone(processIdentifier) == false {
-                    stillRunning.insert(processIdentifier)
+            // No queue to be told by (the runner is out of descriptors), so
+            // there is no event to wait on: ask, until the deadline, so each
+            // process still gets its time to end before it is killed (#985).
+            stillRunning = Set(processIdentifiers)
+            while true {
+                for processIdentifier in stillRunning {
+                    if hasGone(processIdentifier) {
+                        stillRunning.remove(processIdentifier)
+                    }
                 }
+                if stillRunning.isEmpty || deadline.timeIntervalSinceNow <= 0 {
+                    return Array(stillRunning)
+                }
+                Thread.sleep(forTimeInterval: 0.1)
             }
-            return Array(stillRunning)
         }
         defer {
             close(queue)
@@ -233,22 +291,30 @@ enum LaunchProcesses {
 
     /// Asks each process to end (`SIGTERM`), waits for its exit, and kills
     /// one that has not exited within `endTimeout`. Before each signal the
-    /// process's arguments are read again and must still name one of the
+    /// process must still be the one that was found, by its start time
+    /// (`ProcessStamp`), and its arguments must still name one of the
     /// folders. Returns how many were found.
     @discardableResult
     static func end(processesNaming folderPaths: [String]) -> Int {
-        let found: [Int32] = processes(naming: folderPaths)
+        var found: [ProcessStamp] = []
+        for processIdentifier in processes(naming: folderPaths) {
+            if let stamp = stamp(ofProcess: processIdentifier) {
+                found.append(stamp)
+            }
+        }
         var signalled: [Int32] = []
-        for processIdentifier in found {
-            if stillNames(processIdentifier, oneOf: folderPaths) {
-                kill(processIdentifier, SIGTERM)
-                signalled.append(processIdentifier)
+        var stampsSignalled: [Int32: ProcessStamp] = [:]
+        for process in found {
+            if isStill(process, naming: folderPaths) {
+                kill(process.processIdentifier, SIGTERM)
+                signalled.append(process.processIdentifier)
+                stampsSignalled[process.processIdentifier] = process
             }
         }
         let deadline: Date = Date().addingTimeInterval(endTimeout)
         let notExited: [Int32] = waitForExit(of: signalled, until: deadline)
         for processIdentifier in notExited {
-            if stillNames(processIdentifier, oneOf: folderPaths) {
+            if let process = stampsSignalled[processIdentifier], isStill(process, naming: folderPaths) {
                 kill(processIdentifier, SIGKILL)
             }
         }

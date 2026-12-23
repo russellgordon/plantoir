@@ -438,7 +438,7 @@ graphs](05-build-pipeline.md#diagrams-and-graphs-what-the-build-does-485-e1-v170
   `jsdom ^23`, `svgo ^3` and `memfs ^4`, and svgo shapes every drawing, so
   an unpinned install would change pictures under teachers. Measured:
   **133 packages, 5,445 files, 39.8 MB of files (57 MB on ext4), 14.4 MB
-  compressed.** The same lockfile on NTFS, in the Windows runtime's
+  compressed** (136 packages and 5,306 files since #1119). The same lockfile on NTFS, in the Windows runtime's
   `runtime\vendor\tikz-engine` (#503, measured 2026-10-15 on an i5-8365U,
   Windows 11 Pro 26200): 133 packages, 5,450 files (5,448 under
   `node_modules` plus the folder's `package.json` and lockfile), 40,838,241
@@ -1163,7 +1163,7 @@ lockfile, so each tree needs one:
 | Tree (`npmAudit.trees`) | In the image | Lockfile | Packages |
 |---|---|---|---|
 | `quartz` | `/opt/quartz` | Quartz v4.5.0's own `package-lock.json`, dev dependencies included | 614 |
-| `tikz-engine` | `/opt/vendor/tikz-engine` | `support/figures/package-lock.json` (`npm ci --omit=dev`) | 133 |
+| `tikz-engine` | `/opt/vendor/tikz-engine` | `support/figures/package-lock.json` (`npm ci --omit=dev`) | 136 (133 before #1119) |
 | `wrangler` | `/usr/lib/node_modules/wrangler` | **none**: a global install keeps no lockfile (`npm audit` there says `ENOLOCK`). One is built from the INSTALLED tree: the folder is copied into an empty project, then `npm install --package-lock-only --ignore-scripts` runs. With no lockfile present, npm starts its ideal tree from the actual one, so the lockfile records the installed versions: miniflare, undici, ws, sharp and esbuild were checked against `npm ls`. This needs no network. | 35 |
 | `pagedjs` | `/opt/vendor/pagedjs/paged.min.js` | built from the pin's version in an empty project | 18 |
 | `function-plot` | `/opt/vendor/function-plot/function-plot.js` | built from the pin's version | 28 |
@@ -1283,6 +1283,64 @@ then read 55 advisories across 5 trees, 53 accepted, 2 moderates reported
 stale: the quartz ws entry's two (fixed by 8.23.1) and picomatch
 GHSA-fc5q-39xc-vjpf. The stale entries were left in place for the next
 revisit.
+
+**Re-run 2026-12-23 for #1119.** Three high advisories, new to the database
+that week, turned every gate red, in four (tree, advisory) pairs: parse5
+GHSA-wp8c-jm64-5g84 (7.0.0 up to 8.1.1) in quartz (7.1.2, under
+hast-util-from-html, hast-util-raw and rehype-citation) and in tikz-engine
+(7.3.0, under jsdom); and domutils GHSA-42h4-gpjh-8xhf and
+GHSA-67qx-9g9r-35qr (up to 4.0.2, under svgo's css-select) in tikz-engine.
+None was accepted. No version inside the range their users ask for has the
+fix, so each is an OVERRIDE to the first major that does: parse5 8.1.1 in the
+Dockerfile and `fetch-runtime.ps1` (each with its own `npm ls`), parse5 8.1.1
+and domutils 4.1.2 in `support/figures/package.json` and its lockfile. Both
+are ES modules only, which Node 22.23.4 lets the CommonJS jsdom and css-select
+`require`. **parse5 and hast-util-raw move as a pair.**
+Quartz's Markdown step turns the HTML in a page into the site's own with
+hast-util-raw, which drives parse5's tokenizer from the inside. Quartz's
+lockfile names hast-util-raw 9.0.1, written for parse5 7. The first version of
+#1119 left it there, and its review found what no version check could see: with
+parse5 8.1.1 a `<div>` followed at once by words and then a list stopped the
+whole build ("Cannot read properties of null (reading 'chars')"), and a
+comment followed by words lost the last of them. So hast-util-raw is overridden to
+9.2.2 beside it, in both recipes, each with its own `npm ls`, and
+`scripts/test_raw_html_pages.py` builds such pages (verify.sh in the image;
+Windows' `PythonToolchainTests` against its runtime). REJECTED: a patched
+parse5 7 (none is published: the advisory covers 7.0.0 up to 8.1.1); keeping
+7.1.2 and accepting the advisory, which is the only route that changes nothing
+in a built site, and is Russell's to choose; and hast-util-raw 9.2.1, the
+oldest that asks for parse5 8.1, which over 20,000 made-up pages dropped a `<`
+ending a piece of HTML where 9.2.2 kept it. On those pages 9.2.2 never failed
+(7.1.2 with 9.0.1 threw on 150), and besides tidying HTML that is never closed
+it lost only a character reference such as `&#176;` typed straight inside a raw
+`<table>`, outside any cell.
+
+What changes in a built site, measured 2026-12-23 in containers made from the
+dev-test image, only parse5, hast-util-raw and entities differing: Quartz's
+own docs, all 39 example payloads, the Example Course's folder and the
+skeletons (14,280 HTML pages), and the Example Course's two sections through
+`build_site.py` (598). Apart from the random list ids, dates and the order of
+same-date lists, which two builds with the SAME packages also differ in:
+
+- **Pages with a table** (1,638 and 130 with this alone): the row of blank
+  lines before the table is now one. Twelve such pages drawn in Chromium were the same, pixel for pixel, in
+  the page's own column.
+- **Words in neighbouring cells are no longer run together** where Quartz
+  reads a page as plain text. The search text says "When Where" for
+  "WhenWhere"; so does the description of a page that opens with a table (47
+  pages and 8), which a link preview shows; and the page's reading time, which
+  counts words, went up by one minute on 126 pages and 8. These are the only
+  differences a reader can see, and the old text was the wrong one.
+
+The figures lockfile's move was compared on this Mac, outside the image: 42
+TikZ bodies gave the same answer from each engine, byte for byte, the 20
+drawings and the 22 refusals alike. svgo hands
+css-select its own adapter, so domutils' functions are not what it runs. The
+figures lockfile is part of the figure cache's engine id, so each diagram is
+drawn once more after the update. The five trees then read 58 advisories, 53
+accepted, 0 blocking, with the moderates reported and the same 3 stale.
+`scripts/test_npm_audit.py` (`MovedPackagesTests`) holds the two recipes and
+the lockfile to these versions.
 
 **Revisited at every cut** (RELEASING.md step 2). Read verify.sh's npm-audit
 line; a SKIP means it was not checked, so run it again online. Then run
