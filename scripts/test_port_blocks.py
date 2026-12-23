@@ -60,6 +60,12 @@ CONTAINER = "teaching-quartz-0000abcd"
 # reach. A test run under a newer bash would pass code 3.2 cannot run.
 BASH = "/bin/bash" if Path("/bin/bash").exists() else "bash"
 
+# How long any one run of a launcher's code may take before it is called hung.
+# Every run is waited for until it ENDS, so this costs a passing test nothing;
+# it is only there so that a hang fails instead of stopping the gate. It was
+# 60 seconds, which a run on a busy Mac passed with nothing wrong (#951).
+LONGEST_RUN_SECONDS = 300
+
 
 def the_rules() -> dict:
     """`previewPorts`, with every sentence's `{machine}` filled with the mac's
@@ -284,6 +290,22 @@ exit 52
 """
 
 
+def run_to_its_end(what: str, program: str, seconds: float = LONGEST_RUN_SECONDS,
+                   **options) -> subprocess.CompletedProcess:
+    """`program` run by bash, waited for until it ends. One still running after
+    `seconds` fails the test and says which run it was (`what`): Python's own
+    TimeoutExpired prints the whole program, hundreds of lines of launcher,
+    and not which wait ran out (#951)."""
+    try:
+        return subprocess.run([BASH, "-c", program], capture_output=True, timeout=seconds, **options)
+    except subprocess.TimeoutExpired as ran_out:
+        so_far = ran_out.stdout or b""
+        if isinstance(so_far, bytes):
+            so_far = so_far.decode("utf-8", "replace")
+        raise AssertionError(f"{what} was still running after {seconds} seconds. "
+                             f"The end of what it had printed: {so_far[-500:]!r}") from None
+
+
 def the_parents_above_this_test() -> str:
     """"pid parent" for this test process and every process above it, up to
     launchd: the part of the line of parents the pretend ps does not read
@@ -463,7 +485,7 @@ class PretendMac:
             environment["DOCKER_HOST"] = docker_host
         if colima_home is not None:
             environment["COLIMA_HOME"] = colima_home
-        return subprocess.run([BASH, "-c", program], capture_output=True, timeout=60, env=environment)
+        return run_to_its_end(f"{launcher}'s block, asked to `{action}`,", program, env=environment)
 
 
 def output_of(result: subprocess.CompletedProcess) -> str:
@@ -524,6 +546,24 @@ def lay_out_the_listings(mac: "PretendMac", case: dict, own_ports: list) -> None
         mac.flag("netstat_fails")
     if case.get("accountListFails"):
         mac.flag("lsof_fails")
+
+
+@unittest.skipUnless(HAS_BASH, "needs a bash that can run a program")
+class ARunThatNeverEnds(unittest.TestCase):
+
+    def test_it_fails_naming_the_run_and_the_wait(self):
+        """A hang must still fail, and say which run it was (#951). `cat`
+        reading a pipe nobody writes to never ends by itself."""
+        reading, writing = os.pipe()
+        try:
+            with self.assertRaises(AssertionError) as failure:
+                run_to_its_end("the made-up run", "echo started; exec cat", seconds=2, stdin=reading)
+        finally:
+            os.close(reading)
+            os.close(writing)
+        said = str(failure.exception)
+        self.assertIn("the made-up run was still running after 2 seconds", said)
+        self.assertNotIn("exec cat", said)
 
 
 # ======================================================================
@@ -597,8 +637,8 @@ class TheOneReaderOfTheProcessTable(unittest.TestCase):
                     environment["FAKE"] = str(mac.fake)
                     environment["HOME"] = str(mac.home)
                     environment["PREVIEWED"] = "ICS4U 2"
-                    result = subprocess.run([BASH, "-c", script], cwd=mac.here, env=environment,
-                                            capture_output=True, text=True, timeout=30)
+                    result = run_to_its_end(f"{launcher}'s reading of the process table", script,
+                                            cwd=mac.here, env=environment, text=True)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     flags = {}
                     for line in result.stdout.splitlines():
@@ -1688,7 +1728,7 @@ class TheRemake(unittest.TestCase):
                 pending.append(pool.submit(self.remake, launcher, looks, setup))
             answers = []
             for future in pending:
-                # A run that failed (its 60-second timeout, say) is kept as
+                # A run that failed (one that never ended, say) is kept as
                 # its answer, so the case's own subTest fails, naming it, and
                 # the other cases are still checked.
                 try:
@@ -2106,7 +2146,7 @@ class TheRealListings(unittest.TestCase):
     def ports_from(self, function: str) -> set:
         block = between(launcher_text("setup.sh"), BLOCK_START, BLOCK_END)
         program = "set -euo pipefail\n" + function_named(block, function) + function + "\n"
-        result = subprocess.run([BASH, "-c", program], capture_output=True, timeout=60,
+        result = run_to_its_end(f"setup.sh's {function}, reading this Mac's own listings,", program,
                                 env={"PATH": "/usr/sbin:/usr/bin:/bin", "HOME": os.environ.get("HOME", "/tmp"),
                                      "PLANTOIR_TRAIL_DIR": launcher_test_trail.FOLDER})
         self.assertEqual(result.returncode, 0, output_of(result))
