@@ -464,36 +464,6 @@ final class QuestionKeysTests: XCTestCase {
         return found
     }
 
-    /// Each button in the window's alert, with the key it answers.
-    func buttonKeys(in window: NSWindow) -> [String: String] {
-        var keys: [String: String] = [:]
-        for view in allViews(in: window.attachedSheet?.contentView) {
-            if let button = view as? NSButton, !button.title.isEmpty {
-                keys[button.title] = button.keyEquivalent
-            }
-        }
-        return keys
-    }
-
-    /// The alert's keys as a teacher meets them: Cancel takes Escape, and
-    /// no button takes Return. Then Return is pressed (nothing happens) and
-    /// Escape (the question closes, through Cancel).
-    func checkTheAlertKeys(
-        in window: NSWindow, action: String, cancel: String,
-        stillAsked: () -> Bool, actedOn: () -> Bool, what: String
-    ) {
-        let keys: [String: String] = buttonKeys(in: window)
-        XCTAssertEqual(keys[cancel], "\u{1b}", "\(what): Cancel answers Escape (keys \(keys))")
-        XCTAssertEqual(keys[action], "", "\(what): \(action) answers no key, so a stray Return never presses it (keys \(keys))")
-        press(.returnKey, in: window)
-        _ = runUntil(timeout: 0.5) { false }
-        XCTAssertTrue(stillAsked(), "\(what): Return closed the question")
-        XCTAssertFalse(actedOn(), "\(what): Return pressed \(action)")
-        press(.escape, in: window)
-        XCTAssertTrue(runUntil(timeout: 3) { !stillAsked() }, "\(what): Escape did not close the question")
-        XCTAssertFalse(actedOn(), "\(what): Escape pressed \(action)")
-    }
-
     /// A risky facts sheet's keys as a teacher meets them (#973): Return
     /// leaves the question showing and goes ahead with nothing, and Escape
     /// closes it through Cancel without going ahead. Each key is pressed on
@@ -620,42 +590,6 @@ final class QuestionKeysTests: XCTestCase {
             return (window: window,
                     stillAsked: { return window.attachedSheet != nil },
                     wentAhead: { return replaced.answer == "replace" })
-        }
-    }
-
-    /// The facts sheet itself, measured on the buttons AppKit draws for it
-    /// (#973): on a risky question the action carries no key and Cancel
-    /// carries Escape alone, so no button is the default; after Change
-    /// Password, Share Again carries Return and Later carries Escape.
-    func testEachButtonCarriesAtMostOneKey() {
-        let replaced: Answers = Answers()
-        let window: NSWindow = windowShowing(ReplacePage(replaced: replaced))
-        let keys: [String: String] = buttonKeys(in: window)
-        close(window)
-        if let action = keys[ReferenceReplaceWording.confirmButton] {
-            XCTAssertEqual(action, "", "Replace answers a key (\(keys))")
-        }
-        if let cancel = keys[ReferenceReplaceWording.cancelButton] {
-            XCTAssertEqual(cancel, "\u{1b}", "Cancel is not Escape alone (\(keys))")
-        }
-        for (title, key) in keys {
-            XCTAssertNotEqual(key, "\r", "\(title) is a default button on a risky question (\(keys))")
-        }
-
-        let answers: Answers = Answers()
-        let page: FactsPage = FactsPage(
-            question: PlanSharing.newPasswordQuestion(earlierYearShared: false),
-            goAheadIsTheDefault: true,
-            answers: answers
-        )
-        let passwordWindow: NSWindow = windowShowing(page)
-        let passwordKeys: [String: String] = buttonKeys(in: passwordWindow)
-        close(passwordWindow)
-        if let shareAgain = passwordKeys[PlanSharingWording.shareAgain] {
-            XCTAssertEqual(shareAgain, "\r", "Share Again is not the default (\(passwordKeys))")
-        }
-        if let later = passwordKeys[PlanSharingWording.later] {
-            XCTAssertEqual(later, "\u{1b}", "Later is not Escape (\(passwordKeys))")
         }
     }
 
@@ -990,13 +924,6 @@ final class QuestionKeysTests: XCTestCase {
     func testReturnSetsUpAndEscapeCancelsOnTheSetUpQuestion() {
         let afterReturn: Answers = Answers()
         let returnWindow: NSWindow = windowShowing(SetUpPage(answers: afterReturn))
-        let keys: [String: String] = buttonKeys(in: returnWindow)
-        if let goAhead = keys[AssistantSetUpWording.confirmButton] {
-            XCTAssertEqual(goAhead, "\r", "Download and Set Up is not the default (\(keys))")
-        }
-        if let cancel = keys[AssistantSetUpWording.cancelButton] {
-            XCTAssertEqual(cancel, "\u{1b}", "Cancel is not Escape (\(keys))")
-        }
         press(.returnKey, in: returnWindow)
         XCTAssertTrue(runUntil(timeout: 3) { !afterReturn.showing }, "Return did not answer the set-up question")
         XCTAssertEqual(afterReturn.answer, "setUp", "Return on the set-up question")

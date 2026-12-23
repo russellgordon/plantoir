@@ -500,7 +500,7 @@ final class AssistContractTests: XCTestCase {
     // MARK: - Private
 
     /// The repository's `contracts/` folder, from this source file's path.
-    private static func contractsFolder() -> URL {
+    static func contractsFolder() -> URL {
         return URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()   // QuartzTeachersTests
             .deletingLastPathComponent()   // Tests

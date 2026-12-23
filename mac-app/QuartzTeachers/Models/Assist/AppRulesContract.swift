@@ -146,13 +146,18 @@ enum AppRulesContract {
             // Over the committed text (#866): the authored keys keep their
             // authors' order, so a run that changes nothing changes no byte.
             // The generated keys are always written in the generator's own text.
-            try AssistContract.encode(
-                rules, keepingTheTextOf: committed,
+            let written: ContractText.Written = try ContractText.write(
+                rules, over: committed, fileName: fileName,
                 generatedKeys: Set(generatedKeys + ["generated"])
-            ).write(to: url)
+            )
+            try written.data.write(to: url)
+            var answer: String = "Wrote \(url.path)"
+            for remark in written.remarks {
+                answer += "\n" + remark
+            }
+            return answer
         } catch {
             return "Could not write the app rules: \(error.localizedDescription)"
         }
-        return "Wrote \(url.path)"
     }
 }

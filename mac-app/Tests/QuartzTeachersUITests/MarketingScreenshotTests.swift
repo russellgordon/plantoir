@@ -323,42 +323,6 @@ class MarketingScreenshotCase: XCTestCase {
         return scrollForm(in: application, until: target)
     }
 
-    /// Scroll the form under the pointer until `target` sits inside the
-    /// window with `margin` points to spare below it — "on screen" by a
-    /// sliver is a picture with the subject cut off at the bottom edge.
-    func scrollForm(in application: XCUIApplication, until target: XCUIElement, margin: CGFloat = 140) -> Bool {
-        let window: XCUIElement = application.windows.firstMatch
-        // Judged by the frame alone: a table (or a row in one) can be on
-        // screen and still report itself not hittable, and waiting for that
-        // scrolled the curriculum table 1,900 points past the window. An
-        // element off screen reports a zero frame outside the window.
-        func placed() -> Bool {
-            guard target.exists else {
-                return false
-            }
-            let frame: CGRect = target.frame
-            return window.frame.contains(frame) && frame.maxY <= window.frame.maxY - margin
-        }
-        for _ in 0..<40 {
-            if placed() {
-                return true
-            }
-            // A real scroll-wheel event, posted where the pointer is. Neither
-            // scroll(byDeltaX:deltaY:) nor swipeUp() moves these SwiftUI forms
-            // (measured again 2026-09-27: the curriculum table stayed 950
-            // points below the window through 25 swipes). The pointer is put
-            // over the form first — the right-hand part of the window, clear
-            // of the sidebar — because a wheel event scrolls what is under it.
-            let overForm: XCUICoordinate = window.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.55))
-            overForm.hover()
-            // Back up when the target has gone past the top of the window.
-            let isAbove: Bool = target.exists && target.frame.height > 0 && target.frame.maxY < window.frame.minY + 60
-            scrollWheel(lines: isAbove ? 4 : -4)
-            Thread.sleep(forTimeInterval: 0.35)
-        }
-        return placed()
-    }
-
     /// Where text containing `words` is on a web page, or nil.
     ///
     /// Read from ONE snapshot of the web view and searched here, in Swift. A
@@ -400,13 +364,6 @@ class MarketingScreenshotCase: XCTestCase {
             Thread.sleep(forTimeInterval: 0.5)
         }
         return false
-    }
-
-    /// One scroll-wheel event at the pointer; negative lines scroll down.
-    func scrollWheel(lines: Int32) {
-        let event: CGEvent? = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1,
-                                      wheel1: lines, wheel2: 0, wheel3: 0)
-        event?.post(tap: .cghidEventTap)
     }
 
     /// True when the Mac is set to dark appearance.

@@ -1617,9 +1617,11 @@ one answered by going ahead runs `cancel` never; every question in the app is
 presented through `.factsQuestionSheet` (a source scan). The item presenter is
 driven on its own (`ItemPage`), including an item that changes while its
 question is open. Which button holds which key is NOT read off the drawn
-buttons: SwiftUI draws a sheet's buttons without `NSButton`s, so
-`buttonKeys(in:)` finds none and `testEachButtonCarriesAtMostOneKey` checks
-nothing today (#977); the keys are proved only by pressing them.
+buttons: SwiftUI draws a sheet's buttons without `NSButton`s, and an offscreen
+window's accessibility tree is empty, so there is nothing to read. The keys are
+proved by pressing them. (`testEachButtonCarriesAtMostOneKey` looked for
+`NSButton`s, found none and passed whatever the keys were; it was removed under
+#977, since the pressing tests already cover each key it named.)
 None of it depends on Keyboard Navigation being on. **The lesson for any sheet, on either platform: a test of a key
 that passes only where focus lands on a control proves nothing for a teacher
 with default settings.**
