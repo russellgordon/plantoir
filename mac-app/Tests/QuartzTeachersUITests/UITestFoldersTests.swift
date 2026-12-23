@@ -159,6 +159,39 @@ final class UITestFoldersTests: XCTestCase {
         ))
     }
 
+    /// Only Plantoir's own copy is quit through XCTest (#985): not a model
+    /// server or a launcher that names the same folder, and nothing at all
+    /// when no process names it.
+    func testOnlyPlantoirItselfCountsAsTheLaunchedCopy() {
+        XCTAssertTrue(LaunchProcesses.isPlantoir(["/build/Plantoir.app/Contents/MacOS/Plantoir", "--state-dir", "/x"]))
+        XCTAssertFalse(LaunchProcesses.isPlantoir(["/build/Plantoir.app/Contents/Helpers/llama-server", "--model", "/x"]))
+        XCTAssertFalse(LaunchProcesses.isPlantoir([]))
+        let stateURL: URL = temporaryFolderURL.appendingPathComponent("plantoir-state-\(UUID().uuidString)")
+        XCTAssertEqual(LaunchProcesses.copiesOfPlantoir(naming: [stateURL.path]), [])
+    }
+
+    /// A list that could not be read is never taken for "the app has gone"
+    /// (#985).
+    func testAFailedReadIsNotAnAppThatHasGone() {
+        XCTAssertTrue(LaunchProcesses.canBeRead())
+        XCTAssertFalse(LaunchProcesses.showThisRunner(processIdentifiers: [], ownArguments: ["runner"]))
+        XCTAssertFalse(LaunchProcesses.showThisRunner(processIdentifiers: [getpid()], ownArguments: []))
+    }
+
+    /// A process is signalled only while it is the one that was found: the
+    /// same id with another start time is another process (#985).
+    func testALaterProcessWithTheSameIdIsNotTheOneFound() throws {
+        let runner: ProcessStamp = try XCTUnwrap(LaunchProcesses.stamp(ofProcess: getpid()))
+        let program: String = try XCTUnwrap(LaunchProcesses.arguments(ofProcess: getpid()).first)
+        XCTAssertTrue(LaunchProcesses.isStill(runner, naming: [program]))
+        let anotherStart: ProcessStamp = ProcessStamp(
+            processIdentifier: runner.processIdentifier,
+            startSeconds: runner.startSeconds - 1,
+            startMicroseconds: runner.startMicroseconds
+        )
+        XCTAssertFalse(LaunchProcesses.isStill(anotherStart, naming: [program]))
+    }
+
     /// The runner can read a process's arguments from the kernel: its own,
     /// at least, which is what the matching above is fed.
     func testTheRunnerCanReadAProcesssArguments() {

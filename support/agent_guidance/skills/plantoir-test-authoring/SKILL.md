@@ -15,8 +15,8 @@ is lost). Copy from it instead.
 
 The paper itself is made in the house style of the `plantoir-handouts`
 skill (`.claude/skills/plantoir-handouts/SKILL.md`, the same file is at
-`.agents/skills/plantoir-handouts/SKILL.md`): read its sections 2 to 8 and
-14 before writing a question. A single quiz with no versions and no kit is
+`.agents/skills/plantoir-handouts/SKILL.md`): read its sections 2 to 8,
+14 and 15 before writing a question. A single quiz with no versions and no kit is
 a handout, and that skill alone is enough for it.
 
 ## 1. The teacher decides
@@ -154,6 +154,9 @@ file, if it is missing), one folder per test:
   question's category and marks (`\score{T 4}`, in this teacher's own
   categories), and its front carries the slash totals. A teacher who counts
   no categories has one, such as `M` for Marks.
+- **The working in every solution is set out as** `plantoir-handouts`
+  section 15 says: vertical, one step per line, the substitution shown. That
+  section's note goes on any solutions whose answers are sentences.
 - **One Marking Guide for every version**: copy `templates/Marking
   Guide.tex` beside this file. It is filled in with a worked example (an
   invented science test); replace its content with this test's. One row for

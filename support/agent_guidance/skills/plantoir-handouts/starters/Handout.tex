@@ -94,6 +94,12 @@
 \definecolor{sub}{RGB}{200,30,30}      % a substituted value, in a worked example
 \definecolor{note}{RGB}{20,70,140}     % a side note beside a step
 \definecolor{tablehead}{RGB}{225,232,245}   % a table's heading row
+% Three tints that each mean one thing on every sheet of a unit, and nothing
+% else (the skill's section 16). Each is lighter than the one before, so
+% they still differ on a black and white copy.
+\definecolor{squaredtint}{RGB}{190,215,245}    % the squared term and its part of a drawing
+\definecolor{firsttint}{RGB}{255,221,178}      % the first degree term and the parts that make it
+\definecolor{constanttint}{RGB}{222,245,214}   % the constant term and its part of a drawing
 
 % Worked example box
 \newtcolorbox{example}[1]{
@@ -111,6 +117,11 @@
 \newcommand{\method}[1]{\medskip{\bfseries\sffamily #1}\par\smallskip}
 \newcommand{\sidenote}[1]{\text{\small\sffamily\color{note}#1}}
 \newcommand{\sv}[1]{{\color{sub}#1}}
+% Working under a question's own expression: \eqout starts each line, and its
+% equals sign hangs to the left of the expression (the skill's section 15).
+% \tint{firsttint}{-\:11x} tints one term, its minus sign inside the tint.
+\newcommand{\eqout}{\makebox[0pt][r]{$=\;$}}
+\newcommand{\tint}[2]{{\setlength{\fboxsep}{1.5pt}\colorbox{#1}{$\mathstrut #2$}}}
 % A small framed note set beside an example, in a [t] minipage
 \newtcolorbox{notebox}{colback=white, colframe=peachframe, boxrule=0.5pt, arc=1.5mm,
   left=2mm, right=2mm, top=1mm, bottom=1mm, fontupper=\small\sffamily}
@@ -302,7 +313,13 @@ Solve $3(x - 2) + 4 = 13$.
   x &= 5 &&
 \end{alignat*}
 \method{Check}
-$3(\sv{5} - 2) + 4 = 3(3) + 4 = 13$, so $x = 5$ is right.
+Put $x = \sv{5}$ into the left side.
+\begin{align*}
+  & 3(\sv{5} - 2) + 4 \\
+  ={} & 3(3) + 4 \\
+  ={} & 13
+\end{align*}
+The right side is also $13$, so $x = 5$ is right.
 \end{example}
 \fi
 
@@ -331,8 +348,11 @@ $3(\sv{5} - 2) + 4 = 3(3) + 4 = 13$, so $x = 5$ is right.
 Graph the line $y = x - 2$.
 
 \smallskip
-Choose simple values for $x$. Find each $y$ value: when $x = \sv{0}$,
-$y = \sv{0} - 2 = -2$.
+Choose simple values for $x$. Find each $y$ value. When $x = \sv{0}$:
+\begin{align*}
+  y &= \sv{0} - 2 \\
+    &= -2
+\end{align*}
 
 \medskip
 % Inside a box, a table of values used only to graph (no finite

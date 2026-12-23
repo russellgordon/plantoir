@@ -56,6 +56,13 @@ that matches the task before writing:
   are checked, shuffling, and graphs and code inside questions are in
   `.agents/skills/plantoir-quizzes/SKILL.md` (the same file is at
   `.claude/skills/plantoir-quizzes/SKILL.md`).
+- **An app running, shown on a page** - "what the finished game looks like",
+  a screenshot of the running program, a short video of the app: how to make
+  a still or a silent video of the app's window alone, on a Mac, from the
+  code students will have, is in
+  `.agents/skills/plantoir-app-recordings/SKILL.md` (the same file is at
+  `.claude/skills/plantoir-app-recordings/SKILL.md`). It drives the
+  teacher's screen, so it asks first.
 - **Planning a unit** - "plan the next unit", a thread or a module, a
   calendar across my sections, a colleague teaching the same unit on other
   dates, lesson cards, assessment drafts, a curriculum correlation, or

@@ -345,8 +345,9 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    56 MB before GeoGebra joined, under a minute — 49 s measured on the build
    PC on 2026-10-22, 31 s for a vendor-only run on 2026-10-28) when the
    runtime predates any of them. **A BASE pin change is different: the fetch
-   REFUSES** when the manifest's Node, Python, Quartz, wrangler or emoji
-   differs from its pin (#675's Node 22.23.4 is one), because that phase
+   REFUSES** when the manifest's Node, Python, Quartz, wrangler or emoji,
+   or a package moved inside Quartz's tree (#1119), differs from its pin
+   (#675's Node 22.23.4 is one), because that phase
    cannot be redone in place — delete `windows-app\Vendor\runtime` and
    re-run it, a full fetch of about 600 MB (218 s on the build PC, Lenovo
    20QES70500, 2026-10-28). `publish.ps1` never runs it, and the build now

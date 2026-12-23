@@ -128,6 +128,71 @@ class TheContractNamesWhatShips(unittest.TestCase):
             self.assertNotIn("School Name", text, path.name)
 
 
+    def test_no_shipped_working_runs_along_one_line(self):
+        """#859 (the owner's ruling of 2026-12-18): one step per line. A piece of maths with two equals
+        signs on one line of the source is a working run along the line; an assistant imitates it."""
+        for path in list((SKILL / "starters").glob("*.tex")) + list((SKILL / "patterns").glob("*.tex")):
+            text = path.read_text(encoding="utf-8")
+            if "\n\\begin{document}" not in text:
+                continue   # a two-line wrapper
+            body = text[text.index("\n\\begin{document}"):]
+            for number, line in enumerate(body.splitlines(), start=1):
+                if line.lstrip().startswith("%"):
+                    continue
+                for formula in re.findall(r"(?<!\\)\$([^$]*)\$|\\\[(.*?)\\\]", line):
+                    written = formula[0] or formula[1]
+                    self.assertLess(written.count("="), 2, path.name + " line " + str(number) + ": " + line)
+        quiz = (SKILL / "starters" / "Quiz.tex").read_text(encoding="utf-8")
+        for line in quiz.splitlines():
+            if "\\work{" in line and not line.startswith(("%", "\\newcommand")):
+                self.assertNotIn("\\qquad", line, "Quiz.tex sets two steps side by side: " + line)
+
+    def test_no_skill_shows_working_along_one_line(self):
+        """The same ruling, in what the skills' own text shows. Anywhere: one formula with two equals signs.
+        In an example (a fenced block): also two equations on one line joined by "so", "then" and the like."""
+        for path in sorted(SKILLS.rglob("*.md")):
+            fenced = False
+            display = False
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+                where = path.parent.name + " line " + str(number) + ": " + line
+                bare = line.strip().lstrip("> ").strip()
+                if bare.startswith("```"):
+                    fenced = not fenced
+                    continue
+                if bare == "$$":
+                    display = not display
+                    continue
+                if display:
+                    self.assertLess(line.count("="), 2, where)
+                formulas = re.findall(r"(?<!\\)\$([^$]*)\$", line)
+                equations = 0
+                for formula in formulas:
+                    self.assertLess(formula.count("="), 2, where)
+                    if "=" in formula:
+                        equations += 1
+                if fenced and equations > 1:
+                    self.assertNotRegex(line, r"\b(so|then|gives|therefore|thus|hence)\b", where)
+
+    def test_the_three_tints_are_the_same_everywhere(self):
+        """The skill's hex values, the page example's and every file that defines the tints."""
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        page = (SKILLS / "plantoir-page-authoring" / "SKILL.md").read_text(encoding="utf-8")
+        values = {}
+        for name in ("squaredtint", "firsttint", "constanttint"):
+            stated = re.findall(r"`" + name + r"`,\s+`(#[0-9A-F]{6})`", skill)
+            self.assertEqual(len(stated), 1, name + " is given one value in the skill")
+            values[name] = stated[0]
+            for file in ("starters/Handout.tex", "starters/Quiz.tex", "patterns/worked_examples.tex",
+                         "patterns/graphs.tex"):
+                source = (SKILL / file).read_text(encoding="utf-8")
+                defined = re.search(r"\\definecolor\{" + name + r"\}\{RGB\}\{(\d+),(\d+),(\d+)\}", source)
+                self.assertIsNotNone(defined, file + " must define " + name)
+                self.assertEqual("#%02X%02X%02X" % tuple(int(part) for part in defined.groups()), values[name],
+                                 file + " " + name)
+        for used in re.findall(r"\\colorbox\{(#[0-9A-Fa-f]{6})\}", page):
+            self.assertIn(used, values.values(), "plantoir-page-authoring")
+
+
 class TheCheckerChecksItself(unittest.TestCase):
 
     def test_self_test(self):

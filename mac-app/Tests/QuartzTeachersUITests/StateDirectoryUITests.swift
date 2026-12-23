@@ -153,7 +153,12 @@ final class StateDirectoryUITests: XCTestCase {
         // the teacher's: end it first. Only it — never a copy this runner did
         // not launch.
         if let leftOver = IsolatedLaunch.lastLaunched {
-            leftOver.terminate()
+            // Only while a copy this runner launched is still running: once
+            // it has gone, the proxy may report somebody else's (#985).
+            IsolatedLaunch.forgetCopiesThatHaveEnded()
+            if IsolatedLaunch.copiesLaunchedHere.isEmpty == false {
+                leftOver.terminate()
+            }
             IsolatedLaunch.lastLaunched = nil
         }
         let running: [NSRunningApplication] = NSRunningApplication.runningApplications(

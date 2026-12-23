@@ -2639,7 +2639,7 @@
         "usedFor" : [
 
         ],
-        "why" : "#799, Russell's ruling 2026-11-13. Until #799's review deploy.ps1 ran its folder branch for these flags as well, and with its freshness question skipped for them it mirrored a preview's pages and said \"Deployed.\" (measured on Windows); the first fix then cleared the PC's Netlify token instead, which a folder course never uses, so a scheduled deploy of ANOTHER course to Netlify stopped for its token next morning. A folder has nothing to sign out of, so the one answer that neither copies nor clears something unasked for is to refuse and say how to sign out of a service. A purely web course keeps signing out exactly as before. deploy.sh (the mac) is asked to refuse the same combination with the same words. windows-app/test_launcher_rules.ps1 runs the routes against deploy.ps1 and reads the sentence from here."
+        "why" : "#799, Russell's ruling 2026-11-13. Until #799's review deploy.ps1 ran its folder branch for these flags as well, and with its freshness question skipped for them it mirrored a preview's pages and said \"Deployed.\" (measured on Windows); the first fix then cleared the PC's Netlify token instead, which a folder course never uses, so a scheduled deploy of ANOTHER course to Netlify stopped for its token next morning. A folder has nothing to sign out of, so the one answer that neither copies nor clears something unasked for is to refuse and say how to sign out of a service. A purely web course keeps signing out exactly as before. deploy.sh (the mac) refuses the same combination with the same words since #914. windows-app/test_launcher_rules.ps1 runs the routes against deploy.ps1 and reads the sentence from here."
       },
       {
         "flag" : "--one-page <folder>",
