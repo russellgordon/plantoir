@@ -245,16 +245,16 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
         XCTAssertTrue(after.contains("SectionDetailView.joining(held, then: previewAlert)"))
     }
 
-    /// Implementation review, note 5: folder findings wait behind the
-    /// question as they wait behind the folder dialog, and are shown after it.
-    func testFolderFindingsWaitBehindThePreviewAlert() throws {
+    /// Implementation review, note 5: what a repair could not do waits behind
+    /// the question. What a build found is a line in the band (#991).
+    func testARepairsAnswerWaitsBehindThePreviewAlert() throws {
         let view: String = TodaysClassOnTheFrontPageTests.codeOnly(try TodaysClassOnTheFrontPageTests.sectionView())
-        // Two since #717: the alert about new problems (one function, which
-        // stays due in the store rather than being queued) and the links
-        // checklist. It was three when every build's findings had a dialog
-        // of their own, raised from two places.
-        XCTAssertEqual(view.components(separatedBy: "if healthDialog != nil || previewAlertIsUp {").count - 1, 2,
-                       "the problems alert and the links checklist are held behind the preview alert")
+        let waiting: String = try TodaysClassOnTheFrontPageTests.body(of: "func showAnythingWaiting()", in: view)
+        let guardAt: Range<String.Index> = try XCTUnwrap(waiting.range(of: "previewAlertIsUp"))
+        let raisedAt: Range<String.Index> = try XCTUnwrap(waiting.range(of: "repairOutcomeIsUp = true"))
+        XCTAssertLessThan(guardAt.lowerBound, raisedAt.lowerBound)
+        let after: String = try TodaysClassOnTheFrontPageTests.body(of: "func afterThePreviewAlert()", in: view)
+        XCTAssertTrue(after.contains("showAnythingWaiting()"))
     }
 
     // MARK: - A front page that must not be written
@@ -462,20 +462,6 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
         for writer in ["previewAlert = nil", "previewAlert = .refusal(title: \"\"", "previewAlert: PreviewAlert?"] {
             XCTAssertFalse(view.contains(writer), "the preview alert's words are cleared somewhere: \(writer)")
         }
-    }
-
-    /// Plan review, 3: the links checklist waits behind the question and a
-    /// refusal as it waits behind the folder dialog.
-    func testTheLinksChecklistWaitsBehindThePreviewAlert() throws {
-        let view: String = try TodaysClassOnTheFrontPageTests.sectionView()
-        let request: String = try TodaysClassOnTheFrontPageTests.body(of: "func requestLinksChecklist(", in: view)
-        XCTAssertTrue(request.contains("healthDialog != nil || previewAlertIsUp"))
-        let waiting: String = try TodaysClassOnTheFrontPageTests.body(of: "func showAnythingWaiting()", in: view)
-        let guardAt: Range<String.Index> = try XCTUnwrap(waiting.range(of: "if previewAlertIsUp {"))
-        let presentAt: Range<String.Index> = try XCTUnwrap(waiting.range(of: "presentLinksChecklist("))
-        XCTAssertLessThan(guardAt.lowerBound, presentAt.lowerBound)
-        let after: String = try TodaysClassOnTheFrontPageTests.body(of: "func afterThePreviewAlert()", in: view)
-        XCTAssertTrue(after.contains("showAnythingWaiting()"))
     }
 
     /// T10: a reference course, a course being copied, a busy window, a

@@ -357,15 +357,48 @@ final class LinksChecklistSheetModel: Identifiable {
         }
     }
 
-    /// Press Not Now.
+    /// Press Not Now: nothing is published and nothing is answered.
     func notNow() {
-        LinksChecklistPublisher.setAside(
-            offer: LinksChecklistOffer(
-                course: offer.course, section: offer.section, buildId: offer.buildId,
-                firstClassPlace: offer.firstClassPlace, rows: rows
-            ),
-            ticked: ticked, course: course, sectionNumber: sectionNumber
+        LinksChecklistPublisher.noteNotNow(count: rows.count, course: course, sectionNumber: sectionNumber)
+    }
+
+    /// The list a press opens, from the band's Review… or the section's menu
+    /// (#991), or nil when the last build offered nothing. An offer older than
+    /// the course's newest change may be wrong, so the list says a preview is
+    /// needed first rather than showing it (plan review, finding 15).
+    static func opened(
+        _ occasion: LinksChecklistGate.Occasion, course: Course, sectionNumber: Int, workspaceURL: URL
+    ) -> LinksChecklistSheetModel? {
+        guard let read = LinksChecklistOffer.read(courseDirectory: course.directoryURL, section: sectionNumber) else {
+            return nil
+        }
+        let answered: LinksChecklistAnswered? = LinksChecklistAnswered.read(
+            courseDirectory: course.directoryURL, section: sectionNumber
         )
+        var problem: String? = nil
+        if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
+            problem = CourseActivity.folderRenameIsUnderWay(course: course.displayCode)
+        } else if CourseActivity.coursePublishIsRunning(folderPath: workspaceURL.path, courseCode: course.code) {
+            problem = LinksChecklistWording.deployUnderWay(course: course.displayCode)
+        } else if !LinksChecklistGate.isFresh(
+            writtenAt: read.writtenAt, newestContentChange: BuildFreshness.newestContentDate(course: course)
+        ) {
+            problem = LinksChecklistWording.needsAPreviewFirst(
+                course: course.displayCode, section: String(sectionNumber)
+            )
+        }
+        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+            course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL,
+            offer: read.offer, answered: answered, occasion: occasion, problem: problem
+        )
+        if problem == nil && !model.rows.isEmpty {
+            ActivityTrail.note(
+                .linksChecklistOffered,
+                LinksChecklistPublisher.offeredLine(model: model),
+                course: course.code, section: sectionNumber
+            )
+        }
+        return model
     }
 }
 

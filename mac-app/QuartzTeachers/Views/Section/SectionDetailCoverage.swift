@@ -406,7 +406,6 @@ extension SectionDetailView {
             }
         }
         showAnythingWaiting()
-        offerTheLinksChecklistIfWaiting()
     }
 
     /// "The preview did not appear", which arrives long after any press:

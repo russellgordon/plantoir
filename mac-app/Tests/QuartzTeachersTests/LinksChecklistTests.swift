@@ -144,6 +144,9 @@ final class LinksChecklistTests: XCTestCase {
             "publishButton": LinksChecklistWording.publishButton(count: "{count}", pages: "{pages}"),
             "publishNothingTicked": LinksChecklistWording.publishNothingTicked,
             "notNow": LinksChecklistWording.notNow,
+            "band": LinksChecklistWording.band(count: "{count}"),
+            "bandOne": LinksChecklistWording.bandOne,
+            "review": LinksChecklistWording.review,
             "wheel": LinksChecklistWording.wheel,
             "deployUnderWay": LinksChecklistWording.deployUnderWay(course: "{course}"),
             "needsAPreviewFirst": LinksChecklistWording.needsAPreviewFirst(course: "{course}", section: "{section}"),
@@ -187,44 +190,75 @@ final class LinksChecklistTests: XCTestCase {
 
     // MARK: - Where the finding goes
 
-    func testTheFindingGoesToTheChecklistOnlyWhenThisBuildWroteTheOffer() throws {
-        let offer: LinksChecklistOffer = try LinksChecklistTests.offer(from: [
-            ["place": "Concepts/Worksheet", "group": "fromAClass", "ticked": true, "why": "dated", "date": "2026-09-08"]
-        ])
-        let this: LinksChecklistMarker = LinksChecklistMarker(course: "ICS3U", section: 1, buildId: "b1", pages: 1)
-        let earlier: LinksChecklistMarker = LinksChecklistMarker(course: "ICS3U", section: 1, buildId: "b0", pages: 1)
-        let empty: LinksChecklistMarker = LinksChecklistMarker(course: "ICS3U", section: 1, buildId: "b1", pages: 0)
-
-        XCTAssertEqual(LinksChecklistRouting.route(
-            marker: this, offer: offer, isKeptForReference: false, buildHasFinished: true), .checklist)
-        XCTAssertEqual(LinksChecklistRouting.route(
-            marker: this, offer: offer, isKeptForReference: true, buildHasFinished: true), .alert,
-            "A course kept for reference keeps the alert")
-        XCTAssertEqual(LinksChecklistRouting.route(
-            marker: nil, offer: offer, isKeptForReference: false, buildHasFinished: false), .waitForTheBuild,
-            "The finding is announced before the offer is written: wait for the build's word")
-        XCTAssertEqual(LinksChecklistRouting.route(
-            marker: nil, offer: offer, isKeptForReference: false, buildHasFinished: true), .alert,
-            "A builder older than the app never says: the alert is the floor")
-        XCTAssertEqual(LinksChecklistRouting.route(
-            marker: earlier, offer: offer, isKeptForReference: false, buildHasFinished: true), .alert,
-            "The offer on disk is another build's")
-        XCTAssertEqual(LinksChecklistRouting.route(
-            marker: empty, offer: offer, isKeptForReference: false, buildHasFinished: true), .alert)
-        XCTAssertEqual(LinksChecklistRouting.route(
-            marker: this, offer: nil, isKeptForReference: false, buildHasFinished: true), .alert)
+    /// `linksChecklist.offeredWhen.bandCases` (#991).
+    func testBandCases() throws {
+        let rule: [String: Any] = try SharedRulesContractTests.section("linksChecklist")
+        let when: [String: Any] = try XCTUnwrap(rule["offeredWhen"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(when["bandCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            var rows: [[String: Any]] = []
+            for place in try XCTUnwrap(testCase["offer"] as? [String]) {
+                rows.append(["place": place, "group": "notReachedByAClass", "ticked": true, "why": "noClassToDateFrom"])
+            }
+            var offer: LinksChecklistOffer?
+            if !rows.isEmpty {
+                offer = try LinksChecklistTests.offer(from: rows)
+            }
+            var answered: LinksChecklistAnswered?
+            if let places = testCase["answered"] as? [String] {
+                answered = LinksChecklistAnswered(offered: Set(places), leftUnticked: [])
+            }
+            XCTAssertEqual(LinksChecklistGate.bandCount(
+                offer: offer, answered: answered,
+                isKeptForReference: try XCTUnwrap(testCase["keptForReference"] as? Bool)
+            ), testCase["expect"] as? Int, name)
+        }
+        XCTAssertNil(LinksChecklistWording.bandLine(count: 0))
+        XCTAssertEqual(LinksChecklistWording.bandLine(count: 1), "Pages students can see link to a hidden page.")
+        XCTAssertEqual(LinksChecklistWording.bandLine(count: 3), "Pages students can see link to 3 hidden pages.")
     }
 
-    func testAnUnwatchedPublishsFindingLeavesTheAlertOnlyWhenTheChecklistIsShown() {
-        let links: SiteHealthFinding = SiteHealthFinding(
-            name: "linksIntoHiddenPages", sentence: "s", detail: "d", fixable: false, course: "ICS3U", section: 1
+    /// Not Now answers nothing, so the line stays (Russell, R43-61); Dismiss
+    /// answers the whole offer, each page's tick as it would have started.
+    func testNotNowLeavesTheLineAndDismissRemovesIt() throws {
+        let testCase: [String: Any] = try LinksChecklistTests.publishCase("v.")
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        defer { try? FileManager.default.removeItem(at: made.root) }
+        _ = try LinksChecklistTests.layOut(testCase, made: made)
+        var rows: [[String: Any]] = try XCTUnwrap(testCase["offer"] as? [[String: Any]])
+        rows.append(["place": "section1/All Classes/Unit 9, Day 9", "group": "class", "ticked": false, "why": "classNeverDated"])
+        let offer: LinksChecklistOffer = try LinksChecklistTests.offer(from: rows)
+        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root,
+            offer: offer, answered: nil, occasion: .fromTheBand
         )
-        let media: SiteHealthFinding = SiteHealthFinding(
-            name: "mediaFolderMissing", sentence: "s", detail: "d", fixable: true, course: "ICS3U", section: 1
+        model.notNow()
+        XCTAssertNil(LinksChecklistAnswered.read(courseDirectory: made.course.directoryURL, section: 1))
+        XCTAssertEqual(LinksChecklistGate.bandCount(offer: offer, answered: nil, isKeptForReference: false), rows.count)
+
+        LinksChecklistPublisher.dismiss(offer: offer, answered: nil, course: made.course, sectionNumber: 1)
+        let answered: LinksChecklistAnswered = try XCTUnwrap(
+            LinksChecklistAnswered.read(courseDirectory: made.course.directoryURL, section: 1)
         )
-        XCTAssertEqual(LinksChecklistRouting.findingsForTheAlert([links, media], checklistWillBeShown: true), [media])
-        XCTAssertEqual(LinksChecklistRouting.findingsForTheAlert([links, media], checklistWillBeShown: false),
-                       [links, media])
+        XCTAssertEqual(LinksChecklistGate.bandCount(offer: offer, answered: answered, isKeptForReference: false), 0)
+        XCTAssertTrue(answered.leftUnticked.contains("section1/All Classes/Unit 9, Day 9"))
+    }
+
+    /// Two lines take their room, one takes less, and none takes none.
+    func testTheBandTakesOnlyTheRoomItsLinesNeed() {
+        var heights: [CGFloat] = []
+        for lines in [(nil, nil), ("One.", nil), ("One.", "Two.")] as [(String?, String?)] {
+            let host: NSHostingView = NSHostingView(rootView: SectionFindingsBand(
+                problemsLine: lines.0, hiddenPagesLine: lines.1, canReview: true,
+                showProblems: {}, dismissProblems: {}, reviewHiddenPages: {}, dismissHiddenPages: {}
+            ).frame(width: 700))
+            heights.append(host.fittingSize.height)
+        }
+        XCTAssertEqual(heights[0], 0)
+        XCTAssertGreaterThan(heights[1], 20)
+        XCTAssertGreaterThan(heights[2], heights[1] + 20)
     }
 
     func testAStaleOfferIsNotShown() {
@@ -369,7 +403,7 @@ final class LinksChecklistTests: XCTestCase {
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
             offer: try LinksChecklistTests.offer(from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])),
-            answered: nil, occasion: .afterAPreview
+            answered: nil, occasion: .fromTheBand
         )
         var offered: [String] = []
         for row in model.rows {
@@ -388,7 +422,7 @@ final class LinksChecklistTests: XCTestCase {
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
             offer: try LinksChecklistTests.offer(from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])),
-            answered: nil, occasion: .afterAPreview
+            answered: nil, occasion: .fromTheBand
         )
         XCTAssertEqual(model.ticked, ["Concepts/Published Once"])
         let worksheet: LinksChecklistOffer.Row = try XCTUnwrap(model.fromAClassRows.first)
@@ -414,14 +448,11 @@ final class LinksChecklistTests: XCTestCase {
         _ = try LinksChecklistTests.layOut(testCase, made: made)
         let rows: [[String: Any]] = try XCTUnwrap(testCase["offer"] as? [[String: Any]])
         let offer: LinksChecklistOffer = try LinksChecklistTests.offer(from: rows)
-        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root,
-            offer: offer, answered: nil, occasion: .afterAPreview
+        // What Publish remembers: the offer, and what was left unticked.
+        LinksChecklistPublisher.rememberTheAnswer(
+            offer: offer, leftUnticked: Set(testCase["untick"] as? [String] ?? []),
+            course: made.course, sectionNumber: 1
         )
-        for place in testCase["untick"] as? [String] ?? [] {
-            model.ticked.remove(place)
-        }
-        model.notNow()
         let answered: LinksChecklistAnswered? = LinksChecklistAnswered.read(
             courseDirectory: made.course.directoryURL, section: 1
         )
@@ -462,7 +493,7 @@ final class LinksChecklistTests: XCTestCase {
         }
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
-            offer: try LinksChecklistTests.offer(from: rows), answered: nil, occasion: .afterAPreview
+            offer: try LinksChecklistTests.offer(from: rows), answered: nil, occasion: .fromTheBand
         )
         XCTAssertEqual(model.rows.count, 100)
         let hostingView: NSHostingView = NSHostingView(rootView: AnyView(LinksChecklistSheet(model: model)))

@@ -102,7 +102,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
             offer: try LinksChecklistTests.offer(from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])),
-            answered: nil, occasion: .afterAPreview
+            answered: nil, occasion: .fromTheBand
         )
         model.ticked = ["Concepts/Glossary"]
         var hub: LinksChecklistOffer.Row?
@@ -169,7 +169,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
         }
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
-            offer: offer, answered: nil, occasion: .afterAPreview
+            offer: offer, answered: nil, occasion: .fromTheBand
         )
         if let expectOffered = testCase["expectOffered"] {
             var offered: [String] = []
@@ -295,7 +295,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
                        "\(name): the answered file remembers a row the teacher did not untick")
         let total: Int = leftHidden.count
         let setAside: String = LinksChecklistPublisher.setAsideLine(
-            notNow: false, count: total, withTheirPage: run.outcome.leftWithTheirPage
+            how: .someUnticked, count: total, withTheirPage: run.outcome.leftWithTheirPage
         )
         if total > 0 {
             XCTAssertTrue(run.trail.contains(setAside), "\(name): the trail lacks “\(setAside)”:\n\(run.trail)")
@@ -376,7 +376,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
         }
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
-            offer: offer, answered: nil, occasion: .afterAPreview
+            offer: offer, answered: nil, occasion: .fromTheBand
         )
         XCTAssertFalse(model.rows.isEmpty)
         XCTAssertEqual(model.going, model.ticked, "With nothing under anything, what goes is what is ticked (#379)")
@@ -465,7 +465,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
             }
             let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
                 course: made.course, sectionNumber: 1, workspaceURL: made.root,
-                offer: try LinksChecklistTests.offer(from: offerRows), answered: nil, occasion: .afterAPreview
+                offer: try LinksChecklistTests.offer(from: offerRows), answered: nil, occasion: .fromTheBand
             )
             XCTAssertEqual(model.rows.count, offerRows.count, "A row was dropped: \(model.rows)")
             if let titles = testCase["expectRowTitles"] as? [String: [String: Any]] {
@@ -513,7 +513,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
                 XCTAssertEqual(fewer.count, offerRows.count - 1)
                 let second: LinksChecklistSheetModel = LinksChecklistSheetModel(
                     course: made.course, sectionNumber: 1, workspaceURL: made.root,
-                    offer: try LinksChecklistTests.offer(from: fewer), answered: nil, occasion: .afterAPreview
+                    offer: try LinksChecklistTests.offer(from: fewer), answered: nil, occasion: .fromTheBand
                 )
                 try checkRowTitles(second, try XCTUnwrap(testCase["expectRowTitlesThen"] as? [String: [String: Any]]))
             }
@@ -585,12 +585,12 @@ final class LinksChecklistFollowingTests: XCTestCase {
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
             offer: try LinksChecklistTests.offer(from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])),
-            answered: nil, occasion: .afterAPreview
+            answered: nil, occasion: .fromTheBand
         )
         model.ticked = ["Concepts/Glossary", "Concepts/Worksheet"]
         let offered: String = LinksChecklistFollowingTests.fill(
             try LinksChecklistFollowingTests.template(.linksChecklistOffered),
-            [("{occasion}", LinksChecklistGate.Occasion.afterAPreview.rawValue),
+            [("{occasion}", LinksChecklistGate.Occasion.fromTheBand.rawValue),
              ("{N}", "2"), ("{N}", "1"), ("{N}", "0"), ("{N}", "1"), ("{N}", "1")]
         )
         XCTAssertEqual(LinksChecklistPublisher.offeredLine(model: model), offered)
@@ -606,7 +606,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
         XCTAssertTrue(run.trail.contains(published), run.trail)
         let setAside: String = LinksChecklistFollowingTests.fill(
             try LinksChecklistFollowingTests.template(.linksChecklistSetAside),
-            [("{Not Now|some unticked}", "some unticked"), ("{N pages}", "2 pages"), ("{N}", "1")]
+            [("{Dismiss|Not Now|some unticked}", "some unticked"), ("{N pages}", "2 pages"), ("{N}", "1")]
         )
         XCTAssertTrue(run.trail.contains(setAside), "“\(setAside)” is not on the trail:\n\(run.trail)")
 
@@ -620,10 +620,10 @@ final class LinksChecklistFollowingTests: XCTestCase {
         )
         XCTAssertEqual(LinksChecklistPublisher.publishedLine(brought.outcome), broughtLine)
         XCTAssertTrue(brought.trail.contains(broughtLine), brought.trail)
-        XCTAssertEqual(LinksChecklistPublisher.setAsideLine(notNow: true, count: 3, withTheirPage: 0),
+        XCTAssertEqual(LinksChecklistPublisher.setAsideLine(how: .notNow, count: 3, withTheirPage: 0),
                        LinksChecklistFollowingTests.fill(
                         try LinksChecklistFollowingTests.template(.linksChecklistSetAside),
-                        [("{Not Now|some unticked}", "Not Now"), ("{N pages}", "3 pages"), ("{N}", "0")]
+                        [("{Dismiss|Not Now|some unticked}", "Not Now"), ("{N pages}", "3 pages"), ("{N}", "0")]
                        ))
     }
 
@@ -648,7 +648,7 @@ final class LinksChecklistFollowingTests: XCTestCase {
         }
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
-            offer: try LinksChecklistTests.offer(from: rows), answered: nil, occasion: .afterAPreview
+            offer: try LinksChecklistTests.offer(from: rows), answered: nil, occasion: .fromTheBand
         )
         XCTAssertEqual(model.rows.count, 100)
         XCTAssertEqual(model.going.count, 100)

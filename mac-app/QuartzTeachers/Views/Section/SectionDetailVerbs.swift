@@ -50,7 +50,7 @@ extension SectionDetailView {
 
     /// Something is already on this window that a sheet may not go over.
     var somethingIsUpOnThisWindow: Bool {
-        return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || healthDialog != nil
+        return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp
             || deployRefusal != nil || workspace.sheetIsUp
     }
 
@@ -103,7 +103,7 @@ extension SectionDetailView {
         if workspace.isBeingUndone(course.code, section: sectionNumber) {
             return false
         }
-        if verbSheet != nil || linksChecklist != nil || previewAlertIsUp || healthDialog != nil || deployRefusal != nil {
+        if verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp || deployRefusal != nil {
             return false
         }
         if workspace.sheetIsUp && !afterTheDates {

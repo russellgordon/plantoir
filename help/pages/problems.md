@@ -40,15 +40,14 @@ The same symbol marks a scheduled deploy that was stopped. The help then names b
 {{picture:problems-1}}
 alt: The sidebar, with a warning symbol on the row of a section whose last preview found problems.
 
-## The alert about new problems
+## The line about new problems
 
-When a preview or deploy finds a problem that was not there before, a short alert names the course and the section. It says:
+A preview or deploy may find a problem that was not there before. A line at the top of the section's page then counts the new problems.
 
-{{say:shared-rules#sectionProblems.words.alertMessage}}
+- {{control:newProblemsShowButton}} opens the tab.
+- {{control:newProblemsDismissButton}} removes the line.
 
-- {{control:newProblemsAlertShowButton}} opens the tab.
-- {{control:newProblemsAlertNotNowButton}} closes the alert.
-- When Plantoir can repair the new problem itself, the alert has that repair button too.
+The line stays until you press one of them, or until a preview or deploy no longer finds those problems. The warning symbol stays until the problems are fixed.
 
 ## Read the tab
 

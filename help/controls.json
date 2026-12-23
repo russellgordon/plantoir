@@ -71,13 +71,6 @@
    },
    "windows": null
   },
-  "publishingAndDeployingTitle": {
-   "label": "Publishing and Deploying",
-   "mac": {
-    "say": "assist-wording#wording.publishingAndDeployingTitle"
-   },
-   "windows": null
-  },
   "ok": {
    "label": "OK",
    "mac": {
@@ -334,6 +327,13 @@
    "label": "Duplicate",
    "mac": {
     "wording": "AssistWording.menuDuplicateButton"
+   },
+   "windows": null
+  },
+  "linksReview": {
+   "label": "Review\u2026",
+   "mac": {
+    "say": "shared-rules#linksChecklist.wording.review"
    },
    "windows": null
   },
@@ -2166,17 +2166,17 @@
    },
    "windows": null
   },
-  "newProblemsAlertShowButton": {
+  "newProblemsShowButton": {
    "label": "Show",
    "mac": {
     "say": "shared-rules#sectionProblems.words.show"
    },
    "windows": null
   },
-  "newProblemsAlertNotNowButton": {
-   "label": "Not Now",
+  "newProblemsDismissButton": {
+   "label": "Dismiss",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Models/SiteHealthRepair.swift"
+    "say": "shared-rules#sectionProblems.words.dismiss"
    },
    "windows": null
   },

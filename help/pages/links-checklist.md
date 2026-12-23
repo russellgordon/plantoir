@@ -19,13 +19,14 @@ description: When pages students can see link to pages that are still hidden, Pl
 ---
 A page that students can see may link to a page that is still hidden. Students cannot follow that link. Plantoir lists such hidden pages for a section, and publishes the ones you tick.
 
-## When the list appears
+## Open the list
 
-- **After a preview or a deploy** that you start in the section's window, when Plantoir finds links from pages students can see to hidden pages.
-- **When you next open the section's window** after a deploy that ran without you, such as a scheduled one.
-- **When you ask for it.** Choose {{menu:publishPagesThatLinksLeadTo}} from the menu bar.
+Plantoir looks for these links each time the section is previewed or deployed, a scheduled deploy included. When it finds some, a line at the top of the section's page counts the hidden pages.
 
-The list is made each time the section is previewed or deployed.
+- **Press {{control:linksReview}}** on that line to open the list. {{control:newProblemsDismissButton}} removes the line.
+- **Or choose {{menu:publishPagesThatLinksLeadTo}}** from the menu bar.
+
+The list is made each time the section is previewed or deployed. It holds only the hidden pages that a page students can see links to.
 
 ## Steps
 
@@ -63,14 +64,12 @@ Publish marks the ticked pages as published for this section. Two notes on the s
 
 {{say:shared-rules#linksChecklist.wording.nothingChangesUntilYouDeploy}}
 
-Plantoir remembers your answer, whether you press Publish or {{control:linksNotNow}}. It does not show you the same set of pages again. When a new hidden page joins the list, the sheet comes back, with the pages you unticked before still unticked.
+Publish removes the line at the top of the section's page. {{control:linksNotNow}} leaves it there. {{control:newProblemsDismissButton}} on the line removes it. When a new hidden page joins the list, the line comes back, with the pages you unticked before still unticked.
 
-## When the list is not shown
+## When there is no line
 
 - **For a course kept for reference.**
-- **When every page on it has already been answered.**
-- **When the course has changed since the list was made.** Preview the section again for a list that is up to date.
-- **During a scheduled deploy.** The deploy goes out as it is, and the list is shown to you afterwards.
+- **When you have dismissed it, or published from the list,** and no new hidden page has joined since.
 
 ## If it does not work
 

@@ -45,12 +45,6 @@ final class SectionDeployRun {
     /// on a view that came back later is aimed at the right place.
     var folder: URL?
 
-    /// True when the deploy has ended and its folder problems have not yet
-    /// been put in front of the teacher. Taken — read and cleared — by
-    /// exactly one view (`takeFindings()`), so two windows on the same
-    /// section cannot both raise the dialog.
-    var findingsAreWaiting: Bool = false
-
     /// Counts the deploy's endings, so a view showing this section can be
     /// told with `.onChange` that it has something to take.
     var endings: Int = 0
@@ -78,10 +72,9 @@ final class SectionDeployRun {
 
     // MARK: - Functions
 
-    /// Says the deploy has ended and has findings for whichever view is
-    /// showing the section — now, or the next one to appear.
+    /// Says the deploy has ended, to whichever view is showing the section —
+    /// now, or the next one to appear.
     func noteEnded() {
-        findingsAreWaiting = true
         endings += 1
     }
 
@@ -126,15 +119,6 @@ final class SectionDeployRun {
         if let previewStart = previewLastStartedAt, let deployStart = runner.startedAt, previewStart > deployStart {
             return false
         }
-        return true
-    }
-
-    /// Whether this caller should show the findings — true once per ending.
-    func takeFindings() -> Bool {
-        if !findingsAreWaiting {
-            return false
-        }
-        findingsAreWaiting = false
         return true
     }
 }

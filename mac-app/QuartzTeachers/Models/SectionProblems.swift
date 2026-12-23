@@ -17,7 +17,7 @@ import Observation
 /// there is no second spelling of the key (#706).
 ///
 /// What a teacher has ANSWERED is kept on disk, by working folder, so a
-/// relaunch does not raise yesterday's alert again (plan review, HIGH 2):
+/// relaunch does not bring back a line that was dismissed (plan review, HIGH 2):
 /// `ProblemsAcknowledgements`. Ticks are kept for the session only (the
 /// director's ruling): a fixed row goes by itself on the next build.
 @MainActor
@@ -45,8 +45,17 @@ final class SectionProblems {
     /// ticked means included (the app's checklist rule).
     private(set) var unticked: [String: Set<String>] = [:]
 
+    /// The new problems nobody has answered, by section: what the band at the
+    /// top of the section's page counts (`sectionProblems.band`, #991). Worked
+    /// out when a record is read or answered, never while a view is drawn.
+    private(set) var unanswered: [String: [String]] = [:]
+
+    /// The band's lines VoiceOver has already been told, by section and line.
+    @ObservationIgnored private var announced: [String: String] = [:]
+
     /// Moves whenever any run in this app prints a `PLANTOIR_PROBLEMS:`
-    /// marker; the sidebar reads every record again when it does.
+    /// marker, or the links checklist's, which comes later in the same build;
+    /// the sidebar and the open sections read again when it does.
     private(set) var markersArrived: Int = 0
 
     /// Where answers are kept; a test points it somewhere of its own.
@@ -87,6 +96,7 @@ final class SectionProblems {
             if let read {
                 noteOnTheTrailOnce(read, folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
             }
+            workOutWhatIsUnanswered(read, folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
         }
     }
 
@@ -118,26 +128,59 @@ final class SectionProblems {
         return SectionProblemsRules.markerShows(record(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber))
     }
 
-    /// The section's record when its alert is due.
-    func recordWithAnAlertDue(folder: URL, courseCode: String, sectionNumber: Int) -> SectionProblemsRecord? {
-        guard let found = record(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber) else {
-            return nil
-        }
-        let answered: Set<String> = ProblemsAcknowledgements.read(in: acknowledgementFolder, forWorkingFolder: folder)
-            .answered(courseCode: courseCode, sectionNumber: sectionNumber)
-        if !SectionProblemsRules.alertIsDue(found, answered: answered) {
-            return nil
-        }
-        return found
+    /// How many new problems nobody has answered. Memory only.
+    func unansweredCount(folder: URL, courseCode: String, sectionNumber: Int) -> Int {
+        return unanswered[key(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber)]?.count ?? 0
     }
 
-    /// The teacher answered the alert: remembered, so it is not raised again
-    /// for this record, and written on the trail.
-    func answer(_ record: SectionProblemsRecord, with answer: String, folder: URL, courseCode: String, sectionNumber: Int) {
+    /// Works out what the band counts for a record just read, and keeps what
+    /// the answers cover in step with it.
+    private func workOutWhatIsUnanswered(
+        _ record: SectionProblemsRecord?, folder: URL, courseCode: String, sectionNumber: Int
+    ) {
+        let sectionKey: String = key(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber)
+        guard let record else {
+            if unanswered[sectionKey] != nil {
+                unanswered[sectionKey] = nil
+            }
+            return
+        }
+        var kept: ProblemsAcknowledgements = ProblemsAcknowledgements.read(in: acknowledgementFolder, forWorkingFolder: folder)
+        let answered: Set<String> = kept.answered(courseCode: courseCode, sectionNumber: sectionNumber)
+        let seen: Set<String> = kept.seen(courseCode: courseCode, sectionNumber: sectionNumber)
+        let waiting: [String] = SectionProblemsRules.unansweredIDs(record, answered: answered, seen: seen)
+        let seenNow: Set<String> = SectionProblemsRules.seenIDs(afterReading: record, answered: answered, seen: seen)
+        if seenNow != seen {
+            kept.remember(seen: seenNow, courseCode: courseCode, sectionNumber: sectionNumber)
+            kept.write(in: acknowledgementFolder, forWorkingFolder: folder)
+        }
+        if unanswered[sectionKey] != waiting {
+            unanswered[sectionKey] = waiting
+        }
+    }
+
+    /// The teacher answered the band's line, with Show or Dismiss: remembered,
+    /// so these problems are not new again, and written on the trail.
+    func answer(with answer: String, folder: URL, courseCode: String, sectionNumber: Int) {
+        guard let record = record(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber) else {
+            return
+        }
         var kept: ProblemsAcknowledgements = ProblemsAcknowledgements.read(in: acknowledgementFolder, forWorkingFolder: folder)
         kept.remember(answered: record.alertKey, courseCode: courseCode, sectionNumber: sectionNumber)
         kept.write(in: acknowledgementFolder, forWorkingFolder: folder)
+        workOutWhatIsUnanswered(record, folder: folder, courseCode: courseCode, sectionNumber: sectionNumber)
         ActivityTrail.note(.problemsChanged, SectionProblemsRules.answerLine(answer), course: courseCode, section: sectionNumber)
+    }
+
+    /// Whether VoiceOver should be told `sentence`: once for a line, until it
+    /// goes or its words change. Nil says the line is not showing.
+    func isNewToVoiceOver(_ sentence: String?, line: String, folder: URL, courseCode: String, sectionNumber: Int) -> Bool {
+        let lineKey: String = key(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber) + "\n" + line
+        if announced[lineKey] == sentence {
+            return false
+        }
+        announced[lineKey] = sentence
+        return sentence != nil
     }
 
     /// The tab a section shows, as far as this store can say: Problems only
@@ -196,6 +239,8 @@ final class SectionProblems {
     /// Starts from nothing — for tests.
     func reset() {
         records = [:]
+        unanswered = [:]
+        announced = [:]
         tabs = [:]
         unticked = [:]
         keys = [:]
@@ -205,7 +250,7 @@ final class SectionProblems {
 /// What a teacher has answered about each section's problems, and which
 /// changes are already on the trail — one small file per working folder,
 /// under the app's own Application Support beside `toolchain-index`
-/// (`sectionProblems.alert`; plan review, HIGH 2). Never in the record,
+/// (`sectionProblems.band`; plan review, HIGH 2). Never in the record,
 /// which the build rewrites, and never in the teacher's folder.
 nonisolated struct ProblemsAcknowledgements: Equatable, Sendable {
 
@@ -219,6 +264,10 @@ nonisolated struct ProblemsAcknowledgements: Equatable, Sendable {
 
     /// The same → the alert keys already on the trail.
     var notedKeys: [String: [String]] = [:]
+
+    /// The same → the ids of the problems an answer has covered, among those
+    /// the section still has.
+    var seenIDs: [String: [String]] = [:]
 
     // MARK: - Functions
 
@@ -254,6 +303,7 @@ nonisolated struct ProblemsAcknowledgements: Equatable, Sendable {
             }
             read.answeredKeys[name] = (entry["answered"] as? [String]) ?? []
             read.notedKeys[name] = (entry["noted"] as? [String]) ?? []
+            read.seenIDs[name] = (entry["seen"] as? [String]) ?? []
         }
         return read
     }
@@ -264,6 +314,15 @@ nonisolated struct ProblemsAcknowledgements: Equatable, Sendable {
 
     func noted(courseCode: String, sectionNumber: Int) -> Set<String> {
         return Set(notedKeys[ProblemsAcknowledgements.sectionKey(courseCode: courseCode, sectionNumber: sectionNumber)] ?? [])
+    }
+
+    func seen(courseCode: String, sectionNumber: Int) -> Set<String> {
+        return Set(seenIDs[ProblemsAcknowledgements.sectionKey(courseCode: courseCode, sectionNumber: sectionNumber)] ?? [])
+    }
+
+    mutating func remember(seen ids: Set<String>, courseCode: String, sectionNumber: Int) {
+        let name: String = ProblemsAcknowledgements.sectionKey(courseCode: courseCode, sectionNumber: sectionNumber)
+        seenIDs[name] = ids.sorted()
     }
 
     mutating func remember(answered alertKey: String, courseCode: String, sectionNumber: Int) {
@@ -290,15 +349,22 @@ nonisolated struct ProblemsAcknowledgements: Equatable, Sendable {
     }
 
     /// Written whole and atomically; a file that cannot be written costs at
-    /// most one alert raised again.
+    /// most one line shown again.
     func write(in folder: URL, forWorkingFolder workingFolderURL: URL) {
         var sections: [String: Any] = [:]
         var names: Set<String> = Set(answeredKeys.keys)
         for name in notedKeys.keys {
             names.insert(name)
         }
+        for name in seenIDs.keys {
+            names.insert(name)
+        }
         for name in names {
-            sections[name] = ["answered": answeredKeys[name] ?? [], "noted": notedKeys[name] ?? []]
+            sections[name] = [
+                "answered": answeredKeys[name] ?? [],
+                "noted": notedKeys[name] ?? [],
+                "seen": seenIDs[name] ?? []
+            ]
         }
         let object: [String: Any] = ["version": 1, "sections": sections]
         guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) else {
