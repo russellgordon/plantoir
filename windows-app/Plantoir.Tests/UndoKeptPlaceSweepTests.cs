@@ -102,6 +102,7 @@ public sealed class UndoKeptPlaceSweepTests : IDisposable
         string namedBy = given.GetProperty("namedBy").GetString()!;
         string process = given.GetProperty("process").GetString()!;
         bool alreadyRan = given.GetProperty("sweepAlreadyRanInThisProcess").GetBoolean();
+        bool holdsAnUnreadableLine = given.TryGetProperty("listHoldsALineItCannotRead", out JsonElement unreadable) && unreadable.GetBoolean();
         _running.Clear();
         if (process is "running" or "cannotTell") _running.Add(TheCasesPid);
 
@@ -134,7 +135,18 @@ public sealed class UndoKeptPlaceSweepTests : IDisposable
             string stepNames = namedBy == "aStepOnTheList" ? name : AnotherStepsName;
             if (stepNames == AnotherStepsName) MakeKeptFolder(scribe, AnotherStepsName);
             StepNaming(scribe, 1, stepNames);
+            string listBefore = File.ReadAllText(scribe.SegmentPath);
+            if (holdsAnUnreadableLine) scribe.AppendRaw("{\"v\":2,\"seq\":2,\"event\":\"begin\",\"step\":{\"seq\":2,\"ops\":[]}}");
             scribe.Prune();
+            if (holdsAnUnreadableLine)
+            {
+                bool removedWhileItWasThere = !Path.Exists(place);
+                // Not marked as run: once the line is gone, a later prune still owes the sweep.
+                File.WriteAllText(scribe.SegmentPath, listBefore);
+                scribe.Prune();
+                Assert.False(Path.Exists(place), "the sweep was spent while the list held a line it cannot read");
+                return removedWhileItWasThere;
+            }
             if (alreadyRan)
             {
                 MakeEntry();
@@ -160,7 +172,7 @@ public sealed class UndoKeptPlaceSweepTests : IDisposable
             bool removed = Replay(row.GetProperty("given"));
             if (removed != expected) wrong.Add($"{row.GetProperty("why").GetString()} (removed: {removed})");
         }
-        Assert.True(rows >= 13, "the cases are fewer than the contract's");
+        Assert.Equal(14, rows);
         Assert.Empty(wrong);
     }
 

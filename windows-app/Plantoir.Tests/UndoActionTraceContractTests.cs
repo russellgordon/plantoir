@@ -78,10 +78,9 @@ public sealed class UndoActionTraceContractTests
         // and makes none, so such a step that is not converted stops here by
         // name, never at the final hashes. Rename folder's steps hold members
         // AND folderMoves: folderMoves is named first.
-        // An external op (a deploy set for later: the mac's u7-9 set, set
-        // again and cancel, Reason899U7) is made by no recorded-step draft
-        // either, so a step holding one that is not converted stops by name
-        // too, after the three above.
+        // An external op (a deploy set for later, set again and cancelled) is
+        // made by no recorded-step draft either, so a step holding one that is
+        // not converted stops by name too, after the three above.
         foreach (string onlyByTheAction in new[] { "folderMoves", "members", "trees", "externals" })
         {
             if (!byTheWindowsAction && recorded.TryGetProperty(onlyByTheAction, out _)) return onlyByTheAction;

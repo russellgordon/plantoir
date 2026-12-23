@@ -3829,8 +3829,8 @@ PLANTOIR_DEPLOY_REPLACED: {"destination":"local_folder","before":null,"after":nu
 - **The console never shows it**: `transcriptStripping.machineLines`, one
   rule for every `PLANTOIR_…:` line, with a case for this one. Windows runs
   the same `deploy.py`, and its console drops every such line by the same
-  rule; its folder leg is `deploy.ps1`, which copies this later
-  (`Reason899U7`).
+  rule; its folder leg is `deploy.ps1`, which prints the same line
+  (`--keep-replaced-in`).
 
 **The roll-back calls were proved by hand once, on the test sites**
 (`ics3u-s1-2026-testing` on both hosts, 2026-12-13): two deploys, then
