@@ -63,8 +63,12 @@ class FakeCloudflare:
         self.staged = []
         self.counter = 0
         self.password = PASSWORD
+        # How many times the upload's own question is answered "Project not
+        # found" before Cloudflare knows a project it has just made (#1072).
+        self.upload_refusals = 0
+        self.upload_questions = 0
 
-    def api(self, method, path, token, payload=None):
+    def api(self, method, path, token, payload=None, timeout=None):
         assert token == TOKEN
         self.calls.append((method, path, payload))
         parts = path.split("?", 1)[0].split("/")
@@ -98,6 +102,12 @@ class FakeCloudflare:
                     raise RuntimeError("Cloudflare API error 400: too many deployments")
                 del self.projects[name]
                 return {}
+        if len(parts) == 7 and parts[6] == "upload-token":
+            self.upload_questions += 1
+            if self.upload_refusals > 0:
+                self.upload_refusals -= 1
+                raise RuntimeError("Cloudflare API error 404: Project not found.")
+            return {"jwt": "not-a-token"}
         if len(parts) == 7 and method == "GET":
             listed = []
             for deployment in project["deployments"]:
@@ -130,6 +140,7 @@ class FakeCloudflare:
     def deploy(self, public, name, token, account):
         assert token == TOKEN and account == ACCOUNT
         assert name in self.projects, "deployed before the project existed"
+        assert self.upload_refusals == 0, "deployed before Cloudflare took uploads to the project"
         files = {}
         for path in sorted(Path(public).rglob("*")):
             if path.is_file():
@@ -175,6 +186,9 @@ class Clock:
     def now(self):
         return self.seconds
 
+    # The name deploy.py's own wait calls it by.
+    monotonic = now
+
     def sleep(self, seconds):
         self.seconds += seconds
 
@@ -210,6 +224,9 @@ class ShareTestCase(unittest.TestCase):
         original_remake = share_plan.deploy.cloudflare_api
         share_plan.deploy.cloudflare_api = self.cloudflare.api
         self.addCleanup(setattr, share_plan.deploy, "cloudflare_api", original_remake)
+        original_time = share_plan.deploy.time
+        share_plan.deploy.time = self.clock
+        self.addCleanup(setattr, share_plan.deploy, "time", original_time)
         original_courses = share_plan.toolchain_paths.COURSES_DIR
         share_plan.toolchain_paths.COURSES_DIR = self.courses
         self.addCleanup(setattr, share_plan.toolchain_paths, "COURSES_DIR", original_courses)
@@ -342,6 +359,28 @@ class OpenShareTests(ShareTestCase):
         staged = self.cloudflare.staged[-1]
         self.assertEqual(Path(staged["public"]).parent.resolve(), Path(staged["cwd"]).resolve())
         self.assertFalse(Path(staged["public"]).exists())
+
+
+class ANewProjectTakesUploadsLateTests(ShareTestCase):
+    """#1072: Cloudflare can show a project it has just made and still answer
+    wrangler's upload question with "Project not found"."""
+
+    def test_a_first_share_waits_until_the_project_takes_uploads(self):
+        self.cloudflare.upload_refusals = 3
+        status, text = self.run_share()
+        self.assertEqual(status, 0, text)
+        self.assertEqual(self.cloudflare.upload_questions, 4)
+
+    def test_a_project_made_again_is_waited_for_and_one_still_there_is_not(self):
+        self.assertEqual(self.run_share()[0], 0)
+        asked_by_the_first = self.cloudflare.upload_questions
+        self.assertEqual(self.run_share()[0], 0)
+        self.assertEqual(self.cloudflare.upload_questions, asked_by_the_first)
+        del self.cloudflare.projects[self.marker()["name"]]
+        self.cloudflare.upload_refusals = 3
+        status, text = self.run_share()
+        self.assertEqual(status, 0, text)
+        self.assertEqual(self.cloudflare.upload_questions, asked_by_the_first + 4)
 
 
 class ProtectedShareTests(ShareTestCase):

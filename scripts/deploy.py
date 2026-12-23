@@ -142,6 +142,24 @@ def sanitize_netlify_name(name: str) -> str:
     name = re.sub(r"-{2,}", "-", name).strip("-")
     return name or "site"
 
+def fold_accents(text: str) -> str:
+    """Accented letters as their plain form: 'Théâtre' becomes 'Theatre'."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+def tidy_typed_site_name(typed: str, suggestion: str) -> str:
+    """
+    The site name to send for what a teacher typed, or the suggestion when
+    nothing in it can be used (#918). Asked before sanitize_netlify_name,
+    which answers "site" for an empty name and so never lets a caller see one.
+    Accents are folded as they are in a surname, so 'Théâtre-10' becomes
+    'theatre-10' and not 'th-tre-10'.
+    """
+    plain = fold_accents(typed)
+    if not re.search(r"[a-z0-9]", plain.lower()):
+        return suggestion
+    return sanitize_netlify_name(plain)
+
 def clean_base_url(val: str | None) -> str:
     """Normalize a domain/baseUrl: strip http(s):// scheme, whitespace, and trailing slashes."""
     if not val:
@@ -295,6 +313,21 @@ def leg_custom_domain(course_dir: Path, section, leg_type: str) -> str:
     return clean_base_url(custom_domains.for_destination(config, section, leg_type))
 
 
+def is_the_same_address(first: str | None, second: str | None) -> bool:
+    """
+    Whether two cleaned addresses name one place. A host name ignores case
+    and the path after it does not. A Netlify site made before #918 can have
+    a capital in its saved record, which a build outside a deploy uses, while
+    Netlify answers in lower case: compared letter for letter, the deploy
+    after every such build rebuilt the site for nothing.
+    """
+    if first is None or second is None:
+        return first == second
+    first_host, _, first_path = first.partition("/")
+    second_host, _, second_path = second.partition("/")
+    return first_host.lower() == second_host.lower() and first_path == second_path
+
+
 def ensure_base_url_and_rebuild(section_dir: Path, target_domain: str, course_code: str, section: str, host_os: str):
     """
     If quartz.config.ts in internal build dir has a baseUrl that does not match target_domain,
@@ -324,7 +357,7 @@ def ensure_base_url_and_rebuild(section_dir: Path, target_domain: str, course_co
                 src = config_path.read_text(encoding="utf-8")
                 m = re.search(r'baseUrl\s*:\s*(["\'])([^"\']*)(\1)', src)
                 current_val = m.group(2) if m else None
-                if current_val != clean_target:
+                if not is_the_same_address(current_val, clean_target):
                     needs_rebuild = True
                     break
             except Exception:
@@ -436,9 +469,7 @@ def sanitize_last_name(name: str) -> str:
     names that the dropping version turned into two or three letters, which
     a teacher would not recognise as their own site.
     """
-    folded = unicodedata.normalize("NFKD", name.strip().lower())
-    folded = "".join(ch for ch in folded if not unicodedata.combining(ch))
-    return re.sub(r"[^a-z]", "", folded)
+    return re.sub(r"[^a-z]", "", fold_accents(name.strip().lower()))
 
 def load_teacher_last_name() -> str | None:
     path = _profile_path()
@@ -610,7 +641,7 @@ def maybe_create_netlify_site_simple(token: str, team_slug: str | None, course_c
     print("\nChoose a Website Address.")
     print("Every website deployed to Netlify (*.netlify.app) needs a unique web address.")
     print("This name is shared globally with all users across the world.\n")
-    site_name = prompt("Enter Netlify site name", default=base).strip() or base
+    site_name = tidy_typed_site_name(prompt("Enter Netlify site name", default=base), base)
     path = f"/accounts/{team_slug}/sites" if team_slug else "/sites"
     attempt = 0
     while True:
@@ -635,7 +666,7 @@ def maybe_create_netlify_site_simple(token: str, team_slug: str | None, course_c
                 new_name = prompt("Choose a different Netlify site name (or 'q' to cancel)", default=suggestion).strip()
                 if new_name.lower() in {"q", "quit", "exit"}:
                     raise RuntimeError("User cancelled Netlify site creation after name conflict.") from e
-                site_name = sanitize_netlify_name(new_name) or suggestion
+                site_name = tidy_typed_site_name(new_name, suggestion)
                 continue
             raise
 
@@ -696,12 +727,20 @@ def save_netlify_marker(course_dir: Path, section: str | int, site: dict):
 # checked here, before anything is sent, and reported by filename.
 CF_MAX_FILE_BYTES = 25 * 1024 * 1024
 CF_API = "https://api.cloudflare.com/client/v4"
+# How long an upload waits for Cloudflare to know a project it has just made,
+# and how often it asks (#1072).
+CF_NEW_PROJECT_SECONDS = 30
+CF_NEW_PROJECT_ASK_EVERY = 1
+# How long one of those questions may take to be answered.
+CF_NEW_PROJECT_ANSWER_SECONDS = 10
 
-def cloudflare_api(method: str, path: str, token: str, payload: dict | None = None):
+def cloudflare_api(method: str, path: str, token: str, payload: dict | None = None,
+                   timeout: float | None = None):
     """
     Cloudflare wraps every response in {success, errors, result} and can
     report failure inside a 200, so both the HTTP status and that envelope
     are checked. Returns the unwrapped `result` (a dict or a list).
+    `timeout` is in seconds; without one the call waits as long as it takes.
     """
     req = urllib.request.Request(f"{CF_API}{path}", method=method)
     req.add_header("Accept", "application/json")
@@ -711,7 +750,7 @@ def cloudflare_api(method: str, path: str, token: str, payload: dict | None = No
         body = json.dumps(payload).encode("utf-8")
         req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, data=body) as resp:
+        with urllib.request.urlopen(req, data=body, timeout=timeout) as resp:
             raw = resp.read()
     except urllib.error.HTTPError as e:
         raw = e.read()
@@ -808,6 +847,36 @@ def ensure_pages_project(token: str, account_id: str, name: str) -> dict:
         "POST", f"/accounts/{account_id}/pages/projects", token,
         {"name": name, "production_branch": "main"},
     )
+
+def wait_until_new_project_takes_uploads(token: str, account_id: str, name: str) -> bool:
+    """
+    Wait until Cloudflare would accept an upload to a project just made.
+
+    Making a project and uploading to it are answered by different parts of
+    Cloudflare, and the second can go on saying "Project not found" (8000007)
+    for some seconds after the first has made it. wrangler asks for its upload
+    token once and does not ask again, so a section's first publish failed and
+    the next one worked (#1072). The question asked here is wrangler's own,
+    because the project's ordinary record already answers while this one does
+    not. The token in the answer is not kept or shown.
+
+    Returns False when Cloudflare has not answered in CF_NEW_PROJECT_SECONDS.
+    The caller uploads all the same: what is wrong is then wrangler's to say.
+    """
+    give_up_at = time.monotonic() + CF_NEW_PROJECT_SECONDS
+    while True:
+        try:
+            cloudflare_api("GET", f"/accounts/{account_id}/pages/projects/{name}/upload-token", token,
+                           timeout=CF_NEW_PROJECT_ANSWER_SECONDS)
+            return True
+        except Exception:
+            # Not yet, or no usable answer (a dropped connection, one cut off
+            # halfway): asked again. A Cancel is not an Exception, so it stops
+            # the wait.
+            pass
+        if time.monotonic() >= give_up_at:
+            return False
+        time.sleep(CF_NEW_PROJECT_ASK_EVERY)
 
 def oversized_for_cloudflare(public_dir: Path) -> list[tuple[str, int]]:
     """Files Cloudflare Pages will refuse, newest complaint first."""
@@ -1035,6 +1104,7 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
 
     marker = load_cloudflare_marker(course_dir, section)
     remade_now = False
+    made_now = False
     if marker and marker.get("name"):
         project_name = marker["name"]
         print(f" Using this section's existing Cloudflare project: {project_name}")
@@ -1075,6 +1145,7 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
             "subdomain": project.get("subdomain"),
             "account_id": account_id,
         })
+        made_now = True
         print(f" Cloudflare project ready: {project_name}")
 
     marker = load_cloudflare_marker(course_dir, section) or {}
@@ -1092,7 +1163,15 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
     # 100-rule limit (codeRunnerBlocks.isolation.hosts).
     isolation_headers.publish_headers(public_dir, "cloudflare")
 
-    # What the website shows just before this upload (#1071 D1). A project
+    if made_now or remade_now:
+        # Here and not where the project is made: its record is saved by now,
+        # so a Cancel during the wait loses nothing, and any rebuild above has
+        # already used up some of the time Cloudflare needs.
+        wait_until_new_project_takes_uploads(token, account_id, project_name)
+
+    # What the website shows just before this upload (#1071 D1), asked after
+    # the wait above: a new project's record can answer 404 for a moment too,
+    # and "unknown" here has Undo of a first deploy refused. A project
     # this deploy has just made again shows nothing.
     if remade_now:
         before = None

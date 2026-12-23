@@ -2064,6 +2064,11 @@ delegated, for three reasons, any one of which is enough:
 - **The project exists before wrangler runs**: `ensure_pages_project` makes
   it through the API on a first publish, and `remake_pages_project_if_gone`
   on a deleted one, so wrangler never sees a project to create.
+  After either, `wait_until_new_project_takes_uploads` asks for the upload
+  token, wrangler's own next question, until Cloudflare gives one or 30 s have
+  passed (#1072): the project's record can answer while that question still
+  says "Project not found" (8000007), and wrangler asks it only once. A
+  share of unit plans to a new project waits the same way (`share_plan.py`).
 - **On the mac, `docker exec` hands wrangler six named variables only**
   (`deploy.sh`), so a teacher's `CLAUDECODE` never reaches it. On Windows
   `deploy.py` runs natively and the teacher's environment does reach wrangler
@@ -3252,10 +3257,10 @@ script:
   later GET in lower case while the build baked the created spelling. Host
   names now compare without case (RFC 4343), custom domains included. The
   build's capital is a product quirk, not a fault of the harness: deploy.py
-  does not tidy the FIRST site name a teacher types (the retry answer is
-  tidied), so a capital makes every later Netlify deploy rebuild, because
-  `ensure_base_url_and_rebuild` compares the two spellings exactly. That is
-  its own issue (drafted as the 597b follow-up), for both platforms.
+  did not tidy the FIRST site name a teacher types, so a capital made later
+  Netlify deploys rebuild. Since #918 both answers are tidied
+  (`tidy_typed_site_name`), and `ensure_base_url_and_rebuild` compares host
+  names without case, for a site made with a capital before that.
 - **Netlify's own badge script is refused by our policy on purpose**, and
   the clean-page row counted that refusal as a failure of all 11 pages in
   both engines. Both engines word it the same way on every page:
