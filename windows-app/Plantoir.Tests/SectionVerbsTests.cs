@@ -437,6 +437,30 @@ public class SectionVerbsTests : IDisposable
         Assert.Equal("not rebuilt", SectionVerbs.Ending("rebuild_preview", answer, null, null, "ICS3U", 1));
     }
 
+    /// <summary>
+    /// #1125: a rebuild asked for while the window's own stop is finishing
+    /// starts nothing, so it is never told as rebuilding; one that met the
+    /// window's own start is, since that build is under way.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ARebuildThatMetTheWindowsOwnStop_IsNotToldAsRebuilding(bool aStopIsUnderWay, bool toldAsRebuilding)
+    {
+        var lease = new PreviewLeases.Lease(8081, _folder, "ICS3U", 1, new object());
+        var tools = new AssistScenarioTests.RealTools(new AssistWorkspace(_folder, new FakeLauncher()) { Surface = AssistSurface.LocalWindow });
+        var runner = new AssistToolRunner(tools, "ICS3U", 1, AssistSurface.LocalWindow)
+        { CourseNoun = Plantoir.Core.Models.ClassNoun.Class,
+            ShowPreviewInApp = () => { },
+            RebuildPreviewInApp = () => Task.FromResult(PreviewStarts.AnswerToARebuildThatMet(
+                PreviewStarts.WhatAPressMeets(aStopIsUnderWay, startHasBegun: true, heldLease: lease), "ICS3U", "1")),
+            CourseIsBeingCopied = () => false,
+        };
+        var (answer, _) = await runner.Run(SectionVerbs.RebuildPreview("ICS3U", 1), default);
+        Assert.Equal(toldAsRebuilding ? AssistWording.PreviewIsRebuilding("ICS3U", "1") : AssistWording.PreviewDidNotBuild("ICS3U", "1"),
+                     answer.Summary);
+    }
+
     /// <summary>M3, the assistant's plain "rebuild the preview": the window's refusal is what it says, never "opening".</summary>
     [Fact]
     public async Task ThePlainRebuildTheWindowRefuses_SaysTheWindowsSentence()

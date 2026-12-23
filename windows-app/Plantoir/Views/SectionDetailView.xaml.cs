@@ -1742,13 +1742,13 @@ public sealed partial class SectionDetailView : UserControl
 
     /// <summary>
     /// Start a preview for the assistant, the menu or a repair, and answer
-    /// as soon as the start is DECIDED (#928 review 2, M3): null when it went
-    /// ahead (or this window's own start was already under way), otherwise
-    /// the sentence the teacher is being shown under "Cannot Preview Yet".
-    /// <see cref="PreviewStarts.Begin"/> is the one place that decides; the
-    /// caller reports from this answer, so nobody says "rebuilding" for a
-    /// start that was refused. The build and its wait for the page go on
-    /// after the answer.
+    /// as soon as the start is DECIDED (#928 review 2, M3): null when the run
+    /// has started (or this window's own start was already under way),
+    /// otherwise the refusal's sentence, or "did not finish building" where
+    /// nothing started and there is no other sentence (#1125). The caller
+    /// reports from this answer, so nobody says "rebuilding" for a start that
+    /// was refused or failed. The build and its wait for the page go on after
+    /// the answer.
     /// </summary>
     private Task<string?> StartAutomatedPreview()
     {
@@ -1768,7 +1768,12 @@ public sealed partial class SectionDetailView : UserControl
             // for a stop or building, is the build; this start does nothing.
             // It used to release that start's lease and overwrite its build
             // record, which nothing then ended, so quitting asked for ever.
-            if (SaidAStartIsAlreadyUnderWay()) return;
+            var meets = _stopsUnderWay > 0 ? PreviewStarts.PressMeets.AStopUnderWay : PreviewStarts.PressMeets.AStartUnderWay;
+            if (SaidAStartIsAlreadyUnderWay())
+            {
+                decided.TrySetResult(PreviewStarts.AnswerToARebuildThatMet(meets, _course.Code, _sectionNumber.ToString()));
+                return;
+            }
             // Never while this app saves a copy of the course (873-9d3, the mac's
             // AssistToolRunner 2794): the sentence handed back, no dialog, before
             // anything is stopped or started.
@@ -1801,7 +1806,13 @@ public sealed partial class SectionDetailView : UserControl
                 decided.TrySetResult(AssistWording.SectionIsBeingDeployed(_course.Code, _sectionNumber.ToString()));
                 return;
             }
-            if (await _window.RefusedWhileTheFolderIsGettingReady(workspacePath, "Cannot Preview Yet")) return;   // #473
+            // #473; answered before it is shown, as the refusals below (#1125).
+            if (ToolchainReadiness.Refusal(workspacePath) is { } notReady)
+            {
+                decided.TrySetResult(notReady);
+                await _window.RefusedWhileTheFolderIsGettingReady(workspacePath, "Cannot Preview Yet");
+                return;
+            }
             // Decided here, so the stop that follows names the same folder.
             _folderThisSectionWorksIn = workspacePath;
 
@@ -1831,8 +1842,6 @@ public sealed partial class SectionDetailView : UserControl
             }
             heldLease = ownLease;
             heldStart = thisStart;
-            // The start is this window's now: what "rebuilding" says is true.
-            decided.TrySetResult(null);
 
             // The same stop-sweep race the deploy path guards against: a
             // just-stopped preview's sweep would kill this one's build.
@@ -1852,6 +1861,9 @@ public sealed partial class SectionDetailView : UserControl
             _previewRunner.Run("preview.ps1",
                 PreviewCommand.PreviewArguments(_course.Code, _sectionNumber, ownLease.Port, preflightReport.FilePath),
                 workspacePath, preflightReport: preflightReport);
+            // Answered from what the run did: null when it started, otherwise
+            // why it could not, which the wait below shows (#1125).
+            decided.TrySetResult(_previewRunner.LaunchProblem);
             // The section's last preview start, for a view that comes back with
             // none of its own: a later preview wins over a finished deploy (#728).
             _deployRun.NotePreviewStarted(_previewRunner.StartedAt ?? DateTime.UtcNow);
@@ -1865,9 +1877,8 @@ public sealed partial class SectionDetailView : UserControl
         }
         finally
         {
-            // Every other way out started nothing new and showed its own
-            // refusal, or found this window's start already under way.
-            decided.TrySetResult(null);
+            // Every way out not answered above started nothing (#1125).
+            decided.TrySetResult(AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString()));
         }
     }
 
@@ -1878,7 +1889,7 @@ public sealed partial class SectionDetailView : UserControl
     /// <see cref="StartPreviewIfIdle"/>, which returns at once while a preview
     /// serves, so "rebuilding" was said and nothing was rebuilt.
     /// </summary>
-    /// <returns>The start's answer (<see cref="StartAutomatedPreview"/>): null, or the refusal the teacher was shown.</returns>
+    /// <returns>The start's answer (<see cref="StartAutomatedPreview"/>): null only when a build is under way.</returns>
     public async Task<string?> RebuildPreviewAsync()
     {
         try
@@ -1904,13 +1915,13 @@ public sealed partial class SectionDetailView : UserControl
             await StopPreviewIfRunningAsync();
             // The stop can take a while; a view replaced meanwhile must not
             // start a preview nobody can see (PreviewAgainAfterRepairAsync's reason).
-            if (_isTornDown || !IsLoaded) return null;
+            if (_isTornDown || !IsLoaded) return AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString());
             return await StartAutomatedPreview();
         }
         catch (Exception ex)
         {
             App.LogDiagnostic($"RebuildPreviewAsync exception: {ex}");
-            return null;
+            return AssistWording.PreviewDidNotBuild(_course.Code, _sectionNumber.ToString());
         }
     }
 

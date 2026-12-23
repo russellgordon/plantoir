@@ -435,6 +435,28 @@ public class PreviewStartRecordTests : IDisposable
         Assert.Contains("return await StartAutomatedPreview();", Body(code, "public async Task<string?> RebuildPreviewAsync("));
     }
 
+    /// <summary>
+    /// #1125, the window's side: "rebuilding" (no refusal) is answered only
+    /// after the run was asked for, from whether it started; every other way
+    /// out, an exception included, answers that nothing was built.
+    /// </summary>
+    [Fact]
+    public void TheAutomatedStartSaysRebuildingOnlyOfARunThatStarted()
+    {
+        string code = ViewSource();
+        string body = Body(code, "private async void RunTheAutomatedStart(");
+        Assert.DoesNotContain("TrySetResult(null)", body);
+        int run = body.IndexOf("_previewRunner.Run(", StringComparison.Ordinal);
+        int answered = body.IndexOf("decided.TrySetResult(_previewRunner.LaunchProblem);", StringComparison.Ordinal);
+        Assert.True(run >= 0 && answered > run, "the start is not answered from what the run did");
+        int last = body.LastIndexOf("finally", StringComparison.Ordinal);
+        Assert.Contains("decided.TrySetResult(AssistWording.PreviewDidNotBuild(", body[last..]);
+        Assert.DoesNotContain("return null;", Body(code, "public async Task<string?> RebuildPreviewAsync("));
+        string window = Regex.Replace(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot,
+            "windows-app", "Plantoir", "MainWindow.Verbs.cs")), @"//[^\n]*", "");
+        Assert.DoesNotContain("TrySetResult(null)", Body(window, "public Task<string?> RebuildPreviewFor("));
+    }
+
     /// <summary>Review 2's L10, the window's side: Closed hands back what the window still holds, after its view let go.</summary>
     [Fact]
     public void TheClosingWindowLetsGoOfWhatItStillHolds()
