@@ -23147,8 +23147,214 @@
     "printingSampleTitle": "Page title",
     "sectionSettingsHeader": "Section Settings",
     "settingsForLabel": "Settings for",
-    "where": "localeLabel names the locale picker in Course Settings AND in the new-course wizard, so the setting has one name wherever it is chosen; localeCaption sits under it in Course Settings. colourSchemeNoneChosen is the colour-scheme picker's entry for a section with no scheme chosen. saveHeldBack is said beside Save (savingSettings.whatEnablesSave). The printing* keys are Course Settings' Printing section (#454), between Footer and Content Structure: printingHeader heads it; printingSchoolName labels the school name field (file-formats.json → print_school_name); printingBlanks heads three switches labelled printingBlankName, printingBlankDate and printingBlankClassNumber (print_blanks); printingSchoolNameGoes and printingCourseCodeGoes label two pickers offering printingTopLeft, printingBottomLeft and printingNotPrinted (print_school_name_at, print_course_code_at: header_left, footer_left, none); printingCaption sits under the section, beside a sketch of a page's corners. sectionSettingsHeader heads the one group of section settings (#986), and settingsForLabel names the pop-up button under it that lists “Section 1”, “Section 2” and so on, one for each of the course's sections, always there even with one section: the settings shown always belong to the section it names. It opens on the first section, goes to the first one left when the chosen section is removed, and does not move when a section is added.",
+    "sectionPreviewWelcome": "Welcome! This is where to find today’s class and everything we have done so far.",
+    "sectionPreviewWelcomeLink": "today’s class",
+    "sectionPreviewStart": "Start with Unit 2, Day 1.",
+    "sectionPreviewStartLink": "Unit 2, Day 1",
+    "sectionPreviewSearch": "Search",
+    "sectionPreviewSidebar": ["All Classes", "Concepts", "Tasks"],
+    "where": "localeLabel names the locale picker in Course Settings AND in the new-course wizard, so the setting has one name wherever it is chosen; localeCaption sits under it in Course Settings. colourSchemeNoneChosen is the colour-scheme picker's entry for a section with no scheme chosen. saveHeldBack is said beside Save (savingSettings.whatEnablesSave). The printing* keys are Course Settings' Printing section (#454), between Footer and Content Structure: printingHeader heads it; printingSchoolName labels the school name field (file-formats.json → print_school_name); printingBlanks heads three switches labelled printingBlankName, printingBlankDate and printingBlankClassNumber (print_blanks); printingSchoolNameGoes and printingCourseCodeGoes label two pickers offering printingTopLeft, printingBottomLeft and printingNotPrinted (print_school_name_at, print_course_code_at: header_left, footer_left, none); printingCaption sits under the section, beside a sketch of a page's corners. sectionSettingsHeader heads the one group of section settings (#986), and settingsForLabel names the pop-up button under it that lists “Section 1”, “Section 2” and so on, one for each of the course's sections, always there even with one section: the settings shown always belong to the section it names. It opens on the first section, goes to the first one left when the chosen section is removed, and does not move when a section is added. The sectionPreview* keys are the sample words inside every section's preview (sectionPreviewLook): sectionPreviewWelcome and sectionPreviewStart are the two lines under the page's title, each with its Link words drawn as a link; sectionPreviewSearch is in the search box and sectionPreviewSidebar is the list under it. They are the same for every section and every course.",
     "why": "#369 (2026-09-27): Course Settings' first settings row read “Language / region (Quartz locale)” from v1.1.0 to v1.4.0, naming the site builder in a label a teacher reads (CLAUDE.md rule 1), and it was the first row in plantoir.app's headline picture. The label scan that found it (userFacingLabelWords) found one more: “Quartz default (none chosen)” in the colour-scheme picker. The wizard said “Language / region”; both now say the same thing. REJECTED: keeping “locale” in brackets (a word only a developer uses); putting these in AssistWording (they are not the assistant's words)."
+  },
+  "sectionPreviewLook": {
+    "why": "#986 (v2.0.0, Russell 2026-12-22, Round 42 item 43): under the “Settings for” pop-up button, Course Settings draws one small preview for each section, a likeness of the top-left corner of that section's website, so a teacher sees what each section's settings look like side by side.",
+    "rule": "One preview for each of the course's sections, in the order the pop-up button lists them, drawn from that section's settings as the form holds them now, before anything is written. siteTitle is the emoji and the label the build puts at the top of the sidebar, with the marker (“S1”) when it is on; pageTitle is the front page's title as the build computes it. The colours are the scheme's LIGHT ones, in Dark Mode too, because the preview is a picture of a website: background is `light`, text is `dark`, and link (the site's title, the linked words) is `secondary`. A section with no scheme chosen shows the scheme `quartz-standard`. The code font and the domain do not show.",
+    "row": "The previews stand side by side with “Section 1”, “Section 2” and so on under them. When they do not all fit, the row scrolls sideways and the settings under it do not move. The preview of the section named in the pop-up button is marked with a frame and a filled label, and is brought into view when the choice changes. Each preview is a button named “Section 1”, “Section 2” and so on, said to be selected when it is the chosen one; pressing it chooses its section, exactly as the pop-up button does, and writes nothing.",
+    "neverDone": "No page is read, no build runs and no web page is shown to draw a preview.",
+    "words": "courseSettingsWording: the sectionPreview* keys.",
+    "cases": [
+      {
+        "name": "nothing chosen: the standard colours, the system's fonts, and both the marker and the grade shown",
+        "config": {
+          "course_code": "ICS3U",
+          "course_name": "Introduction to Computer Science",
+          "section_numbers": [
+            1,
+            2
+          ]
+        },
+        "section": 1,
+        "expect": {
+          "siteTitle": "📚 ICS3U S1",
+          "pageTitle": "Grade 11 Introduction to Computer Science, Section 1",
+          "background": "#faf8f8",
+          "text": "#2b2b2b",
+          "link": "#284b63",
+          "headerFont": "Helvetica, Arial",
+          "bodyFont": "Helvetica, Arial"
+        }
+      },
+      {
+        "name": "another section with equal settings differs only by its marker",
+        "config": {
+          "course_code": "ICS3U",
+          "course_name": "Introduction to Computer Science",
+          "section_numbers": [
+            1,
+            2
+          ]
+        },
+        "section": 2,
+        "expect": {
+          "siteTitle": "📚 ICS3U S2",
+          "pageTitle": "Grade 11 Introduction to Computer Science, Section 2",
+          "background": "#faf8f8",
+          "text": "#2b2b2b",
+          "link": "#284b63",
+          "headerFont": "Helvetica, Arial",
+          "bodyFont": "Helvetica, Arial"
+        }
+      },
+      {
+        "name": "the marker off leaves both titles without the section",
+        "config": {
+          "course_code": "ICS3U",
+          "course_name": "Introduction to Computer Science",
+          "section_numbers": [
+            1,
+            2
+          ],
+          "show_section_marker": {
+            "sections": {
+              "section2": false
+            }
+          }
+        },
+        "section": 2,
+        "expect": {
+          "siteTitle": "📚 ICS3U",
+          "pageTitle": "Grade 11 Introduction to Computer Science",
+          "background": "#faf8f8",
+          "text": "#2b2b2b",
+          "link": "#284b63",
+          "headerFont": "Helvetica, Arial",
+          "bodyFont": "Helvetica, Arial"
+        }
+      },
+      {
+        "name": "the grade off changes the page's title only",
+        "config": {
+          "course_code": "ICS3U",
+          "course_name": "Introduction to Computer Science",
+          "section_numbers": [
+            1,
+            2
+          ],
+          "show_grade_in_title": {
+            "sections": {
+              "section1": false
+            }
+          }
+        },
+        "section": 1,
+        "expect": {
+          "siteTitle": "📚 ICS3U S1",
+          "pageTitle": "Introduction to Computer Science, Section 1",
+          "background": "#faf8f8",
+          "text": "#2b2b2b",
+          "link": "#284b63",
+          "headerFont": "Helvetica, Arial",
+          "bodyFont": "Helvetica, Arial"
+        }
+      },
+      {
+        "name": "an emoji, a colour scheme and fonts of the section's own",
+        "config": {
+          "course_code": "ICS3U",
+          "course_name": "Introduction to Computer Science",
+          "section_numbers": [
+            1,
+            2
+          ],
+          "emojis": {
+            "sections": {
+              "section2": "🔬"
+            }
+          },
+          "color_schemes": {
+            "section2": "coastal-breeze"
+          },
+          "fonts": {
+            "sections": {
+              "section2": {
+                "header": "Montserrat",
+                "body": "Lora",
+                "code": "JetBrains Mono"
+              }
+            }
+          }
+        },
+        "section": 2,
+        "expect": {
+          "siteTitle": "🔬 ICS3U S2",
+          "pageTitle": "Grade 11 Introduction to Computer Science, Section 2",
+          "background": "#f7fbfd",
+          "text": "#233140",
+          "link": "#2b6cb0",
+          "headerFont": "Montserrat",
+          "bodyFont": "Lora"
+        }
+      },
+      {
+        "name": "and the other section of that course keeps its own look",
+        "config": {
+          "course_code": "ICS3U",
+          "course_name": "Introduction to Computer Science",
+          "section_numbers": [
+            1,
+            2
+          ],
+          "emojis": {
+            "sections": {
+              "section2": "🔬"
+            }
+          },
+          "color_schemes": {
+            "section2": "coastal-breeze"
+          },
+          "fonts": {
+            "sections": {
+              "section2": {
+                "header": "Montserrat",
+                "body": "Lora",
+                "code": "JetBrains Mono"
+              }
+            }
+          }
+        },
+        "section": 1,
+        "expect": {
+          "siteTitle": "📚 ICS3U S1",
+          "pageTitle": "Grade 11 Introduction to Computer Science, Section 1",
+          "background": "#faf8f8",
+          "text": "#2b2b2b",
+          "link": "#284b63",
+          "headerFont": "Helvetica, Arial",
+          "bodyFont": "Helvetica, Arial"
+        }
+      },
+      {
+        "name": "a club shows its short label in place of its code, and has no grade",
+        "config": {
+          "course_code": "CODING",
+          "course_name": "Coding Club",
+          "custom_short_name": "Code Club",
+          "section_numbers": [
+            1
+          ]
+        },
+        "section": 1,
+        "expect": {
+          "siteTitle": "📚 Code Club S1",
+          "pageTitle": "Coding Club, Section 1",
+          "background": "#faf8f8",
+          "text": "#2b2b2b",
+          "link": "#284b63",
+          "headerFont": "Helvetica, Arial",
+          "bodyFont": "Helvetica, Arial"
+        }
+      }
+    ]
   },
   "userFacingLabelWords": {
     "forbidden": [
