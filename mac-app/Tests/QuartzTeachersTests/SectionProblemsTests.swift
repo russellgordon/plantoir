@@ -407,6 +407,9 @@ final class SectionProblemsTests: XCTestCase {
         XCTAssertTrue(try body(of: "func repairFromTheProblemsTab(", in: view).contains("repairOutcomeIsUp = true"))
         XCTAssertTrue(try body(of: "func showAnythingWaiting(", in: view).contains("repairOutcomeIsUp = true"))
 
+        // What waited under the list is asked for when it closes.
+        XCTAssertTrue(try body(of: "func presentingTheSheets(", in: view).contains("showAnythingWaiting()"))
+
         let deploy: String = try body(of: "func takeWhatTheDeployLeft(", in: view)
         XCTAssertTrue(deploy.contains("reloadTheFindings()"), "a deploy's findings come to the band")
         XCTAssertFalse(view.contains("TabView"), "the site's web view never leaves its container")

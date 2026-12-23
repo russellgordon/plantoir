@@ -1158,6 +1158,7 @@ struct SectionDetailView: View {
         content
             .sheet(item: $linksChecklist, onDismiss: {
                 refreshEditedMarker()
+                showAnythingWaiting()
                 showAVerbResultIfWaiting()
                 // Publish answered the list; Not Now did not (#991).
                 reloadTheHiddenPages()
