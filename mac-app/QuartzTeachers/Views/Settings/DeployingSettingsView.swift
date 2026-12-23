@@ -242,6 +242,29 @@ enum SettingsPane: String {
 
     static let storageKey: String = "settingsPane"
 
+    // MARK: - Computed properties
+
+    /// How wide this pane is, and so how wide the Settings window is while
+    /// it shows (#1028). Chosen by measuring each pane from 500 to 660
+    /// points wide: Obsidian and Other Assistants are as wide as it takes
+    /// for their first sentence not to leave a word or two on a line of its
+    /// own, and Assistant, with the longest explanations, is the widest.
+    /// Every pane button fits in the narrowest.
+    var width: CGFloat {
+        switch self {
+        case .assistant:
+            return 600
+        case .preview:
+            return 540
+        case .obsidian:
+            return 580
+        case .deploying:
+            return 540
+        case .otherAssistants:
+            return 560
+        }
+    }
+
     // MARK: - Functions
 
     /// Asks the Settings window to show this pane the next time it is drawn

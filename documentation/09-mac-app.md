@@ -4557,10 +4557,12 @@ stage 2). Each change names the HIG sentence it follows; the Windows app is
 brought to match in stage 3.
 
 - **Settings panes fit what they hold, up to what the screen shows (D42).**
-  Every pane goes through `settingsPaneFitsItsContent(tallest:)`
-  (`PlantoirSettingsView.swift`): the window's 560-point width, then
-  `.frame(maxHeight:)` with the cap `SettingsPaneHeight` gives, then
-  `.fixedSize(horizontal: false, vertical: true)`. Asked for its ideal
+  Every pane goes through `settingsPaneFitsItsContent(width:tallest:)`
+  (`PlantoirSettingsView.swift`): the pane's own width
+  (`SettingsPane.width`, #1028), then `.frame(maxHeight:)` with the cap
+  `SettingsPaneHeight` gives, then `WholePointsTall`, which takes the
+  pane's own height rounded up (a window rounds down, and a pane asking
+  for 151.5 points kept a scroll bar). Asked for its ideal
   height, the capped frame answers the content's own height or the cap,
   whichever is less, and the grouped form inside, given that height,
   scrolls the rest. The cap is the visible height of the Settings
@@ -4636,6 +4638,18 @@ brought to match in stage 3.
   frames and displays it also checks Short, Tall, Short, Tall landing in
   the same places (placed at 30 and left low at -120), a person's move
   clearing what was lifted, and a bottom on the display below left alone.
+
+  **The width changes with the pane too (#1028).** As in Safari's
+  Settings, choosing a pane gives the window that pane's width: Assistant
+  600, Obsidian 580, Other Assistants 560, Preview and Deploying 540.
+  Nothing is stored and the window has no resize handle. A wider pane
+  grows the window to the right from its left edge, so the rule above
+  holds across the screen as well (`leftAfterResize`,
+  `rightEdgeIsShown`, `SettingsWindowLift.owedAcross`): it moves left only
+  when widening hid its right edge on every display, just far enough, and
+  goes back when a narrower pane is chosen. Measured on the running window
+  on a real display on 2026-12-23: each pane change is one resize with no
+  size in between, so there is no animation for Reduce Motion to stop.
 
   NOT proven: a real second display (this Mac has one screen), and so the
   cap changing while a person drags Settings across to a display of
