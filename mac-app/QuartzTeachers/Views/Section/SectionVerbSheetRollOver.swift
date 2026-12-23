@@ -14,12 +14,12 @@ extension SectionVerbSheet {
     /// (`RollOverFromTheMenu.website`).
     @ViewBuilder
     var rollOverChoosing: some View {
-        if let showing = model.rollOver.domainStep, rollOverDomainShowing != nil {
+        if let showing = rollOverDomainShowing {
             RollOverDomainStep(question: Binding(
-                get: { return model.rollOver.domains[showing] },
-                set: { changed in model.rollOver.domains[showing] = changed }
+                get: { return model.rollOver.question(forService: showing.destination) ?? showing },
+                set: { changed in model.rollOver.take(changed) }
             ))
-            .id(showing)
+            .id(showing.destination + " " + showing.domain)
         } else {
             rollOverFirstStep
         }
@@ -27,11 +27,13 @@ extension SectionVerbSheet {
 
     /// The custom domain whose step is showing (#957); nil on the first step.
     var rollOverDomainShowing: RollOverCustomDomain.Question? {
-        guard model.kind == .rollOver, let showing = model.rollOver.domainStep,
-              showing < model.rollOver.domainsAskedAbout.count else {
+        guard model.kind == .rollOver, let service = model.rollOver.domainShowing else {
             return nil
         }
-        return model.rollOver.domainsAskedAbout[showing]
+        for question in model.rollOver.domainsAskedAbout where question.destination == service {
+            return question
+        }
+        return nil
     }
 
     @ViewBuilder

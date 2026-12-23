@@ -200,7 +200,7 @@ final class RollOverCustomDomainTests: XCTestCase {
         choice.answer = .startANewWebsite
         XCTAssertTrue(choice.anotherDomainFollows)
         choice.showTheNextDomain()
-        XCTAssertEqual(choice.domainStep, 0)
+        XCTAssertEqual(choice.domainShowing, "netlify")
         XCTAssertTrue(choice.goesOn, "Remove it is already chosen")
         XCTAssertFalse(choice.anotherDomainFollows)
         choice.domains[0].choice = .change
@@ -208,7 +208,7 @@ final class RollOverCustomDomainTests: XCTestCase {
         choice.domains[0].typed = "new.example-school.ca"
         XCTAssertTrue(choice.goesOn)
         choice.goBack()
-        XCTAssertNil(choice.domainStep)
+        XCTAssertNil(choice.domainShowing)
         XCTAssertEqual(choice.answer, .startANewWebsite)
         XCTAssertEqual(choice.domains[0].typed, "new.example-school.ca")
         XCTAssertEqual(try Data(contentsOf: made.course.configFileURL), before)
@@ -365,22 +365,68 @@ final class RollOverCustomDomainTests: XCTestCase {
         XCTAssertFalse(choice.mustLookAgain(atThePlan: true, now: [a, b]), "nothing changed")
         var changed: RollOverFromTheMenu.Choice = choice
         XCTAssertTrue(changed.mustLookAgain(atThePlan: true, now: [newA, b]))
-        XCTAssertEqual(changed.domainStep, 0)
+        XCTAssertEqual(changed.domainShowing, "netlify")
         XCTAssertEqual(changed.domains[0].domain, "a2.school.ca")
         XCTAssertEqual(changed.domains[1].choice, .keep, "the other answer stays")
         var gone: RollOverFromTheMenu.Choice = choice
         XCTAssertTrue(gone.mustLookAgain(atThePlan: true, now: []), "the list says something untrue")
-        XCTAssertNil(gone.domainStep)
+        XCTAssertNil(gone.domainShowing)
         var passed: RollOverFromTheMenu.Choice = choice
         XCTAssertTrue(passed.mustLookAgain(atThePlan: false, now: [newA, b]))
-        XCTAssertEqual(passed.domainStep, 0)
+        XCTAssertEqual(passed.domainShowing, "netlify")
         var ahead: RollOverFromTheMenu.Choice = choice
-        ahead.domainStep = nil
+        ahead.domainShowing = nil
         XCTAssertFalse(ahead.mustLookAgain(atThePlan: false, now: [newA, b]), "its step is still to come")
         XCTAssertEqual(ahead.domains[0].domain, "a2.school.ca")
         var same: RollOverFromTheMenu.Choice = choice
         same.answer = .keepTheSameWebsite
         XCTAssertFalse(same.mustLookAgain(atThePlan: true, now: [newA, b]), "no domain is asked about")
+    }
+
+    /// Two services, and Course Settings empties a domain while its step is
+    /// showing: the other is still asked about, and never answered for the
+    /// teacher.
+    func testADomainIsNeverAnsweredWithoutItsStepBeingShown() {
+        let a: RollOverCustomDomain.Question = RollOverCustomDomain.Question(destination: "netlify", domain: "a.school.ca")
+        let b: RollOverCustomDomain.Question = RollOverCustomDomain.Question(destination: "cloudflare_pages", domain: "b.school.ca")
+        var choice: RollOverFromTheMenu.Choice = RollOverFromTheMenu.Choice()
+        choice.answer = .startANewWebsite
+        choice.domains = [a, b]
+        choice.showTheNextDomain()
+        XCTAssertTrue(choice.mustLookAgain(atThePlan: false, now: [b]), "the second domain has not been asked about")
+        XCTAssertEqual(choice.domainShowing, "cloudflare_pages")
+        XCTAssertEqual(choice.domainsAskedAbout.count, 1)
+        choice.domains[0].choice = .keep
+        XCTAssertFalse(choice.mustLookAgain(atThePlan: false, now: [b]), "asked about now")
+        XCTAssertFalse(choice.anotherDomainFollows)
+        XCTAssertFalse(choice.mustLookAgain(atThePlan: true, now: [b]))
+        XCTAssertEqual(choice.domainsSent["cloudflare_pages"]?["choice"], "keep")
+        // The first comes back, before the one answered: only it is asked.
+        XCTAssertTrue(choice.mustLookAgain(atThePlan: true, now: [a, b]))
+        XCTAssertEqual(choice.domainShowing, "netlify")
+        XCTAssertEqual(choice.domains[1].choice, .keep)
+        // Every domain emptied while a step shows: nothing is left to ask.
+        XCTAssertFalse(choice.mustLookAgain(atThePlan: false, now: []))
+        XCTAssertNil(choice.domainShowing)
+        XCTAssertFalse(choice.anotherDomainFollows)
+    }
+
+    /// The box on screen is drawn once more after its domain has gone: it
+    /// finds its own service or nothing, never another's place in the list.
+    func testAStepsBoxFindsItsDomainByItsService() {
+        let a: RollOverCustomDomain.Question = RollOverCustomDomain.Question(destination: "netlify", domain: "a.school.ca")
+        let b: RollOverCustomDomain.Question = RollOverCustomDomain.Question(destination: "cloudflare_pages", domain: "b.school.ca")
+        var choice: RollOverFromTheMenu.Choice = RollOverFromTheMenu.Choice()
+        choice.domains = [b]
+        XCTAssertNil(choice.question(forService: "netlify"))
+        var typedLate: RollOverCustomDomain.Question = a
+        typedLate.choice = .change
+        choice.take(typedLate)
+        XCTAssertEqual(choice.domains, [b])
+        var answered: RollOverCustomDomain.Question = b
+        answered.choice = .keep
+        choice.take(answered)
+        XCTAssertEqual(choice.question(forService: "cloudflare_pages")?.choice, .keep)
     }
 
     func testBackGoesOneDomainAtATimeWithEveryChoiceKept() {
@@ -396,9 +442,9 @@ final class RollOverCustomDomainTests: XCTestCase {
         choice.domains[1].choice = .change
         XCTAssertFalse(choice.anotherDomainFollows)
         choice.goBack()
-        XCTAssertEqual(choice.domainStep, 0)
+        XCTAssertEqual(choice.domainShowing, "netlify")
         choice.goBack()
-        XCTAssertNil(choice.domainStep)
+        XCTAssertNil(choice.domainShowing)
         XCTAssertEqual(choice.domains[0].choice, .keep)
         XCTAssertEqual(choice.domains[1].choice, .change)
     }

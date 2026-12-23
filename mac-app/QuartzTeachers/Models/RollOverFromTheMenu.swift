@@ -65,8 +65,9 @@ nonisolated enum RollOverFromTheMenu {
         /// The section's custom domains, one step each (#957).
         var domains: [RollOverCustomDomain.Question] = []
 
-        /// Which domain's step is showing; nil is the first step.
-        var domainStep: Int? = nil
+        /// The service whose domain's step is showing; nil is the first step.
+        /// By service, never by place: the list can shrink under the sheet.
+        var domainShowing: String? = nil
 
         // MARK: - Computed properties
 
@@ -76,16 +77,30 @@ nonisolated enum RollOverFromTheMenu {
             return RollOverFromTheMenu.domainsAskedAbout(website, answer: answer, domains: domains)
         }
 
+        /// The next service to ask about, in the list's order; nil when the
+        /// step showing is the last.
+        private var nextService: String? {
+            var isPast: Bool = domainShowing == nil
+            for question in domainsAskedAbout {
+                if isPast {
+                    return question.destination
+                }
+                if question.destination == domainShowing {
+                    isPast = true
+                }
+            }
+            return nil
+        }
+
         /// Whether another domain's step follows the one showing.
         var anotherDomainFollows: Bool {
-            let next: Int = (domainStep ?? -1) + 1
-            return next < domainsAskedAbout.count
+            return nextService != nil
         }
 
         /// Whether Continue can be pressed on the step showing.
         @MainActor var goesOn: Bool {
-            if let domainStep {
-                return domains[domainStep].goesOn
+            if let domainShowing, let question = question(forService: domainShowing) {
+                return question.goesOn
             }
             return websiteSent != nil
         }
@@ -106,56 +121,97 @@ nonisolated enum RollOverFromTheMenu {
 
         // MARK: - Functions
 
+        /// The question about one service's domain; nil when it has none now.
+        func question(forService service: String) -> RollOverCustomDomain.Question? {
+            for question in domains where question.destination == service {
+                return question
+            }
+            return nil
+        }
+
+        /// What was chosen or typed in a step. Dropped when that service's
+        /// domain has gone, or is another one, since the step was drawn.
+        mutating func take(_ changed: RollOverCustomDomain.Question) {
+            for index in domains.indices {
+                if domains[index].destination == changed.destination && domains[index].domain == changed.domain {
+                    domains[index] = changed
+                }
+            }
+        }
+
         /// Continue, while another domain's step follows.
         mutating func showTheNextDomain() {
-            domainStep = (domainStep ?? -1) + 1
+            theStepShowingIsAnswered()
+            domainShowing = nextService
+        }
+
+        private mutating func theStepShowingIsAnswered() {
+            for index in domains.indices where domains[index].destination == domainShowing {
+                domains[index].isAnswered = true
+            }
         }
 
         /// Whether the teacher must look at a domain's step again, because the
-        /// settings changed under the sheet: `now` is what they hold.
+        /// settings changed under the sheet: `now` is what they hold. A domain
+        /// whose step has not been shown is never passed over.
         mutating func mustLookAgain(atThePlan: Bool, now: [RollOverCustomDomain.Question]) -> Bool {
+            theStepShowingIsAnswered()
             let askedBefore: [RollOverCustomDomain.Question] = domainsAskedAbout
             var asTheyAreNow: [RollOverCustomDomain.Question] = []
-            var firstNotAnswered: Int? = nil
             for question in now {
                 var kept: RollOverCustomDomain.Question = question
-                var isNew: Bool = true
                 for earlier in domains where earlier.destination == question.destination && earlier.domain == question.domain {
                     kept = earlier
-                    isNew = false
-                }
-                if isNew && firstNotAnswered == nil {
-                    firstNotAnswered = asTheyAreNow.count
                 }
                 asTheyAreNow.append(kept)
             }
             domains = asTheyAreNow
-            if domainsAskedAbout == askedBefore {
-                return false
+            let asked: [RollOverCustomDomain.Question] = domainsAskedAbout
+            var firstNotAnswered: String? = nil
+            for question in asked where !question.isAnswered && firstNotAnswered == nil {
+                firstNotAnswered = question.destination
             }
             if atThePlan {
-                domainStep = firstNotAnswered
+                if asked == askedBefore {
+                    return false
+                }
+                domainShowing = firstNotAnswered
                 return true
             }
-            guard let showing = domainStep else {
+            guard let showing = domainShowing else {
                 return false
             }
-            if let firstNotAnswered, firstNotAnswered <= showing {
-                domainStep = firstNotAnswered
-                return true
+            // The steps up to the one showing are past, unless one of them is
+            // new or it has gone itself; then every step not answered is due.
+            var isStillThere: Bool = false
+            for question in asked {
+                if question.destination == firstNotAnswered && !isStillThere {
+                    domainShowing = firstNotAnswered
+                    return true
+                }
+                if question.destination == showing {
+                    isStillThere = true
+                }
             }
-            if showing >= domains.count {
-                domainStep = domains.isEmpty ? nil : domains.count - 1
+            if !isStillThere {
+                domainShowing = asked.last?.destination
             }
             return false
         }
 
         /// Back: one step, every choice kept.
         mutating func goBack() {
-            guard let showing = domainStep else {
+            guard domainShowing != nil else {
                 return
             }
-            domainStep = showing == 0 ? nil : showing - 1
+            var before: String? = nil
+            for question in domainsAskedAbout {
+                if question.destination == domainShowing {
+                    break
+                }
+                before = question.destination
+            }
+            domainShowing = before
         }
     }
 

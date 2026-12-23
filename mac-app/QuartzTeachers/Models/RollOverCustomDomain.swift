@@ -29,6 +29,9 @@ nonisolated enum RollOverCustomDomain {
         /// What is in the box under Change it, exactly as typed.
         var typed: String = ""
 
+        /// Whether its step was shown and gone on from.
+        var isAnswered: Bool = false
+
         // MARK: - Computed properties
 
         var id: String {

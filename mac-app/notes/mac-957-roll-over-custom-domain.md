@@ -46,11 +46,12 @@ CONTRACT COMMIT 540af5f09
 - **LOW 1**: an answer names the domain it was about (`was` in the call). When the settings hold another by Continue or Roll Over, the sheet shows that domain's step again and says nothing (`mustLookAgain`, contract `changedUnderTheSheet`).
 - **LOW 4**: a box holding only "https://" is marked when it is left. **LOW 5**: documentation 09. **LOW 6**: the missing tests, except two services with one deployed, whose outcome is a question for Russell.
 - **LOW 2 and LOW 3 not built**: each needs words. A domain Delete Website could not put back is only on the trail; the change's name and the trail lines that say "last year" or "to a new year".
+- **Re-review, 2 LOW**: a step and its box are held by the service (`domainShowing`), not by a place in the list, and each question knows whether its step was gone on from (`isAnswered`). A first domain emptied while its step shows is followed by the second one's step, never passed over as "Remove it"; a box drawn once more after its domain has gone finds nothing of another's.
 - Windows copies the same: `assistantsCases`, `changedUnderTheSheet`, `was`.
 
 ## Tests
 
-- `RollOverCustomDomainTests` (21, 12 before the review): green. Written beside the product code, so seen red afterwards: with the settings, undo and assistant fixes taken out, 5 of the first 12 fail; with only the Delete Website fix taken out, its own test fails.
+- `RollOverCustomDomainTests` (23: 12 before the review, 21 after it, 2 for the re-review): green. Written beside the product code, so seen red afterwards: with the settings, undo and assistant fixes taken out, 5 of the first 12 fail; with only the Delete Website fix taken out, its own test fails.
 - Also green: the Undo step, writer scan, sweep, Edit menu, contract, settings autosave, two-window, menu layout and voice, and other Roll Over classes; Help's own checks.
 - **Nobody has looked at the sheet on screen.** Measured in a view 520 points wide with the box and its red line showing: the step is 252 points tall, and each choice's grey line is whole (Keep it wraps to two).
 

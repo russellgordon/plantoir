@@ -29886,7 +29886,7 @@
           {"why": "No domain: asked as before.", "website": "asked", "answer": null, "hasADomain": false, "needsTheMenu": false},
           {"why": "On no website: no website is left.", "website": "notDeployedYet", "answer": "new", "hasADomain": true, "needsTheMenu": false}
         ],
-        "changedUnderTheSheet": "An answer is about one domain. When the settings hold another one, or one more or one fewer, by the time Continue or Roll Over is pressed, nothing is written: the sheet shows the step of the first domain not answered yet (step 1 when none is left), with nothing said, and the other answers stay. The call names the domain each answer was about.",
+        "changedUnderTheSheet": "An answer is about one domain. When the settings hold another one, or one more or one fewer, by the time Continue or Roll Over is pressed, nothing is written: the sheet shows the step of the first domain not answered yet (step 1 when none is left), with nothing said, and the other answers stay. A step and its box are held by the service, never by a place in the list, which can grow or shrink: with two services, a first domain emptied while its step shows is followed by the second one's step. No domain ever has a choice whose step was not shown. The call names the domain each answer was about.",
         "asksCases": [
           {
             "why": "One host with a domain.",
