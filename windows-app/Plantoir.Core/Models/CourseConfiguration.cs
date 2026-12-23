@@ -2125,6 +2125,23 @@ public sealed class CourseConfiguration
     }
 
     /// <summary>
+    /// Whether a custom domain, already reduced to its domain, can be an
+    /// address (<c>shared-rules.json</c> →
+    /// <c>savingSettings.customDomainAtTheEndOfAnEdit.canBeAnAddress</c>).
+    /// Empty is good: the host's own address.
+    /// </summary>
+    public static bool CanBeAnAddress(string domain) => true;
+
+    /// <summary>
+    /// Puts a typed setting right as its edit ends, saying nothing (#986):
+    /// true when that changed it. A setting that takes whatever is typed is
+    /// left alone.
+    /// </summary>
+    /// <param name="lastGood">Every setting as its last finished edit left it.</param>
+    /// <param name="titleForCode">The name a new course with a code starts with; null for a code in no lookup.</param>
+    public bool PutRightAtTheEndOfAnEdit(string key, JObject lastGood, Func<string, string?> titleForCode) => false;
+
+    /// <summary>
     /// The quiet orange warning: the switch stays literal, but when it is on
     /// and the course name already carries its grade label, say so.
     /// </summary>

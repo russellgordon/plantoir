@@ -101,6 +101,7 @@ public sealed class SettingsAutosave
     private readonly Action<Exception> _couldNotBeWritten;
     private readonly Action _stillWaits;
     private readonly Action _everythingIsWritten;
+    private readonly Action<string, JObject> _putRight;
     private readonly Func<Task?> _anotherAction;
     private readonly Func<CancellationToken, Task> _pause;
 
@@ -149,10 +150,12 @@ public sealed class SettingsAutosave
     /// <param name="pause">The footer box's pause; two seconds by default.</param>
     /// <param name="stillWaits">The question about a change that stopped was answered, and another change still waits.</param>
     /// <param name="everythingIsWritten">No change that could not be written is left.</param>
+    /// <param name="putRight">The edit of a setting ended: puts right what was typed, given every setting as its last finished edit left it.</param>
     public SettingsAutosave(Func<JObject> current, Func<JObject?> lastReadOrWritten, Func<Change, Task<Attempt>> write,
                             Action<Exception> couldNotBeWritten, Func<Task?>? anotherAction = null,
                             Func<CancellationToken, Task>? pause = null,
-                            Action? stillWaits = null, Action? everythingIsWritten = null)
+                            Action? stillWaits = null, Action? everythingIsWritten = null,
+                            Action<string, JObject>? putRight = null)
     {
         _current = current;
         _lastReadOrWritten = lastReadOrWritten;
@@ -161,6 +164,7 @@ public sealed class SettingsAutosave
         _anotherAction = anotherAction ?? (() => null);
         _stillWaits = stillWaits ?? (() => { });
         _everythingIsWritten = everythingIsWritten ?? (() => { });
+        _putRight = putRight ?? ((_, _) => { });
         _pause = pause ?? (cancelled => Task.Delay(TimeSpan.FromSeconds(FooterPauseSeconds), cancelled));
     }
 

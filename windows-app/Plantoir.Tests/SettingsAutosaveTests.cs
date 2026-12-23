@@ -14,7 +14,7 @@ namespace Plantoir.Tests;
 /// thread as a window has.
 /// </summary>
 [Collection(SharedActivityState.Name)]
-public sealed class SettingsAutosaveTests : IDisposable
+public sealed partial class SettingsAutosaveTests : IDisposable
 {
     // ---- Stored properties ---------------------------------------------------------
 
@@ -90,7 +90,8 @@ public sealed class SettingsAutosaveTests : IDisposable
         _autosave = new SettingsAutosave(() => course.Configuration.Values, () => course.Configuration.LastReadOrWritten(),
             change => Write(course, change), _alerts.Add,
             () => CourseActivity.UntilNothingElseChangesTheCourse(Folder, "ICS3U"), _ => _pause.Task,
-            stillWaits: () => _tryAgain.Add(true), everythingIsWritten: () => _tryAgain.Add(false));
+            stillWaits: () => _tryAgain.Add(true), everythingIsWritten: () => _tryAgain.Add(false),
+            putRight: (key, lastGood) => course.Configuration.PutRightAtTheEndOfAnEdit(key, lastGood, Titles.DefaultName));
     }
 
     private async Task<SettingsAutosave.Attempt> Write(Course course, SettingsAutosave.Change change)
