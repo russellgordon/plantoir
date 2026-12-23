@@ -562,7 +562,9 @@ public sealed partial class MainWindow
         () => FolderActions.ObsidianIsRunning,
         (from, to) =>
         {
-            if (FolderActions.ObsidianIsInstalled) FolderActions.RegisterVault(to);
+            // Not added: as the rename, the list is as it was and the next
+            // Open in Obsidian adds the course or says why it cannot (#1008).
+            if (FolderActions.ObsidianIsInstalled) _ = FolderActions.RegisterVault(to);
         },
         FolderActions.ReopenVaults);
 

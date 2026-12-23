@@ -65,33 +65,118 @@ public sealed class ObsidianOpenRouteTests : IDisposable
         public bool IsRunning() => Running;
         public string? RegistryText() => Registry;
         public string TargetFor(string folder, string vault) => folder;
-        public Task<bool> OpenAsync(string folder, string vault, string? page = null)
+        public Task<ObsidianHandOver> OpenAsync(string folder, string vault, string? page = null)
         {
-            if (!OpenHandsOver) return Task.FromResult(false);
+            if (!OpenHandsOver) return Task.FromResult(ObsidianHandOver.MustCloseFirst);
+            // As FolderActions: with Obsidian not running, a course it has never seen is added first.
+            if (!Running && FailedWrites > 0 && ObsidianFigureAddOnsOffer.VaultThatOpens(folder, Registry) is null)
+            {
+                FailedWrites--;
+                return Task.FromResult(ObsidianHandOver.NotAdded);
+            }
             Asked.Add(page is null ? "open " + Path.GetFileName(folder) : "open page " + Path.GetFileName(page));
-            return Task.FromResult(true);
+            return Task.FromResult(ObsidianHandOver.HandedOver);
         }
         public Task QuitAndWaitAsync() { Asked.Add("quit"); if (!StaysRunningAfterQuit) Running = false; return Task.CompletedTask; }
-        /// <summary>As the real one: an Obsidian that stays is written nothing; one that goes has the course added, and the reopen starts it again.</summary>
-        public Task<bool> CloseAndRegisterAsync(string vault)
+
+        // ---- #1008: waiting for Obsidian to close ----
+
+        /// <summary>How many times in a row adding the course still fails.</summary>
+        public int FailedWrites;
+        /// <summary>Set, and the five seconds pass at once: the waiting dialog is due.</summary>
+        public bool TheSheetIsDue;
+        /// <summary>What is pressed on the waiting dialog, when anything is; null leaves it up until it goes by itself.</summary>
+        public Task? CancelIsPressed;
+        /// <summary>How long after Cancel Obsidian closes; null: not within any time the route asks about.</summary>
+        public double? ClosesAfterCancel;
+        /// <summary>What is pressed on "Could not open", in order: true is Try Again.</summary>
+        public readonly Queue<bool> CouldNotOpenAnswers = new();
+        /// <summary>Runs before each further try.</summary>
+        public Action? BetweenTries;
+        public readonly List<string> Shows = new();
+        public readonly List<double> LimitsAsked = new();
+        public int SheetsUp;
+        private readonly List<TaskCompletionSource> _waits = new();
+        private readonly TaskCompletionSource _sheetShown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task SheetShown => _sheetShown.Task;
+
+        /// <summary>Obsidian closes: everyone waiting is told, and it is no longer running.</summary>
+        public void ObsidianCloses()
         {
-            Asked.Add("close and register " + Path.GetFileName(vault));
-            if (StaysRunningAfterQuit) return Task.FromResult(false);
-            Registry = ObsidianFigureAddOnsTests.Registry((vault, true));
-            Running = true;
-            return Task.FromResult(true);
+            Running = false;
+            foreach (var wait in _waits.ToList()) wait.TrySetResult();
         }
+
+        public void AskToQuit()
+        {
+            Asked.Add("ask to quit");
+            if (!StaysRunningAfterQuit) ObsidianCloses();
+        }
+
+        public async Task UntilClosedAsync(CancellationToken stop)
+        {
+            var closes = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _waits.Add(closes);
+            using var ends = stop.Register(() => closes.TrySetCanceled(stop));
+            await closes.Task;
+        }
+
+        public bool Register(string vault)
+        {
+            Assert.False(Running, "the list was written while Obsidian was running");
+            if (FailedWrites > 0) { FailedWrites--; return false; }
+            Asked.Add("register " + Path.GetFileName(vault));
+            Registry = ObsidianFigureAddOnsTests.Registry((vault, true));
+            return true;
+        }
+
+        private readonly TaskCompletionSource _fiveSecondsBegun = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        /// <summary>Completes once a wait has begun its five seconds.</summary>
+        public Task FiveSecondsBegun => _fiveSecondsBegun.Task;
+        public Task BeforeTheWaitingSheetAsync(CancellationToken stop)
+        {
+            Task time = TheSheetIsDue ? Task.CompletedTask : Task.Delay(Timeout.Infinite, stop);
+            _fiveSecondsBegun.TrySetResult();
+            return time;
+        }
+
+        public Task AfterCancelAsync(double seconds, CancellationToken stop)
+        {
+            LimitsAsked.Add(seconds);
+            if (ClosesAfterCancel is not { } after) return Task.Delay(Timeout.Infinite, stop);
+            if (after > seconds) return Task.CompletedTask;
+            ObsidianCloses();
+            return Task.Delay(Timeout.Infinite, stop);
+        }
+
+        public Task BetweenTriesAsync() { BetweenTries?.Invoke(); return Task.CompletedTask; }
+
+        public async Task<bool> ShowWaitingAsync(ObsidianClosingRequest request, CancellationToken goesByItself)
+        {
+            Assert.False(goesByItself.IsCancellationRequested, "a wait that is over showed its dialog");
+            Shows.Add("waiting");
+            SheetsUp++;
+            var gone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var goes = goesByItself.Register(() => gone.TrySetResult());
+            _sheetShown.TrySetResult();
+            await Task.WhenAny(gone.Task, CancelIsPressed ?? gone.Task);
+            SheetsUp--;
+            return !goesByItself.IsCancellationRequested;
+        }
+
+        public Task<bool> ShowCouldNotOpenAsync(ObsidianClosingRequest request)
+        {
+            Asked.Add("could not open");
+            Shows.Add("couldNotOpen");
+            return Task.FromResult(CouldNotOpenAnswers.Count > 0 && CouldNotOpenAnswers.Dequeue());
+        }
+
         public Task<bool> AskClosingAsync(ObsidianClosingRequest request)
         {
             Asked.Add("ask closing");
             ClosingAskedAbout.Add(request);
             WhileClosingIsUp?.Invoke();
             return Task.FromResult(ClosingAnswer);
-        }
-        public Task ShowCouldNotOpenAsync(ObsidianClosingRequest request, ObsidianClosingTrail.Outcome outcome)
-        {
-            Asked.Add("could not open " + outcome);
-            return Task.CompletedTask;
         }
         public Task ReopenAsync(IReadOnlyList<string> vaultPaths) { Asked.Add("reopen " + string.Join(",", vaultPaths.Select(Path.GetFileName))); return Task.CompletedTask; }
         public async Task<(List<ObsidianFigureAddOn> Needed, List<ObsidianFigureAddOn> WouldAdd)> ScanAsync(string coursePath)
@@ -804,7 +889,7 @@ public sealed class ObsidianOpenRouteTests : IDisposable
     {
         var (world, course, route) = MakeUnseen();
         await route.OpenAsync(course, Path.Combine(course.DirectoryPath, "section1"));
-        Assert.Equal(new[] { "ask closing", "close and register MPM2D", "open section1" }, world.Asked);
+        Assert.Equal(new[] { "ask closing", "ask to quit", "register MPM2D", "reopen ICS3U", "open section1" }, world.Asked);
         Assert.Contains(ObsidianClosingTrail.Line(ObsidianClosingTrail.Outcome.Opened, "MPM2D"), TrailText);
     }
 
@@ -900,26 +985,163 @@ public sealed class ObsidianOpenRouteTests : IDisposable
         Assert.Equal(new[] { "ask closing", "open MPM2D" }, world2.Asked);
     }
 
-    /// <summary>Obsidian did not close: it is handed nothing (it does not know the course), the trail says why, and the alert says so on screen (ruling 2 on #995).</summary>
+    // ---- #1008: what follows Close Obsidian and Open ----
+
+    /// <summary>Every case of <c>obsidianNeverClosedUnasked.afterClosing</c>, through the route.</summary>
     [Fact]
-    public async Task AnObsidianThatDoesNotCloseIsHandedNothingAndTheTeacherIsTold()
+    public async Task EveryAfterClosingCase()
     {
-        var (world, course, route) = MakeUnseen();
-        world.StaysRunningAfterQuit = true;
-        await route.OpenAsync(course, course.DirectoryPath);
-        Assert.Equal(new[] { "ask closing", "close and register MPM2D", "could not open DidNotClose" }, world.Asked);
-        Assert.Contains(ObsidianClosingTrail.Line(ObsidianClosingTrail.Outcome.DidNotClose, "MPM2D"), TrailText);
+        var cases = ContractLoader.LoadJson("shared-rules.json")["obsidianNeverClosedUnasked"]!["afterClosing"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 14, $"only {cases.Count} afterClosing cases");
+        var outcomes = Enum.GetValues<ObsidianClosingTrail.Outcome>();
+        foreach (var c in cases)
+        {
+            string name = c!["name"]!.ToString();
+            File.WriteAllText(_trail, "");
+            var (world, course, route) = MakeUnseen();
+            string closes = c["closes"]!.ToString();
+            bool cancels = c["cancelsTheWait"]!.GetValue<bool>();
+            world.StaysRunningAfterQuit = closes is "afterTheSheet" or "never";
+            world.TheSheetIsDue = world.StaysRunningAfterQuit;
+            if (closes == "notRunning") world.Running = false;
+            if (cancels) world.CancelIsPressed = Task.CompletedTask;
+            world.ClosesAfterCancel = c["closesAfterCancelSeconds"]?.GetValue<double>();
+            world.FailedWrites = c["failedWrites"]!.GetValue<int>();
+            if (c["answer"]?.ToString() is { } answer) world.CouldNotOpenAnswers.Enqueue(answer == "tryAgain");
+            // A second alert is left up in the contract's case; Cancel on it
+            // would open again what was open, so it is held up here.
+            var expect = c["expect"]!;
+            var shows = expect["shows"]!.AsArray().Select(s => s!.ToString()).ToList();
+            bool leftUp = shows.Count(s => s == "couldNotOpen") > (c["answer"] is null ? 0 : 1);
+
+            Task pressed = route.OpenAsync(course, course.DirectoryPath);
+            if (closes == "never" && !cancels)
+            {
+                await world.SheetShown;
+                Assert.False(pressed.IsCompleted, $"{name}: the press ended while Obsidian was open");
+            }
+            else
+            {
+                if (closes == "afterTheSheet" && !cancels)
+                {
+                    await world.SheetShown;
+                    world.ObsidianCloses();
+                }
+                await pressed;
+                if (world.ClosesAfterCancel is not null)
+                {
+                    await route.WorkAfterCancel;
+                    world.ObsidianCloses();   // the teacher's own, minutes later
+                }
+                Assert.Equal(0, world.SheetsUp);
+            }
+
+            Assert.True(shows.SequenceEqual(world.Shows), $"{name}: showed {string.Join(", ", world.Shows)}");
+            Assert.True(expect["opensTheCourse"]!.GetValue<bool>() == world.Asked.Contains("open MPM2D"), $"{name}: {string.Join(", ", world.Asked)}");
+            int reopened = world.Asked.Count(a => a == "reopen ICS3U");
+            if (!leftUp) Assert.True((expect["opensAgain"]!.GetValue<bool>() ? 1 : 0) == reopened, $"{name}: opened again {reopened} times");
+            var lines = File.ReadAllText(_trail).Split('\n')
+                .Select(line => outcomes.Where(o => line.Contains(ObsidianClosingTrail.Line(o, "MPM2D"))).Select(o => ObsidianFigureAddOnsTests.ContractCase(o.ToString())).SingleOrDefault())
+                .Where(key => key is not null).ToList();
+            var expected = expect["trail"]!.AsArray().Select(t => t!.ToString()).ToList();
+            Assert.True(expected.SequenceEqual(lines!), $"{name}: the trail says {string.Join(", ", lines)}");
+            if (cancels) Assert.Equal(new[] { 60.0 }, world.LimitsAsked);
+        }
     }
 
-    /// <summary>Obsidian closed but the hand-over still failed (its list could not be written): nothing more is tried, never a second close, and the teacher is told.</summary>
+    /// <summary>A course that could not be added is never handed over as a link, and the assistant is told nothing opened.</summary>
+    [Fact]
+    public async Task ACourseThatCannotBeAddedIsHandedNothingAndThePressSaysSo()
+    {
+        var (world, course, route) = MakeUnseen();
+        world.Running = false;
+        world.FailedWrites = 5;
+        var (reported, finished) = route.Press(course, course.DirectoryPath, null, null);
+        await finished;
+        Assert.Equal(new OpenInObsidianPress.DidNotOpen(), await reported);
+        Assert.Equal(new[] { "could not open" }, world.Asked);
+        Assert.Equal(0, world.FailedWrites);   // the open and four more
+
+        world.FailedWrites = 4;
+        var (again, finishedAgain) = route.Press(course, course.DirectoryPath, null, null);
+        await finishedAgain;
+        Assert.Equal(new OpenInObsidianPress.Opened(null), await again);
+    }
+
+    /// <summary>Obsidian opened during the tries, or by Try Again, holds its list in memory: it is asked about, never written under.</summary>
+    [Fact]
+    public async Task AnObsidianOpenedDuringTheTriesIsAskedAbout()
+    {
+        var (world, course, route) = MakeUnseen();
+        world.Running = false;
+        world.FailedWrites = 5;
+        world.ClosingAnswer = false;
+        world.BetweenTries = () => world.Running = true;
+        await route.OpenAsync(course, course.DirectoryPath);
+        Assert.Equal(new[] { "ask closing" }, world.Asked);
+    }
+
+    /// <summary>Added, and yet Obsidian does not know the course: no second close, and the teacher is told.</summary>
     [Fact]
     public async Task AHandOverThatFailsAfterTheCloseIsNotedAndShown()
     {
         var (world, course, route) = MakeUnseen();
         world.WhileClosingIsUp = () => world.OpenHandsOver = false;
         await route.OpenAsync(course, course.DirectoryPath);
-        Assert.Equal(new[] { "ask closing", "close and register MPM2D", "could not open NotAdded" }, world.Asked);
+        Assert.Equal(new[] { "ask closing", "ask to quit", "register MPM2D", "reopen ICS3U", "could not open" }, world.Asked);
         Assert.Contains(ObsidianClosingTrail.Line(ObsidianClosingTrail.Outcome.NotAdded, "MPM2D"), TrailText);
+    }
+
+    /// <summary>
+    /// The review's LOW 1: a later press takes the earlier one's place, so
+    /// the earlier one's dialog goes and never comes back; Cancel then holds,
+    /// and one close opens again once.
+    /// </summary>
+    [Fact]
+    public async Task ALaterPressTakesTheEarlierOnesPlaceAndCancelHolds()
+    {
+        var (world, course, route) = MakeUnseen();
+        world.Stored = ObsidianFigureAddOnsAnswer.Yes;   // the scanned route, which holds the course while it runs
+        world.StaysRunningAfterQuit = true;
+        Task first = route.OpenAsync(course, Path.Combine(course.DirectoryPath, "section1"));
+        await world.FiveSecondsBegun;
+        Assert.Empty(world.Shows);   // its five seconds are not over
+
+        world.TheSheetIsDue = true;
+        var cancel = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        world.CancelIsPressed = cancel.Task;
+        Task second = route.OpenAsync(course, Path.Combine(course.DirectoryPath, "section2"));
+        await world.SheetShown;
+        await first;
+        cancel.SetResult();
+        await second;
+        Assert.Equal(new[] { "waiting" }, world.Shows);
+        Assert.Equal(0, world.SheetsUp);
+
+        world.ObsidianCloses();
+        await route.WorkAfterCancel;
+        Assert.Equal(new[] { "waiting" }, world.Shows);
+        Assert.Equal(1, world.Asked.Count(a => a == "reopen ICS3U"));
+        Assert.DoesNotContain(world.Asked, a => a.StartsWith("open ", StringComparison.Ordinal));
+    }
+
+    /// <summary>After Cancel the course can be pressed again at once, and another close agreed to opens again what is open for itself.</summary>
+    [Fact]
+    public async Task ACancelledWaitHoldsNothingAndIsForgottenByTheNextClose()
+    {
+        var (world, course, route) = MakeUnseen();
+        world.Stored = ObsidianFigureAddOnsAnswer.Yes;
+        world.StaysRunningAfterQuit = true;
+        world.TheSheetIsDue = true;
+        world.CancelIsPressed = Task.CompletedTask;
+        await route.OpenAsync(course, course.DirectoryPath);
+        Assert.DoesNotContain(course.DirectoryPath, ObsidianFigureAddOnsThisRun.BeingOpened);
+        Assert.False(route.WorkAfterCancel.IsCompleted);
+
+        ObsidianWait.ForgetTheCancelledOne();   // the add-ons', the rename's or Remove Course's own close
+        world.ObsidianCloses();
+        await route.WorkAfterCancel;
+        Assert.DoesNotContain("reopen ICS3U", world.Asked);
     }
 
     /// <summary>
@@ -942,7 +1164,7 @@ public sealed class ObsidianOpenRouteTests : IDisposable
 
         world.ClosingAnswer = true;
         await route.OpenWithoutTheScanAsync(course, course.DirectoryPath, page);
-        Assert.Equal(new[] { "ask closing", "ask closing", "close and register MPM2D", "open page How I Teach.md" }, world.Asked);
+        Assert.Equal(new[] { "ask closing", "ask closing", "ask to quit", "register MPM2D", "reopen ICS3U", "open page How I Teach.md" }, world.Asked);
     }
 
     /// <summary>The add-ons offer's Add Them, shown while the course is open, closes Obsidian without a second question; the closing question never follows the reopen.</summary>

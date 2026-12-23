@@ -299,7 +299,11 @@ public sealed partial class SidebarPane
     /// this window (#581; since #1003 also the closing question and its
     /// alert, so no door here closes Obsidian unasked).
     /// </summary>
-    private ObsidianOpenRoute ObsidianRoute() => new ObsidianOpenRoute(new ObsidianWorld(ShowDialogSafelyAsync));
+    /// <remarks>One for the window, since it holds the window's one wait for Obsidian to close (#1008).</remarks>
+    private ObsidianOpenRoute ObsidianRoute() =>
+        _obsidianRoute ??= new ObsidianOpenRoute(new ObsidianWorld(ShowDialogSafelyAsync, ShowWhenTheSlotIsFree));
+
+    private ObsidianOpenRoute? _obsidianRoute;
 
     /// <summary>
     /// Course Settings' How I Teach row (#360): the PAGE, through the closing

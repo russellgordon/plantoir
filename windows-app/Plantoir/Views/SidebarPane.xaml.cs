@@ -3046,7 +3046,11 @@ public sealed partial class SidebarPane : UserControl
             if (FolderActions.ObsidianIsInstalled)
             {
                 string newVaultPath = Path.Combine(coursesDir, outcome.NewCode);
-                FolderActions.RegisterVault(newVaultPath);
+                // Not added (its list is busy, or could not be read whole): the
+                // list is as it was, startup.log says why, and the rename is
+                // done all the same. The course's next Open in Obsidian adds
+                // it, or says why it cannot (#1008).
+                _ = FolderActions.RegisterVault(newVaultPath);
             }
 
             // Asked again after the step (#899 Win-27 review, MEDIUM 1): the
