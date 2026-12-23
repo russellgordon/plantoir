@@ -234,7 +234,9 @@ public static class ProgramsGone
             if (found.Count == 0) return;
             try
             {
-                foreach (var program in found) await EndOfAsync(program, stop);
+                var ends = new List<Task>();
+                foreach (var program in found) ends.Add(EndOfAsync(program, stop));
+                await Task.WhenAll(ends);
             }
             finally
             {

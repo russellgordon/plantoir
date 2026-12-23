@@ -90,6 +90,7 @@ public static class ObsidianVaultList
             }
             if (ObsidianFigureAddOnsOffer.VaultThatOpens(vaultPath, existing) is not null) return true;
             Directory.CreateDirectory(Path.GetDirectoryName(listPath)!);
+            RemoveOwnLeftovers(listPath);
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 stream.Write(new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(updated));

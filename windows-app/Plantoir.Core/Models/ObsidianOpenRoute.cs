@@ -389,10 +389,28 @@ public sealed class ObsidianOpenRoute
     /// </summary>
     private async Task ShowTheSheetIfItTakesAWhileAsync(ObsidianWait wait, ObsidianClosingRequest request)
     {
-        try { await _world.BeforeTheWaitingSheetAsync(wait.Over); }
+        try
+        {
+            await _world.BeforeTheWaitingSheetAsync(wait.Over);
+            Task noDialogIsUp = _world.UntilNoDialogIsUpAsync(wait.Over);
+            while (true)
+            {
+                await noDialogIsUp;
+                // Read again now: Obsidian may have closed, or a later press
+                // taken this one's place, while another dialog was up.
+                if (wait.Now != ObsidianWait.State.Waiting) return;
+                var answer = await _world.ShowWaitingAsync(request, wait.Over);
+                if (wait.Now != ObsidianWait.State.Waiting || answer == ObsidianWaitingAnswer.WentByItself) return;
+                if (answer == ObsidianWaitingAnswer.Cancelled) break;
+                // Not shown. Another dialog got there first: after that one.
+                // None is up: there is no window to show it in, so nobody
+                // could ever cancel, and it ends as Cancel does, or an
+                // Obsidian closed hours later would be opened again.
+                noDialogIsUp = _world.UntilNoDialogIsUpAsync(wait.Over);
+                if (noDialogIsUp.IsCompleted) break;
+            }
+        }
         catch (OperationCanceledException) { return; }
-        if (wait.Now != ObsidianWait.State.Waiting) return;
-        if (await _world.ShowWaitingAsync(request, wait.Over) != ObsidianWaitingAnswer.Cancelled || wait.Now != ObsidianWait.State.Waiting) return;
         ObsidianClosingTrail.Note(ObsidianClosingTrail.Outcome.DidNotClose, request.Course.Code);
         wait.Cancel();
     }
