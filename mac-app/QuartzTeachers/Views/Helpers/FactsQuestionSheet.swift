@@ -36,10 +36,16 @@ nonisolated struct FactsQuestion: Equatable, Sendable {
     let action: String
 
     let cancel: String
+
+    /// A second way to go ahead, between Cancel and `action`, for the one
+    /// question with three answers (R43-83, Russell 2026-12-23: a backup
+    /// made for one section). Nil, and no third button, for every other.
+    var otherAction: String? = nil
 }
 
-/// The sheet every such question is shown in (#834): Replace It…, Remove
-/// Group and Start the Groups Again.
+/// The sheet every such question is shown in (#834): Replace It…, sharing
+/// without a password, Restore from Backup, Stop Sharing, and removing an
+/// assistant (#1002).
 ///
 /// **The keys follow Apple's Human Interface Guidelines (#973, Russell
 /// 2026-11-15).** Each visible button carries at most one key, and there is
@@ -59,8 +65,11 @@ nonisolated struct FactsQuestion: Equatable, Sendable {
 ///   a button that performs a destructive action people didn't deliberately
 ///   choose." In a sheet a plain button takes no key of its own, so the
 ///   action is plain; in a SwiftUI `.alert` it would take Return (measured,
-///   `AlertKeysTests`), which is why the alerts stay red until they
-///   move to this sheet.
+///   `AlertKeysTests`), which is why the questions moved to this sheet
+///   (#1002).
+/// - A question with a second way to go ahead (`otherAction`, R43-83) has
+///   three plain buttons, Cancel, the second, the action, and no default:
+///   "up to three buttons" (Alerts).
 /// - Where going ahead is the default (`goAheadIsTheDefault` true), the
 ///   action is the default button (Return) and the cancelling button
 ///   carries Escape. Buttons,
@@ -113,6 +122,10 @@ struct FactsQuestionSheet: View {
     /// The cancelling button answers Escape either way.
     var goAheadIsTheDefault: Bool = false
 
+    /// What the question's `otherAction` does, for a question with three
+    /// answers (R43-83).
+    var otherGoAhead: (() -> Void)? = nil
+
     let goAhead: () -> Void
     let cancel: () -> Void
 
@@ -127,6 +140,14 @@ struct FactsQuestionSheet: View {
 
     /// The picture's side: Plantoir's icon, as a system alert shows it.
     static let pictureSide: CGFloat = 52
+
+    // MARK: - Computed properties
+
+    /// With three buttons, the two that go ahead are as wide as their words
+    /// need, so neither is cut off, and Cancel takes the rest of the row.
+    private var hasThreeButtons: Bool {
+        return question.otherAction != nil && otherGoAhead != nil
+    }
 
     // MARK: - Body
 
@@ -152,7 +173,7 @@ struct FactsQuestionSheet: View {
             }
             FactsQuestionFacts(rows: question.rows, identifier: identifier)
                 .padding(.top, 18)
-            // Two equal buttons. Cancel leads and the action trails, as the
+            // Two equal buttons, or three (R43-83). Cancel leads and the action trails, as the
             // Alerts page places them (#973).
             HStack(spacing: 9) {
                 // Cancel carries Escape and nothing else.
@@ -164,6 +185,16 @@ struct FactsQuestionSheet: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("\(identifier)Cancel")
+                if let otherAction = question.otherAction, let otherGoAhead {
+                    // Plain, with no key, as the action is (R43-83).
+                    Button {
+                        otherGoAhead()
+                    } label: {
+                        Text(otherAction)
+                    }
+                    .fixedSize()
+                    .accessibilityIdentifier("\(identifier)OtherGoAhead")
+                }
                 if goAheadIsTheDefault {
                     // The default button: Return, and nothing else.
                     Button {
@@ -185,8 +216,9 @@ struct FactsQuestionSheet: View {
                         goAhead()
                     } label: {
                         Text(question.action)
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: hasThreeButtons ? nil : .infinity)
                     }
+                    .fixedSize(horizontal: hasThreeButtons, vertical: false)
                     .accessibilityIdentifier("\(identifier)GoAhead")
                 }
             }
@@ -226,8 +258,10 @@ struct FactsQuestionFacts: View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 7) {
             ForEach(rows) { (row: FactsQuestionRow) in
                 GridRow {
-                    // VoiceOver hears the label with its value, as one.
-                    Text(row.label)
+                    // The colon is drawn here and nowhere else (R43-92);
+                    // VoiceOver hears the label with its value, as one,
+                    // with no colon.
+                    Text("\(row.label):")
                         .fontWeight(.semibold)
                         .multilineTextAlignment(.trailing)
                         .fixedSize(horizontal: false, vertical: true)
@@ -331,10 +365,18 @@ extension FactsQuestionSheet {
     /// `sheet` with each of its answers first marking the question
     /// `answered` (#973), so the presentation never cancels it again.
     init(answering sheet: FactsQuestionSheet, answered: Binding<Bool>) {
+        var otherGoAhead: (() -> Void)? = nil
+        if let sheetsOther = sheet.otherGoAhead {
+            otherGoAhead = {
+                answered.wrappedValue = true
+                sheetsOther()
+            }
+        }
         self.init(
             question: sheet.question,
             identifier: sheet.identifier,
             goAheadIsTheDefault: sheet.goAheadIsTheDefault,
+            otherGoAhead: otherGoAhead,
             goAhead: {
                 answered.wrappedValue = true
                 sheet.goAhead()

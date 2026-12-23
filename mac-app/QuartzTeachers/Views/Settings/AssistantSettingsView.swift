@@ -55,34 +55,20 @@ struct AssistantSettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             library.refresh()
         }
-        // #987, D22. Drawn like the app's other removal alerts: Cancel
-        // answers Escape, and Remove is destructive so that it takes no
-        // Return (in a SwiftUI alert only that role keeps Return off it,
-        // `AlertKeysTests`); whether those alerts keep their red waits
-        // on #1002.
-        .alert(
-            AssistModelLibrary.removeQuestion(for: removing ?? .small),
-            isPresented: Binding(
-                get: { return removing != nil },
-                set: { (showing: Bool) in
-                    if !showing {
-                        removing = nil
-                    }
+        // Asked because it cannot be got back but by downloading again
+        // (#987, D22).
+        .factsQuestionSheet(item: $removing) { (tier: AssistModelTier) in
+            FactsQuestionSheet(
+                question: AssistModelLibrary.removalQuestion(for: tier),
+                identifier: "assistantRemove",
+                goAhead: {
+                    removing = nil
+                    library.remove(tier)
+                },
+                cancel: {
+                    removing = nil
                 }
-            ),
-            presenting: removing
-        ) { (tier: AssistModelTier) in
-            Button("Cancel", role: .cancel) {
-                removing = nil
-            }
-            .keyboardShortcut(.cancelAction)
-            Button(AssistModelLibrary.removeButton, role: .destructive) {
-                removing = nil
-                library.remove(tier)
-            }
-            .accessibilityIdentifier("assistantRemoveConfirm")
-        } message: { (tier: AssistModelTier) in
-            Text(AssistModelLibrary.removeMessage(for: tier))
+            )
         }
     }
 

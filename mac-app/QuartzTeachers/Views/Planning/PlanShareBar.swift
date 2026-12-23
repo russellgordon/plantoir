@@ -32,7 +32,7 @@ struct PlanShareBar: View {
     /// A share without a password: keep the answer keys in.
     @State var includeAnswerKeys: Bool = false
 
-    /// The school year waiting on the Stop Sharing alert.
+    /// The school year waiting on the Stop Sharing question.
     @State var markerAwaitingStop: PlanSharing.Marker?
 
     // MARK: - Computed properties
@@ -111,29 +111,18 @@ struct PlanShareBar: View {
         )) {
             PlanShareConsoleSheet(planRunner: planRunner)
         }
-        .alert(
-            stopTitle,
-            isPresented: Binding(
-                get: { markerAwaitingStop != nil },
-                set: { (showing: Bool) in
-                    if !showing {
-                        markerAwaitingStop = nil
-                    }
-                }
-            )
-        ) {
-            Button(PlanSharingWording.stopSharing, role: .destructive) {
-                if let marker = markerAwaitingStop {
+        .factsQuestionSheet(item: $markerAwaitingStop) { (marker: PlanSharing.Marker) in
+            FactsQuestionSheet(
+                question: PlanSharing.stopQuestion(year: marker.year, address: marker.address),
+                identifier: "planShareStop",
+                goAhead: {
                     markerAwaitingStop = nil
                     start(.stop, year: marker.year)
+                },
+                cancel: {
+                    markerAwaitingStop = nil
                 }
-            }
-            Button("Cancel", role: .cancel) {
-                markerAwaitingStop = nil
-            }
-            .keyboardShortcut(.cancelAction)
-        } message: {
-            Text(PlanSharing.stopMessage(address: markerAwaitingStop?.address ?? ""))
+            )
         }
         .alert(
             PlanSharingWording.share,
@@ -152,11 +141,6 @@ struct PlanShareBar: View {
         } message: {
             Text(planRunner.couldNotStart ?? "")
         }
-    }
-
-    var stopTitle: String {
-        let year: Int = markerAwaitingStop?.year ?? thisYear
-        return PlanSharingWording.stopTitle.replacingOccurrences(of: "{year}", with: PlanSharing.yearLabel(year))
     }
 
     /// Before the first share this school year.

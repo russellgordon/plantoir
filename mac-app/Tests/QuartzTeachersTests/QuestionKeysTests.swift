@@ -143,6 +143,68 @@ final class QuestionKeysTests: XCTestCase {
         }
     }
 
+    /// What a question with up to three answers was answered, in order.
+    @Observable
+    final class ThreeAnswers {
+
+        // MARK: - Stored properties
+
+        var asked: Asked?
+        var given: [String] = []
+        var answerRaisesAnAlert: Bool = false
+        var alertIsShown: Bool = false
+
+        // MARK: - Initializer
+
+        init(question: FactsQuestion) {
+            asked = Asked(id: "one", question: question, goAheadIsTheDefault: false)
+        }
+    }
+
+    /// A question presented as the sidebar presents Restore from Backup…
+    /// (#1002): each answer clears the item, and an alert of the same view
+    /// may follow at once.
+    struct ThreeAnswersPage: View {
+
+        // MARK: - Stored properties
+
+        let answers: ThreeAnswers
+
+        // MARK: - Body
+
+        var body: some View {
+            @Bindable var answers = answers
+            Color.white
+                .factsQuestionSheet(item: $answers.asked) { (shown: Asked) in
+                    FactsQuestionSheet(
+                        question: shown.question,
+                        identifier: "test",
+                        otherGoAhead: {
+                            answers.given.append("other")
+                            answers.asked = nil
+                        },
+                        goAhead: {
+                            answers.given.append("go")
+                            answers.asked = nil
+                            if answers.answerRaisesAnAlert {
+                                Task { @MainActor in
+                                    answers.alertIsShown = true
+                                }
+                            }
+                        },
+                        cancel: {
+                            answers.given.append("cancel")
+                            answers.asked = nil
+                        }
+                    )
+                }
+                .alert("ICS3U was not restored", isPresented: $answers.alertIsShown) {
+                    Button("OK") {
+                    }
+                }
+        }
+    }
+
     /// The two-lists sheet, presented as `TaskProgressView` presents it.
     struct ListsPage: View {
 
@@ -416,6 +478,28 @@ final class QuestionKeysTests: XCTestCase {
         }
         window.orderOut(nil)
         window.contentView = nil
+    }
+
+    /// The width a button needs to show all of `title`.
+    private func widthNeeded(for title: String) -> CGFloat {
+        let button: some View = Button {
+        } label: {
+            Text(title)
+        }
+        .controlSize(.large)
+        return NSHostingView(rootView: button).fittingSize.width
+    }
+
+    /// The buttons of the window's question as VoiceOver is given them,
+    /// from the leading edge. The window is given a title of its own first,
+    /// because the tree is read by title.
+    func sheetButtons(in window: NSWindow) -> [AccessibilityTree.Element] {
+        window.title = "Question \(UUID().uuidString)"
+        var buttons: [AccessibilityTree.Element] = AccessibilityTree(ofWindowTitled: window.title).elements(withRole: "AXButton")
+        buttons.sort { (left: AccessibilityTree.Element, right: AccessibilityTree.Element) -> Bool in
+            return left.frame.minX < right.frame.minX
+        }
+        return buttons
     }
 
     /// Sends `key` to the window's question.
@@ -774,8 +858,104 @@ final class QuestionKeysTests: XCTestCase {
             questionsFound += text.components(separatedBy: "FactsQuestionSheet(").count - 1
             presentedSo += text.components(separatedBy: ".factsQuestionSheet(").count - 1
         }
-        XCTAssertEqual(questionsFound, 3, "the three questions: Replace It…, the public-address warning, after Change Password")
+        XCTAssertEqual(questionsFound, 7, """
+            Replace It…, the public-address warning, after Change Password, Restore from Backup, Stop Sharing, \
+            and the two that remove an assistant (#1002)
+            """)
         XCTAssertEqual(presentedSo, questionsFound, "a question is presented with a bare .sheet")
+    }
+
+    /// The five questions that moved from alerts (#1002): Return answers
+    /// nothing, and Escape and Command-Period cancel, once each.
+    func testReturnDoesNothingAndEscapeIsCancelOnTheFiveQuestionsThatWereAlerts() throws {
+        for (what, question) in try QuestionRowsContractTests.fiveQuestions() {
+            checkReturnAnswersNothing(to: question, what: what)
+            for key in [Key.escape, Key.commandPeriod] {
+                let answers: ThreeAnswers = ThreeAnswers(question: question)
+                let window: NSWindow = windowShowing(ThreeAnswersPage(answers: answers))
+                press(key, in: window)
+                XCTAssertTrue(runUntil(timeout: 3) { window.attachedSheet == nil }, "\(what): \(key) did not close it")
+                XCTAssertEqual(answers.given, ["cancel"], "\(what): \(key)")
+                close(window)
+            }
+        }
+    }
+
+    /// R43-83: a backup made for one section has three buttons in this
+    /// order, each does its own action once, and none is the default. A
+    /// question with two answers draws two.
+    func testEachButtonOfAQuestionRunsItsOwnActionOnce() throws {
+        for (what, question) in try QuestionRowsContractTests.fiveQuestions() {
+            var expected: [(title: String, answer: String, identifier: String)] = [
+                (title: question.cancel, answer: "cancel", identifier: "testCancel"),
+            ]
+            if let otherAction = question.otherAction {
+                expected.append((title: otherAction, answer: "other", identifier: "testOtherGoAhead"))
+            }
+            expected.append((title: question.action, answer: "go", identifier: "testGoAhead"))
+            for each in expected {
+                let answers: ThreeAnswers = ThreeAnswers(question: question)
+                let window: NSWindow = windowShowing(ThreeAnswersPage(answers: answers))
+                let buttons: [AccessibilityTree.Element] = sheetButtons(in: window)
+                var titles: [String] = []
+                for button in buttons {
+                    let title: String = button.names.joined(separator: ", ")
+                    titles.append(title)
+                    XCTAssertEqual(button.frame.height, buttons[0].frame.height, "\(what): \(title)")
+                    XCTAssertGreaterThanOrEqual(
+                        button.frame.width + 0.5, widthNeeded(for: title), "\(what): \(title) is cut off"
+                    )
+                }
+                var expectedTitles: [String] = []
+                for one in expected {
+                    expectedTitles.append(one.title)
+                }
+                XCTAssertEqual(titles, expectedTitles, what)
+                XCTAssertEqual(AccessibilityTree.press(identifiedAs: each.identifier, inWindowTitled: window.title).count, 1, each.title)
+                XCTAssertTrue(runUntil(timeout: 3) { window.attachedSheet == nil }, "\(what): \(each.title) did not close it")
+                XCTAssertEqual(answers.given, [each.answer], "\(what): \(each.title)")
+                close(window)
+            }
+        }
+    }
+
+    /// VoiceOver reads each fact as "label, value": the colon that is drawn
+    /// (R43-92) is not in it.
+    func testVoiceOverReadsEachFactWithNoColon() throws {
+        let question: FactsQuestion = try QuestionRowsContractTests.fiveQuestions()[1].1
+        let window: NSWindow = windowShowing(ThreeAnswersPage(answers: ThreeAnswers(question: question)))
+        window.title = "Question \(UUID().uuidString)"
+        let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.title)
+        var read: [String] = []
+        for element in tree.elements(identifiedAs: "testRow") {
+            read.append(element.value)
+        }
+        var expected: [String] = []
+        for row in question.rows {
+            expected.append("\(row.label), \(row.value)")
+        }
+        XCTAssertEqual(read, expected, tree.described())
+        close(window)
+    }
+
+    /// A restore that is refused at once says so in an alert on the same
+    /// view: the alert still comes up after the sheet has gone (#1002).
+    func testAnAlertRaisedByAnAnswerShowsAfterTheSheetCloses() throws {
+        let five: [(String, FactsQuestion)] = try QuestionRowsContractTests.fiveQuestions()
+        let answers: ThreeAnswers = ThreeAnswers(question: five[1].1)
+        answers.answerRaisesAnAlert = true
+        let window: NSWindow = windowShowing(ThreeAnswersPage(answers: answers))
+        window.title = "Question \(UUID().uuidString)"
+        XCTAssertEqual(AccessibilityTree.press(identifiedAs: "testGoAhead", inWindowTitled: window.title).count, 1)
+        XCTAssertTrue(runUntil(timeout: 5) {
+            for view in allViews(in: window.attachedSheet?.contentView) {
+                if let button = view as? NSButton, button.title == "OK" {
+                    return true
+                }
+            }
+            return false
+        }, "the alert did not come up")
+        close(window)
     }
 
     /// The public-address warning: Share Without a Password used to take

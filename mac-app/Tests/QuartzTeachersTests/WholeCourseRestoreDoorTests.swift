@@ -394,9 +394,7 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
         XCTAssertNil(WholeCourseRestoreDoorTests.course("ICS3U", in: workspace), "a folder with no settings is not a course")
         let item: BackupItem = try WholeCourseRestoreDoorTests.backup(fixture)
-        XCTAssertEqual(
-            workspace.wholeCourseRestoreConfirmation(for: item), RestoreWholeCourseWording.confirmKeptWithItsBackups(course: "ICS3U")
-        )
+        XCTAssertEqual(workspace.courseBeforeARestore(of: item), .folderNotListed)
 
         await workspace.restoreBackup(item)
 
@@ -424,10 +422,14 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         defer { fixture.tearDown() }
         let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
         let item: BackupItem = try WholeCourseRestoreDoorTests.backup(fixture)
-        XCTAssertEqual(workspace.wholeCourseRestoreConfirmation(for: item), RestoreWholeCourseWording.confirmArchived)
+        XCTAssertEqual(workspace.courseBeforeARestore(of: item), .listed)
         try FileManager.default.removeItem(at: fixture.courseURL)
         workspace.reloadCourses()
-        XCTAssertEqual(workspace.wholeCourseRestoreConfirmation(for: item), RestoreWholeCourseWording.confirmNoCourseFolder(course: "ICS3U"))
+        XCTAssertEqual(workspace.courseBeforeARestore(of: item), .noFolder)
+        workspace.backupRestoreRequest = item
+        for row in try XCTUnwrap(workspace.backupRestoreQuestion).question.rows {
+            XCTAssertNotEqual(row.label, "ICS3U as it is now", "nothing is there, so there is no row")
+        }
     }
 
     // MARK: - Functions: Show in Finder on the set-aside alert (#873 R3m, rulings 3 and 8)

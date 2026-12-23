@@ -96,8 +96,7 @@ nonisolated enum AssistantSetUpWording {
 
     static let removeTitle: String = "Remove {tool}?"
     static let removeBody: String =
-        "Plantoir takes away the copy of {tool} it set up, and only that. Your sign-in and your {tool} "
-        + "settings are kept, so setting it up again later picks up where you left off."
+        "Plantoir takes away the copy of {tool} it set up, and only that."
     static let removeConfirmButton: String = "Remove"
     static let removeIncomplete: String =
         "Plantoir couldn’t take away everything it set up for {tool}. Try again, or ask for help."
@@ -117,6 +116,22 @@ nonisolated enum AssistantSetUpWording {
             .replacingOccurrences(of: "{tool}", with: agent.displayName)
             .replacingOccurrences(of: "{maker}", with: agent.maker)
             .replacingOccurrences(of: "{menuItem}", with: agent.menuItem)
+    }
+
+    /// Remove…'s whole question about one assistant (#1002, R43-86): its
+    /// facts are the contract's `removeQuestionRows`.
+    static func removalQuestion(for agent: AssistantSetUpAgent) -> FactsQuestion {
+        return FactsQuestion(
+            title: filled(removeTitle, for: agent),
+            message: filled(removeBody, for: agent),
+            rows: [
+                FactsQuestionRow(label: "Your sign-in", value: "Kept"),
+                FactsQuestionRow(label: filled("Your {tool} settings", for: agent), value: "Kept"),
+                FactsQuestionRow(label: "To use it again", value: "Set it up here, and pick up where you left off"),
+            ],
+            action: removeConfirmButton,
+            cancel: cancelButton
+        )
     }
 
     /// The line a row shows in `state`, before it is filled.

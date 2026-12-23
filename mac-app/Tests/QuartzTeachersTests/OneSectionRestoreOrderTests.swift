@@ -61,10 +61,16 @@ final class OneSectionRestoreOrderTests: XCTestCase {
 
         workspace.backupRestoreRequest = menuItem
         XCTAssertEqual(workspace.backupRestoreOfferedSection, 1)
+        XCTAssertEqual(workspace.backupRestoreQuestion?.section, 1)
+        XCTAssertEqual(workspace.backupRestoreQuestion?.question.action, "Restore Section 1")
         workspace.backupRestoreRequest = teacherItem
         XCTAssertNil(workspace.backupRestoreOfferedSection)
+        XCTAssertNotNil(workspace.backupRestoreQuestion)
+        XCTAssertNil(workspace.backupRestoreQuestion?.section)
+        XCTAssertEqual(workspace.backupRestoreQuestion?.question.action, "Restore")
         workspace.backupRestoreRequest = nil
         XCTAssertNil(workspace.backupRestoreOfferedSection)
+        XCTAssertNil(workspace.backupRestoreQuestion)
     }
 
     /// An unfinished rename, or a section folder that is not there, takes

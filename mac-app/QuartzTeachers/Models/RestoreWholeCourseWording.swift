@@ -208,24 +208,52 @@ nonisolated enum RestoreWholeCourseWording {
              + "\"\(keptAt)\" inside your working folder."
     }
 
-    /// The confirmation's last word on what happens to the course as it is,
-    /// when it is a course the sidebar lists, so it is archived first: the
-    /// paragraph the confirmation has always had, byte for byte.
-    static let confirmArchived: String =
-        "Nothing is lost, though: the version you have right now moves to Archived, at the bottom of the sidebar, where you can get it back."
-
-    /// The confirmation's last word on what happens to the course as it is,
-    /// when no archive will be made because the folder is not a course the
-    /// sidebar lists (the fix review's I-b: it said the version moves to
-    /// Archived, and nothing was archived).
-    static func confirmKeptWithItsBackups(course: String) -> String {
-        return "Nothing is lost, though: what is in the \(course) folder now is kept in a folder of its own with its "
-             + "backups, and you are told where once the restore is done."
+    /// The question's one sentence (R43-86); its facts are `confirmRows`.
+    static func confirmMessage(course: String) -> String {
+        return "\(course) goes back to how it was when this backup was made."
     }
 
-    /// The same, when there is no course folder at all.
-    static func confirmNoCourseFolder(course: String) -> String {
-        return "There is no \(course) folder now, so nothing is replaced."
+    /// The button that goes ahead.
+    static let restoreButton: String = "Restore"
+
+    static func asItIsNowLabel(course: String) -> String {
+        return "\(course) as it is now"
+    }
+
+    static let movesToArchived: String = "Moves to Archived, at the bottom of the sidebar"
+
+    /// The question's facts, in the contract's order (`questionRows`).
+    /// A folder that is not a course the sidebar lists is not archived (the
+    /// fix review's I-b); with no folder there is nothing to say about the
+    /// course as it is now, so there is no row.
+    @MainActor
+    static func confirmRows(
+        course: String, maker: BackupMaker, noun: ClassNoun, when: String, courseNow: CourseBeforeARestore
+    ) -> [FactsQuestionRow] {
+        var rows: [FactsQuestionRow] = [FactsQuestionRow(label: "Backed up", value: when)]
+        if maker == .teacher {
+            rows.append(FactsQuestionRow(label: "Made by", value: "You"))
+        } else {
+            rows.append(FactsQuestionRow(label: "Made", value: startingWithACapital(maker.description(noun: noun))))
+        }
+        rows.append(FactsQuestionRow(label: "Not included", value: "Anything added since then"))
+        switch courseNow {
+        case .listed:
+            rows.append(FactsQuestionRow(label: asItIsNowLabel(course: course), value: movesToArchived))
+        case .folderNotListed:
+            rows.append(FactsQuestionRow(
+                label: asItIsNowLabel(course: course), value: "Kept in a folder of its own with its backups"
+            ))
+        case .noFolder:
+            break
+        }
+        rows.append(FactsQuestionRow(label: "This backup", value: "Kept"))
+        return rows
+    }
+
+    /// `words` as a fact's value: its first letter a capital.
+    static func startingWithACapital(_ words: String) -> String {
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 
     static func didNotFinish(course: String) -> String {

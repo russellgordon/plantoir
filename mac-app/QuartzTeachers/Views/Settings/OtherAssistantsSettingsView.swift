@@ -52,43 +52,22 @@ struct OtherAssistantsSettingsView: View {
                 }
             )
         }
-        .alert(
-            removeTitle,
-            isPresented: removeIsShown,
-            presenting: removing
-        ) { (choice: AssistantSetUpChoice) in
-            Button(AssistantSetUpWording.removeConfirmButton, role: .destructive) {
-                centre.remove(choice.agent)
-            }
-            Button(AssistantSetUpWording.cancelButton, role: .cancel) {
-            }
-            .keyboardShortcut(.cancelAction)
-        } message: { (choice: AssistantSetUpChoice) in
-            Text(AssistantSetUpWording.filled(AssistantSetUpWording.removeBody, for: choice.agent))
+        .factsQuestionSheet(item: $removing) { (choice: AssistantSetUpChoice) in
+            FactsQuestionSheet(
+                question: AssistantSetUpWording.removalQuestion(for: choice.agent),
+                identifier: "otherAssistantRemove",
+                goAhead: {
+                    removing = nil
+                    centre.remove(choice.agent)
+                },
+                cancel: {
+                    removing = nil
+                }
+            )
         }
         // `.contain` BEFORE the identifier (#353).
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("otherAssistantsSettings")
-    }
-
-    // MARK: - Computed properties
-
-    private var removeTitle: String {
-        guard let removing else {
-            return ""
-        }
-        return AssistantSetUpWording.filled(AssistantSetUpWording.removeTitle, for: removing.agent)
-    }
-
-    private var removeIsShown: Binding<Bool> {
-        return Binding(
-            get: { return removing != nil },
-            set: { (shown: Bool) in
-                if !shown {
-                    removing = nil
-                }
-            }
-        )
     }
 
     // MARK: - Functions
