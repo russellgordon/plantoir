@@ -35,3 +35,10 @@ elsewhere stayed, naming a live process, so other programs saw the course as in
 use until that Plantoir closed. `LeaseFiles` reads both with delete shared, and
 tries a refused removal again on a thread of its own, never under the caller's
 lock; a lease taken again meanwhile calls those tries off.
+
+## deploy.ps1 checks its flags before its runtime
+
+`deploy.ps1` refused a missing runtime before it read its flags, so a mistyped
+command on a machine with no installed Plantoir was told to reinstall.
+`deploy.sh` reads its flags first; the runtime check now follows the flags here
+too. Nothing changes where the runtime is present.
