@@ -35,7 +35,7 @@
       "key": "hidden",
       "required": true,
       "type": "array of strings",
-      "why": "Kept out of the built site — Curriculum and the utility files, in every payload that has them."
+      "why": "Kept out of the built site's sidebar, never out of the site (#888) — Curriculum and the utility files, in every payload that has them."
     },
     {
       "key": "expandable",

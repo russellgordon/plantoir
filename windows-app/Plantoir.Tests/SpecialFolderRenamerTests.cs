@@ -214,8 +214,8 @@ public class SpecialFolderRenamerTests : IDisposable
 
         Assert.Equal(contract, SpecialFolderRenamer.KeysThatCarryAcross.ToList());
         // `hidden` is the dangerous one: a rename that does not carry it
-        // silently UN-HIDES the folder, and the next publish puts pages the
-        // teacher deliberately hid in front of students.
+        // silently UN-HIDES the folder, and the next publish puts it back in
+        // the site's sidebar (#888).
         Assert.Contains("hidden", SpecialFolderRenamer.KeysThatCarryAcross);
     }
 

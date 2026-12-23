@@ -1077,8 +1077,8 @@ public static class SpecialFolderRenamer
     /// rename is the one moment Plantoir witnesses the change.</para>
     ///
     /// <para><c>hidden</c> is the dangerous one: leave it naming the old folder
-    /// and a rename silently UN-HIDES it, so the next publish puts pages the
-    /// teacher deliberately hid in front of students. Scoped keys are carried
+    /// and a rename silently UN-HIDES it, so the next publish puts the folder
+    /// back in the site's sidebar (#888). Scoped keys are carried
     /// only by a rename in their own scope, because a shared folder and a
     /// per-section folder may legitimately share a name.</para>
     /// </summary>
@@ -1316,10 +1316,10 @@ public static class SpecialFolderRenamer
     /// The keys a rename must carry across, from the contract rather than from
     /// memory.
     ///
-    /// <para><c>hidden</c> is the dangerous one: it holds the folders kept OUT
-    /// of the built site, so a rename that does not carry it silently UN-HIDES
-    /// the folder and the next publish puts pages the teacher deliberately hid
-    /// in front of students. Missed on the mac until the real app was driven,
+    /// <para><c>hidden</c> is the dangerous one: it holds the folders kept out
+    /// of the built site's sidebar (their pages are still on the site, #888),
+    /// so a rename that does not carry it silently UN-HIDES the folder and the
+    /// next publish puts it back in the sidebar. Missed on the mac until the real app was driven,
     /// on a course whose hidden list named its Curriculum folder.</para>
     /// </summary>
     public static IReadOnlyList<string> KeysThatCarryAcross => new[]

@@ -14217,7 +14217,7 @@
         "expandable",
         "excluded_items"
       ],
-      "hiddenIsTheDangerousOne": "`hidden` holds the folders and files kept OUT of the built site. A rename that does not carry it across silently UN-HIDES the folder, and the next publish puts pages the teacher deliberately hid in front of students. Missed until the real app was driven on 2026-09-04, on a course whose `hidden` list named its Curriculum folder. `expandable` beside it is only cosmetic — the sidebar's expansion state — but is carried for the same reason: a key that names a folder and is not rewritten leaves the configuration describing a folder that no longer exists.",
+      "hiddenIsTheDangerousOne": "`hidden` holds the folders and files kept out of the built site's SIDEBAR, and only of its sidebar: their pages are still built, listed in the site's search, its sitemap and its feed, and open at their own addresses, so `hidden` is not privacy (measured with a real build, 2026-12-22, #888; keeping a page from students is `publish:`). A rename that does not carry it across silently UN-HIDES the folder: the next publish puts it back in the sidebar the teacher took it out of. Missed until the real app was driven on 2026-09-04, on a course whose `hidden` list named its Curriculum folder. `expandable` beside it is only cosmetic — the sidebar's expansion state — but is carried for the same reason: a key that names a folder and is not rewritten leaves the configuration describing a folder that no longer exists.",
       "materialisesOnRename": {
         "keys": [
           "class_folder",

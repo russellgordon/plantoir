@@ -7426,9 +7426,9 @@ def ensure_quartz_layout_anchor(quartz_layout_path: Path) -> bool:
 
     It used to warn and inject a bare `const omit = new Set([])` "to unblock
     the build". That is worse than failing, and it shipped: the Set was then
-    populated, NOTHING consumed it, the build succeeded, and every page the
-    teacher had hidden — Private Notes, Curriculum, Learning Goals — went up
-    on the class site. The build printed two lines about it and carried on.
+    populated, NOTHING consumed it, the build succeeded, and everything the
+    teacher had hidden from the sidebar — Curriculum, Learning Goals — was
+    listed in it on the class site. The build printed two lines about it and carried on.
 
     The block belongs to `setup_course.py`, which is also where the identical
     patch runs at course-creation time; it is imported rather than copied so
