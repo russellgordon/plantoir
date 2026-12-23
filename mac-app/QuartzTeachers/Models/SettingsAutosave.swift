@@ -287,6 +287,9 @@ final class SettingsAutosave {
         var change: Change = Change()
         for key in notKept {
             if evenWhileEdited || !fieldsBeingEdited.values.contains(key) {
+                if fieldsBeingEdited.values.contains(key) {
+                    putRight(key)
+                }
                 change.take(key, from: course.configuration.values)
             }
         }
@@ -301,9 +304,19 @@ final class SettingsAutosave {
 
     // MARK: - Private helpers
 
+    /// An edit of this setting has ended: an emptied course name and a custom
+    /// domain that cannot be an address put themselves right before anything
+    /// is written, so neither ever reaches the file.
+    private func putRight(_ key: String) {
+        course.configuration.putRightAtTheEndOfAnEdit(key, lastGood: lastSeen)
+    }
+
     /// Lines up what changed since the last look as ONE change, leaving out
     /// every setting still being typed except `finished`.
     private func takeWhatChanged(evenWhileEdited finished: String?) {
+        if let finished {
+            putRight(finished)
+        }
         let current: [String: Any] = course.configuration.values
         var held: Set<String> = []
         for key in fieldsBeingEdited.values {

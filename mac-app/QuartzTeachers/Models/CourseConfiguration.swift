@@ -1379,7 +1379,7 @@ class CourseConfiguration {
     static func normalizedCustomDomain(_ raw: String) -> String {
         var domain: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         for scheme in ["https://", "http://"] {
-            if domain.hasPrefix(scheme) {
+            if domain.prefix(scheme.count).lowercased() == scheme {
                 domain = String(domain.dropFirst(scheme.count))
             }
         }
@@ -1387,6 +1387,76 @@ class CourseConfiguration {
             domain = String(domain[..<slashIndex])
         }
         return domain
+    }
+
+    /// Whether a custom domain, already reduced to its domain, can be an
+    /// address: no space and at least one dot. Empty is good: it means the
+    /// host's own address
+    /// (`contracts/shared-rules.json` →
+    /// `savingSettings.customDomainAtTheEndOfAnEdit.canBeAnAddress`).
+    static func canBeAnAddress(_ domain: String) -> Bool {
+        if domain.isEmpty {
+            return true
+        }
+        return !domain.contains(" ") && domain.contains(".")
+    }
+
+    /// The course name once an edit of it has ended with `typed` in the
+    /// field: an empty one becomes the name a new course with this code would
+    /// start with, else the code itself (`contracts/course-management.json` →
+    /// `defaultCourseName.whenEmptied`).
+    static func courseNameAtTheEndOfAnEdit(typed: String, courseCode: String) -> String {
+        if !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return typed
+        }
+        return CourseNameCatalog.defaultName(forCode: courseCode) ?? courseCode
+    }
+
+    /// Puts a typed setting right as its edit ends, saying nothing (#986).
+    /// `lastGood` is every setting as the last finished edit left it. A
+    /// setting that takes whatever is typed is left alone.
+    func putRightAtTheEndOfAnEdit(_ key: String, lastGood: [String: Any]) {
+        if key == "course_name" {
+            let name: String = CourseConfiguration.courseNameAtTheEndOfAnEdit(typed: courseName, courseCode: courseCode)
+            if name != courseName {
+                courseName = name
+            }
+        } else if key == "custom_domains" {
+            putCustomDomainsRight(lastGood: CourseConfiguration(values: lastGood, lastSavedData: Data()))
+        }
+    }
+
+    /// Every custom domain that cannot be an address goes back to the last
+    /// good one, or is emptied when the one before it cannot be an address
+    /// either (released versions saved one with only a warning). One that was
+    /// not changed is left as it was stored. When that leaves each domain as it was, the setting is given
+    /// back exactly as it was stored, so nothing is written.
+    private func putCustomDomainsRight(lastGood: CourseConfiguration) {
+        var isAsItWas: Bool = true
+        let sectionsMap: [String: Any] = nestedDictionary(forKey: "custom_domains", childKey: "sections")
+        for sectionKey in sectionsMap.keys {
+            guard sectionKey.hasPrefix("section"), let sectionNumber = Int(sectionKey.dropFirst("section".count)) else {
+                continue
+            }
+            for destinationType in CourseConfiguration.destinationTypesWithAnAddress {
+                let typed: String = customDomain(forSection: sectionNumber, destinationType: destinationType)
+                let earlier: String = lastGood.customDomain(forSection: sectionNumber, destinationType: destinationType)
+                if typed == earlier {
+                    continue
+                }
+                if CourseConfiguration.canBeAnAddress(typed) {
+                    isAsItWas = false
+                } else if !CourseConfiguration.canBeAnAddress(earlier) {
+                    setCustomDomain("", forSection: sectionNumber, destinationType: destinationType)
+                    isAsItWas = false
+                } else {
+                    setCustomDomain(earlier, forSection: sectionNumber, destinationType: destinationType)
+                }
+            }
+        }
+        if isAsItWas && !CourseConfiguration.sameValue(values["custom_domains"], lastGood.values["custom_domains"]) {
+            values["custom_domains"] = lastGood.values["custom_domains"]
+        }
     }
 
     /// Whether the site title shows the "S1"-style marker for a given section.
