@@ -26,7 +26,13 @@ Not covered (set aside):
 - A folder whose put-back is stopped after the rename aside, when its place is
   taken in that instant or a program holds a file in it: it stays under its
   hidden `-orig` name until recovery puts it back or keeps it visibly.
-- A page that appears at a new page's place just before the rename (error 80 or
-  183) is refused as "in use", not "changed since". Nothing is replaced. Left as
-  it is: `changedSince` also clears the Undo list (`AnswerARefusal`), which "in
-  use" does not.
+
+
+## A place taken just before the rename (ruling 54)
+
+Something another program puts at a place in the instant before Undo or Redo
+puts a page or folder there (error 80 or 183) is "changed since", never "in use":
+a page made again or put back, a file back from the Recycle Bin, a folder made,
+moved or taken in. Nothing is replaced. An Undo then clears the list; a Redo
+drops what could be redone (ruling 20). A file a program holds open (32, 33) stays
+"in use" and keeps the list. All of it is `IsAPlaceTaken` in `UndoSwap.cs`.

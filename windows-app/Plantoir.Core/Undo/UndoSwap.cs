@@ -716,10 +716,15 @@ internal static class UndoSwap
                     case UndoTreeReading.Absent: break;
                     default: return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 }
-                if (stagedFolders[index] is { } made && RenameWithRetries(made, target.FullPath, replace: false, seams) == 0)
+                if (stagedFolders[index] is { } made)
                 {
-                    stagedFolders[index] = null;
-                    return null;
+                    int renameFailure = RenameWithRetries(made, target.FullPath, replace: false, seams);
+                    if (renameFailure == 0)
+                    {
+                        stagedFolders[index] = null;
+                        return null;
+                    }
+                    if (IsAPlaceTaken(renameFailure)) return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 }
                 return new UndoRefusal(UndoRefusalKind.FileIsInUse, target.RelativePath);
             }
@@ -1309,9 +1314,18 @@ internal static class UndoSwap
     private static UndoRefusal RefusalFor(int error, string target, string relative) =>
         new(Classify(error, target), relative) { DiskIsFull = error is 39 or 112, SharingViolation = error is 32 or 33, AccessDenied = error == 5 };
 
-    /// <summary>A refused rename or delete in the contract's words: a read-only page or a full disk cannot be written; anything else is a file in use.</summary>
+    /// <summary>
+    /// A rename that never replaces met something at its place (ERROR_FILE_EXISTS,
+    /// ERROR_ALREADY_EXISTS): another program put it there since the look just
+    /// before. Changed since, never in use: no program need be holding anything
+    /// (#1123, ruling 54).
+    /// </summary>
+    private static bool IsAPlaceTaken(int error) => error is 80 or 183;
+
+    /// <summary>A refused rename or delete in the contract's words: a place taken since is changed since; a read-only page or a full disk cannot be written; anything else is a file in use.</summary>
     private static UndoRefusalKind Classify(int error, string target)
     {
+        if (IsAPlaceTaken(error)) return UndoRefusalKind.ChangedSince;
         if (error is 39 or 112) return UndoRefusalKind.CouldNotWrite;
         if (error == 5)
         {
