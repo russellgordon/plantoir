@@ -244,6 +244,7 @@ public static class ProgramsGone
             }
         }
     }
+
     /// <summary>Its handle is taken before this returns.</summary>
     private static async Task EndOfAsync(System.Diagnostics.Process program, CancellationToken stop)
     {
