@@ -227,6 +227,36 @@ public sealed class ReferenceCreationTests : IDisposable
         AssertNothingWasLeftBehind();
     }
 
+    /// <summary>A Cancel that arrives while the finished course is being locked, before it is put in place, is still a Cancel: <c>creating.rule</c> (7), "nothing is added".</summary>
+    [Fact]
+    public async Task ACancelAfterSetupHasEndedStillAddsNothing()
+    {
+        JsonNode row = Creating["sequence"]!["cases"]!.AsArray().Single(one => (string)one!["name"]! == "the teacher pressed Cancel")!;
+        Assert.False((bool)row["expect"]!["onTheShelf"]!);
+        Setup(0);
+        NewCourseCreator creator = Creator();
+        int timesTold = 0;
+        creator.WhenSetupHasEnded = () =>
+        {
+            timesTold++;
+            Assert.True(creator.IsCreating);
+            Assert.False(creator.Runner.IsRunning);
+            Assert.False(Directory.Exists(Landed));
+            creator.Runner.StopByUser();
+        };
+
+        await Create(creator);
+
+        Assert.Equal(1, timesTold);
+        Assert.False(Directory.Exists(Landed));
+        Assert.Null(creator.MadeReferenceFolderName);
+        string said = ReferenceCreation.Say((string)row["expect"]!["said"]!, "ICS3U");
+        Assert.Equal(said, creator.PreparationProblem);
+        Assert.Contains($"could not create ICS3U for reference as ICS3U-2026 — {said}", Trail(), StringComparison.Ordinal);
+        Assert.DoesNotContain("created ICS3U for reference", Trail(), StringComparison.Ordinal);
+        AssertNothingWasLeftBehind();
+    }
+
     [Fact]
     public async Task SetupRunsInsideTheHiddenFolderAlreadyMarkedForReference()
     {
@@ -329,6 +359,14 @@ public sealed class ReferenceCreationTests : IDisposable
     }
 
     // ---- The interface, read from its source ------------------------------------------
+
+    /// <summary>Cancel is greyed the moment setup ends, before the course is locked and put in place.</summary>
+    [Fact]
+    public void CancelIsGreyedOnceSetupHasEnded()
+    {
+        string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
+        Assert.Contains("WhenSetupHasEnded = () => IsSecondaryButtonEnabled = false,", dialog, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void TheShelfsHeadingOpensTheWizardWithTheChoiceMadeAndIsGreyedWithAddACourse()

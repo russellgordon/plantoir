@@ -43,6 +43,13 @@ public sealed class NewCourseCreator
     /// <summary>A test's door over <see cref="Undo"/>; the list's own by default.</summary>
     internal UndoDoor? UndoDoorOfATest { get; init; }
 
+    /// <summary>
+    /// Told once, where the run was started from, when a reference course's
+    /// setup has ended and its folder is about to be locked and put in place:
+    /// the dialog greys Cancel then, there being nothing left to stop.
+    /// </summary>
+    public Action? WhenSetupHasEnded { get; set; }
+
     public NewCourseCreator(ScriptRunner runner) => Runner = runner;
 
     /// <summary>
