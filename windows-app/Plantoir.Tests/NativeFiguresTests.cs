@@ -213,12 +213,18 @@ public sealed class NativeFiguresTests : IDisposable
         Assert.Equal(0, Run("cmd.exe", $"/c mklink /J \"{Path.Combine(working, ".toolchain")}\" \"{Repo}\"", working).Exit);
         string appData = Directory.CreateDirectory(Path.Combine(_root, "appdata")).FullName;
 
+        // The launcher by its whole path, as the app starts it. Named
+        // "preview.ps1" alone it says no folder, and the launcher's look for
+        // another build of the section (#828) counts a build whose folder it
+        // cannot tell: two suites on one PC then refused each other here, in
+        // a few seconds, with nothing wrong in either (#770 item 2).
+        string build = $"-NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(working, "preview.ps1")}\" MPM2D 1 --build-only";
         var clock = Stopwatch.StartNew();
-        var run = Run("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File preview.ps1 MPM2D 1 --build-only", working,
+        var run = Run("powershell.exe", build, working,
             ("PLANTOIR_RUNTIME", Runtime), ("LOCALAPPDATA", appData));
         _output.WriteLine($"first build: {clock.Elapsed.TotalSeconds:0.0} s");
         _output.WriteLine(run.Output.Length > 4000 ? run.Output[^4000..] : run.Output);
-        Assert.True(run.Exit == 0, "the build did not finish: " + (run.Output.Length > 1500 ? run.Output[^1500..] : run.Output));
+        Assert.True(run.Exit == 0, $"the build ended with {run.Exit} after {clock.Elapsed.TotalSeconds:0.0} s (-1: stopped at ten minutes): " + (run.Output.Length > 1500 ? run.Output[^1500..] : run.Output));
 
         // Nothing fell back: the build found every engine in runtime\vendor.
         Assert.Contains("Drew 3 diagrams (0 from before); 3 diagram(s) and 1 graph(s) on the site", run.Output);
@@ -245,7 +251,7 @@ public sealed class NativeFiguresTests : IDisposable
 
         // And a second build draws nothing again: every figure from the cache.
         clock.Restart();
-        var again = Run("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File preview.ps1 MPM2D 1 --build-only", working,
+        var again = Run("powershell.exe", build, working,
             ("PLANTOIR_RUNTIME", Runtime), ("LOCALAPPDATA", appData));
         _output.WriteLine($"cached build: {clock.Elapsed.TotalSeconds:0.0} s");
         Assert.True(again.Exit == 0, again.Output.Length > 1500 ? again.Output[^1500..] : again.Output);
