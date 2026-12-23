@@ -45,10 +45,28 @@ final class AccessibilityNamesTests: XCTestCase {
     /// (what a bar given a name says is read live, in
     /// `AccessibilityTreeTests`).
     func testBothTabBarsAreNamedByTheirWindowsTitle() throws {
+        let folder: URL = try FixtureWorkspace.materialize()
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let found: [Course] = try WorkspaceModel.discoverCourses(in: folder.appendingPathComponent("courses"))
+        let shown: Course = try XCTUnwrap(found.first)
+
+        // The section's bar says the title itself, without " — Edited".
+        let page: SectionDetailView = SectionDetailView(course: shown, sectionNumber: 1)
+        XCTAssertEqual(page.tabBarName, "\(shown.displayCode) Section 1")
+        XCTAssertFalse(page.hasUnpublishedEdits)
+        XCTAssertEqual(page.tabBarName, page.titleText)
         let section: String = try AccessibilityNamesTests.source("Views/Section/SectionDetailView.swift")
-        XCTAssertNotNil(section.range(of: "name: sectionName,"))
+        XCTAssertNotNil(section.range(of: "name: tabBarName,\n                    identifier: \"sectionTabs\""))
+        XCTAssertNotNil(section.range(of: ".navigationTitle(titleText)"))
+
+        // The course's bar and both its tabs' titles are the same words.
         let course: String = try AccessibilityNamesTests.source("Views/CourseSettings/CourseDetailView.swift")
-        XCTAssertNotNil(course.range(of: "name: course.displayCode,"))
+        XCTAssertNotNil(course.range(of: "name: course.displayCode,\n                    identifier: \"courseTabs\""))
+        XCTAssertNotNil(course.range(of: ".navigationTitle(course.displayCode)"))
+        let settings: String = try AccessibilityNamesTests.source("Views/CourseSettings/CourseSettingsView.swift")
+        XCTAssertNotNil(settings.range(of: ".navigationTitle(course.displayCode)"))
     }
 
     /// The send button says "Send" (D17), not its symbol's name.

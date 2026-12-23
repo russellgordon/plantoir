@@ -5884,7 +5884,9 @@ simply publish. It is a contract case (`whenShown`) so that nobody
 `base` is the section as a teacher says it (`ICS3U Section 1`, #996); the
 marker appends `" — Edited"` — em dash, spaces either side, capital E, all of
 it Pages'. Contract cases in `publishedFreshness.marker`. The title bar only:
-sentences go on naming the section `ICS3U-S1`. With no course or section
+sentences go on naming the section `ICS3U-S1`. The section's tab bar takes
+the title, without the marker, as its VoiceOver name. A selected course's
+title is its code as shown (`ICS3U`, for a reference course too). With no course or section
 selected, the title is the working folder's name as the Finder shows it
 (`publishedFreshness.windowTitle`; `MainWindowTitle.swift` on the Mac).
 

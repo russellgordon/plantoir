@@ -173,6 +173,65 @@ final class MainWindowTitleTests: XCTestCase {
         checkTitle("\(code) Section 1", of: window, "a reference course's section")
     }
 
+    /// The contract's course cases, each in a window of its own.
+    func testASelectedCourseIsNamedByItsCodeAsShown() throws {
+        for testCase in try contractCases("courseCases") {
+            let courseFolder: String = try XCTUnwrap(testCase["courseFolder"] as? String)
+            let shown: String = try XCTUnwrap(testCase["courseShown"] as? String)
+            let expected: String = try XCTUnwrap(testCase["expectTitle"] as? String)
+            let folder: URL = try workingFolder(named: "Teaching")
+            let coursesFolder: URL = folder.appendingPathComponent("courses")
+            let first: Course = try XCTUnwrap(try WorkspaceModel.discoverCourses(in: coursesFolder).first)
+            if first.code != courseFolder {
+                try FileManager.default.moveItem(
+                    at: first.directoryURL, to: coursesFolder.appendingPathComponent(courseFolder)
+                )
+            }
+            let courses: [Course] = try WorkspaceModel.discoverCourses(in: coursesFolder)
+            var found: Course?
+            for candidate in courses {
+                if candidate.code == courseFolder {
+                    found = candidate
+                }
+            }
+            let course: Course = try XCTUnwrap(found)
+            course.configuration.values["course_code"] = shown
+            course.configuration.keptForReference = try XCTUnwrap(testCase["keptForReference"] as? Bool)
+            let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+            workspace.workspaceURL = folder
+            workspace.courses = courses
+            workspace.selection = .course(course.code)
+            let window: NSWindow = window(showing: workspace)
+            defer {
+                window.contentView = nil
+                window.close()
+            }
+            checkTitle(expected, of: window, "the course in \(courseFolder)")
+        }
+    }
+
+    /// "Course Not Found" and its like: what was selected has gone.
+    func testASelectionNoLongerThereSaysTheFoldersName() throws {
+        let folder: URL = try workingFolder(named: "Teaching")
+        let selections: [(name: String, selection: SidebarSelection)] = [
+            (name: "a course that is gone", selection: .course("GONE1")),
+            (name: "a section whose course is gone", selection: .section("GONE1", 1)),
+        ]
+        for (name, selection) in selections {
+            let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+            workspace.workspaceURL = folder
+            workspace.courses = try WorkspaceModel.discoverCourses(in: folder.appendingPathComponent("courses"))
+            workspace.selection = selection
+            let window: NSWindow = window(showing: workspace)
+            defer {
+                window.contentView = nil
+                window.close()
+            }
+            checkTitle("Teaching", of: window, name)
+            XCTAssertEqual(workspace.selection, selection, "\(name) is still what is selected")
+        }
+    }
+
     func testTheWindowNamesTheFolderWheneverNoCourseOrSectionIsSelected() throws {
         let folder: URL = try workingFolder(named: "Teaching")
         let archive: ArchivedItem = ArchivedItem(
@@ -257,17 +316,16 @@ final class MainWindowTitleTests: XCTestCase {
         checkTitle("Plantoir", of: window, "with no folder")
     }
 
-    /// The app's own window, not a stand-in: the unit suite runs inside
-    /// Plantoir, whose main window opens at launch with no working folder.
+    /// A window of the test's own that never had a folder.
     func testWithNoFolderOpenTheTitleIsTheAppsName() throws {
         XCTAssertEqual(MainWindowTitle.noneSelected(workingFolder: nil), "Plantoir")
-        XCTAssertEqual(MainWindowTitle.withNoFolderOpen, "Plantoir")
-        var titles: [String] = []
-        for window in NSApp.windows {
-            if window.identifier?.rawValue.hasPrefix("main") == true {
-                titles.append(window.title)
-            }
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        XCTAssertNil(workspace.workspaceURL)
+        let window: NSWindow = window(showing: workspace)
+        defer {
+            window.contentView = nil
+            window.close()
         }
-        XCTAssertEqual(titles.first, "Plantoir", "the main window at launch: \(titles)")
+        checkTitle("Plantoir", of: window, "no folder yet")
     }
 }

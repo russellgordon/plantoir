@@ -76,12 +76,12 @@ final class AccessibilityTreeTests: XCTestCase {
     func testTheTabBarIsNamedByTheTitleItIsGiven() throws {
         let tabs: DetailTabs<Int> = DetailTabs(
             tabs: [(tab: 1, title: "Website"), (tab: 2, title: "Coverage")],
-            selection: .constant(1), name: "EXC2O-S1", identifier: "sectionTabs"
+            selection: .constant(1), name: "EXC2O Section 1", identifier: "sectionTabs"
         )
         let read: AccessibilityTree = try tree(of: tabs)
         let bar: AccessibilityTree.Element = try XCTUnwrap(read.element(identifiedAs: "sectionTabs"))
         XCTAssertEqual(bar.role, "AXRadioGroup")
-        XCTAssertEqual(bar.names, ["EXC2O-S1"])
+        XCTAssertEqual(bar.names, ["EXC2O Section 1"])
         assertEveryControlIsNamedOnce(in: read)
     }
 
