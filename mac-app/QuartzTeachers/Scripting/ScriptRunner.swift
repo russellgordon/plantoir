@@ -32,10 +32,9 @@ class ScriptRunner {
     /// What lies behind a launch problem, for the trail and never for a
     /// teacher: which piece the folder is missing, or what the system said
     /// when a run could not get started. Nil for every other launch
-    /// problem, and cleared at the start of every run. Only a section
-    /// window's preview writes it to the trail today (`preview could not
-    /// start`, redacted on the way in); a deploy, a set-up or the
-    /// assistant's rebuild that meets the same problem keeps it nowhere.
+    /// problem, and cleared at the start of every run. Every run writes it
+    /// to the trail (`run could not be launched`, #930); a section window's
+    /// preview adds it to its own `preview could not start` as well.
     var launchProblemDetail: String?
 
     /// When output last arrived — used to sense a stalled prompt.
@@ -132,6 +131,13 @@ class ScriptRunner {
     /// answers — the moment it shows the site. A preview that ends BEFORE
     /// this is a failed build, whatever else is happening on the Mac.
     var hasBeenServing: Bool = false
+
+    /// Told once, when a run that had been serving ends and the teacher did
+    /// not stop it (#929): another program's deploy closed the preview, or
+    /// its server ended. The section window hands back what the preview
+    /// held. Set when the page first answers, and let go of at the run's end.
+    @ObservationIgnored
+    var whenAServedRunEndsByItself: (() -> Void)?
 
     /// What `build_site.stop_preview_serving` leaves in a serving preview's
     /// output when it SIGKILLs the server: Python's own CalledProcessError
@@ -232,13 +238,13 @@ class ScriptRunner {
     private var recordWrittenAt: Date?
 
     /// The pending "output has gone quiet, write the record" work.
-    private var recordWrite: DispatchWorkItem?
+    private var recordWrite: Task<Void, Never>?
 
     /// Where a finished task's record is written. Replaceable so a test can
     /// point it at a folder of its own rather than at the real one.
     var reportStore: ProblemReportStore = ProblemReportStore.standard
 
-    private var promptCheck: DispatchWorkItem?
+    private var promptCheck: Task<Void, Never>?
 
     private var process: Process?
     private var terminal: PseudoTerminal?
@@ -291,8 +297,8 @@ class ScriptRunner {
     /// by the system's own description, which named the app's internal
     /// module and error type ("QuartzTeachers.PseudoTerminalError error 0")
     /// and gave nothing to act on; that description is kept in
-    /// `launchProblemDetail` instead, which a section window's preview
-    /// writes to the trail. The remedy is the one the launchers
+    /// `launchProblemDetail` instead, which `run` writes to the trail
+    /// (#930). The remedy is the one the launchers
     /// already give when the website builder will not start
     /// (`hostBlockClash.saysWhenAStartIsRefused` in `app-rules.json`):
     /// both failures are the Mac running short of something, which a
@@ -459,7 +465,7 @@ class ScriptRunner {
         let scriptURL: URL = workingDirectory.appendingPathComponent(scriptName)
         if !FileManager.default.fileExists(atPath: scriptURL.path) {
             launchProblem = ScriptRunner.folderIsMissingAPiece
-            launchProblemDetail = "the working folder has no " + scriptName
+            noteItCouldNotBeLaunched(scriptName, because: "the working folder has no " + scriptName)
             return
         }
 
@@ -468,7 +474,7 @@ class ScriptRunner {
             newTerminal = try PseudoTerminal()
         } catch {
             launchProblem = ScriptRunner.couldNotGetStarted
-            launchProblemDetail = "the system said: " + error.localizedDescription
+            noteItCouldNotBeLaunched(scriptName, because: "the system said: " + error.localizedDescription)
             return
         }
 
@@ -519,7 +525,11 @@ class ScriptRunner {
             try newProcess.run()
         } catch {
             launchProblem = ScriptRunner.couldNotGetStarted
-            launchProblemDetail = "the system said: " + error.localizedDescription
+            noteItCouldNotBeLaunched(scriptName, because: "the system said: " + error.localizedDescription)
+            // Nothing will read this terminal, so give it back (#930).
+            newTerminal.masterHandle.readabilityHandler = nil
+            try? newTerminal.masterHandle.close()
+            try? newTerminal.slaveHandle.close()
             return
         }
 
@@ -559,6 +569,17 @@ class ScriptRunner {
         }
         writeRecordOfRun(exitCode: nil)
         ActivityTrail.note(.taskStarted, "started " + LogRedactor.redacting(([scriptName] + arguments).joined(separator: " ")))
+    }
+
+    /// Keeps what lies behind a run that could not be launched, for the
+    /// trail and never for the console (#930): the one place every kind of
+    /// run comes through.
+    private func noteItCouldNotBeLaunched(_ scriptName: String, because detail: String) {
+        launchProblemDetail = detail
+        ActivityTrail.note(
+            .runCouldNotBeLaunched,
+            LogRedactor.redacting(scriptName + " could not be launched: " + detail)
+        )
     }
 
     /// Waits for the current run to finish; true when it succeeded.
@@ -640,13 +661,15 @@ class ScriptRunner {
         wasStoppedByUser = true
         onCleanup?()
         send(rawText: "\u{03}")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
-            guard let self else {
+        // Two seconds for the script to end by itself, then this run and no
+        // other is ended: a new run may have begun on this runner (#1033).
+        let cancelledProcess: Process? = process
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard let self, let cancelledProcess, self.process === cancelledProcess else {
                 return
             }
-            if self.isRunning {
-                self.terminate()
-            }
+            self.terminate()
         }
     }
 
@@ -708,10 +731,11 @@ class ScriptRunner {
         if !needsScheduling {
             return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + ScriptRunner.flushInterval) {
-            MainActor.assumeIsolated {
-                self.flushBufferedOutput()
-            }
+        // The delay is the behaviour: chunks arriving close together reach
+        // the interface as one update.
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(ScriptRunner.flushInterval))
+            self.flushBufferedOutput()
         }
     }
 
@@ -765,36 +789,37 @@ class ScriptRunner {
     /// question and, if so, publish it for the interface to ask.
     private func schedulePromptCheck() {
         promptCheck?.cancel()
-        let check: DispatchWorkItem = DispatchWorkItem {
-            MainActor.assumeIsolated {
-                if !self.isRunning {
-                    return
+        // The delay is the behaviour: three seconds with nothing said.
+        promptCheck = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            if Task.isCancelled {
+                return
+            }
+            if !self.isRunning {
+                return
+            }
+            let line: String = self.transcript.currentLine.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty {
+                return
+            }
+            if ScriptRunner.looksLikeQuestion(line) {
+                let asked = ScriptRunner.separateDefaultAnswer(from: line)
+                self.pendingQuestion = asked.question
+                self.suggestedAnswer = asked.suggestedAnswer
+                self.pendingCancelToken = asked.cancelToken
+                self.isAskingAboutPlanShareLists = PlanShareLists.isTheListsQuestion(asked.question)
+                self.pendingCredentialRequest = self.isAskingAboutPlanShareLists
+                    ? nil : CredentialRequest.matching(asked.question)
+                if let request = self.pendingCredentialRequest {
+                    // A first publish that "never finished" is usually
+                    // this: a task waiting behind a dialog nobody saw.
+                    // The line names WHICH credential; the answer to it
+                    // is a secret and is never recorded.
+                    ActivityTrail.note(.askedForACredential, "asked for the " + request.fieldLabel)
                 }
-                let line: String = self.transcript.currentLine.trimmingCharacters(in: .whitespaces)
-                if line.isEmpty {
-                    return
-                }
-                if ScriptRunner.looksLikeQuestion(line) {
-                    let asked = ScriptRunner.separateDefaultAnswer(from: line)
-                    self.pendingQuestion = asked.question
-                    self.suggestedAnswer = asked.suggestedAnswer
-                    self.pendingCancelToken = asked.cancelToken
-                    self.isAskingAboutPlanShareLists = PlanShareLists.isTheListsQuestion(asked.question)
-                    self.pendingCredentialRequest = self.isAskingAboutPlanShareLists
-                        ? nil : CredentialRequest.matching(asked.question)
-                    if let request = self.pendingCredentialRequest {
-                        // A first publish that "never finished" is usually
-                        // this: a task waiting behind a dialog nobody saw.
-                        // The line names WHICH credential; the answer to it
-                        // is a secret and is never recorded.
-                        ActivityTrail.note(.askedForACredential, "asked for the " + request.fieldLabel)
-                    }
-                    self.isAwaitingInput = true
-                }
+                self.isAwaitingInput = true
             }
         }
-        promptCheck = check
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: check)
     }
 
     /// A plain-language reason the task failed, when its output shows a
@@ -1804,6 +1829,11 @@ class ScriptRunner {
         lastExitCode = exitCode
         isRunning = false
         ScriptRunner.forgetInFlight(self)
+        let tellTheWindow: (() -> Void)? = whenAServedRunEndsByItself
+        whenAServedRunEndsByItself = nil
+        if hasBeenServing && !wasStoppedByUser {
+            tellTheWindow?()
+        }
         terminal?.masterHandle.readabilityHandler = nil
         process = nil
         terminal = nil
@@ -1876,18 +1906,17 @@ class ScriptRunner {
     /// whole.
     private func scheduleRecordWriteWhenOutputGoesQuiet() {
         recordWrite?.cancel()
-        let work: DispatchWorkItem = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.isRunning else {
-                    return
-                }
-                self.writeRecordOfRun(exitCode: nil)
+        // The delay is the behaviour: it measures how long output is quiet.
+        recordWrite = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(ScriptRunner.recordQuietInterval))
+            if Task.isCancelled {
+                return
             }
+            guard let self, self.isRunning else {
+                return
+            }
+            self.writeRecordOfRun(exitCode: nil)
         }
-        recordWrite = work
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + ScriptRunner.recordQuietInterval, execute: work
-        )
     }
 
     /// How often a running task's record is brought up to date. Ten seconds

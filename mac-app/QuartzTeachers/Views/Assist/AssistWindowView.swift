@@ -814,6 +814,12 @@ private struct AssistApprovalView: View {
     let approve: () -> Void
     let decline: () -> Void
 
+    /// Whether the Mac's accent colour is a blue, asked again when macOS says
+    /// its colours have changed (#1122). The answer is kept, not the colour:
+    /// `NSColor.controlAccentColor` stands for whatever the accent is now, so
+    /// SwiftUI would see no change in it and not draw the button again.
+    @State private var accentIsBlue: Bool = GoButtonTint.theAccentIsBlue()
+
     // MARK: - Computed properties
 
     private var goTitle: String {
@@ -830,8 +836,11 @@ private struct AssistApprovalView: View {
                 // A deploy is the one act that cannot be taken back, so its
                 // button says so in the way macOS says it.
                 .buttonStyle(.borderedProminent)
-                .tint(isDeploy ? DeployButtonTint.color : .accentColor)
+                .tint(isDeploy ? DeployButtonTint.color : GoButtonTint.color(accentIsBlue: accentIsBlue))
                 .accessibilityIdentifier("assistApproveButton")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSColor.systemColorsDidChangeNotification)) { _ in
+            accentIsBlue = GoButtonTint.theAccentIsBlue()
         }
         .padding(.top, 2)
         .frame(maxWidth: .infinity, alignment: .trailing)

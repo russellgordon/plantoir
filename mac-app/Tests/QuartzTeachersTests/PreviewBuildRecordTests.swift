@@ -76,6 +76,10 @@ final class PreviewBuildRecordTests: XCTestCase {
                     PreviewBuildRecordTests.runEnds(windowA)
                 case "B.runEnds":
                     PreviewBuildRecordTests.runEnds(windowB)
+                case "A.pageAnswers":
+                    windowA.wait.end()
+                case "A.servedRunEnds":
+                    PreviewBuildRecordTests.runEnds(windowA)
                 case "A.couldNotStart":
                     PreviewBuildRecordTests.couldNotStart(windowA, counted: &counted)
                 case "assistant.begins":
@@ -136,7 +140,7 @@ final class PreviewBuildRecordTests: XCTestCase {
             "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
         )
         let body: String = try DeployAsksAboutLaterClassesTests.body(
-            of: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) {", in: source
+            of: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> SectionWindowControllers.PreviewAnswer? {", in: source
         )
         let asked: Range<String.Index> = try XCTUnwrap(
             body.range(of: "PreviewStartRecords.aStartIsUnderWay(wait: previewBuildWait, heldLease: previewLease)"),
@@ -181,7 +185,7 @@ final class PreviewBuildRecordTests: XCTestCase {
         XCTAssertTrue(phaseOne.contains(".previewCouldNotStart"), "and leaves its trail line")
         XCTAssertTrue(phaseOne.contains("showPreviewRefusal(title: \"Cannot Preview Yet\", sentence: problem)"), "and says why")
         let start: String = try DeployAsksAboutLaterClassesTests.body(
-            of: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) {", in: source
+            of: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> SectionWindowControllers.PreviewAnswer? {", in: source
         )
         let parked: Range<String.Index> = try XCTUnwrap(start.range(of: "await PreviewStopper.waitForStopsToFinish("))
         let belongs: Range<String.Index> = try XCTUnwrap(

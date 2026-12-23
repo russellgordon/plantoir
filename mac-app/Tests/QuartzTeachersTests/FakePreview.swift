@@ -25,6 +25,12 @@ final class FakePreview {
     private(set) var events: [String] = []
     private var state: SectionWindowControllers.PreviewState = .showing
     private var deployRefusal: String?
+
+    /// The sentence the window's Preview is refused with (#1033), or nil.
+    var previewRefusal: String?
+
+    /// Whether the window shows that refusal in its own alert.
+    var refusalIsShownInTheWindow: Bool = false
     private var watchedURL: URL?
     private var textWhenWatched: String?
 
@@ -73,11 +79,18 @@ final class FakePreview {
             sectionNumber: sectionNumber,
             controller: SectionWindowControllers.Controller(
                 previewState: { [weak self] in self?.state ?? .notRunning },
-                startPreview: { [weak self] in
+                pressPreview: { [weak self] in
+                    if let refusal = self?.previewRefusal {
+                        self?.events.append("start-refused")
+                        return SectionWindowControllers.PreviewAnswer(
+                            sentence: refusal, isShownInTheWindow: self?.refusalIsShownInTheWindow ?? false
+                        )
+                    }
                     self?.noteWriteIfItHappened()
                     self?.state = .showing
                     self?.takeTheLease()
                     self?.events.append("start")
+                    return nil
                 },
                 stopPreview: { [weak self] in
                     // Records the stop as two events with a real suspension

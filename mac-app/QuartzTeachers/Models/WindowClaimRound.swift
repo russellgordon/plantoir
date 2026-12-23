@@ -19,7 +19,9 @@ import Foundation
 ///   another frame. So the hand-over reading is the one that matches on 15,
 ///   and no single later reading would do on both.
 /// - **It gives up when restoration has finished, one pass of the main actor
-///   after that moment** (a task enqueued then), never on a clock. Every
+///   after that moment** (a task enqueued then). If macOS never says so,
+///   it gives up when claims close (`WindowFolderMemory.claimsOpenUntil`,
+///   #1015): nothing is left to claim then. Every
 ///   restored window has been handed over by then: on 26 all of them in the
 ///   pass the give-up is enqueued behind, on 15 before the notification.
 /// - **It never takes, by order, an entry remembered at another open
@@ -52,6 +54,10 @@ final class WindowClaimRound {
     private var giveUpIsQueued: Bool = false
 
     private var observers: [NSObjectProtocol] = []
+
+    /// Ends the round when claims close, if macOS never says it has finished
+    /// restoring windows (#1015).
+    private var claimsClose: Task<Void, Never>?
 
     // MARK: - Initializer
 
@@ -110,6 +116,16 @@ final class WindowClaimRound {
         restoration.whenFinished {
             self.restorationFinished()
         }
+        // The deadline is the claims' own, not a guess: past it nothing is
+        // left to claim, so waiting longer could only leave a window waiting.
+        let secondsLeft: TimeInterval = max(0, WindowFolderMemory.claimsOpenUntil.timeIntervalSinceNow)
+        claimsClose = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(secondsLeft))
+            if Task.isCancelled {
+                return
+            }
+            self.restorationFinished()
+        }
     }
 
     /// The window moved or was resized.
@@ -164,6 +180,8 @@ final class WindowClaimRound {
 
     private func end() {
         isOver = true
+        claimsClose?.cancel()
+        claimsClose = nil
         for observer in observers {
             NotificationCenter.default.removeObserver(observer)
         }

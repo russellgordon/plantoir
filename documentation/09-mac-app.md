@@ -3608,10 +3608,10 @@ one the launchers already give when the website builder will not start
 (`app-rules.json` → `hostBlockClash.saysWhenAStartIsRefused`), and keep the
 system's description in `launchProblemDetail`, which no teacher reads. A
 section window's preview writes it to the trail (`preview could not start`
-adds it after the sentence, and the trail redacts it on the way in); a
-deploy, a set-up or the assistant's rebuild that meets the same failure
-shows the sentence and keeps the description nowhere, which is a follow-up
-of its own. `ScriptRunnerLaunchProblemTests` walks every launch
+adds it after the sentence, and the trail redacts it on the way in); since
+#930 `ScriptRunner.run` itself writes `run could not be launched`, with the
+launcher's name and the description, so a deploy, a set-up and the
+assistant's rebuild keep it too. `ScriptRunnerLaunchProblemTests` walks every launch
 problem, meeting the launch failure for real through `ScriptRunner.shell`
 pointed at a program that is not there, and finds no machinery word in any
 of them.

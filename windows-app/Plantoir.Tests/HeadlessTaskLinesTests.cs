@@ -77,7 +77,7 @@ public sealed class HeadlessTaskLinesTests : IDisposable
         Assert.False(outcome.Succeeded);
         string[] lines = File.ReadAllLines(_trail).Where(line => line.Length > 0).ToArray();
         Assert.Single(lines);
-        Assert.Equal(ActivityTrail.Place("ICS3U", 1) + "could not start preview.ps1 — " + outcome.Message, AfterStamp(lines[0]));
+        Assert.Equal(ActivityTrail.Place("ICS3U", 1) + "preview.ps1 could not be launched: the working folder has no preview.ps1", AfterStamp(lines[0]));
     }
 
     [Fact]

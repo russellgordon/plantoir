@@ -83,7 +83,7 @@ final class DeployedFolderShows {
 
     /// Starts not yet finished, by canonical folder path: a second press
     /// joins the first.
-    private var startsUnderWay: [String: Task<Show?, Never>] = [:]
+    private(set) var startsUnderWay: [String: Task<Show?, Never>] = [:]
 
     /// Which section each start under way is for ("course/section/working
     /// folder"), so Stop on a section reaches its start too.
@@ -96,11 +96,11 @@ final class DeployedFolderShows {
     /// listener has let the address go (#1013). An Open of the same folder
     /// waits for it, so it gets its usual address back rather than finding
     /// it still held and moving.
-    private var stopsUnderWay: [String: Task<Void, Never>] = [:]
+    private(set) var stopsUnderWay: [String: Task<Void, Never>] = [:]
 
-    /// Tests only: told, with the folder's canonical path, when a Stop has
-    /// asked its listener to cancel and is waiting for it to let go.
-    var stopIsWaitingForTests: ((String) -> Void)? = nil
+    /// Stops whose trail line is not written yet, by server: written when the
+    /// listener has let go, or at the quit, whichever comes first (#1021).
+    private var stopsNotYetNoted: [ObjectIdentifier: (show: Show, reason: StopReason)] = [:]
 
     // MARK: - Functions: looking
 
@@ -128,11 +128,6 @@ final class DeployedFolderShows {
         stoppedBecauseTheFolderWentAway.remove(
             DeployedFolderShows.key(courseCode: courseCode, sectionNumber: sectionNumber, workingFolderPath: workingFolderPath)
         )
-    }
-
-    /// Tests only: whether a start is under way for a folder.
-    func isStartingForTests(_ canonicalRoot: String) -> Bool {
-        return startsUnderWay[canonicalRoot] != nil
     }
 
     static func key(courseCode: String, sectionNumber: Int, workingFolderPath: String) -> String {
@@ -369,13 +364,16 @@ final class DeployedFolderShows {
         let server: DeployedFolderServer = show.server
         let courseCode: String = show.courseCode
         let sectionNumber: Int = show.sectionNumber
+        stopsNotYetNoted[ObjectIdentifier(server)] = (show: show, reason: reason)
         let stopping: Task<Void, Never> = Task { @MainActor in
             let counts: (requests: Int, notFound: Int) = await server.counts()
             await server.stop()
-            DeployedFolderShows.noteStopped(reason, counts: counts, courseCode: courseCode, sectionNumber: sectionNumber)
+            // Nothing left to note when a quit has written the line already.
+            if self.stopsNotYetNoted.removeValue(forKey: ObjectIdentifier(server)) != nil {
+                DeployedFolderShows.noteStopped(reason, counts: counts, courseCode: courseCode, sectionNumber: sectionNumber)
+            }
         }
         stopsUnderWay[show.id] = stopping
-        stopIsWaitingForTests?(show.id)
         await stopping.value
         // A later show of the same folder may have started its own Stop.
         if let current = stopsUnderWay[show.id], current == stopping {
@@ -421,6 +419,15 @@ final class DeployedFolderShows {
     /// synchronously, because the process is about to go; the counts are
     /// read without waiting for the listener's own work.
     func stopEverything() {
+        // A Stop still waiting for its listener: its line would go with the
+        // app, so it is written now (#1021).
+        for (_, stopping) in stopsNotYetNoted {
+            DeployedFolderShows.noteStopped(
+                stopping.reason, counts: stopping.show.server.countsNow(),
+                courseCode: stopping.show.courseCode, sectionNumber: stopping.show.sectionNumber
+            )
+        }
+        stopsNotYetNoted = [:]
         let ending: [Show] = shows
         shows = []
         for show in ending {
@@ -464,6 +471,6 @@ final class DeployedFolderShows {
         stoppedBecauseTheFolderWentAway = []
         stopsAskedForWhileStarting = []
         stopsUnderWay = [:]
-        stopIsWaitingForTests = nil
+        stopsNotYetNoted = [:]
     }
 }

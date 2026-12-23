@@ -73,7 +73,7 @@ struct DeployDestinationChecklist: View {
             return AnyShapeStyle(StatusColour.blocking.style)
         }
         if leg.runner.isRunning {
-            return AnyShapeStyle(Color.blue)
+            return AnyShapeStyle(DeployingSymbolColour.color)
         }
         return AnyShapeStyle(Color.secondary)
     }

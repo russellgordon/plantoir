@@ -160,6 +160,64 @@ enum DeployButtonTint {
     }
 }
 
+/// The tint of the Assistant's Go button (#1122): a blue its white title
+/// reads on at 4.5:1 or more. White on the system blue is 4.02:1.
+///
+/// Only the blue is replaced. A teacher who has chosen another accent colour
+/// in System Settings sees that colour here, as on every other default
+/// button (HIG, Color).
+enum GoButtonTint {
+
+    // MARK: - Stored properties
+
+    /// The Color Set's name in `StatusColours.xcassets`.
+    nonisolated static let assetName: String = "GoButtonTint"
+
+    // MARK: - Functions
+
+    /// Whether the Mac's accent colour is a blue now.
+    static func theAccentIsBlue() -> Bool {
+        return isBlue(NSColor.controlAccentColor)
+    }
+
+    /// Whether an accent colour is a blue, which this tint stands in for:
+    /// Multicolor (blue in Plantoir) and Blue. Every other choice is worn as
+    /// it is.
+    ///
+    /// Asked of the hue, not by comparing with `NSColor.systemBlue`: on
+    /// macOS 26 the two blues differ.
+    static func isBlue(_ accent: NSColor) -> Bool {
+        guard let colour: NSColor = accent.usingColorSpace(.sRGB) else {
+            return false
+        }
+        let hueInDegrees: CGFloat = colour.hueComponent * 360
+        return colour.saturationComponent >= 0.5 && hueInDegrees >= 190 && hueInDegrees <= 230
+    }
+
+    static func color(accentIsBlue: Bool) -> Color {
+        if accentIsBlue {
+            return Color(assetName)
+        }
+        return Color.accentColor
+    }
+}
+
+/// The blue of a destination being deployed (#1122), at least 4.5:1 on
+/// every background it is drawn on. The system blue measures 3.52:1.
+enum DeployingSymbolColour {
+
+    // MARK: - Stored properties
+
+    /// The Color Set's name in `StatusColours.xcassets`.
+    nonisolated static let assetName: String = "DeployingSymbol"
+
+    // MARK: - Computed properties
+
+    static var color: Color {
+        return Color(assetName)
+    }
+}
+
 /// `StatusColour`'s style, resolved where it is drawn: the status colour,
 /// or on a selected row the selected row's text colour.
 struct StatusStyle: ShapeStyle {

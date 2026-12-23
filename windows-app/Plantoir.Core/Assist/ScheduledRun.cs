@@ -649,7 +649,7 @@ public static class ScheduledRun
     }
 
     /// <summary>Run the wrapper with PowerShell, non-interactively, and answer its exit code.</summary>
-    private static int RunWrapperForReal(string script)
+    internal static int RunWrapperForReal(string script)
     {
         var info = WrapperStartInfo(script);
         try
@@ -659,6 +659,11 @@ public static class ScheduledRun
             process.WaitForExit();
             return process.ExitCode;
         }
-        catch { return 1; }
+        catch (Exception error)
+        {
+            Plantoir.Core.Scripting.ActivityTrail.NoteRunCouldNotBeLaunched(
+                Path.GetFileName(script), Plantoir.Core.Scripting.ActivityTrail.WhatTheSystemSaid(error));
+            return 1;
+        }
     }
 }

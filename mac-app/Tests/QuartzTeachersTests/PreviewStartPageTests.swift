@@ -401,7 +401,7 @@ final class PreviewStartPageTests: XCTestCase {
         XCTAssertLessThan(same.lowerBound, noted.lowerBound, "the line is written after the same-run check")
         let toShow: String = try PreviewStartPageTests.body(of: "func startPageToShow(", in: view)
         XCTAssertFalse(toShow.contains("ActivityTrail.note("), "asking writes no line of its own")
-        XCTAssertTrue(view.contains("    func startPreview(at request: PreviewStartPage.Request = .frontPage) {"),
+        XCTAssertTrue(view.contains("    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> SectionWindowControllers.PreviewAnswer? {"),
                       "every other way in opens the front page")
 
         // Only the press and the question's aftermath ask for anything else.

@@ -1803,8 +1803,8 @@ public sealed partial class SectionDetailView : UserControl
             // Decided here, so the stop that follows names the same folder.
             _folderThisSectionWorksIn = workspacePath;
 
-            // A lease this window left behind (a served preview that ended on
-            // its own) is its own to clear; a start under way returned above.
+            // A lease this window left behind is its own to clear; a start
+            // under way returned above.
             ReleaseLease();
 
             var began = PreviewStarts.Begin(workspacePath, _course.Code, _sectionNumber, owner: _window);
@@ -2409,6 +2409,10 @@ public sealed partial class SectionDetailView : UserControl
                                 // Serving from here: a later end may be another
                                 // program's deploy closing it (#436).
                                 _previewRunner.HasBeenServing = true;
+                                // And one nobody here stopped hands back
+                                // what this preview held (#929).
+                                var servedLease = _lease;
+                                _previewRunner.WhenAServedRunEndsByItself = () => AServedPreviewEndedByItself(servedLease);
                                 await OpenTheSiteAsync(announced, request, cancel);
                                 return;
                             }
@@ -2678,6 +2682,21 @@ public sealed partial class SectionDetailView : UserControl
         _isWaitingForServer = false;
         ReleaseLease();
         RefreshChrome();
+    }
+
+    /// <summary>
+    /// The run behind the preview this window was showing ended and the
+    /// teacher did not stop it (#929): another program's deploy closed it, or
+    /// its server ended. Any wait ends and the lease that served goes back.
+    /// Without this the next press was refused by the window's own lease, with
+    /// the sentence about another window. The wait is cancelled first, so an
+    /// opening still asking for a page cannot hand back a later start's lease.
+    /// </summary>
+    private void AServedPreviewEndedByItself(PreviewLeases.Lease? servedLease)
+    {
+        if (!ReferenceEquals(_lease, servedLease)) return;
+        _serverWait?.Cancel();
+        AbandonWait();
     }
 
     private void CancelPreview()

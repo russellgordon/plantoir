@@ -91,7 +91,9 @@ enum AssistWindowPlacement {
         guard attemptsLeft > 0 else {
             return
         }
-        DispatchQueue.main.async {
+        // One pass of the main actor later: AppKit cascades a new window in
+        // the pass that shows it. No length of time is waited for.
+        Task { @MainActor in
             // A point of slack: AppKit may legitimately nudge a window to keep
             // its title bar reachable, and re-applying forever over one point
             // would be a loop, not a fix.

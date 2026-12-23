@@ -1031,7 +1031,7 @@ struct SectionDetailView: View {
                             }
                             return previewURL == nil ? .building : .showing
                         },
-                        startPreview: { startPreview() },
+                        pressPreview: { return startPreview() },
                         stopPreview: { await stopPreviewAndWait() },
                         deploy: { maker in await deployAndWait(maker: maker) },
                         // #475: the in-app assistant's deploy asks HERE, before
@@ -1909,21 +1909,47 @@ struct SectionDetailView: View {
         }
     }
 
+    /// What a preview asked for during one of the course's long changes is
+    /// answered with (#1033): a rename's own sentence
+    /// (`undo.wording.renameFolderUnderWay`), as every other act on the
+    /// course gives. Nothing was built, so "did not finish building" would
+    /// send the teacher to look for output that is not there.
+    static func answerDuringALongChange(
+        folderPath: String, courseCode: String, sectionNumber: Int
+    ) -> SectionWindowControllers.PreviewAnswer {
+        if CourseActivity.courseIsRenamingAFolder(folderPath: folderPath, courseCode: courseCode) {
+            return SectionWindowControllers.PreviewAnswer(
+                sentence: CourseActivity.folderRenameIsUnderWay(course: courseCode)
+            )
+        }
+        return SectionWindowControllers.PreviewAnswer(
+            sentence: AssistWording.previewDidNotBuild(course: courseCode, section: String(sectionNumber))
+        )
+    }
+
     /// Puts a refusal in the preview alert — or holds it while the question
     /// about today's class is up, so the question is not replaced under the
     /// teacher's pointer.
-    func showPreviewRefusal(title: String, sentence: String) {
+    ///
+    /// Answers with the sentence marked as shown, so a start that ends here
+    /// is never said a second time by the menu (#1033).
+    @discardableResult
+    func showPreviewRefusal(title: String, sentence: String) -> SectionWindowControllers.PreviewAnswer {
+        let shown: SectionWindowControllers.PreviewAnswer = SectionWindowControllers.PreviewAnswer(
+            sentence: sentence, isShownInTheWindow: true
+        )
         // The refusal of a Coverage tab refresh is said in the tab, not as
         // an alert (#793); every other refusal is shown as ever.
         if takeARefusalOnCoverage(title: title, sentence: sentence) {
-            return
+            return shown
         }
         if previewAlertIsUp, case .todaysClass = previewAlert {
             heldPreviewRefusal = .refusal(title: title, sentence: sentence)
-            return
+            return shown
         }
         previewAlert = .refusal(title: title, sentence: sentence)
         previewAlertIsUp = true
+        return shown
     }
 
     /// Two refusals in one alert, the earlier first. The title is the later
@@ -2448,9 +2474,16 @@ struct SectionDetailView: View {
     /// the front page unless the TEACHER's press asked for the page last
     /// viewed. Every other way in — the assistant, Rebuild Preview, Course
     /// Settings, Start of the Year, a repair — takes the default.
-    func startPreview(at request: PreviewStartPage.Request = .frontPage) {
+    ///
+    /// Answers with what it was refused with, or nil when the
+    /// preview is starting, this window's own earlier start included, so
+    /// that nobody is told "rebuilding" of a start that was refused (#1033).
+    @discardableResult
+    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> SectionWindowControllers.PreviewAnswer? {
         guard let workspaceURL = workspace.workspaceURL else {
-            return
+            return SectionWindowControllers.PreviewAnswer(
+                sentence: AssistWording.previewDidNotBuild(course: course.code, section: String(sectionNumber))
+            )
         }
         // A start of this window's own is still under way: waiting for a
         // stop to finish, or building. The button reads Preview, not Stop,
@@ -2467,17 +2500,26 @@ struct SectionDetailView: View {
                 course: course.code,
                 section: sectionNumber
             )
-            return
+            return nil
         }
         // Every way in, not only the button (#351): see its `.disabled`.
         // A Rename folder of the course too (#899 U4b).
-        if workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code) {
-            return
+        if workspace.isBeingCopied(course.code) {
+            return SectionWindowControllers.PreviewAnswer(
+                sentence: AssistWording.courseIsBeingCopied(course: course.code)
+            )
+        }
+        if workspace.longChangeIsUnderWay(course.code) {
+            return SectionDetailView.answerDuringALongChange(
+                folderPath: workspaceURL.path, courseCode: course.code, sectionNumber: sectionNumber
+            )
         }
         // Nor while an Undo or Redo is moving this section (#899 u7-12b);
         // the button is greyed meanwhile, as for a rename.
         if workspace.isBeingUndone(course.code, section: sectionNumber) {
-            return
+            return SectionWindowControllers.PreviewAnswer(
+                sentence: AssistWording.previewDidNotBuild(course: course.code, section: String(sectionNumber))
+            )
         }
         // A preview of this section cannot start while this same section is
         // being deployed by this copy of the app — from this window, another
@@ -2497,8 +2539,7 @@ struct SectionDetailView: View {
             WorkLeaseRegistry.noteDeclinedWhileItsSectionDeploys(
                 courseCode: course.code, sectionNumber: sectionNumber
             )
-            showPreviewRefusal(title: "Cannot Preview Yet", sentence: refusal)
-            return
+            return showPreviewRefusal(title: "Cannot Preview Yet", sentence: refusal)
         }
         // One of the moments the teacher ACTS on a reference course, so the
         // lock is re-asserted here: a folder that came back from a backup, or
@@ -2539,8 +2580,7 @@ struct SectionDetailView: View {
         case .began(let taken):
             lease = taken
         case .refused(let sentence):
-            showPreviewRefusal(title: "Cannot Preview Yet", sentence: sentence)
-            return
+            return showPreviewRefusal(title: "Cannot Preview Yet", sentence: sentence)
         }
         previewLease = lease
         let thisStart: UUID = UUID()
@@ -2573,8 +2613,7 @@ struct SectionDetailView: View {
             let sentence: String = SectionDetailView.previewDeclinedSentence(
                 inTheWay: holding, among: holdings, displayCode: course.displayCode, section: sectionNumber
             )
-            showPreviewRefusal(title: "Cannot Preview Yet", sentence: sentence)
-            return
+            return showPreviewRefusal(title: "Cannot Preview Yet", sentence: sentence)
         }
         previewRunner.milestones = TaskMilestones.preview
 
@@ -2687,6 +2726,7 @@ struct SectionDetailView: View {
             showHealthFindings(from: previewRunner, buildHasFinished: true)
             settleHeldLinksFinding(from: previewRunner, buildHasFinished: true)
         }
+        return nil
     }
 
     /// Stop, and do not come back until the container-side processes have
@@ -3594,6 +3634,17 @@ struct SectionDetailView: View {
                         // Serving from here: a later end may be a deploy
                         // elsewhere closing it (#433's stack review).
                         previewRunner.hasBeenServing = true
+                        // A preview that ends by itself from here holds its
+                        // lease no longer (#929): the next press was refused
+                        // by it, with a sentence about another window. Only
+                        // the lease that served: a later start has its own.
+                        let leaseThatServed: PreviewLeases.Lease? = previewLease
+                        previewRunner.whenAServedRunEndsByItself = {
+                            if previewLease == leaseThatServed {
+                                previewBuildWait.end()
+                                releasePreviewLease()
+                            }
+                        }
                         previewRoot = addressToOpen
                         // `previewURL` IS the page shown, not the root: the
                         // view's `updateNSView` asks for it on every redraw,

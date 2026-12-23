@@ -100,6 +100,77 @@ final class StatusColourTests: XCTestCase {
         XCTAssertNotNil(NSColor(named: DeployButtonTint.assetName), "it is in the asset catalog")
     }
 
+    /// The Assistant's Go button (#1122): its white title on its tint, the
+    /// bars the Deploy tint meets. White on the system blue is 4.02:1.
+    func testTheGoButtonsTitleIsReadableOnItsTint() throws {
+        let values: [String: String] = try StatusColourTests.assetValues(named: GoButtonTint.assetName)
+        let bars: [(String, Double)] = [
+            ("light", minimumRatio), ("lightIncreasedContrast", increasedContrastRatio),
+            ("dark", minimumRatio), ("darkIncreasedContrast", increasedContrastRatio),
+        ]
+        for (variant, bar) in bars {
+            let tint: String = try XCTUnwrap(values[variant], variant)
+            let ratio: Double = StatusColourTests.contrastRatio("FFFFFF", tint)
+            XCTAssertGreaterThanOrEqual(ratio, bar, "\(variant): white on #\(tint) is \(ratio)")
+        }
+        XCTAssertNotNil(NSColor(named: GoButtonTint.assetName), "it is in the asset catalog")
+        let view: String = "Views/Assist/AssistWindowView.swift"
+        try assertSource(view, wears: "GoButtonTint.color(accentIsBlue: accentIsBlue)", never: ".accentColor)")
+        try assertSource(view, wears: "NSColor.systemColorsDidChangeNotification", never: "Timer")
+    }
+
+    /// The Go button follows the teacher's accent colour (#1122; HIG,
+    /// Color): the readable blue stands in for Multicolor and Blue only.
+    func testTheGoButtonFollowsAnAccentColourTheTeacherChose() throws {
+        let choices: [(name: String, hue: CGFloat, saturation: CGFloat, isBlue: Bool)] = [
+            ("Multicolor and Blue", 211, 1.00, true), ("the system blue", 208, 1.00, true),
+            ("Graphite", 0, 0.00, false), ("Red", 358, 0.75, false), ("Orange", 28, 0.89, false),
+            ("Yellow", 45, 0.85, false), ("Green", 106, 0.62, false), ("Purple", 299, 0.52, false),
+            ("Pink", 332, 0.68, false),
+        ]
+        for choice in choices {
+            let accent: NSColor = NSColor(
+                colorSpace: .sRGB, hue: choice.hue / 360, saturation: choice.saturation, brightness: 0.9, alpha: 1
+            )
+            XCTAssertEqual(GoButtonTint.isBlue(accent), choice.isBlue, choice.name)
+        }
+        XCTAssertEqual(GoButtonTint.color(accentIsBlue: true), Color(GoButtonTint.assetName))
+        XCTAssertEqual(GoButtonTint.color(accentIsBlue: false), Color.accentColor)
+        try assertSource(
+            "Views/Helpers/StatusColour.swift", wears: "isBlue(NSColor.controlAccentColor)", never: "AppleAccentColor"
+        )
+    }
+
+    /// The blue symbol of a destination being deployed (#1122): 4.5:1 on
+    /// every background. The system blue is 3.52:1 on a grey sheet.
+    func testTheDeployingSymbolIsReadableInEveryVariant() throws {
+        let values: [String: String] = try StatusColourTests.assetValues(named: DeployingSymbolColour.assetName)
+        let grounds: [(String, [String])] = [
+            ("light", lightBackgrounds), ("lightIncreasedContrast", lightBackgrounds),
+            ("dark", darkBackgrounds), ("darkIncreasedContrast", darkBackgrounds),
+        ]
+        for (variant, backgrounds) in grounds {
+            let blue: String = try XCTUnwrap(values[variant], variant)
+            for background in backgrounds {
+                let ratio: Double = StatusColourTests.contrastRatio(blue, background)
+                XCTAssertGreaterThanOrEqual(ratio, minimumRatio, "\(variant): #\(blue) on #\(background) is \(ratio)")
+            }
+        }
+        XCTAssertNotNil(NSColor(named: DeployingSymbolColour.assetName), "it is in the asset catalog")
+        try assertSource(
+            "Views/Section/DeployDestinationChecklist.swift", wears: "DeployingSymbolColour.color", never: "Color.blue"
+        )
+    }
+
+    /// A view draws with one colour and no longer with another.
+    func assertSource(_ path: String, wears wanted: String, never unwanted: String) throws {
+        let source: String = try String(
+            contentsOf: ActivityTrailWiringTests.productSourceFolderURL().appendingPathComponent(path), encoding: .utf8
+        )
+        XCTAssertTrue(source.contains(wanted), path)
+        XCTAssertFalse(source.contains(unwanted), path)
+    }
+
     /// "Cancelled", "Waiting for your answer…" and "Cancelling…" wear the
     /// primary label colour (#1005), readable in Light and Dark.
     func testTheStatesWearTheReadableLabelColour() throws {

@@ -75,6 +75,11 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// card are exactly what they were.
     let planTable: AssistPlanTable?
 
+    /// True when the section's window has already shown `summary` in its own
+    /// alert, so the Section menu shows no sheet with the same words
+    /// (#1033). The assistant's window says the summary either way.
+    let isShownInTheWindow: Bool
+
     // MARK: - Initializer
 
     init(summary: String,
@@ -83,7 +88,8 @@ struct AssistToolOutcome: Sendable, Equatable {
          forTheCard: String? = nil,
          teacherDetail: String? = nil,
          isPlan: Bool = false,
-         planTable: AssistPlanTable? = nil) {
+         planTable: AssistPlanTable? = nil,
+         isShownInTheWindow: Bool = false) {
         self.summary = summary
         self.detail = detail
         self.shouldContinue = shouldContinue
@@ -91,6 +97,7 @@ struct AssistToolOutcome: Sendable, Equatable {
         self.teacherDetail = teacherDetail
         self.isPlan = isPlan
         self.planTable = planTable
+        self.isShownInTheWindow = isShownInTheWindow
     }
 
     // MARK: - Functions
@@ -155,8 +162,10 @@ struct AssistToolOutcome: Sendable, Equatable {
     }
 
     /// A write: it happened, and the turn is over.
-    static func wrote(_ summary: String, detail: String) -> AssistToolOutcome {
-        return AssistToolOutcome(summary: summary, detail: detail, shouldContinue: false)
+    static func wrote(_ summary: String, detail: String, isShownInTheWindow: Bool = false) -> AssistToolOutcome {
+        return AssistToolOutcome(
+            summary: summary, detail: detail, shouldContinue: false, isShownInTheWindow: isShownInTheWindow
+        )
     }
 
     /// A write that did not go ahead. The reason is an answer, not a crash:
