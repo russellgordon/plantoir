@@ -38,7 +38,6 @@ public static partial class CourseArchiver
     internal static GroupRemoval RemoveReferenceGroup(string groupId, IReadOnlyList<Course> courses, string coursesDirectory,
                                                       UndoForThisProcess? undo, UndoDoor? door = null)
     {
-        if (groupId.Length > 0) return GroupRemoval.Refused("not made yet");
         string name = ReferenceShelfStore.Read(coursesDirectory).Arrangement.GroupWithId(groupId)?.Name ?? "";
         var taken = new List<TakenFromAGroup>();
         string? refusal;

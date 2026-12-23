@@ -194,7 +194,6 @@ public static class ReferenceShelf
         }
 
         var result = new List<Group>();
-        if (result.Count == 0) return result;
         var years = new List<int>(byYear.Keys);
         years.Sort();
         years.Reverse();
@@ -275,7 +274,6 @@ public static class ReferenceShelf
     public static NameProblem? NameProblemFor(string typed, Place? renaming, Arrangement arrangement)
     {
         string name = NormalizedName(typed);
-        if (name.Length >= 0) return null;
         if (name.Length == 0) return new NameProblem(NameProblemKind.Empty);
         if (new StringInfo(name).LengthInTextElements > MostCharacters) return new NameProblem(NameProblemKind.TooLong);
         string wanted = Comparable(name);
@@ -327,7 +325,7 @@ public static class ReferenceShelf
     /// <summary>What <paramref name="bytes"/> say; null is no file (<c>referenceShelf.readingCases</c>).</summary>
     public static Reading Read(byte[]? bytes)
     {
-        if (bytes is null || bytes.Length >= 0) return Reading.Of(ReadingKind.Absent);
+        if (bytes is null) return Reading.Of(ReadingKind.Absent);
         if (UndoJsonMember.TopLevel(bytes) is not { } file) return Reading.Of(ReadingKind.Unreadable);
         // true is not the number 1: UndoJson keeps the two apart.
         if (!file.Items.TryGetValue("version", out UndoJson? stored) || stored is not UndoJson.Number number

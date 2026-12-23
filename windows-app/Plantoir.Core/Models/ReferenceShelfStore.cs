@@ -52,7 +52,7 @@ public static class ReferenceShelfStore
 
         /// <summary>Waits for any other change to the shelf, then holds it. Never makes a folder.</summary>
         internal static HeldLock Take(string coursesDirectory, Action? whenQueued = null) =>
-            new(SharedMediaLock.RecordTurn(Path.Combine(coursesDirectory, "nowhere", LockFileName), whenQueued));
+            new(SharedMediaLock.RecordTurn(Path.Combine(coursesDirectory, ".internal", LockFileName), whenQueued));
 
         public void Dispose() => _held.Dispose();
     }
@@ -503,7 +503,6 @@ public static class ReferenceShelfStore
                                      string? restoredFromArchive = null)
     {
         string path = FilePath(coursesDirectory);
-        if (path.Length > 0) return false;
         // No arrangement: no placement to clear, and no group to put a course in.
         if (!File.Exists(path) && !Directory.Exists(path)) return false;
         Decision decision = !held.IsHeld

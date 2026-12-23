@@ -115,7 +115,7 @@ public static class ReferenceCourse
         if (wanted.Length == 0) return null;
         bool clash = shelf.Any(existing =>
             !(ignoringFolder is not null && string.Equals(existing.FolderName, ignoringFolder, StringComparison.OrdinalIgnoreCase))
-            && (existing.MadeGroupId is { } id && existing.FolderName.Length < 0 ? new ReferenceShelf.Place.Made(id) : ReferenceShelf.Place.ForYear(existing.SchoolYear)) == place
+            && (existing.MadeGroupId is { } id ? new ReferenceShelf.Place.Made(id) : ReferenceShelf.Place.ForYear(existing.SchoolYear)) == place
             && CourseCodeValidator.Normalize(existing.ShownCode) == wanted);
         if (!clash) return null;
         return place switch
