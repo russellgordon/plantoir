@@ -1726,16 +1726,16 @@ public sealed partial class AssistWorkspace
         }
         catch { /* a fingerprinting failure must never stop the deploy itself */ }
         var fragmentsBefore = UndoDeployRecord.FragmentNames(course.DirectoryPath, section);
-        PreflightReport? deployPreflight = null;
+        // The builds' report files (#1071 D2c, #1097); none for an outside
+        // assistant, whose deploy is no step (Round 27): its builds write as before.
+        DeployReports? reports = IsOutside ? null : new DeployReports(_folder, course);
         if (buildReason is not null)
         {
             progress?.Report($"Building Section {section} of {course.Code}…");
             // A DEPLOY's build leg: --for-deploy (#828, mac #729).
             // The in-app assistant's build writes nothing itself (#1071 D2c):
-            // its report is held and planned last into the deploy's step. An
-            // outside assistant's deploy makes no step (Round 27), so its
-            // build passes no report and writes as before.
-            deployPreflight = IsOutside ? null : PreflightReport.ForADeploy(_folder, course);
+            // its report is held and planned last into the deploy's step.
+            PreflightReport? deployPreflight = reports?.ForTheNextRun(0);
             LaunchOutcome ran;
             try
             {
@@ -1820,10 +1820,21 @@ public sealed partial class AssistWorkspace
             // deploy makes no step, so nothing would ever remove the folder.
             bool aFolderLeg = destination.Type == "local_folder";
             string? keptPlace = !IsOutside && aFolderLeg ? UndoDeployRecord.NewKeptPlace(_folder) : null;
+            // A rebuild the leg makes for itself reports in a file of the
+            // leg's own (#1097), as the build before it does.
+            PreflightReport? legsReport = reports?.ForTheNextRun(outcomeLegs.Count);
             var arguments = Models.DeployCommand.Arguments(course.Code, section, destination, cloudflareAccount, unattended: true,
-                                                           keepReplacedIn: keptPlace);
+                                                           keepReplacedIn: keptPlace, reportFile: legsReport?.FilePath);
             progress?.Report($"Deploying to {Models.DeployCommand.DestinationDescription(destination)}…");
-            var deployed = await _launcher.Run("deploy", arguments, _folder, progress, cancellation);
+            LaunchOutcome deployed;
+            try { deployed = await _launcher.Run("deploy", arguments, _folder, progress, cancellation); }
+            catch
+            {
+                legsReport?.Finish();
+                throw;
+            }
+            legsReport?.HoldAfterTheRun(deployed.PreflightChangesLine, deployed.HeldStepTrailLines);
+            legsReport?.Finish();
             outcomeLegs.Add((destination, deployed.Succeeded));
             stepLegs.Add(new UndoDeployLeg(destination.Type, Models.DeployCommand.DestinationDescription(destination),
                                            deployed.Succeeded, UndoDeployRecord.LastLineIn(deployed.DeployReplacedLines),
@@ -1840,10 +1851,9 @@ public sealed partial class AssistWorkspace
         // After the last leg, the deploy as ONE step (#1071 D2a): the same
         // function the Deploy button's runner calls. An outside assistant's
         // deploy makes no step and stamps nothing, as before (Round 27).
-        if (!IsOutside)
+        if (reports is not null)
         {
-            (PreviewReportStep.Report? heldReport, IReadOnlyList<string> heldTrailLines) =
-                deployPreflight?.TakeHeld() ?? (null, Array.Empty<string>());
+            (PreviewReportStep.Report? heldReport, IReadOnlyList<string> heldTrailLines, _) = reports.TakeTheNewest();
             UndoDeployStepAnswer answer = UndoDeployRecord.RecordTheDeploysStep(
                 NewUndoStep(UndoDeployOffer.DeployActionKey, course.Code, section), course.Code, course.DirectoryPath,
                 section, stepLegs, fragmentsBefore, publishedFingerprint, heldReport, course, out bool reportLanded);

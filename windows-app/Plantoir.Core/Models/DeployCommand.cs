@@ -69,10 +69,20 @@ public static class DeployCommand
         CourseConfiguration.DeployDestination destination,
         string cloudflareAccountID = "",
         bool unattended = false,
-        string? keepReplacedIn = null)
+        string? keepReplacedIn = null,
+        string? reportFile = null)
     {
         var args = new List<string> { courseCode, sectionNumber.ToString() };
         if (unattended) args.Add("--non-interactive");
+        // Where a rebuild the deploy makes for itself writes what it would
+        // have changed in the course, instead of writing it there, so it lands
+        // in the deploy's step (#1097; the mac's DeployCommand.arguments(reportFile:)).
+        // Given only by a deploy that is a step, for every kind of destination.
+        if (reportFile is not null)
+        {
+            args.Add(Plantoir.Core.Scripting.PreflightReport.Flag);
+            args.Add(reportFile);
+        }
         if (destination.Type == "local_folder")
         {
             args.Add("--to-folder");

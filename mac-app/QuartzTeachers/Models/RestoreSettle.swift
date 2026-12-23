@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// What the next reading of a working folder does with a restore that did
 /// not finish (#909): the pure rule, then the pass over
@@ -242,7 +243,101 @@ nonisolated enum RestoreSettle {
         var section: Int? = nil
     }
 
+    /// One staging folder a settle of this process is working on.
+    struct Hold: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        /// The courses folder, known by its number on its volume, so two
+        /// callers that spell its path differently still mean one folder.
+        let coursesFolder: FolderNumber
+
+        let stagingName: String
+
+        /// The course its record names, or nil for a folder with no record.
+        let course: String?
+    }
+
+    /// Which folder on which volume.
+    struct FolderNumber: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let volume: Int32
+        let number: UInt64
+    }
+
+    // MARK: - Stored properties
+
+    /// The staging folders being settled by this process now (#1082). The
+    /// claim on disk names a process, so it keeps two programs apart but not
+    /// two threads of one; this keeps those apart.
+    private static let holds: Mutex<[Hold]> = Mutex([])
+
     // MARK: - Functions
+
+    /// Whether a settle of this process is working on a restore of a course
+    /// now, so its folder may be half moved.
+    static func isBeingSettledHere(course: String, coursesDirectoryURL: URL) -> Bool {
+        guard let coursesFolder = folderNumber(of: coursesDirectoryURL) else {
+            return false
+        }
+        return holds.withLock { (held: inout [Hold]) -> Bool in
+            for hold in held where hold.coursesFolder == coursesFolder {
+                if let heldCourse = hold.course, heldCourse.caseInsensitiveCompare(course) == .orderedSame {
+                    return true
+                }
+            }
+            return false
+        }
+    }
+
+    /// Takes a staging folder for one settle, or returns nil when another
+    /// settle of this process has it, or it is gone.
+    private static func takeHold(of staging: URL, course: String?, coursesDirectoryURL: URL) -> Hold? {
+        guard let coursesFolder = folderNumber(of: coursesDirectoryURL) else {
+            return nil
+        }
+        let wanted: Hold = Hold(
+            coursesFolder: coursesFolder, stagingName: staging.lastPathComponent, course: course
+        )
+        let taken: Bool = holds.withLock { (held: inout [Hold]) -> Bool in
+            for hold in held {
+                if hold.coursesFolder == wanted.coursesFolder && hold.stagingName == wanted.stagingName {
+                    return false
+                }
+            }
+            held.append(wanted)
+            return true
+        }
+        if !taken {
+            return nil
+        }
+        // Looked at only once it is held: a settle that had it a moment ago
+        // may have finished with it and removed it.
+        if !RestoreSwap.itemExists(at: staging) {
+            letGo(of: wanted)
+            return nil
+        }
+        return wanted
+    }
+
+    private static func letGo(of hold: Hold) {
+        holds.withLock { (held: inout [Hold]) -> Void in
+            if let position = held.firstIndex(of: hold) {
+                held.remove(at: position)
+            }
+        }
+    }
+
+    /// A folder's volume and number, or nil when it cannot be read.
+    private static func folderNumber(of url: URL) -> FolderNumber? {
+        var information: stat = stat()
+        if stat(url.path, &information) != 0 {
+            return nil
+        }
+        return FolderNumber(volume: information.st_dev, number: UInt64(information.st_ino))
+    }
 
     /// Settles every staging folder, or only those whose record names
     /// `onlyCourse` (Undo's U5 calls it per course before its own recovery,
@@ -473,7 +568,10 @@ nonisolated enum RestoreSettle {
 
     /// Settles one staging folder, or returns nil when it is left alone. A
     /// one-section restore's record (#899 u7-6a) is settled by the same
-    /// rule and the same way back; its outcome names its section.
+    /// rule and the same way back; its outcome names its section. One that
+    /// another settle of this process is working on is left alone too
+    /// (#1082): both would put the course's items back, and one of them
+    /// could end up in the staging folder the other then removes.
     static func settleOne(
         _ staging: URL,
         coursesDirectoryURL: URL,
@@ -481,9 +579,22 @@ nonisolated enum RestoreSettle {
         context: Context
     ) -> Settled? {
         var section: Int? = nil
+        var course: String? = nil
         if let found = recordFile(in: staging), let record = RestoreSwap.readRecord(at: found.url) {
             section = record.section
+            course = record.course
         }
+        // Another course's record is not this settle's to hold, even for a
+        // moment: the settle it belongs to would pass it by.
+        if let onlyCourse {
+            guard let course, course.caseInsensitiveCompare(onlyCourse) == .orderedSame else {
+                return nil
+            }
+        }
+        guard let hold = takeHold(of: staging, course: course, coursesDirectoryURL: coursesDirectoryURL) else {
+            return nil
+        }
+        defer { letGo(of: hold) }
         guard var outcome = settleOneByItsRecord(
             staging, coursesDirectoryURL: coursesDirectoryURL, onlyCourse: onlyCourse, context: context
         ) else {

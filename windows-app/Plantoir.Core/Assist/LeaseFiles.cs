@@ -1,0 +1,114 @@
+namespace Plantoir.Core.Assist;
+
+/// <summary>
+/// How a lease file is read, written and taken away, for both kinds: a
+/// course's work lease (<see cref="WorkLease"/>) and an import's
+/// (<c>ReferenceStaging</c>). A lease left behind names a live process, so
+/// every other program would see the course as in use until that Plantoir
+/// closed (the same kind of fault as #1120).
+/// </summary>
+internal static class LeaseFiles
+{
+    // ---- Stored properties -----------------------------------------------------------
+
+    /// <summary>What a test may watch, for its own flow of calls only.</summary>
+    internal sealed class Seams
+    {
+        /// <summary>Called with the lease open for reading.</summary>
+        internal Action<string>? LeaseIsOpen { get; init; }
+
+        /// <summary>Called when the tries at taking a refused lease away have ended, however they ended.</summary>
+        internal Action? TriesEnded { get; init; }
+    }
+
+    internal static readonly AsyncLocal<Seams?> OfATest = new();
+
+    /// <summary>How many more times a refused removal is tried, and the pause before each (a marker's own numbers, <c>ToolchainReadiness.DeleteMarker</c>).</summary>
+    private const int MoreTries = 5;
+    private static readonly TimeSpan PauseBeforeEach = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>
+    /// The leases given back whose file could not be removed yet, by path. A
+    /// lease taken again leaves this list as it is written, both under
+    /// <see cref="Gate"/>, so a late try never removes one that is held.
+    /// </summary>
+    private static readonly HashSet<string> StillToRemove = new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly object Gate = new();
+
+    // ---- Functions -------------------------------------------------------------------
+
+    /// <summary>
+    /// A lease's text. The file is shared for DELETE, so a look never stops
+    /// its holder giving it back; not for writing, since a lease is written in
+    /// place and a look must not meet half of one.
+    /// </summary>
+    internal static string Read(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        OfATest.Value?.LeaseIsOpen?.Invoke(path);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>Writes a lease by <paramref name="write"/>, and calls off any removal of an earlier one at the same path.</summary>
+    internal static void Write(string path, Action write)
+    {
+        lock (Gate)
+        {
+            StillToRemove.Remove(path);
+            write();
+        }
+    }
+
+    /// <summary>
+    /// Takes a lease away. Where another program has the file open and refuses
+    /// it (a virus scanner), it is tried again a few times on a thread of its
+    /// own, so the caller, which may be the window's thread holding a lock,
+    /// never waits. What still fails stands until this process ends, when the
+    /// lease counts for nothing.
+    /// </summary>
+    internal static void Remove(string path)
+    {
+        lock (Gate)
+        {
+            if (IsGoneNow(path)) return;
+            // Being tried already: those tries see to it.
+            if (!StillToRemove.Add(path)) return;
+        }
+        _ = Task.Run(() => TryAgain(path));
+    }
+
+    private static async Task TryAgain(string path)
+    {
+        try
+        {
+            for (int attempt = 1; attempt <= MoreTries; attempt++)
+            {
+                await Task.Delay(PauseBeforeEach).ConfigureAwait(false);
+                lock (Gate)
+                {
+                    if (!StillToRemove.Contains(path)) return;
+                    if (IsGoneNow(path) || attempt == MoreTries)
+                    {
+                        StillToRemove.Remove(path);
+                        return;
+                    }
+                }
+            }
+        }
+        finally { OfATest.Value?.TriesEnded?.Invoke(); }
+    }
+
+    /// <summary>One try at the removal: true when nothing is there any more.</summary>
+    private static bool IsGoneNow(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch (DirectoryNotFoundException) { return true; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
+}

@@ -135,6 +135,87 @@ final class RestoreRecoveryTests: XCTestCase {
                       "a restore of the course is refused meanwhile (anotherRestoreUnderWay)")
     }
 
+    /// #1082: two settles of one interrupted restore in the same program. The
+    /// second arrives while the first is part way through the way back, so
+    /// the record already carries this very process's claim: it leaves the
+    /// record alone, and the first puts every item back.
+    @MainActor
+    func testASecondSettleInTheSameProgramLeavesTheRecordAlone() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let live: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
+        let staged: StagedRestore = try StagedRestore.make(fixture, phase: .swapping, movesMade: Int.max)
+        let coursesFolder: URL = fixture.coursesDirectoryURL
+        let second: LockedValue<[RestoreSettle.Settled]?> = LockedValue(nil)
+        let heldMeanwhile: LockedValue<Bool> = LockedValue(false)
+        let hooks: RestoreSwap.Hooks = RestoreSwap.Hooks(
+            step: { (_: String) throws in
+            },
+            move: { (source: URL, destination: URL) throws in
+                try FileManager.default.moveItem(at: source, to: destination)
+            },
+            moveBack: { (source: URL, destination: URL) throws in
+                if second.value == nil {
+                    second.value = []
+                    heldMeanwhile.value = RestoreSettle.isBeingSettledHere(course: "ics3u", coursesDirectoryURL: coursesFolder)
+                    second.value = RestoreSettle.settle(
+                        coursesDirectoryURL: coursesFolder, onlyCourse: "ICS3U",
+                        context: UndoReplaceContents.settleContext(coursesDirectoryURL: coursesFolder)
+                    )
+                }
+                try FileManager.default.moveItem(at: source, to: destination)
+            },
+            flushes: false
+        )
+        let context: RestoreSettle.Context = RestoreSettle.Context(
+            computer: SharedMediaStore.thisComputer,
+            owner: ProcessLiveness.leaseBody(),
+            processID: getpid(),
+            ownerIsAlive: { (body: String) -> Bool in
+                return WholeCourseRestore.ownerIsAlive(leaseBody: body)
+            },
+            now: Date(),
+            stamp: { () -> String in
+                return ArchiveStamp.text(for: Date())
+            },
+            afterCommit: { (_: String) in
+            },
+            afterPuttingBack: { (_: String) in
+            },
+            hooks: hooks
+        )
+
+        let first: [RestoreSettle.Settled] = RestoreSettle.settle(coursesDirectoryURL: coursesFolder, context: context)
+
+        XCTAssertEqual(second.value, [], "the second settle did nothing")
+        XCTAssertTrue(heldMeanwhile.value, "the course is known to be being settled here")
+        XCTAssertEqual(first.count, 1)
+        XCTAssertEqual(first.first?.action, RestoreSettleRule.Action.putBack)
+        XCTAssertEqual(first.first?.says, RestoreSettleRule.Saying.didNotFinish)
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), live, "every item is back in its place")
+        XCTAssertFalse(RestoreSwap.itemExists(at: staged.stagingURL))
+        XCTAssertFalse(RestoreSettle.isBeingSettledHere(course: "ICS3U", coursesDirectoryURL: coursesFolder), "let go of")
+    }
+
+    /// #1082: a claim this process left behind (its way back could not
+    /// finish, and the claim could not be given back) is not one it still
+    /// holds, so the next settle takes it over.
+    @MainActor
+    func testAClaimThisProgramLeftBehindIsTakenOver() throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        let live: [String: Data] = try WholeCourseFixture.snapshot(of: fixture.courseURL)
+        let staged: StagedRestore = try StagedRestore.make(fixture, phase: .swapping, movesMade: 2)
+        let claimed: URL = staged.stagingURL.appendingPathComponent("restore.settling.\(getpid()).json")
+        try FileManager.default.moveItem(at: staged.stagingURL.appendingPathComponent("restore.json"), to: claimed)
+
+        let said: [String] = WholeCourseRestore.settleUnfinishedRestores(in: fixture.coursesDirectoryURL)
+
+        XCTAssertEqual(said, [RestoreWholeCourseWording.didNotFinish(course: "ICS3U")])
+        XCTAssertEqual(try WholeCourseFixture.snapshot(of: fixture.courseURL), live)
+        XCTAssertEqual(fixture.leftInRestoring(), 0)
+    }
+
     @MainActor
     func testASectionRestoresFolderWithNoRecordIsKeptNotRemovedForItsAge() throws {
         let fixture: WholeCourseFixture = try WholeCourseFixture()

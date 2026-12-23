@@ -329,4 +329,40 @@ final class UndoScheduledDeployRunStepTests: XCTestCase {
         XCTAssertTrue(source.contains("folderLegs: runsFolderLegs.value, buildReportFile: runsReportFile"))
         XCTAssertTrue(source.contains("keepReplacedIn: keepReplacedIn"))
     }
+
+    /// #1097: the run hands its one report file to every leg, so a rebuild
+    /// a leg makes for itself reports there; the wrapper written when the
+    /// deploy is set names none.
+    func testEveryLegOfTheRunIsGivenTheRunsReportFile() throws {
+        let configURL: URL = courseURL.appendingPathComponent("course_config.json")
+        let settings: [String: Any] = [
+            "course_code": "ICS3U", "section_numbers": [1], "num_sections": 1, "deploy_target": "netlify",
+            "additional_deploy_targets": [["type": "local_folder", "path": "/tmp/site"]],
+        ]
+        try JSONSerialization.data(withJSONObject: settings).write(to: configURL)
+        let course: Course = Course(
+            code: "ICS3U", directoryURL: courseURL, configuration: try CourseConfiguration(contentsOf: configURL)
+        )
+        let reportFile: URL = PreviewSettingsStep.newReportFile(forWorkingFolder: root)
+        let atTheRun: ScheduledDeploy.DeployPlan = ScheduledDeploy.deployPlan(
+            course: course, sectionNumber: 1, cloudflareAccountID: "", buildReportFile: reportFile
+        )
+        XCTAssertEqual(atTheRun.argumentsList.count, course.configuration.allDeployDestinations.count)
+        for arguments in atTheRun.argumentsList {
+            let position: Int = try XCTUnwrap(arguments.firstIndex(of: PreviewSettingsStep.reportFlag), "\(arguments)")
+            XCTAssertEqual(arguments[position + 1], reportFile.path)
+        }
+        let whenSet: ScheduledDeploy.DeployPlan = ScheduledDeploy.deployPlan(
+            course: course, sectionNumber: 1, cloudflareAccountID: ""
+        )
+        for arguments in whenSet.argumentsList {
+            XCTAssertFalse(arguments.contains(PreviewSettingsStep.reportFlag), "\(arguments)")
+        }
+        let source: String = try String(
+            contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent("QuartzTeachers/Models/ScheduledDeploy.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains("keepingFolderLegsIn: keptPlace, buildReportFile: buildReportFile"))
+    }
 }

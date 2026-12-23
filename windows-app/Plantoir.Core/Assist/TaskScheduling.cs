@@ -935,7 +935,10 @@ public static partial class TaskScheduling
                 // made for it (#1071 D6b, D2b's keepReplacedIn); a web leg never.
                 string? keptPlace = destination.Type == "local_folder" && legIndex < keptPlaces.Count ? keptPlaces[legIndex] : null;
                 var arguments = DeployCommand.Arguments(
-                    courseCode, section, destination, cloudflareAccountID, unattended: true, keepReplacedIn: keptPlace);
+                    courseCode, section, destination, cloudflareAccountID, unattended: true, keepReplacedIn: keptPlace,
+                    // The run's ONE report file (#1097): a rebuild the leg makes
+                    // for itself writes it again, whole, in the build's place.
+                    reportFile: buildReportPath);
                 string quotedArgs = string.Join(" ", arguments.Select(PsQuote));
 
                 // EVERY leg CAPTURED, the build leg's way (#395; #1071 D6a2):
@@ -958,6 +961,7 @@ public static partial class TaskScheduling
                 // night (the review of D6a2, M1).
                 string commandLineArgs = string.Join(" ", arguments.Select(ScriptRunner.QuotedArgument));
                 lines.Add("$replaced = @()");
+                lines.Add("$legReport = @()");
                 lines.Add("if ($healthDir) {");
                 lines.Add($"  $deployLog = Join-Path $healthDir ({PsQuote(SafeName(taskName))} + '-deploy-' + [Guid]::NewGuid().ToString('N') + '.log')");
                 lines.Add($"  $deployArgs = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"' + {PsQuote(launcherPath)} + '\" ' + {PsQuote(commandLineArgs)}");
@@ -972,6 +976,22 @@ public static partial class TaskScheduling
                     lines.Add("  } catch { }");
                 }
                 lines.Add($"  try {{ $replaced = @(Select-String -LiteralPath @($deployLog, ($deployLog + '.err')) -SimpleMatch {PsQuote(UndoDeployRecord.MarkerPrefix)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }}) }} catch {{ }}");
+                if (buildReportPath is not null)
+                {
+                    // What a rebuild the leg made for itself reported (#1097):
+                    // its newest report line goes to the run after the build's,
+                    // and the newest stands. Its dated and repaired lines join
+                    // the section's record, each only once: the course is as the
+                    // build found it, so the same line would be said twice.
+                    lines.Add($"  try {{ $legReport = @(Select-String -LiteralPath $deployLog -SimpleMatch {PsQuote(PreviewReportStep.MarkerPrefix)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }}) }} catch {{ }}");
+                    lines.Add("  try {");
+                    lines.Add($"    $legRecord = Join-Path $healthDir {PsQuote(HealthRecordName(courseCode, section, workingFolder))}");
+                    lines.Add("    $alreadySaid = @()");
+                    lines.Add("    if (Test-Path -LiteralPath $legRecord) { $alreadySaid = @(Get-Content -LiteralPath $legRecord -Encoding UTF8) }");
+                    lines.Add($"    $legSaid = @(Select-String -LiteralPath $deployLog -SimpleMatch {PsQuote(PagesDatedByTheBuild.Marker)},{PsQuote(BuildRepairReport.Marker)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }} | Where-Object {{ $alreadySaid -cnotcontains $_ }} | Select-Object -Unique)");
+                    lines.Add("    if ($legSaid.Count -gt 0) { Add-Content -LiteralPath $legRecord -Value $legSaid -Encoding utf8 }");
+                    lines.Add("  } catch { }");
+                }
                 lines.Add($"  Add-RunLog ({PsQuote($"{courseCode}/{section}, deploy to {DeployCommand.DestinationDescription(destination)}, exit ")} + $legExit) @($deployLog, ($deployLog + '.err'))");
                 lines.Add("  Remove-Item -LiteralPath $deployLog, ($deployLog + '.err') -Force -ErrorAction SilentlyContinue");
                 lines.Add("} else {");
@@ -979,6 +999,8 @@ public static partial class TaskScheduling
                 lines.Add("  $legExit = $LASTEXITCODE");
                 lines.Add("}");
                 lines.Add($"try {{ Add-Content -LiteralPath {legs} -Value (@(\"{ScheduledRunLegs.LegKey}`t{legIndex}`t$legExit\") + $replaced) -Encoding utf8 }} catch {{ }}");
+                // After the leg's own lines: a report line ends the leg being read (ScheduledRunLegs.Read).
+                lines.Add($"if ($legReport.Count -gt 0) {{ try {{ Add-Content -LiteralPath {legs} -Value (\"{ScheduledRunLegs.ReportKey}`t\" + $legReport[-1]) -Encoding utf8 }} catch {{ }} }}");
 
                 // Exit 3 is deploy.py's NEEDS_AN_ANSWER and means that alone.
                 // Tested BEFORE the general non-zero branch, because it is also

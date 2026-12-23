@@ -33,11 +33,22 @@ final class UndoDeployPreflightTests: XCTestCase {
     static let netlifyLine: String = "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"netlify\",\"site\":\"3f1c\","
         + "\"before\":\"6750a1\",\"beforeCreated\":\"2026-12-01T08:15:00.000Z\",\"after\":\"6751b2\"}"
 
+    static let cloudflareLine: String = "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"cloudflare_pages\","
+        + "\"project\":\"ics3u-s1\",\"before\":\"c1\",\"after\":\"c2\"}"
+
+    /// What each build says of the page its report dates.
+    static let datedLine: String = "PLANTOIR_DATED: {\"course\": \"ICS3U\", \"section\": 1, "
+        + "\"pages\": [\"section1/All Classes/Notes\"]}"
+
     static let pageText: String = "Notes for the class\n"
 
     static let consoleSentence: String = "Found a new folder for D3b's test"
 
     let netlify: CourseConfiguration.DeployDestination = CourseConfiguration.DeployDestination(type: "netlify", path: "")
+
+    let cloudflare: CourseConfiguration.DeployDestination = CourseConfiguration.DeployDestination(
+        type: "cloudflare_pages", path: ""
+    )
 
     // MARK: - Computed properties
 
@@ -110,8 +121,11 @@ final class UndoDeployPreflightTests: XCTestCase {
     /// A stand-in `preview.sh` that writes down its words and, when it is
     /// named a report file, copies `report.json` there and prints the line
     /// with the file's SHA-256, as `build_site.py` does; it writes nothing
-    /// in the course. A stand-in `deploy.sh` for a Netlify leg: waits for a
-    /// go file if told to, exits as told, else prints its line.
+    /// in the course. A stand-in `deploy.sh` for a web host's leg: writes
+    /// down its words; once told that it rebuilds (`rebuilds.txt`), reports
+    /// as the build does when it is named a file, and writes the page itself
+    /// when it is not, as `deploy.py`'s own rebuild did before #1097; waits
+    /// for a go file if told to, exits as told, else prints its line.
     func stubTheLaunchers() throws {
         let build: String = """
         #!/bin/bash
@@ -127,6 +141,7 @@ final class UndoDeployPreflightTests: XCTestCase {
           mkdir -p "$(dirname "$report")"
           cp "\(root.path)/report.json" "$report"
           sha="$(shasum -a 256 "$report" | cut -d' ' -f1)"
+          echo '\(UndoDeployPreflightTests.datedLine)'
           echo "PLANTOIR_PREFLIGHT_CHANGES: {\\"sha256\\": \\"$sha\\"}"
         fi
         exit 0
@@ -134,7 +149,28 @@ final class UndoDeployPreflightTests: XCTestCase {
         try build.write(to: root.appendingPathComponent("preview.sh"), atomically: true, encoding: .utf8)
         let deploy: String = """
         #!/bin/bash
+        echo "$*" >> "\(root.path)/deploy-words.txt"
         leg="\(root.path)/leg-netlify"
+        line='\(UndoDeployPreflightTests.netlifyLine)'
+        report=""
+        while [[ $# -gt 0 ]]; do
+          case "$1" in
+            --report-preflight-changes) report="$2"; shift ;;
+            --target) [[ "$2" == "cloudflare" ]] && line='\(UndoDeployPreflightTests.cloudflareLine)'; shift ;;
+          esac
+          shift
+        done
+        if [[ -f "\(root.path)/rebuilds.txt" ]]; then
+          if [[ -n "$report" ]]; then
+            mkdir -p "$(dirname "$report")"
+            cp "\(root.path)/report.json" "$report"
+            sha="$(shasum -a 256 "$report" | cut -d' ' -f1)"
+            echo '\(UndoDeployPreflightTests.datedLine)'
+            echo "PLANTOIR_PREFLIGHT_CHANGES: {\\"sha256\\": \\"$sha\\"}"
+          else
+            printf 'written by the rebuild itself' >> "\(pageURL.path)"
+          fi
+        fi
         if [[ -f "$leg.wait" ]]; then
           touch "$leg.started"
           for i in $(seq 1 300); do [[ -f "$leg.go" ]] && break; sleep 0.05; done
@@ -142,7 +178,7 @@ final class UndoDeployPreflightTests: XCTestCase {
         code=0
         [[ -f "$leg.exit" ]] && code="$(cat "$leg.exit")"
         [[ "$code" == "0" ]] || exit "$code"
-        echo '\(UndoDeployPreflightTests.netlifyLine)'
+        echo "$line"
         exit 0
         """
         try deploy.write(to: root.appendingPathComponent("deploy.sh"), atomically: true, encoding: .utf8)
@@ -184,13 +220,14 @@ final class UndoDeployPreflightTests: XCTestCase {
     @discardableResult
     func deploy(
         buildReason: BuildFreshness.RebuildReason? = .neverBuilt,
+        toCloudflareToo: Bool = false,
         maker: UndoStepMaker = UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)
     ) async throws -> MultiDestinationDeployRunner {
         let runner: MultiDestinationDeployRunner = MultiDestinationDeployRunner()
         await runner.run(
             course: try course(),
             sectionNumber: 1,
-            destinations: [netlify],
+            destinations: toCloudflareToo ? [netlify, cloudflare] : [netlify],
             cloudflareAccountID: "acct",
             workingDirectory: root,
             buildReason: buildReason,
@@ -232,6 +269,26 @@ final class UndoDeployPreflightTests: XCTestCase {
     func buildWords() -> String {
         let url: URL = root.appendingPathComponent("build-words.txt")
         return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
+    /// The words each leg's `deploy.sh` was given, one line a leg.
+    func deployWords() -> [String] {
+        let url: URL = root.appendingPathComponent("deploy-words.txt")
+        let text: String = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        var result: [String] = []
+        for line in text.components(separatedBy: "\n") where !line.isEmpty {
+            result.append(line)
+        }
+        return result
+    }
+
+    func theLegsRebuild() throws {
+        try "yes".write(to: root.appendingPathComponent("rebuilds.txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// How many times a text holds another.
+    func count(of wanted: String, in text: String) -> Int {
+        return text.components(separatedBy: wanted).count - 1
     }
 
     /// The report files left in the builds folder.
@@ -361,6 +418,86 @@ final class UndoDeployPreflightTests: XCTestCase {
         XCTAssertTrue(words.contains("--for-deploy"), words)
         XCTAssertFalse(words.contains(PreviewSettingsStep.reportFlag), words)
         XCTAssertEqual(try steps().count, 0)
+    }
+
+    /// #1097: each leg is given a report file of its own, for a rebuild it
+    /// makes for its destination's address, whether or not a build ran first.
+    func testEachLegIsGivenAReportFileOfItsOwn() async throws {
+        try await deploy(buildReason: nil, toCloudflareToo: true)
+        let words: [String] = deployWords()
+        XCTAssertEqual(words.count, 2)
+        var files: Set<String> = []
+        for line in words {
+            let parts: [String] = line.components(separatedBy: PreviewSettingsStep.reportFlag + " ")
+            XCTAssertEqual(parts.count, 2, line)
+            let file: String = parts.last?.components(separatedBy: ".json").first ?? ""
+            XCTAssertTrue(file.hasPrefix(buildsFolder.path + "/" + PreviewSettingsStep.reportFilePrefix), line)
+            files.insert(file)
+        }
+        XCTAssertEqual(files.count, 2, "one file a leg")
+        XCTAssertEqual(reportFilesLeft(), [])
+    }
+
+    /// #1097: no build ran first and the leg built again for its address:
+    /// what it found lands in the deploy's one step, and nothing before it.
+    func testALegsOwnRebuildLandsInTheDeploysStep() async throws {
+        try theLegsRebuild()
+        let runner: MultiDestinationDeployRunner = try await deploy(buildReason: nil)
+        let made: [UndoStep] = try steps()
+        XCTAssertEqual(made.count, 1)
+        let paths: [String] = paths(in: try XCTUnwrap(made.first))
+        XCTAssertTrue(paths.contains(UndoDeployPreflightTests.configPath), "\(paths)")
+        XCTAssertTrue(paths.contains(UndoDeployPreflightTests.pagePath), "\(paths)")
+        XCTAssertEqual(try String(contentsOf: pageURL, encoding: .utf8), "# Notes\n" + UndoDeployPreflightTests.pageText)
+        XCTAssertTrue(console(of: runner).contains(UndoDeployPreflightTests.consoleSentence))
+        XCTAssertEqual(reportFilesLeft(), [])
+    }
+
+    /// #1097: a build first, then a rebuild by each of two hosts' legs: the
+    /// newest report lands once, its sentence is shown once, its pages are
+    /// on the trail once, and nothing is said to have been dropped.
+    func testTheNewestOfSeveralReportsLandsOnce() async throws {
+        try theLegsRebuild()
+        let runner: MultiDestinationDeployRunner = try await deploy(toCloudflareToo: true)
+        XCTAssertEqual(deployWords().count, 2)
+        let made: [UndoStep] = try steps()
+        XCTAssertEqual(made.count, 1)
+        var pageOps: Int = 0
+        for path in paths(in: try XCTUnwrap(made.first)) where path == UndoDeployPreflightTests.pagePath {
+            pageOps += 1
+        }
+        XCTAssertEqual(pageOps, 1)
+        XCTAssertEqual(try String(contentsOf: pageURL, encoding: .utf8), "# Notes\n" + UndoDeployPreflightTests.pageText)
+        var consoles: String = ""
+        for leg in runner.legs {
+            consoles += leg.runner.transcript.recentText(maximumCharacters: 20000) + "\n"
+        }
+        XCTAssertEqual(count(of: UndoDeployPreflightTests.consoleSentence, in: consoles), 1, consoles)
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertEqual(count(of: "section1/All Classes/Notes", in: trail), 1, trail)
+        XCTAssertFalse(trail.contains("recording the folders and folder notes the build found"), trail)
+        XCTAssertEqual(reportFilesLeft(), [])
+    }
+
+    /// #1097: one leg rebuilds in the same run as the build before it, on
+    /// the same console: its report still takes the first one's place.
+    func testARebuildOnTheBuildsOwnConsoleIsReadToo() async throws {
+        try theLegsRebuild()
+        try await deploy()
+        XCTAssertEqual(try steps().count, 1)
+        XCTAssertEqual(reportFilesLeft(), [], "the second report was read and removed")
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertEqual(count(of: "section1/All Classes/Notes", in: trail), 1, trail)
+        XCTAssertFalse(trail.contains("recording the folders and folder notes the build found"), trail)
+    }
+
+    /// #1097: an outside assistant's deploy is no step, so its legs' own
+    /// rebuilds write as before.
+    func testAnOutsideAssistantsLegsAreNotGivenAFile() async throws {
+        try await deploy(maker: UndoStepMaker.outsideAssistant(UndoDeployOffer.deployActionKey))
+        let words: [String] = deployWords()
+        XCTAssertEqual(words.count, 1)
+        XCTAssertFalse(words[0].contains(PreviewSettingsStep.reportFlag), words[0])
     }
 
     /// (7) The writer scan has no entry waiting for #1071's deploy build.
