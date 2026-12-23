@@ -381,6 +381,17 @@ final class UndoFirstDeployStandInTests: XCTestCase {
                 wanted[target] = try JSONDecoder().decode(UndoJSON.self, from: data)
             }
             XCTAssertEqual(record.stoodIn, wanted, "\(name): stoodIn")
+            // The one page stands in on a website the step deployed to: a
+            // row whose op names another host is a wrong row.
+            var deployedTargets: Set<String> = []
+            for op in record.step.ops {
+                if let deployedTarget = op.target {
+                    deployedTargets.insert(deployedTarget)
+                }
+            }
+            for standInTarget in wanted.keys {
+                XCTAssertTrue(deployedTargets.contains(standInTarget), "\(name): \(standInTarget) is no op's target")
+            }
         }
     }
 
