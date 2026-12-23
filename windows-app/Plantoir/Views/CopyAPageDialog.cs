@@ -60,6 +60,23 @@ public sealed class CopyAPageDialog
     private readonly ContentDialog _dialog;
     private Stage _stage = Stage.Ask;
 
+    /// <summary>
+    /// Whether the copy is under way. While it is, Cancel is greyed and the
+    /// dialog refuses to close, Escape included, so what happened is always
+    /// shown and a second copy cannot be started beside it (#1064's review;
+    /// the mac's sheet: Cancel disabled, <c>interactiveDismissDisabled</c>).
+    /// </summary>
+    private bool _copyIsRunning;
+
+#if DEBUG
+    /// <summary>
+    /// A UI test's (#1064): when set, every copy holds before anything is saved
+    /// or written, until this release file exists. Set only by the app's
+    /// <c>--copy-a-page-holds-for-tests</c>, in <c>App.xaml.cs</c>'s Debug block.
+    /// </summary>
+    public static string? CopyHoldsForTestsUntil { get; set; }
+#endif
+
     private readonly AutoSuggestBox _picker = new() { Header = Say("whichPage"), PlaceholderText = Say("pagePickerPrompt") };
     private readonly ComboBox _destination = new() { Header = Say("whichCourse"), HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ComboBox _folder = new() { Header = Say("whichFolder"), HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -112,12 +129,12 @@ public sealed class CopyAPageDialog
         CourseActivity.FolderRenameChanged += FolderRenameChanged;
         _dialog.Closed += (_, _) => LetGo();
         _owner.Closed += OwnerClosed;
+        _dialog.Closing += (_, args) => { if (_copyIsRunning) args.Cancel = true; };
         _dialog.PrimaryButtonClick += async (_, args) =>
         {
-            var deferral = args.GetDeferral();
-            args.Cancel = true;            // every stage decides for itself whether the dialog goes
-            try { await PrimaryPressed(); }
-            finally { deferral.Complete(); }
+            args.Cancel = true;            // the press never closes the dialog, and holds no deferral across the copy (#1064)
+            if (_copyIsRunning) return;
+            await PrimaryPressed();
         };
 
         AutomationProperties.SetAutomationId(_picker, "copyPagePicker");
@@ -356,7 +373,9 @@ public sealed class CopyAPageDialog
         if (CourseActivity.FolderRenameRefusal(_workspacePath, _source.Code) is { } sourceRenaming) { ShowRefusal(sourceRenaming); return; }
         if (CourseActivity.FolderRenameRefusal(_workspacePath, destination.Code) is { } renaming) { ShowRefusal(renaming); return; }
         string course = ReferenceCourse.ShownCode(destination);
+        _copyIsRunning = true;
         DialogButtons.EnablePrimary(_dialog, false);
+        DialogButtons.EnableClose(_dialog, false);
         if (_session.BackupName is null)
             _dialog.Content = new TextBlock { Text = Say("savingACopyFirst", ("course", course)), TextWrapping = TextWrapping.Wrap };
 
@@ -366,8 +385,19 @@ public sealed class CopyAPageDialog
             CourseActivity.IsPublishing(_workspacePath, destination.Code)
             || WorkLease.HeldBy(_workspacePath, destination.Code).Contains(WorkLease.Publishing);
         bool deploying = IsDeploying();
-        var outcome = await Task.Run(() => CoursePageCopy.Copy(plan, request, _session, () => deploying));
-        ShowResult(outcome, request);
+        try
+        {
+#if DEBUG
+            await Task.Run(() => LinksChecklistDialog.HoldForTestsUntil(CopyHoldsForTestsUntil));
+#endif
+            var outcome = await Task.Run(() => CoursePageCopy.Copy(plan, request, _session, () => deploying));
+            ShowResult(outcome, request);
+        }
+        finally
+        {
+            _copyIsRunning = false;
+            DialogButtons.EnableClose(_dialog, true);
+        }
     }
 
     // ---- Stage 3: the result, in the past tense -----------------------------

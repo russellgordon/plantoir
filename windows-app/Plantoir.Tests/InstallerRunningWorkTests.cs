@@ -203,6 +203,27 @@ public sealed class InstallerRunningWorkTests
         Assert.Matches(new Regex(@"#define RunningWorkWaitSeconds 600\b"), File.ReadAllText(Path.Combine(WindowsApp, "installer-running-work.iss")));
     }
 
+    /// <summary>
+    /// #779: a launcher typed by hand is only a PowerShell outside {app} for
+    /// its first seconds. It is looked for by its command line, and only one
+    /// of a working folder counts; what the code then does is the harness's.
+    /// </summary>
+    [Fact]
+    public void ALauncherOfAWorkingFolderIsLookedForToo()
+    {
+        Assert.Contains("Found := RwIsLauncher(Path, RwCommandLineOf(Handle));", Body(Include, "function RwLookUnder(const AppDir: String): Boolean;"));
+        string rule = Body(Include, "function RwIsLauncher(const Path, CommandLine: String): Boolean;");
+        Assert.Contains("DirExists(Folder + '\\courses')", rule);
+        // The command line the rule reads is the one the batch files write.
+        foreach (string launcher in new[] { "preview", "deploy" })
+        {
+            Assert.Contains($"'{launcher}.ps1'", rule);
+            string batch = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, launcher + ".bat"));
+            Assert.Contains("powershell -NoProfile -ExecutionPolicy Bypass -File \"%_PS1%\" %*", batch);
+            Assert.Contains($"set \"_PS1=%_SCRIPT_DIR%{launcher}.ps1\"", batch);
+        }
+    }
+
     [Fact]
     public void TheReopenedAppIsToldWhyInWordsItKnows()
     {
@@ -521,5 +542,72 @@ public sealed class InstallerRunningWorkTests
         Assert.Matches(new Regex(@"if \(\$sha -ne \$ArchiveSha256\) \{\s*throw "), fetch);
         // Checked BEFORE the zip is unpacked.
         Assert.True(fetch.IndexOf("if ($sha -ne $ArchiveSha256)", StringComparison.Ordinal) < fetch.IndexOf("Expand-Archive", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// #779: a copy of llama.cpp already in place is compared with the pinned
+    /// archive's contents, file by file, by the fetch and by publish.ps1. Run
+    /// for real on a folder of stand-ins: every pinned file missing or
+    /// different is named, and so is one the archive does not have.
+    /// </summary>
+    [Fact]
+    public void AnEngineAlreadyInPlaceIsCheckedAgainstThePinnedContents()
+    {
+        string vendor = Path.Combine(WindowsApp, "Vendor");
+        string fetch = PowerShellWithoutComments(File.ReadAllText(Path.Combine(vendor, "fetch-llama.ps1")));
+        Assert.True(fetch.IndexOf("Get-AssistantEngineDifferences $Destination", StringComparison.Ordinal)
+                    < fetch.IndexOf("exit 0", StringComparison.Ordinal), "a copy in place is accepted before it is checked");
+        string publish = PowerShellWithoutComments(File.ReadAllText(Path.Combine(WindowsApp, "publish.ps1")));
+        Assert.Contains("$differentVendor = Get-AssistantEngineDifferences (Join-Path $PSScriptRoot 'Vendor\\llama')", publish);
+        Assert.Contains("$differentPublished = Get-AssistantEngineDifferences (Join-Path $publishDir 'llama')", publish);
+
+        // A copy is filled and checked beside the engine's folder before the old
+        // one goes, so one that stops part way never leaves a partial engine.
+        int incomingChecked = fetch.IndexOf("Get-AssistantEngineDifferences $Incoming", StringComparison.Ordinal);
+        int oldRemoved = fetch.IndexOf("Remove-Item -LiteralPath $Destination -Recurse", StringComparison.Ordinal);
+        int putInPlace = fetch.IndexOf("Move-Item -LiteralPath $Incoming -Destination $Destination", StringComparison.Ordinal);
+        Assert.True(incomingChecked >= 0 && incomingChecked < oldRemoved && oldRemoved < putInPlace,
+                    "the engine's folder is replaced before what replaces it was checked");
+
+        if (!OperatingSystem.IsWindows()) return;
+        string folder = RunOwnedTempFolders.Create("plantoir-779-engine-");
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "llama-server.exe"), "not the pinned one");
+            File.WriteAllText(Path.Combine(folder, "stray.dll"), "stray");
+            string command = $". '{Path.Combine(vendor, "llama-files.ps1")}'; "
+                + "$AssistantEngineContents.Keys | ForEach-Object { if ($AssistantEngineContents[$_] -cnotmatch '^[0-9a-f]{64}$') { \"bad $_\" } }; "
+                + $"$found = Get-AssistantEngineDifferences '{folder}'; \"count $($AssistantEngineContents.Count) $($found.Count)\"; $found";
+            var start = new System.Diagnostics.ProcessStartInfo("powershell.exe") { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+            foreach (string argument in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command }) start.ArgumentList.Add(argument);
+            using var process = System.Diagnostics.Process.Start(start)!;
+            string said = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+
+            Assert.DoesNotContain("bad ", said);
+            Assert.Contains("count 52 53", said);
+            Assert.Contains("llama-server.exe is not the pinned one", said);
+            Assert.Contains("ggml-vulkan.dll is missing", said);
+            Assert.Contains("stray.dll is not in the pinned archive", said);
+        }
+        finally { try { Directory.Delete(folder, recursive: true); } catch { } }
+    }
+
+    /// <summary>
+    /// #779's review: <c>-Sign</c> signs the engine in the published folder, and
+    /// a build leaves a file that is not older than its source, so the last
+    /// publish's engine is taken away before the next build. Otherwise a second
+    /// signed publish from one clone is refused once everything has been built.
+    /// </summary>
+    [Fact]
+    public void ThePublishedEngineOfTheLastPublishGoesBeforeTheBuild()
+    {
+        string publish = Publish;
+        int removed = publish.IndexOf("if (Test-Path -LiteralPath $publishedEngine) { Remove-Item -LiteralPath $publishedEngine -Recurse -Force }", StringComparison.Ordinal);
+        Assert.Contains("$publishedEngine = Join-Path $PSScriptRoot \"$publishDir\\llama\"", publish);
+        Assert.True(removed >= 0 && removed < publish.IndexOf("dotnet publish Plantoir\\Plantoir.csproj", StringComparison.Ordinal),
+                    "the last publish's engine is still there when the app is built");
+        Assert.True(BraceDepthAt(publish, removed) == 0, "the last publish's engine is only sometimes taken away");
+        Assert.Contains("$($AssistantEngineContents.Count) files checked", publish);
     }
 }

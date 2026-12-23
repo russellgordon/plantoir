@@ -154,19 +154,23 @@ public sealed class LocalModel : IChatModel, IDisposable
     /// program's folder and <see cref="AppContext.BaseDirectory"/>, which are
     /// one folder in the installed app; under a test host on Windows ARM the
     /// running program is <c>dotnet.exe</c>, so only the base folder leads to
-    /// the repository's <c>Vendor\llama</c>. Then PATH.</para>
+    /// the repository's <c>Vendor\llama</c>. Climbing to that folder, and
+    /// then PATH, are for a development build only (#1036): an installed app
+    /// runs the one installed with it.</para>
     /// </summary>
     public static string? FindServer() =>
-        FindServer(Path.GetDirectoryName(Environment.ProcessPath), AppContext.BaseDirectory);
+        FindServer(Path.GetDirectoryName(Environment.ProcessPath), AppContext.BaseDirectory, DevelopmentBuild.IsThisOne);
 
-    /// <summary>The search as a function of its two roots, so a test can give it each.</summary>
-    internal static string? FindServer(string? processFolder, string? baseFolder)
+    /// <summary>The search as a function of its two roots and the kind of build, so a test can give it each.</summary>
+    internal static string? FindServer(string? processFolder, string? baseFolder, bool developmentBuild)
     {
         foreach (string root in ClaudeCodeLauncher.DistinctRoots(processFolder, baseFolder))
         {
-            string? found = FindServerUnder(root);
+            string? found = FindServerUnder(root, developmentBuild);
             if (found is not null) return found;
         }
+
+        if (!developmentBuild) return null;
 
         string paths = Environment.GetEnvironmentVariable("PATH") ?? "";
         foreach (string dir in paths.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
@@ -182,13 +186,15 @@ public sealed class LocalModel : IChatModel, IDisposable
         return null;
     }
 
-    private static string? FindServerUnder(string beside)
+    private static string? FindServerUnder(string beside, bool developmentBuild)
     {
         string inSubdir = Path.Combine(beside, "llama", "llama-server.exe");
         if (File.Exists(inSubdir)) return inSubdir;
 
         string directBeside = Path.Combine(beside, "llama-server.exe");
         if (File.Exists(directBeside)) return directBeside;
+
+        if (!developmentBuild) return null;
 
         // Walk up looking for Vendor\llama\llama-server.exe for dev/debug runs
         var directory = new DirectoryInfo(beside);

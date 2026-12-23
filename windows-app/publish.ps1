@@ -189,6 +189,12 @@ if (-not $WithoutAssistantEngine) {
     if ($missingVendor.Count -gt 0) {
         throw "windows-app\Vendor\llama is missing $($missingVendor -join ', '). Run windows-app\Vendor\fetch-llama.ps1 first (or pass -WithoutAssistantEngine for a developer's build that is never released)."
     }
+    # What they are, not only that they are there (#779).
+    . (Join-Path $PSScriptRoot 'Vendor\llama-files.ps1')
+    $differentVendor = Get-AssistantEngineDifferences (Join-Path $PSScriptRoot 'Vendor\llama')
+    if ($differentVendor.Count -gt 0) {
+        throw "windows-app\Vendor\llama is not the pinned llama.cpp: $($differentVendor -join '; '). Run windows-app\Vendor\fetch-llama.ps1, which fetches it again."
+    }
 }
 
 # ---- Signing preflight: fail in seconds, not after a minutes-long build ----
@@ -219,11 +225,17 @@ Write-Host "Publishing Plantoir $version" -ForegroundColor Green
 # with NETSDK1004 "Assets file ...\Plantoir.Mcp\obj\project.assets.json not
 # found" (measured 2026-11-12, #700). A restore that is already done costs
 # a second or two.
+$publishDir = "Plantoir\bin\Release\net9.0-windows10.0.19041.0\win-x64\publish"
+# The last publish's engine goes first (#779's review): -Sign signs its
+# llama-server.exe in the published folder, and a build copies only what is
+# newer than what is there, so a second signed publish kept the signed one and
+# was refused, after the whole build, as not the pinned one.
+$publishedEngine = Join-Path $PSScriptRoot "$publishDir\llama"
+if (Test-Path -LiteralPath $publishedEngine) { Remove-Item -LiteralPath $publishedEngine -Recurse -Force }
 dotnet restore Plantoir.Mcp\Plantoir.Mcp.csproj -r win-x64
 if ($LASTEXITCODE -ne 0) { throw "dotnet restore (Plantoir.Mcp) failed" }
 dotnet publish Plantoir\Plantoir.csproj -c Release -r win-x64
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
-$publishDir = "Plantoir\bin\Release\net9.0-windows10.0.19041.0\win-x64\publish"
 $pri = "Plantoir\bin\Release\net9.0-windows10.0.19041.0\win-x64\Plantoir.pri"
 if (Test-Path $pri) {
     Copy-Item $pri "$publishDir\resources.pri" -Force
@@ -254,7 +266,11 @@ if (-not $WithoutAssistantEngine) {
     if ($missingPublished.Count -gt 0) {
         throw "The published folder's llama\ is missing $($missingPublished -join ', '), so the installer would have no assistant engine. Run windows-app\Vendor\fetch-llama.ps1 and publish again."
     }
-    Write-Host "The assistant's engine is in the published folder (llama\, $($AssistantEngineFiles.Count) files checked)." -ForegroundColor Green
+    $differentPublished = Get-AssistantEngineDifferences (Join-Path $publishDir 'llama')
+    if ($differentPublished.Count -gt 0) {
+        throw "The published folder's llama\ is not the pinned llama.cpp: $($differentPublished -join '; '). Delete $publishDir and publish again."
+    }
+    Write-Host "The assistant's engine is in the published folder (llama\, $($AssistantEngineContents.Count) files checked)." -ForegroundColor Green
 }
 
 # No compiled Python in the recipe the app carries (#808).

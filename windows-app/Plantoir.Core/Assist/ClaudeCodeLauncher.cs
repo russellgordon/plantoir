@@ -71,8 +71,11 @@ public static class ClaudeCodeLauncher
     /// <summary>
     /// The MCP server, which ships beside the app.
     ///
-    /// The shipping case is the first line and the only one that matters to a
-    /// teacher. Everything after it is for running from a dev build, where the
+    /// Installed, it is the file beside the app and nothing else (#1036): a
+    /// search that climbed from there would reach folders another account on
+    /// the computer can write to, and run what it found as the teacher.
+    /// Everything wider is for a development build only
+    /// (<see cref="DevelopmentBuild"/>), where the
     /// two projects have separate output trees — and it SEARCHES rather than
     /// counting directories, because counting is what broke it: the fallback
     /// used to be a fixed number of "..", which was wrong for every layout
@@ -90,15 +93,26 @@ public static class ClaudeCodeLauncher
     /// nothing of Plantoir's is, so only the base folder leads to the server.</para>
     /// </summary>
     public static string? FindServer() =>
-        FindServer(Path.GetDirectoryName(Environment.ProcessPath), AppContext.BaseDirectory);
+        FindServer(Path.GetDirectoryName(Environment.ProcessPath), AppContext.BaseDirectory, DevelopmentBuild.IsThisOne);
 
     /// <summary>
-    /// The search itself, as a function of its two roots, so a test can give it
-    /// a process folder without the server and a base folder with it.
+    /// The search itself, as a function of its two roots and the kind of build,
+    /// so a test can give it a process folder without the server and a base
+    /// folder with it, and ask as an installed app.
     /// </summary>
-    internal static string? FindServer(string? processFolder, string? baseFolder)
+    internal static string? FindServer(string? processFolder, string? baseFolder, bool developmentBuild)
     {
         List<string> roots = DistinctRoots(processFolder, baseFolder);
+        if (!developmentBuild)
+        {
+            foreach (string root in roots)
+            {
+                string installed = Path.Combine(root, "plantoir-mcp.exe");
+                if (File.Exists(installed)) return installed;
+            }
+            return null;
+        }
+
         var candidates = new List<string>();
         foreach (string root in roots)
         {

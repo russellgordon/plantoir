@@ -50,7 +50,9 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { Write-Host "NO CSC at $csc; the harness cannot run."; exit 2 }
 
 # ---- Where everything goes ----------------------------------------------------
-$work = Join-Path $env:TEMP ('plantoir-installer-harness-build-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+# Never $env:TEMP, which is the 8.3 form (RUSSEL~1) for a long account name: a file's path
+# cut by that form's length no longer matches the installed tree's.
+$work = Join-Path "$env:LOCALAPPDATA\Temp" ('plantoir-installer-harness-build-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
 $appDir = Join-Path $env:LOCALAPPDATA 'Temp\plantoir-installer-harness\app'
 $record = Join-Path $env:TEMP 'plantoir-installer-harness\started.txt'
@@ -451,6 +453,44 @@ $cases['hand-build-and-preview'] = {
     [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and $ended -and $asked -and -not $node.HasExited -and $r.Seconds -ge 4); Detail = "exit $($r.Exit) in $($r.Seconds) s; server ended: $ended; the Retry/Cancel box asked (Cancel, its default): $asked; the build still running: $(-not $node.HasExited); tree byte-identical to version 1: $same" }
 }
 
+# A launcher typed at the command line, in its first seconds (#779): only its
+# PowerShell runs, and that is outside {app}. Waited for, then the install completes.
+function New-WorkingFolder([string]$name, [int]$seconds, [switch]$WithoutCourses) {
+    $folder = Join-Path $work $name
+    New-Item -ItemType Directory -Force $folder | Out-Null
+    if (-not $WithoutCourses) { New-Item -ItemType Directory -Force (Join-Path $folder 'courses') | Out-Null }
+    foreach ($script in 'preview.ps1', 'deploy.ps1') { Set-Content (Join-Path $folder $script) "Start-Sleep -Seconds $seconds" -Encoding ascii }
+    $folder
+}
+function Start-Launcher([string]$folder, [string]$script) {
+    Start-Process -FilePath powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$folder\$script`" EXC2O 1" -PassThru -WindowStyle Hidden
+}
+$cases['typed-launcher'] = {
+    param($setup)
+    Install-Version1
+    $launcher = Start-Launcher (New-WorkingFolder 'working folder' 12) 'deploy.ps1'
+    Start-Sleep 1
+    $r = Invoke-Version2 $setup "$updateArgs $returnTo" 'typed-launcher'
+    $v2 = Test-IsV2
+    $waited = (Select-String -Path $r.Log -Pattern 'waiting for .*powershell\.exe' -Quiet)
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 0) -and $v2 -and $waited -and $launcher.HasExited); Detail = "exit $($r.Exit) in $($r.Seconds) s; the launcher was waited for: $waited; it ended by itself: $($launcher.HasExited); tree is version 2: $v2" }
+    if (-not $launcher.HasExited) { $launcher.Kill() }
+}
+
+# Somebody else's deploy.ps1, in a folder that is no working folder: not waited for.
+$cases['another-programs-deploy'] = {
+    param($setup)
+    Install-Version1
+    $other = Start-Launcher (New-WorkingFolder 'another project' 120 -WithoutCourses) 'deploy.ps1'
+    Start-Sleep 1
+    $r = Invoke-Version2 $setup "$updateArgs $returnTo" 'another-programs-deploy'
+    $v2 = Test-IsV2
+    $waited = (Select-String -Path $r.Log -Pattern 'waiting for .*powershell\.exe' -Quiet)
+    $running = -not $other.HasExited
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 0) -and $v2 -and -not $waited -and $running); Detail = "exit $($r.Exit) in $($r.Seconds) s; waited for: $waited; still running: $running; tree is version 2: $v2" }
+    if ($running) { $other.Kill() }
+}
+
 # ---- Must-fail: break one rule, and the case it protects goes wrong -----------------
 $mustFails = @(
     @{ Name = 'no check at all'; Case = 'serve'
@@ -482,7 +522,15 @@ $mustFails = @(
     @{ Name = 'no grace after ending a preview (hand-run)'; Case = 'hand-preview'
        From = "  RwGraceAfterEndingMs = {#RunningWorkGraceAfterEndingMs};"
        To = "  RwGraceAfterEndingMs = 0;"
-       Expect = { param($r) $r.Exit -eq 7 } ; Says = 'round three''s W-preview: the box asks "still building or deploying" about a preview, and Cancel refuses' }
+       Expect = { param($r) $r.Exit -eq 7 } ; Says = 'round three''s W-preview: the box asks "still building or deploying" about a preview, and Cancel refuses' },
+    @{ Name = 'a launcher not looked for'; Case = 'typed-launcher'
+       From = "          Found := RwIsLauncher(Path, RwCommandLineOf(Handle));"
+       To = "          Found := False;"
+       Expect = { param($r) $r.Exit -eq 0 } ; Says = 'the copy starts while a launcher is about to build' },
+    @{ Name = 'any deploy.ps1 counted as a launcher'; Case = 'another-programs-deploy'
+       From = "            DirExists(Folder + '\courses');"
+       To = "            (DirExists(Folder + '\courses') or True);"
+       Expect = { param($r) $r.Exit -eq 7 } ; Says = 'another program''s deploy refuses the update' }
 )
 
 # ---- Run ----------------------------------------------------------------------------

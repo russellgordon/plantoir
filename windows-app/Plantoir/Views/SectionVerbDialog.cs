@@ -25,7 +25,7 @@ namespace Plantoir.Views;
 /// </summary>
 /// <remarks>
 /// <para>A stage changes by cancelling the button's own close
-/// (<c>args.Cancel</c>) and doing the work under its deferral, so the dialog
+/// (<c>args.Cancel</c>) and doing the work while it stays up, so the dialog
 /// stays up throughout. While a call runs, no button can be pressed and the
 /// dialog cannot be closed: a change half-seen is worse than a wait.</para>
 ///
@@ -1092,10 +1092,8 @@ internal sealed class SectionVerbDialog
 
     private async void PrimaryPressed(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        args.Cancel = true;
-        var deferral = args.GetDeferral();
-        try { await Advance(); }
-        finally { deferral.Complete(); }
+        args.Cancel = true;   // the press never closes the dialog, and holds no deferral across the work (#1064)
+        await Advance();
     }
 
     /// <summary>

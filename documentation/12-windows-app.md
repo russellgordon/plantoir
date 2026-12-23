@@ -222,8 +222,19 @@ tools' own runs) and `WaitUntilFinishedOrKill` looked at `IsRunning` every
 100 ms; they now end on `FinishRun`, which completes a task made at the start
 of each run. `WaitUntilFinishedOrKill`'s bound is the caller's and stays.
 
-Each run has a number. The reader (end of output) and the exit watcher (the
-process ended) both post a finish, and the first one wins; under the old
+Each run has a number. The reader finishes a run, at the end of its output;
+the exit watcher only closes the console once the script has ended, so the last
+line a script prints is always read first (#1100). The watcher has one last
+resort: if the output then stays open with nothing in it for 30 seconds (five
+once the teacher has pressed Cancel or Stop), it finishes the run with the
+script's own exit code, and the trail line says another program still held the
+output open. That can happen because `CreatePseudoConsole` makes an inheritable
+copy of the pipe's writing end for a moment, and a program Plantoir starts on
+another thread in that moment takes it along. Each thing read starts the count
+again, and a reader still busy is not counted at all. The accidental copy itself
+is not prevented: .NET starts every program with inheritance on and has no gate
+that Plantoir could share. A bounded wait can also finish a run, so two finishes
+can be posted and the first one wins; under the old
 100 ms look the second arrived long before anyone noticed the first, but a
 wait that resumes at once can start the next leg (a build's deploy, on the
 same runner) before it lands. So each posted finish carries its run's number
@@ -2270,7 +2281,7 @@ On Windows a rename onto a file another program has open without delete sharing 
 
 Lane F, 2026-11-21, from the second Windows VM.
 
-- **The tools server is looked for from two roots (#971).** `ClaudeCodeLauncher.FindServer` and `LocalModel.FindServer` search the running program's folder and `AppContext.BaseDirectory`. Under `dotnet test` on Windows ARM the running program is `C:\Program Files\dotnet\dotnet.exe` (`--arch x64` gives `…\dotnet\x64\dotnet.exe`), so a lookup beside the process alone found nothing and the door refused at its first check; the x64 PC's runner starts a `testhost.exe` from the test output folder, which hid it. In the installed app both roots are the `Plantoir.exe` folder. Rejected: searching wider (PATH, Program Files) for the tools server, which could find another install's server.
+- **The tools server is looked for from two roots (#971).** `ClaudeCodeLauncher.FindServer` and `LocalModel.FindServer` search the running program's folder and `AppContext.BaseDirectory`. Under `dotnet test` on Windows ARM the running program is `C:\Program Files\dotnet\dotnet.exe` (`--arch x64` gives `…\dotnet\x64\dotnet.exe`), so a lookup beside the process alone found nothing and the door refused at its first check; the x64 PC's runner starts a `testhost.exe` from the test output folder, which hid it. In the installed app both roots are the `Plantoir.exe` folder, and only the file beside the app is run (#1036): climbing to the folders above, and `PATH` for `llama-server.exe`, are for a Debug build only, decided when it is compiled (`DevelopmentBuild.IsThisOne`). Rejected: searching wider (PATH, Program Files) for the tools server, which could find another install's server.
 - **A test chooses the path lengths it exercises (#971).** `OutsideDoorTests`' deep shim folder is exactly 240 characters whatever `%TEMP%` is, under a run-owned root; the stub `node.exe` (a .NET Framework 4.8 program) starts from at most 252 characters and the test asserts it stays within that. Before, the account name decided it.
 - **The frontmatter oracle fails rather than hangs (#964).** A `multiprocessing.Pool` whose initializer raises replaces the dead worker for ever; the oracle imports in the parent first. Reading a child's stderr to its end waits on every process that inherited the handle, so `Ask` reads both streams in the background and waits on the parent's exit.
 - **The suite's settings folder and trail are the run's own (#916 items 3 and 4)**: `plantoir-tests-<pid>-<start ticks>` and `plantoir-tests-trail-<pid>-<start ticks>\activity.txt` under `%TEMP%`, removed at process exit; a crashed run's are left, and no run removes another's.
@@ -15293,6 +15304,7 @@ the harness's logs show the order). Then:
 | `plantoir-mcp.exe` | **refused at once**, as `InitializeSetup` already refuses (one may be publishing in a folder the app never opened, and it serves for days) | left to the `taskkill` at `ssInstall`, as before |
 | `Plantoir.exe` | waited for when there at the first look (the app still quitting) or a scheduled run; **one opened after the first look refuses at once** | waited for only with `--run-scheduled-deploy`; a window is Restart Manager's to close, as before |
 | anything else (a build's `python.exe` or `node.exe`, a deploy's `python.exe`, wrangler's `node.exe`) | **waited for, never ended** | the same |
+| a launcher (#779): `powershell.exe` outside `{app}`, started `-File` on the `preview.ps1` or `deploy.ps1` of a folder that holds both and `courses\` | **waited for, never ended** | the same |
 
 A silent install waits up to **ten minutes** (`RunningWorkWaitSeconds`, 600)
 and then REFUSES: `PrepareToInstall` returns its sentence, setup ends with
@@ -15325,6 +15337,18 @@ path under `/VERYSILENT /SUPPRESSMSGBOXES` with one `#define`
 (`RunningWorkSilent=False`, never set by `installer.iss`), so the box answers
 its default, Cancel, unseen and unheard, and a box that would have been shown
 is a refusal in its log.
+
+**A launcher is seen before it builds (#779).** For its first seconds, and
+between two of its steps, a launcher is only a PowerShell outside `{app}`, so
+the look also reads the command line of each `powershell.exe`. `preview.bat`,
+`deploy.bat` and Plantoir itself all start it `-File` on the launcher's full
+path. A preview's launcher ends by itself once its server is ended. Not seen:
+one typed at a PowerShell prompt (`.\deploy.ps1`), which runs inside that
+prompt; and a `deploy.ps1` in a folder without `courses\` and both launchers is
+somebody else's and does not hold an update. Rejected: a lease file the launcher
+writes (it is not written in the first moments either, and one left by a launcher
+that was killed would hold every update); two quiet looks a few seconds apart
+(a guessed time). Harness: `typed-launcher`, `another-programs-deploy`.
 
 **The rule that tells a preview from a build.** `--serve` as a whole token,
 the separator `preview.ps1` (`Test-IsServing`) and `scripts/stop_preview.py`
@@ -15492,6 +15516,9 @@ a developer and is refused with `-Sign`. `fetch-llama.ps1` now pins the zip:
 34,573,315 bytes, SHA-256 `8e03436c…391c14bc1`, GitHub's own digest for the
 b10435 asset (read with `gh release view`, 2026-11-12) and the zip the 1.9.3
 candidate was built from; a mismatch is refused before anything is unpacked.
+`-Sign` signs the published `llama-server.exe`, so `publish.ps1` takes the last
+publish's `llama\` away before it builds, or a second signed publish would be
+refused as not the pinned one (#779).
 Fetched on this PC with the pin: 52 files, 100,842,336 bytes. Both refusals
 were run (no `Vendor\llama`; `-Sign -WithoutAssistantEngine`) and stopped in
 seconds.

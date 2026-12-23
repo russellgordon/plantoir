@@ -82,6 +82,16 @@ public static class DialogButtons
         };
     }
 
+    /// <summary>
+    /// Grey the dialog's Close button, or bring it back: WinUI's dialog has no
+    /// setting for it. Escape still asks the dialog to close, so a dialog that
+    /// must stay also cancels its <c>Closing</c> (#1064).
+    /// </summary>
+    public static void EnableClose(ContentDialog dialog, bool enabled)
+    {
+        if (TemplatePart(dialog, "CloseButton") is Control close) close.IsEnabled = enabled;
+    }
+
     /// <summary>Put the focus on the dialog's Close button, the one Escape presses.</summary>
     public static void FocusTheCloseButton(ContentDialog dialog)
     {
