@@ -82,6 +82,10 @@ nonisolated enum ReferenceShelf {
         /// A reference course's FOLDER → the id of the made group it is in.
         var placements: [String: String] = [:]
 
+        /// An archive's file name → the group its course was in when Remove
+        /// Group took both (#1002): Archived shows the group from this.
+        var archivedGroups: [String: MadeGroup] = [:]
+
         /// The file's whole top level as it was read, so a key this app does
         /// not know survives a write. Empty for a new file.
         var keptTopLevel: [String: Any] = [:]
@@ -93,6 +97,10 @@ nonisolated enum ReferenceShelf {
         /// Entries of `placements` whose value is not a group id, written
         /// back as they were.
         var keptPlacementEntries: [String: Any] = [:]
+
+        /// Entries of `archivedGroups` that name no group, written back as
+        /// they were.
+        var keptArchivedGroupEntries: [String: Any] = [:]
 
         // MARK: - Computed properties
 
@@ -109,6 +117,7 @@ nonisolated enum ReferenceShelf {
         var isEmpty: Bool {
             return noYearGroupName == nil && groups.isEmpty && placements.isEmpty
                 && keptGroupEntries.isEmpty && keptPlacementEntries.isEmpty
+                && archivedGroups.isEmpty && keptArchivedGroupEntries.isEmpty
         }
 
         // MARK: - Initializer
@@ -587,6 +596,22 @@ nonisolated enum ReferenceShelf {
             }
         }
 
+        if let rawArchived = object["archivedGroups"] {
+            guard let map = rawArchived as? [String: Any] else {
+                return .unreadable
+            }
+            for (archiveName, value) in map {
+                if let group = value as? [String: Any],
+                   let id = group["id"] as? String, !id.isEmpty,
+                   let rawName = group["name"] as? String,
+                   !ReferenceShelf.normalizedName(rawName).isEmpty {
+                    arrangement.archivedGroups[archiveName] = MadeGroup(id: id, name: ReferenceShelf.normalizedName(rawName))
+                } else {
+                    arrangement.keptArchivedGroupEntries[archiveName] = value
+                }
+            }
+        }
+
         if version > ReferenceShelf.currentVersion {
             return .newer(arrangement)
         }
@@ -619,6 +644,16 @@ nonisolated enum ReferenceShelf {
         }
         object["placements"] = placements
 
+        var archivedGroups: [String: Any] = arrangement.keptArchivedGroupEntries
+        for (archiveName, group) in arrangement.archivedGroups {
+            archivedGroups[archiveName] = ["id": group.id, "name": group.name]
+        }
+        if archivedGroups.isEmpty {
+            object.removeValue(forKey: "archivedGroups")
+        } else {
+            object["archivedGroups"] = archivedGroups
+        }
+
         return try JSONSerialization.data(
             withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         )
@@ -632,6 +667,9 @@ nonisolated enum ReferenceShelf {
             return false
         }
         if first.groups != second.groups || first.placements != second.placements {
+            return false
+        }
+        if first.archivedGroups != second.archivedGroups {
             return false
         }
         if first.keptGroupEntries.count != second.keptGroupEntries.count {
@@ -653,7 +691,12 @@ nonisolated enum ReferenceShelf {
     /// there. A folder counts as there while a replace or an import of it is
     /// part way (its hidden folder exists), so a change made in another
     /// window at that moment does not take the course out of its group.
-    static func pruned(_ arrangement: Arrangement, folderIsThere: (String) -> Bool) -> Arrangement {
+    /// With them go the `archivedGroups` entries of an archive that is gone.
+    static func pruned(
+        _ arrangement: Arrangement,
+        folderIsThere: (String) -> Bool,
+        archiveIsThere: (String) -> Bool
+    ) -> Arrangement {
         var result: Arrangement = arrangement
         var kept: [String: String] = [:]
         for (folderName, id) in arrangement.placements {
@@ -666,6 +709,13 @@ nonisolated enum ReferenceShelf {
             kept[folderName] = id
         }
         result.placements = kept
+        var keptArchived: [String: MadeGroup] = [:]
+        for (archiveName, group) in arrangement.archivedGroups {
+            if archiveIsThere(archiveName) {
+                keptArchived[archiveName] = group
+            }
+        }
+        result.archivedGroups = keptArchived
         return result
     }
 }

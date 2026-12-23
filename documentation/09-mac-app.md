@@ -1536,7 +1536,7 @@ carries at most one key and the cancelling button leads, the action trails:
 
 | layout | cancelling button | action | Return | Escape |
 |---|---|---|---|---|
-| risky (`goAheadIsTheDefault` false): Replace It…, Remove Group, Start the Groups Again, the public-address warning | `role: .cancel`, `.keyboardShortcut(.cancelAction)` | a plain button, no key (`role: .destructive`, drawn red, until #987) | **nothing**: the sheet stays and nothing is answered | Cancel |
+| risky (`goAheadIsTheDefault` false): Replace It…, the public-address warning (Remove Group and Start the Groups Again until #1002) | `role: .cancel`, `.keyboardShortcut(.cancelAction)` | a plain button, no key (`role: .destructive`, drawn red, until #987) | **nothing**: the sheet stays and nothing is answered | Cancel |
 | going ahead is the default (`goAheadIsTheDefault` true): after Change Password | `role: .cancel`, `.keyboardShortcut(.cancelAction)` (Later) | `.defaultButton(isEnabled: true)`, Return (Share Again) | the action | the cancelling button |
 
 Before #973 the risky layout put the action first and Cancel second, on the
@@ -1632,12 +1632,9 @@ and the shelf's menu lines) now say no button is the default, Return does
 nothing and Cancel answers Escape. Where Microsoft's guidance differs is a
 question for #975.
 
-Three questions use it: Replace It… (`referenceCourses.replacing.wording`:
-`message`, then Being replaced, Kept on, Backed up first as, To undo), Remove
-Group (`referenceCourses.groups.wording.removeGroupSentence`, then where its
-courses go, none, one or many with no "(s)", and that no course is removed or
-changed) and Start the Groups Again (`startAgainSentence`, then why, the
-groups you made, what is kept, and that nothing inside the courses changes).
+Replace It… uses it (`referenceCourses.replacing.wording`: `message`, then
+Being replaced, Kept on, Backed up first as, To undo). Remove Group and Start
+the Groups Again did until #1002; both now act at once.
 The one-paragraph keys (`body`, `bodyWithoutADate`, `removeGroupMessageNone`,
 `…One`, `…Many`, `startAgainMessage`) are retired, not kept beside the new
 ones.
@@ -1679,7 +1676,7 @@ look, so AppKit draws its hover and pressed states, and Tab reaches it with
 keyboard navigation on; neither was measured in a unit test, which cannot
 hover or open a menu. `FactsQuestionTests` measures that the button is drawn
 inside the heading and enabled, and pins that both doors draw one list. A
-row's own group menu (Rename Group…, Remove Group…) and Move to Group stay on
+row's own group menu (Rename Group…, Remove Group) and Move to Group stay on
 the rows and in the Course menu: the heading's button is the door for the
 shelf as a whole.
 
@@ -13023,14 +13020,44 @@ exactly the shelf before groups, and that is the whole migration.**
 new function to a copy of the one it replaced (`referenceYearGroups`), title
 for title and course for course, and from an empty or an unreadable file too.
 
-**Groups are a view.** No group act renames, moves, removes or writes into a
-course folder, and the move and remove tests compare every file under
-`courses/` byte for byte before and after. Remove Group never removes a
-course: its courses go back to their year groups or the no-year group. An
-empty group goes at once ("Remove Group", no question, since nothing is lost);
-one that holds courses is asked about first ("Remove Group…", saying where
-they go), and the removal is refused with `removeWouldClash` when one of its
-courses would land beside another course of the same code.
+**Groups are a view, except when one is removed.** Making, renaming and
+moving into a group touch no course folder, and the move tests compare every
+file under `courses/` byte for byte before and after. Until #1002 Remove Group
+sent its courses back to their school years, asked first, and refused a clash.
+
+**Remove Group (#1002 b)** takes the group and every course in it to Archived,
+at once and with nothing asked, as the Finder does with a folder.
+`CourseArchiver.archiveAndRemoveGroup` archives every course first, then makes
+ONE step with no course: per course a `removeTree` held by its archive, that
+archive's move into Archived and its deploys set for later, then the shelf's
+file as one change (`ReferenceShelfStore.planGroupRemoval`). It never calls
+`forgetRemoved` per course: that decides from the file on disk, so a second
+call would plan over bytes the first has already changed. The shelf's lock is
+taken before the list's, and both are held inside one detached task, so the
+main actor never waits for a lock whose holder needs the main actor. Any
+failure before the step takes the new archives away again.
+
+Every course of the group is held whole, all or none, from the first look until
+the removal ends (`ScheduledDeployCleanup.removeGroup`, the lease its Undo takes,
+#1127): while one course is zipped, Preview, Back Up Now and Remove Course are
+greyed on the others too, and other programs see the lease. If this
+copy of Plantoir holds one already, nothing is removed and nothing is said;
+Remove Group is greyed by the same look. Another program's build or deploy is
+known only after the press, when its lease is read from disk, so it is said:
+`RefusedForAnotherChange.removeGroup`, Remove Course's sentence with the
+group's name (ruling 57), which a busy Undo list says too.
+
+`archivedGroups` in `reference-shelf.json` says which group each archive's
+course was in, for Archived to draw (1002-c). Restore takes its entry out in
+its own step. Delete Archive writes nothing: an entry whose archive is neither
+in Archived nor held for an Undo is pruned by the next change, as a placement
+of a missing folder is, so Undo Delete Archive finds it still there.
+
+Remove Group is greyed while a course of the group is busy or open in
+Obsidian, and Redo Remove Group while one is open in Obsidian: both by
+`ReferenceGroupObsidianHold.greys`, until Obsidian closes the course, with
+nothing asked (Russell's ruling 50). What is open is read again whenever Plantoir comes to the
+front, and once more at the press.
 
 **Where it is stored, and why there.** `courses/.internal/reference-shelf.json`
 (`ReferenceShelfStore`), beside `profile.json`, `timetable/` and `activity/`.
@@ -13055,7 +13082,7 @@ that could not read it.** Missing: the year layout, and the first change
 writes it. Unreadable (half synced, cut short, hand-edited): the year layout,
 and EVERY change is refused with `couldNotReadGroups`, which names the way
 out rather than saying "try again", since waiting does not help a hand-edited
-copy (implementation review M2). **The way out is Start the Groups Again…**,
+copy (implementation review M2). **The way out is Start the Groups Again** (it asked first until #1002),
 on the Reference Courses heading's menu only while the arrangement cannot be
 read, asked first (a facts sheet with no default button, #834 and #973). It MOVES the unreadable file aside to
 `reference-shelf.unreadable-<stamp>.json` beside it (`-2`, `-3`… when that
@@ -13189,7 +13216,7 @@ import, Keep a Copy and a backup restored where its course is gone without
   removed course comes back by its year, like every arrival.
 - **Withholding Remove Group while the group holds a course** (the plan's first
   answer): the teacher would move every course out by hand to get rid of a
-  group, when sending them back to their years is what removing it means.
+  group. Since #1002 they go to Archived with it.
 - **The Group picker at every door** (M8), **renamable year groups**,
   **nested groups**, **hand ordering** and **drag and drop** (Russell,
   2026-11-12, and the plan).

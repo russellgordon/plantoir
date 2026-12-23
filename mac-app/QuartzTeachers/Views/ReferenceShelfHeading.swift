@@ -4,7 +4,7 @@ import SwiftUI
 /// its right-click menu, and since #834 a small button that opens the SAME
 /// menu (Russell, 2026-11-13), so a teacher who never right-clicks finds New
 /// Reference Course…, New Group… and, while the arrangement cannot be read,
-/// Start the Groups Again…. The right-click and the Course menu stay.
+/// Start the Groups Again. The right-click and the Course menu stay.
 ///
 /// One list of items, `ReferenceShelfHeadingMenu`, is drawn by both, so the
 /// button can never offer something the right-click does not.
@@ -81,7 +81,7 @@ struct ReferenceShelfHeadingMenu: View {
             Text(refusal)
             if workspace.referenceShelf.mayStartAgain {
                 Button(ReferenceGroupWording.startAgainMenuItem) {
-                    workspace.isAskingToStartReferenceGroupsAgain = true
+                    workspace.startReferenceGroupsAgain()
                 }
                 .accessibilityIdentifier("startReferenceGroupsAgain")
             }

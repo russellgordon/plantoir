@@ -991,8 +991,8 @@
       "action" : "removeReferenceGroup",
       "files" : [
         {
-          "after" : "{\n  \"groups\" : [],\n  \"placements\" : {\n    \n  },\n  \"version\" : 1\n}",
-          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n    \"ICS3U-2025\" : \"g-0000c0de\"\n  },\n  \"version\" : 1\n}",
+          "after" : "{\n  \"groups\" : [],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
           "path" : "courses/.internal/reference-shelf.json"
         }
       ],
@@ -1012,19 +1012,10 @@
             "groups"
           ],
           "path" : "courses/.internal/reference-shelf.json"
-        },
-        {
-          "before" : "g-0000c0de",
-          "keyPath" : [
-            "placements",
-            "ICS3U-2025"
-          ],
-          "path" : "courses/.internal/reference-shelf.json"
         }
       ],
       "name" : "removeReferenceGroup",
       "ops" : [
-        "editJSON",
         "editJSON"
       ],
       "recomputes" : [

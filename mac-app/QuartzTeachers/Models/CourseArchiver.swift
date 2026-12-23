@@ -314,6 +314,105 @@ enum CourseArchiver {
         return archiveURL
     }
 
+    /// One course of a group being removed: its archive, where that is held
+    /// until the step lists it, and what the archive leaves out.
+    private struct TakenFromAGroup {
+
+        // MARK: - Stored properties
+
+        let course: Course
+
+        let archiveURL: URL
+
+        var heldArchiveURL: URL?
+
+        var leftOutZip: URL?
+    }
+
+    /// Archives and removes a made group and every course in it (#1002).
+    /// Returns the archives that were written.
+    ///
+    /// **One step** with no course, made of what `archiveAndRemoveCourse`
+    /// plans for each course: every course is archived first, then each
+    /// folder is a `removeTree` held by its archive, with its archive's move
+    /// into Archived; the deploys set for later; and the shelf's file, as
+    /// ONE change (`ReferenceShelfStore.planGroupRemoval`). All or none.
+    ///
+    /// A failure before the step is made leaves the courses, the group and
+    /// Archived as they were: the archives just made go again. The shelf's
+    /// lock is taken before the list's and held off the main actor, from the
+    /// reading of the shelf's file until the step is made.
+    @discardableResult
+    static func archiveAndRemoveGroup(
+        withID groupID: String,
+        courses: [Course],
+        coursesDirectoryURL: URL,
+        deploysToTurnOff: [DeployToTurnOff] = [],
+        places: UndoExternalPlaces = UndoAppPreferences(),
+        moment: Date = Date(),
+        beforeRemoving: () throws -> Void = {}
+    ) async throws -> [URL] {
+        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+        let step: JournaledStep = JournaledStep(
+            workingFolder: workingFolderURL, maker: ReferenceShelfStore.menu(ReferenceShelfStore.removeGroupAction)
+        )
+        step.places = places
+        var taken: [TakenFromAGroup] = []
+        do {
+            for course in courses {
+                let archiveURL: URL = try await archiveCourse(course, coursesDirectoryURL: coursesDirectoryURL, moment: moment)
+                taken.append(TakenFromAGroup(course: course, archiveURL: archiveURL))
+            }
+            try beforeRemoving()
+            for index in taken.indices {
+                let course: Course = taken[index].course
+                taken[index].leftOutZip = try await holdingWhatTheArchiveLeavesOut(
+                    of: course.directoryURL, heldBy: taken[index].archiveURL, rule: .courseFolder, course: course,
+                    coursesDirectoryURL: coursesDirectoryURL, into: step
+                )
+                taken[index].heldArchiveURL = try await holdingTheArchiveForItsMove(
+                    taken[index].archiveURL, coursesDirectoryURL: coursesDirectoryURL, into: step
+                )
+            }
+            for deploy in deploysToTurnOff {
+                step.setExternal(deploy.target, from: deploy.value, to: nil)
+            }
+            var archiveNames: [String: String] = [:]
+            for one in taken {
+                archiveNames[one.course.code] = one.archiveURL.lastPathComponent
+            }
+            let namesByFolder: [String: String] = archiveNames
+            try await Task.detached(priority: .userInitiated) {
+                let shelfLock: ReferenceShelfStore.HeldLock = ReferenceShelfStore.HeldLock(
+                    on: coursesDirectoryURL.appendingPathComponent(".internal")
+                )
+                defer {
+                    shelfLock.release()
+                }
+                try ReferenceShelfStore.planGroupRemoval(
+                    withID: groupID, archiveNames: namesByFolder, coursesDirectoryURL: coursesDirectoryURL, into: step
+                )
+                try step.make()
+            }.value
+        } catch {
+            for one in taken {
+                letGoOfLeftOut(one.leftOutZip, after: error)
+                // `letGoOfLeftOut`'s own rule: nothing a step that may be on
+                // the list names is deleted.
+                letGoOfLeftOut(one.heldArchiveURL, after: error)
+                letGoOfLeftOut(one.archiveURL, after: error)
+            }
+            throw error
+        }
+        ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
+        var archiveURLs: [URL] = []
+        for one in taken {
+            BuildOutputLocation.discardBuild(forWorkingFolder: workingFolderURL, courseCode: one.course.code)
+            archiveURLs.append(one.archiveURL)
+        }
+        return archiveURLs
+    }
+
     /// Archives and removes one section folder, and takes that section
     /// out of the course's saved settings so it stops being listed.
     /// `beforeRemoving` runs after the zip and before anything is deleted, as
@@ -981,6 +1080,9 @@ enum CourseArchiver {
         zipper.waitUntilExit()
         if zipper.terminationStatus != 0 {
             let data: Data = errors.fileHandleForReading.readDataToEndOfFile()
+            // A zip that left something out is not a copy of the course: it
+            // never stays in the list (#1002).
+            try? FileManager.default.removeItem(at: archiveURL)
             throw couldNotWriteTheArchive(status: zipper.terminationStatus, zipSaid: data)
         }
         return archiveURL

@@ -548,40 +548,6 @@ final class QuestionKeysTests: XCTestCase {
 
     // MARK: - Tests
 
-    func testReturnDoesNothingAndEscapeIsCancelOnTheRemoveGroupQuestion() throws {
-        let root: URL = try FixtureWorkspace.materialize()
-        rootURL = root
-        let question: FactsQuestion = ReferenceGroupWording.removeGroupQuestion(group: "Electives", courseCount: 0)
-        try checkReturnDoesNothingAndEscapeCancels(what: "Remove Group", question: question) {
-            let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
-            workspace.workspaceURL = root
-            workspace.removeGroupRequest = ReferenceShelfGroup(
-                group: ReferenceShelf.Group(place: .made("g-0000a001"), title: "Electives", folderNames: []),
-                courses: []
-            )
-            let before: String = trailNow
-            let window: NSWindow = windowShowing(Color.white.modifier(ReferenceGroupPresenter()).environment(workspace))
-            return (window: window,
-                    stillAsked: { return workspace.removeGroupRequest != nil },
-                    wentAhead: { return self.trailNow != before || workspace.referenceGroupProblem != nil })
-        }
-    }
-
-    func testReturnDoesNothingAndEscapeIsCancelOnStartTheGroupsAgain() throws {
-        let root: URL = try FixtureWorkspace.materialize()
-        rootURL = root
-        try checkReturnDoesNothingAndEscapeCancels(what: "Start the Groups Again", question: ReferenceGroupWording.startAgainQuestion) {
-            let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
-            workspace.workspaceURL = root
-            workspace.isAskingToStartReferenceGroupsAgain = true
-            let before: String = trailNow
-            let window: NSWindow = windowShowing(Color.white.modifier(ReferenceGroupPresenter()).environment(workspace))
-            return (window: window,
-                    stillAsked: { return workspace.isAskingToStartReferenceGroupsAgain },
-                    wentAhead: { return self.trailNow != before || workspace.referenceGroupProblem != nil })
-        }
-    }
-
     func testReturnDoesNothingAndEscapeIsCancelOnTheReplaceWarning() {
         checkReturnDoesNothingAndEscapeCancels(what: "Replace It…", question: QuestionKeysTests.replaceQuestion()) {
             let replaced: Answers = Answers()
@@ -808,7 +774,7 @@ final class QuestionKeysTests: XCTestCase {
             questionsFound += text.components(separatedBy: "FactsQuestionSheet(").count - 1
             presentedSo += text.components(separatedBy: ".factsQuestionSheet(").count - 1
         }
-        XCTAssertEqual(questionsFound, 5, "the five questions: Remove Group, Start the Groups Again, Replace It…, the public-address warning, after Change Password")
+        XCTAssertEqual(questionsFound, 3, "the three questions: Replace It…, the public-address warning, after Change Password")
         XCTAssertEqual(presentedSo, questionsFound, "a question is presented with a bare .sheet")
     }
 

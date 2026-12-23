@@ -205,18 +205,7 @@ final class ReferenceShelfTests: XCTestCase {
             ("renameGroupTitle", ReferenceGroupWording.renameGroupTitle),
             ("renameButton", ReferenceGroupWording.renameButton),
             ("removeGroupMenuItem", ReferenceGroupWording.removeGroupMenuItem),
-            ("removeGroupAskingMenuItem", ReferenceGroupWording.removeGroupAskingMenuItem),
-            ("removeGroupTitle", ReferenceGroupWording.removeGroupTitle(group: "{group}")),
-            ("removeGroupSentence", ReferenceGroupWording.removeGroupSentence),
-            ("removeGroupCoursesLabel", ReferenceGroupWording.removeGroupCoursesLabel),
-            ("removeGroupCoursesNone", ReferenceGroupWording.removeGroupCourses(courseCount: 0)),
-            ("removeGroupCoursesOne", ReferenceGroupWording.removeGroupCourses(courseCount: 1)),
-            ("removeGroupCoursesMany", ReferenceGroupWording.removeGroupCoursesMany(count: 0).replacingOccurrences(of: "0", with: "{count}")),
-            ("removeGroupStaysLabel", ReferenceGroupWording.removeGroupStaysLabel),
-            ("removeGroupStaysValue", ReferenceGroupWording.removeGroupStaysValue),
-            ("removeButton", ReferenceGroupWording.removeButton),
             ("cancelButton", ReferenceGroupWording.cancelButton),
-            ("removeWouldClash", ReferenceGroupWording.removeWouldClash(group: "{group}", course: "{course}", target: "{target}")),
             ("couldNotRemoveTitle", ReferenceGroupWording.couldNotRemoveTitle(group: "{group}")),
             ("moveToGroupMenuItem", ReferenceGroupWording.moveToGroupMenuItem),
             ("couldNotMoveTitle", ReferenceGroupWording.couldNotMoveTitle(course: "{course}")),
@@ -227,17 +216,6 @@ final class ReferenceShelfTests: XCTestCase {
             ("nameIsTooLong", ReferenceGroupWording.nameIsTooLong),
             ("nameIsAYear", ReferenceGroupWording.nameIsAYear),
             ("startAgainMenuItem", ReferenceGroupWording.startAgainMenuItem),
-            ("startAgainTitle", ReferenceGroupWording.startAgainTitle),
-            ("startAgainSentence", ReferenceGroupWording.startAgainSentence),
-            ("startAgainWhyLabel", ReferenceGroupWording.startAgainWhyLabel),
-            ("startAgainWhyValue", ReferenceGroupWording.startAgainWhyValue),
-            ("startAgainOwnGroupsLabel", ReferenceGroupWording.startAgainOwnGroupsLabel),
-            ("startAgainOwnGroupsValue", ReferenceGroupWording.startAgainOwnGroupsValue),
-            ("startAgainKeptLabel", ReferenceGroupWording.startAgainKeptLabel),
-            ("startAgainKeptValue", ReferenceGroupWording.startAgainKeptValue),
-            ("startAgainCoursesLabel", ReferenceGroupWording.startAgainCoursesLabel),
-            ("startAgainCoursesValue", ReferenceGroupWording.startAgainCoursesValue),
-            ("startAgainButton", ReferenceGroupWording.startAgainButton),
             ("couldNotStartAgainTitle", ReferenceGroupWording.couldNotStartAgainTitle),
             ("nameIsTaken", ReferenceGroupWording.nameIsTaken(name: "{name}")),
             ("couldNotReadGroups", ReferenceGroupWording.couldNotReadGroups),
@@ -254,19 +232,9 @@ final class ReferenceShelfTests: XCTestCase {
         }
         XCTAssertEqual(ReferenceGroupWording.courses(1), "1 course")
         XCTAssertEqual(ReferenceGroupWording.courses(3), "3 courses")
-        XCTAssertTrue(ReferenceGroupWording.removeGroupCourses(courseCount: 3).hasPrefix("3 courses, back"))
-        for count in [0, 1, 2, 7] {
-            XCTAssertFalse(ReferenceGroupWording.removeGroupCourses(courseCount: count).contains("(s)"))
-        }
-        // #834: each question is one sentence, then its facts as rows.
-        let removal: FactsQuestion = ReferenceGroupWording.removeGroupQuestion(group: "Electives", courseCount: 2)
-        XCTAssertEqual(removal.message, ReferenceGroupWording.removeGroupSentence)
-        XCTAssertEqual(removal.rows.count, 2)
-        XCTAssertEqual(removal.rows[0].value, ReferenceGroupWording.removeGroupCoursesMany(count: 2))
-        XCTAssertEqual(ReferenceGroupWording.startAgainQuestion.rows.count, 4)
-        for retired in ["removeGroupMessageNone", "removeGroupMessageOne", "removeGroupMessageMany", "startAgainMessage"] {
-            XCTAssertNil(wording[retired], "\(retired) was retired by #834")
-        }
+        // Neither asks anything (#1002), so neither ends in three dots.
+        XCTAssertFalse(ReferenceGroupWording.removeGroupMenuItem.hasSuffix("…"))
+        XCTAssertFalse(ReferenceGroupWording.startAgainMenuItem.hasSuffix("…"))
         XCTAssertFalse(
             ReferenceGroupWording.couldNotReadGroups.localizedCaseInsensitiveContains("try again"),
             "Waiting does not help an unreadable arrangement; the sentence names the way out."
@@ -293,7 +261,7 @@ final class ReferenceShelfTests: XCTestCase {
 
     func testEveryReadingCaseHolds() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try ReferenceShelfTests.shelfFormat()["readingCases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 15, "a case was added or lost; the README census counts them")
+        XCTAssertEqual(cases.count, 17, "a case was added or lost; the README census counts them")
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             var data: Data?
@@ -329,6 +297,11 @@ final class ReferenceShelfTests: XCTestCase {
                 }
             }
             XCTAssertEqual(shown, expect["placements"] as? [String: String], name)
+            var archived: [String: String] = [:]
+            for (archiveName, group) in arrangement.archivedGroups {
+                archived[archiveName] = group.name
+            }
+            XCTAssertEqual(archived, expect["archivedGroups"] as? [String: String] ?? [:], name)
         }
     }
 
@@ -670,55 +643,55 @@ final class ReferenceShelfTests: XCTestCase {
         }
     }
 
-    func testEveryRemoveCaseHolds() throws {
+    func testEveryRemoveCaseHolds() async throws {
         let block: [String: Any] = try XCTUnwrap(try ReferenceShelfTests.groupRules()["removeCases"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
         XCTAssertEqual(cases.count, 4, "a case was added or lost; the README census counts them")
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             try prepareCoursesFolder()
+            UndoJournalLocation.folderOverride = rootURL.appendingPathComponent("list")
+            BuildOutputLocation.buildsRootOverride = rootURL.appendingPathComponent("builds")
+            defer {
+                UndoJournalLocation.folderOverride = nil
+                BuildOutputLocation.buildsRootOverride = nil
+            }
             let entries: [ReferenceShelf.Entry] = try ReferenceShelfTests.entries(testCase["courses"])
             for entry in entries {
                 try writeReferenceCourse(folder: entry.folderName, code: entry.displayCode, year: entry.schoolYear)
             }
             try writeShelfFile(testCase["file"])
-            let fileBefore: Data? = try? Data(contentsOf: shelfFileURL)
-            let coursesBefore: [String: Data] = everyCourseFile()
-            let before: ReferenceShelf.Arrangement = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL).arrangement
-            let removing: String = try XCTUnwrap(testCase["remove"] as? String)
-            let id: String = try XCTUnwrap(ReferenceShelfTests.madeGroupID(named: removing, in: before))
-
-            let refusal: ReferenceShelfRefusal? = ReferenceShelfStore.removeGroup(
-                withID: id, coursesDirectoryURL: coursesDirectoryURL, entries: entries
-            )
-
-            XCTAssertEqual(everyCourseFile(), coursesBefore, "\(name): a course folder changed - Remove Group removed a course.")
-            for entry in entries {
-                XCTAssertTrue(
-                    FileManager.default.fileExists(
-                        atPath: coursesDirectoryURL.appendingPathComponent(entry.folderName).appendingPathComponent("course_config.json").path
-                    ),
-                    "\(name): \(entry.folderName) is gone."
-                )
+            for launcher in ["preview.sh", "deploy.sh"] {
+                try Data("#!/bin/bash\n".utf8)
+                    .write(to: coursesDirectoryURL.deletingLastPathComponent().appendingPathComponent(launcher))
             }
+            let removing: String = try XCTUnwrap(testCase["remove"] as? String)
+            let workspace: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: coursesDirectoryURL.deletingLastPathComponent())
+            let group: ReferenceShelfGroup = try UndoActionStepsTests.shelfGroup(named: removing, in: workspace)
+
+            await workspace.removeReferenceGroup(group, runner: FakeLaunchControl())
+
+            XCTAssertNil(workspace.referenceGroupProblem, name)
             let after: ReferenceShelf.Arrangement = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL).arrangement
             var names: [String] = []
             for group in after.groups {
                 names.append(group.name)
             }
             XCTAssertEqual(names, testCase["expectGroupNames"] as? [String], name)
-            XCTAssertEqual(ReferenceShelfTests.whereEach(entries, in: after), testCase["expectGroups"] as? [String: String], name)
-            if testCase["expect"] as? String == "refused" {
-                XCTAssertEqual(try? Data(contentsOf: shelfFileURL), fileBefore, name)
-                XCTAssertTrue(refusal?.sentence.hasPrefix(
-                    ReferenceGroupWording.removeWouldClash(group: "From colleagues", course: "ICS3U", target: "2025–26")
-                ) ?? false, "\(name): \(String(describing: refusal))")
-                XCTAssertTrue(trail.contains("did not remove the group \"From colleagues\""), trail)
-            } else {
-                XCTAssertNil(refusal, name)
-                XCTAssertTrue(trail.contains("removed the group \"\(removing)\""), trail)
-                XCTAssertTrue(trail.contains("no course was removed"), trail)
+            var staying: [ReferenceShelf.Entry] = []
+            for entry in entries {
+                if FileManager.default.fileExists(atPath: coursesDirectoryURL.appendingPathComponent(entry.folderName).path) {
+                    staying.append(entry)
+                }
             }
+            XCTAssertEqual(ReferenceShelfTests.whereEach(staying, in: after), testCase["expectGroups"] as? [String: String], name)
+            var archived: [String] = []
+            for item in workspace.archivedItems {
+                archived.append(item.courseCode)
+                XCTAssertEqual(after.archivedGroups[item.fileURL.lastPathComponent]?.name, removing, name)
+            }
+            XCTAssertEqual(archived.sorted(), testCase["expectArchived"] as? [String], name)
+            XCTAssertTrue(trail.contains("removed the group \"\(removing)\""), trail)
         }
     }
 
@@ -956,23 +929,6 @@ final class ReferenceShelfTests: XCTestCase {
                 XCTAssertEqual(try? Data(contentsOf: internalURL.appendingPathComponent(keptName)), data, "\(name): an earlier copy was written over.")
             }
         }
-    }
-
-    /// Both of the groups' questions are facts sheets (#834), where no
-    /// button is the default and Cancel answers Escape (#973); the keys are
-    /// pressed for real in `QuestionKeysTests`. This pins the shape the
-    /// contract's rule names.
-    func testBothQuestionsAreFactsSheetsWithNoDefaultButton() throws {
-        let url: URL = ReferenceShelfTests.repositoryURL()
-            .appendingPathComponent("mac-app/QuartzTeachers/Views/Wizard/ReferenceGroupPresenter.swift")
-        let text: String = try String(contentsOf: url, encoding: .utf8)
-        XCTAssertEqual(text.components(separatedBy: "FactsQuestionSheet(").count - 1, 2,
-                       "the removal question and the start-again question")
-        XCTAssertNil(text.range(of: ".alert(\n                ReferenceGroupWording.removeGroupTitle"), "the removal question is an alert again")
-        let rule: String = try XCTUnwrap(
-            (try ReferenceShelfTests.groupRules()["wording"] as? [String: Any])?["rule"] as? String
-        )
-        XCTAssertTrue(rule.contains("No button is the default, so Return does nothing; Cancel answers Escape"), rule)
     }
 
     // MARK: - The three arrival doors, for real (implementation review L5)

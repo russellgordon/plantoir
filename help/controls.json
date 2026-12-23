@@ -1949,34 +1949,6 @@
    },
    "windows": null
   },
-  "referenceShelfRemoveGroupAskingMenuItem": {
-   "label": "Remove Group\u2026",
-   "mac": {
-    "wording": "ReferenceGroupWording.removeGroupAskingMenuItem"
-   },
-   "windows": null
-  },
-  "removeGroupQuestionItsCoursesRow": {
-   "label": "Its courses",
-   "mac": {
-    "wording": "ReferenceGroupWording.removeGroupCoursesLabel"
-   },
-   "windows": null
-  },
-  "removeGroupQuestionTheCoursesThemselvesRow": {
-   "label": "The courses themselves",
-   "mac": {
-    "wording": "ReferenceGroupWording.removeGroupStaysLabel"
-   },
-   "windows": null
-  },
-  "removeGroupQuestionRemoveGroupButton": {
-   "label": "Remove Group",
-   "mac": {
-    "wording": "ReferenceGroupWording.removeButton"
-   },
-   "windows": null
-  },
   "referenceShelfMoveToGroupMenuItem": {
    "label": "Move to Group",
    "mac": {
@@ -1985,16 +1957,9 @@
    "windows": null
   },
   "referenceShelfStartTheGroupsAgainMenuItem": {
-   "label": "Start the Groups Again\u2026",
+   "label": "Start the Groups Again",
    "mac": {
     "wording": "ReferenceGroupWording.startAgainMenuItem"
-   },
-   "windows": null
-  },
-  "startTheGroupsAgainQuestionStartAgainButton": {
-   "label": "Start Again",
-   "mac": {
-    "wording": "ReferenceGroupWording.startAgainButton"
    },
    "windows": null
   },

@@ -6951,12 +6951,12 @@ third piece lists the work.
   unreadable or newer file is never written; unknown keys and entries are
   kept; one lock and an atomic write per change); `SidebarPane.Reference.cs`
   drawing year groups, made groups A to Z and the renamable no-year group;
-  New Group…, Rename Group…, Remove Group (its courses go back to their
-  years) and Move to Group ▸ on the row and in the Course menu; the Group
+  New Group…, Rename Group…, Remove Group (its courses go to
+  Archived with it, in one step, #1002) and Move to Group ▸ on the row and in the Course menu; the Group
   picker in the wizard's reference mode only; the shelf rule by group; the
   placement every arriving door writes and Remove Course forgets
   (`groups.arrivals`, plan review H2); the summary's group line; fold state
-  for made groups; Start the Groups Again… for an arrangement that cannot
+  for made groups; Start the Groups Again for an arrangement that cannot
   be read (`referenceShelf.startingAgain`: moved aside, never deleted; a newer
   version's file never moved); the name cleaned by `courseNameCharacters`,
   #780's rule, before it is checked (`char.IsControl` alone is not it); six

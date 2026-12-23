@@ -123,6 +123,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
             "restoreCourse": RefusedForAnotherChange.restoreCourse(course: "{CODE}", listIsBusy: false),
             "renameCourse": RefusedForAnotherChange.renameCourse(course: "{CODE}", listIsBusy: false),
             "removeCourse": RefusedForAnotherChange.removeCourse(course: "{CODE}", listIsBusy: false),
+            "removeGroup": RefusedForAnotherChange.removeGroup(group: "{group}", listIsBusy: false),
             "removeSection": RefusedForAnotherChange.removeSection(section: 0, course: "{CODE}", listIsBusy: false)
                 .replacingOccurrences(of: "Section 0", with: "Section {N}"),
             "copyPage": RefusedForAnotherChange.copyPage(page: "{page}", course: "{CODE}", listIsBusy: false),

@@ -1421,14 +1421,12 @@ struct SidebarView: View {
             .accessibilityIdentifier("renameReferenceGroup-\(group.id)")
         }
         if group.group.isMade {
-            let holdsACourse: Bool = workspace.referenceGroupHoldsACourse(group)
-            Button(
-                holdsACourse ? ReferenceGroupWording.removeGroupAskingMenuItem : ReferenceGroupWording.removeGroupMenuItem,
-                systemImage: "folder.badge.minus"
-            ) {
-                workspace.askToRemoveReferenceGroup(group)
+            Button(ReferenceGroupWording.removeGroupMenuItem, systemImage: "folder.badge.minus") {
+                Task { @MainActor in
+                    await workspace.removeReferenceGroup(group)
+                }
             }
-            .disabled(!workspace.referenceGroupsMayChange)
+            .disabled(!workspace.mayRemoveReferenceGroup(group))
             .accessibilityIdentifier("removeReferenceGroup-\(group.id)")
         }
     }

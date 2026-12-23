@@ -109,6 +109,11 @@ nonisolated struct RefusedForAnotherChange: Error, LocalizedError, Equatable {
         return "\(course) could not be removed " + ending(course: course, listIsBusy: listIsBusy)
     }
 
+    /// Remove Course's sentence with the group's name (Russell's ruling 57).
+    static func removeGroup(group: String, listIsBusy: Bool) -> String {
+        return removeCourse(course: group, listIsBusy: listIsBusy)
+    }
+
     static func removeSection(section: Int, course: String, listIsBusy: Bool) -> String {
         return "Section \(section) could not be removed " + ending(course: course, listIsBusy: listIsBusy)
     }

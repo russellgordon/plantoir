@@ -409,7 +409,7 @@ enum CourseRestorer {
                 on: coursesDirectoryURL.appendingPathComponent(".internal")
             )
             let shelfWillChange: Bool = ReferenceShelfStore.planArrival(
-                of: item.courseCode, coursesDirectoryURL: coursesDirectoryURL, into: step
+                of: item.courseCode, restoredFrom: archiveName, coursesDirectoryURL: coursesDirectoryURL, into: step
             )
             // Before the step, as the swap threw them away just before its
             // first move (the #909 plan review, M9): no built site is left

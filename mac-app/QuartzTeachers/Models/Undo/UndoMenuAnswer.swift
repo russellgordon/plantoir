@@ -108,6 +108,11 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
     /// The line under the greyed item (#1071 D5), or nil.
     var reason: String? = nil
 
+    /// Where the courses are that a Redo Remove Group would take out; empty
+    /// for any other step. The menu greys it while one is open in Obsidian
+    /// (`ReferenceGroupObsidianHold`).
+    var groupCoursePaths: [String] = []
+
     // MARK: - Computed properties
 
     /// This answer greyed, its title kept, with `reason` under it (#1071
@@ -122,6 +127,7 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
         greyed.settingKey = settingKey
         greyed.actionKey = actionKey
         greyed.reason = reason
+        greyed.groupCoursePaths = groupCoursePaths
         return greyed
     }
 
@@ -162,7 +168,7 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
         if let folder = step.workingFolder, let root = resolveRoot(folder) {
             path = FolderIdentity.canonicalPath(root.standardizedFileURL.path)
         }
-        return UndoMenuJudgedAnswer(
+        var titled: UndoMenuJudgedAnswer = UndoMenuJudgedAnswer(
             isEnabled: isEnabled,
             title: UndoMenuTitles.word(direction) + " " + name,
             course: step.course,
@@ -174,6 +180,15 @@ nonisolated struct UndoMenuJudgedAnswer: Equatable, Sendable {
             section: step.section,
             actionKey: step.action?.key
         )
+        if direction == .forward && step.action?.key == "removeReferenceGroup",
+           let folder = step.workingFolder, let root = resolveRoot(folder) {
+            for op in step.ops where op.knownKind == .removeTree {
+                if let coursePath = op.path {
+                    titled.groupCoursePaths.append(root.appendingPathComponent(coursePath).path)
+                }
+            }
+        }
+        return titled
     }
 
     /// The key a Settings change sets (its `preference:<key>` op), or nil

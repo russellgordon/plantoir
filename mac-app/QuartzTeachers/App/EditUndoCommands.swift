@@ -239,6 +239,11 @@ final class EditUndoCommandsModel {
     /// the items are drawn again (focus itself is not observed).
     private(set) var focusChanges: Int = 0
 
+    /// The vaults open in Obsidian now; a test names its own.
+    @ObservationIgnored var openVaultPaths: @MainActor () -> [String] = { () -> [String] in
+        return FolderActions.openVaultPathsNow
+    }
+
     @ObservationIgnored let focus: @MainActor () -> EditUndoFocus
 
     /// The list's move, run off the main actor, of the step the item named
@@ -615,10 +620,22 @@ final class EditUndoCommandsModel {
         if direction == .backward {
             answer = answers.undo
         }
+        if direction == .forward && redoIsHeldByObsidian(menuState.judged.redo) {
+            return EditUndoItem(title: answer.title, isEnabled: false, route: .greyed)
+        }
         if answer.isEnabled {
             return EditUndoItem(title: answer.title, isEnabled: true, route: .theList)
         }
         return EditUndoItem(title: answer.title, isEnabled: false, route: .greyed, reason: answer.reason)
+    }
+
+    /// Whether a Redo Remove Group waits for a course open in Obsidian: read
+    /// each time the menu is drawn, and only when that is the step named.
+    func redoIsHeldByObsidian(_ judged: UndoMenuJudgedAnswer) -> Bool {
+        if judged.groupCoursePaths.isEmpty {
+            return false
+        }
+        return ReferenceGroupObsidianHold.greys(coursePaths: judged.groupCoursePaths, openVaultPaths: openVaultPaths())
     }
 
     /// Runs the item chosen, judged again now: the field's own undo, or the
@@ -857,7 +874,7 @@ final class EditUndoCommandsModel {
         if direction == .backward {
             judged = answers.undo
         }
-        if !judged.isEnabled {
+        if !judged.isEnabled || (direction == .forward && redoIsHeldByObsidian(judged)) {
             return EditUndoForTheWindow.greyed
         }
         // The title as the menu would draw it with the window's folder and

@@ -4,9 +4,9 @@ import XCTest
 /// #1127: a step with no course whose `removeTree` ops take out several
 /// courses holds every one of them, all or none, while it is undone, redone
 /// or recovered, and every reference course its Undo brings back is locked
-/// again before the courses are let go. Nothing in the app makes such a
-/// step yet, so each test builds it as Remove Course builds its own: each
-/// course archived first, then one step through `JournaledStep`, on real
+/// again before the courses are let go. Remove Group makes such a step
+/// (`RemoveGroupTests`); these tests build it by hand, as Remove Course
+/// builds its own: each course archived first, then one step through `JournaledStep`, on real
 /// folders with the list in a folder of its own.
 @MainActor
 final class UndoStepHoldsEveryCourseTests: XCTestCase {

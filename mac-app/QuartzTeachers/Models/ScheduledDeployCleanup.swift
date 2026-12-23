@@ -417,6 +417,170 @@ enum ScheduledDeployCleanup {
         return RemovalResult(stoppedSections: stopped, didRemove: true, problem: nil)
     }
 
+    /// Removes a made group with every course in it, their scheduled
+    /// deploys turned off, in one step (#1002). `stoppedCourses` in the
+    /// result are the courses a deploy set for later was turned off for.
+    static func removeGroup(
+        withID groupID: String,
+        named groupName: String,
+        courses: [Course],
+        coursesDirectoryURL: URL,
+        runner: LaunchControlRunning = LaunchControl()
+    ) async -> GroupRemovalResult {
+        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: runner))
+        var plannedByCourse: [(course: Course, planned: PlannedDeploys)] = []
+        var deploys: [CourseArchiver.DeployToTurnOff] = []
+        for course in courses {
+            if let renaming = folderRenameRefusal(course, workingFolderURL: workingFolderURL) {
+                return GroupRemovalResult(problem: renaming)
+            }
+            if isBusy(course, workingFolderURL: workingFolderURL) {
+                return GroupRemovalResult(problem: removalWaitsWhileBusy(course: course.displayCode))
+            }
+            let agents: [ScheduledDeploy.Agent] = agentsOwnedBy(
+                courseCode: course.code, sectionNumber: nil, inWorkingFolder: workingFolderURL
+            )
+            let planned: PlannedDeploys = planTurningOff(agents, places: places)
+            if !planned.unreadableSections.isEmpty {
+                return GroupRemovalResult(
+                    problem: couldNotTurnItOff(courseCode: course.code, sections: planned.unreadableSections)
+                )
+            }
+            plannedByCourse.append((course: course, planned: planned))
+            deploys.append(contentsOf: planned.deploys)
+        }
+        // Every course is held whole until the removal ends, all or none, as
+        // its Undo holds them (#1127): while one is zipped, nothing starts on
+        // another. Nothing is awaited between the look and the taking.
+        let leases: [UndoStepLease] = leasesOfAGroup(courses, workingFolderURL: workingFolderURL)
+        if isAnyHeldInThisCopy(leases) {
+            return GroupRemovalResult(wasHeld: true)
+        }
+        for lease in leases {
+            CourseActivity.beginUndoMove(lease)
+        }
+        defer {
+            for lease in leases {
+                CourseActivity.endUndoMove(lease)
+            }
+        }
+        // Known only now, so no menu item could be greyed by it: it is said.
+        if await isAnyBuiltElsewhere(leases) {
+            return GroupRemovalResult(problem: RefusedForAnotherChange.said(
+                RefusedForAnotherChange.removeGroup(group: groupName, listIsBusy: false)
+            ))
+        }
+        do {
+            try await CourseArchiver.archiveAndRemoveGroup(
+                withID: groupID, courses: courses, coursesDirectoryURL: coursesDirectoryURL,
+                deploysToTurnOff: deploys, places: places
+            ) {
+                for course in courses {
+                    if isBusy(course, workingFolderURL: workingFolderURL) {
+                        throw BecameBusy(sentence: removalWaitsWhileBusy(course: course.displayCode))
+                    }
+                }
+            }
+        } catch {
+            if let refusal = error as? ReferenceShelfRefusal {
+                return GroupRemovalResult(problem: refusal.sentence)
+            }
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                return GroupRemovalResult(problem: RefusedForAnotherChange.said(RefusedForAnotherChange.removeGroup(
+                    group: groupName, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                )))
+            }
+            guard let first = plannedByCourse.first else {
+                return GroupRemovalResult(problem: ReferenceGroupWording.couldNotSaveGroups)
+            }
+            // A deploy that could not be turned off is named by its course.
+            for one in plannedByCourse {
+                for deploy in one.planned.deploys {
+                    if case JournaledStepError.refused(.couldNotWrite(deploy.target, _, _), _) = error {
+                        return GroupRemovalResult(
+                            problem: failedRemoval(courseCode: one.course.code, planned: one.planned, error: error).problem
+                        )
+                    }
+                }
+            }
+            return GroupRemovalResult(
+                problem: failedRemoval(courseCode: first.course.code, planned: first.planned, error: error).problem
+            )
+        }
+        var stoppedCourses: [String] = []
+        for one in plannedByCourse {
+            let stopped: [Int] = noteTurnedOff(one.planned, because: .courseWasRemoved, courseCode: one.course.code)
+            if !stopped.isEmpty {
+                stoppedCourses.append(one.course.displayCode)
+            }
+        }
+        return GroupRemovalResult(didRemove: true, stoppedCourses: stoppedCourses)
+    }
+
+    /// The whole-course lease of each course of a group.
+    static func leasesOfAGroup(_ courses: [Course], workingFolderURL: URL) -> [UndoStepLease] {
+        let folderPath: String = FolderIdentity.canonicalPath(workingFolderURL.path)
+        var leases: [UndoStepLease] = []
+        for course in courses {
+            leases.append(UndoStepLease(folderPath: folderPath, courseCode: course.code.uppercased(), section: nil))
+        }
+        return leases
+    }
+
+    /// Whether anything this copy of Plantoir is doing, an Undo among it,
+    /// holds one of `leases`: what Remove Group is greyed by.
+    static func isAnyHeldInThisCopy(_ leases: [UndoStepLease]) -> Bool {
+        let holds: UndoHoldsInThisCopy = UndoHoldsInThisCopy.now()
+        for lease in leases {
+            for work in holds.held where lease.meets(
+                folderPath: work.folderPath, courseCode: work.courseCode, section: work.section
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Whether another program is building or deploying one of the courses,
+    /// read off the main actor. An outside assistant's session holds back no
+    /// removal (#458's ruling 2), and neither does a preview only up there.
+    @concurrent
+    nonisolated private static func isAnyBuiltElsewhere(_ leases: [UndoStepLease]) async -> Bool {
+        for lease in leases {
+            let coursesDirectory: URL = URL(fileURLWithPath: lease.folderPath, isDirectory: true)
+                .appendingPathComponent("courses", isDirectory: true)
+            for holding in WorkLeaseFiles.heldElsewhere(courseCode: lease.courseCode, coursesDirectory: coursesDirectory) {
+                let kind: String = holding.kind.lowercased()
+                if kind == WorkLeaseFiles.buildKind || kind == WorkLeaseFiles.publishKind {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    /// What became of a group's removal.
+    struct GroupRemovalResult {
+
+        // MARK: - Stored properties
+
+        /// True when the group and all its courses are in Archived; false
+        /// when nothing was removed.
+        var didRemove: Bool = false
+
+        /// The courses, as a teacher reads them, a deploy set for later was
+        /// turned off for.
+        var stoppedCourses: [String] = []
+
+        /// Why nothing was removed, in words for the teacher.
+        var problem: String?
+
+        /// True when this copy of Plantoir held a course of the group for
+        /// other work, so nothing was removed and nothing is said: Remove Group is greyed meanwhile.
+        var wasHeld: Bool = false
+    }
+
     /// The deploys set for later a removal turns off, each planned as an
     /// `external` op of its step (#899 u7-3), and the sections whose
     /// deploy's files cannot be read now.
