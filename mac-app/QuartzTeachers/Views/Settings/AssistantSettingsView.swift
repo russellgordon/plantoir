@@ -14,11 +14,11 @@ struct AssistantSettingsView: View {
     // MARK: - Stored properties
 
     /// What is on this Mac and what may be done about it.
-    @State private var library: AssistModelLibrary = AssistModelLibrary()
+    @State var library: AssistModelLibrary = AssistModelLibrary()
 
     /// The download the teacher pressed Remove beside, while the question
     /// about it is asked (#987, D22).
-    @State private var removing: AssistModelTier?
+    @State var removing: AssistModelTier?
 
     // MARK: - Computed properties
 

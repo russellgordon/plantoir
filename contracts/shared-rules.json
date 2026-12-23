@@ -44026,7 +44026,7 @@
         "passwordRule": "8 to 64 printable ASCII characters (space to ~)"
       },
       "stopSharing": {
-        "questionRowsWhy": "Asked in the question sheet, its facts as rows (Russell, R43-86, 2026-12-23: rows everywhere). In this order; a label is written here without the colon each app draws after it, and VoiceOver or Narrator reads label, value with no colon. No button is red and none is the default: Return answers nothing, Escape is Cancel. The sentence is words.stopMessage; {address} is the year's own address.",
+        "questionRowsWhy": "Asked in the question sheet, its facts as rows (Russell, R43-86, 2026-12-23: rows everywhere). In this order; a label is written here without the colon each app draws after it, and VoiceOver or Narrator reads label, value with no colon. No button is red and none is the default: Return answers nothing, Escape is Cancel. The sentence is words.stopMessage; {address} is the year's own address, and with no address known the Address row is not drawn.",
         "questionRows": [
           {
             "label": "Address",
@@ -44117,7 +44117,7 @@
         "listNotShareable": "These plans were not shared, because the list of files to share named a file Plantoir cannot share."
       },
       "trail": {
-        "rule": "Four events (activityTrail.mustRecord): unit plans shared, unit plan share refused, unit plan sharing stopped, and since #833 unit plan password changed. The shared line says how many documents went and how many were held back, never a file's name. Never the address (its suffix is a line of defence, and the trail goes into problem reports), never a username or a password. Cancel at the warning or the Stop Sharing alert writes nothing."
+        "rule": "Four events (activityTrail.mustRecord): unit plans shared, unit plan share refused, unit plan sharing stopped, and since #833 unit plan password changed. The shared line says how many documents went and how many were held back, never a file's name. Never the address (its suffix is a line of defence, and the trail goes into problem reports), never a username or a password. Cancel at the warning or the Stop Sharing question writes nothing."
       },
       "rejected": [
         "one site per course with no year (707c's assumption; Russell, 2026-11-12: one per school year)",
