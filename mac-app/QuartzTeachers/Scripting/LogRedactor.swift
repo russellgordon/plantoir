@@ -91,10 +91,11 @@ nonisolated enum LogRedactor {
     /// before the length rule, which runs last, so that a value with a
     /// label round it is removed WITH its label kept.
     ///
-    /// Every rule is linear in the length of the line (#853 round 2), but
-    /// for `basicAuthHeader` on `Authorization:` and thousands of spaces,
-    /// which no line of the product's holds: a
-    /// trail line of 100,000 characters took more than 90 seconds in the
+    /// Every rule is linear in the length of the line (#853 round 2). Two
+    /// were not on thousands of blanks after `Authorization:` or
+    /// `account id` until #1141, because `\s*x?\s*` can split one run of
+    /// blanks anywhere: write `\s*(?:x\s*)?`.
+    /// A trail line of 100,000 characters took more than 90 seconds in the
     /// email rule alone before, and the app's write waits for it.
     /// `ProblemReportTests.testNoRuleTakesLongerThanLinearTime`.
     static let patternRules: [RedactionRule] = [
@@ -211,17 +212,17 @@ nonisolated enum LogRedactor {
         // names it).
         RedactionRule(
             name: "basicAuthHeader",
-            pattern: #"(?i)(\bAuthorization["']?\s*[:=]\s*["']?\s*Basic\s+)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Basic\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
+            pattern: #"(?i)(\bAuthorization["']?\s*[:=]\s*(?:["']\s*)?Basic\s+)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Basic\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
             replacement: "$1" + removedToken
         ),
         RedactionRule(
             name: "bearerHeader",
-            pattern: #"(?i)\bBearer\s+(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Basic\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
+            pattern: #"(?i)\bBearer\s+(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Basic\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
             replacement: "Bearer " + removedToken
         ),
         RedactionRule(
             name: "labelledSecret",
-            pattern: #"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s*)(?>(?:["'][ \t]*)?(?:Basic\s+)*)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
+            pattern: #"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s*)(?>(?:["'][ \t]*)?(?:Basic\s+)*)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
             replacement: "$1" + removedToken
         ),
         RedactionRule(
@@ -236,7 +237,7 @@ nonisolated enum LogRedactor {
         ),
         RedactionRule(
             name: "accountIdentifier",
-            pattern: #"(?i)(account\s*id\s*[:=]?\s*)[A-Za-z0-9]{16,}"#,
+            pattern: #"(?i)(account\s*id\s*(?:[:=]\s*)?)[A-Za-z0-9]{16,}"#,
             replacement: "$1" + removedAccount
         ),
         // The ID inside a Cloudflare API path (#773, proposed from Windows

@@ -16902,7 +16902,8 @@ Every rule, on 26 such lines at 10,000 and at 100,000 characters (the best
 of three), now grows by at most 10.7 times, which is linear. One shape is not,
 and is older than this work: `Authorization:` followed by spaces and nothing
 else, in `basicAuthHeader` (2,000 spaces 0.08 s, 8,000 1.6 to 2.0 s, measured
-by the review of #942's batch). No product line has it, so it is left.
+by the review of #942's batch). No product line has it, so it was
+left then; #1141 closed it, below.
 
 The email rule could start a match at every character of a long run of
 address characters and read the rest of the run again from each; it now
@@ -17130,7 +17131,7 @@ keep it certain:
 
 If the rules still cannot finish, no one line is to blame (a label, then
 hundreds of thousands of blank lines). The whole text is then replaced by
-`[removed: token]`. No pattern changed.
+`[removed: token]`. No pattern changed for this.
 
 Measured with the old and the new file compiled alone: all 80 short contract
 cases right in both; 60,000 generated texts of 3 to 14 pieces, line breaks
@@ -17148,6 +17149,17 @@ the patterns so that they use no room, which cannot be done for the home-folder
 rules' groups and would have to be proved again for every later rule; and
 applying every rule line by line always, which loses a value written on the
 line below its label.
+
+**Two rules that read a run of blanks again from every place in it (#1141).**
+`basicAuthHeader` on `Authorization:` and `accountIdentifier` on `account id`
+grew with the square of the number of blanks after the label: 2,000 took 0.08
+s, 8,000 1.3 s, 16,000 5.5 s. The cause is `\s*[:=]?\s*`, where one run can be
+split anywhere. Written `\s*(?:[:=]\s*)?` it reads the same lines and has one
+way to do it; the account part of the three label rules' refusals had the same
+fault. 16,000 blanks now take 0.007 s. All 80 short cases, the 60,000 texts
+above and 60,000 more made of blanks, quotes and these labels come out byte for
+byte as before. Two `longValueCases` with a time limit, and two shapes in
+`testNoRuleTakesLongerThanLinearTime`, hold it.
 
 `ruleOrder.cases` has a third line, `password: teacher@school.example`: the
 pinned order says a password was removed, and an order with `emailAddress`
