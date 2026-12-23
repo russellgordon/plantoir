@@ -32,3 +32,9 @@ additional destination's switch no longer waits for a typed folder). Its contrac
 settings loses the deploy folder.
 
 Until 986-b, Save's own "held back" line still names a missing Account ID or folder; 986-b removes it.
+
+Seen in a running build on 2026-12-23 (own test folder, own state folder): the missing folder's row, the
+menu showing the folder entry while the chooser is open and going back on Cancel with the file unchanged,
+Deploy greyed for the missing folder and enabled once it was made. Not seen: a folder that cannot be
+written to in the real chooser, and whether a greyed folder can still be opened there to reach a writable
+one inside it (`/Users`, for example); Apple's page for `panel(_:shouldEnable:)` does not say.

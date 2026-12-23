@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Shows a folder's location the way Finder's Path Bar does: each
 /// ancestor folder with its real Finder icon and localized name,
@@ -106,7 +107,7 @@ struct FinderPathBarView: View {
                         Image(systemName: "folder.badge.questionmark")
                             .foregroundStyle(.secondary)
                     } else {
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: ancestorPaths[index]))
+                        Image(nsImage: FinderPathBarView.icon(forFolder: ancestorPaths[index]))
                             .resizable()
                             .frame(width: 16, height: 16)
                     }
@@ -146,6 +147,15 @@ struct FinderPathBarView: View {
 
     func crumbIsQuestioned(at index: Int) -> Bool {
         return lastCrumbIsQuestioned && index == ancestorPaths.count - 1
+    }
+
+    /// The folder's own Finder icon, or a plain folder for one that is gone,
+    /// which the Finder's lookup would draw as a blank document.
+    static func icon(forFolder path: String) -> NSImage {
+        if FileManager.default.fileExists(atPath: path) {
+            return NSWorkspace.shared.icon(forFile: path)
+        }
+        return NSWorkspace.shared.icon(for: UTType.folder)
     }
 
     /// Opens a folder in Finder, as double-clicking it there would.

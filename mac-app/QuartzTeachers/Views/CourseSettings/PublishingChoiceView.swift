@@ -549,6 +549,9 @@ private struct LocalFolderDetailFields: View {
                             lastCrumbIsQuestioned: shown.trail == .questioned,
                             identifier: trailIdentifier
                         )
+                        // A form greys a row's value; this is the working
+                        // folder's trail, drawn as it is there.
+                        .foregroundStyle(Color.primary)
                     }
                     Button("Choose…") {
                         choose()
