@@ -92,16 +92,12 @@ public sealed partial class CourseSettingsView : UserControl
     private bool _listeningForOtherActions;
     private bool _hasBeenShown;
 
-    /// <summary>
-    /// A page looks once as it appears: a change an earlier page of the
-    /// course could not write is still in its settings. One being written now
-    /// says for itself how it ended.
-    /// </summary>
+    /// <summary>The page's one look as it appears (<see cref="SettingsAutosave.WriteWhatAnEarlierPageLeft"/>).</summary>
     private void WriteWhatAnEarlierPageLeft()
     {
         if (_hasBeenShown) return;
         _hasBeenShown = true;
-        if (!SettingsAutosave.AnyIsWriting) _autosave.ValuesChanged();
+        _ = _autosave.WriteWhatAnEarlierPageLeft(isStillShown: () => ReferenceEquals(PageOnScreen, this));
     }
 
     /// <summary>The Rename folder started from this page's sheet, if any (#899 W8b-20a2): what the page's going away halts.</summary>

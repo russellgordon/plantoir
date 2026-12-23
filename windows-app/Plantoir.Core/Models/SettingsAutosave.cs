@@ -248,6 +248,20 @@ public sealed class SettingsAutosave
         }
     }
 
+    /// <summary>
+    /// A page looks once as it appears: a change an earlier page of its course
+    /// could not write is still in its settings. The look waits for every
+    /// write in hand, whichever course or window it is of, and is never
+    /// skipped: one of this course that fails meanwhile has said so to this
+    /// page (<see cref="AnEarlierPageCouldNotWrite"/>) and is not tried twice.
+    /// </summary>
+    /// <param name="isStillShown">Asked once those writes have ended: a page left meanwhile leaves the look to the course's next one.</param>
+    public async Task WriteWhatAnEarlierPageLeft(Func<bool> isStillShown)
+    {
+        await Task.CompletedTask;
+        if (!AnyIsWriting && isStillShown()) ValuesChanged();
+    }
+
     /// <summary>The settings were read again, as after an Undo: what now holds what the file holds waits for nothing.</summary>
     public void SettingsWereReadAgain()
     {

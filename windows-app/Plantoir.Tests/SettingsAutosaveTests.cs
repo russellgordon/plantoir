@@ -657,6 +657,106 @@ public sealed class SettingsAutosaveTests : IDisposable
         Assert.Equal("en-CA", (string?)OnDisk()["locale"]);
     }
 
+    /// <summary>
+    /// The review's M1: a change of this course was not written, and its page
+    /// is opened again while ANOTHER course's change is being written. It
+    /// looks once that write has ended, if it is still the page shown.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APageOpenedWhileAnotherCourseIsWrittenLooksOnceThatWriteEnds(bool stillShown)
+    {
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Refused));
+        await InTheWindow(() => Set("locale", "en-CA"));
+        OpenThePage();
+
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var otherForm = new JObject { ["course_name"] = "Functions" };
+        var otherFile = (JObject)otherForm.DeepClone();
+        var other = new SettingsAutosave(() => otherForm, () => otherFile, async _ =>
+        {
+            await held.Task;
+            otherFile = (JObject)otherForm.DeepClone();
+            return new(SettingsAutosave.Outcome.Done);
+        }, _alerts.Add);
+
+        string? whileItIsWritten = null;
+        await InTheWindow(async () =>
+        {
+            otherForm["course_name"] = "Relations";
+            other.ValuesChanged();
+            Task look = _autosave.WriteWhatAnEarlierPageLeft(() => stillShown);
+            whileItIsWritten = (string?)OnDisk()["locale"];
+            held.SetResult();
+            await look;
+            await other.WhenEverythingIsWritten();
+        });
+
+        Assert.Equal("en-US", whileItIsWritten);
+        Assert.Equal("Relations", (string?)otherFile["course_name"]);
+        Assert.Equal(stillShown ? "en-CA" : "en-US", (string?)OnDisk()["locale"]);
+    }
+
+    /// <summary>An earlier page of the SAME course still writing: its failure is said to the new page, which does not try it a second time by itself.</summary>
+    [Fact]
+    public async Task AnEarlierPagesChangeThatFailsWhileTheNewPageWaitsToLookIsNotTriedTwice()
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        SettingsAutosave earlier = _autosave;
+        _answers.Enqueue(async () =>
+        {
+            await held.Task;
+            _autosave.AnEarlierPageCouldNotWrite();   // the page's OfferTryAgain, before the write ends
+            return new(SettingsAutosave.Outcome.Refused);
+        });
+        await InTheWindow(async () =>
+        {
+            Set("locale", "en-CA");
+            OpenThePage();
+            Task look = _autosave.WriteWhatAnEarlierPageLeft(() => true);
+            held.SetResult();
+            await look;
+            await earlier.WhenEverythingIsWritten();
+        });
+        Assert.Single(_asked);
+        Assert.True(_autosave.HasSomethingToTryAgain);
+    }
+
+    [Fact]
+    public async Task TheRowComesBackAfterPutItBackWhenAnEarlierChangeStillWaits()
+    {
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Failed));
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Failed));
+        await InTheWindow(() =>
+        {
+            _autosave.EditBegan("name", "course_name");
+            Set("course_name", "Typed");
+            _autosave.EditEnded("name");   // Return: the field keeps the keyboard
+        });
+        _tryAgain.Clear();
+
+        _answers.Enqueue(() =>
+        {
+            Values["show_reading_time"] = false;   // Put It Back, which took the row away
+            return Task.FromResult(new SettingsAutosave.Attempt(SettingsAutosave.Outcome.StoppedPartWay));
+        });
+        await InTheWindow(() => Set("show_reading_time", true));
+
+        Assert.True(_autosave.HasSomethingToTryAgain);
+        Assert.True(Assert.Single(_tryAgain), "the page was not told that a change still waits");
+    }
+
+    /// <summary>The Preview button follows the previews themselves, not the press that finds none (<c>settingsPreviewAgainNothingOpen</c>).</summary>
+    [Fact]
+    public void ThePreviewButtonGreysWhenTheLastPreviewStops()
+    {
+        Assert.Contains("CourseActivity.PreviewChanged += OnPreviewChanged;", View);
+        Assert.Contains("CourseActivity.PreviewChanged -= OnPreviewChanged;", View);
+        Assert.Contains("private void OnPreviewChanged() => DispatcherQueue?.TryEnqueue(GreyPreviewIfNoneIsOpen);", View);
+        Assert.Contains("if (_strip.PreviewCanBePressed && OpenPreviewsOfThisCourse().Count == 0) Show(_strip.OnceThePreviewStopped());", View);
+    }
+
     /// <summary>What no model test sees: the row, its button, the alerts on the course's page, and no trace of Save or Revert.</summary>
     [Fact]
     public void ThePageOffersTryAgainAndHasNoSaveAndNoRevert()
@@ -671,6 +771,7 @@ public sealed class SettingsAutosaveTests : IDisposable
         Assert.Contains("everythingIsWritten: NothingToTryAgain);", View);
         Assert.Contains("(PageOnScreen ?? this).XamlRoot", View);
         Assert.DoesNotContain("CourseSettings,", AppSource("MainWindow.Menus.cs"));
+        Assert.DoesNotMatch(@"Add\(new MenuFlyoutSeparator\(\)\);\s*\w+\.Add\(new MenuFlyoutSeparator", AppSource("MainWindow.Menus.cs"));
         // Nothing here asks the disk about the deploy folder.
         Assert.DoesNotContain("DeployFolderProblem", View);
     }

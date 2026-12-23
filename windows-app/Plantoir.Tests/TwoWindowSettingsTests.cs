@@ -119,6 +119,10 @@ public class TwoWindowSettingsTests : IDisposable
         Assert.True(windowC.RereadIfNothingUnsaved(ConfigPath));
         Assert.Equal(3, ((JArray)windowC.Values["hidden"]!).Count);
 
+        // Put It Back reads the file again this way.
+        windowB.RevertToFile(ConfigPath);
+        Assert.Equal(3, ((JArray)windowB.Values["hidden"]!).Count);   // A's hides, not B's remembered one
+        Assert.False(windowB.HasUnsavedChanges);
     }
 
     /// <summary>

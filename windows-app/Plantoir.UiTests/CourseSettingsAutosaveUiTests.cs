@@ -49,6 +49,23 @@ public class CourseSettingsAutosaveUiTests
                     (app.Window.Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault ?? "nothing"));
     }
 
+    /// <summary>A control that writes as it is first drawn would now reach the file: a course and a club, whose pages differ, each opened and left alone.</summary>
+    [UiFact]
+    public void OpeningACourseOrAClubWritesNothing()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        foreach (string code in new[] { CourseFixtures.NeverAsked, CourseFixtures.Club })
+        {
+            string path = Path.Combine(app.WorkspacePath, "courses", code, "course_config.json");
+            string opened = Bytes(path);
+            Assert.NotEqual("", opened);
+            app.SelectCourse(code);
+            app.Find("courseNameField", "Course name");
+            Thread.Sleep(2000);   // TextChanged arrives late in WinUI (plan review L9)
+            Assert.Equal(opened, Bytes(path));
+        }
+    }
+
     [UiFact]
     public void AChangeIsInTheFileWithNoSavePressedAndGoesOnBeingWrittenAfterAnUndo()
     {
