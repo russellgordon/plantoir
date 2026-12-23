@@ -152,8 +152,8 @@ final class UndoInTheBoxTests: XCTestCase {
         return value(of: box, in: try CourseConfiguration(contentsOf: course.configFileURL))
     }
 
-    /// Gives the box the keyboard and hands over what is typed into.
-    func startTyping(in box: Box, of course: Course, in window: NSWindow) throws -> NSTextView {
+    /// The box itself, once it is drawn with the text it starts with.
+    func drawn(_ box: Box, in window: NSWindow) throws -> NSView {
         var found: NSView? = nil
         try wait(box.key + " is drawn", until: {
             for candidate in boxes(in: window.contentView) {
@@ -163,7 +163,12 @@ final class UndoInTheBoxTests: XCTestCase {
             }
             return found != nil
         })
-        XCTAssertTrue(window.makeFirstResponder(try XCTUnwrap(found, box.key)))
+        return try XCTUnwrap(found, box.key)
+    }
+
+    /// Gives the box the keyboard and hands over what is typed into.
+    func startTyping(in box: Box, of course: Course, in window: NSWindow) throws -> NSTextView {
+        XCTAssertTrue(window.makeFirstResponder(try drawn(box, in: window)))
         let autosave: SettingsAutosave = session.autosave(for: course)
         try wait(box.key + " has the keyboard", until: { return autosave.keysBeingTyped == [box.key] })
         let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView, box.key)
@@ -374,35 +379,108 @@ final class UndoInTheBoxTests: XCTestCase {
         try checkUndoToTheStoredText(UndoInTheBoxTests.footer)
     }
 
-    // MARK: - Undo, then leave the form
+    // MARK: - Undo with the keyboard in another box
 
-    /// Closing the window with the keyboard still in the box.
-    func testUndoThenCloseTheWindow() throws {
-        let course: Course = try makeClub()
-        let window: NSWindow = settingsForm(of: course)
-        let box: Box = UndoInTheBoxTests.courseName
-        _ = try typeTwiceAndUndoOnce(in: box, of: course, in: window)
-        window.close()
-        try waitForEveryWrite()
-        XCTAssertEqual(try valueInTheFile(of: box, for: course), box.holds + "a")
-        XCTAssertEqual(try stepCount(), 1)
-    }
-
-    /// What a quit calls, with the keyboard still in the box
-    /// (`AppDelegate.applicationShouldTerminate`).
-    func testUndoThenQuit() throws {
+    /// The boxes of one window share one undo manager, so Undo in a box may
+    /// take back what was typed in the box before it. Whatever it does, and
+    /// whatever Redo does after it, the form and the file have what both
+    /// boxes show.
+    func checkUndoFromAnotherBox(typedIn first: Box, thenIn second: Box, line: UInt = #line) throws {
         let course: Course = try makeClub()
         let window: NSWindow = settingsForm(of: course)
         defer {
             window.orderOut(nil)
             window.close()
         }
-        let box: Box = UndoInTheBoxTests.schoolName
+        let firstView: NSView = try drawn(first, in: window)
+        let secondView: NSView = try drawn(second, in: window)
+        try type("a", into: try startTyping(in: first, of: course, in: window))
+        try wait("the form has the typing", until: {
+            return value(of: first, in: course.configuration) == first.holds + "a"
+        })
+        let editor: NSTextView = try startTyping(in: second, of: course, in: window)
+        try wait("the typing is written", until: { return try valueInTheFile(of: first, for: course) == first.holds + "a" })
+        try waitForEveryWrite()
+        for action in ["undo", "redo"] {
+            let undoManager: UndoManager = try XCTUnwrap(editor.undoManager)
+            let canDoIt: Bool = action == "undo" ? undoManager.canUndo : undoManager.canRedo
+            print("UNDO-FROM-ANOTHER-BOX \(first.key) \(second.key) \(action) possible=\(canDoIt)")
+            if canDoIt {
+                choose(action, in: editor)
+            }
+            print("UNDO-FROM-ANOTHER-BOX shows “\(text(of: firstView))” and “\(text(of: secondView))”")
+            for (box, view) in [(first, firstView), (second, secondView)] {
+                XCTAssertEqual(
+                    value(of: box, in: course.configuration), text(of: view), "\(box.key): the form after \(action)", line: line
+                )
+            }
+            XCTAssertEqual(text(of: secondView), second.holds, "nothing was typed in it", line: line)
+            try leave(second, of: course, in: window)
+            for (box, view) in [(first, firstView), (second, secondView)] {
+                try wait("\(box.key): the file has what the box shows after \(action)", until: {
+                    return try valueInTheFile(of: box, for: course) == text(of: view)
+                })
+            }
+            try waitForEveryWrite()
+            XCTAssertTrue(window.makeFirstResponder(secondView))
+        }
+    }
+
+    func testUndoInCourseNameAfterTypingInTheFooter() throws {
+        try checkUndoFromAnotherBox(typedIn: UndoInTheBoxTests.footer, thenIn: UndoInTheBoxTests.courseName)
+    }
+
+    func testUndoInCourseNameAfterTypingInSchoolName() throws {
+        try checkUndoFromAnotherBox(typedIn: UndoInTheBoxTests.schoolName, thenIn: UndoInTheBoxTests.courseName)
+    }
+
+    func testUndoInTheFooterAfterTypingInCourseName() throws {
+        try checkUndoFromAnotherBox(typedIn: UndoInTheBoxTests.courseName, thenIn: UndoInTheBoxTests.footer)
+    }
+
+    // MARK: - Undo, then leave the form
+
+    /// Closing the window with the keyboard still in the box.
+    func checkUndoThenCloseTheWindow(_ box: Box, line: UInt = #line) throws {
+        let course: Course = try makeClub()
+        let window: NSWindow = settingsForm(of: course)
+        _ = try typeTwiceAndUndoOnce(in: box, of: course, in: window)
+        window.close()
+        try waitForEveryWrite()
+        XCTAssertEqual(try valueInTheFile(of: box, for: course), box.holds + "a", line: line)
+        XCTAssertEqual(try stepCount(), 1, line: line)
+    }
+
+    /// What a quit calls, with the keyboard still in the box
+    /// (`AppDelegate.applicationShouldTerminate`).
+    func checkUndoThenQuit(_ box: Box, line: UInt = #line) throws {
+        let course: Course = try makeClub()
+        let window: NSWindow = settingsForm(of: course)
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
         _ = try typeTwiceAndUndoOnce(in: box, of: course, in: window)
         SettingsAutosave.finishWhatIsBeingTypedEverywhere()
         try waitForEveryWrite()
-        XCTAssertEqual(try valueInTheFile(of: box, for: course), box.holds + "a")
-        XCTAssertEqual(try stepCount(), 1)
+        XCTAssertEqual(try valueInTheFile(of: box, for: course), box.holds + "a", line: line)
+        XCTAssertEqual(try stepCount(), 1, line: line)
+    }
+
+    func testUndoThenCloseTheWindow() throws {
+        try checkUndoThenCloseTheWindow(UndoInTheBoxTests.courseName)
+    }
+
+    func testUndoInTheFooterThenCloseTheWindow() throws {
+        try checkUndoThenCloseTheWindow(UndoInTheBoxTests.footer)
+    }
+
+    func testUndoThenQuit() throws {
+        try checkUndoThenQuit(UndoInTheBoxTests.schoolName)
+    }
+
+    func testUndoInTheFooterThenQuit() throws {
+        try checkUndoThenQuit(UndoInTheBoxTests.footer)
     }
 
     // MARK: - New Course
