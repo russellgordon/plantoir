@@ -397,7 +397,7 @@ final class LeaseWatcherTests: XCTestCase {
             sectionNumber: section,
             isBeingCopied: false,
             folderIsGettingReady: !folderReady,
-            heldElsewhere: watcher.holding(forCourse: "EXC2O", section: section) != nil
+            heldElsewhere: watcher.holding(forCourse: "EXC2O", section: section) != nil, deployFoldersAreUsable: true
         )
     }
 

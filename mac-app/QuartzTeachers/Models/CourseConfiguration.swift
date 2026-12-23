@@ -18,7 +18,7 @@ class CourseConfiguration {
     /// The bytes most recently read from or written to disk: what a Save
     /// merges against, and what `revertToFile(at:)` falls back to when the
     /// file cannot be read.
-    private var lastSavedData: Data
+    private(set) var lastSavedData: Data
 
     // MARK: - Computed properties
 

@@ -37,7 +37,31 @@ struct PublishingChoiceView: View {
     /// needs the ID (`SaveEnablement`).
     var accountIDMayWait: Bool = false
 
+    /// The folder chooser, for the primary folder and the additional one.
+    @State var folderChoice: DeployFolderChoice = DeployFolderChoice()
+
     // MARK: - Computed properties
+
+    /// The menu's choice. Choosing a folder with none set opens the chooser;
+    /// the menu shows the folder entry while it is open, and Cancel puts it
+    /// back with nothing changed (#986).
+    var shownTargetBinding: Binding<String> {
+        return Binding(
+            get: {
+                if folderChoice.asking == .primary {
+                    return "local_folder"
+                }
+                return deployTarget
+            },
+            set: { newTarget in
+                if newTarget == "local_folder" && deployFolderPath.trimmingCharacters(in: .whitespaces).isEmpty {
+                    folderChoice.choose(for: .primary)
+                } else {
+                    deployTarget = newTarget
+                }
+            }
+        )
+    }
 
     /// The additional destinations' types, in the order they were added.
     var additionalTypes: [String] {
@@ -103,27 +127,12 @@ struct PublishingChoiceView: View {
         return result
     }
 
-    /// A live folder-path editor for the additional local-folder target.
-    var additionalFolderPathBinding: Binding<String> {
-        return Binding(
-            get: {
-                for target in additionalDeployTargets where target.type == "local_folder" {
-                    return target.path
-                }
-                return ""
-            },
-            set: { newPath in
-                var targets: [CourseConfiguration.AdditionalDeployTarget] = []
-                for target in additionalDeployTargets {
-                    if target.type == "local_folder" {
-                        targets.append(CourseConfiguration.AdditionalDeployTarget(type: "local_folder", path: newPath))
-                    } else {
-                        targets.append(target)
-                    }
-                }
-                additionalDeployTargets = targets
-            }
-        )
+    /// The additional local-folder target's folder, or empty with none.
+    var additionalFolderPath: String {
+        for target in additionalDeployTargets where target.type == "local_folder" {
+            return target.path
+        }
+        return ""
     }
 
     /// What is wrong with the additional local-folder target's path, or
@@ -132,7 +141,7 @@ struct PublishingChoiceView: View {
         if !hasAdditionalLocalFolder {
             return nil
         }
-        return CourseConfiguration.deployFolderProblem(forPath: additionalFolderPathBinding.wrappedValue)
+        return CourseConfiguration.deployFolderProblem(forPath: additionalFolderPath)
     }
 
     /// Anything that must be put right before this course can be saved.
@@ -149,7 +158,7 @@ struct PublishingChoiceView: View {
     // MARK: - Body
 
     var body: some View {
-        Picker("Deploy to", selection: $deployTarget) {
+        Picker("Deploy to", selection: shownTargetBinding) {
             ForEach(CourseConfiguration.knownDeployTargetTypes, id: \.self) { type in
                 Text(PublishingChoiceView.label(forDeployTargetType: type)).tag(type)
             }
@@ -165,6 +174,12 @@ struct PublishingChoiceView: View {
                 additionalDeployTargets, ofType: newValue
             )
         }
+        .onChange(of: folderChoice.picked) { _, _ in
+            takeTheChosenFolder()
+        }
+        .background(WindowAccessor { window in
+            folderChoice.window = window
+        })
 
         if deployTarget == "cloudflare_pages" {
             CloudflareDetailFields(
@@ -182,11 +197,13 @@ struct PublishingChoiceView: View {
 
         if deployTarget == "local_folder" {
             LocalFolderDetailFields(
-                path: $deployFolderPath,
-                problem: folderProblem,
+                path: deployFolderPath,
                 chooseIdentifier: "deployFolderChooseButton",
-                fieldIdentifier: "deployFolderField",
-                problemIdentifier: "deployFolderProblem"
+                trailIdentifier: "deployFolderTrail",
+                problemIdentifier: "deployFolderProblem",
+                choose: {
+                    folderChoice.choose(for: .primary)
+                }
             )
         }
 
@@ -231,11 +248,13 @@ struct PublishingChoiceView: View {
 
         if type == "local_folder" && hasAdditionalLocalFolder {
             LocalFolderDetailFields(
-                path: additionalFolderPathBinding,
-                problem: additionalFolderProblem,
+                path: additionalFolderPath,
                 chooseIdentifier: "additionalDeployFolderChooseButton",
-                fieldIdentifier: "additionalDeployFolderField",
-                problemIdentifier: "additionalDeployFolderProblem"
+                trailIdentifier: "additionalDeployFolderTrail",
+                problemIdentifier: "additionalDeployFolderProblem",
+                choose: {
+                    folderChoice.choose(for: .additional)
+                }
             )
             .padding(.leading, 20)
         }
@@ -259,17 +278,55 @@ struct PublishingChoiceView: View {
         }
     }
 
+    /// Writes the folder the chooser answered with. The destination and its
+    /// folder are set together, so they are one change.
+    func takeTheChosenFolder() {
+        guard let picked = folderChoice.take() else {
+            return
+        }
+        switch picked.slot {
+        case .primary:
+            deployFolderPath = picked.path
+            if deployTarget != "local_folder" {
+                deployTarget = "local_folder"
+            }
+        case .additional:
+            var targets: [CourseConfiguration.AdditionalDeployTarget] = []
+            var replacedOne: Bool = false
+            for target in additionalDeployTargets {
+                if target.type == "local_folder" {
+                    targets.append(CourseConfiguration.AdditionalDeployTarget(type: "local_folder", path: picked.path))
+                    replacedOne = true
+                } else {
+                    targets.append(target)
+                }
+            }
+            if !replacedOne {
+                targets.append(CourseConfiguration.AdditionalDeployTarget(type: "local_folder", path: picked.path))
+            }
+            additionalDeployTargets = targets
+        }
+    }
+
     /// A live on/off switch for one additional-target type, backed by the
     /// array binding above.
     func toggleBinding(forType type: String) -> Binding<Bool> {
         return Binding(
             get: {
+                if type == "local_folder" && folderChoice.asking == .additional {
+                    return true
+                }
                 for target in additionalDeployTargets where target.type == type {
                     return true
                 }
                 return false
             },
             set: { isOn in
+                // A folder is chosen before the switch counts as on (#986).
+                if isOn && type == "local_folder" {
+                    folderChoice.choose(for: .additional)
+                    return
+                }
                 var targets: [CourseConfiguration.AdditionalDeployTarget] = []
                 for target in additionalDeployTargets where target.type != type {
                     targets.append(target)
@@ -301,7 +358,7 @@ struct PublishingChoiceView: View {
 /// first-time teacher has none): it says `accountIDCanWait` under it, and the
 /// first deploy refuses instead. `AppSettings` is observable, so a change
 /// made in the Settings window shows here, and re-validates, at once.
-private struct CloudflareDetailFields: View {
+struct CloudflareDetailFields: View {
 
     // MARK: - Stored properties
 
@@ -330,18 +387,28 @@ private struct CloudflareDetailFields: View {
         return accountProblem != nil && accountIDMayWait && PublishingDestinations.accountIDIsMissing(cloudflareAccountID)
     }
 
+    /// The ID's problem as this window says it. Course Settings says nothing
+    /// about a MISSING one: "Not set yet" and Open Settings… stand alone
+    /// (#986). One that cannot be an ID is said in both windows.
+    var saidProblem: String? {
+        if !accountIDMayWait && PublishingDestinations.accountIDIsMissing(cloudflareAccountID) {
+            return nil
+        }
+        return accountProblem
+    }
+
     /// ONE block of text (#668 review, L5 and L4): the ID's problem (orange
     /// when it can wait, red when it stops Create or Save, #994), then — in the new-course window, for a missing ID — the
     /// sentence that says it can wait, in grey, right after the sentence it
     /// qualifies, and then the 25 MB fact in orange.
     var notice: Text {
         var built: Text = Text("")
-        if let accountProblem {
+        if let saidProblem {
             // An ID that may wait is a caution; one that stops Create or
             // Save is a stopping problem (#994). Either leads with its
             // symbol, so colour is not the only sign.
             let kind: StatusColour = saysTheIDCanWait ? .warning : .blocking
-            built = kind.sentence(accountProblem + " ")
+            built = kind.sentence(saidProblem + " ")
             if saysTheIDCanWait {
                 built = built + Text(PublishingDestinations.accountIDCanWait + " ").foregroundStyle(.secondary)
             }
@@ -349,7 +416,7 @@ private struct CloudflareDetailFields: View {
         // The 25 MB fact is a caution, so it leads with the caution symbol
         // too (#994); when the ID's sentence is a caution as well, one
         // symbol at the start of the block says it for both.
-        if accountProblem != nil && saysTheIDCanWait {
+        if saidProblem != nil && saysTheIDCanWait {
             return built + Text(PublishingDestinations.cloudflareSizeNote).foregroundStyle(StatusColour.warning.style)
         }
         return built + StatusColour.warning.sentence(PublishingDestinations.cloudflareSizeNote)
@@ -417,7 +484,7 @@ private struct CloudflareDetailFields: View {
             notice
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier(accountProblem == nil ? "cloudflareSizeNote" : "cloudflareAccountProblem")
+                .accessibilityIdentifier(saidProblem == nil ? "cloudflareSizeNote" : "cloudflareAccountProblem")
         }
     }
 }
@@ -445,56 +512,60 @@ private struct NetlifyNote: View {
     }
 }
 
-/// The folder path field, its Choose… button, and its own validation
-/// message — shared between the primary destination's detail block and
-/// an additional local-folder target's.
+/// The deploy folder's trail, Choose… beside it, and what is said under it —
+/// shared between the primary destination's detail block and an additional
+/// local-folder target's. Never a text field (#986).
 private struct LocalFolderDetailFields: View {
 
     // MARK: - Stored properties
 
-    @Binding var path: String
-    let problem: String?
+    let path: String
     let chooseIdentifier: String
-    let fieldIdentifier: String
+    let trailIdentifier: String
     let problemIdentifier: String
+    let choose: () -> Void
+
+    /// The row as last looked at, for the folder it was looked at for.
+    @State var lastLook: DeployFolderRow? = nil
+
+    // MARK: - Computed properties
+
+    var shown: DeployFolderRow {
+        if let lastLook, lastLook.path == path.trimmingCharacters(in: .whitespaces) {
+            return lastLook
+        }
+        return DeployFolderRow(path: path)
+    }
 
     // MARK: - Body
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                TextField("Folder", text: $path)
-                    .borderedTextField()
-                    .accessibilityIdentifier(fieldIdentifier)
-                Button("Choose…") {
-                    chooseDeployFolder()
+            LabeledContent("Folder") {
+                HStack {
+                    if shown.trail != .none {
+                        FinderPathBarView(
+                            folderURL: URL(fileURLWithPath: shown.path),
+                            lastCrumbIsQuestioned: shown.trail == .questioned,
+                            identifier: trailIdentifier
+                        )
+                    }
+                    Button("Choose…") {
+                        choose()
+                    }
+                    .accessibilityIdentifier(chooseIdentifier)
                 }
-                .accessibilityIdentifier(chooseIdentifier)
             }
-            if let problem {
-                // It must be put right before the course can be saved,
-                // so the stopping red every such problem wears (#994).
-                StatusColour.blocking.sentence(problem)
-                    .font(.caption)
+            if let line = shown.line {
+                Text(line)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier(problemIdentifier)
             } else {
                 ExampleCaption("Each section deploys into its own subfolder here — section1, section2 — and only changed files are copied. Upload the folder to your web host however you prefer (e.g. over SFTP). Netlify isn’t involved.")
             }
         }
-    }
-
-    // MARK: - Functions
-
-    /// The standard folder chooser, writing straight into the setting.
-    func chooseDeployFolder() {
-        let panel: NSOpenPanel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.prompt = "Choose"
-        panel.message = "Choose the folder this course's sections deploy into."
-        if panel.runModal() == .OK, let chosen = panel.url {
-            path = chosen.path
-        }
+        .modifier(LooksAgainAtDeployFolders {
+            lastLook = DeployFolderRow(path: path)
+        })
     }
 }
