@@ -71,3 +71,31 @@ Video: 1600 by 1000 pixels, columns two pixels wide. Widths in CSS pixels
   nothing is resized or re-encoded.
 - The last row is a picture, not a video; it is so on `dev` too, and nothing
   was built for it.
+
+## Fix round 2
+
+Started 15:11 on 2026-12-23; hard stop 16:01.
+
+- **R1 (#937)**: `build_site._count_runner_pages` and
+  `_prepare_runnable_swift` hand the runner the whole page (`page["text"]`),
+  as simulations, sketches and figures do. No caller hands over part of a page
+  now. A runner's `line` is used only from the teacher's own file, which was
+  read whole already.
+- Pinned by `test_the_build_finds_a_block_whatever_the_page_opens_with` (both
+  shapes, Python and Swift, through the build's two functions; 4 red before)
+  and two `pageShapes` cases.
+- The contract and documentation said a lazy line in a list item gives the
+  build a longer body than the site's. Since #937 the bodies are the same;
+  corrected, and the test now compares them.
+- Fuzz, bodies opening with a rule, an indented line or an indented bullet:
+
+| Handed over | Pages | Blocks | Pages that lost a block |
+|---|---|---|---|
+| the whole page | 90,000 | 160,940 | 0 |
+| by the build, for Python and Swift engines | 28,054 | 63,973 | 0 |
+| by the build, for Swift programs | 28,054 | 63,973 | 0 |
+| a page with no settings at all | 90,000 | 110,513 | 508 |
+
+  On 71e00a1ff the two build rows lost 835 of 3,114 pages. The last row is not
+  reached by a build: `process_frontmatter` writes settings on every page it
+  copies, and takes off the first line's indent.

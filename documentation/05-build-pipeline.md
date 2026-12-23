@@ -3103,8 +3103,12 @@ cases: `contracts/shared-rules.json` → `figureFences`.
    nothing. Fuzzed on 2026-12-23 against the site's parser with that callout
    step, the quizzes' own, maths and page settings: 200,000 pages as a teacher
    writes them (callouts, quotes, lists from any number, tables, `$$`, tabs or
-   spaces) and 800,000 deliberately tangled ones, about a million blocks, and
-   no block missed. Read wrongly: 12,072 and 518,457 pages before, 6,822 and
+   spaces) and 800,000 deliberately tangled ones, about a million blocks: none
+   missed on a WHOLE page. Every caller must hand over the whole page: the
+   runnable code's two handed it without its settings, and a rule at the top
+   then read as the start of settings and hid the blocks under it. Fuzzed
+   again through those two as the build calls them (28,054 pages, many opening
+   with a rule or an indented line): none missed. Read wrongly: 12,072 and 518,457 pages before, 6,822 and
    139,958 after, each now a block counted that the site does not show. No
    block in `support/`'s 723 pages with a fence reads differently. The plain
    `fenced_blocks` is kept as it was, because each app carries a copy of it
@@ -3396,8 +3400,8 @@ rule, not Quartz's parser. Every shape the reviews measured is now read alike
 (`codeRunnerBlocks.fences.pageShapes`, checked through both readers in the
 image by `check_runner_rules_against_the_site.py`); a fence opened after a
 second container on a list marker's line (`- - ```python run`) is runnable on
-NEITHER side; a lazy line in a list item gives both sides one runner but
-different bodies (the site's is the one that runs). A shape nobody has
+NEITHER side; a lazy line in a list item ends the
+block on both sides (since #937; the build kept reading until then). A shape nobody has
 measured that the two read differently shows as plain code with the
 `plantoir: error:` line above — the safety net — and, since #567, as the
 `runnableCodeShownAsPlainCode` folder problem, said from the site's build
@@ -3835,14 +3839,12 @@ advice); `(60)` as `offline` or a reason of its own (above); moving the
 free-space check's and the wait's sentences into the contract too (correct,
 and not needed: they already say the right thing).
 
-**Known limit.** The build's fence reader and Quartz's parser read a lazy line
-in a list item differently (`fences.pageShapes`): the build compiles the body
-IT read and the site looks for the key of a shorter body, finds none, and
-shows the block as plain code with a `plantoir: error:` line
-(`words.blockNotCompiled`) and, since #567, as the
-`runnableCodeShownAsPlainCode` folder problem. The fence reader was deliberately NOT changed to
-follow lazy lines (the brief keeps the fence rule as #455 left it; the safety
-net names the block). A Swift block the build's reader cannot see at all is
+**Known limit.** Where the build's fence reader and Quartz's parser still read
+a block differently, the build compiles the body IT read and the site looks
+for the key of another, finds none, and shows the block as plain code with a
+`plantoir: error:` line (`words.blockNotCompiled`) and, since #567, as the
+`runnableCodeShownAsPlainCode` folder problem. A lazy line in a list item was
+such a shape until #937. A Swift block the build's reader cannot see at all is
 never compiled, and is named the same way.
 
 **Rejected:** compiling in the build (it cannot start the Swift image); a

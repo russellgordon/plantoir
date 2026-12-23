@@ -2726,7 +2726,7 @@ def _count_runner_pages(content_root: Path) -> dict:
             post = frontmatter.loads(page["text"])
         except Exception:
             continue
-        for engine in page_features.runner_engines_on_page(post.get("codeRunner"), post.content):
+        for engine in page_features.runner_engines_on_page(post.get("codeRunner"), page["text"]):
             counts[engine] = counts.get(engine, 0) + 1
     return counts
 
@@ -2757,7 +2757,7 @@ def _prepare_runnable_swift(content_root: Path, output_dir: Path, course_dir: Pa
             except Exception:
                 continue
             pages.append({"place": page["place"], "codeRunner": post.get("codeRunner"),
-                          "body": post.content, "source": page["source"]})
+                          "text": page["text"], "source": page["source"]})
         cache_root = toolchain_paths.merged_output_root(course_dir) / swift_blocks.CACHE_FOLDER
         return swift_blocks.prepare(pages, output_dir, cache_root)
     except Exception as error:

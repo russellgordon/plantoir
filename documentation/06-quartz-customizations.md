@@ -1932,7 +1932,7 @@ never shows "isn't on this site yet" for ever because of it. So:
   opening line opens a list item followed by another container on that
   line), so it stays plain highlighted code and the fences after it are read
   alike;
-- the lazy line gives one runner on both sides (the site's body runs);
+- the lazy line gives one runner on both sides, and since #937 the same body;
 - and the SAFETY NET: the transformer leaves any runnable block whose
   engine the site does not carry as plain code and prints
   `plantoir: error: <page>.md: python block <n>: ` +
@@ -1965,7 +1965,8 @@ backtick fence's info string differently, and reads a few deeper
 quote-and-list nestings differently — each of those shows as plain code
 with the line above; and a lazy line that leaves a list fence open makes the
 build's reader carry on and count a block the site shows as code text (the
-fixes review's second fuzz, 1,284 pages, met it 3 times; bytes only)
+fixes review's second fuzz, 1,284 pages, met it 3 times; bytes only; until
+#937)
 (`knownLimits`). `blockAfterUnclosedFence` tells a teacher to close the open
 block with a line like the one that opened it, indented the same: a closer at
 column 0 under a list item or callout closes nothing on the site (measured
