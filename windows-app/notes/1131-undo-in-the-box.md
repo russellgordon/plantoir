@@ -4,11 +4,13 @@ Base `454051a70`. Tests only: no product code changed.
 
 What a settings box shows after its own Undo or Redo is what the setting holds and what is written. Windows already held this: `FollowTypedField` follows `TextChanged`, which an Undo in the box raises too, and `FollowTheEdit` reads the box again when it is left. The window tests passed on their first run (VM B, 2026-12-23), so they are pins, not fixes.
 
-- `CourseSettingsAutosaveUiTests`, each over Course name, School name, a section's web address and the footer: Ctrl+Z; Ctrl+Z then Ctrl+Y; Ctrl+Z back to the stored text (bytes unchanged, no step); Ctrl+Z then quit; Ctrl+Z then close one of two windows.
+- `CourseSettingsAutosaveUiTests`, each over Course name, School name and a section's web address: Ctrl+Z; Ctrl+Z then Ctrl+Y; Ctrl+Z back to the stored text (bytes unchanged, no step). These two over the footer as well: Ctrl+Z then quit; Ctrl+Z then close one of two windows.
 - `NewCourseWizardUiTests.ANameUndoneInTheBoxIsTheNameTheCourseHas`.
 - Windows has no Quit command: closing the last window quits.
 - Two steps of a box's own Undo are made by moving the caret left and right between them (`TypeInTwoSteps`), not by a wait. Each test sees that one Ctrl+Z takes the second part away alone.
-- The footer is also written after a pause of 2 seconds. The tests do not check an Undo made after that pause.
+- The footer is also written after a pause of 2 seconds, so a quick edit there makes one step or more, by the speed of the machine. Its own two tests wait for each write in the file and count the steps from those (review, L3). That an edit in the footer undone before the pause writes nothing has no window test.
+- An Undo in a box nothing was typed in takes back nothing typed in the box left before it: footer then Course name, and the reverse (review, M1, the mac's fault).
+- `ClubSettingsUiTests.TheShortLabelsOwnUndoGivesTheEarlierTextBack` also presses Ctrl+Y on a label longer than 12 (review, L4).
 
 Must-fail, on `WhatABoxShowsAfterItsOwnUndoIsWhatIsKept`:
 

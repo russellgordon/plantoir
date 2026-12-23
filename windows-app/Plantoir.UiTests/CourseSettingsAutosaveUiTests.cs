@@ -393,6 +393,15 @@ public class CourseSettingsAutosaveUiTests
         ("footerEditor", "Our footer", ["footer_html"]),
     };
 
+    private static readonly (string Box, string Stored, string[] InTheFile) CourseName = TypedBoxes[0], Footer = TypedBoxes[3];
+
+    /// <summary>
+    /// The boxes written only as they are left. The footer is also written after
+    /// a pause, so how many steps a quick edit there makes depends on the machine:
+    /// its own tests wait for each write instead.
+    /// </summary>
+    private static readonly (string Box, string Stored, string[] InTheFile)[] WrittenOnlyWhenLeft = TypedBoxes[..3];
+
     private static void WriteWithEveryBoxFilled(string coursesDir)
     {
         CourseFixtures.WriteBothAndAClub(coursesDir);
@@ -442,19 +451,26 @@ public class CourseSettingsAutosaveUiTests
     /// </summary>
     internal static void TypeInTwoSteps(DrivenApp app, string field, string first, string second)
     {
+        string typed = TypeAtTheEnd(app, field, first);
+        Keyboard.Type(VirtualKeyShort.LEFT);
+        Keyboard.Type(VirtualKeyShort.RIGHT);
+        Keyboard.Type(second);
+        Reads(app, field, typed + second, "with both parts typed");
+    }
+
+    /// <summary>Types at the end of what the box holds, and gives back what it then reads.</summary>
+    private static string TypeAtTheEnd(DrivenApp app, string field, string text)
+    {
         app.BringToFront();
         app.Find(field, field).Focus();
         Assert.True(Retry.WhileFalse(() => app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result,
                     $"{field} never took the keyboard");
         Wait.UntilInputIsProcessed();
-        string stood = Shown(app, field);
+        string typed = Shown(app, field) + text;
         Keyboard.Type(VirtualKeyShort.END);
-        Keyboard.Type(first);
-        Reads(app, field, stood + first, "with the first part typed");
-        Keyboard.Type(VirtualKeyShort.LEFT);
-        Keyboard.Type(VirtualKeyShort.RIGHT);
-        Keyboard.Type(second);
-        Reads(app, field, stood + first + second, "with both parts typed");
+        Keyboard.Type(text);
+        Reads(app, field, typed, $"with \"{text}\" typed");
+        return typed;
     }
 
     /// <summary>The keyboard goes to a switch: from there Edit > Undo is the working folder's, not a box's.</summary>
@@ -494,7 +510,7 @@ public class CourseSettingsAutosaveUiTests
         using var app = new DrivenApp(WriteWithEveryBoxFilled);
         string path = ConfigPath(app);
         ShowTheCourse(app);
-        foreach (var typed in TypedBoxes)
+        foreach (var typed in WrittenOnlyWhenLeft)
         {
             TypeInTwoSteps(app, typed.Box, "a", "b");
             Control(VirtualKeyShort.KEY_Z);
@@ -510,7 +526,7 @@ public class CourseSettingsAutosaveUiTests
         using var app = new DrivenApp(WriteWithEveryBoxFilled);
         string path = ConfigPath(app);
         ShowTheCourse(app);
-        foreach (var typed in TypedBoxes)
+        foreach (var typed in WrittenOnlyWhenLeft)
         {
             TypeInTwoSteps(app, typed.Box, "a", "b");
             Control(VirtualKeyShort.KEY_Z);
@@ -529,7 +545,7 @@ public class CourseSettingsAutosaveUiTests
         string path = ConfigPath(app);
         string opened = Bytes(path);
         ShowTheCourse(app);
-        foreach (var typed in TypedBoxes)
+        foreach (var typed in WrittenOnlyWhenLeft)
         {
             TypeInTwoSteps(app, typed.Box, "a", "b");
             Control(VirtualKeyShort.KEY_Z);
@@ -591,4 +607,97 @@ public class CourseSettingsAutosaveUiTests
             Assert.False(app.HasExited, "closing one of two windows quit Plantoir");
         }
     }
+
+    private static void IsWritten(string path, (string Box, string Stored, string[] InTheFile) typed, string text, string when) =>
+        Assert.True(Retry.WhileFalse(() => Written(path, typed.InTheFile) == text, Patience).Result,
+                    $"{when}, the file says \"{Written(path, typed.InTheFile)}\" for {typed.Box}, not \"{text}\"");
+
+    /// <summary>Edit > Undo, once for each text the file held before, the newest first; then there is no more.</summary>
+    private static void TakesBack(DrivenApp app, string path, (string Box, string Stored, string[] InTheFile) typed, params string[] earlier)
+    {
+        foreach (string text in earlier)
+        {
+            Assert.True(Retry.WhileFalse(() => OffersAnUndo(app), Patience).Result, $"no step was left to give \"{text}\" back in {typed.Box}");
+            EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+            IsWritten(path, typed, text, "after Edit > Undo");
+            Reads(app, typed.Box, text, "after Edit > Undo");
+        }
+        Assert.True(Retry.WhileFalse(() => !OffersAnUndo(app), Patience).Result, $"one more step was left after {typed.Box}");
+    }
+
+    /// <summary>#1131: the footer, each text waited for in the file: its own Undo and Redo go on after a write, and each is written too.</summary>
+    [UiFact]
+    public void TheFootersOwnUndoAndRedoAreWrittenAfterThePause()
+    {
+        using var app = new DrivenApp(WriteWithEveryBoxFilled);
+        string path = ConfigPath(app);
+        ShowTheCourse(app);
+        string stored = Footer.Stored;
+        TypeAtTheEnd(app, Footer.Box, "a");
+        IsWritten(path, Footer, stored + "a", "after the first pause");
+        Keyboard.Type(VirtualKeyShort.LEFT);
+        Keyboard.Type(VirtualKeyShort.RIGHT);
+        Keyboard.Type("b");
+        Reads(app, Footer.Box, stored + "ab", "with both parts typed");
+        IsWritten(path, Footer, stored + "ab", "after the second pause");
+        Control(VirtualKeyShort.KEY_Z);
+        Reads(app, Footer.Box, stored + "a", "after Ctrl+Z");
+        IsWritten(path, Footer, stored + "a", "after Ctrl+Z and the pause");
+        Control(VirtualKeyShort.KEY_Y);
+        Reads(app, Footer.Box, stored + "ab", "after Ctrl+Y");
+        IsWritten(path, Footer, stored + "ab", "after Ctrl+Y and the pause");
+        Leave(app, Footer.Box);
+        TakesBack(app, path, Footer, stored + "a", stored + "ab", stored + "a", stored);
+    }
+
+    /// <summary>#1131: the footer undone in the box back to the stored text, after what was typed had been written.</summary>
+    [UiFact]
+    public void TheFooterUndoneBackToWhatWasStoredIsWrittenBack()
+    {
+        using var app = new DrivenApp(WriteWithEveryBoxFilled);
+        string path = ConfigPath(app);
+        ShowTheCourse(app);
+        TypeAtTheEnd(app, Footer.Box, "a");
+        IsWritten(path, Footer, Footer.Stored + "a", "after the pause");
+        Control(VirtualKeyShort.KEY_Z);
+        Reads(app, Footer.Box, Footer.Stored, "after Ctrl+Z");
+        IsWritten(path, Footer, Footer.Stored, "after Ctrl+Z and the pause");
+        Leave(app, Footer.Box);
+        TakesBack(app, path, Footer, Footer.Stored + "a", Footer.Stored);
+    }
+
+    /// <summary>
+    /// #1131: Ctrl+Z in a box nothing was typed in takes back nothing typed in
+    /// the box left before it (each box has its own Undo here; on the mac they
+    /// share one). One letter is one write, by the pause or by the leaving.
+    /// </summary>
+    private static void AnUndoInAnotherBoxChangesNothing((string Box, string Stored, string[] InTheFile) typed, (string Box, string Stored, string[] InTheFile) other)
+    {
+        using var app = new DrivenApp(WriteWithEveryBoxFilled);
+        string path = ConfigPath(app);
+        ShowTheCourse(app);
+        TypeAtTheEnd(app, typed.Box, "a");
+        app.Find(other.Box, other.Box).Focus();   // brings it into view
+        app.ClickMiddleOf(app.Find(other.Box, other.Box));
+        Assert.True(Retry.WhileFalse(() => app.Find(other.Box, other.Box).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, $"{other.Box} never took the keyboard");
+        IsWritten(path, typed, typed.Stored + "a", "once it is left");
+        Control(VirtualKeyShort.KEY_Z);
+        Leave(app, other.Box);
+
+        // The menu opened: a step of the folder's taken back by that Ctrl+Z would have gone from it.
+        bool offered = Retry.WhileFalse(() => OffersAnUndo(app), Patience).Result;
+        string held = $"{typed.Box} shows \"{Shown(app, typed.Box)}\", the file \"{Written(path, typed.InTheFile)}\"; "
+                      + $"{other.Box} shows \"{Shown(app, other.Box)}\", the file \"{Written(path, other.InTheFile)}\"; Edit > Undo is {(offered ? "lit" : "grey")}";
+        Assert.Equal($"{typed.Box} shows \"{typed.Stored}a\", the file \"{typed.Stored}a\"; "
+                     + $"{other.Box} shows \"{other.Stored}\", the file \"{other.Stored}\"; Edit > Undo is lit", held);
+        TakesBack(app, path, typed, typed.Stored);
+        Assert.Equal(other.Stored, Shown(app, other.Box));
+        Assert.Equal(other.Stored, Written(path, other.InTheFile));
+    }
+
+    [UiFact]
+    public void AnUndoInCourseNameTakesBackNothingTypedInTheFooter() => AnUndoInAnotherBoxChangesNothing(Footer, CourseName);
+
+    [UiFact]
+    public void AnUndoInTheFooterTakesBackNothingTypedInCourseName() => AnUndoInAnotherBoxChangesNothing(CourseName, Footer);
 }
