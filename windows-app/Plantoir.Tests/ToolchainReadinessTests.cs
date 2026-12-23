@@ -623,6 +623,39 @@ public sealed class ToolchainReadinessTests : IDisposable
         finally { try { other.Kill(); } catch { } }
     }
 
+    /// <summary>
+    /// #1120: a copy waiting its turn reads the other copy's marker over and
+    /// over, and that other program deletes it when it finishes. The delete
+    /// here falls INSIDE a look, while the marker is open, which is where it
+    /// fell now and then in a whole suite: it must go through at once.
+    /// </summary>
+    [Fact]
+    public void LookingAtAMarkerNeverStopsItsOwnerTakingItAway()
+    {
+        using var other = StartALiveChild();
+        try
+        {
+            string marker = ToolchainReadiness.MarkerPath(_folder, other.Id);
+            WriteMarker(other.Id, $"{other.Id}\n{other.ProcessName}\n{DateTime.UtcNow.AddMinutes(-1):O}\n");
+            int looks = 0;
+            Exception? refused = null;
+            ToolchainReadiness.MarkerIsOpen = open =>
+            {
+                looks++;
+                try { File.Delete(open); }
+                catch (Exception error) { refused = error; }
+            };
+
+            ToolchainReadiness.LiveCopiers(_folder);
+
+            Assert.Equal(1, looks);
+            Assert.True(refused is null, "a look at the marker stopped its owner taking it away: " + refused?.Message);
+            Assert.False(File.Exists(marker));
+            Assert.Empty(ToolchainReadiness.LiveCopiers(_folder));
+        }
+        finally { try { other.Kill(); } catch { } }
+    }
+
     [Fact]
     public async Task ALaterMarkerDoesNotHoldAnEarlierCopy()
     {
