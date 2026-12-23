@@ -645,7 +645,7 @@ public sealed partial class MainWindow
                 {
                     DetailHost.Content = null;
                     ShowDetailForSelection();
-                    CourseSettingsOnScreen(settings.Course)?.TakeTheStripFrom(settings);
+                    CourseSettingsOnScreen(settings.Course)?.TakeOverFrom(settings);
                 }
                 break;
             case ReferenceSummaryView:

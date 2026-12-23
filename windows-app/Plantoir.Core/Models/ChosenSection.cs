@@ -8,9 +8,15 @@ namespace Plantoir.Core.Models;
 /// </summary>
 public sealed class ChosenSection
 {
-    /// <summary>The section to show for a course with these sections, or null when it has none.</summary>
-    public int? Among(IReadOnlyList<int> sections) => null;
+    private int? _chosen;
 
-    /// <summary>True when the choice moved.</summary>
-    public bool Choose(int section) => false;
+    /// <summary>The section to show for a course with these sections, or null when it has none. The choice settles on it.</summary>
+    public int? Among(IReadOnlyList<int> sections)
+    {
+        if (sections.Count == 0) return null;
+        if (_chosen is not { } chosen || !sections.Contains(chosen)) _chosen = sections[0];
+        return _chosen;
+    }
+
+    public void Choose(int section) => _chosen = section;
 }

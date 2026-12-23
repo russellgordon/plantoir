@@ -43,9 +43,17 @@ public sealed partial class CourseSettingsView : UserControl
         _autosave.SettingsWereReadAgain();
     }
 
-    /// <summary>The course was read again whole and this page took the place of <paramref name="earlier"/>: what its strip says that is still true stays.</summary>
-    internal void TakeTheStripFrom(CourseSettingsView earlier) =>
+    /// <summary>
+    /// The course was read again whole and this page took the place of <paramref name="earlier"/>:
+    /// what its strip says that is still true stays, and so does the section chosen in "Settings for".
+    /// </summary>
+    internal void TakeOverFrom(CourseSettingsView earlier)
+    {
         Show(earlier._strip.KeepingDeploysTo(SettingsStrip.DestinationsOf(Config.AsLastSaved())));
+        _showsAdvanced = earlier._showsAdvanced;
+        if (earlier._chosenSection.Among(Config.SectionNumbers) is { } section) _chosenSection.Choose(section);
+        ShowTheChosenSection();
+    }
 
     public CourseSettingsView(MainWindow window, Course course)
     {
@@ -189,7 +197,7 @@ public sealed partial class CourseSettingsView : UserControl
     private void MarkChanged()
     {
         HeaderName.Text = Config.CourseName;
-        foreach (var (section, sample) in _fontSampleHeaders) sample.Text = SampleHeaderText(section);
+        ShowThePreviews();
         // The ONE place a change is noticed (#986): every control ends here,
         // once its whole change is made.
         _autosave.ValuesChanged();
@@ -1108,23 +1116,9 @@ public sealed partial class CourseSettingsView : UserControl
     /// <summary>This pass's walk, every occurrence kept (see <see cref="Protection"/>).</summary>
     private IReadOnlyList<WalkedFolder> _walkedFolders = Array.Empty<WalkedFolder>();
 
-    // ---- Font sample text ------------------------------------------------
-
-    /// <summary>
-    /// Each section's font sample shows that section's OWN site title —
-    /// computed exactly as the build will compute it, so the name, the grade
-    /// switch, and the section-marker switch are all reflected in the
-    /// candidate typeface.
-    /// </summary>
-    private readonly List<(int Section, TextBlock Block)> _fontSampleHeaders = new();
-
     /// <summary>The Unit word's Rename… and the reason line beneath it while it waits (#899 Win-37, Round 23 number 4); null for a numbered course, whose Rename… never opens.</summary>
     private Button? _renameUnitWordButton;
     private TextBlock? _renameUnitWordWaits;
-
-    private string SampleHeaderText(int section) =>
-        CourseConfiguration.ComputedSiteTitle(Config.CourseName, _course.Code, section,
-            Config.ShowsGradeInTitle(section), Config.ShowsSectionMarker(section));
 
     private PublishingChoiceView? _publishingChoice;
 
@@ -1135,7 +1129,6 @@ public sealed partial class CourseSettingsView : UserControl
         Form.Children.Clear();
         _renameUnitWordButton = null;
         _renameUnitWordWaits = null;
-        _fontSampleHeaders.Clear();   // rebuilt below
         _typedFields.Clear();
         _emojiFields.Clear();
 
@@ -1150,7 +1143,7 @@ public sealed partial class CourseSettingsView : UserControl
 
         var nameBox = new TextBox { Text = Config.CourseName };
         AutomationProperties.SetAutomationId(nameBox, "courseNameField");
-        FollowTypedField(nameBox, "course_name", "course_name", () => Config.CourseName, v => Config.CourseName = v, RebuildGradeWarnings);
+        FollowTypedField(nameBox, "course_name", "course_name", () => Config.CourseName, v => Config.CourseName = v, RefreshGradeWarning);
         Form.Children.Add(FormBuilders.LabeledRow("Course name", nameBox));
 
         // The word for a unit, with Rename… beside it (#158). It commits to
@@ -1453,42 +1446,156 @@ public sealed partial class CourseSettingsView : UserControl
         Form.Children.Add(FoldersHelpButton());
 
         // -------- Per-section settings --------
-        foreach (int section in Config.SectionNumbers)
-            BuildSectionBlock(section);
+        BuildSectionSettings();
     }
 
-    private readonly System.Collections.Generic.Dictionary<int, TextBlock> _gradeWarningSlots = new();
+    // ---- Section Settings (#986; courseSettingsWording, sectionPreviewLook) ----
 
-    private void BuildSectionBlock(int section)
+    /// <summary>The section "Settings for" names, kept while the form is drawn again.</summary>
+    private readonly ChosenSection _chosenSection = new();
+
+    /// <summary>Advanced stays as the teacher left it when another section is chosen.</summary>
+    private bool _showsAdvanced;
+
+    /// <summary>The sections "Settings for" lists, in its order.</summary>
+    private IReadOnlyList<int> _sectionsListed = Array.Empty<int>();
+
+    /// <summary>All null for a course with no sections, which has no group.</summary>
+    private ComboBox? _settingsFor;
+    private SectionPreviewRow? _previews;
+    private StackPanel? _sectionArea;
+
+    /// <summary>The typed fields of the section shown, by their names in <see cref="_typedFields"/>.</summary>
+    private readonly List<string> _sectionFields = new();
+
+    private TextBlock? _gradeWarningSlot;
+
+    /// <summary>The app's own list, read once: it never changes while Plantoir runs.</summary>
+    private static readonly Lazy<IReadOnlyList<ColourScheme>> Schemes =
+        new(() => ColourSchemeCatalog.Load(BundledToolchain.SupportPath("colour_schemes.json")));
+
+    /// <summary>
+    /// One group for every section: the combo box that chooses one, a preview
+    /// of each section's website, and the chosen section's settings.
+    /// </summary>
+    private void BuildSectionSettings()
     {
-        Form.Children.Add(FormBuilders.SectionHeaderWithCaption($"Section {section} Settings", null));
+        _settingsFor = null;
+        _previews = null;
+        _sectionArea = null;
+        _sectionFields.Clear();
+        _gradeWarningSlot = null;
+        _sectionsListed = Config.SectionNumbers;
+        if (_sectionsListed.Count == 0) return;
 
-        Form.Children.Add(FormBuilders.EmojiChoiceField("Header emoji",
+        Form.Children.Add(FormBuilders.SectionHeaderWithCaption(CourseSettingsWording.SectionSettingsHeader, null));
+
+        var settingsFor = new ComboBox { MinWidth = 160 };
+        foreach (int section in _sectionsListed) settingsFor.Items.Add(CourseSettingsWording.SectionName(section));
+        AutomationProperties.SetAutomationId(settingsFor, "settingsForSection");
+        AutomationProperties.SetName(settingsFor, CourseSettingsWording.SettingsForLabel);
+        settingsFor.SelectionChanged += (_, _) =>
+        {
+            if (settingsFor.SelectedIndex >= 0) ChooseSection(_sectionsListed[settingsFor.SelectedIndex]);
+        };
+        var label = new TextBlock
+        {
+            Text = CourseSettingsWording.SettingsForLabel,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        // The combo box beside it has these words as its own name.
+        AutomationProperties.SetAccessibilityView(label, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var chooser = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        chooser.Children.Add(label);
+        chooser.Children.Add(settingsFor);
+        Form.Children.Add(chooser);
+        _settingsFor = settingsFor;
+
+        _previews = new SectionPreviewRow(_sectionsListed, ChooseSection);
+        Form.Children.Add(_previews.Root);
+        ShowThePreviews();
+
+        _sectionArea = new StackPanel { Spacing = 8 };
+        Form.Children.Add(_sectionArea);
+        ShowTheChosenSection();
+    }
+
+    /// <summary>
+    /// The combo box or a preview chose a section. What is being typed ends
+    /// for the section it was typed in, and only then do the controls change.
+    /// Nothing is written for the choice itself.
+    /// </summary>
+    private void ChooseSection(int section)
+    {
+        if (_chosenSection.Among(_sectionsListed) == section) return;
+        EndTheSectionsEdits();
+        _chosenSection.Choose(section);
+        ShowTheChosenSection();
+    }
+
+    /// <summary>
+    /// The section's fields are about to go. Each is taken whether or not it
+    /// still has the keyboard: a click moves the keyboard before it chooses,
+    /// and WinUI tells the field so later.
+    /// </summary>
+    private void EndTheSectionsEdits()
+    {
+        foreach (var (_, settle) in _emojiFields.ToList()) settle();
+        foreach (string name in _sectionFields.ToList())
+        {
+            if (_typedFields.TryGetValue(name, out TypedField? field)) field.Take();
+            _autosave.FieldWasLeft(name);
+        }
+    }
+
+    /// <summary>Names the chosen section, marks its preview and makes its controls, new ones, so that no field carries one section's text to another.</summary>
+    private void ShowTheChosenSection()
+    {
+        if (_sectionArea is null || _chosenSection.Among(_sectionsListed) is not { } section) return;
+        foreach (string name in _sectionFields) _typedFields.Remove(name);
+        _sectionFields.Clear();
+        _emojiFields.Clear();
+        if (_settingsFor is not null) _settingsFor.SelectedIndex = _sectionsListed.ToList().IndexOf(section);
+        _previews?.MarkChosen(section);
+        _sectionArea.Children.Clear();
+        BuildSectionBlock(_sectionArea, section);
+    }
+
+    private void ShowThePreviews() =>
+        _previews?.Show(section => SectionPreviewLook.For(Config, section, Schemes.Value, CourseNameCatalogs.Shared));
+
+    private void BuildSectionBlock(StackPanel area, int section)
+    {
+        area.Children.Add(FormBuilders.EmojiChoiceField("Header emoji",
             () => Config.Emoji(section), v => Config.SetEmoji(section, v), MarkChanged,
-            (box, settle) => _emojiFields.Add((box, settle))));
+            (box, settle) =>
+            {
+                AutomationProperties.SetAutomationId(box, $"emojiField-section{section}");
+                _emojiFields.Add((box, settle));
+            }));
 
         var marker = new ToggleSwitch { IsOn = Config.ShowsSectionMarker(section), OnContent = "", OffContent = "" };
         marker.Toggled += (_, _) => { Config.SetShowsSectionMarker(section, marker.IsOn); MarkChanged(); };
         var markerRow = FormBuilders.LabeledRow("Show section marker in the site title", marker);
         markerRow.Children.Add(FormBuilders.ExampleCaption($"e.g. \"S{section}\" appears beside the course code"));
-        Form.Children.Add(markerRow);
+        area.Children.Add(markerRow);
 
         var grade = new ToggleSwitch { IsOn = Config.ShowsGradeInTitle(section), OnContent = "", OffContent = "" };
+        AutomationProperties.SetAutomationId(grade, $"gradeInTitleToggle-section{section}");
         var gradeRow = FormBuilders.LabeledRow("Show the grade in the site title", grade);
         var warningSlot = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
         gradeRow.Children.Add(warningSlot);
-        _gradeWarningSlots[section] = warningSlot;
+        _gradeWarningSlot = warningSlot;
         grade.Toggled += (_, _) =>
         {
             Config.SetShowsGradeInTitle(section, grade.IsOn);
             MarkChanged();
-            RebuildGradeWarnings();
+            RefreshGradeWarning();
         };
-        Form.Children.Add(gradeRow);
-        RefreshGradeWarning(section);
+        area.Children.Add(gradeRow);
+        RefreshGradeWarning();
 
-        // Colour scheme + swatch preview share one visual row.
-        var schemes = ColourSchemeCatalog.Load(BundledToolchain.SupportPath("colour_schemes.json"));
         var schemeBox = new ComboBox { MinWidth = 320 };
         string currentScheme = Config.ColourSchemeId(section);
         int selectedIndex = -1;
@@ -1499,33 +1606,22 @@ public sealed partial class CourseSettingsView : UserControl
             schemeIds.Add("");
             selectedIndex = 0;
         }
-        foreach (var scheme in schemes)
+        foreach (var scheme in Schemes.Value)
         {
             schemeBox.Items.Add(scheme.Name);
             schemeIds.Add(scheme.Id);
             if (scheme.Id == currentScheme) selectedIndex = schemeIds.Count - 1;
         }
         schemeBox.SelectedIndex = Math.Max(selectedIndex, 0);
-        var swatchRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        void RenderSwatches()
-        {
-            string id = schemeIds.ElementAtOrDefault(schemeBox.SelectedIndex) ?? "";
-            var scheme = schemes.FirstOrDefault(s => s.Id == id);
-            FormBuilders.FillSwatchRow(swatchRow, scheme?.SwatchValues ?? System.Array.Empty<string>());
-        }
-        RenderSwatches();
         schemeBox.SelectionChanged += (_, _) =>
         {
             string id = schemeIds.ElementAtOrDefault(schemeBox.SelectedIndex) ?? "";
             Config.SetColourSchemeId(section, id);
             MarkChanged();
-            RenderSwatches();
         };
-        var schemeRow = FormBuilders.LabeledRow("Colour scheme", schemeBox);
-        schemeRow.Children.Add(FormBuilders.SampleBox(swatchRow));
-        Form.Children.Add(schemeRow);
+        area.Children.Add(FormBuilders.LabeledRow("Colour scheme", schemeBox));
 
-        BuildFontRows(section);
+        BuildFontRows(area, section);
 
         // Advanced: the custom domain, collapsed by default. One field per
         // destination that can have a domain (never local_folder — a
@@ -1537,7 +1633,11 @@ public sealed partial class CourseSettingsView : UserControl
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Margin = new Thickness(0, 8, 0, 0),
+            IsExpanded = _showsAdvanced,
         };
+        AutomationProperties.SetAutomationId(advanced, "sectionAdvanced");
+        advanced.Expanding += (_, _) => _showsAdvanced = true;
+        advanced.Collapsed += (_, _) => _showsAdvanced = false;
         var domainDestinations = Config.AllDeployDestinations.Where(d => d.Type != "local_folder").ToList();
         var domainArea = new StackPanel { Spacing = 8 };
         foreach (var destination in domainDestinations)
@@ -1560,7 +1660,10 @@ public sealed partial class CourseSettingsView : UserControl
             domainWarning.Visibility = Visibility.Collapsed;
             domainPanel.Children.Add(domainWarning);
             domainPanel.Children.Add(domainCaption);
-            FollowTypedField(domainBox, $"custom_domains-{section}-{destinationType}", "custom_domains",
+            AutomationProperties.SetAutomationId(domainBox, $"customDomainField-section{section}-{destinationType}");
+            string field = $"custom_domains-{section}-{destinationType}";
+            _sectionFields.Add(field);
+            FollowTypedField(domainBox, field, "custom_domains",
                 () => Config.CustomDomain(section, destinationType), v => Config.SetCustomDomain(section, destinationType, v));
             domainBox.TextChanged += (_, _) =>
             {
@@ -1572,10 +1675,10 @@ public sealed partial class CourseSettingsView : UserControl
             domainArea.Children.Add(domainPanel);
         }
         advanced.Content = domainArea;
-        Form.Children.Add(advanced);
+        area.Children.Add(advanced);
     }
 
-    private void BuildFontRows(int section)
+    private void BuildFontRows(StackPanel area, int section)
     {
         var current = Config.Font(section);
 
@@ -1591,21 +1694,6 @@ public sealed partial class CourseSettingsView : UserControl
         }
         pairingBox.SelectedIndex = selected;
 
-        var headerSample = new TextBlock { Text = SampleHeaderText(section), FontSize = 19 };
-        _fontSampleHeaders.Add((section, headerSample));
-        var bodySample = new TextBlock { Text = "Body text on your site will look like this sentence does.", FontSize = 13 };
-        var samplePanel = new StackPanel { Spacing = 4 };
-        samplePanel.Children.Add(headerSample);
-        samplePanel.Children.Add(bodySample);
-
-        void ApplySampleFonts()
-        {
-            var choice = Config.Font(section);
-            headerSample.FontFamily = FormBuilders.BundledFontFamily(choice.Header);
-            bodySample.FontFamily = FormBuilders.BundledFontFamily(choice.Body);
-        }
-        ApplySampleFonts();
-
         pairingBox.SelectionChanged += (_, _) =>
         {
             if (pairingBox.SelectedIndex >= 0 && pairingBox.SelectedIndex < pairings.Count)
@@ -1614,12 +1702,9 @@ public sealed partial class CourseSettingsView : UserControl
                 var existing = Config.Font(section);
                 Config.SetFont(section, new FontChoice(pairing.Header, pairing.Body, existing.Code));
                 MarkChanged();
-                ApplySampleFonts();
             }
         };
-        var pairingRow = FormBuilders.LabeledRow("Header & body fonts", pairingBox);
-        pairingRow.Children.Add(FormBuilders.SampleBox(samplePanel));
-        Form.Children.Add(pairingRow);
+        area.Children.Add(FormBuilders.LabeledRow("Header & body fonts", pairingBox));
 
         var codeBox = new ComboBox { MinWidth = 320 };
         var codeFonts = FontCatalog.CodeFonts.ToList();
@@ -1645,17 +1730,12 @@ public sealed partial class CourseSettingsView : UserControl
         };
         var codeRow = FormBuilders.LabeledRow("Code font", codeBox);
         codeRow.Children.Add(FormBuilders.SampleBox(codeSample));
-        Form.Children.Add(codeRow);
+        area.Children.Add(codeRow);
     }
 
-    private void RebuildGradeWarnings()
+    private void RefreshGradeWarning()
     {
-        foreach (int section in _gradeWarningSlots.Keys) RefreshGradeWarning(section);
-    }
-
-    private void RefreshGradeWarning(int section)
-    {
-        if (!_gradeWarningSlots.TryGetValue(section, out var slot)) return;
+        if (_gradeWarningSlot is not { } slot || _chosenSection.Among(_sectionsListed) is not { } section) return;
         string? warning = CourseConfiguration.GradeInTitleWarning(
             Config.CourseName, _course.Code, Config.ShowsGradeInTitle(section));
         if (warning is not null)
