@@ -22,6 +22,13 @@ public static class CourseSettingsWording
     // PrintablePagesTests.EveryPrintingWordIsTheContracts, which fails on a
     // fourteenth key nobody added here.
 
+    /// <summary>The alert for a change that could not be written after a second try (#986), {course} the code a teacher sees.</summary>
+    public const string CouldNotBeSavedTitleTemplate = "The settings for {course} couldn’t be saved.";
+    public const string CouldNotBeSavedMessage =
+        "Make sure your working folder is available and has free space, then try again.";
+
+    public static string CouldNotBeSavedTitle(string course) => CouldNotBeSavedTitleTemplate.Replace("{course}", course);
+
     public const string PrintingHeader = "Printing";
     public const string PrintingSchoolName = "School name";
     public const string PrintingBlanks = "Blanks to fill in";

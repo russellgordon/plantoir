@@ -15,7 +15,8 @@ namespace Plantoir.Views;
 /// <summary>
 /// The course settings form: every control edits a key of the same
 /// course_config.json the toolchain reads, and unknown keys survive the
-/// round trip untouched. Save writes; Revert re-reads the last save.
+/// round trip untouched. Each finished change is written at once, as its own
+/// Undo step (#986, <see cref="SettingsAutosave"/>).
 /// </summary>
 public sealed partial class CourseSettingsView : UserControl
 {
@@ -34,7 +35,7 @@ public sealed partial class CourseSettingsView : UserControl
     /// </summary>
     internal void ShowTheUndoResult()
     {
-        BuildForm();
+        BuildFormKeepingTheField();
         RefreshDirtyState();
         HeaderName.Text = Config.CourseName;
     }
@@ -47,6 +48,13 @@ public sealed partial class CourseSettingsView : UserControl
         HeaderCode.Text = course.Code;
         HeaderName.Text = course.Configuration.CourseName;
         ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled;
+        _autosave = new SettingsAutosave(
+            current: () => Config.Values,
+            lastReadOrWritten: () => Config.LastReadOrWritten(),
+            write: WriteAFinishedChange,
+            couldNotBeWritten: SayTheSettingsCouldNotBeSaved,
+            anotherAction: () => Path.GetDirectoryName(Path.GetDirectoryName(_course.DirectoryPath)) is { } folder
+                ? CourseActivity.UntilNothingElseChangesTheCourse(folder, _course.Code) : null);
         BuildForm();
         RefreshDirtyState();
 
@@ -57,6 +65,8 @@ public sealed partial class CourseSettingsView : UserControl
         // (An Unloaded that finds the view still loaded is WinUI's late one
         // after a re-host — measured in the wizard; see PublishingChoiceView.)
         Loaded += (_, _) => ListenForTheAccount(true);
+        // Plantoir leaving the front ends an edit under way (#986).
+        Loaded += (_, _) => { _window.Activated -= WindowActivated; _window.Activated += WindowActivated; };
         Unloaded += (_, _) =>
         {
             // The page going away (left for a section, the course switched)
@@ -64,6 +74,8 @@ public sealed partial class CourseSettingsView : UserControl
             // mac's pageIsGoingAway): the page owns it, never the sheet's
             // closing alone. One whose swap has begun is left to finish.
             if (!IsLoaded) _renameRun?.HaltIfStillPlanning();
+            // What was still being typed is written as the page goes (#986).
+            if (!IsLoaded) TheFieldsAreGone();
             if (!IsLoaded) LetGo();
             else App.LogDiagnostic("Course Settings: a late Unloaded while still loaded was ignored (still listening for the Account ID)");
         };
@@ -98,6 +110,7 @@ public sealed partial class CourseSettingsView : UserControl
     /// </summary>
     internal void LetGo()
     {
+        _window.Activated -= WindowActivated;
         ListenForTheAccount(false);
         StopFollowingTheQuit();
     }
@@ -165,6 +178,224 @@ public sealed partial class CourseSettingsView : UserControl
         RefreshDirtyState();
         HeaderName.Text = Config.CourseName;
         foreach (var (section, sample) in _fontSampleHeaders) sample.Text = SampleHeaderText(section);
+        // The ONE place a change is noticed (#986): every control ends here,
+        // once its whole change is made.
+        _autosave.ValuesChanged();
+    }
+
+    // ---- Each finished change is written (#986) --------------------------------
+
+    /// <summary>What writes each finished change, for this page's life and until its last write has ended.</summary>
+    private readonly SettingsAutosave _autosave;
+
+    /// <summary>One typed setting's field: the setting it is kept in, and how the form reads and sets it.</summary>
+    private sealed record TypedField(TextBox Box, string Key, Func<string> Get, Action Take);
+
+    /// <summary>The typed settings' fields now on the form, by name.</summary>
+    private readonly Dictionary<string, TypedField> _typedFields = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Follows one typed setting (<c>whenAChangeIsWritten</c>): what is typed
+    /// waits until Enter or until the field is left; the footer box, where
+    /// Enter is a new line, is also written after a pause. WinUI raises
+    /// TextChanged later, and for text set in code too, so text that is
+    /// already the setting's changes nothing.
+    /// </summary>
+    private void FollowTypedField(TextBox box, string field, string key, Func<string> get, Action<string> set,
+                                  Action? afterwards = null, bool orAfterAPause = false)
+    {
+        void Take()
+        {
+            if (IsTheSameText(box.Text, get())) return;
+            set(box.Text);
+            afterwards?.Invoke();
+            MarkChanged();
+        }
+        box.TextChanged += (_, _) =>
+        {
+            if (!IsTheFieldNow(field, box)) return;
+            bool typed = !IsTheSameText(box.Text, get());
+            Take();
+            if (typed && orAfterAPause) _autosave.TypedInto(field);
+        };
+        FollowTheEdit(box, field, key, get, Take, returnEndsIt: !box.AcceptsReturn);
+    }
+
+    /// <summary>The edit in one field, from the keyboard's arrival to its leaving.</summary>
+    private void FollowTheEdit(TextBox box, string field, string key, Func<string> get, Action take, bool returnEndsIt)
+    {
+        _typedFields[field] = new TypedField(box, key, get, take);
+        box.GotFocus += (_, _) => { if (IsTheFieldNow(field, box)) _autosave.EditBegan(field, key); };
+        box.LostFocus += (_, _) =>
+        {
+            // A field the form drew again took over: its edit goes on there.
+            if (!IsTheFieldNow(field, box)) return;
+            take();
+            _autosave.FieldWasLeft(field);
+            ShowWhatTheFieldsHold();
+        };
+        if (!returnEndsIt) return;
+        box.KeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Enter) return;
+            take();
+            _autosave.EditEnded(field);
+        };
+    }
+
+    private bool IsTheFieldNow(string field, TextBox box) =>
+        _typedFields.TryGetValue(field, out TypedField? now) && ReferenceEquals(now.Box, box);
+
+    /// <summary>The same text whatever a line's end is written as: a TextBox gives every one back as a carriage return.</summary>
+    private static bool IsTheSameText(string first, string second)
+    {
+        static string OneKindOfLineEnd(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+        return OneKindOfLineEnd(first) == OneKindOfLineEnd(second);
+    }
+
+    /// <summary>
+    /// The edit under way has ended, its field keeping the keyboard: the
+    /// window is closing, Plantoir is quitting, or another app came to the
+    /// front. The write goes on after this returns
+    /// (<see cref="SettingsAutosave.WhenEveryWriteEnds"/>).
+    /// </summary>
+    internal void WriteWhatIsBeingTyped()
+    {
+        TakeWhatTheEditedFieldHolds();
+        _autosave.EveryEditEnded();
+    }
+
+    private void TheFieldsAreGone()
+    {
+        TakeWhatTheEditedFieldHolds();
+        _autosave.EveryFieldWasLeft();
+    }
+
+    private void TakeWhatTheEditedFieldHolds()
+    {
+        foreach (TypedField field in _typedFields.Values.ToList())
+        {
+            if (field.Box.FocusState != FocusState.Unfocused) field.Take();
+        }
+    }
+
+    private void WindowActivated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState == WindowActivationState.Deactivated) WriteWhatIsBeingTyped();
+    }
+
+    /// <summary>Each typed field without the keyboard shows its setting as it is kept: a course name is cleaned as it is written.</summary>
+    private void ShowWhatTheFieldsHold()
+    {
+        foreach (TypedField field in _typedFields.Values.ToList())
+        {
+            if (field.Box.FocusState != FocusState.Unfocused || IsTheSameText(field.Box.Text, field.Get())) continue;
+            field.Box.Text = field.Get();
+        }
+    }
+
+    /// <summary>Draws the form again and gives the keyboard back to the typed field that had it, its edit going on; one no longer there was left.</summary>
+    private void BuildFormKeepingTheField()
+    {
+        string? edited = null;
+        int caret = 0;
+        foreach (var (name, field) in _typedFields)
+        {
+            if (field.Box.FocusState == FocusState.Unfocused) continue;
+            field.Take();
+            edited = name;
+            caret = field.Box.SelectionStart;
+            break;
+        }
+        BuildForm();
+        if (edited is null) return;
+        FormScroll.UpdateLayout();
+        if (_typedFields.TryGetValue(edited, out TypedField? drawn) && drawn.Box.Focus(FocusState.Programmatic))
+            drawn.Box.SelectionStart = Math.Min(caret, drawn.Box.Text.Length);
+        else _autosave.FieldWasLeft(edited);
+    }
+
+    /// <summary>
+    /// Writes one finished change as one step, for the autosave, which decides
+    /// when, tries a failure again and says so if it must. The file is read
+    /// and written off the window's thread. The page may be gone, and its
+    /// window closed, by the time its last edit is written.
+    /// </summary>
+    private async Task<SettingsAutosave.Attempt> WriteAFinishedChange(SettingsAutosave.Change change)
+    {
+        try
+        {
+            // The file as it was, for what the write is said to have changed (#347, #496).
+            CourseConfiguration? onDisk = await Task.Run(() =>
+            {
+                try { return CourseConfiguration.Load(_course.ConfigFilePath); }
+                catch { return null; }
+            });
+            var report = await CourseConfiguration.WriteOneChangeAsync(_course, change);
+            if (report.SettingsWritten.Count == 0 && report.FoldersMade.Count == 0)
+            {
+                if (!_window.IsClosed) RefreshDirtyState();
+                return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.Done);
+            }
+            Plantoir.ViewModels.WorkspaceViewModel.OtherCopiesReread(_course.ConfigFilePath, Config);
+            // What was written, never what is being typed meanwhile.
+            CourseConfiguration written = Config.AsLastSaved();
+            foreach (var (folder, made) in report.FoldersMade)
+            {
+                ActivityTrail.Note(ActivityTrail.Event.FolderCreated,
+                    FolderScaffold.FolderCreatedTrailLine(folder.Name, _course.Code, folder.Scope, made));
+            }
+            ActivityTrail.Note(ActivityTrail.Event.SettingsSaved,
+                SettingsSavedLine.Compose(_course.Code, report,
+                    onDisk is null ? null : SettingsSavedLine.PrintingSnapshot.From(onDisk), SettingsSavedLine.PrintingSnapshot.From(written)));
+            if (_window.IsClosed) return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.Done);
+
+            if (report.KeptFromElsewhere.Count > 0) BuildFormKeepingTheField();
+            else ShowWhatTheFieldsHold();
+            RefreshDirtyState();
+            HeaderName.Text = Config.CourseName;
+            foreach (var (folder, _) in report.FoldersMade)
+                ShowFolderNotice(SpecialNames.AddCreatesTheFolder.Replace("{name}", folder.Name));
+            // Nothing says "Saved": only what there is to do.
+            SaveStatus.Text = string.Join(" ", AfterAWrite(report, written, onDisk?.AllDeployDestinations ?? written.AllDeployDestinations));
+            SaveStatus.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+            return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.Done);
+        }
+        catch (SettingCouldNotFinishException couldNotFinish)
+        {
+            _ = OfferToPutItBack(couldNotFinish);
+            return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.StoppedPartWay);
+        }
+        catch (Exception another) when (CourseConfiguration.IsRefusedForAnotherChange(another))
+        {
+            ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved,
+                "could not save the settings for " + _course.Code + " — " + another.Message);
+            if (!_window.IsClosed)
+            {
+                SaveStatus.Text = CourseConfiguration.SaveFailureLine(another, _course.Code);
+                SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+            }
+            return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.Refused);
+        }
+        catch (Exception error)
+        {
+            return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.Failed, error);
+        }
+    }
+
+    /// <summary>A change could not be written, twice: the trail says so, and the page, if it is still up, shows the one alert.</summary>
+    private void SayTheSettingsCouldNotBeSaved(Exception error)
+    {
+        ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved,
+            "could not save the settings for " + _course.Code + " — tried twice — " + error.Message);
+        if (_window.IsClosed || !IsLoaded) return;
+        RefreshDirtyState();
+        _ = ShowAlertSafelyAsync(new ContentDialog
+        {
+            Title = CourseSettingsWording.CouldNotBeSavedTitle(ReferenceCourse.ShownCode(_course)),
+            Content = CourseSettingsWording.CouldNotBeSavedMessage,
+            CloseButtonText = "OK",
+        });
     }
 
     // ---- Excluding and re-including ---------------------------------------
@@ -211,7 +442,7 @@ public sealed partial class CourseSettingsView : UserControl
         DispatcherQueue.TryEnqueue(() =>
         {
             double offset = FormScroll.VerticalOffset;
-            BuildForm();
+            BuildFormKeepingTheField();
             // Rebuilding scrolls back to the top otherwise, and a teacher who
             // ticked a box near the bottom of a long form should not be sent
             // back to the course name.
@@ -307,19 +538,23 @@ public sealed partial class CourseSettingsView : UserControl
     /// </summary>
     private void CreateFolderForNewEntry(string name, FolderScope scope)
     {
+        // #986: made by the write of the list's own change, in ONE step, so
+        // one Undo takes both back; the notice is said once it is made.
         // #580: the folder arrives with its index page and a page to duplicate.
         // The curriculum folder is the PRIMARY one the course resolves to
         // (#345's rule, the mac's #128), read from the disk before the step
-        // that makes the folders, in the mac's order (U4a). The folders and
-        // their pages are ONE step on the list (#899 W8-13).
-        var outcome = SpecialFolderRenamer.CreateFoldersOnDisk(
-            name, scope, _course.DirectoryPath, Config.SectionNumbers,
-            template: FolderScaffold.ReadTemplate(BundledToolchain.SupportPath(Path.Combine(FolderScaffold.TemplatePathInSupport))),
-            curriculumPageNames: () => FolderScaffold.CurriculumPageNames(Config, _course.DirectoryPath));
-        if (outcome.FoldersCreated == 0) return;
-        ActivityTrail.Note(ActivityTrail.Event.FolderCreated,
-            FolderScaffold.FolderCreatedTrailLine(name, _course.Code, scope, outcome));
-        ShowFolderNotice(SpecialNames.AddCreatesTheFolder.Replace("{name}", name));
+        // that makes the folders, in the mac's order (U4a).
+        _autosave.AlsoMakes(new SettingsAutosave.FolderToMake(name, scope,
+            FolderScaffold.ReadTemplate(BundledToolchain.SupportPath(Path.Combine(FolderScaffold.TemplatePathInSupport))),
+            CurriculumPageNamesNow()));
+    }
+
+    /// <summary>The primary curriculum folder's page names, asked off the window's thread from the settings as they are now.</summary>
+    private Func<IReadOnlyList<string>?> CurriculumPageNamesNow()
+    {
+        CourseConfiguration asTheyAreNow = Config.ACopy();
+        string directory = _course.DirectoryPath;
+        return () => FolderScaffold.CurriculumPageNames(asTheyAreNow, directory);
     }
 
     /// <summary>Removal excludes; it has never deleted anything, and teachers could not tell.</summary>
@@ -842,6 +1077,10 @@ public sealed partial class CourseSettingsView : UserControl
         // Undo or Redo of this copy moves any part of the course; greyed
         // only, no sentence beside Save.
         bool undoing = _window.Workspace.WorkspacePath is { } undoneIn && CourseActivity.CourseIsBeingUndone(undoneIn, _course.Code);
+        // #986: nothing holds a change back any more; Deploying says what is
+        // missing beside the control.
+        if (state.HeldBack)
+            state = state with { SaveEnabled = held is null, Check = null, Reason = null };
         SaveButton.IsEnabled = state.SaveEnabled && !undoing;
         RevertButton.IsEnabled = state.RevertEnabled;
 
@@ -849,11 +1088,12 @@ public sealed partial class CourseSettingsView : UserControl
         {
             SaveStatus.Text = sentence;
             _heldBackShown = sentence;
+            // Never now (above): this line, its event and the contract's
+            // whatEnablesSave go with Save itself (986-b), as on the mac.
             if (state.HeldBack && !_heldBackRecorded)
             {
                 _heldBackRecorded = true;
-                ActivityTrail.Note(ActivityTrail.Event.SettingsSaveHeldBack,
-                    SettingsSaveHeldBackLine(_course.Code, state.Check!));
+                ActivityTrail.Note(ActivityTrail.Event.SettingsSaveHeldBack, "Save held back for " + _course.Code + " (" + state.Check + ")");
             }
         }
         else if (_heldBackShown is not null)
@@ -887,14 +1127,6 @@ public sealed partial class CourseSettingsView : UserControl
         if (RevertButton.IsEnabled) Revert_Click(RevertButton, new RoutedEventArgs());
     }
 
-    /// <summary>The trail line: the course and WHICH check — never the path or the ID. Worded as a hold, not a failure.</summary>
-    internal static string SettingsSaveHeldBackLine(string code, string check) => check switch
-    {
-        SettingsSaveState.DeployFolderCheck => $"Save held back for {code} (deploy folder) — the deploy folder needs attention",
-        SettingsSaveState.CloudflareAccountCheck => $"Save held back for {code} (cloudflare account id) — the Cloudflare Account ID needs attention",
-        _ => $"Save held back for {code} (additional destination) — an additional deploy destination needs attention",
-    };
-
     // ---- Form ------------------------------------------------------------
 
     private void BuildForm()
@@ -903,6 +1135,7 @@ public sealed partial class CourseSettingsView : UserControl
         _renameUnitWordButton = null;
         _renameUnitWordWaits = null;
         _fontSampleHeaders.Clear();   // rebuilt below; Revert re-enters here
+        _typedFields.Clear();
 
         // Walked once per pass, before anything asks what the Marks list
         // offers or what the pool currently holds.
@@ -915,7 +1148,7 @@ public sealed partial class CourseSettingsView : UserControl
 
         var nameBox = new TextBox { Text = Config.CourseName };
         AutomationProperties.SetAutomationId(nameBox, "courseNameField");
-        nameBox.TextChanged += (_, _) => { Config.CourseName = nameBox.Text; MarkChanged(); RebuildGradeWarnings(); };
+        FollowTypedField(nameBox, "course_name", "course_name", () => Config.CourseName, v => Config.CourseName = v, RebuildGradeWarnings);
         Form.Children.Add(FormBuilders.LabeledRow("Course name", nameBox));
 
         // The word for a unit, with Rename… beside it (#158). It commits to
@@ -973,7 +1206,7 @@ public sealed partial class CourseSettingsView : UserControl
         if (Config.IsClub(CourseNameCatalogs.Shared))
         {
             var shortBox = new TextBox { Text = Config.CustomShortName, MaxLength = 12 };
-            shortBox.TextChanged += (_, _) => { Config.CustomShortName = shortBox.Text; MarkChanged(); };
+            FollowTypedField(shortBox, "custom_short_name", "custom_short_name", () => Config.CustomShortName, v => Config.CustomShortName = v);
             Form.Children.Add(FormBuilders.LabeledRow("Short label beside emoji (clubs, ≤ 12 characters)", shortBox));
         }
 
@@ -1064,6 +1297,9 @@ public sealed partial class CourseSettingsView : UserControl
             () => _window.Workspace.Settings.CloudflareAccountId,
             () => Config.AdditionalDeployTargets, v => Config.AdditionalDeployTargets = v.ToList());
         _publishingChoice.Changed += MarkChanged;
+        // Its fields write their own setting as they are typed in.
+        _publishingChoice.FollowTypedFolders((box, key) =>
+            FollowTheEdit(box, key, key, () => box.Text, () => { }, returnEndsIt: true));
         Form.Children.Add(_publishingChoice.Root);
 
         // -------- Footer --------
@@ -1082,7 +1318,7 @@ public sealed partial class CourseSettingsView : UserControl
         // Named by its section's heading, as the mac's footer box is (#1012, #1020).
         AutomationProperties.SetName(footerBox, "Footer");
         AutomationProperties.SetAutomationId(footerBox, "footerEditor");
-        footerBox.TextChanged += (_, _) => { Config.FooterHtml = footerBox.Text; MarkChanged(); };
+        FollowTypedField(footerBox, "footer_html", "footer_html", () => Config.FooterHtml, v => Config.FooterHtml = v, orAfterAPause: true);
         Form.Children.Add(footerBox);
 
         BuildPrintingSection();
@@ -1321,10 +1557,10 @@ public sealed partial class CourseSettingsView : UserControl
             domainWarning.Visibility = Visibility.Collapsed;
             domainPanel.Children.Add(domainWarning);
             domainPanel.Children.Add(domainCaption);
+            FollowTypedField(domainBox, $"custom_domains-{section}-{destinationType}", "custom_domains",
+                () => Config.CustomDomain(section, destinationType), v => Config.SetCustomDomain(section, destinationType, v));
             domainBox.TextChanged += (_, _) =>
             {
-                Config.SetCustomDomain(section, destinationType, domainBox.Text);
-                MarkChanged();
                 string entry = domainBox.Text.Trim();
                 bool odd = entry.Length > 0 && (entry.Contains(' ') || !entry.Contains('.'));
                 domainWarning.Visibility = odd ? Visibility.Visible : Visibility.Collapsed;
@@ -1492,13 +1728,8 @@ public sealed partial class CourseSettingsView : UserControl
 
         var schoolNameField = new TextBox { Text = Config.PrintSchoolName, MinWidth = 320, HorizontalAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetAutomationId(schoolNameField, "printSchoolNameField");
-        schoolNameField.TextChanged += (_, _) =>
-        {
-            if (schoolNameField.Text == Config.PrintSchoolName) return;
-            Config.PrintSchoolName = schoolNameField.Text;
-            RefreshSketch();
-            MarkChanged();
-        };
+        FollowTypedField(schoolNameField, "print_school_name", "print_school_name",
+            () => Config.PrintSchoolName, v => Config.PrintSchoolName = v, RefreshSketch);
         Form.Children.Add(FormBuilders.LabeledRow(CourseSettingsWording.PrintingSchoolName, schoolNameField));
 
         var blanksRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24 };
@@ -1597,6 +1828,8 @@ public sealed partial class CourseSettingsView : UserControl
             }
             catch { before = Config.AllDeployDestinations; }
 
+            // A change still being written goes first (#986).
+            await _autosave.WhenEverythingIsWritten();
             // ONE step on the list (#899 W8-12): one editJSON per member the
             // Save changes, planned again up to three times when a member of
             // its own changed meanwhile; refused, nothing is written and the
@@ -1616,40 +1849,7 @@ public sealed partial class CourseSettingsView : UserControl
                 SettingsSavedLine.Compose(_course.Code, report, printingBefore,
                     SettingsSavedLine.PrintingSnapshot.From(Config)));
 
-            IReadOnlyList<string> aboutScheduled = Array.Empty<string>();
-            string? workingFolder = Path.GetDirectoryName(Path.GetDirectoryName(_course.DirectoryPath));
-            if (workingFolder is not null)
-            {
-                try
-                {
-                    aboutScheduled = Plantoir.Core.Assist.ScheduledRun.WhatASaveSays(
-                        Plantoir.Core.Assist.ScheduledRun.StillToCome(workingFolder, _course.Code),
-                        new Course(_course.Code, _course.DirectoryPath, Config), before,
-                        AppSettings.Load().CloudflareAccountId);
-                }
-                catch { aboutScheduled = Array.Empty<string>(); }
-            }
-
-            // specialNames.settingsSaveReplacedSidebarChange comes FIRST among
-            // the after-Save sentences (#272): the last Save wins for the whole
-            // list, but said.
-            var afterSave = new List<string>();
-            if (report.ReplacedChangesFromElsewhere.Contains("hidden")) afterSave.Add(CourseConfiguration.SaveReplacedSidebarChange);
-            // A Save never reaches a running preview or publish (#272): say
-            // which, and offer Preview Again for a preview. A publish wins
-            // over a preview: it is the one that sends the old settings out.
-            PreviewAgainButton.Visibility = Visibility.Collapsed;
-            if (workingFolder is not null && CourseActivity.IsPublishing(workingFolder, _course.Code))
-            {
-                afterSave.Add(SavedSettings.SavedWhilePublishing);
-            }
-            else if (OpenPreviewsOfThisCourse().Count > 0)
-            {
-                afterSave.Add(SavedSettings.SavedWhilePreviewing);
-                PreviewAgainButton.IsEnabled = true;
-                PreviewAgainButton.Visibility = Visibility.Visible;
-            }
-            afterSave.AddRange(aboutScheduled);
+            List<string> afterSave = AfterAWrite(report, Config, before);
             SaveStatus.Text = afterSave.Count == 0 ? "Saved ✓" : "Saved ✓ " + string.Join(" ", afterSave);
             SaveStatus.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
             if (afterSave.Count > 0) return;   // none of these sentences fades; they stay until the next Save
@@ -1658,21 +1858,7 @@ public sealed partial class CourseSettingsView : UserControl
         }
         catch (SettingCouldNotFinishException couldNotFinish)
         {
-            // Stopped part way and not finished at once (#899 W8c-1b): the one
-            // alert (its offer line is already on the trail), the edits left
-            // unsaved; a failed Put It Back says Save's line, naming no file.
-            SettingPutBackAnswer answer = await SettingPutBackAlert.AskAsync(couldNotFinish.Offer, ShowAlertSafelyAsync);
-            string? stillNot = SettingPutBack.AnswerForASave(answer, couldNotFinish.Offer, _course);
-            if (answer == SettingPutBackAnswer.PutItBack)
-            {
-                BuildForm();
-                RefreshDirtyState();
-            }
-            if (stillNot is not null)
-            {
-                SaveStatus.Text = stillNot;
-                SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-            }
+            await OfferToPutItBack(couldNotFinish);
         }
         catch (Exception error)
         {
@@ -1690,10 +1876,77 @@ public sealed partial class CourseSettingsView : UserControl
         }
     }
 
+    /// <summary>
+    /// What a write has to say, in order: a sidebar list replaced from
+    /// elsewhere, a deploy or a preview still showing the settings from before
+    /// (with Preview Again), and a deploy set for later. Nothing when there is
+    /// nothing to do.
+    /// </summary>
+    private List<string> AfterAWrite(CourseConfiguration.SaveReport report, CourseConfiguration written,
+                                     IReadOnlyList<CourseConfiguration.DeployDestination> before)
+    {
+        IReadOnlyList<string> aboutScheduled = Array.Empty<string>();
+        string? workingFolder = Path.GetDirectoryName(Path.GetDirectoryName(_course.DirectoryPath));
+        if (workingFolder is not null)
+        {
+            try
+            {
+                aboutScheduled = Plantoir.Core.Assist.ScheduledRun.WhatASaveSays(
+                    Plantoir.Core.Assist.ScheduledRun.StillToCome(workingFolder, _course.Code),
+                    new Course(_course.Code, _course.DirectoryPath, written), before,
+                    AppSettings.Load().CloudflareAccountId);
+            }
+            catch { aboutScheduled = Array.Empty<string>(); }
+        }
+
+        // specialNames.settingsSaveReplacedSidebarChange comes FIRST among
+        // the after-Save sentences (#272): the last Save wins for the whole
+        // list, but said.
+        var afterSave = new List<string>();
+        if (report.ReplacedChangesFromElsewhere.Contains("hidden")) afterSave.Add(CourseConfiguration.SaveReplacedSidebarChange);
+        // A Save never reaches a running preview or publish (#272): say
+        // which, and offer Preview Again for a preview. A publish wins
+        // over a preview: it is the one that sends the old settings out.
+        PreviewAgainButton.Visibility = Visibility.Collapsed;
+        if (workingFolder is not null && CourseActivity.IsPublishing(workingFolder, _course.Code))
+        {
+            afterSave.Add(SavedSettings.SavedWhilePublishing);
+        }
+        else if (OpenPreviewsOfThisCourse().Count > 0)
+        {
+            afterSave.Add(SavedSettings.SavedWhilePreviewing);
+            PreviewAgainButton.IsEnabled = true;
+            PreviewAgainButton.Visibility = Visibility.Visible;
+        }
+        afterSave.AddRange(aboutScheduled);
+        return afterSave;
+    }
+
+    /// <summary>
+    /// Stopped part way and not finished at once (#899 W8c-1b): the one alert
+    /// (its offer line is already on the trail), the edits left unsaved; a
+    /// failed Put It Back says Save's line, naming no file.
+    /// </summary>
+    private async Task OfferToPutItBack(SettingCouldNotFinishException couldNotFinish)
+    {
+        SettingPutBackAnswer answer = await SettingPutBackAlert.AskAsync(couldNotFinish.Offer, ShowAlertSafelyAsync);
+        string? stillNot = SettingPutBack.AnswerForASave(answer, couldNotFinish.Offer, _course);
+        if (answer == SettingPutBackAnswer.PutItBack)
+        {
+            BuildForm();
+            RefreshDirtyState();
+        }
+        if (stillNot is not null)
+        {
+            SaveStatus.Text = stillNot;
+            SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+        }
+    }
+
     /// <summary>The Put It Back alert's show (#899 W8c-1b): on this view's root, an exception logged and answered as no answer (Not Now).</summary>
     private async Task<ContentDialogResult?> ShowAlertSafelyAsync(ContentDialog dialog)
     {
-        if (XamlRoot is null) return null;
+        if (_window.IsClosed || XamlRoot is null) return null;
         dialog.XamlRoot = XamlRoot;
         try { return await dialog.ShowAsync(); }
         catch (Exception ex)

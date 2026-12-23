@@ -635,6 +635,9 @@ public sealed partial class MainWindow : Window
         using var pass = Plantoir.Core.Models.QuitGoingAhead.Shared.BeginPass(whenTakenBack: LetHeldCopiesGo, window: this);
         try
         {
+            // What is still being typed in this window's Course Settings is
+            // finished (#986): its write begins here, and a quit waits for it.
+            (DetailHost.Content as CourseSettingsView)?.WriteWhatIsBeingTyped();
             // A second close while this one waits does nothing new.
             // A second close while this one waits (another close, a sign-out)
             // asks nothing and refuses nothing: this close finishes as it
@@ -712,7 +715,7 @@ public sealed partial class MainWindow : Window
             // quit waits for one in hand as it waited for the step itself. An
             // Account ID typed and not committed is committed first.
             Views.SettingsWindow.NoteBeforeQuit();
-            bool waitsForSettings = App.Settings.AChangeIsInHand;
+            bool waitsForSettings = App.Settings.AChangeIsInHand || SettingsAutosave.AnyIsWriting;
             bool waitsForCopies = ToolchainReadiness.ClosingWaitsForTheCopy(closingQuits: true, ToolchainReadiness.AnyCopyIsWriting,
                                                                             Services.SessionEnding.IsEnding, _copiesWaitedFor);
             if (!waitsForCopies && !waitsForSwaps && !waitsForGo && !waitsForSettings)
@@ -761,6 +764,7 @@ public sealed partial class MainWindow : Window
                 _waitingForSettings = true;
                 App.LogDiagnostic("closing waits for a Settings change to be made");
                 await App.Settings.WhenTheChangesInHandEnd();
+                await SettingsAutosave.WhenEveryWriteEnds();
                 _waitingForSettings = false;   // before Close(), as the swap's flag
                 App.LogDiagnostic("closing: the Settings change has been made");
             }

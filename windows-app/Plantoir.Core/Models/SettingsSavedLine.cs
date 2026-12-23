@@ -59,6 +59,8 @@ public static class SettingsSavedLine
     {
         string line = "saved the settings for " + courseCode;
         if (PrintingClause(printingBefore, printingAfter) is { } clause) line += "; printing: " + clause;
+        // Which settings, by key, never what they hold (#986).
+        if (report.SettingsWritten.Count > 0) line += "; changed: " + string.Join(", ", report.SettingsWritten);
         if (report.KeptFromElsewhere.Count > 0)
             line += "; kept from elsewhere: " + string.Join(", ", report.KeptFromElsewhere);
         if (report.ReplacedChangesFromElsewhere.Count > 0)
