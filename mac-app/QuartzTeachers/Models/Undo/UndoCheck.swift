@@ -1263,9 +1263,12 @@ nonisolated enum UndoSwap {
 
         /// Takes a folder this swap made back to `stagedURL`, from where it
         /// is removed: only while its listing is still the one the swap made
-        /// (#1049). It is renamed FIRST and listed there, as a folder taken
-        /// out is. One another program has written in, or that cannot be
-        /// read, goes back to its place whole and the answer is false; if its
+        /// (#1049). Listed at its place first, so one another program has
+        /// already written in is never moved: recovery removes what is left
+        /// under a staged name without looking inside (#1124). Then renamed
+        /// and listed again there, as a folder taken out is. One written in
+        /// between the two, or that cannot be read, goes back to its place
+        /// whole and the answer is false; if its
         /// place was taken in that instant it is kept under a visible name,
         /// since recovery removes what is left under a staged one.
         func takeBackAFolderMade(_ target: UndoSwapTarget, to stagedURL: URL, listingSha: String, rule: UndoTreeListing.Rule) -> Bool {
@@ -1285,6 +1288,9 @@ nonisolated enum UndoSwap {
                 if let inside = UndoOp.partInside(target.place, of: folder), !inside.isEmpty {
                     _ = rmdir(folder)
                 }
+            }
+            if UndoTreeReading.read(at: target.url, rule: rule).listingSha != listingSha {
+                return false
             }
             if !UndoSwap.renameExclusively(target.placeURL, onto: stagedURL) {
                 return false
@@ -1579,10 +1585,11 @@ nonisolated enum UndoSwap {
                     return refusedAfterSwapping(.couldNotWrite(path: target.relativePath))
                 }
                 if !UndoSwap.renameExclusively(target.placeURL, onto: asideURL) {
+                    let failure: Int32 = errno
                     if !UndoCheck.isStillToTakeOut(at: target.url, listingSha: listingSha, rule: rule, made: made) {
                         refusal = .changedSince(firstPath: target.relativePath, others: 0)
                     } else {
-                        refusal = .fileIsInUse(path: target.relativePath)
+                        refusal = UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: failure)
                     }
                 } else if !UndoCheck.isStillToTakeOut(at: asideURL, listingSha: listingSha, rule: rule, made: made) {
                     // Put back as it is: a change since. If its place was taken
@@ -1879,12 +1886,6 @@ nonisolated enum UndoSwap {
                 if failure == EEXIST {
                     return .changedSince(firstPath: target.relativePath, others: 0)
                 }
-                if failure == ENOTSUP {
-                    // exFAT has no such rename (measured 2026-12-23): there
-                    // a new page goes in as it always has.
-                    wentIn = UndoPlacePath.rename(stagedURL.path, onto: target.place)
-                    failure = wentIn ? 0 : errno
-                }
             } else {
                 wentIn = UndoPlacePath.rename(stagedURL.path, onto: target.place)
                 failure = wentIn ? 0 : errno
@@ -1965,17 +1966,19 @@ nonisolated enum UndoSwap {
     }
 
     /// A rename that never replaces what is at the destination
-    /// (`RENAME_EXCL`): false when anything is there, or it failed.
+    /// (`UndoPlacePath.renameRefusingWhatIsThere`): false when anything is
+    /// there, or it failed, with `errno` saying which.
     static func renameExclusively(_ from: URL, onto to: URL) -> Bool {
-        let result: Int32 = from.withUnsafeFileSystemRepresentation { fromPath in
+        let failure: Int32 = from.withUnsafeFileSystemRepresentation { fromPath in
             return to.withUnsafeFileSystemRepresentation { toPath in
                 guard let fromPath, let toPath else {
                     return -1
                 }
-                return renamex_np(fromPath, toPath, UInt32(RENAME_EXCL))
+                return UndoPlacePath.renameRefusingWhatIsThere(fromPath, toPath)
             }
         }
-        return result == 0
+        errno = failure
+        return failure == 0
     }
 
     /// `.<name>.plantoir-undo-<label>-<role>` in the target's own folder:
@@ -2195,6 +2198,11 @@ nonisolated enum UndoSwap {
                 problem = .readOnly
             }
             return .couldNotWrite(path: path, diskIsFull: failure == ENOSPC || failure == EDQUOT, problem: problem)
+        }
+        // A drive that cannot do what was asked: no program holds anything
+        // (#1124).
+        if UndoPlacePath.hasNoExclusiveRename(failure) {
+            return .couldNotWrite(path: path)
         }
         return .fileIsInUse(path: path)
     }
