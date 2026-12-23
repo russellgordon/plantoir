@@ -47,6 +47,12 @@ nonisolated enum UndoObsidianHold {
         case undoImportForReference
         /// Undo Keep a Copy for Reference: the copy's folder is taken away.
         case undoKeepACopyForReference
+        /// Undo Restore from Archive: the restored course's folder is taken
+        /// away (Round 41 number 2, 2026-12-19).
+        case undoRestoreFromArchive
+        /// Undo Restore from Backup of a course that was no longer there:
+        /// its folder is taken away (Round 42 number 14, 2026-12-22).
+        case undoRestoreFromBackup
         /// Redo Remove Course: the course's folder is taken away again
         /// (#1092, Round 37 number 10). Its Undo puts the folder back and
         /// asks nothing.
@@ -184,6 +190,10 @@ nonisolated enum UndoObsidianHold {
             return .undoImportForReference
         case "keepACopyForReference":
             return .undoKeepACopyForReference
+        case "restoreFromArchive":
+            return .undoRestoreFromArchive
+        case "restoreFromBackup":
+            return .undoRestoreFromBackup
         default:
             return .undoNewCourse
         }
