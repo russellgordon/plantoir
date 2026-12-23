@@ -272,6 +272,12 @@ if ($env:VERIFY_DEPLOY_NS_WAIT) { $script:NsWait = [int]$env:VERIFY_DEPLOY_NS_WA
 $script:NsFirstPublish = [bool]$FirstPublish
 $script:RetryLog = @()
 $script:NsSaid = @()
+# One deadline for a whole Check-Engine or Check-PageLinks call as well (the
+# mac's #869): once it has passed, a fetch that does not settle is asked once
+# and judged, so a genuinely broken new site fails in about $NsCallWait s a
+# call rather than $NsWait for every fetch.
+$script:NsCallWait = 180
+if ($env:VERIFY_DEPLOY_NS_CALL_WAIT) { $script:NsCallWait = [int]$env:VERIFY_DEPLOY_NS_CALL_WAIT }
 
 # The twin of verify-deploy.sh's fetch_headers. $Want is '200' or 'coep'.
 # Returns what Get-Response returns, for the LAST answer, so every caller
@@ -332,6 +338,150 @@ function Measure-NewSiteRetries([string]$What, [string]$Base) {
 function Check-NoDelegation([string]$What, [string]$Log) {
     if ([string]$Log -match 'now part of Cloudflare Workers') { No "$What - wrangler delegated the upload to Cloudflare Workers instead of Pages" }
     else { Ok "$What - uploaded to Cloudflare Pages itself, with no delegation to Workers" }
+}
+
+# ------------------------------- what a published site is checked for
+# Check-Engine and Check-PageLinks are defined here, ahead of the self-test,
+# so -SelfTest runs the real checks against a stub site (#877, the mac's #869).
+
+# ------------------------------------------- page addresses on Netlify (#628, #657)
+# verify-deploy.sh's check_page_links, run here as the SAME program: it is
+# read out of verify-deploy.sh at run time (the heredoc inside
+# check_page_links) rather than copied, so the two platforms judge links by
+# one text and cannot drift. Ported to PowerShell it would resolve links with
+# .NET's Uri, whose escaping differs from urllib's exactly where this check
+# looks (`%2C`). It is run by the runtime's own Python, which the preflight
+# has already required. What it asks of each host is in verify-deploy.sh's
+# comment above check_page_links and in contracts/shared-rules.json ->
+# netlifyPageAddresses.
+#
+# Output goes through a FILE: Windows PowerShell 5.1 reads a child's stdout
+# through $OutputEncoding, which is ASCII, and the program prints link text.
+$script:PageLinksProgram = $null
+function Get-PageLinksProgram {
+    if ($script:PageLinksProgram) { return $script:PageLinksProgram }
+    $sh = Get-Content -LiteralPath (Join-Path $PSScriptRoot "verify-deploy.sh") -Raw -Encoding UTF8
+    # Anchored to the function: from its opening line, through lines that
+    # are not its closing `}` at column 0, to its OWN heredoc - so a reshaped
+    # function cannot make this pick up the next <<'PY' in the file.
+    $found = [regex]::Match(($sh -replace "`r", ""), "(?m)^check_page_links\(\) \{[^\n]*\n(?:(?!\}\n)[^\n]*\n)*?[^\n]*<<'PY'\n((?:(?!PY\n)[^\n]*\n)*?)PY\n")
+    if (-not $found.Success) { return $null }
+    $path = Join-Path $work "check_page_links.py"
+    [IO.File]::WriteAllText($path, $found.Groups[1].Value + "`n", (New-Object System.Text.UTF8Encoding($false)))
+    $script:PageLinksProgram = $path
+    return $path
+}
+function Check-PageLinks([string]$What, [string]$Base, [string]$Kind) {
+    $program = Get-PageLinksProgram
+    if (-not $program) { No "$What's page links could not be checked: check_page_links's program was not found in verify-deploy.sh"; return }
+    $out = Join-Path $work ("page-links-" + [Guid]::NewGuid().ToString('N').Substring(0,6) + ".txt")
+    $err = "$out.err"
+    $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'
+    try {
+        $p = Start-Process -FilePath $script:RuntimePython -ArgumentList @('-X', 'utf8', '-I', ('"' + $program + '"'), ('"' + $Base + '"'), $Kind) `
+                           -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    } finally { Remove-Item Env:PYTHONUTF8, Env:PYTHONIOENCODING -ErrorAction SilentlyContinue }
+    $said = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out -Encoding UTF8) } else { @() }
+    $summary = ($said | Where-Object { $_ -like 'SUMMARY *' } | Select-Object -First 1)
+    if ($p.ExitCode -ne 0 -or -not $summary) {
+        $why = if (Test-Path -LiteralPath $err) { (Get-Content -LiteralPath $err -Raw -Encoding UTF8) } else { "" }
+        No "$What's page links could not be checked (exit $($p.ExitCode)) $why"
+        return
+    }
+    $problems = @($said | Where-Object { $_ -like 'PROBLEM *' })
+    if ($problems.Count -gt 0) {
+        No "$What's page links: $($summary.Substring(8))"
+        foreach ($problem in $problems) { if (-not $script:Quiet) { Write-Host "         $($problem.Substring(8))" -ForegroundColor Red } }
+    } else { Ok "$What's page links: $($summary.Substring(8))" }
+}
+
+# ------------------------------------------- runnable code and KaTeX (#455)
+# The Windows counterpart of verify-deploy.sh's check_engine and
+# check_engine_folder (#568): every host must send the engine's files with
+# types a browser will run - .wasm as application/wasm
+# (WebAssembly.instantiateStreaming refuses anything else), .mjs and the
+# workers as JavaScript - and any CSP it sends must let wasm compile
+# ('unsafe-eval' or 'wasm-unsafe-eval'); KaTeX's stylesheet and a face come
+# back from the site itself, and no CSP names the CDN. The page of runnable
+# code is isolated (COOP + COEP), the engine folders carry COEP, and the
+# front page carries neither (contracts/shared-rules.json ->
+# codeRunnerBlocks.loading, .isolation). curl.exe by full path, as the mac
+# uses curl: Invoke-WebRequest under 5.1 follows redirects without saying
+# which headers were the last response's.
+# ($script:Curl and $script:Measured are set near the top, for -SelfTest.)
+$script:ContractsDir = Join-Path $PSScriptRoot "contracts"
+
+# Get-Response, and Get-CheckedResponse, which asks a brand-new site again
+# (#743), are defined near the top, because -SelfTest runs them before the
+# preflight.
+
+function Check-Engine([string]$What, [string]$Base) {
+    # Each call keeps its own retry log, so a pairing leg that checks a site an
+    # earlier leg already checked counts only its own retries (the mac's #740
+    # review).
+    $script:RetryLog = @()
+    foreach ($name in @('pyodide.asm.wasm', 'pyodide.asm.mjs', 'pyodide.mjs', 'plantoir-worker.js', 'python_stdlib.zip', 'pyodide-lock.json')) {
+        $r = Get-CheckedResponse '200' "${Base}static/pyodide/$name"
+        $type = ([string]$r.Headers['content-type']).ToLowerInvariant()
+        $want = if ($name -like '*.wasm') { 'application/wasm' } elseif ($name -like '*.mjs' -or $name -like '*.js') { 'javascript' } else { '' }
+        if ($r.Code -ne 200) { No "$What answered HTTP $($r.Code) for static/pyodide/$name" }
+        elseif ($want -and -not $type.Contains($want)) { No "$What sends static/pyodide/$name as '$type', which a browser will not run as $want" }
+        else { Ok "$What sends static/pyodide/$name (HTTP 200, $type)" }
+    }
+    $csp = [string](Get-CheckedResponse '200' "${Base}static/pyodide/plantoir-worker.js").Headers['content-security-policy']
+    if (-not $csp -or $csp -match "'(unsafe-eval|wasm-unsafe-eval)'") { Ok "$What's worker may compile WebAssembly ($(if ($csp) { 'CSP allows it' } else { 'no CSP' }))" }
+    else { No "$What's worker CSP allows no wasm: $csp" }
+
+    # Hosts answer the .html address with a redirect to the pretty one
+    # (Netlify 301, Cloudflare 308), so the page is fetched following it.
+    $pageFile = Join-Path $work "runner-page.html"
+    $r = Get-Response "${Base}Runner-Deploy-Check" -Follow -SaveTo $pageFile
+    $html = if (Test-Path $pageFile) { Get-Content -LiteralPath $pageFile -Raw -Encoding UTF8 } else { "" }
+    if ($r.Code -eq 200 -and $html -match 'class="plantoir-runner"') { Ok "$What's page of runnable code carries its runnable block" }
+    else { No "$What's page of runnable code answered HTTP $($r.Code) or carries no runnable block" }
+
+    # Runnable Swift (#493, #570): the thread and its WASI shim, and the
+    # page's compiled program, checked as verify-deploy.sh checks them.
+    foreach ($name in @('plantoir-swift-worker.js', 'plantoir-wasi.mjs')) {
+        $r = Get-CheckedResponse '200' "${Base}static/swift/$name"
+        $type = ([string]$r.Headers['content-type']).ToLowerInvariant()
+        if ($r.Code -eq 200 -and $type.Contains('javascript')) { Ok "$What sends static/swift/$name (HTTP 200, $type)" }
+        else { No "$What answered HTTP $($r.Code), '$type' for static/swift/$name (a module worker needs JavaScript)" }
+    }
+    $program = [regex]::Match($html, 'data-runner-wasm="(static/swift-wasm/[0-9a-f]{64}\.wasm)"')
+    if (-not $program.Success) { No "$What's page of runnable code carries no Swift program" }
+    else {
+        $programFile = Join-Path $work "program.wasm"
+        $r = Get-CheckedResponse '200' "${Base}$($program.Groups[1].Value)" -SaveTo $programFile
+        $head = if (Test-Path -LiteralPath $programFile) { [IO.File]::ReadAllBytes($programFile) | Select-Object -First 4 } else { @() }
+        if ($r.Code -eq 200 -and (($head | ForEach-Object { $_.ToString('x2') }) -join '') -eq '0061736d') {
+            Ok "$What sends the page's Swift program (HTTP 200, $([string]$r.Headers['content-type']), $((Get-Item -LiteralPath $programFile).Length) bytes)"
+        } else { No "$What answered HTTP $($r.Code) for $($program.Groups[1].Value), or not a WebAssembly program" }
+    }
+
+    # Live input (#583), following the host's redirect (Netlify answers an
+    # address with capitals with a 301 to its lower-case form).
+    $r = Get-Response "${Base}Runner-Deploy-Check" -Follow
+    if ($r.Headers['cross-origin-opener-policy'] -match '^same-origin' -and $r.Headers['cross-origin-embedder-policy'] -match '^require-corp') {
+        Ok "$What isolates the page of runnable code (COOP same-origin, COEP require-corp), so it asks for input as it runs"
+    } else { No "$What does not send COOP and COEP on the page of runnable code, so it keeps the input box" }
+    if ($r.Headers['content-security-policy'] -match 'jsdelivr') { No "$What's CSP still names cdn.jsdelivr.net" }
+    else { Ok "$What's CSP names no CDN for the maths" }
+    foreach ($name in @('pyodide/pyodide.mjs', 'pyodide/plantoir-worker.js', 'swift/plantoir-wasi.mjs', 'swift/plantoir-swift-worker.js')) {
+        $r = Get-CheckedResponse 'coep' "${Base}static/$name"
+        if ($r.Headers['cross-origin-embedder-policy'] -match '^require-corp') { Ok "$What sends COEP on static/$name" }
+        else { No "$What sends no COEP on static/$name, which an isolated page's worker needs" }
+    }
+    $r = Get-Response $Base -Follow
+    if ($r.Headers.ContainsKey('cross-origin-embedder-policy')) { No "$What sends COEP on the front page, which has no runnable code - its frames would break" }
+    else { Ok "$What sends no COEP on the front page, which has no runnable code" }
+
+    $r = Get-CheckedResponse '200' "${Base}static/katex/katex.min.css"
+    if ($r.Code -eq 200 -and ([string]$r.Headers['content-type']) -match '^text/css') { Ok "$What serves KaTeX's stylesheet itself (text/css)" }
+    else { No "$What does not serve static/katex/katex.min.css as text/css" }
+    $r = Get-CheckedResponse '200' "${Base}static/katex/fonts/KaTeX_Main-Regular.woff2"
+    if ($r.Code -eq 200) { Ok "$What serves KaTeX's faces itself" } else { No "$What answered HTTP $($r.Code) for a KaTeX face" }
+    Measure-NewSiteRetries $What $Base
 }
 
 # ----------------------------------------------------------------- self-test
@@ -404,6 +554,10 @@ server.serve_forever()
     $runtime = if ($env:PLANTOIR_RUNTIME) { $env:PLANTOIR_RUNTIME } else { Join-Path $PSScriptRoot 'windows-app\Vendor\runtime' }
     $python = Join-Path $runtime 'python\python.exe'
     if (-not (Test-Path -LiteralPath $python)) { $python = 'python' }
+    # What the page and link checks read from the run (#877).
+    $script:RuntimePython = $python
+    $work = Join-Path $st 'work'
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
     $script:StubProcess = $null
     $script:StubUrl = ''
     $portFile = Join-Path $st 'port'
@@ -607,6 +761,191 @@ server.serve_forever()
             Ok "a plain run's long-lived site answers 404: judged at once, never asked again"
         } else { No "a plain run's 404: HTTP $($case.Result.Code), said: $($script:NsSaid -join ' | ')" }
         Stop-Stub
+
+        # ---- #877, the mac's #869: the same cases, by the same names, less
+        # the one that runs the page-links program as Windows used to (two
+        # arguments). The third stub is a whole site, a COPY of verify-deploy.sh's
+        # whole.py, kept byte for byte like the other two, so the REAL
+        # Check-Engine and Check-PageLinks run against it.
+        Hdr "Self-test - a brand-new site's pages, asked again (#877, the mac's #869)"
+        $wholeStub = @'
+import http.server, os, pathlib, sys
+portfile, runner_mode, front_mode, lesson_mode = sys.argv[1:5]
+program = "static/swift-wasm/" + "ab" * 32 + ".wasm"
+links = '<a href="/Runner-Deploy-Check">code</a> <a href="/Lesson-One">lesson</a>'
+runner = f'<html><body>{links}<div class="plantoir-runner" data-runner-wasm="{program}"></div></body></html>'.encode()
+front = f"<html><body>{links}</body></html>".encode()
+types = {".wasm": "application/wasm", ".mjs": "application/javascript", ".js": "application/javascript",
+         ".zip": "application/zip", ".json": "application/json", ".css": "text/css", ".woff2": "font/woff2"}
+counts = {}
+def early(path, mode):
+    kind, _, limit = mode.partition(":")
+    seen = counts.get(path, 0)
+    counts[path] = seen + 1
+    if kind == "good" or not (limit == "inf" or seen < int(limit)):
+        return ""
+    return kind
+class Handler(http.server.BaseHTTPRequestHandler):
+    def answer(self, status, body, kind, extra=()):
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        for name, value in extra:
+            self.send_header(name, value)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+    def not_yet(self, kind):
+        if kind == "404":
+            self.answer(404, b"Not Found - Request ID: stub\n", "text/plain")
+        elif kind == "522":
+            self.answer(522, b"error code: 522\n", "text/plain")
+        else:
+            self.answer(200, b"<html><body>a placeholder</body></html>", "text/html")
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/Runner-Deploy-Check.html":
+            self.send_response(308)
+            self.send_header("Location", "/Runner-Deploy-Check")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path == "/Runner-Deploy-Check":
+            kind = early(path, runner_mode)
+            if kind:
+                return self.not_yet(kind)
+            return self.answer(200, runner, "text/html", (("Cross-Origin-Opener-Policy", "same-origin"),
+                                                          ("Cross-Origin-Embedder-Policy", "require-corp")))
+        if path == "/":
+            kind = early(path, front_mode)
+            if kind:
+                return self.not_yet(kind)
+            return self.answer(200, front, "text/html")
+        if path == "/Lesson-One":
+            kind = early(path, lesson_mode)
+            if kind:
+                return self.not_yet(kind)
+            return self.answer(200, front, "text/html")
+        if path == "/" + program:
+            return self.answer(200, b"\0asm\1\0\0\0", "application/wasm")
+        if path.startswith("/static/"):
+            return self.answer(200, b"x", types.get(pathlib.PurePosixPath(path).suffix, "application/octet-stream"),
+                               (("Cross-Origin-Embedder-Policy", "require-corp"),))
+        self.answer(404, b"no such page\n", "text/plain")
+    def log_message(self, *args):
+        pass
+server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+pathlib.Path(portfile + ".part").write_text(str(server.server_port))
+os.replace(portfile + ".part", portfile)
+server.serve_forever()
+'@
+        $wholeFile = Join-Path $st 'whole.py'
+        [IO.File]::WriteAllText($wholeFile, ($wholeStub -replace "`r`n", "`n"), $noBom)
+        $wportFile = Join-Path $st 'wport'
+        # Each argument: good, 404:K, 522:K or bare:K.
+        function Start-WholeStub([string]$RunnerMode, [string]$FrontMode, [string]$LessonMode) {
+            Remove-Item -LiteralPath $wportFile -ErrorAction SilentlyContinue
+            $script:StubProcess = Start-Process -FilePath $python -PassThru -WindowStyle Hidden `
+                -ArgumentList ('-I "' + $wholeFile + '" "' + $wportFile + '" ' + $RunnerMode + ' ' + $FrontMode + ' ' + $LessonMode)
+            foreach ($i in 1..100) { if ((Test-Path -LiteralPath $wportFile) -and (Get-Item -LiteralPath $wportFile).Length -gt 0) { break }; Start-Sleep -Milliseconds 100 }
+            $port = if (Test-Path -LiteralPath $wportFile) { ([IO.File]::ReadAllText($wportFile)).Trim() } else { '' }
+            $script:WholeUrl = "http://127.0.0.1:$port/"
+            $script:NsSaid = @(); $script:Measured = @()
+        }
+        function Measure-Engine { Measure-Case { Check-Engine 'case' $script:WholeUrl } }
+        function Measure-Links { Measure-Case { Check-PageLinks 'case' $script:WholeUrl 'cloudflare' } }
+        # What a case that went wrong says, for its No line.
+        function Get-CaseWords($Case) { "$($Case.Passes) ok line(s), failed: $(@($Case.Failures | Select-Object -First 4) -join ' | ') said: $($script:NsSaid -join ' | ') measured: $($script:Measured -join ' | ')" }
+        $script:NsFirstPublish = $true
+        $script:NsPoll = 1; $script:NsWait = 4; $script:NsCallWait = 60
+
+        Start-WholeStub good good good
+        $case = Measure-Engine
+        if ($case.Failures.Count -eq 0 -and $case.Passes -ge 20 -and $script:NsSaid.Count -eq 0) {
+            Ok "control: the whole stub site passes every Check-Engine check at once, so the cases below test only the page"
+        } else { No "control: the whole stub site did not pass Check-Engine at once: $(Get-CaseWords $case)" }
+        Stop-Stub
+
+        foreach ($mode in '404:2', '522:2', 'bare:2') {
+            Start-WholeStub $mode good good
+            $case = Measure-Engine
+            $kind = $mode.Split(':')[0]
+            if ($case.Failures.Count -eq 0 -and $case.Passes -ge 20 -and ($script:NsSaid -join ' | ') -like '*Runner-Deploy-Check needed 2 retries*' -and
+                ($script:Measured -join ' | ') -like 'case, *(#740, #869): 1 file(s) needed asking again, 2 retries in all*') {
+                Ok "a brand-new site's page of runnable code answers $kind twice, then the page: asked again, the runnable block and Swift program checks pass, counted in the Result block"
+            } else { No "a brand-new site's page of runnable code answers $kind twice: $(Get-CaseWords $case)" }
+            Stop-Stub
+        }
+
+        # Three fetches of the page (its block, its isolation, its CSP) each
+        # ask again until $NsWait, so at least 12 s; the ceiling is wide for a
+        # slow machine.
+        Start-WholeStub '522:inf' good good
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $case = Measure-Engine
+        $elapsed = [int][Math]::Floor($clock.Elapsed.TotalSeconds)
+        $failed = $case.Failures -join ' | '
+        if ($failed -like '*page of runnable code answered HTTP 522 or carries no runnable block*' -and
+            $failed -like '*page of runnable code carries no Swift program*' -and
+            ($script:NsSaid -join ' | ') -match 'Runner-Deploy-Check needed \d+ retr.*never answered as wanted' -and $elapsed -ge 12 -and $elapsed -le 90) {
+            Ok "a brand-new site's page that never comes is still the checks' failure, judged on the last answer (HTTP 522, $elapsed s in all)"
+        } else { No "a brand-new site's page that never comes: $elapsed s, $(Get-CaseWords $case)" }
+        # A negative check passes only on a real answer.
+        if ($failed -like "*case's page of runnable code answered HTTP 522, so whether its CSP names a CDN could not be judged*") {
+            Ok "a page of runnable code that never answers fails the CSP check rather than passing it"
+        } else { No "a page that never answers, CSP: $(Get-CaseWords $case)" }
+        Stop-Stub
+
+        Start-WholeStub good '404:2' '404:1'
+        $case = Measure-Links
+        $said = $script:NsSaid -join ' | '
+        if ($case.Failures.Count -eq 0 -and $case.Passes -eq 1 -and $said -match '127\.0\.0\.1:\d+/ needed 2 retries' -and $said -like '*Lesson-One needed 1 retry*' -and
+            ($script:Measured -join ' | ') -like "case, a brand-new site's page links (#869): 2 page(s) or link(s) needed asking again, 3 retries in all*") {
+            Ok "a brand-new site's front page and one link answer 404 at first: the page links are asked again, pass, and are counted in the Result block"
+        } else { No "a brand-new site's page links: $(Get-CaseWords $case)" }
+        Stop-Stub
+
+        Start-WholeStub good '522:inf' good
+        $case = Measure-Engine
+        if (($case.Failures -join ' | ') -like "*case's front page answered HTTP 522, so whether it sends COEP could not be judged*") {
+            Ok "a front page that never answers fails the no-COEP check rather than passing it"
+        } else { No "a front page that never answers: $(Get-CaseWords $case)" }
+        Stop-Stub
+
+        # One deadline per call: once it has passed, the fetches left are asked
+        # once. Both waits are the same length here, and longer than the mac's
+        # 4 s because the fetches before the page start more slowly on Windows
+        # and must be over inside the call's wait.
+        $script:NsWait = 15; $script:NsCallWait = 15
+        Start-WholeStub '522:inf' good good
+        $case = Measure-Engine
+        $asked = @($script:NsSaid | Where-Object { $_ -like '*Runner-Deploy-Check needed*' }).Count
+        if ($asked -eq 1 -and ($case.Failures -join ' | ') -like '*page of runnable code carries no Swift program*') {
+            Ok "Check-Engine's call deadline: of the page's three fetches only the first is asked again, and the checks still fail"
+        } else { No "Check-Engine's call deadline: $asked fetches asked again, $(Get-CaseWords $case)" }
+        Stop-Stub
+        $script:NsWait = 4; $script:NsCallWait = 4
+        Start-WholeStub good '404:inf' '404:inf'
+        $case = Measure-Links
+        $said = $script:NsSaid -join ' | '
+        if ($said -match '127\.0\.0\.1:\d+/ needed' -and $said -notlike '*Lesson-One needed*' -and $case.Failures.Count -eq 1) {
+            Ok "Check-PageLinks' call deadline: the front page is asked again, the link after the deadline is asked once, and the check still fails"
+        } else { No "Check-PageLinks' call deadline: $(Get-CaseWords $case)" }
+        Stop-Stub
+        $script:NsCallWait = 60
+
+        # A plain run's site is old: every answer is judged at once (asking a
+        # just-uploaded file again on a plain run, the mac's #762, is #917).
+        $script:NsFirstPublish = $false
+        Start-WholeStub '404:1' good '404:1'
+        $engine = Measure-Engine
+        $links = Measure-Links
+        if (($engine.Failures -join ' | ') -like '*page of runnable code answered HTTP 404 or carries no runnable block*' -and
+            $links.Failures.Count -eq 1 -and $links.Failures[0] -like "case's page links: 2 same-site links, 1 answered 200*" -and
+            $script:NsSaid.Count -eq 0 -and $script:Measured.Count -eq 0) {
+            Ok "a plain run's page and link answer 404: each judged at once, never asked again"
+        } else { No "a plain run's page and link: $(Get-CaseWords $engine) links: $(Get-CaseWords $links)" }
+        Stop-Stub
+        $script:Measured = @()
     } finally {
         Stop-Stub
         Remove-Item -LiteralPath $st -Recurse -Force -ErrorAction SilentlyContinue
@@ -1208,57 +1547,6 @@ function Check-Folder {
     else { Ok "$What - no page carries the live-reload client" }
 }
 
-# ------------------------------------------- page addresses on Netlify (#628, #657)
-# verify-deploy.sh's check_page_links, run here as the SAME program: it is
-# read out of verify-deploy.sh at run time (the heredoc inside
-# check_page_links) rather than copied, so the two platforms judge links by
-# one text and cannot drift. Ported to PowerShell it would resolve links with
-# .NET's Uri, whose escaping differs from urllib's exactly where this check
-# looks (`%2C`). It is run by the runtime's own Python, which the preflight
-# has already required. What it asks of each host is in verify-deploy.sh's
-# comment above check_page_links and in contracts/shared-rules.json ->
-# netlifyPageAddresses.
-#
-# Output goes through a FILE: Windows PowerShell 5.1 reads a child's stdout
-# through $OutputEncoding, which is ASCII, and the program prints link text.
-$script:PageLinksProgram = $null
-function Get-PageLinksProgram {
-    if ($script:PageLinksProgram) { return $script:PageLinksProgram }
-    $sh = Get-Content -LiteralPath (Join-Path $PSScriptRoot "verify-deploy.sh") -Raw -Encoding UTF8
-    # Anchored to the function: from its opening line, through lines that
-    # are not its closing `}` at column 0, to its OWN heredoc - so a reshaped
-    # function cannot make this pick up the next <<'PY' in the file.
-    $found = [regex]::Match(($sh -replace "`r", ""), "(?m)^check_page_links\(\) \{[^\n]*\n(?:(?!\}\n)[^\n]*\n)*?[^\n]*<<'PY'\n((?:(?!PY\n)[^\n]*\n)*?)PY\n")
-    if (-not $found.Success) { return $null }
-    $path = Join-Path $work "check_page_links.py"
-    [IO.File]::WriteAllText($path, $found.Groups[1].Value + "`n", (New-Object System.Text.UTF8Encoding($false)))
-    $script:PageLinksProgram = $path
-    return $path
-}
-function Check-PageLinks([string]$What, [string]$Base, [string]$Kind) {
-    $program = Get-PageLinksProgram
-    if (-not $program) { No "$What's page links could not be checked: check_page_links's program was not found in verify-deploy.sh"; return }
-    $out = Join-Path $work ("page-links-" + [Guid]::NewGuid().ToString('N').Substring(0,6) + ".txt")
-    $err = "$out.err"
-    $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'
-    try {
-        $p = Start-Process -FilePath $script:RuntimePython -ArgumentList @('-X', 'utf8', '-I', ('"' + $program + '"'), ('"' + $Base + '"'), $Kind) `
-                           -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
-    } finally { Remove-Item Env:PYTHONUTF8, Env:PYTHONIOENCODING -ErrorAction SilentlyContinue }
-    $said = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out -Encoding UTF8) } else { @() }
-    $summary = ($said | Where-Object { $_ -like 'SUMMARY *' } | Select-Object -First 1)
-    if ($p.ExitCode -ne 0 -or -not $summary) {
-        $why = if (Test-Path -LiteralPath $err) { (Get-Content -LiteralPath $err -Raw -Encoding UTF8) } else { "" }
-        No "$What's page links could not be checked (exit $($p.ExitCode)) $why"
-        return
-    }
-    $problems = @($said | Where-Object { $_ -like 'PROBLEM *' })
-    if ($problems.Count -gt 0) {
-        No "$What's page links: $($summary.Substring(8))"
-        foreach ($problem in $problems) { Write-Host "         $($problem.Substring(8))" -ForegroundColor Red }
-    } else { Ok "$What's page links: $($summary.Substring(8))" }
-}
-
 # A folder publish is sent the build's bytes: no marker, links as built. Run
 # on all three folder legs here (the mac runs it on two), so it is a superset.
 function Check-NoMarkerFolder([string]$What, [string]$Site) {
@@ -1352,95 +1640,6 @@ function Url-FromLog([string]$log) {
     }
     if ($plain) { return @($plain)[0] }
     return @($all)[0]
-}
-
-# ------------------------------------------- runnable code and KaTeX (#455)
-# The Windows counterpart of verify-deploy.sh's check_engine and
-# check_engine_folder (#568): every host must send the engine's files with
-# types a browser will run - .wasm as application/wasm
-# (WebAssembly.instantiateStreaming refuses anything else), .mjs and the
-# workers as JavaScript - and any CSP it sends must let wasm compile
-# ('unsafe-eval' or 'wasm-unsafe-eval'); KaTeX's stylesheet and a face come
-# back from the site itself, and no CSP names the CDN. The page of runnable
-# code is isolated (COOP + COEP), the engine folders carry COEP, and the
-# front page carries neither (contracts/shared-rules.json ->
-# codeRunnerBlocks.loading, .isolation). curl.exe by full path, as the mac
-# uses curl: Invoke-WebRequest under 5.1 follows redirects without saying
-# which headers were the last response's.
-# ($script:Curl and $script:Measured are set near the top, for -SelfTest.)
-$script:ContractsDir = Join-Path $PSScriptRoot "contracts"
-
-# Get-Response, and Get-CheckedResponse, which asks a brand-new site again
-# (#743), are defined near the top, because -SelfTest runs them before the
-# preflight.
-
-function Check-Engine([string]$What, [string]$Base) {
-    # Each call keeps its own retry log, so a pairing leg that checks a site an
-    # earlier leg already checked counts only its own retries (the mac's #740
-    # review).
-    $script:RetryLog = @()
-    foreach ($name in @('pyodide.asm.wasm', 'pyodide.asm.mjs', 'pyodide.mjs', 'plantoir-worker.js', 'python_stdlib.zip', 'pyodide-lock.json')) {
-        $r = Get-CheckedResponse '200' "${Base}static/pyodide/$name"
-        $type = ([string]$r.Headers['content-type']).ToLowerInvariant()
-        $want = if ($name -like '*.wasm') { 'application/wasm' } elseif ($name -like '*.mjs' -or $name -like '*.js') { 'javascript' } else { '' }
-        if ($r.Code -ne 200) { No "$What answered HTTP $($r.Code) for static/pyodide/$name" }
-        elseif ($want -and -not $type.Contains($want)) { No "$What sends static/pyodide/$name as '$type', which a browser will not run as $want" }
-        else { Ok "$What sends static/pyodide/$name (HTTP 200, $type)" }
-    }
-    $csp = [string](Get-CheckedResponse '200' "${Base}static/pyodide/plantoir-worker.js").Headers['content-security-policy']
-    if (-not $csp -or $csp -match "'(unsafe-eval|wasm-unsafe-eval)'") { Ok "$What's worker may compile WebAssembly ($(if ($csp) { 'CSP allows it' } else { 'no CSP' }))" }
-    else { No "$What's worker CSP allows no wasm: $csp" }
-
-    # Hosts answer the .html address with a redirect to the pretty one
-    # (Netlify 301, Cloudflare 308), so the page is fetched following it.
-    $pageFile = Join-Path $work "runner-page.html"
-    $r = Get-Response "${Base}Runner-Deploy-Check" -Follow -SaveTo $pageFile
-    $html = if (Test-Path $pageFile) { Get-Content -LiteralPath $pageFile -Raw -Encoding UTF8 } else { "" }
-    if ($r.Code -eq 200 -and $html -match 'class="plantoir-runner"') { Ok "$What's page of runnable code carries its runnable block" }
-    else { No "$What's page of runnable code answered HTTP $($r.Code) or carries no runnable block" }
-
-    # Runnable Swift (#493, #570): the thread and its WASI shim, and the
-    # page's compiled program, checked as verify-deploy.sh checks them.
-    foreach ($name in @('plantoir-swift-worker.js', 'plantoir-wasi.mjs')) {
-        $r = Get-CheckedResponse '200' "${Base}static/swift/$name"
-        $type = ([string]$r.Headers['content-type']).ToLowerInvariant()
-        if ($r.Code -eq 200 -and $type.Contains('javascript')) { Ok "$What sends static/swift/$name (HTTP 200, $type)" }
-        else { No "$What answered HTTP $($r.Code), '$type' for static/swift/$name (a module worker needs JavaScript)" }
-    }
-    $program = [regex]::Match($html, 'data-runner-wasm="(static/swift-wasm/[0-9a-f]{64}\.wasm)"')
-    if (-not $program.Success) { No "$What's page of runnable code carries no Swift program" }
-    else {
-        $programFile = Join-Path $work "program.wasm"
-        $r = Get-CheckedResponse '200' "${Base}$($program.Groups[1].Value)" -SaveTo $programFile
-        $head = if (Test-Path -LiteralPath $programFile) { [IO.File]::ReadAllBytes($programFile) | Select-Object -First 4 } else { @() }
-        if ($r.Code -eq 200 -and (($head | ForEach-Object { $_.ToString('x2') }) -join '') -eq '0061736d') {
-            Ok "$What sends the page's Swift program (HTTP 200, $([string]$r.Headers['content-type']), $((Get-Item -LiteralPath $programFile).Length) bytes)"
-        } else { No "$What answered HTTP $($r.Code) for $($program.Groups[1].Value), or not a WebAssembly program" }
-    }
-
-    # Live input (#583), following the host's redirect (Netlify answers an
-    # address with capitals with a 301 to its lower-case form).
-    $r = Get-Response "${Base}Runner-Deploy-Check" -Follow
-    if ($r.Headers['cross-origin-opener-policy'] -match '^same-origin' -and $r.Headers['cross-origin-embedder-policy'] -match '^require-corp') {
-        Ok "$What isolates the page of runnable code (COOP same-origin, COEP require-corp), so it asks for input as it runs"
-    } else { No "$What does not send COOP and COEP on the page of runnable code, so it keeps the input box" }
-    if ($r.Headers['content-security-policy'] -match 'jsdelivr') { No "$What's CSP still names cdn.jsdelivr.net" }
-    else { Ok "$What's CSP names no CDN for the maths" }
-    foreach ($name in @('pyodide/pyodide.mjs', 'pyodide/plantoir-worker.js', 'swift/plantoir-wasi.mjs', 'swift/plantoir-swift-worker.js')) {
-        $r = Get-CheckedResponse 'coep' "${Base}static/$name"
-        if ($r.Headers['cross-origin-embedder-policy'] -match '^require-corp') { Ok "$What sends COEP on static/$name" }
-        else { No "$What sends no COEP on static/$name, which an isolated page's worker needs" }
-    }
-    $r = Get-Response $Base -Follow
-    if ($r.Headers.ContainsKey('cross-origin-embedder-policy')) { No "$What sends COEP on the front page, which has no runnable code - its frames would break" }
-    else { Ok "$What sends no COEP on the front page, which has no runnable code" }
-
-    $r = Get-CheckedResponse '200' "${Base}static/katex/katex.min.css"
-    if ($r.Code -eq 200 -and ([string]$r.Headers['content-type']) -match '^text/css') { Ok "$What serves KaTeX's stylesheet itself (text/css)" }
-    else { No "$What does not serve static/katex/katex.min.css as text/css" }
-    $r = Get-CheckedResponse '200' "${Base}static/katex/fonts/KaTeX_Main-Regular.woff2"
-    if ($r.Code -eq 200) { Ok "$What serves KaTeX's faces itself" } else { No "$What answered HTTP $($r.Code) for a KaTeX face" }
-    Measure-NewSiteRetries $What $Base
 }
 
 # The pinned engine files, byte for byte, in a folder publish.
