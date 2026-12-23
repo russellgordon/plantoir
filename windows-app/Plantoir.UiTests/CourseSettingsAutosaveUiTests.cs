@@ -182,14 +182,26 @@ public class CourseSettingsAutosaveUiTests
         Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") == "Mine", Patience).Result, "the field never showed the Undo");
     }
 
-    /// <summary>Minimises the window, and says how it stood just before and just after.</summary>
+    /// <summary>
+    /// Minimises the window, sees that it really left the front, and says how it
+    /// stood before and after. Now and then Windows does not take the first
+    /// request (#1132), so it is asked once more.
+    /// </summary>
     private static string Minimise(DrivenApp app)
     {
         var window = app.Window.Patterns.Window.Pattern;
         string Stands() => $"{window.WindowVisualState.ValueOrDefault}, {(app.IsInFront ? "in front" : "NOT in front")}";
-        string before = Stands();
-        window.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
-        return $"the window before: {before}; just after: {Stands()}";
+        bool HasLeft() => window.WindowVisualState.ValueOrDefault == FlaUI.Core.Definitions.WindowVisualState.Minimized && !app.IsInFront;
+        string seen = $"the window before: {Stands()}";
+        for (int request = 1; request <= 2; request++)
+        {
+            window.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
+            bool left = Retry.WhileFalse(HasLeft, Patience).Result;
+            seen += $"; after request {request}: {Stands()}";
+            if (left) return seen;
+        }
+        Assert.Fail($"could not minimise the window: {seen}");
+        return seen;
     }
 
     /// <summary>For a failure only: what tells a refused write, a window never in front and an event that never came apart.</summary>
@@ -268,7 +280,7 @@ public class CourseSettingsAutosaveUiTests
 
         // Plantoir leaves the front.
         TypeIn(app, field, "nowhere");
-        app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
+        Minimise(app);
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
         app.BringToFront();
         Assert.Equal("nowhere", Shown(app, field));   // nothing typed is taken away (#986 c)
