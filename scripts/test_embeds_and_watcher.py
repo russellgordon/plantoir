@@ -22,6 +22,7 @@ Run with:
 """
 import contextlib
 import io
+import re
 import shutil
 import tempfile
 import unittest
@@ -84,6 +85,14 @@ class OneFilePatch(unittest.TestCase):
         twice, answer, _ = self.patched(patch, once)
         self.assertTrue(answer)
         self.assertEqual(twice, once)
+        # Windows: an earlier step of the same build rewrites the file with
+        # CR LF, and Quartz itself may have been cloned with it.
+        windows, answer, said = self.patched(patch, stock.replace("\n", "\r\n"))
+        self.assertTrue(answer, said)
+        self.assertEqual(windows, once.replace("\n", "\r\n"))
+        twice, answer, _ = self.patched(patch, windows)
+        self.assertTrue(answer)
+        self.assertEqual(twice, windows)
         other, answer, said = self.patched(patch, "/* another shape */\n")
         self.assertFalse(answer)
         self.assertEqual(other, "/* another shape */\n")
@@ -113,8 +122,25 @@ class VideoEmbedSizeTests(OneFilePatch):
     def test_the_videos_tag_carries_the_size_typed_after_the_bar(self):
         text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
         self.assertNotIn('<video src="${url}" controls>', text)
-        self.assertIn("wikilinkImageEmbedRegex.exec(alias ?? \"\")?.groups", text)
         self.assertIn("max-width: 100%", text)
+        # The picture's branch, and all else before the video's, is Quartz's own.
+        before_the_video = STOCK_OFM[:STOCK_OFM.index("                    return {")]
+        self.assertTrue(text.startswith(before_the_video))
+
+    def test_a_number_at_the_end_of_a_videos_words_is_not_a_size(self):
+        text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
+        written = re.search(r'const size = /(.+)/\.exec\(alias \?\? ""\)\?\.groups', text)
+        self.assertIsNotNone(written, "the video's size is not read by an expression of its own")
+        size = re.compile(written.group(1).replace("(?<", "(?P<"))
+        # What follows the first bar, as Quartz hands it over.
+        for typed, expected in (("400", ("400", None)), ("400x300", ("400", "300")),
+                                ("the finished game|400", ("400", None)),
+                                ("the finished game | 400x300 ", ("400", "300")),
+                                ("Lesson 3", None), ("Unit 1, Day 4", None),
+                                ("Demo 2026-12-22", None), ("Lesson3", None),
+                                ("the finished game", None), ("", None)):
+            found = size.search(typed)
+            self.assertEqual((found["width"], found["height"]) if found else None, expected, typed)
 
     def test_made_once_and_only_where_it_fits(self):
         self.assert_made_once_and_only_where_it_fits(build_site.patch_video_embed_size, STOCK_OFM)

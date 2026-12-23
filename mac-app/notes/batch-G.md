@@ -22,3 +22,12 @@ course; `verify.sh` was not run.
 - #703: 60 temporary pages in a running preview's work copy end `dev`'s
   server at the first and not this branch's. The backslash half was not run on
   Windows.
+
+Fixes after the review (started 23:49, hard stop 00:29):
+
+- The three changes match a file with CR LF line endings and keep them: red
+  for all three on the old helper. Not run on Windows: its gate should read
+  one built `base.scss` for `PLANTOIR-EMBEDDED-LIST-INDENT`.
+- #1081: words that end in a number are not a size. Red in the image on
+  `|Lesson 3` (3 px) and `|Unit 1, Day 4` (4 px), then green. A picture's
+  branch is Quartz's own, as on `dev`.

@@ -8067,6 +8067,9 @@ def _replace_in_quartz_file(path: Path, marker: str, replacements, what: str) ->
     all or none. True when the file carries them (`marker` says so on a later
     build); False, with a line saying `what` is unchanged, when the file is
     missing or is not the shape this build knows: it is then left untouched.
+    `before` is written with "\\n" and matches either line ending: on Windows an
+    earlier step of the same build has often rewritten the file with CR LF,
+    which it then keeps.
     """
     try:
         text = path.read_bytes().decode("utf-8")
@@ -8075,12 +8078,14 @@ def _replace_in_quartz_file(path: Path, marker: str, replacements, what: str) ->
         return False
     if marker in text:
         return True
+    line_ending = "\r\n" if "\r\n" in text else "\n"
+    text = text.replace("\r\n", "\n")
     for before, after in replacements:
         if text.count(before) != 1:
             print(f"⚠️ {path.name} is not the shape this build knows: {what}")
             return False
         text = text.replace(before, after)
-    result = toolchain_paths.write_file(str(path), text.encode("utf-8"))
+    result = toolchain_paths.write_file(str(path), text.replace("\n", line_ending).encode("utf-8"))
     if result.returncode != 0:
         print(f"❌ Could not write {path}: {result.stderr.decode()}")
         return False
@@ -8113,10 +8118,11 @@ VIDEO_EMBED_SIZE_MARKER = "PLANTOIR-VIDEO-SIZE"
 def patch_video_embed_size(ofm_ts_path: Path) -> bool:
     """
     #1081: `![[clip.mp4|400]]` draws the video 400 px wide, its height from
-    its own shape, and `|400x300` sets both, read by the expression Quartz
-    reads a picture's size with. The width is a style as well as an
-    attribute because Quartz's `video { width: 100% }` beats the attribute,
-    and it never passes the column's own width. A video with no size after
+    its own shape, and `|400x300` sets both. A size counts only when it
+    is all that follows a bar: Quartz's own expression for a picture takes any
+    number at the end, and would draw `|Lesson 3` 3 px wide. The width is a
+    style as well as an attribute because Quartz's `video { width: 100% }`
+    beats the attribute, and it never passes the column's own width. A video with no size after
     the bar keeps the full width, exactly as before.
     """
     return _replace_in_quartz_file(
@@ -8130,7 +8136,7 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
           f'''                  }} else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {{
                     // {VIDEO_EMBED_SIZE_MARKER} (#1081): |400 or |400x300, as for a picture.
 '''
-          '''                    const size = wikilinkImageEmbedRegex.exec(alias ?? "")?.groups
+          r'''                    const size = /(?:^|\|)\s*(?<width>\d+)(?:x(?<height>\d+))?\s*$/.exec(alias ?? "")?.groups
                     const height = size?.height ? ` height="${size.height}"` : ""
                     const sized = size?.width
                       ? ` width="${size.width}"${height} style="width: ${size.width}px; max-width: 100%"`

@@ -44,7 +44,7 @@ OFM_TS = toolchain_paths.QUARTZ_DIR / "quartz" / "plugins" / "transformers" / "o
 MODULES = toolchain_paths.QUARTZ_DIR / "node_modules"
 
 # A video file of the teacher's own, as typed, and its tag's size (#1081): the
-# forms a picture's size has, read by Quartz's own expression for a picture.
+# forms a picture's size has, when the size is all that follows a bar.
 NO_SIZE = {"width": None, "height": None, "style": None}
 OWN_VIDEOS = [
     {"page": "![[clip.mp4]]", "expect": NO_SIZE},
@@ -55,6 +55,9 @@ OWN_VIDEOS = [
     {"page": "![[clip.webm|the finished game|400]]",
      "expect": {"width": "400", "height": None, "style": "width: 400px; max-width: 100%"}},
     {"page": "![[clip.mp4|the finished game]]", "expect": NO_SIZE},
+    # A number that ends the words is not a size.
+    {"page": "![[clip.mp4|Lesson 3]]", "expect": NO_SIZE},
+    {"page": "![[clip.mp4|Unit 1, Day 4]]", "expect": NO_SIZE},
 ]
 
 ENTRY = """
