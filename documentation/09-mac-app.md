@@ -21541,7 +21541,7 @@ off.
   interrupted and the list cleared, and the trail line "undo found a folder
   set aside" says what changed. When something else now holds its place,
   the folder is renamed to a visible name beside it, `<name> (kept by
-  Undo)` (or `(kept by Undo 2)` and on, the first name nothing holds), the
+  Undo)` (or `(kept by Undo) 2` and on, the first name nothing holds), the
   step is recorded interrupted, the list cleared, and the line names both
   (Russell's ruling of 2026-11-19: nothing of the teacher's stays hidden,
   nothing is merged or overwritten; before it, both were left as they were
@@ -24152,7 +24152,7 @@ such pair keeps its order exactly (`JournaledStepTests`, "a place a link's
 move leaves"). A page such a step removed or moved away, found by recovery only in its
 hidden kept original because something else now holds its place, is kept
 under a visible name beside it, `Unit 1, Day 3 (kept by Undo).md` (then
-`(kept by Undo 2)` and on), by the folder's own naming loop
+`(kept by Undo) 2.md` and on, the Finder's way), by the folder's own naming loop
 (`UndoSwap.renameToAVisibleName`, Russell's rulings of 2026-11-19 and
 2026-11-26), with the trail line 'undo kept a page under a visible name'
 written first (`UndoRecovery.keepPagesWhosePlaceIsTaken`, U4b3
@@ -24990,8 +24990,11 @@ common, undoable actions, even when they're destructive").
 - **The banner.** A removal that turned off a deploy set for later adds a
   `TurnedOffDeployBanner` to `WorkspaceModel.turnedOffDeployBanners`, shown at
   the top of the detail column above whatever is selected. It belongs to the
-  working folder, not a row: it stays through a change of selection and
-  through Undo, until Dismiss, and goes when the window opens another folder.
+  working folder, not a row: it stays through a change of selection,
+  until Dismiss, and goes when the window opens another folder. Undo of the
+  removal takes it away and Redo shows it again, in every window on the folder
+  (`WorkspaceModel.moveTheRemovalBanners`, called by `UndoLeaseTaking.move`;
+  Round 43 number 67).
   The words are `scheduledDeployCancellation.wording.turnedOffBanner`. Its
   look is an information circle on the plain
   band: the teacher removed the course on purpose, so it is no warning.

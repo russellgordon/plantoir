@@ -508,11 +508,11 @@ enum ScheduledDeployCleanup {
                 problem: failedRemoval(courseCode: first.course.code, planned: first.planned, error: error).problem
             )
         }
-        var stoppedCourses: [String] = []
+        var stoppedCourses: [Course] = []
         for one in plannedByCourse {
             let stopped: [Int] = noteTurnedOff(one.planned, because: .courseWasRemoved, courseCode: one.course.code)
             if !stopped.isEmpty {
-                stoppedCourses.append(one.course.displayCode)
+                stoppedCourses.append(one.course)
             }
         }
         return GroupRemovalResult(didRemove: true, stoppedCourses: stoppedCourses)
@@ -569,9 +569,9 @@ enum ScheduledDeployCleanup {
         /// when nothing was removed.
         var didRemove: Bool = false
 
-        /// The courses, as a teacher reads them, a deploy set for later was
+        /// The courses a deploy set for later was
         /// turned off for.
-        var stoppedCourses: [String] = []
+        var stoppedCourses: [Course] = []
 
         /// Why nothing was removed, in words for the teacher.
         var problem: String?

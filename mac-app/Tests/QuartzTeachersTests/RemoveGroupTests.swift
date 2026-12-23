@@ -384,6 +384,10 @@ final class RemoveGroupTests: XCTestCase {
     /// course, and Undo sets it again.
     func testADeploySetForLaterIsTurnedOffAndUndoSetsItAgain() async throws {
         let workspace: WorkspaceModel = freshWorkspace()
+        WorkspaceModel.registerWindowModel(workspace)
+        defer {
+            WorkspaceModel.unregisterWindowModel(workspace)
+        }
         // Set after the folder is read: reading it turns off a reference
         // course's deploys.
         let plistURL: URL = try scheduleADeploy(of: RemoveGroupTests.secondFolder)
@@ -405,6 +409,13 @@ final class RemoveGroupTests: XCTestCase {
         let undone: UndoOutcome = await UndoLeaseTaking.move(.backward, in: journal(), resolveRoot: resolve(), places: places)
         XCTAssertEqual(undone, .undone(seq: 1))
         XCTAssertTrue(FileManager.default.fileExists(atPath: plistURL.path), "Undo must set the deploy again")
+        XCTAssertEqual(workspace.turnedOffDeployBanners.count, 0, "Undo takes the group's banner away")
+        workspace.reloadCourses(keepingUnsavedEdits: true)
+
+        let redone: UndoOutcome = await UndoLeaseTaking.move(.forward, in: journal(), resolveRoot: resolve(), places: places)
+        XCTAssertEqual(redone, .redone(seq: 1))
+        XCTAssertEqual(workspace.turnedOffDeployBanners.count, 1)
+        XCTAssertEqual(workspace.turnedOffDeployBanners.first?.course, displayCode, "Redo names the course the same way")
     }
 
     /// An archive is called gone only when Archived was listed: one that
