@@ -21,16 +21,19 @@ public class SectionSettingsUiTests
 
     private static string ConfigPath(DrivenApp app) => Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json");
 
-    private static void SixSections(string coursesDir)
+    private static void SixSections(string coursesDir) => Sections(coursesDir, 6);
+    private static void EightSections(string coursesDir) => Sections(coursesDir, 8);
+
+    private static void Sections(string coursesDir, int count)
     {
         CourseFixtures.WriteBoth(coursesDir);
         string dir = Path.Combine(coursesDir, Code);
         string path = Path.Combine(dir, "course_config.json");
         var config = JsonNode.Parse(File.ReadAllText(path))!;
-        config["num_sections"] = 6;
-        config["section_numbers"] = new JsonArray(1, 2, 3, 4, 5, 6);
+        config["num_sections"] = count;
+        config["section_numbers"] = new JsonArray(Enumerable.Range(1, count).Select(n => (JsonNode)n).ToArray());
         config["color_schemes"] = new JsonObject { ["section2"] = "coastal-breeze" };
-        for (int section = 2; section <= 6; section++)
+        for (int section = 2; section <= count; section++)
         {
             Directory.CreateDirectory(Path.Combine(dir, $"section{section}", "All Classes"));
             File.WriteAllText(Path.Combine(dir, $"section{section}", "index.md"), $"# {Code}\n");
@@ -181,6 +184,72 @@ public class SectionSettingsUiTests
         Assert.Null(Kept(app, "emojis", "sections", "section4"));
         Eventually(() => RawTexts(app, 3).Contains($"Q {Code} S3"), $"Section 3's preview reads {string.Join(" | ", RawTexts(app, 3))}");
         Assert.DoesNotContain($"Q {Code} S4", RawTexts(app, 4));
+    }
+
+    /// <summary>What is typed is one step, for the section it was typed in, whichever way another section is chosen.</summary>
+    [UiFact]
+    public void ADomainTypedAsAnotherSectionIsChosenIsOneStepForItsOwnSection()
+    {
+        using var app = new DrivenApp(SixSections);
+        app.SelectCourse(Code);
+        OnlySectionShown(app, 1, of: 6);
+        Choose(app, 3);
+        OnlySectionShown(app, 3, of: 6);
+        app.Find("sectionAdvanced", "Advanced").Patterns.ExpandCollapse.Pattern.Expand();
+        string opened = Bytes(app);
+
+        Type(app, "customDomainField-section3-netlify", "three.example.ca");
+        Assert.Equal(opened, Bytes(app));   // typing alone writes nothing
+        Choose(app, 4);
+        OnlySectionShown(app, 4, of: 6);
+        Eventually(() => Bytes(app).Contains("three.example.ca"), "the domain was not written as the drop-down chose another section");
+        string first = Bytes(app);
+
+        Type(app, "customDomainField-section4-netlify", "four.example.ca");
+        Click(app, "sectionPreview-section3");
+        OnlySectionShown(app, 3, of: 6);
+        Eventually(() => Bytes(app).Contains("four.example.ca"), "the domain was not written as the click chose another section");
+        Assert.Equal("three.example.ca", Kept(app, "custom_domains", "section3", "netlify"));
+        Assert.Equal("four.example.ca", Kept(app, "custom_domains", "section4", "netlify"));
+
+        // Two edits, two steps: the first Undo takes back Section 4's alone.
+        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        Eventually(() => Bytes(app) == first, "one Undo did not take back Section 4's domain and nothing else");
+        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        Eventually(() => Bytes(app) == opened, "one Undo did not take back Section 3's domain and nothing else");
+    }
+
+    private static double Down(DrivenApp app) =>
+        app.Find("courseSettingsForm", "the Course Settings form").Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
+
+    private static double Across(DrivenApp app) =>
+        app.Find("sectionPreviews", "the row of previews").Patterns.Scroll.Pattern.HorizontalScrollPercent.Value;
+
+    /// <summary>The pointer arrives over the previews as a teacher rolls down the page: the page goes on, and the row stays.</summary>
+    [UiFact]
+    public void TheWheelOverThePreviewsScrollsThePageAndNotTheRow()
+    {
+        using var app = new DrivenApp(EightSections);
+        app.SelectCourse(Code);
+        OnlySectionShown(app, 1, of: 8);
+        Preview(app, 1).Patterns.ScrollItem.Pattern.ScrollIntoView();
+        Wait.UntilInputIsProcessed();
+        app.BringToFront();
+        Mouse.MoveTo(DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle));
+        double down = Down(app), across = Across(app);
+
+        Mouse.Scroll(-1);
+        Eventually(() => Down(app) > down, $"the page stayed at {down} and the row went from {across} to {Across(app)}");
+        Assert.Equal(across, Across(app));
+        double further = Down(app);
+        Mouse.MoveTo(DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle));
+        Mouse.Scroll(1);
+        Eventually(() => Down(app) < further, "the page did not come back up");
+        Assert.Equal(across, Across(app));
+
+        // The row's own way: a sideways wheel.
+        Mouse.HorizontalScroll(3);
+        Eventually(() => Across(app) > across, "a sideways wheel no longer moves the row");
     }
 
     [UiFact]

@@ -44,4 +44,27 @@ public class ListTablesSourceTests
         Assert.Contains("foreach (Action redraw in redraws) redraw();", source);
         Assert.Contains("check.IsEnabled = !wanted;", source);
     }
+
+    /// <summary>
+    /// The New Course wizard draws its lists from what the teacher has chosen
+    /// so far, so whatever moves an answer must draw every list that asks it:
+    /// the switches the Marks list too, and each folder list the other one.
+    /// </summary>
+    [Fact]
+    public void TheWizardsSwitchesAndListsRedrawWhatTheyMove()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
+        foreach (string toggle in new[] { "prepopToggle", "skeletonToggle", "curriculumToggle", "coverageToggle" })
+        {
+            int start = source.IndexOf($"{toggle}.Toggled += (_, _) =>", StringComparison.Ordinal);
+            Assert.True(start >= 0, $"{toggle} has no handler");
+            string handler = source[start..source.IndexOf("};", start, StringComparison.Ordinal)];
+            Assert.True(handler.Contains("RebuildStructureLists();"), $"{toggle} leaves the Marks list as it was");
+        }
+        Assert.Contains("v => _sharedFolders = v, () => { RebuildMarksList(); _redrawPerSectionFolders?.Invoke(); }", source);
+        Assert.Contains("v => _perSectionFolders = v, () => { RebuildMarksList(); _redrawSharedFolders?.Invoke(); }", source);
+        Assert.Contains("givesRedraw: redraw => _redrawSharedFolders = redraw", source);
+        Assert.Contains("givesRedraw: redraw => _redrawPerSectionFolders = redraw", source);
+    }
 }
