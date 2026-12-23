@@ -227,7 +227,7 @@ final class SectionPreviewTests: XCTestCase {
     func testEveryCaseOfTheContract() throws {
         let block: [String: Any] = try SharedRulesContractTests.section("sectionPreviewLook")
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 7)
+        XCTAssertEqual(cases.count, 9)
         for one in cases {
             let name: String = try XCTUnwrap(one["name"] as? String)
             let expected: [String: String] = try XCTUnwrap(one["expect"] as? [String: String], name)
