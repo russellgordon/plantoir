@@ -67,9 +67,9 @@
 .PARAMETER SelfTest
     Prove the wait for Cloudflare's production address (#680, the mac's
     #665) against a stub server on 127.0.0.1, and since #743 the retry of a
-    brand-new site's files, against a second stub: no credentials, no
-    network, no working folder. The same thirteen cases as
-    `./verify-deploy.sh --self-test`, by the same names. Run it before a
+    brand-new site's files, and since #877 of its pages and links, against
+    two more: no credentials, no network, no working folder. The same cases
+    as `./verify-deploy.sh --self-test` has for them, by the same names. Run it before a
     real run whenever the wait or the retry changes.
 
 .EXAMPLE
@@ -279,7 +279,23 @@ $script:NsSaid = @()
 $script:NsCallWait = 180
 if ($env:VERIFY_DEPLOY_NS_CALL_WAIT) { $script:NsCallWait = [int]$env:VERIFY_DEPLOY_NS_CALL_WAIT }
 
-# The twin of verify-deploy.sh's fetch_headers. $Want is '200' or 'coep'.
+# When the Check-Engine call now running began, or $null outside one.
+$script:NsCallClock = $null
+
+# Says one fetch that was asked again, and writes it down for the Result block.
+function Add-Retry([string]$Url, [int]$Tries, [int]$Waited, [bool]$Good) {
+    $line = "  [again] a brand-new site: $Url needed $Tries $(if ($Tries -eq 1) { 'retry' } else { 'retries' }) over $Waited s ($(if ($Good) { 'then answered' } else { 'never answered as wanted' }))"
+    $script:NsSaid += $line
+    if (-not $script:Quiet) { Write-Host $line -ForegroundColor Yellow }
+    $script:RetryLog += [pscustomobject]@{ Url = $Url; Tries = $Tries; Waited = $Waited; Good = $Good }
+}
+
+# The twin of verify-deploy.sh's fetch_headers. Wants that do not follow a
+# redirect: '200' wants HTTP 200; 'coep' wants that and COEP require-corp.
+# Wants that follow redirects (#877, the mac's #869): 'page' wants the final
+# answer HTTP 200; 'runner' wants that and the body ($SaveTo) carrying the
+# runnable block; 'isolated' wants that and COOP same-origin with COEP
+# require-corp.
 # Returns what Get-Response returns, for the LAST answer, so every caller
 # judges exactly as it did before. The deadline is fixed once, at the first
 # ask, not a count of polls: how many retries fit depends on how long each
@@ -288,41 +304,42 @@ if ($env:VERIFY_DEPLOY_NS_CALL_WAIT) { $script:NsCallWait = [int]$env:VERIFY_DEP
 function Get-CheckedResponse([string]$Want, [string]$Url, [string]$SaveTo = "NUL") {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $tries = 0
+    $follow = $Want -in 'page', 'runner', 'isolated'
     while ($true) {
-        $r = Get-Response $Url -SaveTo $SaveTo
-        $good = ($r.Code -eq 200) -and ($Want -ne 'coep' -or ([string]$r.Headers['cross-origin-embedder-policy']) -match '^require-corp')
+        $r = Get-Response $Url -Follow:$follow -SaveTo $SaveTo
+        $good = $r.Code -eq 200
+        if ($good -and $Want -in 'coep', 'isolated') { $good = ([string]$r.Headers['cross-origin-embedder-policy']) -match '^require-corp' }
+        if ($good -and $Want -eq 'isolated') { $good = ([string]$r.Headers['cross-origin-opener-policy']) -match '^same-origin' }
+        if ($good -and $Want -eq 'runner') { $good = (Test-Path -LiteralPath $SaveTo) -and [IO.File]::ReadAllText($SaveTo).Contains('class="plantoir-runner"') }
         $waited = [int][Math]::Floor($clock.Elapsed.TotalSeconds)
         if ($good) { break }
         if (-not $script:NsFirstPublish) { break }
         if ($Url.StartsWith('http://localhost:', [StringComparison]::OrdinalIgnoreCase)) { break }  # the preview is no new site
         if ($clock.Elapsed.TotalSeconds -ge $script:NsWait) { break }
+        if ($script:NsCallClock -and $script:NsCallClock.Elapsed.TotalSeconds -ge $script:NsCallWait) { break }
         $tries++
         Start-Sleep -Seconds $script:NsPoll
     }
-    if ($tries -gt 0) {
-        $line = "  [again] a brand-new site: $Url needed $tries $(if ($tries -eq 1) { 'retry' } else { 'retries' }) over $waited s ($(if ($good) { 'then answered' } else { 'never answered as wanted' }))"
-        $script:NsSaid += $line
-        if (-not $script:Quiet) { Write-Host $line -ForegroundColor Yellow }
-        $script:RetryLog += [pscustomobject]@{ Url = $Url; Tries = $tries; Waited = $waited; Good = $good }
-    }
+    if ($tries -gt 0) { Add-Retry $Url $tries $waited $good }
     return $r
 }
 
-# One line per site for the Result block: how many of its files a brand-new
-# site needed asking again, and the most it took. Nothing on a plain run or
-# for the preview.
-function Measure-NewSiteRetries([string]$What, [string]$Base) {
+# One line per site for the Result block: how many of its files and pages a
+# brand-new site needed asking again, and the most it took. Nothing on a
+# plain run or for the preview.
+function Measure-NewSiteRetries([string]$What, [string]$Base, [string]$Of = "a brand-new site's files and pages (#740, #869)",
+                                [string]$Counted = 'file(s)', [string]$One = 'one file', [string]$None = 'no file') {
     if (-not $script:NsFirstPublish) { return }
     if ($Base.StartsWith('http://localhost:', [StringComparison]::OrdinalIgnoreCase)) { return }
     $mine = @($script:RetryLog | Where-Object { $_.Url.StartsWith($Base, [StringComparison]::Ordinal) })
-    if ($mine.Count -eq 0) { $line = 'no file needed asking again' }
+    if ($mine.Count -eq 0) { $line = "$None needed asking again" }
     else {
         $total = ($mine | Measure-Object -Property Tries -Sum).Sum
         $most = ($mine | Measure-Object -Property Tries -Maximum).Maximum
         $longest = ($mine | Measure-Object -Property Waited -Maximum).Maximum
-        $line = "$($mine.Count) file(s) needed asking again, $total retries in all, at most $most for one file, the longest $longest s"
+        $line = "$($mine.Count) $Counted needed asking again, $total retries in all, at most $most for $One, the longest $longest s"
     }
-    $script:Measured += "$What, a brand-new site's files (#740): $line"
+    $script:Measured += "${What}, ${Of}: $line"
 }
 
 # wrangler 4.108 and later sends a NEW static project to Cloudflare Workers
@@ -376,11 +393,25 @@ function Check-PageLinks([string]$What, [string]$Base, [string]$Kind) {
     if (-not $program) { No "$What's page links could not be checked: check_page_links's program was not found in verify-deploy.sh"; return }
     $out = Join-Path $work ("page-links-" + [Guid]::NewGuid().ToString('N').Substring(0,6) + ".txt")
     $err = "$out.err"
+    # Asked again on a first publish only, by the program's own rule and with
+    # its own retry log, counted in the Result block like Check-Engine's (#877).
+    $log = "$out.retries.tsv"
+    $script:RetryLog = @()
+    $again = if ($script:NsFirstPublish) { 'true' } else { 'false' }
     $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'
     try {
-        $p = Start-Process -FilePath $script:RuntimePython -ArgumentList @('-X', 'utf8', '-I', ('"' + $program + '"'), ('"' + $Base + '"'), $Kind) `
+        $p = Start-Process -FilePath $script:RuntimePython -ArgumentList @('-X', 'utf8', '-I', ('"' + $program + '"'), ('"' + $Base + '"'), $Kind,
+                                                                                        $again, $script:NsPoll, $script:NsWait, ('"' + $log + '"'), $script:NsCallWait) `
                            -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
     } finally { Remove-Item Env:PYTHONUTF8, Env:PYTHONIOENCODING -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $log) {
+        foreach ($row in @(Get-Content -LiteralPath $log -Encoding UTF8)) {
+            $url, $tries, $waited, $good = $row -split "`t"
+            if (-not $good) { continue }
+            Add-Retry $url ([int]$tries) ([int]$waited) ($good -eq 'true')
+        }
+    }
+    Measure-NewSiteRetries $What $Base "a brand-new site's page links (#869)" 'page(s) or link(s)' 'one page or link' 'no page or link'
     $said = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out -Encoding UTF8) } else { @() }
     $summary = ($said | Where-Object { $_ -like 'SUMMARY *' } | Select-Object -First 1)
     if ($p.ExitCode -ne 0 -or -not $summary) {
@@ -420,6 +451,7 @@ function Check-Engine([string]$What, [string]$Base) {
     # earlier leg already checked counts only its own retries (the mac's #740
     # review).
     $script:RetryLog = @()
+    $script:NsCallClock = [Diagnostics.Stopwatch]::StartNew()
     foreach ($name in @('pyodide.asm.wasm', 'pyodide.asm.mjs', 'pyodide.mjs', 'plantoir-worker.js', 'python_stdlib.zip', 'pyodide-lock.json')) {
         $r = Get-CheckedResponse '200' "${Base}static/pyodide/$name"
         $type = ([string]$r.Headers['content-type']).ToLowerInvariant()
@@ -433,9 +465,10 @@ function Check-Engine([string]$What, [string]$Base) {
     else { No "$What's worker CSP allows no wasm: $csp" }
 
     # Hosts answer the .html address with a redirect to the pretty one
-    # (Netlify 301, Cloudflare 308), so the page is fetched following it.
+    # (Netlify 301, Cloudflare 308), so the page is fetched following it. A
+    # brand-new site's page is asked again like its files (#877).
     $pageFile = Join-Path $work "runner-page.html"
-    $r = Get-Response "${Base}Runner-Deploy-Check" -Follow -SaveTo $pageFile
+    $r = Get-CheckedResponse 'runner' "${Base}Runner-Deploy-Check" -SaveTo $pageFile
     $html = if (Test-Path $pageFile) { Get-Content -LiteralPath $pageFile -Raw -Encoding UTF8 } else { "" }
     if ($r.Code -eq 200 -and $html -match 'class="plantoir-runner"') { Ok "$What's page of runnable code carries its runnable block" }
     else { No "$What's page of runnable code answered HTTP $($r.Code) or carries no runnable block" }
@@ -461,19 +494,20 @@ function Check-Engine([string]$What, [string]$Base) {
 
     # Live input (#583), following the host's redirect (Netlify answers an
     # address with capitals with a 301 to its lower-case form).
-    $r = Get-Response "${Base}Runner-Deploy-Check" -Follow
+    $r = Get-CheckedResponse 'isolated' "${Base}Runner-Deploy-Check"
     if ($r.Headers['cross-origin-opener-policy'] -match '^same-origin' -and $r.Headers['cross-origin-embedder-policy'] -match '^require-corp') {
         Ok "$What isolates the page of runnable code (COOP same-origin, COEP require-corp), so it asks for input as it runs"
     } else { No "$What does not send COOP and COEP on the page of runnable code, so it keeps the input box" }
-    if ($r.Headers['content-security-policy'] -match 'jsdelivr') { No "$What's CSP still names cdn.jsdelivr.net" }
-    else { Ok "$What's CSP names no CDN for the maths" }
     foreach ($name in @('pyodide/pyodide.mjs', 'pyodide/plantoir-worker.js', 'swift/plantoir-wasi.mjs', 'swift/plantoir-swift-worker.js')) {
         $r = Get-CheckedResponse 'coep' "${Base}static/$name"
         if ($r.Headers['cross-origin-embedder-policy'] -match '^require-corp') { Ok "$What sends COEP on static/$name" }
         else { No "$What sends no COEP on static/$name, which an isolated page's worker needs" }
     }
-    $r = Get-Response $Base -Follow
-    if ($r.Headers.ContainsKey('cross-origin-embedder-policy')) { No "$What sends COEP on the front page, which has no runnable code - its frames would break" }
+    # The two checks for an ABSENT header pass only on a real answer: a page
+    # that never came is a failure, not a pass, on every run.
+    $r = Get-CheckedResponse 'page' $Base
+    if ($r.Code -ne 200) { No "$What's front page answered HTTP $($r.Code), so whether it sends COEP could not be judged" }
+    elseif ($r.Headers.ContainsKey('cross-origin-embedder-policy')) { No "$What sends COEP on the front page, which has no runnable code - its frames would break" }
     else { Ok "$What sends no COEP on the front page, which has no runnable code" }
 
     $r = Get-CheckedResponse '200' "${Base}static/katex/katex.min.css"
@@ -481,6 +515,11 @@ function Check-Engine([string]$What, [string]$Base) {
     else { No "$What does not serve static/katex/katex.min.css as text/css" }
     $r = Get-CheckedResponse '200' "${Base}static/katex/fonts/KaTeX_Main-Regular.woff2"
     if ($r.Code -eq 200) { Ok "$What serves KaTeX's faces itself" } else { No "$What answered HTTP $($r.Code) for a KaTeX face" }
+    $r = Get-CheckedResponse 'page' "${Base}Runner-Deploy-Check"
+    if ($r.Code -ne 200) { No "$What's page of runnable code answered HTTP $($r.Code), so whether its CSP names a CDN could not be judged" }
+    elseif ($r.Headers['content-security-policy'] -match 'jsdelivr') { No "$What's CSP still names cdn.jsdelivr.net" }
+    else { Ok "$What's CSP names no CDN for the maths" }
+    $script:NsCallClock = $null
     Measure-NewSiteRetries $What $Base
 }
 
@@ -493,7 +532,8 @@ function Check-Engine([string]$What, [string]$Base) {
 # byte for byte so the two harnesses are proved by the same server; change
 # both or neither. The eight cases are the mac's, by the same names. Since
 # #743 a second stub (the mac's files.py, also copied byte for byte) proves
-# Get-CheckedResponse with the mac's five #740 cases: 13 in all.
+# Get-CheckedResponse with the mac's five #740 cases, and since #877 a third
+# (its whole.py) the real page and link checks with its #869 cases: 24 in all.
 function Invoke-SelfTest {
     $st = Join-Path ([IO.Path]::GetTempPath()) ("plantoir-deploy-selftest-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     $script:CfPoll = 1
