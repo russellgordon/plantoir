@@ -168,10 +168,10 @@ enum FolderActions {
     /// So every vault that was open is noted first and opened again
     /// afterwards, the asked-for one last so it lands in front.
     ///
-    /// Answers false when nothing was handed over because Obsidian is running
-    /// and has never seen the course (#995): the caller asks first.
+    /// Answers `.mustCloseFirst` when nothing was handed over because Obsidian
+    /// is running and has never seen the course (#995): the caller asks first.
     @discardableResult
-    static func openInObsidian(revealing folderURL: URL, vaultURL: URL) -> Bool {
+    static func openInObsidian(revealing folderURL: URL, vaultURL: URL) -> ObsidianHandOver {
         let target: URL = FolderActions.obsidianTarget(forFolder: folderURL, vaultURL: vaultURL)
         return FolderActions.open(target: target, vaultURL: vaultURL)
     }
@@ -183,7 +183,7 @@ enum FolderActions {
     /// page handed to it would be looked for as `<page>/index.md`, not found,
     /// and replaced by the vault — opening the course, not the page.
     @discardableResult
-    static func openPageInObsidian(_ pageURL: URL, vaultURL: URL) -> Bool {
+    static func openPageInObsidian(_ pageURL: URL, vaultURL: URL) -> ObsidianHandOver {
         return FolderActions.open(target: FolderActions.pageTarget(pageURL, vaultURL: vaultURL), vaultURL: vaultURL)
     }
 
@@ -203,11 +203,11 @@ enum FolderActions {
     /// `closeObsidianAndRegister` below, after which the course IS
     /// registered and this opens it straight away. The guard here is the
     /// backstop for the one moment the route cannot see: Obsidian started
-    /// between its check and this call. It answers false then, and the
+    /// between its check and this call. It answers `.mustCloseFirst` then, and the
     /// route asks the question instead of doing nothing.
-    private static func open(target: URL, vaultURL: URL) -> Bool {
+    private static func open(target: URL, vaultURL: URL) -> ObsidianHandOver {
         guard let obsidianLink = FolderActions.obsidianURL(forFolder: target) else {
-            return true
+            return .refused
         }
         let registryData: Data? = try? Data(contentsOf: FolderActions.obsidianRegistryFileURL)
         let running: Bool = FolderActions.obsidianIsRunning
@@ -217,19 +217,27 @@ enum FolderActions {
                 // auto-reveal makes the folder highlight when the page opens.
                 FolderActions.enableAutoRevealInLayout(ofVault: vaultURL)
             }
-            NSWorkspace.shared.open(obsidianLink)
-            return true
+            return FolderActions.handOver(obsidianLink)
         }
         if running {
-            return false
+            return .mustCloseFirst
         }
         // Obsidian is not running, so its list can be written without
         // closing anything: it reads the list fresh when the link starts it.
         FolderActions.seedObsidianDefaultsIfMissing(inVault: vaultURL)
         FolderActions.enableAutoRevealInLayout(ofVault: vaultURL)
         FolderActions.registerVault(at: vaultURL)
-        NSWorkspace.shared.open(obsidianLink)
-        return true
+        return FolderActions.handOver(obsidianLink)
+    }
+
+    /// Hands the Mac one of Obsidian's links, and answers whether it took it
+    /// (#721): until then the answer was thrown away, so a press that opened
+    /// nothing was reported as one that had.
+    private static func handOver(_ obsidianLink: URL) -> ObsidianHandOver {
+        if NSWorkspace.shared.open(obsidianLink) {
+            return .handedOver
+        }
+        return .refused
     }
 
     /// The answer "Close Obsidian and Open" (#995): closes Obsidian, adds

@@ -85,15 +85,22 @@ enum OpenInObsidianPress: Equatable {
     /// The press went ahead but Obsidian was never handed anything — the
     /// add-ons scan, the add-ons pass or the open itself failed (#698,
     /// Windows' `DidNotOpen` from #690).
-    ///
-    /// **Nothing on the mac's press path produces it yet**, and that is
-    /// known rather than overlooked: the scan does not throw and
-    /// `FolderActions` ignores the answer `NSWorkspace.open` gives, so on
-    /// this side a press that failed reads as one that opened. The case and
-    /// its sentence exist now so both apps answer a failed press from the
-    /// same contract key; making the mac's route report it is its own piece
-    /// (documentation/10-local-ai-assistant.md → "#610").
     case didNotOpen
+}
+
+/// What came of handing Obsidian something to open (#721).
+enum ObsidianHandOver: Equatable, Sendable {
+
+    /// The link was handed over and the Mac took it.
+    case handedOver
+
+    /// Nothing was handed over: Obsidian is running and has never seen the
+    /// course, so it would have to close first (#995). The route asks.
+    case mustCloseFirst
+
+    /// The Mac refused the link, so nothing opened. The button stays quiet,
+    /// as it always has; the assistant says so (`OpenInObsidianPress.didNotOpen`).
+    case refused
 }
 
 /// What the route did with one press, for its two callers (#610).
@@ -101,19 +108,28 @@ struct OpenInObsidianPressed {
 
     // MARK: - Stored properties
 
-    /// Obsidian was handed something now.
-    let opened: Bool
+    /// What came of handing Obsidian the course now; nil when nothing was
+    /// tried yet (a question is up first, or the scan decides).
+    let handOver: ObsidianHandOver?
 
     /// The press went ahead (and left its trail line); false only for a
     /// second press while the add-ons scan of the first is running.
     let wentAhead: Bool
 
-    /// The add-ons scan started, and decides once it is back.
-    let scanStarted: Bool
+    /// The add-ons scan, when it started: it decides once it is back, and
+    /// answers as `handOver` does.
+    let scanWork: Task<ObsidianHandOver?, Never>?
 
     /// The page on screen at the press, or why the section opens; nil for a
     /// course press.
     let answer: PreviewedPageSource.Answer?
+
+    // MARK: - Computed properties
+
+    /// Obsidian was handed something now.
+    var opened: Bool {
+        return handOver == .handedOver
+    }
 }
 
 /// Everything Open in Obsidian asks of the world outside the app — Obsidian
@@ -144,16 +160,14 @@ struct ObsidianOpening {
     }
 
     /// Opens a folder in Obsidian — registering the course first when
-    /// Obsidian has never seen it and is not running. False: nothing was
-    /// handed over, because Obsidian is running and would have to close
-    /// first (#995); the route asks.
-    var open: @MainActor (_ folder: URL, _ vault: URL) -> Bool = { folder, vault in
+    /// Obsidian has never seen it and is not running.
+    var open: @MainActor (_ folder: URL, _ vault: URL) -> ObsidianHandOver = { folder, vault in
         return FolderActions.openInObsidian(revealing: folder, vaultURL: vault)
     }
 
     /// Opens one page in Obsidian (#518) — the page's own door, since the
     /// folder door looks for `<page>/index.md` and opens the vault instead.
-    var openPage: @MainActor (_ page: URL, _ vault: URL) -> Bool = { page, vault in
+    var openPage: @MainActor (_ page: URL, _ vault: URL) -> ObsidianHandOver = { page, vault in
         return FolderActions.openPageInObsidian(page, vaultURL: vault)
     }
 
@@ -252,7 +266,8 @@ extension WorkspaceModel {
     /// in the common case Obsidian reads them on its first load and nothing
     /// is reopened.
     ///
-    /// Returns whether Obsidian was opened now; `false` means a question is
+    /// Returns whether Obsidian was opened now; `false` means the Mac refused
+    /// to open it (#721), a question is
     /// waiting (`lockedPagesNoteRequest`, `obsidianAddOnsOfferRequest`,
     /// `obsidianReopenRequest`, `obsidianClosingRequest`) or the scan is still running — a second
     /// click then does nothing (plan review N7). `lockAgain` is replaced
@@ -296,8 +311,12 @@ extension WorkspaceModel {
         if pressed.opened {
             return .opened(answer)
         }
-        if pressed.scanStarted, let work = obsidianAddOnsWork {
-            await work.value
+        var handOver: ObsidianHandOver? = pressed.handOver
+        if let scanWork = pressed.scanWork {
+            handOver = await scanWork.value
+        }
+        if handOver == .refused {
+            return .didNotOpen
         }
         if lockedPagesNoteRequest != nil || obsidianAddOnsOfferRequest != nil || obsidianReopenRequest != nil || obsidianClosingRequest != nil {
             return .waitingForAnAnswer
@@ -363,11 +382,11 @@ extension WorkspaceModel {
             lockAgain(course)
             if !LockedPagesNote.hasBeenShown(courseCode: course.code) {
                 lockedPagesNoteRequest = LockedPagesNoteRequest(course: course, folder: folder, page: page)
-                return OpenInObsidianPressed(opened: false, wentAhead: true, scanStarted: false, answer: answer)
+                return OpenInObsidianPressed(handOver: nil, wentAhead: true, scanWork: nil, answer: answer)
             }
-            openObsidian(folder, page: page, course: course)
             // Not opened when the closing question is waiting instead (#995).
-            return OpenInObsidianPressed(opened: obsidianClosingRequest == nil, wentAhead: true, scanStarted: false, answer: answer)
+            let handOver: ObsidianHandOver = openObsidian(folder, page: page, course: course)
+            return OpenInObsidianPressed(handOver: handOver, wentAhead: true, scanWork: nil, answer: answer)
         }
         let settings: AppSettings = obsidianOpening.settings ?? AppSettings.shared
         if !ObsidianFigureAddOnsOffer.scans(
@@ -377,23 +396,27 @@ extension WorkspaceModel {
             suppressedThisRun: ObsidianFigureAddOnsThisRun.suppressed
         ) {
             noteThePress()
-            openObsidian(folder, page: page, course: course)
             // Not opened when the closing question is waiting instead (#995).
-            return OpenInObsidianPressed(opened: obsidianClosingRequest == nil, wentAhead: true, scanStarted: false, answer: answer)
+            let handOver: ObsidianHandOver = openObsidian(folder, page: page, course: course)
+            return OpenInObsidianPressed(handOver: handOver, wentAhead: true, scanWork: nil, answer: answer)
         }
         let coursePath: String = course.directoryURL.path
         if ObsidianFigureAddOnsThisRun.beingOpened.contains(coursePath) {
-            return OpenInObsidianPressed(opened: false, wentAhead: false, scanStarted: false, answer: answer)
+            return OpenInObsidianPressed(handOver: nil, wentAhead: false, scanWork: nil, answer: answer)
         }
         noteThePress()
         ObsidianFigureAddOnsThisRun.beingOpened.insert(coursePath)
         let scan = obsidianOpening.scan
-        obsidianAddOnsWork = Task { @MainActor in
+        let scanWork: Task<ObsidianHandOver?, Never> = Task { @MainActor in
             let scanned: (needed: [ObsidianFigureAddOn], wouldAdd: [ObsidianFigureAddOn]) = await scan(coursePath)
-            await self.openInObsidian(course: course, folder: folder, page: page, needed: scanned.needed, wouldAdd: scanned.wouldAdd)
+            let handOver: ObsidianHandOver? = await self.openInObsidian(course: course, folder: folder, page: page, needed: scanned.needed, wouldAdd: scanned.wouldAdd)
             ObsidianFigureAddOnsThisRun.beingOpened.remove(coursePath)
+            return handOver
         }
-        return OpenInObsidianPressed(opened: false, wentAhead: true, scanStarted: true, answer: answer)
+        obsidianAddOnsWork = Task { @MainActor in
+            _ = await scanWork.value
+        }
+        return OpenInObsidianPressed(handOver: nil, wentAhead: true, scanWork: scanWork, answer: answer)
     }
 
     /// The note was answered "Open in Obsidian": remember it was shown, and
@@ -473,7 +496,7 @@ extension WorkspaceModel {
             ActivityTrail.note(.obsidianClosingAsked, ObsidianClosingTrail.line(.didNotClose, course: code))
             return
         }
-        if !handToObsidian(request.folder, page: request.page, course: request.course) {
+        if handToObsidian(request.folder, page: request.page, course: request.course) == .mustCloseFirst {
             ActivityTrail.note(.obsidianClosingAsked, ObsidianClosingTrail.line(.notAdded, course: code))
             return
         }
@@ -553,15 +576,18 @@ extension WorkspaceModel {
     /// Obsidian starting between this check and the open is caught too: the
     /// open then hands nothing over and answers false, and the question is
     /// asked instead of the press doing nothing.
-    private func openObsidian(_ folder: URL, page: URL?, course: Course) {
+    @discardableResult
+    private func openObsidian(_ folder: URL, page: URL?, course: Course) -> ObsidianHandOver {
         let target: URL = WorkspaceModel.obsidianTarget(folder, page: page, course: course)
         if mustCloseObsidian(toOpen: target) {
             obsidianClosingRequest = ObsidianClosingRequest(course: course, folder: folder, page: page)
-            return
+            return .mustCloseFirst
         }
-        if !handToObsidian(folder, page: page, course: course) {
+        let handOver: ObsidianHandOver = handToObsidian(folder, page: page, course: course)
+        if handOver == .mustCloseFirst {
             obsidianClosingRequest = ObsidianClosingRequest(course: course, folder: folder, page: page)
         }
+        return handOver
     }
 
     /// The file Obsidian is handed: the page, or the folder's own page.
@@ -586,7 +612,7 @@ extension WorkspaceModel {
     /// (its front page, or the course) otherwise.
     /// False: nothing was handed over, because Obsidian would have to close.
     @discardableResult
-    private func handToObsidian(_ folder: URL, page: URL?, course: Course) -> Bool {
+    private func handToObsidian(_ folder: URL, page: URL?, course: Course) -> ObsidianHandOver {
         if let page {
             return obsidianOpening.openPage(page, course.directoryURL)
         }
@@ -635,7 +661,7 @@ extension WorkspaceModel {
     }
 
     /// What Open in Obsidian does once the scan is back.
-    private func openInObsidian(course: Course, folder: URL, page: URL?, needed: [ObsidianFigureAddOn], wouldAdd: [ObsidianFigureAddOn]) async {
+    private func openInObsidian(course: Course, folder: URL, page: URL?, needed: [ObsidianFigureAddOn], wouldAdd: [ObsidianFigureAddOn]) async -> ObsidianHandOver? {
         let settings: AppSettings = obsidianOpening.settings ?? AppSettings.shared
         let coursePath: String = course.directoryURL.path
         // The file Obsidian is handed, which decides which vault opens it.
@@ -658,21 +684,23 @@ extension WorkspaceModel {
         )
         switch ObsidianFigureAddOnsOffer.decision(situation) {
         case .justOpen:
-            openObsidian(folder, page: page, course: course)
+            return openObsidian(folder, page: page, course: course)
         case .notTheVault:
             let line: String = ObsidianFigureAddOnsTrail.notTheVault(course: course.code)
             if !ObsidianFigureAddOnsThisRun.linesWritten.contains(line) {
                 ObsidianFigureAddOnsThisRun.linesWritten.insert(line)
                 ActivityTrail.note(.obsidianAddOnsOffered, line)
             }
-            openObsidian(folder, page: page, course: course)
+            return openObsidian(folder, page: page, course: course)
         case .offer, .offerWhileOpen:
             obsidianAddOnsOfferRequest = ObsidianAddOnsRequest(course: course, folder: folder, needed: needed, openState: openState, page: page)
+            return nil
         case .installThenOpen:
             await addObsidianAddOns(toCourse: course, needed, trigger: .openInObsidian)
-            openObsidian(folder, page: page, course: course)
+            return openObsidian(folder, page: page, course: course)
         case .askReopen:
             obsidianReopenRequest = ObsidianAddOnsRequest(course: course, folder: folder, needed: needed, openState: openState, page: page)
+            return nil
         }
     }
 
