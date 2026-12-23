@@ -54694,9 +54694,9 @@
         "withTwoCoursesRemoved": true,
         "stopAt": "beforeSwap:1",
         "files": "before",
-        "phase": "rolledBack",
+        "phase": "failed",
         "head": null,
-        "why": "One action of the teacher's is all or none: never one course back and one gone."
+        "why": "One action of the teacher's is all or none: never one course back and one gone. Recovery renames the first course back from where it was set aside before it judges the step, so it finds every place as before and records that nothing took effect (failed), not a roll back."
       },
       {
         "name": "#1127: the same step dies with both courses set aside, before applied: completed, both gone",
