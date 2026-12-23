@@ -748,14 +748,21 @@ public sealed partial class SettingsAutosaveTests : IDisposable
         Assert.True(Assert.Single(_tryAgain), "the page was not told that a change still waits");
     }
 
-    /// <summary>The Preview button follows the previews themselves, not the press that finds none (<c>settingsPreviewAgainNothingOpen</c>).</summary>
+    /// <summary>The sentence about a preview and its button follow the previews themselves, in every window (Round 43 ruling 72).</summary>
     [Fact]
-    public void ThePreviewButtonGreysWhenTheLastPreviewStops()
+    public void TheSentenceAboutAPreviewGoesWhenTheLastOlderOneDoes()
     {
         Assert.Contains("CourseActivity.PreviewChanged += OnPreviewChanged;", View);
         Assert.Contains("CourseActivity.PreviewChanged -= OnPreviewChanged;", View);
-        Assert.Contains("private void OnPreviewChanged() => DispatcherQueue?.TryEnqueue(GreyPreviewIfNoneIsOpen);", View);
-        Assert.Contains("if (_strip.PreviewCanBePressed && OpenPreviewsOfThisCourse().Count == 0) Show(_strip.OnceThePreviewStopped());", View);
+        Assert.Contains("private void OnPreviewChanged() => DispatcherQueue?.TryEnqueue(SayNothingOfAPreviewThatHasGone);", View);
+        Assert.Contains("private void SayNothingOfAPreviewThatHasGone() => Show(_strip.WhileOlderPreviewsAreUp(OpenPreviewsOfThisCourse()));", View);
+        Assert.Contains("var open = _strip.OlderAmong(OpenPreviewsOfThisCourse());", View);
+        // Taken before the wait for the deploys set for later, and looked at again after it.
+        int taken = View.IndexOf("olderPreviews = OpenPreviewsOfThisCourse()", StringComparison.Ordinal);
+        int waited = View.IndexOf("ScheduledRun.StillToCome(workingFolder, course.Code)", StringComparison.Ordinal);
+        Assert.True(taken > 0 && waited > taken, "the previews up at the write are read after the wait");
+        Assert.True(View.IndexOf(".WhileOlderPreviewsAreUp(OpenPreviewsOfThisCourse()));", waited, StringComparison.Ordinal) > waited);
+        Assert.DoesNotContain("PreviewAgainButton.IsEnabled", View);
     }
 
     /// <summary>What no model test sees: the row, its button, the alerts on the course's page, and no trace of Save or Revert.</summary>

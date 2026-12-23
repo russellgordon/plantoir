@@ -14,7 +14,15 @@ public static class PreviewLeases
     /// took it (#928 item 4): a sweep for rows left behind takes only its own
     /// window's, never another window's preview of the same section.
     /// </summary>
-    public sealed record Lease(int Port, string FolderPath, string CourseCode, int SectionNumber, object? Owner = null);
+    public sealed record Lease(int Port, string FolderPath, string CourseCode, int SectionNumber, object? Owner = null)
+    {
+        /// <summary>
+        /// Which start of the preview this is: a preview stopped and started
+        /// again, on the same port even, is another one, made with the
+        /// settings as they were by then (Round 43 ruling 72).
+        /// </summary>
+        public Guid Start { get; } = Guid.NewGuid();
+    }
 
     public sealed class LeaseRefusedException(string message) : Exception(message);
 
@@ -62,8 +70,7 @@ public static class PreviewLeases
     /// <summary>
     /// Give back exactly this lease, the one its start took (#928 item 4):
     /// compared by reference, so a start that has already let go never
-    /// removes a later lease that happens to be equal in every field (the
-    /// same window, section and port, taken again).
+    /// removes a later lease of the same window, section and port, taken again.
     /// </summary>
     public static void Release(Lease lease)
     {
