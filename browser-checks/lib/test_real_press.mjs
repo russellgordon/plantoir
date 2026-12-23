@@ -27,6 +27,9 @@ const PAGE = `<!doctype html><style>
   #hovered { top: 400px } #hovered-cover { top: 390px; display: none }
   body:has(#hovered:hover) #hovered-cover, #hovered-cover:hover { display: block }
   #half { top: 500px } #half-cover { top: 490px; left: 130px }
+  #clear { top: 1000px; opacity: 0 } #faded { opacity: 0 } #in-faded { top: 1100px } #unseen { top: 1200px; visibility: hidden }
+  #appears { top: 1300px; opacity: 0; transition: opacity .3s linear .2s } #appears:hover { opacity: 1 }
+  #in-grey { top: 1400px }
   #grey { top: 600px } #flat { top: 700px; display: none }
   #off { left: -500px; top: 800px }
   #slides { top: 900px; transition: left .4s linear } #slides.gone { left: 600px }
@@ -35,6 +38,8 @@ const PAGE = `<!doctype html><style>
 <button id="under">under</button><div id="over" class="cover"></div>
 <button id="hovered">hovered</button><div id="hovered-cover" class="cover"></div>
 <button id="half">half</button><div id="half-cover" class="cover"></div>
+<button id="clear">clear</button><div id="faded"><p><button id="in-faded">in-faded</button></p></div><button id="unseen">unseen</button>
+<button id="appears">appears</button><fieldset disabled><button id="in-grey">in-grey</button></fieldset>
 <button id="grey" disabled>grey</button><button id="flat">flat</button>
 <button id="off">off</button><button id="slides">slides</button>
 <script>
@@ -84,7 +89,8 @@ try {
   // What each press comes to: null when it reached the control, or a piece
   // of what the refusal must say.
   const CASES = [
-    ["far", null], ["slides", null],
+    ["far", null], ["slides", null], ["appears", null],
+    ["clear", "cannot be seen"], ["in-faded", "cannot be seen"], ["unseen", "cannot be seen"], ["in-grey", "is greyed out"],
     ["under", "hits div.cover"], ["hovered", "hits div.cover"],
     ["grey", "is greyed out"], ["flat", "is on the page but not drawn"],
     ["off", "hits nothing"], ["not-there", "is not on the page"],

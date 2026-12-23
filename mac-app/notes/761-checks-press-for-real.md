@@ -6,7 +6,7 @@ a check that used one passed on a button no pointer could reach (#755, #759).
 now uses: the control is brought into view, the pointer moves to its centre,
 the browser is asked what a pointer there hits, and only then is it pressed,
 with CDP Input events. A control that is missing, not drawn, greyed out,
-outside the window or covered fails the check, naming what lies over it.
+outside the window, covered or at opacity 0 fails the check, naming what lies over it.
 `browser-checks/lib/test_real_press.mjs` pins it in a real Chrome.
 
 ## What was found, check by check
@@ -35,6 +35,10 @@ hit-tests). Nothing pressed in them: `graphs_draw`,
   these, not a student, and headless Chrome opens no print window.
 - `code_runner`'s `setCode`, which puts a whole program in the editor as the
   setup of a case. Its keyboard steps press the editor and type in it.
+- `code_runner` sets the input box's `value` once, on a page that asks as it
+  runs: the box is not shown there, so nobody can press it.
+- `quiz_check` puts the focus on a folded quiz's title before pressing Enter:
+  the step is about the keyboard, and a press would open it.
 - `code_runner`'s paste event: a page cannot be given a real paste without
   the clipboard, and the field it goes to is pressed in a later step.
 - Reading a sketch's values through GeoGebra's API: the drags are real

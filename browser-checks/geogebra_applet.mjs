@@ -364,14 +364,11 @@ async function connect(chunk) {
   // person does - move, press, release at its centre (Input.dispatchMouseEvent),
   // never a scripted click (#761) - once the button is what lies there.
   const pressOpen = async (index) => {
-    const place = await evaluate(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[${index}]; f.scrollIntoView({ block: "center", behavior: "instant" }); const b = f.querySelector(".pl-geogebra-open"); const r = b.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const top = document.elementFromPoint(x, y); return { x, y, onButton: !!top && b.contains(top) } })()`)
-    if (!place || place.thrown) return { why: `its button could not be found: ${place?.thrown}` }
-    if (!place.onButton) return { why: "its button is not what lies at the button's centre, so a press there would miss it" }
-    const mouse = (type, buttons) => send("Input.dispatchMouseEvent", { type, x: place.x, y: place.y, button: "left", buttons, clickCount: type === "mouseMoved" ? 0 : 1 })
-    await mouse("mouseMoved", 0)
-    await evaluate("(() => { window.__plantoirTap = performance.now(); return true })()")
-    await mouse("mousePressed", 1)
-    await mouse("mouseReleased", 0)
+    try {
+      await pressOn(index, `f.querySelector(".pl-geogebra-open")`, "its button", { onPress: "window.__plantoirTap = performance.now()" })
+    } catch (error) {
+      return { why: error.message }
+    }
     return {}
   }
   // 13 (#756): the sketch at `index`, its card's words and the sizes that

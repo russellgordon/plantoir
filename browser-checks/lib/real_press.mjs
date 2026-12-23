@@ -13,7 +13,8 @@
 //    to stop moving;
 // 2. the pointer moves to its centre, and the browser is asked what a
 //    pointer there HITS: the control or something inside it, or the press
-//    is refused, by an Error that names what lies there;
+//    is refused, by an Error that names what lies there; a control that
+//    cannot be seen is refused too;
 // 3. the pointer presses and releases, as CDP Input events, which the
 //    browser hit-tests as it does a mouse's.
 //
@@ -27,6 +28,10 @@
 // `fromLeft: 4` presses that many pixels in from the control's left edge
 // instead of at its centre, for a row whose marker is not its link.
 // `modifiers` holds keys down, numbered as DevTools does (1 is Option).
+//
+// "Something inside it" may be a control of its own (a link in a summary):
+// a check that must not press that one uses `fromLeft`, or asks afterwards
+// that it was not followed.
 //
 // No packages; Node 22. Tested by test_real_press.mjs.
 
@@ -48,7 +53,7 @@ const PLACE = (node, greyed, fromLeft) => `(async () => {
     const now = [box.left, box.top, box.width, box.height].join(" ")
     if (now === last) {
       if (box.width === 0 || box.height === 0) return { problem: "is on the page but not drawn, so nobody can press it" }
-      if (element.disabled && !${greyed}) return { problem: "is greyed out" }
+      if (element.matches(":disabled") && !${greyed}) return { problem: "is greyed out" }
       return { x: box.left + Math.min(${fromLeft ?? Infinity}, box.width / 2), y: box.top + box.height / 2 }
     }
     last = now
@@ -57,7 +62,13 @@ const PLACE = (node, greyed, fromLeft) => `(async () => {
 })()`
 
 // Run in the page, with the pointer already there: what a press would hit.
-const HIT = (node, point) => `(() => {
+// A control at opacity 0, its own or an ancestor's, still has a box and is
+// still hit, so it is asked for by name. One that fades in under the pointer
+// (Quartz's copy button) is given the frames it needs to begin.
+const HIT = (node, point) => `(async () => {
+  const seen = () => !!${node}?.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  for (let count = 0; count < ${MOST_FRAMES} && !seen(); count += 1) await new Promise((resolve) => requestAnimationFrame(resolve))
+  if (!seen()) return { unseen: true }
   const element = ${node}
   const hit = document.elementFromPoint(${point.x}, ${point.y})
   if (!hit) return { inside: false, hit: "nothing (it is outside the window)" }
@@ -76,6 +87,7 @@ export function realPointer({ send, evaluate }) {
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y, modifiers })
     // Asked after the move: what shows on hover may cover the control.
     const found = await evaluate(HIT(node, point))
+    if (found?.unseen) throw new Error(`${what} is on the page but cannot be seen, even with the pointer on it, so a student cannot press it`)
     if (!found?.inside) throw new Error(`a pointer ${fromLeft === null ? "at the centre" : "at the left end"} of ${what} hits ${found?.hit}, not it, so a student cannot press it`)
     return point
   }

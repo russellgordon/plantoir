@@ -355,7 +355,6 @@ async function connect(chunk) {
       expect("+-3 matches ±3", (await evaluate("window.__quiz.feedback(8)")) === said("right"))
       // Enter in a box is Check.
       await type(8, ['4'])
-      await evaluate("window.__quiz.quiz(8).querySelector('input.plantoir-quiz-blank').focus()")
       await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 })
       await send("Input.dispatchKeyEvent", { type: "char", key: "Enter", text: "\r" })
       await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 })
