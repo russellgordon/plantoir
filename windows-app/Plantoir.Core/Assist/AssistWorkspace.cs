@@ -435,7 +435,7 @@ public sealed partial class AssistWorkspace
     /// — to the most recent published class — because a rolled-over course is
     /// not published yet, and until it is, the install date is simply wrong.
     /// </summary>
-    private List<PlannedDate> ReferenceDates(Course course, int section, DateOnly firstDay)
+    private HashSet<string> ReferencePages(Course course, int section)
     {
         var reference = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -459,7 +459,12 @@ public sealed partial class AssistWorkspace
         var declared = course.Configuration.CurriculumFolders;
         foreach (string page in PagePaths.MarkdownPages(course.DirectoryPath, section))
             if (IsCurriculum(course.DirectoryPath, page, declared)) reference.Add(Path.GetFullPath(page));
+        return reference;
+    }
 
+    /// <summary>The year-round pages not on the first day of class yet, moving to it.</summary>
+    private List<PlannedDate> ReferenceDates(Course course, int section, IEnumerable<string> reference, DateOnly firstDay)
+    {
         var dates = new List<PlannedDate>();
         foreach (string page in reference.OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
@@ -2778,9 +2783,13 @@ public sealed partial class AssistWorkspace
     ///
     /// <paramref name="assignedPages"/> and <paramref name="assignedMeetings"/>
     /// are parallel: the page at each position takes the meeting number at the
-    /// same position. Give neither and the classes are spread evenly across
-    /// the block — a starting point, not an answer, because which lesson
-    /// belongs on which day depends on what is IN the lesson.
+    /// same position. Give neither and the NUMBERED classes, by unit and then
+    /// by day (never by the dates they carry now, which a section part way
+    /// through being re-dated has out of order, #1118), take the dates on file
+    /// by position, as the mac's <c>SectionReDatePlanner.plan</c> does. A
+    /// timetable an outside assistant brings itself is spread evenly instead —
+    /// a starting point, not an answer, because which lesson belongs on which
+    /// day depends on what is IN the lesson.
     /// </summary>
     public ReDatePlan PlanReDate(
         string courseCode, int sectionNumber, Timetable timetable,
@@ -2797,6 +2806,7 @@ public sealed partial class AssistWorkspace
                 $"{assignedPages.Count} pages were given but {assignedMeetings.Count} meeting numbers — " +
                 "they have to line up one for one.");
 
+        var numbered = NumberedClasses(course, section, out _);
         var chosen = new List<(string Page, Meeting Meeting)>();
         if (assignedPages.Count > 0)
         {
@@ -2812,12 +2822,15 @@ public sealed partial class AssistWorkspace
         }
         else
         {
-            var spread = timetable.EvenSpread(classPages.Count);
-            for (int i = 0; i < classPages.Count; i++)
-            {
-                var meeting = i < spread.Count ? spread[i] : (spread.Count > 0 ? spread[^1] : timetable.Meetings[^1]);
-                chosen.Add((classPages[i], meeting));
-            }
+            if (numbered.Count == 0)
+                throw new AssistRefusal(
+                    AssistWording.NoNumberedClassPagesToReDate(course.Code, section),
+                    AssistWording.NoNumberedClassPagesToReDate(course.Code, section, course.Configuration.ClassNoun));
+            IReadOnlyList<Meeting> days = timetable.IsTheDatesOnFile
+                ? timetable.Meetings
+                : timetable.EvenSpread(numbered.Count);
+            for (int i = 0; i < numbered.Count; i++)
+                chosen.Add((numbered[i].Path, i < days.Count ? days[i] : days[^1]));
         }
 
         string tail = SiblingTimeAndOffset(course, section, classPages);
@@ -2846,22 +2859,26 @@ public sealed partial class AssistWorkspace
                 Unpublishes: unpublishes));
         }
 
-        var materials = ShiftMaterials(course, section, dates);
+        // Year-round pages are settled BEFORE what a class brings, so a page
+        // the section leans on all year is not claimed by whichever class
+        // mentions it first; and a class is dated as a class only.
+        var yearRound = ReferencePages(course, section);
+        yearRound.ExceptWith(numbered.Select(each => Path.GetFullPath(each.Path)));
+        yearRound.ExceptWith(chosen.Select(each => Path.GetFullPath(each.Page)));
+        var brought = PagesTheClassesBring(course, section, dates, yearRound);
+        var materials = brought.Select(each => each.Page).ToList();
 
         // The first day of class is whatever the earliest re-dated class lands
         // on — a section does not span semesters, so there is exactly one.
         var reference = dates.Count > 0
-            ? ReferenceDates(course, section, dates.Min(d => d.New))
+            ? ReferenceDates(course, section, yearRound, dates.Min(d => d.New))
             : new List<PlannedDate>();
 
         var moves = new List<ReDateMove>();
         foreach (var d in dates.Where(d => d.WillChange))
             moves.Add(new ReDateMove(d.Title, d.RelativePath, d.Current, d.New, ReDateReason.AClass, Unpublishes: d.Unpublishes));
-        foreach (var m in materials.Where(m => m.WillChange))
-        {
-            string? anchor = dates.FirstOrDefault(d => d.New == m.New)?.Title;
-            moves.Add(new ReDateMove(m.Title, m.RelativePath, m.Current, m.New, ReDateReason.BroughtBy, ClassTitle: anchor ?? "a class"));
-        }
+        foreach (var (m, classTitle) in brought)
+            moves.Add(new ReDateMove(m.Title, m.RelativePath, m.Current, m.New, ReDateReason.BroughtBy, ClassTitle: classTitle));
         foreach (var r in reference.Where(r => r.WillChange))
             moves.Add(new ReDateMove(r.Title, r.RelativePath, r.Current, r.New, ReDateReason.YearRound));
 
@@ -2885,7 +2902,7 @@ public sealed partial class AssistWorkspace
             }),
             NonTeachingDays = timetable.NonTeachingDays,
             UnusedMeetings = spareDates,
-            Overflowing = Math.Max(0, classPages.Count - timetable.Meetings.Count),
+            Overflowing = Math.Max(0, numbered.Count - timetable.Meetings.Count),
             Moves = moves,
             FirstDay = firstDay,
             LastDay = lastDay,
@@ -2900,68 +2917,63 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
-    /// Concepts, exercises and tutorials moved by the same number of days as
-    /// the lesson that anchors them.
+    /// What the re-dated classes bring with them: every page a class links to,
+    /// and what those link to, takes that class's new day. The mac's step 2 in
+    /// <c>SectionReDatePlanner.plan</c>.
     ///
-    /// A material's date was derived from a class in the first place — the
-    /// build gives every shared page the date of the first class that links to
-    /// it — so moving classes and leaving materials behind breaks a
-    /// relationship rather than preserving one. Shifting by a DELTA rather
-    /// than assigning the class's date keeps any spacing the teacher set on
-    /// purpose.
-    ///
-    /// The anchor is the linking class whose CURRENT date sits nearest the
-    /// material's current date, which is the class the material was dated from
-    /// however many terms ago. A page used by several classes therefore
-    /// travels with the one that introduced it, not with whichever happens to
-    /// come first alphabetically.
+    /// The EARLIEST class claims a page several share, the first-use rule
+    /// publishing and the course installer follow (<c>class-planning.json</c>,
+    /// <c>datingPagesAClassBrings</c>). The walk stops at a class page, so what
+    /// another class brings takes that class's day. The page takes the DAY,
+    /// never its class's shift: where the class was already right, a shift of
+    /// nothing left its page on last year's date (#1118).
     /// </summary>
-    private List<PlannedDate> ShiftMaterials(Course course, int section, IReadOnlyList<PlannedDate> classes)
+    private List<(PlannedDate Page, string ClassTitle)> PagesTheClassesBring(
+        Course course, int section, IReadOnlyList<PlannedDate> classes, IReadOnlySet<string> yearRound)
     {
-        var shifted = new List<PlannedDate>();
+        var brought = new List<(PlannedDate Page, string ClassTitle)>();
         LinkGraph graph;
         try { graph = LinkGraph.Build(course, section); }
-        catch { return shifted; }
-
-        var moves = new Dictionary<string, (DateOnly From, DateOnly To)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in classes)
-        {
-            if (entry.Current is not { } from) continue;
-            try { moves[PagePaths.ResolveInside(_folder, entry.RelativePath)] = (from, entry.New); }
-            catch { }
-        }
+        catch { return brought; }
 
         var classPaths = new HashSet<string>(
             ClassPages(course, section).Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
+        var spokenFor = new HashSet<string>(yearRound, StringComparer.OrdinalIgnoreCase);
 
-        foreach (string page in graph.Pages)
+        foreach (var entry in classes.OrderBy(entry => entry.New))
         {
-            if (classPaths.Contains(page)) continue;                       // classes are handled above
-            if (DateOf(course, section, page) is not { } pageDate) continue;
+            string classPath;
+            try { classPath = Path.GetFullPath(PagePaths.ResolveInside(_folder, entry.RelativePath)); }
+            catch { continue; }
 
-            (DateOnly From, DateOnly To)? anchor = null;
-            int nearest = int.MaxValue;
-            foreach (string linker in graph.SourcesOf(page))
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { classPath };
+            var queue = new Queue<string>();
+            queue.Enqueue(classPath);
+            while (queue.Count > 0)
             {
-                if (!moves.TryGetValue(Path.GetFullPath(linker), out var move)) continue;
-                int gap = Math.Abs(move.From.DayNumber - pageDate.DayNumber);
-                if (gap < nearest) { nearest = gap; anchor = move; }
+                foreach (string target in graph.TargetsOf(queue.Dequeue()))
+                {
+                    string page = Path.GetFullPath(target);
+                    if (classPaths.Contains(page) || !seen.Add(page)) continue;
+                    // A page already spoken for, or a folder's landing page,
+                    // is not dated here but is still followed.
+                    queue.Enqueue(page);
+                    if (LinkGraph.IsLandingPage(page) || !spokenFor.Add(page)) continue;
+
+                    DateOnly? current = DateOf(course, section, page);
+                    if (current == entry.New) continue;
+                    bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, page);
+                    brought.Add((new PlannedDate(
+                        Title: Path.GetFileNameWithoutExtension(page),
+                        RelativePath: Relative(page),
+                        FrontmatterKey: PageFrontmatter.CreatedKeyFor(section, sectionLocal),
+                        Current: current,
+                        New: entry.New,
+                        MeetingNumber: 0), entry.Title));
+                }
             }
-            if (anchor is not { } chosen) continue;                        // no class moved that uses this page
-
-            int delta = chosen.To.DayNumber - chosen.From.DayNumber;
-            if (delta == 0) continue;
-
-            bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, page);
-            shifted.Add(new PlannedDate(
-                Title: Path.GetFileNameWithoutExtension(page),
-                RelativePath: Relative(page),
-                FrontmatterKey: PageFrontmatter.CreatedKeyFor(section, sectionLocal),
-                Current: pageDate,
-                New: pageDate.AddDays(delta),
-                MeetingNumber: 0));
         }
-        return shifted;
+        return brought;
     }
 
     /// <summary>
@@ -3805,16 +3817,17 @@ public sealed partial class AssistWorkspace
         // each from what was WRITTEN (#357 / mac #343), never one subtracted
         // from a total: "Re-dated 14 classes and -4 pages they use" came from
         // (pages whose date changes) - (every class in the section).
-        string summary = AssistWording.ReDatedSummary(course.Code, section.ToString(), classesGivenADate, materialsGivenADate);
+        string summary = AssistWording.ReDatedSummary(course.Code, section.ToString(), classesGivenADate, materialsGivenADate, anyDeclined: undated.Count > 0);
         // A club's teacher reads the counts in "meeting", the mac's
         // reDated(noun:) (#1027 review 3, M1); the model keeps the class form.
         var noun = NounForCourse(course.Code);
-        string teacherSummary = AssistWording.ReDatedSummary(course.Code, section.ToString(), classesGivenADate, materialsGivenADate, noun);
+        string teacherSummary = AssistWording.ReDatedSummary(course.Code, section.ToString(), classesGivenADate, materialsGivenADate, noun, anyDeclined: undated.Count > 0);
         string leftAsTheyWere = "";
         if (undated.Count > 0) leftAsTheyWere += " " + NewDatesCouldNotBeSet(undated);
         if (notHidden.Count > 0) leftAsTheyWere += " " + SettingsCannotBeAddedTo(notHidden);
-        summary += leftAsTheyWere;
-        teacherSummary += leftAsTheyWere;
+        // No date written and a page declined: the sentence naming it stands alone.
+        summary = (summary + leftAsTheyWere).TrimStart();
+        teacherSummary = (teacherSummary + leftAsTheyWere).TrimStart();
         NoteSettingsLeftAsTheyWere("re-dating classes", undated.Union(notHidden, StringComparer.OrdinalIgnoreCase).Count(),
             course.Code, section);
         string detail = summary +

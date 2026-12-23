@@ -39,6 +39,13 @@ public sealed class Timetable
     public required string DateFormat { get; init; }
 
     /// <summary>
+    /// The section's own recorded class dates, which classes take by POSITION
+    /// (the first class the first date), as on the mac; a timetable read from
+    /// a sheet is spread instead (<see cref="EvenSpread"/>).
+    /// </summary>
+    public bool IsTheDatesOnFile { get; init; }
+
+    /// <summary>
     /// The academic year that a date with no year belongs to, worked out from
     /// today. A school year is named for the calendar year it starts in, and
     /// starts in the late summer — so in August 2026 the year is 2026/2027,
@@ -267,6 +274,7 @@ public sealed class Timetable
             NonTeachingDays = Array.Empty<NonTeachingDay>(),
             AvailableBlocks = Array.Empty<string>(),
             DateFormat = "yyyy-MM-dd",
+            IsTheDatesOnFile = true,
         };
     }
 
@@ -320,6 +328,7 @@ public sealed class Timetable
             NonTeachingDays = NonTeachingDays.Where(d => d.Date >= firstDay).ToList(),
             AvailableBlocks = AvailableBlocks,
             DateFormat = DateFormat,
+            IsTheDatesOnFile = IsTheDatesOnFile,
         };
     }
 

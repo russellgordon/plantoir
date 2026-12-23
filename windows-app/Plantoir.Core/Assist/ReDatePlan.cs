@@ -19,8 +19,8 @@ public sealed class ReDatePlan
     public required IReadOnlyList<PlannedDate> Dates { get; init; }
 
     /// <summary>
-    /// Concepts, exercises and the rest, carried along by the same amount as
-    /// the lesson that anchors them.
+    /// Concepts, exercises and the rest, each taking the new day of the
+    /// earliest class that brings it.
     /// </summary>
     public required IReadOnlyList<PlannedDate> Materials { get; init; }
 
@@ -41,7 +41,7 @@ public sealed class ReDatePlan
     /// <summary>Every date this section meets, not only the ones this plan uses.</summary>
     public IReadOnlyList<DateOnly> AllMeetings { get; init; } = Array.Empty<DateOnly>();
 
-    /// <summary>Meetings the spread did not use.</summary>
+    /// <summary>Meetings no class was given.</summary>
     public required int UnusedMeetings { get; init; }
 
     /// <summary>Classes with no day of their own, all sitting on the last one.</summary>
