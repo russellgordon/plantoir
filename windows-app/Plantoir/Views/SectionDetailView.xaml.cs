@@ -411,6 +411,12 @@ public sealed partial class SectionDetailView : UserControl
         // greys the menu's item. Static, so let go on Unloaded.
         CourseActivity.PublishChanged -= OnPublishChanged;
         CourseActivity.PublishChanged += OnPublishChanged;
+        // And the assistant's window starting or ending a turn, or its server
+        // going: its deploy is another process's, and ends with one of these.
+        AssistActivity.Changed -= OnPublishChanged;
+        AssistActivity.Changed += OnPublishChanged;
+        CourseActivity.AssistChanged -= OnPublishChanged;
+        CourseActivity.AssistChanged += OnPublishChanged;
         // #949 E2b: an Undo or Redo of this copy beginning or ending greys or
         // ungreys Preview and Deploy. Static, so let go on Unloaded.
         CourseActivity.UndoHoldsChanged -= OnUndoHoldsChanged;
@@ -462,6 +468,8 @@ public sealed partial class SectionDetailView : UserControl
         DeployedFolderShows.Shared.Changed -= OnDeployedFolderShowsChanged;
         CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
         CourseActivity.PublishChanged -= OnPublishChanged;
+        AssistActivity.Changed -= OnPublishChanged;
+        CourseActivity.AssistChanged -= OnPublishChanged;
         CourseActivity.UndoHoldsChanged -= OnUndoHoldsChanged;
         SidebarPane.CopyMarkChanged -= OnCopyMarkChanged;
         DeployFolders.Looks.Changed -= OnDeployFoldersLookedAt;
@@ -555,8 +563,10 @@ public sealed partial class SectionDetailView : UserControl
         // nothing is waiting.
         TakeAnythingTheScheduledDeployFound();
         // The records are read by the window on activation (MainWindow,
-        // throttled); the hidden pages' line here (#991).
+        // throttled); the hidden pages' line here (#991), and whether another
+        // process is deploying the course, which raises no event.
         ReadTheHiddenPages();
+        RefreshReview();
     }
 
     /// <summary>
@@ -1095,8 +1105,8 @@ public sealed partial class SectionDetailView : UserControl
         object? focused = XamlRoot is { } root ? FocusManager.GetFocusedElement(root) : null;
         bool focusGoes = (problems is null && (ReferenceEquals(focused, NewProblemsShow) || ReferenceEquals(focused, NewProblemsDismiss)))
                          || (hiddenPages is null && (ReferenceEquals(focused, HiddenPagesReview) || ReferenceEquals(focused, HiddenPagesDismiss)));
-        ShowALine(NewProblemsLine, NewProblemsText, problems, "problems");
-        ShowALine(HiddenPagesLine, HiddenPagesText, hiddenPages, "hidden pages");
+        ShowALine(NewProblemsLine, NewProblemsText, NewProblemsDismiss, problems, "problems");
+        ShowALine(HiddenPagesLine, HiddenPagesText, HiddenPagesDismiss, hiddenPages, "hidden pages");
         // The keyboard is never left on a button that has gone: the other
         // line's Dismiss, else Preview, as when the Problems table empties.
         if (!focusGoes) return;
@@ -1105,9 +1115,14 @@ public sealed partial class SectionDetailView : UserControl
         else PreviewButton.Focus(FocusState.Programmatic);
     }
 
-    private void ShowALine(FrameworkElement line, TextBlock text, string? sentence, string name)
+    private void ShowALine(FrameworkElement line, TextBlock text, Button dismiss, string? sentence, string name)
     {
-        if (sentence is not null) text.Text = sentence;
+        if (sentence is not null)
+        {
+            text.Text = sentence;
+            // Both lines have a Dismiss: by ear each says which line it answers.
+            AutomationProperties.SetName(dismiss, SectionProblemsWording.DismissNamed(sentence));
+        }
         line.Visibility = sentence is null ? Visibility.Collapsed : Visibility.Visible;
         if (SectionProblems.IsNewToNarrator(sentence, name, _window.Workspace.WorkspacePath, _course.Code, _sectionNumber))
             FrameworkElementAutomationPeer.CreatePeerForElement(text)?.RaiseNotificationEvent(
@@ -1119,7 +1134,7 @@ public sealed partial class SectionDetailView : UserControl
         HiddenPagesReview.IsEnabled = _window.Workspace.WorkspacePath is { } folder
                                       && !CourseActivity.TheHiddenPagesListWaits(folder, _course.Code, _sectionNumber);
 
-    /// <summary>Raised on any thread: a deploy of this course began or ended, from any window or the assistant.</summary>
+    /// <summary>Raised on any thread: a deploy of this course can have begun or ended, from any window or the assistant.</summary>
     private void OnPublishChanged() =>
         DispatcherQueue?.TryEnqueue(() => { if (!_isTornDown) RefreshReview(); });
 
@@ -3224,16 +3239,14 @@ public sealed partial class SectionDetailView : UserControl
             // FIRST leg: every destination publishes the same built site, so a
             // second leg only repeats the findings. A deploy that skipped the
             // build (nothing had changed) reports none, which is correct — the
-            // checks run inside the build. And its links-checklist marker, if
-            // it printed one.
+            // checks run inside the build.
             //
             // Handed to the RUN, announced AFTER EndPublish (so a view redrawing
             // on it sees Deploy available again), and taken by exactly one view
             // — the one showing the section, or the first to show it later
             // (#728). NOT awaited: the assistant awaits DeployAsync for its
             // answer, and it must not wait on a teacher reading a dialog.
-            run.NoteEnded(run.Runner.Legs.FirstOrDefault()?.Runner.HealthFindings ?? Array.Empty<SiteHealthFinding>(),
-                          run.Runner.Legs.Select(leg => leg.Runner.LinksChecklistMarker).LastOrDefault(m => m is not null));
+            run.NoteEnded(run.Runner.Legs.FirstOrDefault()?.Runner.HealthFindings ?? Array.Empty<SiteHealthFinding>());
         }
         catch (Exception ex)
         {
@@ -3242,7 +3255,7 @@ public sealed partial class SectionDetailView : UserControl
             // otherwise leave the course registered as publishing — holding
             // the publish and build claims — for as long as the app runs.
             run?.EndPublish();
-            if (ranTheRunner) run?.NoteEnded(Array.Empty<SiteHealthFinding>(), null);
+            if (ranTheRunner) run?.NoteEnded(Array.Empty<SiteHealthFinding>());
         }
         finally
         {

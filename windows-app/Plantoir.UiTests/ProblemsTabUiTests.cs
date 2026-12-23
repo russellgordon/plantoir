@@ -12,7 +12,7 @@ namespace Plantoir.UiTests;
 
 /// <summary>
 /// A section's Problems tab, its marker and its line in the band (#734, the mac's #717),
-/// driven through the real window: what no unit test can see — that the alert
+/// driven through the real window: what no unit test can see — that the line
 /// reaches the screen mid-build with the contract's words, that Show opens the
 /// tab and puts the keyboard in the table, that every box, header and button
 /// has a name a screen reader can say, that the covered page leaves the Tab
@@ -155,7 +155,7 @@ public class ProblemsTabUiTests
         Measured($"the line was on screen {clock.Elapsed.TotalSeconds:0.0} s after Preview was pressed.");
         Assert.Null(app.OpenDialog());
         Assert.Equal(Word("show"), app.Find("newProblemsShow", "Show").Name);
-        Assert.Equal(Word("dismiss"), app.Find("newProblemsDismiss", "Dismiss").Name);
+        Assert.Equal(SectionProblemsWording.DismissNamed(title), app.Find("newProblemsDismiss", "Dismiss").Name);
         string repairTitle = SiteHealthRepair.ButtonTitle(new[] { new SiteHealthFinding("mediaFolderMissing", "", "", true, Code, 1) })!;
 
         app.Find("newProblemsShow", "Show").AsButton().Invoke();
@@ -534,6 +534,9 @@ public class ProblemsTabUiTests
         var hidden = app.FindOrNull("hiddenPagesLine", TimeSpan.FromSeconds(10));
         Assert.Equal(two, hidden?.Name);
         Assert.True(app.Find("newProblemsLine", "the problems line").BoundingRectangle.Top < hidden!.BoundingRectangle.Top, "the problems line is first");
+        // Two buttons that both read Dismiss, told apart by ear.
+        Assert.Equal(SectionProblemsWording.DismissNamed(two), app.Find("hiddenPagesDismiss", "Dismiss").Name);
+        Assert.NotEqual(app.Find("newProblemsDismiss", "Dismiss").Name, app.Find("hiddenPagesDismiss", "Dismiss").Name);
         string row1 = LinksChecklistUiTests.RowId(LinksChecklistUiTests.ClassPlace);
         Assert.Null(app.FindOrNull(row1, TimeSpan.FromSeconds(3)));
         Assert.Null(app.OpenDialog());

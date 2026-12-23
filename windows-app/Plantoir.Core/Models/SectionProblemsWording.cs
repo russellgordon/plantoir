@@ -48,6 +48,9 @@ public static class SectionProblemsWording
     public const string Show = "Show";
     public const string Dismiss = "Dismiss";
 
+    /// <summary>What Narrator calls a line's Dismiss (#991): the button's word, then the line it answers, since two can show at once.</summary>
+    public static string DismissNamed(string line) => $"{Dismiss}: {line}";
+
     // ---- The marker
 
     public const string MarkerHelp = "The last preview or deploy of this section found problems. Open its Problems tab to see them.";

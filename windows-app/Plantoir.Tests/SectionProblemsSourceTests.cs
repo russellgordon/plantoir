@@ -87,6 +87,9 @@ public sealed class SectionProblemsSourceTests
                      "    private async void HiddenPagesReview_Click(", "    private void HiddenPagesDismiss_Click(",
                  })
             Assert.Contains("ReadTheHiddenPages();", Body(view, method));
+        Assert.EndsWith("        ReadTheHiddenPages();", Body(view, "    private void OnLoaded(").TrimEnd());
+        const string runEnds = "if (args.PropertyName == nameof(_previewRunner.IsRunning) && !_previewRunner.IsRunning)\n            {\n                ReadTheProblems();\n                ReadTheHiddenPages();\n            }";
+        Assert.Contains(runEnds, view.Replace("\r\n", "\n"));
         string window = Source("", "MainWindow.xaml.cs");
         Assert.Contains("SectionProblems.LinksMarkerArrived += LinksMarkerArrived;", window);
         Assert.Contains("SectionProblems.LinksMarkerArrived -= LinksMarkerArrived;", window);

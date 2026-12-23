@@ -6,17 +6,15 @@ using Plantoir.Core.Models;
 namespace Plantoir.Views;
 
 /// <summary>
-/// What a teacher reads when a build found something NEW wrong with their
-/// course (#734), and what they read after pressing the button that puts it
-/// right.
+/// What a teacher reads after pressing the button that puts a problem right
+/// (#734). What a build finds is a line in the band, never a dialog (#991).
 ///
 /// <para><b>The sentences are not this file's to write.</b> A problem's own
 /// sentence travels in the section's Problems record, worded by the build's
 /// own makers, so the same problem cannot be worded differently on the two
-/// platforms; the alert's words are <c>sectionProblems.words</c> and the
-/// button labels <see cref="SiteHealthRepair"/>'s.</para>
+/// platforms; the button labels are <see cref="SiteHealthRepair"/>'s.</para>
 ///
-/// <para>The pair of dialogs, and the order they appear in, are pinned by
+/// <para>What it says is pinned by
 /// <c>contracts/shared-rules.json</c> -&gt; <c>siteHealth.repair</c>.</para>
 /// </summary>
 public static class FolderProblemsDialog

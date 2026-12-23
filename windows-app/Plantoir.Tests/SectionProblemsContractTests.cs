@@ -268,6 +268,21 @@ public class SectionProblemsContractTests
         Assert.StartsWith("{course}/{section} · the {occasion} found {new} new and {gone} fewer problems (new: {kinds}; gone: {kinds})", template);
     }
 
+    /// <summary>Each line's Dismiss is named with the button's own word first, then its line (#991): two can show at once.</summary>
+    [Fact]
+    public void EachDismissSaysWhichLineItAnswers()
+    {
+        string problems = SectionProblemsWording.BandLine(2, "MPM2D", 1)!;
+        string hiddenPages = Plantoir.Core.Assist.LinksChecklistWording.BandLine(2)!;
+        string word = Section()["words"]!["dismiss"]!.ToString();
+        Assert.Equal($"{word}: {problems}", SectionProblemsWording.DismissNamed(problems));
+        Assert.Equal($"{word}: {hiddenPages}", SectionProblemsWording.DismissNamed(hiddenPages));
+        string view = System.IO.File.ReadAllText(System.IO.Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionDetailView.xaml.cs"));
+        Assert.Contains("AutomationProperties.SetName(dismiss, SectionProblemsWording.DismissNamed(sentence));", view);
+        Assert.Contains("ShowALine(NewProblemsLine, NewProblemsText, NewProblemsDismiss, problems,", view);
+        Assert.Contains("ShowALine(HiddenPagesLine, HiddenPagesText, HiddenPagesDismiss, hiddenPages,", view);
+    }
+
     /// <summary>The marker the contract's example prints, read from its prefix onward — glued behind half a line too — and kept out of the console.</summary>
     [Fact]
     public void TheMarkerIsReadFromItsPrefixOnward()

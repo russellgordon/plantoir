@@ -1470,6 +1470,27 @@ public class AssistWorkspaceTests : IDisposable
     }
 
     /// <summary>
+    /// The assistant's deploy holds the course's publish lease for the whole of
+    /// it, build included, so Plantoir's windows know it is a deploy (#991); its
+    /// rebuild holds none.
+    /// </summary>
+    [Fact]
+    public async Task TheAssistantsDeployHoldsThePublishLease()
+    {
+        Page("ICS3U", "section1/All Classes/Unit 2, Day 3.md", draft: true);
+        string lease = Path.Combine(_folder, "courses", ".internal", "activity", $"ICS3U.{WorkLease.Publishing}.{Environment.ProcessId}.lease");
+        var held = new System.Collections.Generic.List<(string Launcher, bool Held)>();
+        _launcher.WhileRunning = launcher => held.Add((launcher, File.Exists(lease)));
+        var workspace = Open();
+
+        await workspace.Apply(workspace.PlanPublish("ICS3U", 1, new[] { "Unit 2, Day 3" }));
+        await workspace.Deploy("ICS3U", 1);
+
+        Assert.Equal(new[] { ("preview", false), ("preview", true), ("deploy", true) }, held);
+        Assert.False(File.Exists(lease), "the lease outlived the deploy");
+    }
+
+    /// <summary>
     /// #391 (mac #378): nobody is at a window to answer a question, so every
     /// launcher this headless path runs is --non-interactive, and a question
     /// (exit 3) is named rather than reported as a failed deploy.
@@ -2225,11 +2246,15 @@ internal sealed class FakeLauncher : ILauncherRunner
     /// </summary>
     public string? QuestionOn { get; set; }
 
+    /// <summary>Called while each launcher runs, with its name.</summary>
+    public Action<string>? WhileRunning { get; set; }
+
     Task<LaunchOutcome> ILauncherRunner.Run(string launcher, IReadOnlyList<string> arguments,
                                             string workingFolder, IProgress<string>? progress,
                                             CancellationToken cancellation)
     {
         Runs.Add(new Run(launcher, arguments.ToArray()));
+        WhileRunning?.Invoke(launcher);
         if (launcher == QuestionOn)
             return Task.FromResult(new LaunchOutcome(false, "It asked a question.", null, LaunchOutcome.NeedsAnAnswerExitCode));
         return Task.FromResult(launcher == FailOn

@@ -528,7 +528,7 @@ public sealed partial class MainWindow
                              && CourseActivity.StructuralHoldOn(row, folder, heldCode),
             Busy = folder is not null && course is not null && CourseActivity.IsPreviewingOrPublishing(folder, course.Code),
             Copying = copying,
-            Deploying = folder is not null && course is not null && CourseActivity.IsPublishing(folder, course.Code),
+            Deploying = folder is not null && course is not null && CourseActivity.IsBeingDeployed(folder, course.Code),
             // #1067: a Rename folder of the course or section row's course
             // greys Get Ready, the links checklist and Copy a Page;
             // FolderRenameChanged re-applies the menus when it begins or ends.

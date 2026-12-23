@@ -56,12 +56,12 @@ public sealed class FolderRenameRefusalTests : IDisposable
         // dialog (nothing offered or noted) and again after the answer
         // (EachDeployQuestionHasItsOwnRenameQuestionJustBeforeIt); Get
         // Ready's Go before the deploy check and the write.
-        (LinksFile, LinksOffer, One, "CourseActivity.IsPublishing("),
+        (LinksFile, LinksOffer, One, "CourseActivity.IsBeingDeployed("),
         (LinksFile, LinksOffer, One, "AssistWorkspace.NoteOffered("),
         (LinksFile, LinksOffer, One, "await show("),
         // #1079: Publish runs in its own press with the sheet up; the rename is asked
         // again there, before the deploy check and the publish.
-        (LinksFile, LinksPress, One, "CourseActivity.IsPublishing("),
+        (LinksFile, LinksPress, One, "CourseActivity.IsBeingDeployed("),
         (LinksFile, LinksPress, One, ".PublishAndRemember("),
         (GetReadyFile, GetReadysGo, One, "CourseActivity.IsPublishing("),
         (GetReadyFile, GetReadysGo, One, "workspace.PrepareForStartOfYear("),
@@ -89,7 +89,6 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("MainWindow.xaml.cs", "DeployForAsync", "reaches DeployAsync, which refuses"),
         ("MainWindow.xaml.cs", "RefusedWhileTheFolderIsGettingReady", "#473's check itself"),
         ("SectionDetailView.xaml.cs", "RefusedWhileThisSectionDeploys", "#386's check itself"),
-        ("SectionDetailView.xaml.cs", "RaiseTheProblemsAlertIfDueAsync", "decides whether Preview Again is offered; the press refuses"),
         ("SectionDetailView.xaml.cs", "RepairFromTheProblemsTabAsync", "decides whether Preview Again is offered; the press refuses"),
         ("AssistWindow.xaml.cs", "Begin", "the assistant's (19a3)"),
         ("CourseSettingsView.xaml.cs", "SayWhatThereIsToDo", "says what a write already made has to say (#986); a change waits for a rename in SettingsAutosave"),
@@ -366,24 +365,24 @@ public sealed class FolderRenameRefusalTests : IDisposable
     // 6. W8b-19a4c: the Links checklist offer and Get Ready's Go.
 
     [Theory]
-    [InlineData(LinksFile, LinksOffer)]
-    [InlineData(LinksFile, LinksPress)]
-    [InlineData(GetReadyFile, GetReadysGo)]
-    public void EachDeployQuestionHasItsOwnRenameQuestionJustBeforeIt(string file, string method)
+    [InlineData(LinksFile, LinksOffer, "CourseActivity.IsBeingDeployed(")]
+    [InlineData(LinksFile, LinksPress, "CourseActivity.IsBeingDeployed(")]
+    [InlineData(GetReadyFile, GetReadysGo, "CourseActivity.IsPublishing(")]
+    public void EachDeployQuestionHasItsOwnRenameQuestionJustBeforeIt(string file, string method, string aboutADeploy)
     {
         // Every place the act asks whether a deploy is under way, the rename
         // is asked first, at that place: the Links offer asks before the
         // dialog, and its press (#1079) asks again before it publishes.
         string body = MethodBody(File.ReadAllText(Path.Combine(WindowsApp, file)), method, file);
         int previous = 0;
-        int deploy = body.IndexOf("CourseActivity.IsPublishing(", StringComparison.Ordinal);
+        int deploy = body.IndexOf(aboutADeploy, StringComparison.Ordinal);
         Assert.True(deploy >= 0, $"{method} in {file} no longer asks about a deploy: update this test");
         while (deploy >= 0)
         {
             int asked = body.IndexOf(One, previous, StringComparison.Ordinal);
             Assert.True(asked >= 0 && asked < deploy, $"{method} in {file} asks about a deploy at {deploy} with no rename question since {previous}");
             previous = deploy + 1;
-            deploy = body.IndexOf("CourseActivity.IsPublishing(", previous, StringComparison.Ordinal);
+            deploy = body.IndexOf(aboutADeploy, previous, StringComparison.Ordinal);
         }
     }
 

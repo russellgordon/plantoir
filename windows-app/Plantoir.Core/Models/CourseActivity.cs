@@ -138,6 +138,17 @@ public static partial class CourseActivity
     }
 
     /// <summary>
+    /// Whether any section of the course is being deployed: by this app's
+    /// windows, or, from the course's publish lease on disk, by the assistant
+    /// (which deploys in a process of its own) or a deploy set for later
+    /// (#991, <c>linksChecklist.offeredWhen.onDemand</c>). A lease raises no
+    /// event, so whoever draws from this asks again when it can have changed.
+    /// </summary>
+    public static bool IsBeingDeployed(string folderPath, string courseCode) =>
+        IsPublishing(folderPath, courseCode)
+        || Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing);
+
+    /// <summary>
     /// Whether THIS copy of the app is deploying exactly this section — the
     /// window's own Deploy or another window's (#386 / mac #381,
     /// <c>shared-rules.json → previewWhileItsSectionDeploys</c>, layer
@@ -185,12 +196,12 @@ public static partial class CourseActivity
     /// section's right-click menu, or null when it is not (#1067 W3, the mac's
     /// <c>SidebarView.whyTheStartOfYearGroupWaits</c>, M2): the line shown
     /// beneath the greyed group. A Rename folder of the course is asked first,
-    /// then a deploy of the course from this app.
+    /// then a deploy of the course (<see cref="IsBeingDeployed"/>).
     /// </summary>
     public static string? StartOfYearGroupWaits(string folderPath, string courseCode)
     {
         if (LongChangeMenuReason(folderPath, courseCode) is { } renaming) return renaming;
-        if (IsPublishing(folderPath, courseCode)) return AvailableOnceDeployCompleted;
+        if (IsBeingDeployed(folderPath, courseCode)) return AvailableOnceDeployCompleted;
         return null;
     }
 
@@ -205,7 +216,7 @@ public static partial class CourseActivity
             {
                 HasFolder = true,
                 Row = SubjectMenuRules.Row.Section,
-                Deploying = IsPublishing(folderPath, courseCode),
+                Deploying = IsBeingDeployed(folderPath, courseCode),
                 FolderRenameUnderWay = FolderRenameUnderWayOn(SubjectMenuRules.Row.Section, folderPath, courseCode),
             },
             CourseIsBeingUndone(folderPath, courseCode), SectionIsBeingUndone(folderPath, courseCode, section)));

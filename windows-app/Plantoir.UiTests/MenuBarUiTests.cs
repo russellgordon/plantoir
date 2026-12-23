@@ -66,7 +66,7 @@ internal static class MenuBar
 }
 
 /// <summary>
-/// #488 through the real window: the Course, Section and Help menus REACH
+/// #488 through the real window: the Course and Section menus REACH
 /// what their context-menu and toolbar twins reach — each item opens its own
 /// dialog, which is then cancelled, so nothing is changed or scheduled.
 /// </summary>
@@ -74,7 +74,7 @@ internal static class MenuBar
 public class MenuBarReachUiTests
 {
     [UiFact]
-    public void CourseSectionAndHelpItemsOpenWhatTheirOtherRoutesOpen()
+    public void CourseAndSectionItemsOpenWhatTheirOtherRoutesOpen()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
 

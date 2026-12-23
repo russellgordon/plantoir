@@ -200,4 +200,20 @@ public class PlantoirHelpUiTests
                                      TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
                     $"the trail never said \"{PlantoirHelp.TrailLine}\"");
     }
+
+    /// <summary>Help ▸ Publishing and Deploying asks for Help's own page (#991), recorded and not opened, and puts up no dialog.</summary>
+    [UiFact]
+    public void PublishingAndDeployingOpensHelpsPage()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+
+        EndToEnd.PressMenuBarItem(app, "Help", "helpPublishingAndDeploying");
+
+        string opened = Path.Combine(app.StateDirectory, "links-opened.txt");
+        Assert.True(Retry.WhileFalse(() => File.Exists(opened) && File.ReadAllText(opened).Contains("https://plantoir.app/help/publish-and-deploy.html"),
+                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                    "Publishing and Deploying opened no page (links-opened.txt never named Help's page)");
+        Assert.Single(File.ReadAllLines(opened), line => line.Trim().Length > 0);
+        Assert.Null(app.OpenDialog());
+    }
 }

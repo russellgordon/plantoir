@@ -215,6 +215,16 @@ public sealed class SectionProblemsStoreTests : IDisposable
             SectionProblems.ReloadTheHiddenPages(_folder, course, 1);
             Assert.Equal((2, 1), (SectionProblems.HiddenPagesCount(_folder, "mpm2d", 1), said));
             Assert.Equal(0, SectionProblems.HiddenPagesCount(_folder, "MPM2D", 2));
+
+            // What a page draws, asked as it asks. A page made again draws once
+            // BEFORE its first read, and that is not "no line": Narrator is not told again.
+            bool Said() => SectionProblems.IsNewToNarrator(
+                Plantoir.Core.Assist.LinksChecklistWording.BandLine(SectionProblems.HiddenPagesCount(_folder, "MPM2D", 1)), "hidden pages", _folder, "MPM2D", 1);
+            Assert.True(Said());
+            Assert.False(Said());
+            SectionProblems.ReloadTheHiddenPages(_folder, course, 1);
+            Assert.False(Said());
+
             File.Delete(offer);   // a build that writes no offer
             SectionProblems.ReloadTheHiddenPages(_folder, course, 1);
             Assert.Equal((0, 2), (SectionProblems.HiddenPagesCount(_folder, "MPM2D", 1), said));

@@ -1109,6 +1109,16 @@ notification).
 - **Review…** (`HiddenPagesReview_Click`) is the page's only way to the list, and is
   greyed by the menu item's own rule (`SubjectMenuRules.StartOfYearGroupWaits`,
   through `CourseActivity.TheHiddenPagesListWaits`). Not Now answers nothing.
+  Both ask `CourseActivity.IsBeingDeployed`: this app's own deploys, or a `publish`
+  lease of the course on disk. The assistant deploys in `plantoir-mcp`, another
+  process, and `AssistWorkspace.Deploy` holds that lease beside its build lease; a
+  build alone greys neither. A lease raises no event, so Review… is asked again when
+  the window is activated, when the page is redrawn, and when the assistant's window
+  starts or ends a turn. A deploy an OUTSIDE assistant starts or ends while the
+  window stays in front shows at the next of those; a press meanwhile is answered
+  by `linksChecklist.wording.deployUnderWay`.
+- **Two buttons read Dismiss.** Narrator's name for each is that word and its line
+  (`SectionProblemsWording.DismissNamed`).
 - **Dismiss** on that line is one Undo step, `dismissHiddenPagesLine`; its Undo and
   Redo show the section's page, as every step that names a section does here.
 - The dialog left is what a repair did (`FolderProblemsDialog.RepairOutcome`).
@@ -8961,7 +8971,8 @@ contract's `subjectMenus` case leaves the item out for exactly this row.
 `SubjectMenusContractTests` and `OpenRecentContractTests` (unit, every run).
 Through the real window, `[UiFact]`s (2026-10-15, this PC, all passing):
 `MenuBarReachUiTests` (Course ▸ Add Section… and Copy a Page…, Section ▸
-Schedule Deploy…, Help ▸ Publishing and Deploying);
+Schedule Deploy…; Help ▸ Publishing and Deploying is
+`PlantoirHelpUiTests.PublishingAndDeployingOpensHelpsPage` since #991);
 `MenuGreysUnderADialogUiTests` (every Course and Section item greyed with a
 dialog up; Ctrl+Shift+D's control arrives with no dialog and the deploy
 refuses — its folder does not exist — and the same key under that refusal

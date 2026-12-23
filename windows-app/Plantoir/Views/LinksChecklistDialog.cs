@@ -255,8 +255,8 @@ public sealed class LinksChecklistDialog
         // W8b-19a4c), asked first: nothing is offered or noted.
         if (CourseActivity.FolderRenameRefusal(workspacePath, course.Code) is { } renaming)
             return renaming;
-        // never: while this app is publishing the course (it is offered when that finishes).
-        if (CourseActivity.IsPublishing(workspacePath, course.Code))
+        // never: while the course is being deployed.
+        if (CourseActivity.IsBeingDeployed(workspacePath, course.Code))
             return LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
                 new Dictionary<string, string> { ["course"] = course.Code });
 
@@ -311,7 +311,7 @@ public sealed class LinksChecklistDialog
     {
         if (CourseActivity.FolderRenameRefusal(workspacePath, course.Code) is { } renamingNow)
             return renamingNow;
-        if (CourseActivity.IsPublishing(workspacePath, course.Code))
+        if (CourseActivity.IsBeingDeployed(workspacePath, course.Code))
             return LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
                 new Dictionary<string, string> { ["course"] = course.Code });
 #if DEBUG

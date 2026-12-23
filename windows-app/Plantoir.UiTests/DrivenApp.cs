@@ -715,12 +715,12 @@ public sealed class DrivenApp : IDisposable
     /// <summary>
     /// Wait for <paramref name="done"/>, ANSWERING whatever ordinary dialog the
     /// app puts up meanwhile with its Close button — today's class ("Not
-    /// Today"), a folder-problem finding, the links checklist offer. Every one
+    /// Today") and the like. Every one
     /// is recorded in <see cref="Answered"/> with what it said, and a timeout
     /// reports them, because a refusal answered here is the likeliest reason
     /// the wait never ended.
     /// </summary>
-    /// <param name="except">A dialog title NOT to answer — the one the caller is waiting for (#734's alert).</param>
+    /// <param name="except">A dialog title NOT to answer — the one the caller is waiting for.</param>
     public bool WaitAnsweringDialogs(Func<bool> done, TimeSpan within, string? except = null)
     {
         var until = DateTime.UtcNow + within;
