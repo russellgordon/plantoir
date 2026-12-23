@@ -11,8 +11,9 @@ extension UndoActionStepsTests {
 
     /// `newReferenceGroup` (one `editJSON` of `groups`),
     /// `renameReferenceGroup` (`groups`), `moveToReferenceGroup` (one
-    /// course's placement), `removeReferenceGroup` (`groups` and the
-    /// placement of the course it held) and `startReferenceGroupsAgain`
+    /// course's placement), `removeReferenceGroup` (`groups`: an
+    /// empty group; one with courses is `RemoveGroupTests`, as Remove Course
+    /// has tests of its own) and `startReferenceGroupsAgain`
     /// (one `move` of a file that cannot be read).
     func recordTheReferenceShelfActions() async throws -> [Recorded] {
         var recorded: [Recorded] = []
@@ -48,12 +49,11 @@ extension UndoActionStepsTests {
         let removeRoot: URL = try shelfRoot()
         var holding: ReferenceShelf.Arrangement = ReferenceShelf.Arrangement()
         holding.groups = [ReferenceShelf.MadeGroup(id: groupID, name: groupName)]
-        holding.placements = [folder: groupID]
         try ReferenceShelf.encoded(holding).write(to: UndoReferenceShelfStepTests.shelfURL(in: removeRoot))
         let removed: WorkspaceModel = UndoReferenceShelfStepTests.loadedWorkspace(at: removeRoot)
         recorded.append(try await record("removeReferenceGroup", root: removeRoot) {
             let group: ReferenceShelfGroup = try UndoActionStepsTests.shelfGroup(named: groupName, in: removed)
-            removed.removeReferenceGroup(group)
+            await removed.removeReferenceGroup(group, runner: FakeLaunchControl())
             XCTAssertNil(removed.referenceGroupProblem)
         })
 

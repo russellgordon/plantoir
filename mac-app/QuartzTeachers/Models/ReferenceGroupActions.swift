@@ -23,8 +23,8 @@ struct ReferenceMoveTarget: Identifiable, Equatable {
 /// The groups on the Reference Courses shelf, as the window's sidebar, its
 /// sheets and the Course menu change them (#572, third piece). Every one of
 /// these calls `ReferenceShelfStore`, which decides against the file as it is
-/// at the click, and then reads the shelf again. None of them touches a
-/// course folder: groups are a view.
+/// at the click, and then reads the shelf again. None of them but
+/// Remove Group touches a course folder: groups are a view.
 extension WorkspaceModel {
 
     // MARK: - Functions
@@ -88,7 +88,7 @@ extension WorkspaceModel {
         return problem?.sentence
     }
 
-    /// Start the Groups Again… (an arrangement that cannot be read): moves
+    /// Start the Groups Again (an arrangement that cannot be read): moves
     /// it aside and reads the shelf again; on a refusal, the alert says why.
     func startReferenceGroupsAgain() {
         guard let coursesDirectoryURL else {
@@ -162,44 +162,126 @@ extension WorkspaceModel {
         return refusal?.sentence
     }
 
-    /// Remove Group: an empty group goes at once; one that holds courses is
-    /// asked about first (`removeGroupRequest`).
-    func askToRemoveReferenceGroup(_ group: ReferenceShelfGroup) {
-        if !referenceGroupHoldsACourse(group) {
-            removeReferenceGroup(group)
-            return
-        }
-        removeGroupRequest = group
-    }
-
-    /// True when any course, filtered out of view or not, is in the group.
-    func referenceGroupHoldsACourse(_ group: ReferenceShelfGroup, on day: CalendarDay = CalendarDay.today()) -> Bool {
+    /// The courses in a group, filtered out of view or not.
+    func referenceCourses(in group: ReferenceShelfGroup, on day: CalendarDay = CalendarDay.today()) -> [Course] {
+        var inTheGroup: [Course] = []
         for course in courses where course.isKeptForReference {
             if referenceShelfPlace(of: course, on: day) == group.place {
+                inTheGroup.append(course)
+            }
+        }
+        return inTheGroup
+    }
+
+    /// Whether Remove Group can act: greyed while the groups cannot be
+    /// changed, while the group is already going, and while any of its
+    /// courses is busy or open in Obsidian.
+    func mayRemoveReferenceGroup(_ group: ReferenceShelfGroup) -> Bool {
+        if !referenceGroupsMayChange || referenceGroupsBeingRemoved.contains(group.id) {
+            return false
+        }
+        guard let workspaceURL else {
+            return false
+        }
+        var coursePaths: [String] = []
+        for course in referenceCourses(in: group) {
+            if restoreFromArchivedWaits(course.code) || CourseActivity.courseIsBusy(
+                folderPath: workspaceURL.path, courseCode: course.code
+            ) {
+                return false
+            }
+            coursePaths.append(course.directoryURL.path)
+        }
+        return !ReferenceGroupObsidianHold.greys(coursePaths: coursePaths, openVaultPaths: vaultsLastSeenOpen)
+    }
+
+    /// Reads what is open in Obsidian now, for `mayRemoveReferenceGroup`.
+    func readWhatIsOpenInObsidian() {
+        let openNow: [String] = FolderActions.openVaultPathsNow
+        if openNow != vaultsLastSeenOpen {
+            vaultsLastSeenOpen = openNow
+        }
+    }
+
+    /// Remove Group (#1002): the group and every course in it go to
+    /// Archived at once, in one step; Edit ▸ Undo brings them back.
+    func removeReferenceGroup(
+        _ group: ReferenceShelfGroup, runner: LaunchControlRunning = LaunchControl()
+    ) async {
+        guard let coursesDirectoryURL, case .made(let id) = group.place else {
+            return
+        }
+        // Something may have changed since the menu was drawn.
+        readWhatIsOpenInObsidian()
+        if !mayRemoveReferenceGroup(group) {
+            return
+        }
+        referenceGroupsBeingRemoved.insert(group.id)
+        defer {
+            referenceGroupsBeingRemoved.remove(group.id)
+        }
+        let leaving: [Course] = referenceCourses(in: group)
+        let result: ScheduledDeployCleanup.GroupRemovalResult = await ScheduledDeployCleanup.removeGroup(
+            withID: id, courses: leaving, coursesDirectoryURL: coursesDirectoryURL, runner: runner
+        )
+        if !result.didRemove {
+            let sentence: String = result.problem ?? ReferenceGroupWording.couldNotSaveGroups
+            ActivityTrail.note(
+                .referenceGroupsNotChanged,
+                ReferenceShelfStore.notChangedLine(asked: "remove the group \"\(group.title)\"", sentence: sentence)
+            )
+            // The archives are made off the main actor: the window may show
+            // another working folder by now.
+            if self.coursesDirectoryURL == coursesDirectoryURL {
+                refreshReferenceShelf()
+                referenceGroupProblem = ReferenceGroupProblem(
+                    title: ReferenceGroupWording.couldNotRemoveTitle(group: group.title), sentence: sentence
+                )
+            }
+            return
+        }
+        ActivityTrail.note(
+            .referenceGroupRemoved,
+            "removed the group \"\(group.title)\"; \(ReferenceGroupWording.courses(leaving.count)) went to Archived with it"
+        )
+        if self.coursesDirectoryURL != coursesDirectoryURL {
+            return
+        }
+        for courseName in result.stoppedCourses {
+            turnedOffDeployBanners.append(TurnedOffDeployBanner(course: courseName, sectionNumber: nil))
+        }
+        expandedReferenceGroups.remove(id)
+        for course in leaving {
+            switch selection {
+            case .course(let code) where code == course.code:
+                selection = nil
+            case .section(let code, _) where code == course.code:
+                selection = nil
+            default:
+                break
+            }
+        }
+        // Course Settings typed in another course stay as they were typed.
+        reloadCourses(keepingUnsavedEdits: true)
+        refreshReferenceShelf()
+        WorkspaceModel.rememberOpenFolders()
+    }
+}
+
+/// Remove Group, and Redo Remove Group, while a course of the group is open
+/// in Obsidian: greyed, in both directions, by this one rule (#1002, H11).
+/// A stopgap until Russell rules whether to ask instead, as Remove Course
+/// does; a ruling changes this and nothing else.
+nonisolated enum ReferenceGroupObsidianHold {
+
+    // MARK: - Functions
+
+    static func greys(coursePaths: [String], openVaultPaths: [String]) -> Bool {
+        for coursePath in coursePaths {
+            if FolderActions.openVaultWouldBeStranded(byMoving: coursePath, openVaultPaths: openVaultPaths) {
                 return true
             }
         }
         return false
-    }
-
-    /// Removes the group; its courses go back to their school years.
-    func removeReferenceGroup(_ group: ReferenceShelfGroup, on day: CalendarDay = CalendarDay.today()) {
-        guard let coursesDirectoryURL, case .made(let id) = group.place else {
-            return
-        }
-        let refusal: ReferenceShelfRefusal? = ReferenceShelfStore.removeGroup(
-            withID: id, coursesDirectoryURL: coursesDirectoryURL, entries: referenceShelfEntries(on: day),
-            madeBy: ReferenceShelfStore.menu(ReferenceShelfStore.removeGroupAction)
-        )
-        refreshReferenceShelf()
-        if let refusal {
-            referenceGroupProblem = ReferenceGroupProblem(
-                title: ReferenceGroupWording.couldNotRemoveTitle(group: group.title),
-                sentence: refusal.sentence
-            )
-            return
-        }
-        expandedReferenceGroups.remove(id)
-        WorkspaceModel.rememberOpenFolders()
     }
 }

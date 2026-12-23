@@ -268,21 +268,18 @@ final class UndoReferenceShelfStepTests: XCTestCase {
         XCTAssertEqual(try placements(), [UndoReferenceShelfStepTests.firstFolder: UndoReferenceShelfStepTests.groupID])
     }
 
-    /// Remove Group with a course in it: one step, `groups` and the
-    /// course's placement.
-    func testRemoveGroupIsOneStepOfTheGroupsAndItsCoursesPlacements() throws {
-        workspace.moveReferenceCourse(try course(UndoReferenceShelfStepTests.firstFolder), to: .made(UndoReferenceShelfStepTests.groupID))
+    /// Remove Group on an empty group: one step, one `editJSON` of `groups`.
+    /// One that holds courses is `RemoveGroupTests`.
+    func testRemovingAnEmptyGroupIsOneStepOfTheGroupsMember() async throws {
         let made: ReferenceShelfGroup = try group(named: UndoReferenceShelfStepTests.groupName)
 
-        workspace.removeReferenceGroup(made)
+        await workspace.removeReferenceGroup(made, runner: FakeLaunchControl())
 
         XCTAssertNil(workspace.referenceGroupProblem)
-        let records: [UndoStepRecord] = try steps()
-        XCTAssertEqual(records.count, 2, "the move, then the removal")
-        let record: UndoStepRecord = try XCTUnwrap(records.last)
+        let record: UndoStepRecord = try onlyStep("Remove Group")
         assertNoCourseMenuStep(record, action: "removeReferenceGroup")
-        XCTAssertEqual(keyPaths(record), [["groups"], ["placements", UndoReferenceShelfStepTests.firstFolder]])
-        XCTAssertEqual(try placements(), [:])
+        XCTAssertEqual(keyPaths(record), [["groups"]])
+        XCTAssertEqual(record.step.ops.count, 1)
     }
 
     /// Start the Groups Again on a file that cannot be read: one step, one

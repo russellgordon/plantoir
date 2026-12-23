@@ -417,6 +417,102 @@ enum ScheduledDeployCleanup {
         return RemovalResult(stoppedSections: stopped, didRemove: true, problem: nil)
     }
 
+    /// Removes a made group with every course in it, their scheduled
+    /// deploys turned off, in one step (#1002). `stoppedCourses` in the
+    /// result are the courses a deploy set for later was turned off for.
+    static func removeGroup(
+        withID groupID: String,
+        courses: [Course],
+        coursesDirectoryURL: URL,
+        runner: LaunchControlRunning = LaunchControl()
+    ) async -> GroupRemovalResult {
+        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+        let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: runner))
+        var plannedByCourse: [(course: Course, planned: PlannedDeploys)] = []
+        var deploys: [CourseArchiver.DeployToTurnOff] = []
+        for course in courses {
+            if let renaming = folderRenameRefusal(course, workingFolderURL: workingFolderURL) {
+                return GroupRemovalResult(problem: renaming)
+            }
+            if isBusy(course, workingFolderURL: workingFolderURL) {
+                return GroupRemovalResult(problem: removalWaitsWhileBusy(course: course.displayCode))
+            }
+            let agents: [ScheduledDeploy.Agent] = agentsOwnedBy(
+                courseCode: course.code, sectionNumber: nil, inWorkingFolder: workingFolderURL
+            )
+            let planned: PlannedDeploys = planTurningOff(agents, places: places)
+            if !planned.unreadableSections.isEmpty {
+                return GroupRemovalResult(
+                    problem: couldNotTurnItOff(courseCode: course.code, sections: planned.unreadableSections)
+                )
+            }
+            plannedByCourse.append((course: course, planned: planned))
+            deploys.append(contentsOf: planned.deploys)
+        }
+        do {
+            try await CourseArchiver.archiveAndRemoveGroup(
+                withID: groupID, courses: courses, coursesDirectoryURL: coursesDirectoryURL,
+                deploysToTurnOff: deploys, places: places
+            ) {
+                for course in courses {
+                    if isBusy(course, workingFolderURL: workingFolderURL) {
+                        throw BecameBusy(sentence: removalWaitsWhileBusy(course: course.displayCode))
+                    }
+                }
+            }
+        } catch {
+            if let refusal = error as? ReferenceShelfRefusal {
+                return GroupRemovalResult(problem: refusal.sentence)
+            }
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error), let first = courses.first {
+                return GroupRemovalResult(problem: RefusedForAnotherChange.said(RefusedForAnotherChange.removeCourse(
+                    course: first.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                )))
+            }
+            guard let first = plannedByCourse.first else {
+                return GroupRemovalResult(problem: ReferenceGroupWording.couldNotSaveGroups)
+            }
+            // A deploy that could not be turned off is named by its course.
+            for one in plannedByCourse {
+                for deploy in one.planned.deploys {
+                    if case JournaledStepError.refused(.couldNotWrite(deploy.target, _, _), _) = error {
+                        return GroupRemovalResult(
+                            problem: failedRemoval(courseCode: one.course.code, planned: one.planned, error: error).problem
+                        )
+                    }
+                }
+            }
+            return GroupRemovalResult(
+                problem: failedRemoval(courseCode: first.course.code, planned: first.planned, error: error).problem
+            )
+        }
+        var stoppedCourses: [String] = []
+        for one in plannedByCourse {
+            let stopped: [Int] = noteTurnedOff(one.planned, because: .courseWasRemoved, courseCode: one.course.code)
+            if !stopped.isEmpty {
+                stoppedCourses.append(one.course.displayCode)
+            }
+        }
+        return GroupRemovalResult(didRemove: true, stoppedCourses: stoppedCourses)
+    }
+
+    /// What became of a group's removal.
+    struct GroupRemovalResult {
+
+        // MARK: - Stored properties
+
+        /// True when the group and all its courses are in Archived; false
+        /// when nothing was removed.
+        var didRemove: Bool = false
+
+        /// The courses, as a teacher reads them, a deploy set for later was
+        /// turned off for.
+        var stoppedCourses: [String] = []
+
+        /// Why nothing was removed, in words for the teacher.
+        var problem: String?
+    }
+
     /// The deploys set for later a removal turns off, each planned as an
     /// `external` op of its step (#899 u7-3), and the sections whose
     /// deploy's files cannot be read now.

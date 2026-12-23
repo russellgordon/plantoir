@@ -262,9 +262,15 @@ nonisolated enum ReferenceShelfStore {
         if let refusal = apply(&arrangement) {
             return .refused(refusal)
         }
-        arrangement = ReferenceShelf.pruned(arrangement) { folderName in
-            return ReferenceShelfStore.folderIsThere(folderName, inCoursesDirectory: coursesDirectoryURL)
-        }
+        arrangement = ReferenceShelf.pruned(
+            arrangement,
+            folderIsThere: { folderName in
+                return ReferenceShelfStore.folderIsThere(folderName, inCoursesDirectory: coursesDirectoryURL)
+            },
+            archiveIsThere: { archiveName in
+                return ReferenceShelfStore.archiveIsThere(archiveName, inCoursesDirectory: coursesDirectoryURL)
+            }
+        )
 
         if case .absent = reading, arrangement.isEmpty {
             return .unchanged(arrangement)
@@ -294,7 +300,8 @@ nonisolated enum ReferenceShelfStore {
     /// `editJSON` per top-level member the change moves (`version`,
     /// `noYearGroupName`, `groups` as one list, and whatever else the top
     /// level keeps), except `placements`, which is planned by FOLDER
-    /// (`["placements", "<folder>"]`), so an Undo of one course's move never
+    /// (`["placements", "<folder>"]`), and `archivedGroups` by archive when
+    /// the file has it before and after, so an Undo of one course's move never
     /// takes back another's. A file whose bytes the member rule cannot move
     /// is planned whole.
     static func planWrite(_ newData: Data, over oldData: Data?, at fileURL: URL, into step: JournaledStep) {
@@ -341,12 +348,12 @@ nonisolated enum ReferenceShelfStore {
             if beforeValue == afterValue {
                 continue
             }
-            if key == "placements", case .object(let beforeMap)? = beforeValue, case .object(let afterMap)? = afterValue {
+            if key == "placements" || key == "archivedGroups", case .object(let beforeMap)? = beforeValue, case .object(let afterMap)? = afterValue {
                 for folderName in ReferenceShelfStore.sortedKeys(beforeMap, afterMap) {
                     let beforePlacement: UndoJSON? = beforeMap[folderName]
                     let afterPlacement: UndoJSON? = afterMap[folderName]
                     if beforePlacement != afterPlacement {
-                        changes.append((keyPath: ["placements", folderName], before: beforePlacement, after: afterPlacement))
+                        changes.append((keyPath: [key, folderName], before: beforePlacement, after: afterPlacement))
                     }
                 }
                 continue
@@ -400,6 +407,28 @@ nonisolated enum ReferenceShelfStore {
         ]
         for name in names {
             if fileManager.fileExists(atPath: coursesDirectoryURL.appendingPathComponent(name).path) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Whether an archive is under Archived (`courses/_backups/<folder>/`),
+    /// or held for an Undo or for the step that will list it.
+    static func archiveIsThere(_ archiveName: String, inCoursesDirectory coursesDirectoryURL: URL) -> Bool {
+        let fileManager: FileManager = FileManager.default
+        let heldURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+            .appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+        if fileManager.fileExists(atPath: heldURL.appendingPathComponent(archiveName).path) {
+            return true
+        }
+        let backupsURL: URL = coursesDirectoryURL.appendingPathComponent("_backups", isDirectory: true)
+        guard let folderNames = try? fileManager.contentsOfDirectory(atPath: backupsURL.path) else {
+            return false
+        }
+        for folderName in folderNames {
+            let archiveURL: URL = backupsURL.appendingPathComponent(folderName).appendingPathComponent(archiveName)
+            if fileManager.fileExists(atPath: archiveURL.path) {
                 return true
             }
         }
@@ -549,79 +578,84 @@ nonisolated enum ReferenceShelfStore {
         return nil
     }
 
-    /// Remove Group: the group goes, and every course in it goes back to the
-    /// group its school year puts it in. No course is removed, renamed or
-    /// moved on disk. Refused when that would put two courses of one code in
-    /// one group.
-    static func removeGroup(
+    /// The folders of the courses in a made group, read fresh, in name order.
+    static func foldersInGroup(withID id: String, coursesDirectoryURL: URL) -> [String] {
+        let arrangement: ReferenceShelf.Arrangement = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL).arrangement
+        return ReferenceShelfStore.foldersInGroup(withID: id, in: arrangement, coursesDirectoryURL: coursesDirectoryURL)
+    }
+
+    static func foldersInGroup(
+        withID id: String, in arrangement: ReferenceShelf.Arrangement, coursesDirectoryURL: URL
+    ) -> [String] {
+        var folders: [String] = []
+        for (folderName, placedIn) in arrangement.placements where placedIn == id {
+            if ReferenceShelfStore.folderIsThere(folderName, inCoursesDirectory: coursesDirectoryURL) {
+                folders.append(folderName)
+            }
+        }
+        return folders.sorted()
+    }
+
+    /// Plans Remove Group's change to the shelf's file into the removal's
+    /// own step, as ONE change (#1002): the group goes, with its courses'
+    /// placements, and `archivedGroups` says which group each course's
+    /// archive (`archiveNames`, by folder) was in. The caller holds the
+    /// shelf's lock (`HeldLock`) until the step is made. Throws, with the
+    /// sentence, when the file cannot be read or changed, and when the group
+    /// no longer holds exactly the courses that were archived.
+    static func planGroupRemoval(
         withID id: String,
+        archiveNames: [String: String],
         coursesDirectoryURL: URL,
-        entries: [ReferenceShelf.Entry],
-        madeBy maker: UndoStepMaker = ReferenceShelfStore.menu(ReferenceShelfStore.removeGroupAction)
-    ) -> ReferenceShelfRefusal? {
-        var groupName: String = ""
-        var wentBack: Int = 0
-        let outcome: Outcome = ReferenceShelfStore.change(inCoursesDirectory: coursesDirectoryURL, madeBy: maker) { arrangement in
-            guard let group = arrangement.group(withID: id) else {
-                return nil
+        into step: JournaledStep
+    ) throws {
+        let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL)
+        let decision: Decision = ReferenceShelfStore.decide(inCoursesDirectory: coursesDirectoryURL) { arrangement in
+            let heldNow: [String] = ReferenceShelfStore.foldersInGroup(
+                withID: id, in: arrangement, coursesDirectoryURL: coursesDirectoryURL
+            )
+            guard let group = arrangement.group(withID: id), heldNow == archiveNames.keys.sorted() else {
+                return ReferenceGroupWording.couldNotSaveGroups
             }
-            groupName = group.name
-            var shelved: [ReferenceCourseRule.Shelved] = ReferenceShelfStore.shelved(entries, in: arrangement)
-            for entry in entries where arrangement.placements[entry.folderName] == id {
-                let target: ReferenceShelf.Place = ReferenceShelf.Place.forYear(entry.schoolYear)
-                if let inTheWay = ReferenceCourseRule.courseInTheWay(
-                    placing: entry.displayCode, in: target, among: shelved, ignoring: entry.folderName
-                ) {
-                    return ReferenceGroupWording.removeWouldClash(
-                        group: group.name,
-                        course: CourseCodeRule.normalized(inTheWay.displayCode),
-                        target: ReferenceShelf.title(of: target, in: arrangement)
-                    )
-                }
-                // The next course out of the group must meet this one where
-                // it lands.
-                shelved = ReferenceShelfStore.replacing(entry.folderName, with: nil, in: shelved)
-                wentBack += 1
+            ReferenceShelfStore.takeOut(group, from: &arrangement)
+            for archiveName in archiveNames.values {
+                arrangement.archivedGroups[archiveName] = group
             }
-            var groups: [ReferenceShelf.MadeGroup] = []
-            for kept in arrangement.groups where kept.id != id {
-                groups.append(kept)
-            }
-            arrangement.groups = groups
-            // An entry the reader left aside because it repeated this id
-            // goes too, or the group would come back under that entry's name
-            // the next time the file is read.
-            var keptEntries: [Any] = []
-            for entry in arrangement.keptGroupEntries {
-                if let object = entry as? [String: Any], let keptID = object["id"] as? String, keptID == id {
-                    continue
-                }
-                keptEntries.append(entry)
-            }
-            arrangement.keptGroupEntries = keptEntries
-            var placements: [String: String] = [:]
-            for (folderName, placedIn) in arrangement.placements where placedIn != id {
-                placements[folderName] = placedIn
-            }
-            arrangement.placements = placements
             return nil
         }
-        if let refusal = outcome.refusal {
-            ActivityTrail.note(
-                .referenceGroupsNotChanged,
-                ReferenceShelfStore.notChangedLine(asked: "remove the group \"\(groupName)\"", sentence: refusal)
-            )
-            return ReferenceShelfRefusal(sentence: refusal)
+        switch decision {
+        case .refused(let sentence):
+            throw ReferenceShelfRefusal(sentence: sentence)
+        case .unchanged:
+            return
+        case .write(let newData, let oldData, _):
+            ReferenceShelfStore.planWrite(newData, over: oldData, at: fileURL, into: step)
         }
-        if case .changed = outcome {
-            ActivityTrail.note(
-                .referenceGroupRemoved,
-                "removed the group \"\(groupName)\"; \(ReferenceGroupWording.courses(wentBack)) went back to "
-                    + "the groups their school years put them in, and no course was removed"
-            )
-            ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
+    }
+
+    /// Takes a made group and every placement in it out of `arrangement`.
+    private static func takeOut(_ group: ReferenceShelf.MadeGroup, from arrangement: inout ReferenceShelf.Arrangement) {
+        var groups: [ReferenceShelf.MadeGroup] = []
+        for kept in arrangement.groups where kept.id != group.id {
+            groups.append(kept)
         }
-        return nil
+        arrangement.groups = groups
+        // An entry the reader left aside because it repeated this id goes
+        // too, or the group would come back under that entry's name the next
+        // time the file is read.
+        var keptEntries: [Any] = []
+        for entry in arrangement.keptGroupEntries {
+            if let object = entry as? [String: Any], let keptID = object["id"] as? String, keptID == group.id {
+                continue
+            }
+            keptEntries.append(entry)
+        }
+        arrangement.keptGroupEntries = keptEntries
+        var placements: [String: String] = [:]
+        for (folderName, placedIn) in arrangement.placements where placedIn != group.id {
+            placements[folderName] = placedIn
+        }
+        arrangement.placements = placements
     }
 
     /// Move to Group ▸: puts one reference course in a made group, or back
@@ -702,7 +736,7 @@ nonisolated enum ReferenceShelfStore {
         return nil
     }
 
-    /// Start the Groups Again…: the way out of an arrangement that cannot be
+    /// Start the Groups Again: the way out of an arrangement that cannot be
     /// read. The file is MOVED aside, never deleted and never written over,
     /// under a dated name beside it (`reference-shelf.unreadable-<stamp>.json`,
     /// with `-2`, `-3`… when that name is taken), and the shelf is the year
@@ -876,13 +910,24 @@ nonisolated enum ReferenceShelfStore {
     /// then the list's. True when the shelf will change. No shelf file, or
     /// nothing placed: nothing planned. A shelf that cannot be read: nothing
     /// planned and the line an arrival leaves; the course is still removed.
-    static func forgetRemoved(_ folderName: String, coursesDirectoryURL: URL, into step: JournaledStep) -> Bool {
+    ///
+    /// Remove Group never calls this: it plans every course and the group
+    /// as one change (`planGroupRemoval`), since this decides from the file
+    /// on disk and knows nothing of what a step already plans.
+    /// `restoredFrom` is the archive a restored course comes out of: its
+    /// `archivedGroups` entry goes in the same change (#1002).
+    static func forgetRemoved(
+        _ folderName: String, restoredFrom archiveName: String? = nil, coursesDirectoryURL: URL, into step: JournaledStep
+    ) -> Bool {
         let fileURL: URL = ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL)
         if !FileManager.default.fileExists(atPath: fileURL.path) {
             return false
         }
         let decision: Decision = ReferenceShelfStore.decide(inCoursesDirectory: coursesDirectoryURL) { arrangement in
             ReferenceShelfStore.placeArrival(of: folderName, inMadeGroup: nil, in: &arrangement)
+            if let archiveName {
+                arrangement.archivedGroups.removeValue(forKey: archiveName)
+            }
             return nil
         }
         switch decision {
@@ -904,8 +949,12 @@ nonisolated enum ReferenceShelfStore {
     /// course's forgetting (`forgetRemoved(_:coursesDirectoryURL:into:)`);
     /// the caller holds the shelf's lock (`HeldLock`) until the step is
     /// made. True when the shelf will change.
-    static func planArrival(of folderName: String, coursesDirectoryURL: URL, into step: JournaledStep) -> Bool {
-        return ReferenceShelfStore.forgetRemoved(folderName, coursesDirectoryURL: coursesDirectoryURL, into: step)
+    static func planArrival(
+        of folderName: String, restoredFrom archiveName: String, coursesDirectoryURL: URL, into step: JournaledStep
+    ) -> Bool {
+        return ReferenceShelfStore.forgetRemoved(
+            folderName, restoredFrom: archiveName, coursesDirectoryURL: coursesDirectoryURL, into: step
+        )
     }
 
     // MARK: - Helpers

@@ -60,19 +60,13 @@ alt: The Reference Courses shelf with a group the teacher made, and a course ins
 
 ## Remove a group
 
-Right-click the group. For an empty group the item is {{control:referenceShelfRemoveGroupMenuItem}}, and the group is removed without a question. For a group with courses in it the item is {{control:referenceShelfRemoveGroupAskingMenuItem}}, and Plantoir asks first.
+Right-click the group and choose {{control:referenceShelfRemoveGroupMenuItem}}. The group and every course in it move to {{control:sidebarArchived}}, at the bottom of the sidebar. To take this back, choose {{menu:editUndo}}: the group comes back with its courses in it.
 
-The question says the group is removed from the shelf, and lists two facts:
-
-- {{control:removeGroupQuestionItsCoursesRow}}: they go back to the group their school year puts them in.
-- {{control:removeGroupQuestionTheCoursesThemselvesRow}}: they are not removed, and nothing in them changes.
-
-Press {{control:removeGroupQuestionRemoveGroupButton}}, or {{control:cancel}} to keep the group.
+To keep a course, move it to another group first.
 
 ## If it does not work
 
 - **{{menu:courseMoveToGroup}} is greyed.** The selected course is not kept for reference. Groups are for reference courses only.
 - **Plantoir says you already have that course kept for reference in that group.** Two reference courses with the same code cannot share a group. Choose a different group. To put a newer copy in place of an older one, see [Replace a reference course](page:replace-reference-course).
-- **The shelf's menu shows {{control:referenceShelfStartTheGroupsAgainMenuItem}}.** This item appears only when Plantoir cannot read how the shelf is arranged. Choose it and read the question, which says:
-  {{say:shared-rules#referenceCourses.groups.wording.startAgainSentence}}
-  The groups you made are taken off the shelf. Nothing inside the courses changes. Press {{control:startTheGroupsAgainQuestionStartAgainButton}} to go ahead.
+- **{{control:referenceShelfRemoveGroupMenuItem}} is greyed.** One of the group's courses is previewing, deploying, being copied, or open in Obsidian. Let that finish, or close the course in Obsidian.
+- **The shelf's menu shows {{control:referenceShelfStartTheGroupsAgainMenuItem}}.** This item appears only when Plantoir cannot read how the shelf is arranged. Choose it, and every reference course goes back to the group its school year puts it in. The groups you made are taken off the shelf. Nothing inside the courses changes. To take this back, choose {{menu:editUndo}}.

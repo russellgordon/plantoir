@@ -51,8 +51,6 @@ final class FactsQuestionTests: XCTestCase {
             ("Replace It…", replaceQuestion(folder: "ICS3U-2025", date: "12 November 2026")),
             ("Replace It…, no date", replaceQuestion(folder: "ICS3U-2025", date: nil)),
             ("Replace It…, a long folder", replaceQuestion(folder: "SPH4U-Physics-Section-Two-2025-26", date: "12 November 2026")),
-            ("Remove Group", ReferenceGroupWording.removeGroupQuestion(group: "Electives", courseCount: 12)),
-            ("Start the Groups Again", ReferenceGroupWording.startAgainQuestion),
             ("Share without a password", PlanSharing.warningQuestion(shared: 3, heldBack: 1, keysInShared: 2)),
             ("After Change Password", PlanSharing.newPasswordQuestion(earlierYearShared: true)),
         ]

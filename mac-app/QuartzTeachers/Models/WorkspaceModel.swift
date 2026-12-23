@@ -593,12 +593,12 @@ class WorkspaceModel {
     var isMakingAReferenceGroup: Bool = false
     var newGroupThenMove: String?
 
-    /// A made group whose removal is waiting for the teacher's answer
-    /// (it holds courses), or nil.
-    var removeGroupRequest: ReferenceShelfGroup?
+    /// The ids of the groups whose removal is under way.
+    var referenceGroupsBeingRemoved: Set<String> = []
 
-    /// True while Start the Groups Again… is asking first.
-    var isAskingToStartReferenceGroupsAgain: Bool = false
+    /// The vaults open in Obsidian when Plantoir last came to the front, for
+    /// greying Remove Group (`ReferenceGroupObsidianHold`).
+    var vaultsLastSeenOpen: [String] = []
 
     /// A group change that did not happen, for the alert: its title and the
     /// sentence.

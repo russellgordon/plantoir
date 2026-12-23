@@ -1109,7 +1109,7 @@ nonisolated enum ActivityTrail {
         case referenceGroupsNotChanged = "reference groups not changed"
 
         /// The teacher started the shelf's groups again because their
-        /// arrangement could not be read (Start the Groups Again…). Carries
+        /// arrangement could not be read (Start the Groups Again). Carries
         /// the name the unreadable copy was kept under beside it, which is
         /// the way back to whatever it held. Never what it held.
         case referenceGroupsStartedAgain = "reference groups started again"

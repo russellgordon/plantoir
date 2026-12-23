@@ -3973,7 +3973,7 @@
      "steps": [
       "The Reference Courses heading's menu (Reference Courses Actions): New Reference Course… and New Group…",
       "Course > Move to Group (for a course kept for reference)",
-      "Rename a group; Remove Group asks first; Start the Groups Again",
+      "Rename a group; Remove Group takes its courses to Archived; Start the Groups Again",
       "To swap a reference course for a newer copy, link replace-reference-course"
      ],
      "pictures": [
@@ -4009,9 +4009,7 @@
      "revisitAfter": [],
      "opensFrom": [
       "sheet: ReferenceGroupNameSheet (make)",
-      "sheet: ReferenceGroupNameSheet (rename)",
-      "sheet: FactsQuestionSheet (Remove Group)",
-      "sheet: FactsQuestionSheet (Start the Groups Again)"
+      "sheet: ReferenceGroupNameSheet (rename)"
      ],
      "assistant": false,
      "needsPictures": true,
