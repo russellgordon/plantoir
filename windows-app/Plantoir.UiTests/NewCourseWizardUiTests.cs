@@ -408,6 +408,26 @@ public class NewCourseWizardUiTests
         Assert.Equal("", made["course_name"]?.ToString());
     }
 
+    /// <summary>#1131: the course made has the name the box shows after an Undo inside it.</summary>
+    [UiFact]
+    public void ANameUndoneInTheBoxIsTheNameTheCourseHas()
+    {
+        const string name = "newCourseNameBox";
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        OpenWizard(app);
+        PutCodeIn(app, "CHESS");
+        CourseSettingsAutosaveUiTests.TypeInTwoSteps(app, name, "Chess", " Club");
+        CourseSettingsAutosaveUiTests.Control(FlaUI.Core.WindowsAPI.VirtualKeyShort.KEY_Z);
+        CourseSettingsAutosaveUiTests.Reads(app, name, "Chess", "after Ctrl+Z");
+
+        var create = app.Find("PrimaryButton", "the wizard's Create button");
+        Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result, "Create never became available");
+        create.AsButton().Invoke();
+        WaitForTheWorkToFinish(app);
+        var made = JsonNode.Parse(File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", "CHESS", "course_config.json")))!;
+        Assert.Equal("Chess", made["course_name"]?.ToString());
+    }
+
     /// <summary>
     /// Escape is never trapped (#491 item 1): the wizard opens with the cursor
     /// in Course code (the mac's order), typing draws the list, the first
