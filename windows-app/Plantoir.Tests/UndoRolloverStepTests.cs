@@ -871,9 +871,9 @@ public sealed class UndoRolloverStepTests : IDisposable
     /// The cases of <c>class-planning.json</c>, <c>reDatingASection.reportedCounts</c>,
     /// RUN through the tool, the two whose PLAN is the mac's. The other three
     /// move different pages on Windows, a difference in the plan and not in the
-    /// count, told to the director (notes/949-win-s7-lows.md): Windows takes
+    /// count (issue #1118; the three join these when it is fixed): Windows takes
     /// the classes in order of their present dates (<c>ClassPages</c>), and
-    /// moves a page by its class's own shift (<c>ShiftMaterials</c>). the reply counts the dates written, so a class
+    /// moves a page by its class's own shift (<c>ShiftMaterials</c>). The reply counts the dates written, so a class
     /// whose date was already right and was only hidden is not said to be
     /// re-dated (the mac's <c>testReDatingReportsWhatMovedAsTheContractSays</c>).
     /// MUST FAIL with every changed class counted.
