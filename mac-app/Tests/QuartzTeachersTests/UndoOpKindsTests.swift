@@ -789,6 +789,23 @@ final class UndoOpKindsTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), ["page.md"])
     }
 
+    /// #1047 (Russell, 2026-11-27: "The Mac should not refuse a symbolic
+    /// link"): a link that leads nowhere counts as inside the working
+    /// folder, at the place itself or above it, as on Windows. FAILED
+    /// before, when it was refused.
+    func testALinkThatLeadsNowhereCountsAsInside() throws {
+        let root: URL = scratchURL.appendingPathComponent("wf", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            atPath: root.appendingPathComponent("page.md").path, withDestinationPath: "/nowhere/page.md"
+        )
+        try FileManager.default.createSymbolicLink(
+            atPath: root.appendingPathComponent("folder").path, withDestinationPath: "/nowhere/folder"
+        )
+        XCTAssertTrue(UndoPlaces.staysInside(root, "page.md"))
+        XCTAssertTrue(UndoPlaces.staysInside(root, "folder/page.md"))
+    }
+
     /// LOW 6: recovery's tidying never removes a staged-looking file through
     /// a link that leaves the working folder. FAILS with the tidy's check
     /// taken out (the outside file is deleted).

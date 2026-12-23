@@ -61,6 +61,74 @@ final class RollOverFromTheMenuSafetyTests: XCTestCase {
         XCTAssertEqual(RollOverFromTheMenuSafetyTests.keptMarkers(in: folder), kept)
     }
 
+    /// The same for an outside assistant, whose own undo is still today's
+    /// in-memory list (#959): its website entry never deletes last year's
+    /// kept record either. FAILED before: the first undo deleted it, the
+    /// only record of last year's website.
+    func testAnOutsideAssistantsUndoAfterADeployNeverDeletesTheKeptMarker() async throws {
+        let made = try AssistFixture.makeSectionNeedingReDating(withMarker: true, surface: .mcp, for: self)
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        _ = RollOverFromTheMenuTests.countCopies(of: made)
+        let page: URL = made.course.directoryURL.appendingPathComponent("section1/All Classes/Unit 1, Day 1.md")
+        let pageBefore: String = try String(contentsOf: page, encoding: .utf8)
+        let folder: URL = made.course.directoryURL.appendingPathComponent(".netlify_sites")
+        let marker: URL = folder.appendingPathComponent("section1.json")
+        try "{\"site_id\": \"last-year\"}".write(to: marker, atomically: true, encoding: .utf8)
+        _ = await AssistFixture.run("re_date_classes", with: ["rollover": "yes", "website": "new"], on: made.runner)
+        let kept: [String] = RollOverFromTheMenuSafetyTests.keptMarkers(in: folder)
+        XCTAssertEqual(kept.count, 1, "the rollover kept last year's marker aside")
+        XCTAssertNotEqual(try String(contentsOf: page, encoding: .utf8), pageBefore, "the rollover re-dated the page")
+        try "{\"site_id\": \"this-year\"}".write(to: marker, atomically: true, encoding: .utf8)
+
+        let changes: Int = made.runner.changeCount
+        let first: AssistToolOutcome = await AssistFixture.run("undo_last_change", with: [:], on: made.runner)
+        XCTAssertEqual(RollOverFromTheMenuSafetyTests.keptMarkers(in: folder), kept, "last year's kept marker is never deleted")
+        XCTAssertEqual(try String(contentsOf: marker, encoding: .utf8), "{\"site_id\": \"this-year\"}",
+                       "the marker the deploy wrote is left alone")
+
+        // Round 42 number 13: it gives up on the website and says so, in
+        // Edit > Undo's own words, and the next undo puts the dates back.
+        // FAILED before: the entry stayed and the dates were never reached.
+        XCTAssertEqual(
+            first.summary,
+            "The new website you deployed is still online, and this section still uses it. Last year's website was not changed."
+        )
+        XCTAssertEqual(first.detail, first.summary, "nothing says the change is still on the list")
+        XCTAssertEqual(made.runner.changeCount, changes - 1, "the website came off the list")
+        XCTAssertNotEqual(try String(contentsOf: page, encoding: .utf8), pageBefore, "the dates are the next undo's")
+        _ = await AssistFixture.run("undo_last_change", with: [:], on: made.runner)
+        XCTAssertEqual(try String(contentsOf: page, encoding: .utf8), pageBefore, "the dates came back")
+        XCTAssertEqual(try String(contentsOf: marker, encoding: .utf8), "{\"site_id\": \"this-year\"}")
+        XCTAssertEqual(RollOverFromTheMenuSafetyTests.keptMarkers(in: folder), kept)
+    }
+
+    /// #961 through the rollover itself, with no deploy between: the marker
+    /// and the links checklist's answers, readable by the teacher alone, go
+    /// back so. MUST FAIL with either caller not passing the permissions.
+    func testAnOutsideAssistantsUndoPutsTheRolloversFilesBackWithTheirPermissions() async throws {
+        let made = try AssistFixture.makeSectionNeedingReDating(withMarker: true, surface: .mcp, for: self)
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        _ = RollOverFromTheMenuTests.countCopies(of: made)
+        let marker: URL = made.course.directoryURL.appendingPathComponent(".netlify_sites/section1.json")
+        try "{\"site_id\": \"last-year\"}".write(to: marker, atomically: true, encoding: .utf8)
+        try UndoFilePermissionsTests.set("600", on: marker)
+        try RollOverFromTheMenuTests.writePublishedRecord(in: made.course)
+        let answered: URL = LinksChecklistAnswered.fileURL(courseDirectory: made.course.directoryURL, section: 1)
+        try "{\"offered\": [], \"leftUnticked\": []}\n".write(to: answered, atomically: true, encoding: .utf8)
+        try UndoFilePermissionsTests.set("600", on: answered)
+        _ = await AssistFixture.run("re_date_classes", with: ["rollover": "yes", "website": "new"], on: made.runner)
+        XCTAssertNil(UndoFilePermissionsTests.permissions(of: marker), "the rollover moved the marker")
+        XCTAssertNil(UndoFilePermissionsTests.permissions(of: answered), "and removed the answers")
+        _ = await AssistFixture.run("undo_last_change", with: [:], on: made.runner)
+        XCTAssertEqual(UndoFilePermissionsTests.permissions(of: marker), "600")
+        _ = await AssistFixture.run("undo_last_change", with: [:], on: made.runner)
+        XCTAssertEqual(UndoFilePermissionsTests.permissions(of: answered), "600")
+    }
+
     /// With no deploy between, one undo puts the marker back where deploying
     /// reads it, and the kept copy is not deleted either.
     func testAnUndoWithNoDeployPutsTheMarkerBackAndKeepsTheCopy() async throws {

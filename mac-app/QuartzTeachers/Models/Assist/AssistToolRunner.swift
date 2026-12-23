@@ -3010,11 +3010,21 @@ final class AssistToolRunner {
         if answer == .couldNotUndo {
             restartThePreviewNothingChanged(previewWasStopped, course: course, sectionNumber: pending.sectionNumber)
             var refusal: String = AssistWording.couldNotUndo(
-                result.whatHappened, leftAlone: result.skipped.count
+                result.whatHappened, leftAlone: result.skipped.count + result.leftApart.count
             )
-            refusal += "\n\n" + listing(result.skipped)
-            refusal += "\n\n" + stillAvailable
+            refusal += "\n\n" + listing(result.skipped + result.leftApart)
+            if !result.skipped.isEmpty {
+                refusal += "\n\n" + stillAvailable
+            }
             return AssistToolOutcome.refused(refusal)
+        }
+
+        // The new website has been deployed since (#959, Round 42 number
+        // 13): it is given up and said so, and the change came off the list,
+        // so the next undo reaches the dates.
+        if answer == .gaveUpOnTheWebsite && result.restored.isEmpty {
+            restartThePreviewNothingChanged(previewWasStopped, course: course, sectionNumber: pending.sectionNumber)
+            return AssistToolOutcome.refused(UndoNewWebsiteAfterRollOver.stillOnline)
         }
 
         // The change came off the list — every file is back, whether this
@@ -3024,18 +3034,25 @@ final class AssistToolRunner {
         var summary: String
         if answer == .undid {
             summary = AssistWording.undid(result.whatHappened)
+        } else if answer == .gaveUpOnTheWebsite {
+            summary = UndoNewWebsiteAfterRollOver.stillOnline
         } else {
             // Some files went back and the entry stayed, so the depth did not
-            // move (#531): counted as a write.
-            writesWithNoNewUndoEntry += 1
+            // move (#531): counted as a write. An old website record left as
+            // it is does not hold the entry (#959).
+            if !result.skipped.isEmpty {
+                writesWithNoNewUndoEntry += 1
+            }
             summary = AssistWording.undidPartly(
-                result.whatHappened, leftAlone: result.skipped.count
+                result.whatHappened, leftAlone: result.skipped.count + result.leftApart.count
             )
         }
 
         var detail: String = summary
+        if answer == .undidPartly {
+            detail += "\n\nThe ones I left alone:\n" + listing(result.skipped + result.leftApart)
+        }
         if !result.skipped.isEmpty {
-            detail += "\n\nThe ones I left alone:\n" + listing(result.skipped)
             detail += "\n\n" + stillAvailable
         }
 
@@ -5982,19 +5999,20 @@ final class AssistToolRunner {
             if planned.leftoverFiles.isEmpty {
                 return (planned.said, [])
             }
+            let movedAway: [AssistSavedFile] = AssistToolRunner.onlyTheHalvesMovedAway(planned.leftoverFiles)
             if recordsItsOwnChange {
                 history.record(AssistChange(
                     whatHappened: "set aside old website records no deploy reads for Section \(sectionNumber)",
                     courseCode: course.code,
                     sectionNumber: sectionNumber,
                     rebuildsThePreview: false,
-                    files: planned.leftoverFiles
+                    files: movedAway
                 ))
-                return (planned.said, planned.leftoverFiles)
             }
-            return (planned.said, AssistToolRunner.onlyTheHalvesMovedAway(planned.leftoverFiles))
+            return (planned.said, movedAway)
         }
         let fromTheMenu: Bool = surface == .menu
+        let movedAway: [AssistSavedFile] = AssistToolRunner.onlyTheHalvesMovedAway(release.savedFiles)
         if recordsItsOwnChange {
             history.record(
                 AssistChange(
@@ -6004,7 +6022,7 @@ final class AssistToolRunner {
                     // Nothing a build reads changed — the pages are untouched and
                     // the website this points at is only consulted when publishing.
                     rebuildsThePreview: false,
-                    files: release.savedFiles
+                    files: movedAway
                 )
             )
         }
@@ -6039,13 +6057,10 @@ final class AssistToolRunner {
             + release.keptFiles.joined(separator: ", "),
             course: course.code, section: sectionNumber
         )
-        if recordsItsOwnChange {
-            return (said, release.savedFiles)
-        }
-        return (said, AssistToolRunner.onlyTheHalvesMovedAway(release.savedFiles))
+        return (said, movedAway)
     }
 
-    /// The menu's rollover records only the half of each marker's move that
+    /// A rollover's in-memory change records only the half of each marker's move that
     /// left the marker's own place (`before` the marker, `after` nothing),
     /// never the kept copy's half (the implementation review's I1, measured
     /// there). Undo Last Change puts a marker back only where its place is
@@ -6054,9 +6069,10 @@ final class AssistToolRunner {
     /// place, the place's half was left alone, and the kept copy's half
     /// matched and was DELETED, so last year's website's only record went.
     /// An undo now leaves the kept copy beside the marker it put back, where
-    /// nothing reads it (`releasedMarkerName`). The window keeps both halves,
-    /// as before; #899's journal reverses a move as a pair
-    /// (`S/drafts/899-seams-from-other-pieces.md`).
+    /// nothing reads it (`releasedMarkerName`). The menu's rollover has done
+    /// so since #897; an outside assistant's, whose own undo is still this
+    /// list, since #959. The Undo list reverses a move as a pair
+    /// (`UndoOpKind.moveApart`).
     static func onlyTheHalvesMovedAway(_ files: [AssistSavedFile]) -> [AssistSavedFile] {
         var movedAway: [AssistSavedFile] = []
         for file in files {

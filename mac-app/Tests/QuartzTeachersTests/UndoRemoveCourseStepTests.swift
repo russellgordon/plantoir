@@ -931,7 +931,7 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         XCTAssertEqual(undo(), .undone(seq: 1))
         XCTAssertTrue(zipsInTheHeldPlace().contains(first))
         let heldURL: URL = root.appendingPathComponent(UndoHeldByZip.heldPlace).appendingPathComponent(first)
-        let heldData: Data = try Data(contentsOf: heldURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: heldURL.path), "the archive is held for the Redo")
 
         let reread: Course = Course(
             code: "ICS3U", directoryURL: courseURL,
@@ -944,9 +944,9 @@ final class UndoRemoveCourseStepTests: XCTestCase {
         let second: String = try XCTUnwrap(listedUnderArchived().first)
         XCTAssertNotEqual(second, first, "the second archive took the held archive's name")
         XCTAssertTrue(second.hasPrefix("ICS3U_"), second)
-        if FileManager.default.fileExists(atPath: heldURL.path) {
-            XCTAssertEqual(try Data(contentsOf: heldURL), heldData, "the held archive changed")
-        }
+        // The second removal clears the first one's Redo, so the archive
+        // held for it goes at the prune: gone, never written over.
+        XCTAssertFalse(FileManager.default.fileExists(atPath: heldURL.path), "the held archive went with its step")
         let newest: Int = try journal().read().orderedSeqs.last ?? 0
         XCTAssertEqual(undo(), .undone(seq: newest), "Undo the second Remove Course")
         XCTAssertTrue(FileManager.default.fileExists(atPath: courseURL.path))

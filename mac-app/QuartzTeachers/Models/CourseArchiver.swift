@@ -1013,7 +1013,7 @@ enum CourseArchiver {
     /// The moment is spelled by `ArchiveStamp`, which is also what reads it
     /// back — a writer with a formatter of its own is how the two came to
     /// disagree in the first place.
-    nonisolated static func unusedArchiveName(
+    private nonisolated static func unusedArchiveName(
         prefix: String,
         moment: Date,
         courseCode: String,

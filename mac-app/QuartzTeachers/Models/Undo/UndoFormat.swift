@@ -571,6 +571,12 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
     var beforeSha: String?
     var afterSha: String?
 
+    /// `writeFile` that makes or removes its file (#961): the file's
+    /// permissions, as `UndoFilePermissions` spells them, so an Undo or a
+    /// Redo that writes it back where nothing is gives it the ones it had.
+    /// Nil for the plain ones (644). A file written over keeps its own.
+    var permissions: String?
+
     /// `editLine`: the key, and its entry before and after. `replaceText`:
     /// the hunk's text before and after.
     var key: String?
@@ -702,6 +708,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         case blobs
         case beforeSha
         case afterSha
+        case permissions
         case key
         case before
         case after
@@ -756,6 +763,13 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         blobs = UndoLenient.value([String].self, container, .blobs, &readable)
         beforeSha = UndoLenient.string(container, .beforeSha, &readable)
         afterSha = UndoLenient.string(container, .afterSha, &readable)
+        // `permissions` (#961): read on a `writeFile` alone.
+        if container.contains(.permissions) {
+            permissions = UndoLenient.string(container, .permissions, &readable)
+            if kind != UndoOpKind.writeFile.rawValue || UndoFilePermissions.mode(of: permissions) == nil {
+                readable = false
+            }
+        }
         key = UndoLenient.string(container, .key, &readable)
         let valuesAreJSON: Bool = kind == UndoOpKind.editJSON.rawValue || kind == UndoOpKind.external.rawValue
         let replacesContents: Bool = kind == UndoOpKind.replaceContents.rawValue
@@ -885,6 +899,7 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         try container.encodeIfPresent(blobs, forKey: .blobs)
         try container.encodeIfPresent(beforeSha, forKey: .beforeSha)
         try container.encodeIfPresent(afterSha, forKey: .afterSha)
+        try container.encodeIfPresent(permissions, forKey: .permissions)
         try container.encodeIfPresent(key, forKey: .key)
         if let contentsBefore {
             try container.encode(contentsBefore, forKey: .before)
@@ -1035,10 +1050,11 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
 
     // MARK: - Functions
 
-    static func writeFile(path: String, beforeSha: String?, afterSha: String?) -> UndoOp {
+    static func writeFile(path: String, beforeSha: String?, afterSha: String?, permissions: String? = nil) -> UndoOp {
         var op: UndoOp = UndoOp(kind: UndoOpKind.writeFile.rawValue, path: path)
         op.beforeSha = beforeSha
         op.afterSha = afterSha
+        op.permissions = permissions
         var named: [String] = []
         if let beforeSha {
             named.append(beforeSha)

@@ -62,6 +62,12 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
 
     static let title: String = "Delete the new website too?"
 
+    /// What is true of the two websites, in the question's first paragraph;
+    /// an outside assistant's undo that gives up on the website answers with
+    /// these words alone (#959, Round 42 number 13).
+    static let stillOnline: String = "The new website you deployed is still online, and this section still uses it. "
+        + "Last year's website was not changed."
+
     static let keepButton: String = "Keep Website"
 
     static let deleteButton: String = "Delete Website"
@@ -78,8 +84,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     /// text, then the second paragraph.
     static func message(course: String, section: Int) -> String {
         let first: String = "Section \(section) of \(course) is back as it was before Roll Over. "
-            + "The new website you deployed is still online, and this section still uses it. "
-            + "Last year's website was not changed."
+            + stillOnline
         let second: String = "If you delete the new website, links students have saved to it will stop working, "
             + "and Undo can't bring it back."
         return first + "\n\n" + second
@@ -153,8 +158,15 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     /// The site a record names, as a deploy goes on with it: Netlify's `id`
     /// else `site_id`; Cloudflare's `name`. Nil when missing or unreadable.
     static func site(inRecordAt url: URL, destination: String) -> String? {
-        guard let data = try? Data(contentsOf: url),
-              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+        guard let data = try? Data(contentsOf: url) else {
+            return nil
+        }
+        return site(inRecord: data, destination: destination)
+    }
+
+    /// The same, from a record's bytes.
+    static func site(inRecord data: Data, destination: String) -> String? {
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             return nil
         }
         if destination == "netlify" {
