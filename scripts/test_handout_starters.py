@@ -128,6 +128,26 @@ class TheContractNamesWhatShips(unittest.TestCase):
             self.assertNotIn("School Name", text, path.name)
 
 
+    def test_no_shipped_working_runs_along_one_line(self):
+        """#859 (the owner's ruling of 2026-12-18): one step per line. A piece of maths with two equals
+        signs on one line of the source is a working run along the line; an assistant imitates it."""
+        for path in list((SKILL / "starters").glob("*.tex")) + list((SKILL / "patterns").glob("*.tex")):
+            text = path.read_text(encoding="utf-8")
+            if "\n\\begin{document}" not in text:
+                continue   # a two-line wrapper
+            body = text[text.index("\n\\begin{document}"):]
+            for number, line in enumerate(body.splitlines(), start=1):
+                if line.lstrip().startswith("%"):
+                    continue
+                for formula in re.findall(r"(?<!\\)\$([^$]*)\$|\\\[(.*?)\\\]", line):
+                    written = formula[0] or formula[1]
+                    self.assertLess(written.count("="), 2, path.name + " line " + str(number) + ": " + line)
+        quiz = (SKILL / "starters" / "Quiz.tex").read_text(encoding="utf-8")
+        for line in quiz.splitlines():
+            if "\\work{" in line and not line.startswith(("%", "\\newcommand")):
+                self.assertNotIn("\\qquad", line, "Quiz.tex sets two steps side by side: " + line)
+
+
 class TheCheckerChecksItself(unittest.TestCase):
 
     def test_self_test(self):

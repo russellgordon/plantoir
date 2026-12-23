@@ -879,7 +879,22 @@ of these pages, whether or not anything is printed.
   should get the hints separately on paper, make the exercise as a PDF
   handout with its hints sheet. When the page gives the answers, they go in
   a folded callout titled Answers (section 5) or, on a page that prints, as
-  `plantoir-printing` says.
+  `plantoir-printing` says. An exercise is sized by the amount and
+  difficulty of its work, never by its length: routine practice of the
+  day's idea, then questions that climb to demanding ones (the handouts
+  skill's section 13).
+- **Working shown on a page** (a worked example, an answer) is set out as
+  the handouts skill's section 15 says: vertical, one step per line, an
+  equals sign starting the first line.
+- **Colours that mean something** are the handouts skill's section 16, the
+  same on the page as on paper. A tinted term in maths, its minus sign
+  inside the tint and its letters black so they read in dark appearance:
+  `\: \colorbox{#FFDDB2}{\(\color{black}-\:11x\)}`. A Markdown table cannot
+  tint a cell, so a table with tinted cells, and a cross-method layout, are
+  drawn as a diagram (`plantoir-math-graphs`).
+- **Notes on the divisions in a factoring answer** come after the answer: a
+  line reading *Divisions:* in italics, then one division per line with no
+  gaps between them.
 - **Wording** is plain English (the handouts skill's section 14): short
   sentences, the thing named, no idioms, and say what the student sees,
   then what to do.
@@ -909,5 +924,6 @@ of these pages, whether or not anything is printed.
 Preview the section in Plantoir and open the page: every callout should be
 a coloured box, every diagram drawn, every formula typeset, and every link
 should go to a page. If something shows as plain text with its marks still
-visible, compare it with the example above. Tell the teacher what you
+visible, compare it with the example above. Look at every drawing and table
+with its answers opened, in light and in dark appearance. Tell the teacher what you
 added and that it is worth previewing before publishing.

@@ -6230,6 +6230,34 @@ fix is in what it is shown, and in a checker that fails:
   who press Print will get the answers and the teacher says yes; an answer
   key alone never is.
 
+
+**The owner's handout rulings of December (#859, v2.0.0).** His rulings of
+2026-12-18 and 2026-12-20, recorded on the issue, are in the skills:
+`plantoir-handouts` section 13 (an exercise is sized by its work, never its
+pages; how task cards, warmups and summaries are designed), section 14
+(exact mathematical words), and three new sections, 15 (how working is set
+out), 16 (colour that means something) and 17 (a package for a student
+working alone). The other skills point there rather than repeat them.
+
+- **The starters keep the rules they teach.** Four workings ran along one
+  line (the check in `Handout.tex`, two in `worked_examples.tex`, all of
+  `Quiz.tex`'s solutions), and an assistant imitates what it is shown, so
+  each is now one step per line;
+  `test_no_shipped_working_runs_along_one_line` keeps it so. The starter
+  gains `\eqout`, `\tint` and the three reserved tints.
+- **The three tints' exact values are ours**: he ruled pale blue, pale
+  orange and pale green, and that they differ in lightness. `#BED7F5`,
+  `#FFDDB2` and `#DEF5D6` have luminances of about 212, 225 and 238 of 255.
+- **Two rulings read together.** On the 18th: no text names a thing by
+  colour alone. On the 20th: name a part by its colour ("the blue region").
+  The skill says to name it by colour, and that every part carries its
+  label.
+- **Not written:** the ` ```tikz left scale=1.5 ` form, because the site
+  does not have it yet (#1116, #1117); those issues add it to
+  `plantoir-math-graphs`. His rulings of 2026-11-15 and 16 (a test's
+  solutions, task-card answers, the question-and-answer audit) are still
+  owed on #859.
+
 **The fix round on #859 B** (Opus implementation review; rulings on the
 issue). Three rules changed:
 
