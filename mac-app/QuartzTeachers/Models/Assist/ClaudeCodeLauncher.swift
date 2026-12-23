@@ -454,7 +454,7 @@ nonisolated enum ClaudeCodeLauncher {
         var listed: [String] = []
         for candidate in courses
         where candidate.isKeptForReference
-            && candidate.displayCode.lowercased() == course.displayCode.lowercased() {
+            && candidate.configuration.courseCode.lowercased() == course.displayCode.lowercased() {
             var year: String = SchoolYear.otherGroupName
             if let startingYear = candidate.schoolYear(on: today) {
                 year = SchoolYear.label(forStartingYear: startingYear)

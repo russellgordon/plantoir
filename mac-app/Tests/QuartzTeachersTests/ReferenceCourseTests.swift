@@ -262,7 +262,7 @@ final class ReferenceCourseTests: XCTestCase {
         let rules: [String: Any] = try ReferenceCourseTests.rules()
         let block: [String: Any] = try XCTUnwrap(rules["codeUniqueWithinAGroup"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 12, "a case was added or lost (#572's third piece added five)")
+        XCTAssertEqual(cases.count, 16, "a case was added or lost (#1002 d added four)")
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             // A made group is named in a case; the rule sees an id, one per
@@ -280,11 +280,14 @@ final class ReferenceCourseTests: XCTestCase {
                     madeGroupID = "id of " + groupName
                 }
                 shelf.append(ReferenceCourseRule.Shelved(
-                    displayCode: code, schoolYear: year, folderName: folderName, madeGroupID: madeGroupID
+                    displayCode: ReferenceCourseRule.shownName(ofCode: code, copyNumber: entry["copyNumber"] as? Int),
+                    schoolYear: year, folderName: folderName, madeGroupID: madeGroupID
                 ))
             }
             let placing: [String: Any] = try XCTUnwrap(testCase["placing"] as? [String: Any])
-            let code: String = try XCTUnwrap(placing["code"] as? String)
+            let code: String = ReferenceCourseRule.shownName(
+                ofCode: try XCTUnwrap(placing["code"] as? String), copyNumber: placing["copyNumber"] as? Int
+            )
             var trouble: ReferenceCourseRule.Trouble?
             if let groupName = placing["madeGroup"] as? String {
                 trouble = ReferenceCourseRule.trouble(
@@ -313,6 +316,9 @@ final class ReferenceCourseTests: XCTestCase {
                         name
                     )
                 }
+            }
+            if let named = testCase["expectSentenceNames"] as? String {
+                XCTAssertTrue(trouble?.sentence.contains("a \(named) kept") ?? false, "\(name): \(trouble?.sentence ?? "")")
             }
             let expected: String = try XCTUnwrap(testCase["expect"] as? String)
             if expected == "refused" {

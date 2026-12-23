@@ -7361,9 +7361,12 @@ final class AssistToolRunner {
             return []
         }
         var result: [String] = []
-        for candidate in coursesAsSavedNow
-        where candidate.isKeptForReference && candidate.displayCode.lowercased() == wanted {
-            result.append(candidate.code)
+        for candidate in coursesAsSavedNow where candidate.isKeptForReference {
+            // The real code finds every copy of it, "ICS3U 2" too (#1002).
+            let hasThatCode: Bool = candidate.configuration.courseCode.lowercased() == wanted
+            if hasThatCode || candidate.displayCode.lowercased() == wanted {
+                result.append(candidate.code)
+            }
         }
         result.sort()
         return result

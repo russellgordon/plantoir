@@ -78,6 +78,10 @@ class Course: Identifiable {
     /// carries a year suffix (`ICS3U-2025`) so two ICS3Us can sit side by
     /// side while the code on screen stays the one the teacher recognises.
     ///
+    /// A second copy of a code in one group carries a number, and is read as
+    /// "ICS3U 2" (#1002). So this is a NAME, never a code to look something
+    /// up by: a rule about codes reads `configuration.courseCode`.
+    ///
     /// `code` is IDENTITY and keeps its meaning everywhere: the folder, the
     /// launcher argument, the built-site folder, the preview lease, the
     /// backup zip's name, the launchd label. This is the other half, and it
@@ -94,7 +98,9 @@ class Course: Identifiable {
         if recorded.isEmpty {
             return code
         }
-        return recorded
+        return ReferenceCourseRule.shownName(
+            ofCode: recorded, copyNumber: configuration.referenceCopyNumber
+        )
     }
 
     /// Whether this is a reference course: kept to be read, never deployed.

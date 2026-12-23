@@ -127,7 +127,9 @@ final class ReferenceShelfTests: XCTestCase {
         for course in try XCTUnwrap(raw as? [[String: Any]]) {
             result.append(ReferenceShelf.Entry(
                 folderName: try XCTUnwrap(course["folder"] as? String),
-                displayCode: try XCTUnwrap(course["code"] as? String),
+                displayCode: ReferenceCourseRule.shownName(
+                    ofCode: try XCTUnwrap(course["code"] as? String), copyNumber: course["copyNumber"] as? Int
+                ),
                 schoolYear: course["year"] as? Int
             ))
         }
@@ -455,7 +457,7 @@ final class ReferenceShelfTests: XCTestCase {
 
     func testEveryOrderCaseHolds() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try ReferenceShelfTests.groupRules()["orderCases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 4, "a case was added or lost; the README census counts them")
+        XCTAssertEqual(cases.count, 5, "a case was added or lost; the README census counts them")
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let groups: [ReferenceShelf.Group] = ReferenceShelf.groups(
@@ -468,6 +470,11 @@ final class ReferenceShelfTests: XCTestCase {
                 titles.append(group.title)
             }
             XCTAssertEqual(titles, testCase["expect"] as? [String], name)
+            if let expectFolders = testCase["expectFolders"] as? [String: [String]] {
+                for group in groups {
+                    XCTAssertEqual(group.folderNames, expectFolders[group.title], name)
+                }
+            }
         }
     }
 
@@ -562,7 +569,7 @@ final class ReferenceShelfTests: XCTestCase {
     func testEveryMoveCaseHolds() throws {
         let block: [String: Any] = try XCTUnwrap(try ReferenceShelfTests.groupRules()["moveCases"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 6, "a case was added or lost; the README census counts them")
+        XCTAssertEqual(cases.count, 8, "a case was added or lost; the README census counts them")
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             try prepareCoursesFolder()
@@ -623,6 +630,9 @@ final class ReferenceShelfTests: XCTestCase {
                         name
                     )
                 }
+            }
+            if let named = testCase["sentenceNames"] as? String {
+                XCTAssertTrue(refusal?.sentence.contains("a \(named) kept") ?? false, "\(name): \(refusal?.sentence ?? "")")
             }
             if let expectGroups = testCase["expectGroups"] as? [String: String] {
                 let now: ReferenceShelf.Arrangement = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL).arrangement

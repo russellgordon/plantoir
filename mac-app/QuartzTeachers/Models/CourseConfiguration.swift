@@ -457,6 +457,23 @@ class CourseConfiguration {
         }
     }
 
+    /// Which copy of its code a reference course is within its group
+    /// (#1002): nil for the first, 2 for "ICS3U 2".
+    ///
+    /// Given once, when the course arrives on the shelf, by
+    /// `ReferenceCourseRule.copyNumberForAnArrival`. `course_code` stays the
+    /// real code, so the website never says the number. Nil clears the key.
+    var referenceCopyNumber: Int? {
+        get { return ReferenceCourseRule.copyNumber(readFrom: values["reference_copy_number"]) }
+        set {
+            guard let newValue else {
+                values.removeValue(forKey: "reference_copy_number")
+                return
+            }
+            values["reference_copy_number"] = newValue
+        }
+    }
+
     /// Leaves this course with NOWHERE TO DEPLOY TO, as the second half of
     /// making it a reference course.
     ///

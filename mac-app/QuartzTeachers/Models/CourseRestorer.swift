@@ -211,7 +211,10 @@ enum CourseRestorer {
         if recorded.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return courseURL.lastPathComponent
         }
-        return recorded
+        return ReferenceCourseRule.shownName(
+            ofCode: recorded,
+            copyNumber: ReferenceCourseRule.copyNumber(readFrom: decoded["reference_copy_number"])
+        )
     }
 
     /// Locks a restored course again when what came back says it is kept for
@@ -1137,7 +1140,9 @@ enum CourseRestorer {
             contentsOf: courseURL.appendingPathComponent("course_config.json")
         )
         if liveConfiguration.keptForReference {
-            throw ReferenceCourseIsFrozen(displayCode: liveConfiguration.courseCode)
+            throw ReferenceCourseIsFrozen(displayCode: ReferenceCourseRule.shownName(
+                ofCode: liveConfiguration.courseCode, copyNumber: liveConfiguration.referenceCopyNumber
+            ))
         }
         if !liveConfiguration.sectionNumbers.contains(sectionNumber) {
             throw Problem.sectionNotInCourse(item.courseCode, sectionNumber)

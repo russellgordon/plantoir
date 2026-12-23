@@ -458,6 +458,25 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         XCTAssertEqual(workspace.expandedReferenceYears, [2025])
     }
 
+    /// A second copy archived and restored is still "ICS3U 2" (#1002 d).
+    func testARestoredSecondCopyKeepsItsNumber() async throws {
+        try makeCourse("ICS3U-2025", referenceYear: 2025)
+        let settingsURL: URL = root.appendingPathComponent("courses/ICS3U-2025/course_config.json")
+        var settings: [String: Any] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(contentsOf: settingsURL)) as? [String: Any]
+        )
+        settings["course_code"] = "ICS3U"
+        settings["reference_copy_number"] = 2
+        try JSONSerialization.data(withJSONObject: settings).write(to: settingsURL)
+        let workspace: WorkspaceModel = openWindow()
+        XCTAssertEqual(workspace.courses.first?.displayCode, "ICS3U 2")
+        try await remove(.course("ICS3U-2025"), in: workspace)
+        XCTAssertTrue(workspace.courses.isEmpty)
+        workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
+        XCTAssertNil(workspace.restoreProblem)
+        XCTAssertEqual(workspace.courses.first?.displayCode, "ICS3U 2")
+    }
+
     /// File > Restore from Archive, pressed in the real menu bar with an
     /// archived row selected in the app's own window. The menu bar reads
     /// the front window only while this app is in front, so the test skips

@@ -405,6 +405,7 @@ enum ReferenceCopier {
     static func makeIntoAReferenceCourse(
         at destinationURL: URL,
         schoolYear: Int?,
+        copyNumber: Int? = nil,
         at moment: Date = Date()
     ) throws -> Made {
         let folderName: String = destinationURL.lastPathComponent
@@ -444,6 +445,9 @@ enum ReferenceCopier {
         // titles right. Only the FOLDER carries the year.
         copy.configuration.keptForReference = true
         copy.configuration.referenceSchoolYear = schoolYear
+        // Written, or cleared, on every arrival (#1002): a number carried in
+        // from another working folder was given among other courses.
+        copy.configuration.referenceCopyNumber = copyNumber
         copy.configuration.neutraliseForReference()
         try copy.configuration.write(to: copy.configFileURL)
 

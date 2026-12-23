@@ -178,6 +178,52 @@ nonisolated enum ReferenceCourseRule {
         return nil
     }
 
+    /// The copy number stored in a course's settings, or nil for the first
+    /// copy (#1002, "ICS3U 2").
+    ///
+    /// Only a whole number of 2 or more is one. Anything a person wrote by
+    /// hand that is not (1, 0, 2.5, true, text) reads as none.
+    static func copyNumber(readFrom stored: Any?) -> Int? {
+        guard let number = stored as? NSNumber,
+              CFGetTypeID(number) != CFBooleanGetTypeID() else {
+            return nil
+        }
+        let whole: Int = number.intValue
+        if Double(whole) != number.doubleValue || whole < 2 {
+            return nil
+        }
+        return whole
+    }
+
+    /// The name a teacher reads: "ICS3U", or "ICS3U 2" for a second copy.
+    static func shownName(ofCode code: String, copyNumber: Int?) -> String {
+        guard let copyNumber else {
+            return code
+        }
+        return "\(code) \(copyNumber)"
+    }
+
+    /// The number a course of `code` is given when it arrives in `place`:
+    /// none when the code by itself is free there, and otherwise the
+    /// smallest from 2 whose name no course there has.
+    ///
+    /// Asked once, at the arrival. A course keeps its number afterwards.
+    static func copyNumberForAnArrival(
+        ofCode code: String,
+        in place: ReferenceShelf.Place,
+        among shelved: [Shelved]
+    ) -> Int? {
+        let realCode: String = CourseCodeRule.normalized(code)
+        var number: Int?
+        while true {
+            let name: String = ReferenceCourseRule.shownName(ofCode: realCode, copyNumber: number)
+            if ReferenceCourseRule.courseInTheWay(placing: name, in: place, among: shelved) == nil {
+                return number
+            }
+            number = (number ?? 1) + 1
+        }
+    }
+
     /// A folder name to offer for a new reference course: `ICS3U-2025`, or
     /// `ICS3U-REF` for one with no school year.
     ///

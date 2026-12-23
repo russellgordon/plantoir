@@ -232,7 +232,7 @@ nonisolated enum ReferenceShelf {
         /// "2025–26", the no-year group's name, or the made group's.
         let title: String
 
-        /// The folders of the courses in it, in the order they were given.
+        /// The folders of the courses in it, in the order they are drawn.
         let folderNames: [String]
 
         // MARK: - Computed properties
@@ -342,7 +342,7 @@ nonisolated enum ReferenceShelf {
         var byYear: [Int: [String]] = [:]
         var byMadeGroup: [String: [String]] = [:]
         var withNoYear: [String] = []
-        for entry in entries {
+        for entry in ReferenceShelf.coursesInOrder(entries) {
             let place: Place = ReferenceShelf.place(
                 ofFolder: entry.folderName, schoolYear: entry.schoolYear, in: arrangement
             )
@@ -388,6 +388,21 @@ nonisolated enum ReferenceShelf {
             result.append(Group(place: .noYear, title: arrangement.noYearTitle, folderNames: withNoYear))
         }
         return result
+    }
+
+    /// The courses by the name a teacher reads, the way Finder sorts, so
+    /// "ICS3U 2" follows "ICS3U" and "ICS3U 10" follows "ICS3U 9" (#1002),
+    /// then by folder so two equal names keep one order.
+    static func coursesInOrder(_ entries: [Entry]) -> [Entry] {
+        var sorted: [Entry] = entries
+        sorted.sort { first, second in
+            let order: ComparisonResult = first.displayCode.localizedStandardCompare(second.displayCode)
+            if order == .orderedSame {
+                return first.folderName < second.folderName
+            }
+            return order == .orderedAscending
+        }
+        return sorted
     }
 
     /// Made groups A to Z by name, the way Finder sorts (localised, case
