@@ -1,6 +1,7 @@
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Plantoir.Core.Catalogs;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
@@ -1071,6 +1072,13 @@ public sealed class CourseConfiguration
         get => OneLineText.CourseName(StringValue("course_name"));
         set => _values["course_name"] = OneLineText.CourseName(value);
     }
+
+    /// <summary>
+    /// The course's name wherever it is SHOWN or searched: while the file
+    /// holds no name, the one its code gives (<see cref="NameShown"/>). Only
+    /// the box a teacher types the name into reads <see cref="CourseName"/>.
+    /// </summary>
+    public string ShownCourseName => NameShown(CourseName, CourseCode, CourseNameCatalog.Shared.DefaultName);
 
     /// <summary>
     /// A club's short label, cleaned where it is read and where it is set, as
@@ -2233,22 +2241,36 @@ public sealed class CourseConfiguration
     /// left alone.
     /// </summary>
     /// <param name="lastGood">Every setting as its last finished edit left it.</param>
-    /// <param name="titleForCode">The name a new course with a code starts with; null for a code in no lookup.</param>
-    public bool PutRightAtTheEndOfAnEdit(string key, JObject lastGood, Func<string, string?> titleForCode)
+    public bool PutRightAtTheEndOfAnEdit(string key, JObject lastGood)
     {
         if (key == "custom_domains") return PutCustomDomainsRight(new CourseConfiguration(lastGood, []));
         if (key != "course_name" || !string.IsNullOrWhiteSpace(CourseName)) return false;
-        CourseName = NameShown(CourseName, CourseCode, titleForCode);
-        return true;
+        // An empty name stays empty (Round 43 ruling 84). One that was already
+        // empty is given back exactly as it was stored, so nothing is written.
+        JToken? typed = _values["course_name"];
+        if (!string.IsNullOrWhiteSpace(new CourseConfiguration(lastGood, []).CourseName)) CourseName = "";
+        else if (lastGood["course_name"] is { } stored) _values["course_name"] = stored.DeepClone();
+        else _values.Remove("course_name");
+        return !JToken.DeepEquals(typed, _values["course_name"]);
     }
 
     /// <summary>
-    /// The course's name, or while it is empty the name a new course with the
-    /// code starts with, else the code itself (<c>course-management.json</c> →
-    /// <c>defaultCourseName.whenEmptied</c>). The section previews use it too.
+    /// The course's name, or while it is empty the short title looked up for
+    /// its code, else the code itself (<c>course-management.json</c> →
+    /// <c>defaultCourseName.whenEmptied</c>): the one rule for the name shown
+    /// and for an empty name box's placeholder.
     /// </summary>
     public static string NameShown(string courseName, string courseCode, Func<string, string?> titleForCode) =>
         string.IsNullOrWhiteSpace(courseName) ? titleForCode(courseCode) ?? courseCode : courseName;
+
+    /// <summary>
+    /// Whether a new course has something to be called with nothing more
+    /// typed: a name, or a code whose title is known. A club's code is in no
+    /// lookup, so Enter never makes a club with no name
+    /// (<c>whenEmptied.newCourse</c>).
+    /// </summary>
+    public static bool NameIsSettled(string typed, string courseCode, Func<string, string?> titleForCode) =>
+        !string.IsNullOrWhiteSpace(typed) || titleForCode(courseCode) is not null;
 
     /// <summary>
     /// Every custom domain that cannot be an address goes back to the last
@@ -2301,7 +2323,7 @@ public sealed class CourseConfiguration
     }
 
     /// <summary>
-    /// The site title as build_site.py's computed_landing_title will compute
+    /// The site title as course_names.py's computed_landing_title will compute
     /// it at build time — [Grade X ]Name[, Section N], deliberately literal:
     /// the grade switch alone decides the prefix, the marker switch alone
     /// decides the suffix, and an empty name falls back to the code.

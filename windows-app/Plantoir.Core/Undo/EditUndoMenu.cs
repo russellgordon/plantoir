@@ -22,6 +22,9 @@ internal sealed record EditUndoChoice(UndoOutcome Outcome, UndoMenuJudged? Moved
     /// <summary>#949 S7c1: the question about the new website after an Undo of Roll Over (null: none asked).</summary>
     internal UndoNewWebsiteQuestion? NewWebsiteQuestion { get; init; }
 
+    /// <summary>Round 43 number 67: what the move does to a removal's band (null: nothing).</summary>
+    internal Models.RemovalBannerMove? RemovalBanner { get; init; }
+
     /// <summary>#949 E5's review (LOW 1): the teacher chose Cancel at the Obsidian question, so nothing moved.</summary>
     internal bool ChoseCancel { get; init; }
 
@@ -380,7 +383,8 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             UndoNewWebsiteQuestion? newWebsite = UndoNewWebsiteAfterRollOver.QuestionAfter(before, outcome.Outcome, judged.Course, judged.Section,
                                                                                          () => WebsiteHost);
             await Refresh();
-            return new EditUndoChoice(outcome.Outcome, judged, folder) { ReadBeforeTheMove = before, DeployOffer = offer, NewWebsiteQuestion = newWebsite };
+            return new EditUndoChoice(outcome.Outcome, judged, folder) { ReadBeforeTheMove = before, DeployOffer = offer, NewWebsiteQuestion = newWebsite,
+                RemovalBanner = Models.RemovalBannerMove.After(before?.Step, outcome.Outcome) };
         }
         // Nothing moved (#949 E3): one trail line for every reason but not
         // available and nothing to undo, and the ruled words where a reason

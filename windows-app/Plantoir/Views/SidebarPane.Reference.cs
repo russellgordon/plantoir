@@ -478,7 +478,7 @@ public sealed partial class SidebarPane
         {
             var tick = new CheckBox
             {
-                Content = $"{CourseCodeValidator.Normalize(course.CourseCode)} — {course.CourseName}",
+                Content = course.ListedAs,
                 IsChecked = source.TickedWhenOpened.Contains(course.FolderName),
                 IsEnabled = course.Problem is null,
             };

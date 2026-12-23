@@ -1212,7 +1212,7 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         if (RefusedWhileRevised(folder, course)) return;
-        if (ClaudeCodeLauncher.Open(folder, course.Code, course.Configuration.CourseName)) return;
+        if (ClaudeCodeLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName)) return;
 
         _ = ShowError(OutsideDoorWording.ClaudeDidNotOpenTitle, OutsideDoorWording.ClaudeCouldNotStart(course.Code));
     }
@@ -1222,7 +1222,7 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         if (RefusedWhileRevised(folder, course)) return;
-        if (CodexLauncher.Open(folder, course.Code, course.Configuration.CourseName)) return;
+        if (CodexLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName)) return;
 
         _ = ShowError(OutsideDoorWording.CodexDidNotOpenTitle, OutsideDoorWording.CodexCouldNotStart(course.Code));
     }

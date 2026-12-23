@@ -702,7 +702,7 @@ public static class SectionAdder
         string gradeLabel = GradeLabel(course.Code);
         bool showsGrade = course.Configuration.ShowsGradeInTitle(sectionNumber);
         string prefix = showsGrade && gradeLabel.Length > 0 ? gradeLabel + " " : "";
-        return $"{prefix}{course.Configuration.CourseName}, Section {sectionNumber}";
+        return $"{prefix}{course.Configuration.ShownCourseName}, Section {sectionNumber}";
     }
 
     /// <summary>

@@ -52,6 +52,8 @@ public sealed class UndoEveryWindowShowsItTests : IDisposable
             Courses = CourseRereading.KeepingUnsavedEdits(Workspace.DiscoverCourses(WorkingFolder!), Courses);
         }
 
+        public void MoveTheRemovalBanner(RemovalBannerMove move, string shownCode) => Assert.Fail("no removal is moved in these tests");
+
         public void TellTheUndoResultWasShown() => Told++;
 
         public Course Ics3u => Courses.Single(c => c.Code == "ICS3U");

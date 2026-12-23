@@ -122,14 +122,6 @@ nonisolated enum RestoreWholeCourseWording {
              + "before restoring. Nothing in \(course) has changed. Close \"\(name)\", then choose Try Again."
     }
 
-    /// The assistant window's version: the same words, ending "then ask
-    /// again" in place of the button (Russell's answer of the night of
-    /// 2026-12-07).
-    static func safetyCopyBlockedByAnOpenFileAssistant(course: String, name: String) -> String {
-        return "\"\(name)\" is open in another program, so Plantoir could not make a safety copy of \(course) "
-             + "before restoring. Nothing in \(course) has changed. Close \"\(name)\", then ask again."
-    }
-
     static func notEnoughSpace(course: String, size: String) -> String {
         return "\(course) was left as it was, because the disk it is on does not have room for the restore. "
              + "About \(size) more free space is needed."

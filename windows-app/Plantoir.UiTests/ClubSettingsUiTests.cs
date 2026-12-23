@@ -1,5 +1,8 @@
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
 
 namespace Plantoir.UiTests;
 
@@ -47,5 +50,141 @@ public class ClubSettingsUiTests
         app.AssertAbsent("clubLockedRow_noun", "a club's noun row");
         Assert.DoesNotContain(SettingsRows()["lockedCaption"]!.ToString(), DrivenApp.TextsUnder(app.Window));
         Assert.True(app.Find("renameUnitWordButton", "Rename…").IsEnabled);
+    }
+
+    /// <summary>
+    /// The short label's box takes no 13th character (Round 43 ruling 74).
+    /// What only WinUI's own box can show: where the caret is told to be, and
+    /// an emoji counted as one.
+    /// </summary>
+    [UiFact]
+    public void TheShortLabelTakesNoThirteenthCharacter()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        app.SelectCourse(CourseFixtures.Club);
+        TextBox Box() => app.Find("clubShortLabelField", "the short label").AsTextBox();
+        void Reads(string text, string when) =>
+            Assert.True(Retry.WhileFalse(() => Box().Text == text, TimeSpan.FromSeconds(10)).Result, $"{when}: the box reads \"{Box().Text}\"");
+        void Empty()
+        {
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+            Keyboard.Type(VirtualKeyShort.DELETE);
+            Reads("", "emptied");
+        }
+
+        app.BringToFront();
+        Box().Focus();
+        Assert.True(Retry.WhileFalse(() => Box().Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)).Result, "the box never took the keyboard");
+        Empty();
+        // The last key typed is one that is taken, so each wait is for all the keys before it.
+        Keyboard.Type("Robotics Club");
+        Keyboard.Type(VirtualKeyShort.BACK);
+        Keyboard.Type("b");
+        Reads("Robotics Clb", "a 13th at the end");
+
+        Keyboard.Type(VirtualKeyShort.HOME);
+        Keyboard.Type("X");
+        Keyboard.Type(VirtualKeyShort.DELETE);
+        Keyboard.Type("C");
+        Reads("Cobotics Clb", "a 13th at the start");
+
+        // Typed as a paste arrives, in one change: cut, then pasted twice over.
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_X);
+        Reads("", "cut");
+        Keyboard.Type("ab");
+        Keyboard.Type(VirtualKeyShort.LEFT);
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_V);
+        Reads("aCobotics Cb", "a longer paste in the middle");
+        Keyboard.Type(VirtualKeyShort.BACK);
+        Keyboard.Type("Z");
+        Reads("aCobotics Zb", "the caret after the paste");
+
+        // What was not taken never comes back through the box's own Undo and Redo.
+        Empty();
+        Keyboard.Type("Robotics Club");
+        Reads("Robotics Clu", "a full box");
+        foreach (VirtualKeyShort key in new[] { VirtualKeyShort.KEY_Z, VirtualKeyShort.KEY_Z, VirtualKeyShort.KEY_Y, VirtualKeyShort.KEY_Y })
+        {
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, key);
+            Wait.UntilInputIsProcessed();
+            Assert.True(Box().Text.Length <= 12, $"after {key} the box reads \"{Box().Text}\"");
+        }
+
+        Empty();
+        Keyboard.Type("Robotics Cl🤖u");
+        Keyboard.Type(VirtualKeyShort.HOME);
+        Keyboard.Type(VirtualKeyShort.DELETE);
+        Keyboard.Type("r");
+        Reads("robotics Cl🤖", "an emoji as the twelfth");
+    }
+
+    /// <summary>
+    /// The box's own Undo gives back what the box held (the review's W1): a
+    /// longer label from a hand edit, whole. After a paste of which only a part
+    /// was taken it does nothing.
+    /// </summary>
+    [UiFact]
+    public void TheShortLabelsOwnUndoGivesTheEarlierTextBack()
+    {
+        const string longer = "Robotics and Coding";
+        using var app = new DrivenApp(courses =>
+        {
+            CourseFixtures.WriteBothAndAClub(courses);
+            string path = Path.Combine(courses, CourseFixtures.Club, "course_config.json");
+            JsonNode config = JsonNode.Parse(File.ReadAllText(path))!;
+            config["custom_short_name"] = longer;
+            File.WriteAllText(path, config.ToJsonString());
+        });
+        app.SelectCourse(CourseFixtures.Club);
+        TextBox Box() => app.Find("clubShortLabelField", "the short label").AsTextBox();
+        var wrong = new List<string>();
+        void Reads(string text, string when)
+        {
+            if (!Retry.WhileFalse(() => Box().Text == text, TimeSpan.FromSeconds(5)).Result) wrong.Add($"{when}: the box reads \"{Box().Text}\", not \"{text}\"");
+        }
+        void Control(VirtualKeyShort key) => Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, key);
+
+        app.BringToFront();
+        Box().Focus();
+        Assert.True(Retry.WhileFalse(() => Box().Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)).Result, "the box never took the keyboard");
+        Reads(longer, "opened");
+        Keyboard.Type(VirtualKeyShort.END);
+        Keyboard.Type(VirtualKeyShort.BACK);
+        Reads("Robotics and Codin", "one letter deleted");
+        Control(VirtualKeyShort.KEY_Z);
+        Reads(longer, "one letter deleted, then Undo");
+
+        Control(VirtualKeyShort.KEY_A);
+        Keyboard.Type(VirtualKeyShort.DELETE);
+        Reads("", "all deleted");
+        Control(VirtualKeyShort.KEY_Z);
+        Reads(longer, "all deleted, then Undo");
+
+        // Only what the box has held: a longer label still takes nothing more.
+        Keyboard.Type(VirtualKeyShort.END);
+        Keyboard.Type("s");
+        Keyboard.Type(VirtualKeyShort.BACK);
+        Reads("Robotics and Codin", "a letter added to a longer label, then one deleted");
+
+        // Cut, so that the clipboard has a text too long for the box.
+        Control(VirtualKeyShort.KEY_A);
+        Control(VirtualKeyShort.KEY_X);
+        Reads("", "cut");
+        Control(VirtualKeyShort.KEY_Z);
+        Reads("Robotics and Codin", "cut, then Undo");
+        Control(VirtualKeyShort.KEY_A);
+        Control(VirtualKeyShort.KEY_X);
+        Reads("", "cut again");
+        Keyboard.Type("Go");
+        Reads("Go", "a label typed");
+        Control(VirtualKeyShort.KEY_V);
+        Reads("GoRobotics a", "a longer paste");
+        Control(VirtualKeyShort.KEY_Z);
+        // Measured, 2026-12-23: after a paste cut to fit, the box's own Undo does
+        // nothing. The Backspace shows that the Undo before it was dealt with.
+        Keyboard.Type(VirtualKeyShort.BACK);
+        Reads("GoRobotics ", "a longer paste, then Undo, then one letter deleted");
+        Assert.True(wrong.Count == 0, string.Join("; ", wrong));
     }
 }

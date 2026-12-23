@@ -51,7 +51,7 @@ public sealed class NewCourseDialog : ContentDialog
 
     private readonly TextBlock _codeWarning;
     private readonly TextBox _nameBox = new();
-    private readonly TextBox _shortBox = new() { MaxLength = 12 };
+    private readonly TextBox _shortBox = FormBuilders.ClubShortLabelBox("");
     private readonly StackPanel _shortRow;
     private readonly TextBox _sectionsBox = new() { Text = "1" };
     // What this course calls a unit. Asked of EVERY course, ready-made ones
@@ -111,7 +111,8 @@ public sealed class NewCourseDialog : ContentDialog
     /// `setup_course.py:graded_folders_for`.</para>
     /// </summary>
     private List<string>? _gradedFolders;
-    private string _lastAutoFilledName = "";
+    /// <summary>The name a suggested-name button filled in, and the code it was suggested for.</summary>
+    private (string Name, string Code)? _suggestedName;
     private readonly CourseNameCatalog _nameCatalog;
     private readonly TextBlock _gradeWarningSlot;
     private bool _started;
@@ -170,12 +171,12 @@ public sealed class NewCourseDialog : ContentDialog
 
     private string SampleHeaderText()
     {
-        if (_nameBox.Text.Trim().Length == 0 && _codeBox.Text.Trim().Length == 0)
+        if (TypedName.Length == 0 && _codeBox.Text.Trim().Length == 0)
             return "Grade 11 Computer Science";
         int firstSection = ParsedSectionNumbers(_sectionsBox.Text).FirstOrDefault();
         if (firstSection == 0) firstSection = 1;
         return CourseConfiguration.ComputedSiteTitle(
-            _nameBox.Text, _codeBox.Text, firstSection, _showsGrade, _showsMarker);
+            CourseConfiguration.NameShown(TypedName, NormalizedCode, _nameCatalog.DefaultName), _codeBox.Text, firstSection, _showsGrade, _showsMarker);
     }
 
     private void RefreshFontSample()
@@ -186,6 +187,13 @@ public sealed class NewCourseDialog : ContentDialog
     private static string ExampleContentRoot => BundledToolchain.SupportPath("example_content");
     private static string SkeletonsRoot => BundledToolchain.SupportPath("skeletons");
     private string NormalizedCode => _codeBox.Text.Trim().ToUpperInvariant();
+
+    /// <summary>
+    /// The name typed, as the course is made with it: cleaned BEFORE it is
+    /// trimmed (#821, courseNameCharacters.noTrimming), so one that is only a
+    /// line break or a NUL is no name.
+    /// </summary>
+    private string TypedName => OneLineText.CourseName(_nameBox.Text).Trim();
 
     /// <summary>
     /// The skeleton the typed code would start from, or null when there is
@@ -225,7 +233,7 @@ public sealed class NewCourseDialog : ContentDialog
         // controls the box's own (unused, since we template it) default
         // rendering. Without this, clicking or arrowing-to-and-pressing-Enter
         // on a suggestion does nothing: the typed search text stays put and
-        // none of the downstream refreshes (name auto-fill, club row, grade
+        // none of the downstream refreshes (the name's placeholder, club row, grade
         // warning...) ever see the picked code.
         _codeBox.SuggestionChosen += (sender, args) =>
         {
@@ -367,7 +375,7 @@ public sealed class NewCourseDialog : ContentDialog
     public void StageForCapture(string code, string? sections = null, bool club = false)
     {
         _codeBox.Text = code;
-        AutoFillCourseName();
+        FollowTheCodeInTheName();
         RefreshClubRow();
         // "This is a club" ticked as a teacher ticks it, when the code alone
         // did not (CODING does on its own; the scene asks either way).
@@ -400,8 +408,8 @@ public sealed class NewCourseDialog : ContentDialog
         bool publishingOk = _publishingChoice?.Problem is null;   // a bad folder blocks Create (row 102)
         bool canCreate = codeOk && sectionsOk && publishingOk && UnitWordIsUsable && (!IsClub || ClubClassFolderProblem() is null);
         // The mac's formIsComplete: everything Create accepts, AND a name
-        // typed (here the name may be filled in from the code), AND a folder.
-        bool formIsComplete = canCreate && _nameBox.Text.Trim().Length > 0 && _window.Workspace.WorkspacePath is not null;
+        // typed or known from the code, AND a folder.
+        bool formIsComplete = canCreate && CourseConfiguration.NameIsSettled(TypedName, NormalizedCode, _nameCatalog.DefaultName) && _window.Workspace.WorkspacePath is not null;
         DialogButtons.EnablePrimary(this, canCreate,
             QuestionKeys.CreateCourseIsTheDefault(formIsComplete, _codeBox.IsSuggestionListOpen)
                 ? PrimaryKind.TakesEnterWhenEnabled
@@ -490,7 +498,7 @@ public sealed class NewCourseDialog : ContentDialog
         _codeBox.TextChanged += (_, args) =>
         {
             if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput) RefreshCodeSuggestions();
-            AutoFillCourseName(); RefreshClubRow(); PreTickTheClubBox(); RefreshGradeWarning(); RefreshCodeValidation(); RefreshCreateEnabled();
+            FollowTheCodeInTheName(); RefreshClubRow(); PreTickTheClubBox(); RefreshGradeWarning(); RefreshCodeValidation(); RefreshCreateEnabled();
             RefreshStartingContent(); AdoptSkeletonStructure(); RefreshStructureArea(); RefreshFontSample();
         };
 
@@ -1413,19 +1421,24 @@ public sealed class NewCourseDialog : ContentDialog
         _shortRow.Visibility = IsClubCode(_codeBox.Text.Trim().ToUpperInvariant())
             ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>A teacher's own typing is never replaced — auto-fill only over emptiness or a previous auto-fill.</summary>
-    private void AutoFillCourseName()
+    /// <summary>
+    /// The name box as the code changes (Round 43 ruling 84): nothing is ever
+    /// filled in; its placeholder is the title of the code, else the code. A
+    /// name one of the suggested-name buttons put there belongs to the code it
+    /// was suggested for and goes with it; a teacher's own typing is never touched.
+    /// </summary>
+    private void FollowTheCodeInTheName()
     {
+        if (_suggestedName is { } suggested && suggested.Code != NormalizedCode)
+        {
+            if (_nameBox.Text == suggested.Name) _nameBox.Text = "";
+            _suggestedName = null;
+        }
+        _nameBox.PlaceholderText = CourseConfiguration.NameShown("", NormalizedCode, _nameCatalog.DefaultName);
         var names = _nameCatalog.Names(_codeBox.Text);
         _suggestionsRow.Children.Clear();
         if (names is null) { _suggestionsRow.Visibility = Visibility.Collapsed; return; }
 
-        if (_nameBox.Text.Length == 0 || _nameBox.Text == _lastAutoFilledName)
-        {
-            string defaultName = _nameCatalog.DefaultName(_codeBox.Text) ?? names.Short;
-            _nameBox.Text = defaultName;
-            _lastAutoFilledName = defaultName;
-        }
         _suggestionsRow.Visibility = Visibility.Visible;
         _suggestionsRow.Children.Add(FormBuilders.ExampleCaption(
             $"Suggested names for {_codeBox.Text.Trim().ToUpperInvariant()}:"));
@@ -1433,7 +1446,7 @@ public sealed class NewCourseDialog : ContentDialog
         foreach (string suggestion in new[] { names.Short, names.Formal }.Distinct())
         {
             var button = new Button { Content = suggestion, FontSize = 12, Padding = new Thickness(8, 2, 8, 2) };
-            button.Click += (_, _) => { _nameBox.Text = suggestion; _lastAutoFilledName = suggestion; };
+            button.Click += (_, _) => { _nameBox.Text = suggestion; _suggestedName = (suggestion, NormalizedCode); };
             buttons.Children.Add(button);
         }
         _suggestionsRow.Children.Add(buttons);
@@ -1535,13 +1548,8 @@ public sealed class NewCourseDialog : ContentDialog
         // shown under a progress bar reads like a creation that started.
         if (ToolchainReadiness.Refusal(workspacePath) is { } notReady) { ShowValidation(notReady); return; }
 
-        // Cleaned BEFORE it is trimmed (#821, courseNameCharacters.noTrimming),
-        // so a name that is only a line break or a NUL gets the default.
-        string name = OneLineText.CourseName(_nameBox.Text).Trim();
-        if (name.Length == 0) name = WizardWording.Panel(IsClub).DefaultSiteName;
-
         BeginProgress(WizardWording.Panel(IsClub).CreatingTitle);
-        await _creator.CreateCourse(BuildConfiguration(code, name), workspacePath);
+        await _creator.CreateCourse(BuildConfiguration(code, TypedName), workspacePath);
         if (_creator.PreparationProblem is { } preparationProblem)
         {
             // A course refused at its landing (#899 Win-6) comes after the run:

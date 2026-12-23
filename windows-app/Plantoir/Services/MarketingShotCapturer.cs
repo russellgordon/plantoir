@@ -195,11 +195,9 @@ public static class MarketingShotCapturer
         {
             if (CourseNamed(window, code) is not null) continue;
             var wizard = new NewCourseDialog(window) { XamlRoot = window.Content.XamlRoot };
-            // Filled in as typed FIRST, so the course gets the name a teacher
-            // typing the code is offered ("Intro to Comp Sci"), not the
-            // panel's fallback: AutoCreate alone sets the code before the box
-            // is live, no name is suggested, and the first folder made this
-            // way was called "Course Website".
+            // Filled in as typed FIRST: AutoCreate alone sets the code before
+            // the box is live, so nothing in the panel would follow it. The
+            // course has no name of its own and is shown by its code's title.
             wizard.Opened += (_, _) => wizard.StageForCapture(code, sections);
             wizard.AutoCreate(code, sections);
             var showing = wizard.ShowAsync();

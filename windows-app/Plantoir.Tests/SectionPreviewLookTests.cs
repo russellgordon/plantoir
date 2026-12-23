@@ -17,12 +17,8 @@ public class SectionPreviewLookTests
     private static IReadOnlyList<ColourScheme> Schemes =>
         ColourSchemeCatalog.Load(ContractLoader.GetSupportPath("colour_schemes.json"));
 
-    private static CourseNameCatalog Names => CourseNameCatalog.Load(
-        ContractLoader.GetSupportPath("ontario_secondary_courses.json"),
-        ContractLoader.GetSupportPath("british_columbia_secondary_courses.json"));
-
     private static SectionPreviewLook Look(string config, int section) =>
-        SectionPreviewLook.For(CourseConfiguration.FromBytes(Encoding.UTF8.GetBytes(config)), section, Schemes, Names);
+        SectionPreviewLook.For(CourseConfiguration.FromBytes(Encoding.UTF8.GetBytes(config)), section, Schemes);
 
     [Fact]
     public void EveryCaseOfTheContractHolds()
@@ -34,7 +30,7 @@ public class SectionPreviewLookTests
             var expect = one!["expect"]!;
             string Said(string key) => expect[key]!.ToString();
             var wanted = new SectionPreviewLook(Said("siteTitle"), Said("pageTitle"), Said("background"), Said("text"),
-                                                Said("link"), Said("headerFont"), Said("bodyFont"));
+                                                Said("link"), Said("headerFont"), Said("bodyFont"), "Unit");
             var look = Look(one["config"]!.ToJsonString(), (int)one["section"]!);
             Assert.True(wanted == look, $"{one["name"]}: expected {wanted}, was {look}");
         }
@@ -59,14 +55,30 @@ public class SectionPreviewLookTests
                      ("settingsForLabel", CourseSettingsWording.SettingsForLabel),
                      ("sectionPreviewWelcome", CourseSettingsWording.SectionPreviewWelcome),
                      ("sectionPreviewWelcomeLink", CourseSettingsWording.SectionPreviewWelcomeLink),
-                     ("sectionPreviewStart", CourseSettingsWording.SectionPreviewStart),
-                     ("sectionPreviewStartLink", CourseSettingsWording.SectionPreviewStartLink),
+                     ("sectionPreviewStart", CourseSettingsWording.SectionPreviewStart("{unitWord}")),
+                     ("sectionPreviewStartLink", CourseSettingsWording.SectionPreviewStartLink("{unitWord}")),
                      ("sectionPreviewSearch", CourseSettingsWording.SectionPreviewSearch),
                  })
             Assert.Equal(wording[key]!.ToString(), said);
         Assert.Equal(wording["sectionPreviewSidebar"]!.AsArray().Select(n => n!.ToString()), CourseSettingsWording.SectionPreviewSidebar);
         Assert.Contains(CourseSettingsWording.SectionPreviewWelcomeLink, CourseSettingsWording.SectionPreviewWelcome);
-        Assert.Contains(CourseSettingsWording.SectionPreviewStartLink, CourseSettingsWording.SectionPreviewStart);
+    }
+
+    /// <summary>The page's second line uses the course's own word for a unit (Round 43 ruling 76), and is what the likeness draws.</summary>
+    [Fact]
+    public void TheStartLineUsesTheCoursesOwnUnitWord()
+    {
+        var cases = Rules["sectionPreviewLook"]!["startLineCases"]!.AsArray();
+        Assert.Equal(2, cases.Count);
+        foreach (var one in cases)
+        {
+            string word = Look(one!["config"]!.ToJsonString(), 1).UnitWord;
+            Assert.Equal(one["line"]!.ToString(), CourseSettingsWording.SectionPreviewStart(word));
+            Assert.Equal(one["link"]!.ToString(), CourseSettingsWording.SectionPreviewStartLink(word));
+            Assert.Contains(one["link"]!.ToString(), one["line"]!.ToString());
+        }
+        string row = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionPreviewRow.cs"));
+        Assert.Contains("Line(CourseSettingsWording.SectionPreviewStart(look.UnitWord), CourseSettingsWording.SectionPreviewStartLink(look.UnitWord))", row);
     }
 
     [Fact]

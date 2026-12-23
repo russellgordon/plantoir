@@ -11,14 +11,15 @@ namespace Plantoir.Core.Models;
 /// <param name="SiteTitle">At the top of the website's sidebar: "📚 ICS3U S2".</param>
 /// <param name="PageTitle">The front page's title.</param>
 /// <param name="Background">The scheme's LIGHT colours, in the dark theme too: it is a picture of a website.</param>
+/// <param name="UnitWord">The course's own word for a unit, in the second line of the page.</param>
 public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
                                         string Background, string Text, string Link,
-                                        string HeaderFont, string BodyFont)
+                                        string HeaderFont, string BodyFont, string UnitWord)
 {
     private const string StandardScheme = "quartz-standard";
 
     public static SectionPreviewLook For(CourseConfiguration config, int section,
-                                         IReadOnlyList<ColourScheme> schemes, CourseNameCatalog names)
+                                         IReadOnlyList<ColourScheme> schemes)
     {
         bool marker = config.ShowsSectionMarker(section);
         string siteTitle = config.Emoji(section) + " " + HeaderLabel(config.CourseCode, config.CustomShortName);
@@ -33,10 +34,10 @@ public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
         FontChoice fonts = config.Font(section);
         return new SectionPreviewLook(
             siteTitle,
-            CourseConfiguration.ComputedSiteTitle(CourseConfiguration.NameShown(config.CourseName, config.CourseCode, names.DefaultName), config.CourseCode,
+            CourseConfiguration.ComputedSiteTitle(config.ShownCourseName, config.CourseCode,
                                                   section, config.ShowsGradeInTitle(section), marker),
             Colour("light", "#faf8f8"), Colour("dark", "#2b2b2b"), Colour("secondary", "#284b63"),
-            fonts.Header, fonts.Body);
+            fonts.Header, fonts.Body, config.UnitWord);
     }
 
     /// <summary>

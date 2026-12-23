@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using FlaUI.Core.AutomationElements;
@@ -5,6 +6,7 @@ using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
 using FlaUI.Core.WindowsAPI;
+using Plantoir.Core.Assist;
 
 namespace Plantoir.UiTests;
 
@@ -100,5 +102,117 @@ public class RemoveAndRestoreAskNothingUiTests
                                    Patience, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(app.OpenDialog() is null, "Restore from Archive asked a question");
         Assert.True(back is not null, "the restored section is not selected in view");
+    }
+
+    // ---- Undo takes a removal's band away, Redo shows it again (Round 43 number 67) ----
+
+    private const string Band = "turnedOffDeployNotice";
+
+    private static int Schtasks(params string[] arguments)
+    {
+        var start = new ProcessStartInfo("schtasks.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (string argument in arguments) start.ArgumentList.Add(argument);
+        using var run = Process.Start(start)!;
+        run.StandardOutput.ReadToEnd();
+        run.StandardError.ReadToEnd();
+        run.WaitForExit();
+        return run.ExitCode;
+    }
+
+    /// <summary>A deploy of Section 2 set for a year from now, as Task Scheduler and the app's own files hold one; its task's name.</summary>
+    private static string SetADeployOfSectionTwo(DrivenApp app)
+    {
+        DateTimeOffset when = DateTimeOffset.Now.AddYears(1);
+        string name = TaskScheduling.NameFor("ICS3U", 2, app.WorkspacePath);
+        string job = TaskScheduling.JobPath(name);
+        Directory.CreateDirectory(Path.GetDirectoryName(job)!);
+        File.WriteAllText(job, ScheduledRun.WriteJob(new ScheduledRun.Job(name, app.WorkspacePath, "ICS3U", 2, when, [])));
+        string definition = Path.Combine(app.StateDirectory, "deploy-task.xml");
+        File.WriteAllText(definition, $"""
+            <?xml version="1.0" encoding="UTF-16"?>
+            <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+              <Triggers><TimeTrigger><StartBoundary>{when:yyyy-MM-ddTHH:mm:ss}</StartBoundary><Enabled>true</Enabled></TimeTrigger></Triggers>
+              <Actions><Exec><Command>{DrivenApp.ExecutablePath}</Command><Arguments>{TaskScheduling.RunArgument} "{name}"</Arguments></Exec></Actions>
+            </Task>
+            """, Encoding.Unicode);
+        Assert.Equal(0, Schtasks("/Create", "/F", "/TN", name, "/XML", definition));
+        return name;
+    }
+
+    /// <summary>File ▸ New Window's window, once its sidebar lists the course.</summary>
+    private static AutomationElement? SecondWindow(DrivenApp app)
+    {
+        IntPtr first = app.Window.Properties.NativeWindowHandle.Value;
+        return Look(() => app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId))
+            .FirstOrDefault(top => top.Properties.NativeWindowHandle.ValueOrDefault != first
+                                   && top.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-ICS3U")) is not null));
+    }
+
+    private static bool Shows(AutomationElement window, bool band) =>
+        Retry.WhileFalse(() =>
+        {
+            try { return window.FindFirstDescendant(cf => cf.ByAutomationId(Band)) is not null == band; }
+            catch (COMException) { return false; }
+        }, Patience, TimeSpan.FromMilliseconds(200)).Result;
+
+    /// <summary>
+    /// Edit ▸ Undo or Redo, once lit: a step with a deploy in it is judged by
+    /// asking Task Scheduler, off the window's thread, and the answer is drawn
+    /// when the menu opens.
+    /// </summary>
+    private static void ChooseOnceItIsLit(DrivenApp app, string item)
+    {
+        AutomationElement? lit = Retry.WhileNull(() => Look(() =>
+        {
+            CopyAPageEscapeUiTests.Front(app);
+            AutomationElement found = MenuBar.Open(app, "Edit", item)[item];
+            if (found.IsEnabled) return found;
+            Keyboard.Type(VirtualKeyShort.ESCAPE);
+            return null;
+        }), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500)).Result;
+        Assert.True(lit is not null, item + " stayed greyed");
+        DrivenApp.PressMenuItem(lit!);
+    }
+
+    [UiFact]
+    public void UndoTakesTheBandAwayAndRedoShowsItInBothWindowsOnTheFolder()
+    {
+        using var app = new DrivenApp(TwoSections);
+        string task = SetADeployOfSectionTwo(app);
+        try
+        {
+            CopyAPageEscapeUiTests.Front(app);
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_N);
+            var second = Retry.WhileNull(() => SecondWindow(app), TimeSpan.FromSeconds(30)).Result;
+            Assert.True(second is not null, "File > New Window opened no second window on the folder");
+
+            app.SelectSection("ICS3U", 2);
+            Press(app, VirtualKeyShort.DELETE);
+            Assert.True(Gone(app, Section), "Delete left Section 2 there");
+            Assert.True(Shows(app.Window, true), "the removal turned off a deploy and showed no band");
+            Assert.NotEqual(0, Schtasks("/Query", "/TN", task));
+
+            ChooseOnceItIsLit(app, "editUndo");
+            Assert.True(Shows(app.Window, false), "Undo left the band up");
+            Assert.Equal(0, Schtasks("/Query", "/TN", task));
+
+            ChooseOnceItIsLit(app, "editRedo");
+            Assert.True(Shows(app.Window, true), "Redo did not show the band again");
+            Assert.True(Shows(second!, true), "Redo did not show the band in the other window");
+
+            // Dismissed here, still up there: an Undo takes it from there, and a Redo shows it in both.
+            app.Find("dismissTurnedOffDeploy", "the band's Dismiss").AsButton().Invoke();
+            Assert.True(Shows(app.Window, false), "Dismiss left the band up");
+            Assert.True(Shows(second!, true), "Dismiss in one window took the band from the other");
+            ChooseOnceItIsLit(app, "editUndo");
+            Assert.True(Shows(second!, false), "Undo left the band up in the other window");
+            ChooseOnceItIsLit(app, "editRedo");
+            Assert.True(Shows(app.Window, true), "Redo did not show the band where it was dismissed");
+            Assert.True(Shows(second!, true), "the second Redo did not show the band in the other window");
+        }
+        finally
+        {
+            Schtasks("/Delete", "/F", "/TN", task);
+        }
     }
 }

@@ -35,11 +35,15 @@ public sealed record SettingsStrip(bool ReplacedSidebarChange, ImmutableList<Set
         ADeploy,
         /// <summary>A preview of the course, which the Preview button builds afresh.</summary>
         APreview,
-        /// <summary>The preview spoken of has stopped since: the button is greyed.</summary>
-        APreviewThatStopped,
     }
 
     // ---- Stored properties -----------------------------------------------------------
+
+    /// <summary>
+    /// The previews that were up at the latest write, so were made with the
+    /// earlier settings: each <see cref="PreviewLeases.Lease.Start"/>.
+    /// </summary>
+    public ImmutableList<Guid> OlderPreviews { get; init; } = ImmutableList<Guid>.Empty;
 
     public static readonly SettingsStrip Nothing = new(false, ImmutableList<ScheduledDeploy>.Empty, WhatIsRunning.Nothing);
 
@@ -57,17 +61,13 @@ public sealed record SettingsStrip(bool ReplacedSidebarChange, ImmutableList<Set
             {
                 case WhatIsRunning.ADeploy: sentences.Add(SavedSettings.SavedWhilePublishing); break;
                 case WhatIsRunning.APreview: sentences.Add(SavedSettings.SavedWhilePreviewing); break;
-                case WhatIsRunning.APreviewThatStopped: sentences.Add(SavedSettings.PreviewAgainNothingOpen); break;
             }
             return sentences;
         }
     }
 
     /// <summary>Whether the Preview button is there.</summary>
-    public bool OffersPreview => Running is WhatIsRunning.APreview or WhatIsRunning.APreviewThatStopped;
-
-    /// <summary>Whether the Preview button can be pressed.</summary>
-    public bool PreviewCanBePressed => Running == WhatIsRunning.APreview;
+    public bool OffersPreview => Running == WhatIsRunning.APreview;
 
     // ---- Functions -------------------------------------------------------------------
 
@@ -96,12 +96,22 @@ public sealed record SettingsStrip(bool ReplacedSidebarChange, ImmutableList<Set
     public SettingsStrip KeepingDeploysTo(IReadOnlyList<string> goesTo) =>
         this with { ScheduledDeploys = ScheduledDeploys.RemoveAll(deploy => !deploy.GoesTo.SequenceEqual(goesTo)) };
 
-    /// <summary>Preview was pressed: what is said about a preview is answered.</summary>
-    public SettingsStrip WithoutPreview() => OffersPreview ? this with { Running = WhatIsRunning.Nothing } : this;
+    /// <summary>Nothing more is said about a preview: Preview was pressed, or every older one has gone.</summary>
+    public SettingsStrip WithoutPreview() =>
+        OffersPreview ? this with { Running = WhatIsRunning.Nothing, OlderPreviews = ImmutableList<Guid>.Empty } : this;
 
-    /// <summary>The previews this speaks of have stopped.</summary>
-    public SettingsStrip OnceThePreviewStopped() =>
-        Running == WhatIsRunning.APreview ? this with { Running = WhatIsRunning.APreviewThatStopped } : this;
+    /// <summary>
+    /// The strip as it is true now: the sentence about a preview, and its
+    /// button, go once no preview made with the earlier settings is up
+    /// (Round 43 ruling 72). One started since is not such a preview.
+    /// </summary>
+    /// <param name="up">The course's previews that are up now.</param>
+    public SettingsStrip WhileOlderPreviewsAreUp(IReadOnlyList<PreviewLeases.Lease> up) =>
+        OffersPreview && OlderAmong(up).Count == 0 ? WithoutPreview() : this;
+
+    /// <summary>Of the previews that are up, the ones made with the earlier settings.</summary>
+    public IReadOnlyList<PreviewLeases.Lease> OlderAmong(IReadOnlyList<PreviewLeases.Lease> up) =>
+        up.Where(lease => OlderPreviews.Contains(lease.Start)).ToList();
 
     /// <summary>Where a course deploys, in the teacher's words.</summary>
     public static IReadOnlyList<string> DestinationsOf(CourseConfiguration configuration) =>

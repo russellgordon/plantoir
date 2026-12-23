@@ -35,7 +35,7 @@ public sealed class ReferenceSummaryView : UserControl
 
         var panel = new StackPanel { Spacing = 12, Padding = new Thickness(24), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
         panel.Children.Add(new TextBlock { Text = shown, Style = (Style)Application.Current.Resources["TitleTextBlockStyle"] });
-        if (course.Configuration.CourseName.Length > 0) panel.Children.Add(Line(course.Configuration.CourseName));
+        panel.Children.Add(Line(course.Configuration.ShownCourseName));
         panel.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 12,

@@ -144,9 +144,8 @@ public class QuestionDialogKeysUiTests
         Assert.True(Retry.WhileFalse(() => create.IsEnabled, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result,
                     $"Create never became available for {FreshCode}");
         var name = app.Find("newCourseNameBox", "the course name box");
-        Assert.True(Retry.WhileFalse(() => (name.Patterns.Value.Pattern.Value.Value ?? "").Trim().Length > 0,
-                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    "the course name was never filled in for " + FreshCode);
+        // A known code needs no name typed (Round 43 ruling 84): the box stays empty.
+        CourseSettingsAutosaveUiTests.IsEmptyAndHints(app, "newCourseNameBox", "Foundations of Math", "with " + FreshCode + " typed");
 
         // The list is drawn: Enter belongs to the field, never to Create Course.
         Assert.True(CopyAPageEscapeUiTests.ListIsDrawn(app), "the code list was put away before Enter was pressed");

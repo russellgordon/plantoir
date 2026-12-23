@@ -12,8 +12,10 @@ namespace Plantoir.Tests;
 /// kept only in its hidden original while something else holds its place, is
 /// renamed, never over anything, to the first free visible name beside it,
 /// the words before the extension; the trail line is written just before the
-/// rename; a place that cannot be read leaves it hidden and says nothing; a
-/// kept original beside its own page (a page changed in place) is left alone.
+/// rename; a place that cannot be read leaves it hidden and says nothing. A
+/// page changed in place is kept the same way once another program changed it
+/// (Round 43 number 58), and is left alone while it holds what the step wrote.
+/// The name can be seen in File Explorer: the Hidden attribute goes first.
 /// The folder's name and the page's come from ONE function.
 /// </summary>
 public sealed class UndoKeptPageUnderAVisibleNameTests
@@ -22,7 +24,7 @@ public sealed class UndoKeptPageUnderAVisibleNameTests
 
     private const string PagePath = "courses/TST1O/section1/Unit 1, Day 3.md";
     private const string FirstVisible = "courses/TST1O/section1/Unit 1, Day 3 (kept by Undo).md";
-    private const string SecondVisible = "courses/TST1O/section1/Unit 1, Day 3 (kept by Undo 2).md";
+    private const string SecondVisible = "courses/TST1O/section1/Unit 1, Day 3 (kept by Undo) 2.md";
     private const string TheEvent = "undo kept a page under a visible name";
 
     private static readonly byte[] Three = Encoding.UTF8.GetBytes("Three.\n");
@@ -57,7 +59,7 @@ public sealed class UndoKeptPageUnderAVisibleNameTests
     }
 
     /// <summary>
-    /// The first visible name taken: kept as <c>(kept by Undo 2)</c>, the
+    /// The first visible name taken: kept as <c>(kept by Undo) 2</c>, the
     /// taken file untouched, nothing written over the page at the place, and
     /// the one trail line said while the page was still hidden (the intent
     /// first). MUST FAIL with MOVEFILE_REPLACE_EXISTING passed, with the line
@@ -80,7 +82,7 @@ public sealed class UndoKeptPageUnderAVisibleNameTests
         (UndoTrailLine said, bool stillHidden) = Assert.Single(lines);
         Assert.Equal(TheEvent, ActivityTrail.KeyFor(said.Event));
         Assert.True(stillHidden, "the line was written after the rename");
-        Assert.Equal($"the undo list keeps the page {PagePath}, removed or moved away by a change that stopped, as {SecondVisible}, because something else now holds {PagePath}", said.Words);
+        Assert.Equal($"the undo list keeps the page {PagePath}, from a change that stopped, as {SecondVisible}, because something else now holds {PagePath}", said.Words);
     }
 
     /// <summary>
@@ -282,7 +284,7 @@ public sealed class UndoKeptPageUnderAVisibleNameTests
         List<UndoTrailLine> said;
         lock (scribe.TrailLines) said = scribe.TrailLines.ToList();
         UndoTrailLine kept = Assert.Single(said, line => ActivityTrail.KeyFor(line.Event) == TheEvent);
-        Assert.Equal($"the undo list keeps the page {PagePath}, removed or moved away by a change that stopped, as {FirstVisible}, because something else now holds {PagePath}", kept.Words);
+        Assert.Equal($"the undo list keeps the page {PagePath}, from a change that stopped, as {FirstVisible}, because something else now holds {PagePath}", kept.Words);
     }
 
     /// <summary>One naming function: a folder's words after its whole name, a page's before its extension.</summary>
@@ -290,9 +292,9 @@ public sealed class UndoKeptPageUnderAVisibleNameTests
     public void TheFolderAndThePageAreNamedByOneFunction()
     {
         Assert.Equal("extra (kept by Undo)", UndoSwap.VisibleName("extra", 1));
-        Assert.Equal("extra (kept by Undo 2)", UndoSwap.VisibleName("extra", 2));
+        Assert.Equal("extra (kept by Undo) 2", UndoSwap.VisibleName("extra", 2));
         Assert.Equal("Unit 1, Day 3 (kept by Undo).md", UndoSwap.VisibleName("Unit 1, Day 3.md", 1, isAPage: true));
-        Assert.Equal("Unit 1, Day 3 (kept by Undo 3).md", UndoSwap.VisibleName("Unit 1, Day 3.md", 3, isAPage: true));
+        Assert.Equal("Unit 1, Day 3 (kept by Undo) 3.md", UndoSwap.VisibleName("Unit 1, Day 3.md", 3, isAPage: true));
     }
 
     /// <summary>
@@ -345,5 +347,137 @@ public sealed class UndoKeptPageUnderAVisibleNameTests
         Assert.True(UndoRecovery.KeepPagesWhosePlaceIsTaken(step, root, lines.Add));
         Assert.True(File.Exists(removedKept), "a kept original that is a copy of its place was renamed");
         Assert.Empty(lines);
+    }
+
+    // MARK: - An edited page another program changed (Round 43 number 58)
+
+    private const string OtherPage = "courses/TST1O/section1/Unit 1, Day 4.md";
+    private static readonly byte[] ThreeEdited = Encoding.UTF8.GetBytes("Three, edited by the step.\n");
+    private static readonly byte[] Four = Encoding.UTF8.GetBytes("Four.\n");
+
+    /// <summary>
+    /// A step on two pages by a process that is gone, killed with Day 3 swapped
+    /// in and Day 4 not yet; the swap itself kept and hid Day 3's original.
+    /// </summary>
+    private static string AStepKilledAfterItsFirstPage(UndoScribe scribe)
+    {
+        scribe.WritePage("A", PagePath, Three);
+        scribe.WritePage("A", OtherPage, Four);
+        var killed = new UndoSeams { StopsHere = (point, index) => point == "beforeSwap" && index == 1 };
+        UndoOutcome stopped = scribe.Door(killed, UndoScribe.AProcessThatIsGone)
+            .Perform(scribe.Draft("A", [(PagePath, ThreeEdited), (OtherPage, Encoding.UTF8.GetBytes("Four, edited.\n"))]));
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, stopped.Kind);
+        long seq = scribe.Fold().Steps.Keys.Max();
+        Assert.Equal(ThreeEdited, scribe.Page("A", PagePath));
+        string kept = Assert.Single(UndoRecovery.KeptOriginalFiles(scribe.Fold().Steps[seq].Step, scribe.FullPath("A", PagePath)));
+        Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.Hidden), "the swap did not hide the kept original: the case is not laid");
+        lock (scribe.TrailLines) scribe.TrailLines.Clear();
+        return kept;
+    }
+
+    private static List<string> SaidOfAKeptPage(UndoScribe scribe)
+    {
+        var said = new List<string>();
+        lock (scribe.TrailLines)
+        {
+            foreach (UndoTrailLine line in scribe.TrailLines)
+            {
+                if (ActivityTrail.KeyFor(line.Event) == TheEvent) said.Add(line.Words);
+            }
+        }
+        return said;
+    }
+
+    /// <summary>
+    /// Killed, then the edited page changed by another program: recovery keeps
+    /// the page as it was before the step under the visible name, shown by
+    /// File Explorer (not Hidden), leaves the other program's page, and a
+    /// second recovery makes no second copy. MUST FAIL with edited pages not
+    /// looked at, and with the Hidden attribute left on.
+    /// </summary>
+    [Fact]
+    public void AnEditedPageAnotherProgramChangedIsKeptUnderANameTheTeacherCanFind()
+    {
+        using var scribe = new UndoScribe();
+        string kept = AStepKilledAfterItsFirstPage(scribe);
+        scribe.WritePage("A", PagePath, SomeoneElses);
+
+        scribe.Door().Recover();
+
+        Assert.Equal(Three, scribe.Page("A", FirstVisible));
+        Assert.False(File.GetAttributes(scribe.FullPath("A", FirstVisible)).HasFlag(FileAttributes.Hidden), "File Explorer does not show the kept page");
+        Assert.Equal(SomeoneElses, scribe.Page("A", PagePath));
+        Assert.Equal(Four, scribe.Page("A", OtherPage));
+        Assert.False(File.Exists(kept), "the page is still under its hidden name");
+        Assert.Equal([$"the undo list keeps the page {PagePath}, from a change that stopped, as {FirstVisible}, because something else now holds {PagePath}"], SaidOfAKeptPage(scribe));
+
+        scribe.Door().Recover();
+        Assert.Null(scribe.Page("A", SecondVisible));
+        Assert.Single(SaidOfAKeptPage(scribe));
+    }
+
+    /// <summary>The same with that name taken by a page of the teacher's: kept as "(kept by Undo) 2", theirs untouched.</summary>
+    [Fact]
+    public void AnEditedPageIsKeptAsNumberTwoWhenItsNameIsTaken()
+    {
+        using var scribe = new UndoScribe();
+        AStepKilledAfterItsFirstPage(scribe);
+        scribe.WritePage("A", PagePath, SomeoneElses);
+        scribe.WritePage("A", FirstVisible, Earlier);
+
+        scribe.Door().Recover();
+
+        Assert.Equal(Earlier, scribe.Page("A", FirstVisible));
+        Assert.Equal(Three, scribe.Page("A", SecondVisible));
+        Assert.Equal(SomeoneElses, scribe.Page("A", PagePath));
+    }
+
+    /// <summary>A page nobody changed is put back and leaves no visible copy.</summary>
+    [Fact]
+    public void AnEditedPageNobodyChangedIsPutBackWithNoSecondCopy()
+    {
+        using var scribe = new UndoScribe();
+        AStepKilledAfterItsFirstPage(scribe);
+
+        scribe.Door().Recover();
+
+        Assert.Equal(Three, scribe.Page("A", PagePath));
+        Assert.Null(scribe.Page("A", FirstVisible));
+        Assert.Empty(SaidOfAKeptPage(scribe));
+    }
+
+    /// <summary>
+    /// Only a page gets a second copy: a settings file another program changed
+    /// does not, and a page that cannot be read now waits for a later try.
+    /// MUST FAIL with the .md test removed, and with a held page passed over as settled.
+    /// </summary>
+    [Fact]
+    public void ASettingsFileGetsNoCopyAndAHeldPageWaits()
+    {
+        using var scribe = new UndoScribe();
+        const string SettingsFile = "courses/TST1O/settings.json";
+        scribe.WritePage("A", PagePath, Three);
+        scribe.WritePage("A", SettingsFile, Earlier);
+        long seq = scribe.Step("A", [(PagePath, ThreeEdited), (SettingsFile, Four)])!.Value;
+        UndoStep step = scribe.Fold().Steps[seq].Step;
+        string keptPage = UndoSwap.BesidePath(scribe.FullPath("A", PagePath), $"{seq}-apply", "orig");
+        string keptSettings = UndoSwap.BesidePath(scribe.FullPath("A", SettingsFile), $"{seq}-apply", "orig");
+        File.WriteAllBytes(keptPage, Three);
+        File.WriteAllBytes(keptSettings, Earlier);
+        scribe.WritePage("A", PagePath, SomeoneElses);
+        scribe.WritePage("A", SettingsFile, SomeoneElses);
+        var lines = new List<UndoTrailLine>();
+
+        using (new FileStream(scribe.FullPath("A", PagePath), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.False(UndoRecovery.KeepPagesWhosePlaceIsTaken(step, scribe.FullPath("A", ""), lines.Add), "a held page was passed over as settled");
+        }
+        Assert.True(File.Exists(keptPage));
+        Assert.Empty(lines);
+
+        Assert.True(UndoRecovery.KeepPagesWhosePlaceIsTaken(step, scribe.FullPath("A", ""), lines.Add));
+        Assert.Equal(Three, scribe.Page("A", FirstVisible));
+        Assert.True(File.Exists(keptSettings), "a settings file was given a visible copy");
+        Assert.Single(lines);
     }
 }

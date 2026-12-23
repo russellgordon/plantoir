@@ -160,10 +160,27 @@ public sealed class WindowFolderState
     /// <param name="shownCode">The code the sidebar shows for the course.</param>
     public void NoteRemoved(CourseRemoval removal, string shownCode, IReadOnlyList<int> deploysTurnedOff)
     {
-        if (deploysTurnedOff.Count > 0) _turnedOffDeployBanners.Add(new TurnedOffDeployBanner(shownCode, removal.SectionNumber));
+        if (deploysTurnedOff.Count > 0) _turnedOffDeployBanners.Add(new TurnedOffDeployBanner(shownCode, removal));
         if (removal.TakesAway(Selection)) Selection = null;
     }
 
     /// <summary>One band's Dismiss: it goes, the others stay.</summary>
     public void Dismiss(TurnedOffDeployBanner banner) => _turnedOffDeployBanners.Remove(banner);
+
+    /// <summary>
+    /// A removal was undone or redone, in any window on this folder (Round 43
+    /// number 67): its newest band goes, or a band is shown again. An earlier
+    /// removal of the same course, since restored, keeps its own.
+    /// </summary>
+    /// <param name="shownCode">The code the sidebar shows for the course.</param>
+    public void Follow(RemovalBannerMove move, string shownCode)
+    {
+        if (move.IsShown)
+        {
+            _turnedOffDeployBanners.Add(new TurnedOffDeployBanner(shownCode, move.Removal));
+            return;
+        }
+        int newest = _turnedOffDeployBanners.FindLastIndex(banner => banner.Removal == move.Removal);
+        if (newest >= 0) _turnedOffDeployBanners.RemoveAt(newest);
+    }
 }

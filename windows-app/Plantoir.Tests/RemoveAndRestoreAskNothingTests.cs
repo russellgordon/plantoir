@@ -2,13 +2,14 @@ using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Tests;
 
 /// <summary>
 /// #1002 (Round 42 numbers 3, 4, 22 and 24): Remove Course, Remove Section and
 /// Restore from Archive happen at once; a removal that turned off a deploy set
-/// for later says so in a band that stays until dismissed; what was restored
+/// for later says so in a band that stays until dismissed or undone (Round 43 number 67); what was restored
 /// is selected where it can be seen. The mac's
 /// <c>RemoveAndRestoreAskNothingTests.swift</c>. The window is WinUI, so what
 /// it puts up is read from its source, as <see cref="RemovalQuestionsContractTests"/> does.
@@ -139,7 +140,7 @@ public sealed class RemoveAndRestoreAskNothingTests : IDisposable
     }
 
     [Fact]
-    public void ABandStaysThroughAnotherRowAndGoesOnlyByItsOwnDismissOrTheFolder()
+    public void ABandStaysThroughAnotherRowAndGoesByItsOwnDismissOrTheFolder()
     {
         ACourse(1);
         WindowFolderState window = AWindow(null);
@@ -155,6 +156,145 @@ public sealed class RemoveAndRestoreAskNothingTests : IDisposable
         window.PointAt(Path.Combine(_root, "another"));
         Assert.Empty(window.TurnedOffDeployBanners);
         Assert.Equal(Words["turnedOffBannerDismiss"]!.ToString(), TurnedOffDeployBanner.DismissButton);
+    }
+
+    // ---- Undo takes a removal's band away, Redo shows it again (Round 43 number 67) ----
+
+    /// <summary>A window on a folder, as an Undo's result is shown in it, holding its bands in the app's own <see cref="WindowFolderState"/>.</summary>
+    private sealed class AnOpenWindow : IWindowShowingAnUndo
+    {
+        public AnOpenWindow(string folder)
+        {
+            State.PointAt(folder);
+            Courses = Workspace.DiscoverCourses(folder);
+        }
+
+        public WindowFolderState State { get; } = new();
+        public string? WorkingFolder => State.FolderPath;
+        public IReadOnlyList<Course> Courses { get; private set; }
+        public SidebarSelection? Selection { get => State.Selection; set => State.Selection = value; }
+        public string[] Sentences => [.. State.TurnedOffDeployBanners.Select(banner => banner.Sentence)];
+
+        public void ReadTheCoursesAgainKeepingUnsavedEdits() => Courses = Workspace.DiscoverCourses(WorkingFolder!);
+        public void MoveTheRemovalBanner(RemovalBannerMove move, string shownCode) => State.Follow(move, shownCode);
+        public void TellTheUndoResultWasShown() { }
+    }
+
+    private UndoForThisProcess? _list;
+
+    private UndoForThisProcess List => _list ??= new UndoForThisProcess(Path.Combine(_root, "undo-list"), null);
+
+    private void MakeACourse(string code, params int[] sections)
+    {
+        FakeScheduler.WorkingFolderWith(_root, "wf", code,
+            $$"""{ "course_code": "{{code}}", "section_numbers": [{{string.Join(",", sections)}}], "deploy_target": "netlify" }""");
+        foreach (int section in sections) Directory.CreateDirectory(Path.Combine(Courses, code, "section" + section));
+        File.WriteAllText(Path.Combine(Folder, Workspace.MarkerLauncher), "");
+    }
+
+    private void SetADeploy(string code, int section)
+    {
+        string program = Path.Combine(_root, "deploy.ps1");
+        File.WriteAllText(program, "# stub");
+        _scheduler.Definitions[_scheduler.AddNew(Folder, code, section, DateTimeOffset.Now.AddDays(3))] =
+            "<Task><Actions><Exec><Command>" + program + "</Command></Exec></Actions></Task>";
+    }
+
+    private void RemoveIn(AnOpenWindow window, string code, int? section)
+    {
+        Course course = ScheduledRun.ReadCourse(Folder, code)!;
+        CourseRemoval removal = CourseRemoval.Of(course, section);
+        var turnedOff = new List<int>();
+        if (removal.SectionNumber is int number) CourseArchiver.ArchiveAndRemoveSection(course, number, Courses, List, deploysTurnedOff: turnedOff);
+        else CourseArchiver.ArchiveAndRemoveCourse(course, Courses, List, deploysTurnedOff: turnedOff);
+        window.State.NoteRemoved(removal, ReferenceCourse.ShownCode(course), turnedOff);
+        window.ReadTheCoursesAgainKeepingUnsavedEdits();
+    }
+
+    /// <summary>Edit ▸ Undo or Redo as the window chooses it: the menu's own move, then its result in every window.</summary>
+    private async Task Choose(bool backward, params AnOpenWindow[] windows)
+    {
+        var menu = new EditMenuUndo(new EditUndoMenu(() => Folder, _ => List), null);
+        await menu.Refresh();
+        (EditMenuItemShown undo, EditMenuItemShown redo) = menu.Shown(Folder, null, null);
+        EditMenuChoice choice = await menu.Choose(backward, backward ? undo : redo, null);
+        Assert.True(choice.MovedTheStep, $"{(backward ? "Undo" : "Redo")} moved nothing: {choice.Said?.Message}");
+        UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, windows[0], windows, choice.RemovalBanner);
+    }
+
+    /// <summary>
+    /// Every window on the folder follows, one that dismissed the band or
+    /// never had it included; another removal's band and a window on another
+    /// folder do not. MUST FAIL with only the choosing window moved.
+    /// </summary>
+    [Fact]
+    public async Task UndoTakesARemovalsBandAwayAndRedoShowsItInEveryWindowOnTheFolder()
+    {
+        MakeACourse("ICS3U", 1);
+        MakeACourse("ICS4U", 1, 2);
+        SetADeploy("ICS3U", 1);
+        SetADeploy("ICS4U", 2);
+        var first = new AnOpenWindow(Folder);
+        var second = new AnOpenWindow(Folder);
+        var elsewhere = new AnOpenWindow(Path.Combine(_root, "another"));
+        AnOpenWindow[] all = [first, second, elsewhere];
+        string course = Banner("ICS3U"), section = Banner("ICS4U Section 2");
+        RemoveIn(first, "ICS3U", null);
+        RemoveIn(first, "ICS4U", 2);
+        Assert.Equal([course, section], first.Sentences);
+
+        await Choose(true, all);
+        Assert.Equal([course], first.Sentences);
+
+        await Choose(false, all);
+        Assert.Equal([course, section], first.Sentences);
+        Assert.Equal([section], second.Sentences);
+        Assert.Empty(elsewhere.Sentences);
+
+        first.State.Dismiss(first.State.TurnedOffDeployBanners[1]);
+        await Choose(true, all);
+        Assert.Equal([course], first.Sentences);
+        Assert.Empty(second.Sentences);
+        await Choose(false, all);
+        Assert.Equal([course, section], first.Sentences);
+    }
+
+    /// <summary>A course code with a space, which the deploy's own name writes as a dash. MUST FAIL with the course read from the deploy's name.</summary>
+    [Fact]
+    public async Task ACourseWithASpaceInItsCodeIsFollowedByItsOwnName()
+    {
+        MakeACourse("CS CLUB", 1);
+        SetADeploy("CS CLUB", 1);
+        var window = new AnOpenWindow(Folder);
+        RemoveIn(window, "CS CLUB", null);
+        Assert.Equal([Banner("CS CLUB")], window.Sentences);
+
+        await Choose(true, window);
+        Assert.Empty(window.Sentences);
+        await Choose(false, window);
+        Assert.Equal([Banner("CS CLUB")], window.Sentences);
+    }
+
+    /// <summary>A removal that turned nothing off has no band to show again.</summary>
+    [Fact]
+    public async Task ARedoneRemovalThatTurnedNothingOffShowsNoBand()
+    {
+        MakeACourse("ICS3U", 1);
+        var window = new AnOpenWindow(Folder);
+        RemoveIn(window, "ICS3U", null);
+        await Choose(true, window);
+        await Choose(false, window);
+        Assert.False(Directory.Exists(Path.Combine(Courses, "ICS3U")));
+        Assert.Empty(window.Sentences);
+    }
+
+    /// <summary>The window draws its bands again when it is told of an Undo, and every way in hands the move on.</summary>
+    [Fact]
+    public void TheWindowDrawsTheBandsAgainAfterAnUndo()
+    {
+        string edit = Source("MainWindow.EditMenu.cs");
+        Assert.Contains("RefreshTurnedOffDeployNotices();", Method(edit, "private void ShowTheUndoResultHere()"));
+        Assert.Equal(edit.Split("UndoResultShown.ShowTheResult(").Length, edit.Split("WorkspaceViewModel.WindowModels, choice.RemovalBanner);").Length);
     }
 
     /// <summary>Only Obsidian is asked about, and a restore asks nothing.</summary>

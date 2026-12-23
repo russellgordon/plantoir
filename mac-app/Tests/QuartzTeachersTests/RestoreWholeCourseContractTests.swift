@@ -532,7 +532,6 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.notRestoredTitle(course: "ICS3U"), try filled("notRestoredTitle"))
         XCTAssertEqual(RestoreWholeCourseWording.safetyCopyBlockedByAnOpenFile(course: "ICS3U", name: "notes.md"), try filled("safetyCopyBlockedByAnOpenFile", name: "notes.md"))
         XCTAssertEqual(RestoreWholeCourseWording.tryAgainButton, try filled("tryAgainButton"))
-        XCTAssertEqual(RestoreWholeCourseWording.safetyCopyBlockedByAnOpenFileAssistant(course: "ICS3U", name: "notes.md"), try filled("safetyCopyBlockedByAnOpenFileAssistant", name: "notes.md"))
         XCTAssertEqual(RestoreWholeCourseWording.notEnoughSpace(course: "ICS3U", size: "1.2 GB"), try filled("notEnoughSpace", size: "1.2 GB"))
         XCTAssertEqual(RestoreWholeCourseWording.ranOutOfSpace(course: "ICS3U"), try filled("ranOutOfSpace"))
         XCTAssertEqual(RestoreWholeCourseWording.stoppedPartWay(course: "ICS3U", keptAt: keptAt), try filled("stoppedPartWay"))

@@ -110,9 +110,10 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
   - **The strip** (`SettingsStrip`, `savingSettings.theStrip`) is kept as
     facts, not text: the sidebar list replaced from elsewhere, deploys set for
     later, then what is running, with a Preview button that stops and starts
-    every open preview of the course in whichever window (greyed, with
-    `settingsPreviewAgainNothingOpen`, the moment the last one stops:
-    `CourseActivity.PreviewChanged`). A later write
+    every preview of the course made with the earlier settings, in whichever
+    window. That sentence and its button go once the last such preview has
+    stopped or been built again (`PreviewLeases.Lease.Start` tells one start
+    from the next; `CourseActivity.PreviewChanged`). A later write
     keeps what is still true; where a deploy will go is kept only while it is
     set for the same moment and the course still deploys there, and goes at an
     Undo or another window's write (`ShowTheSettingsReadAgain`).
@@ -130,9 +131,9 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
   - Nothing on the page asks the disk on the window's thread for this: the
     deploys set for later and the Account ID are read beside the write.
   - A typed value that cannot be kept puts itself right as its edit ends, with
-    nothing said (`CourseConfiguration.PutRightAtTheEndOfAnEdit`): an emptied
-    course name takes its code's title, else the code; a custom domain that
-    cannot be an address goes back to the last good one.
+    nothing said (`CourseConfiguration.PutRightAtTheEndOfAnEdit`): a course
+    name of only spaces becomes no name; a custom domain that cannot be an
+    address goes back to the last good one.
   - **Leaving ends the edit as Enter does** (`leaving`): `WriteWhatIsBeingTyped`
     from the window's Closing, from its Deactivated, and from
     `App.FinishWhatIsTypedInEveryWindow` before an update's installer starts
@@ -141,6 +142,21 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
     begin a failed write again. On switching app a half-typed web address
     stays in its box, not written. What waited for a restore or a rename is
     written when that ends, though its field still has the keyboard.
+- **A course may have no name (Round 43 rulings 52 and 84, the mac's).** An
+  emptied name is "" in the file and stays empty in its box, as one Undo step;
+  one that was already empty is given back as it was stored, so nothing is
+  written. `CourseConfiguration.NameShown` is the one rule for what is shown
+  instead: the short title looked up for the code, else the code. The boxes in
+  Course Settings and New Course show it as their placeholder, and everything
+  that shows or searches a name reads `ShownCourseName`
+  (`CourseNameShownTests.OnlyTheBoxAndTheFileReadTheNameItself` refuses any
+  other reader). The titles are built into Plantoir.Core
+  (`CourseNameCatalog.Shared`), because `plantoir-mcp` and Core's own writers
+  of front pages need them and have no path to the app's `Toolchain` folder.
+  New Course never fills the name in: a suggested-name button does, and that
+  name goes again when the code changes (`FollowTheCodeInTheName`). Create
+  Course is the default button with no name typed only for a known code
+  (`NameIsSettled`), so Enter never makes a club with no name.
 - **The acts read the saved file (#357 / mac #335).** `SavedSettings.Read` at
   the Deploy press (and the assistant pressing it) and in the schedule sheet
   (on open and again at the press); unreadable refuses with
@@ -7683,8 +7699,8 @@ window of that process and ends it, and everything still naming the folder
   `website/shots/marketing/folders.json` by `demo_folders.provision_courses_argument`
   and `reference_copy_argument` since #459, never written in the script) sets a folder up and makes
   each course through the New Course panel (`AutoCreate`, after the code is
-  filled in as typed, so the course gets the name a teacher is offered — the
-  first folder made without that was called "Course Website"), then keeps a
+  filled in as typed; the course has no name of its own and is shown by its
+  code's title), then keeps a
   reference copy with Keep a Copy for Reference's own `ReferenceCopier`. The
   College Board scenes use the mac's ICS3U, ICS4U and ICS3U-2025, copied in
   (every picture's path bar shows `~/Desktop/Teaching`, as the mac's do: the
@@ -16726,7 +16742,7 @@ remnant as a staged file and never puts it back; `recoveryCases` with
 `halfDeleteTheGoneFolder`, a delete cut short at the kill point
 `whileDeletingAFolder`); and **a folder set aside whose place something
 else holds is renamed to a visible name beside it**, `<name> (kept by
-Undo)`, then `(kept by Undo 2)` and on, never over anything, with the trail
+Undo)`, then `(kept by Undo) 2` and on, never over anything, with the trail
 line written just before the rename (`recoveryCases` with
 `visibleNameTaken` and `recoveryStopsAfterTheTidy`, a recovery that dies
 after it has tidied and before it writes to the list). A place that cannot
@@ -17938,7 +17954,7 @@ before W7 (U3) and W8 (U4).
   cannot be renamed on Windows: taking it out is refused `fileIsInUse`, the
   folder whole in its place, the list kept (`UndoOpKindsContractTests`).
 - **A folder set aside by a stopped step** is never deleted: put back when its
-  place is free, otherwise kept as `<name> (kept by Undo)`, `(kept by Undo 2)`
+  place is free, otherwise kept as `<name> (kept by Undo)`, `(kept by Undo) 2`
   and on, the trail line `undo found a folder set aside` written just before
   the rename. A pruning hold has no trail sink, so a folder it puts back says
   nothing there; recovery and the closed-step tidy say it.
@@ -18599,7 +18615,7 @@ What is true of the Mac now, for W8b pieces 21 and 22 to copy (the rows are held
 - **A place handed over within a step (built on Windows in W8b-21a1 to 21a6 and 21c, 2026-11-27; see "What W8b window D did" below).** An earlier op leaves a place and a later op fills it, at least one a move: judged free for its filler going forward, free for its leaver going back, judged together by recovery, readable, and made in an order where each handed-over place is left before it is filled. Nothing of it is owed now; the held reason is gone from the ledger.
 - **A relinking move (`Reason899W8RelinkedLink`).** `linkShaBefore` and `linkShaAfter`, different, are a move's only blobs; each side is judged by its own text (`lstat` and `readlink`, never followed); swapped as make a staged link, rename it in exclusively, remove the old link once re-read; killed inside, recovery settles it whole.
 - **Recovery's rule for a link just made.** A link is removed only when every link move before it holds its end state and every link move after it holds its start state; plain moves are constraints, and only a relink can be the one in flight. At most one link is removed for the whole step: the just-made link (`to` going forward, `from` for an Undo) of the last relink that passes, or none. The order is the swap order (index order going forward, reversed for an Undo). The journal writes no line inside a step. Standing gap: an identical link made by a third party during the downtime.
-- **A kept original under a visible name.** A page recovery finds only in its hidden kept original, because something else now holds its place, is kept beside it as `Unit 1, Day 3 (kept by Undo).md`, then `(kept by Undo 2)`, with the trail line written first. Built on Windows in W8b-21c, 21c2 and review 2 (see "What W8b window D did").
+- **A kept original under a visible name.** A page recovery finds only in its hidden kept original, because something else now holds its place, is kept beside it as `Unit 1, Day 3 (kept by Undo).md`, then `Unit 1, Day 3 (kept by Undo) 2.md`, with the trail line written first. A page the step changed in place is kept the same way once another program has changed it (Round 43 number 58, 2026-12-23): only a `.md` page, never a settings file. The swap marks a kept original Hidden, so `UndoSwap.RenameToAVisibleName` takes that off a page before the rename; without it File Explorer would not show the file under its new name. The swap hides no folder, so a folder's Hidden is the teacher's own and stays. Built on Windows in W8b-21c, 21c2 and review 2 (see "What W8b window D did").
 - **Not built yet on the Mac, so Windows copies none of it:** the same-place relink of an in-between link (ruling 6); an EARLIER class's link to a renamed page is not yet re-pointed (ruled 2026-11-26: it will be); two classes linked to one shared lesson keep the last date written (ruled: it will keep the first class's date).
 
 ### What W8 pieces 1 to 4 did (2026-11-26)
@@ -18694,7 +18710,7 @@ Windows' copy of the Mac's U4b3 doors 1 to 6, one invariant a piece. Windows nee
 - **Readable (21a4).** `UndoStep.WholeOpsStandAlone` (called by `ReadStep`; `UndoFormat.ShapeIsKnown` stays the per-op check) accepts exactly the pairs of `opKinds.wholeOps`' second exception: a step that carries an edit or hands one place over twice is refused, and an overlap is passed over only between exactly a pair's two ops. A filler before its leaver, a folder's move whose place is then written, and a third op at, inside or above the place are refused. "Two pairs name the same place" matters on its own only when the leavers are not whole ops (two removals handing one place to one move).
 - **A killed step settles whole (21a5).** `UndoRecovery.PlacesShown(step)` names each place as a plain path in the in-use and cannot-tell-now refusals, the `interrupted` line's `paths`, the trail's counts and `FilesInTheWay`; the put-back count stays the swap targets' count. The door's vet judges a handed-over file op on the folders above it, and Windows' second vet at Undo and Redo (`ready.InOrder` to `StaysInside`) judges a handed-over file by the plan's own `HandedOver` set, so a Redo of a step handing over a link leading out is not refused `changedSince`. Harness `w8b-handover-kill` (shapes A and B, the step, its Undo and its Redo, killed before each swap) leaves nothing staged and settles the step as the disk shows.
 - **The action step hands a place over (21a6).** `UndoActionStep` with `MoveLink`: the place a link's move leaves reads as free until a new file is written there (never read through the leaving link); the link's new place, in the same folder, is read and written as the file the link leads to (`UndoLinks.FileALinkLeadsTo`, link by link up to 32 hops, the target as stored, `/` read as `\`, lexical, nothing opened, so a Mac-form `../library/Day 2.md` that Windows does not open leads to its file); a write at the new place of a link moved to ANOTHER folder refuses the action, `cannotTellNow`, before anything changes; `Remove` is never redirected. The ops, recorded (`MakeAsOps`) and unrecorded (`WritePlainlyQuietly`), are in handing-over order (`InHandingOverOrder`, `LaterLeaver`). Windows has no `markdownFiles(under:onDisk:)` on the step: piece 22 must not list the left place or the link's new place through the disk when it walks pages to rewrite `[[links]]`. `CourseConfiguration.FileALinkLeadsTo` (U4a's Save) still follows with `File.ResolveLinkTarget`; whether it should call `UndoLinks.FileALinkLeadsTo` is open. Review 1 LOW 1: recovery no longer asks "leads out of the working folder" of a whole op's side its handover judges free.
-- **A kept page keeps a visible name (21c, 21c2, review 2).** `UndoRecovery.KeepPagesWhosePlaceIsTaken`, called from `TidyClosedSteps` (new `live` parameter; the step is not noted tidied while a place cannot be read) and in the couldNotPutBack arm of the settle, renames a kept original file beside a place an op leaves or fills whole, not a copy of what that place holds while something else holds it, to `Unit 1, Day 3 (kept by Undo).md`, then `(kept by Undo 2)`, by `UndoSwap.RenameToAVisibleName` (one naming loop, also used by the folder's `PutBackOrKeepVisibly`; `UndoSwap.VisibleName(place, number, isAPage)`; `MoveFileEx` without replace). Shadow never calls it. The event is `ActivityTrail.Event.UndoKeptAPageUnderAVisibleName` ("undo kept a page under a visible name"), `UndoTrail.KeptAPageWords`, written just before the rename. 21c2: the two "U4b3 kept-original-named" rows failed because recovery read Day 2 through the link the step had not yet moved, which a Mac-form link does not open on Windows (cannot tell, so the step stayed `begun` and never reached the tidy); `UndoCurrent.ReadWithoutFollowingALink` now returns `UndoCurrent.NotAFile` for a link at the place, and only `UndoRecovery.FileStates` and `UndoSwap.IsACopyOfItsPlace` read with it, so a link at the place is never a copy (review 2 MEDIUM 1; the U3c plain tidy `TidyPlainLeftoversOfTheGone` keeps a `-orig` beside a link too, as the Mac's lstat copy check does). The door's plan and the swap still read a page through a link; piece 22 asks whether `UndoCurrent.Read` can stop following links everywhere.
+- **A kept page keeps a visible name (21c, 21c2, review 2).** `UndoRecovery.KeepPagesWhosePlaceIsTaken`, called from `TidyClosedSteps` (new `live` parameter; the step is not noted tidied while a place cannot be read) and in the couldNotPutBack arm of the settle, renames a kept original file beside a place an op leaves or fills whole, not a copy of what that place holds while something else holds it, to `Unit 1, Day 3 (kept by Undo).md`, then `(kept by Undo) 2`, by `UndoSwap.RenameToAVisibleName` (one naming loop, also used by the folder's `PutBackOrKeepVisibly`; `UndoSwap.VisibleName(place, number, isAPage)`; `MoveFileEx` without replace). Shadow never calls it. The event is `ActivityTrail.Event.UndoKeptAPageUnderAVisibleName` ("undo kept a page under a visible name"), `UndoTrail.KeptAPageWords`, written just before the rename. 21c2: the two "U4b3 kept-original-named" rows failed because recovery read Day 2 through the link the step had not yet moved, which a Mac-form link does not open on Windows (cannot tell, so the step stayed `begun` and never reached the tidy); `UndoCurrent.ReadWithoutFollowingALink` now returns `UndoCurrent.NotAFile` for a link at the place, and only `UndoRecovery.FileStates` and `UndoSwap.IsACopyOfItsPlace` read with it, so a link at the place is never a copy (review 2 MEDIUM 1; the U3c plain tidy `TidyPlainLeftoversOfTheGone` keeps a `-orig` beside a link too, as the Mac's lstat copy check does). The door's plan and the swap still read a page through a link; piece 22 asks whether `UndoCurrent.Read` can stop following links everywhere.
 - **Ledger.** The held reason for the handed-over place is gone (every row it held passes), `keptPageLines` is in `KeysChecked`, the `ActivityTrailEvents` row for the kept-page event is cleared. `Reason899W8bLinkedClassPage` named the door and the step's handing over as built (a constant since removed by #1055).
 - **Tests.** `UndoHandedOverPlaceTests`, `UndoActionStepLinkTests`, `UndoKeptPageUnderAVisibleNameTests`, rows in `UndoStackContractTests` and `UndoRecoveryContractTests`; the PC run on the last head passed 1471 of 1472 with one skip (`ARecordFolderThatDeniesListingCannotTell`: over SSH the PC's account passes a deny entry; `Proposed_ARecordFolderThatCannotBeListedCannotTell` covers the case through the seam). Notes kept: `windows-app/notes/899-w8b-21a1-*.md` to `899-w8b-21a6-*.md` and `899-w8b-21c-kept-page-under-a-visible-name.md`.
 
@@ -18841,7 +18857,16 @@ nothing"; this is what differs or is worth knowing here.
   drawn by `MainWindow.RefreshTurnedOffDeployNotices`. Informational, not
   Warning: the teacher chose the removal. Dismiss is its one button (no X
   beside it, which would be the same command twice). It stays through another
-  row and through Undo and Redo, as on the mac, and goes with the working folder.
+  row and goes with the working folder.
+- **Edit ▸ Undo takes the band away, Redo shows it again** (Round 43 number 67,
+  2026-12-23), in every window on the folder, one where it was dismissed or
+  never shown included. `RemovalBannerMove.After` reads it from the step just
+  moved (`removeCourse` or `removeSection` with a scheduled-deploy op that went
+  from set to not set, and that the Redo did not leave as it was) and
+  `UndoResultShown.ShowTheResult` hands it to each window
+  (`WindowFolderState.Follow`). The course is the step's own, never read from
+  the task's name, where the space of "CS CLUB" is a dash. The band is named
+  before the courses are read again, since a Redo has taken the course out.
 - **What was restored is selected and unfolded into view**
   (`SidebarPane.RevealTheSelection`). A TreeView has no node for a row whose
   group was never opened, so nothing under a folded group can be highlighted

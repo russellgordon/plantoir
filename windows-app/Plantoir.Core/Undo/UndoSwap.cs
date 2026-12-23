@@ -1068,8 +1068,8 @@ internal static class UndoSwap
     /// <summary>
     /// The visible name a folder set aside, or a page kept only in its hidden
     /// original, is kept under when something else holds its place:
-    /// <c>&lt;name&gt; (kept by Undo)</c>, then <c>(kept by Undo 2)</c> and
-    /// on. A folder's words go after its whole name; a page's before its
+    /// <c>&lt;name&gt; (kept by Undo)</c>, then <c>(kept by Undo) 2</c> and
+    /// on, as the Finder names a second copy (Round 43 number 58). A folder's words go after its whole name; a page's before its
     /// extension, <c>Unit 1, Day 3 (kept by Undo).md</c> (Russell's ruling of
     /// 2026-11-26; the mac's <c>visibleName(for:number:isAPage:)</c>). The one
     /// naming function for both. It is a REAL item beside its place: under
@@ -1079,7 +1079,7 @@ internal static class UndoSwap
     /// </summary>
     internal static string VisibleName(string place, int number, bool isAPage = false)
     {
-        string words = number <= 1 ? " (kept by Undo)" : $" (kept by Undo {number.ToString(System.Globalization.CultureInfo.InvariantCulture)})";
+        string words = number <= 1 ? " (kept by Undo)" : $" (kept by Undo) {number.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
         string extension = Path.GetExtension(place);
         if (isAPage && extension.Length > 1 && extension.Length < place.Length)
             return place[..^extension.Length] + words + extension;
@@ -1095,20 +1095,40 @@ internal static class UndoSwap
     /// in the instant before the rename is never overwritten.
     /// <paramref name="tellingFirst"/> is told the visible name just BEFORE the
     /// rename (the intent first). True when it went.
+    /// <para>A page's kept original was marked Hidden by the swap
+    /// (<see cref="HideTheKeptFile"/>), so that goes first: File Explorer
+    /// shows no Hidden file, whatever its name. Before the rename, so a kill
+    /// between the two leaves it under its staged name for the next recovery.
+    /// A page that would not show stays for a later try. The swap hides no
+    /// folder, so a folder's Hidden is the teacher's own and stays.</para>
     /// </summary>
     internal static bool RenameToAVisibleName(string hidden, string place, bool isAPage, Action<string> tellingFirst)
     {
         string folder = Path.GetDirectoryName(place)!;
         string placeName = Path.GetFileName(place);
+        if (isAPage && !TakeOffHidden(hidden)) return false;
         for (int number = 1; number <= 1000; number++)
         {
             string kept = Path.Combine(folder, VisibleName(placeName, number, isAPage));
             if (UndoLinks.Look(kept) != UndoLinks.What.Nothing) continue;
             tellingFirst(kept);
             if (RenameWithRetries(hidden, kept, replace: false, null) == 0) return true;
-            if (UndoLinks.Look(kept) == UndoLinks.What.Nothing) return false;   // not taken in that instant: the rename itself failed
+            if (UndoLinks.Look(kept) == UndoLinks.What.Nothing) break;   // not taken in that instant: the rename itself failed
         }
+        if (isAPage) HideAKeptFileLeft(hidden);
         return false;
+    }
+
+    /// <summary>Takes the Hidden attribute off a kept page; false when it would not go.</summary>
+    private static bool TakeOffHidden(string path)
+    {
+        try
+        {
+            FileAttributes now = File.GetAttributes(path);
+            if (now.HasFlag(FileAttributes.Hidden)) File.SetAttributes(path, now & ~FileAttributes.Hidden);
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>
@@ -1525,7 +1545,7 @@ internal static class UndoSwap
     /// records decides what recovery makes of the step, not where the folder
     /// goes. When something else holds its place it is renamed to the first
     /// free visible name beside it, <c>&lt;name&gt; (kept by Undo)</c>, then
-    /// <c>(kept by Undo 2)</c> and on, so nothing of the teacher's stays hidden
+    /// <c>(kept by Undo) 2</c> and on, so nothing of the teacher's stays hidden
     /// and nothing is merged or overwritten (Russell's ruling of 2026-11-19);
     /// that name is a real folder, which a build and a deploy include.
     /// Both renames never replace. <paramref name="onAside"/> is told BEFORE

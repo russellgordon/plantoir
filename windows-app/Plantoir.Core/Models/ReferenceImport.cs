@@ -147,7 +147,23 @@ public static class ReferenceImport
     public sealed record FoundCourse(
         string FolderName, string CourseCode, string CourseName, IReadOnlyList<int> SectionNumbers,
         int PageCount, int FileCount, long ByteCount, string? Problem, int? SuggestedSchoolYear,
-        string DirectoryPath, ObsidianAddOns.Found AddOns);
+        string DirectoryPath, ObsidianAddOns.Found AddOns)
+    {
+        /// <summary>
+        /// The course as the list names it: its code, then its name or, for a
+        /// course with none, the one its code gives. One that cannot come
+        /// across and gave no name has only its code.
+        /// </summary>
+        public string ListedAs
+        {
+            get
+            {
+                string code = CourseCodeValidator.Normalize(CourseCode);
+                if (Problem is not null && string.IsNullOrWhiteSpace(CourseName)) return code;
+                return $"{code} — {CourseConfiguration.NameShown(CourseName, CourseCode, Plantoir.Core.Catalogs.CourseNameCatalog.Shared.DefaultName)}";
+            }
+        }
+    }
 
     /// <summary>What the chosen folder turned out to hold.</summary>
     public sealed record Source(string RootPath, string CoursesPath, IReadOnlyList<FoundCourse> Courses, string? ChosenCourseFolderName)
