@@ -30,7 +30,7 @@ public class TwoWindowSettingsTests : IDisposable
 
     /// <summary>
     /// The window's Save, as Course Settings makes it since #899 W8-12
-    /// (<see cref="CourseConfiguration.SaveCourseSettings(Course)"/>, one
+    /// (<see cref="CourseConfiguration.SaveCourseSettings"/>, one
     /// step), on this test's own list.
     /// </summary>
     private CourseConfiguration.SaveReport Save(CourseConfiguration window)

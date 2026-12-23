@@ -37,7 +37,7 @@ namespace Plantoir;
 /// <para><b>WinUI's MenuBarItem has no Opening event</b>, so enablement is
 /// applied ahead of time (<see cref="ApplyMenuEnablement"/>) on every change the
 /// window can hear — the selection, the folder's state, the section window's
-/// chrome, Course Settings' Save state, the tools getting ready, activation,
+/// chrome, the tools getting ready, activation,
 /// a backup zipping — AND when the pointer enters or presses a menu title,
 /// which was measured to fire before the flyout draws (PointerEntered about
 /// 500 ms before the press; the items' Loaded 3 ms after Tapped). Whatever the

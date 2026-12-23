@@ -129,7 +129,7 @@ public sealed class CourseConfiguration
     /// Every writer of course_config.json that is not yet one step on the
     /// undo list writes through here (Add Section, archive, restore, rename,
     /// Rename folder's settings write); Course Settings' Save
-    /// (<see cref="SaveCourseSettings(Course)"/>) and Set School Year
+    /// (<see cref="SaveCourseSettings"/>) and Set School Year
     /// (<see cref="WriteMemberAsOneStep"/>) plan the same merge
     /// (<see cref="WholeOver"/>) into one step instead (#899 W8-11, W8-12).
     /// The rule lives in ONE place (#272 / mac #265,
@@ -330,7 +330,7 @@ public sealed class CourseConfiguration
     /// one Undo takes both back. The file is read, planned and written off the
     /// caller's thread; this copy is changed only on it, once the step is made:
     /// a setting typed or changed meanwhile stays, not written yet. Planned
-    /// again as <see cref="SaveCourseSettings(Course)"/> is. A change that
+    /// again as <see cref="SaveCourseSettings"/> is. A change that
     /// changes nothing makes no step.
     /// <para>It never makes a settings file that is not there: the course was
     /// removed or renamed meanwhile, and writing would bring a nearly empty one
@@ -514,9 +514,6 @@ public sealed class CourseConfiguration
 
     /// <summary>Whether a write was refused because another change is still being made: it has its own words (#986).</summary>
     public static bool IsRefusedForAnotherChange(Exception error) => error is UndoStepAnotherChangeException;
-
-    /// <summary>The Course Settings sheet's Save, as Plantoir's window calls it: <see cref="SaveCourseSettings(Course, UndoForThisProcess?, UndoDoor?)"/> on this process's list.</summary>
-    public static SaveReport SaveCourseSettings(Course course) => SaveCourseSettings(course, null, null);
 
     /// <summary><c>undo-action-steps.json</c> → <c>saveCourseSettings</c>'s action key.</summary>
     internal const string SaveCourseSettingsActionKey = "saveCourseSettings";
@@ -807,8 +804,8 @@ public sealed class CourseConfiguration
     }
 
     /// <summary>
-    /// Revert reads the FILE (#272 / mac #265, 3a), not this copy's
-    /// remembered last save: with two windows, B reverting to its own old copy
+    /// Reads the FILE again (#272 / mac #265, 3a), as after a Put It Back, not
+    /// this copy's remembered last save: with two windows, B going back to its own old copy
     /// showed A's saved hides as gone and "nothing unsaved", and B's next hide
     /// then wrote them away. Falls back to the remembered copy when the file
     /// is not there or is not valid JSON. When it could not be read JUST NOW
@@ -832,7 +829,7 @@ public sealed class CourseConfiguration
 
     /// <summary>
     /// After ANOTHER copy saved this course: read the file again, unless this
-    /// copy holds unsaved changes — those are left alone, and its own Save
+    /// copy holds unsaved changes — those are left alone, and its own write
     /// follows the merge rule. True when it re-read; false, with this copy
     /// left as it is, when the file is not there, not valid JSON, or could
     /// not be read just now (#874: a held file is not a file that has gone).
@@ -850,7 +847,7 @@ public sealed class CourseConfiguration
         if (HasUnsavedChanges) return false;
         byte[] lastSaved = _lastSavedData;
         var read = await Task.Run(() => ReadBytes(path));
-        return TakeWhatWasRead(read);
+        return ReferenceEquals(lastSaved, _lastSavedData) && !HasUnsavedChanges && TakeWhatWasRead(read);
     }
 
     private bool TakeWhatWasRead(HeldFiles.FileBytes read)

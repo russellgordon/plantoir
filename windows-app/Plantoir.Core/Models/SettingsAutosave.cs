@@ -212,7 +212,7 @@ public sealed class SettingsAutosave
     }
 
     /// <summary>Whether Try Again has something to write.</summary>
-    public bool HasSomethingToTryAgain => false;
+    public bool HasSomethingToTryAgain => _notWritten.Count > 0;
 
     /// <summary>
     /// Try Again: writes what could not be written, with nothing else changed,
@@ -229,6 +229,7 @@ public sealed class SettingsAutosave
             if (!JToken.DeepEquals(current[key], written[key])) change.Take(key, current);
         }
         if (change.Keys.Count == 0) TellIfEverythingIsWritten();
+        else LineUp(change);
     }
 
     /// <summary>
@@ -379,7 +380,7 @@ public sealed class SettingsAutosave
             JObject onFile = _lastReadOrWritten() ?? new JObject();
             _notWritten.RemoveWhere(key => JToken.DeepEquals(current[key], onFile[key]));
         }
-        
+        if (_notWritten.Count == 0) _everythingIsWritten();
     }
 
     /// <summary>One folder is made once, however often it was added.</summary>
@@ -447,7 +448,7 @@ public sealed class SettingsAutosave
                         }
                         if (attempt.Outcome == Outcome.StoppedPartWay) break;
                         KeepWhatWaitsForTheNextWrite(new List<Change>());
-                        
+                        if (HasSomethingToTryAgain) _stillWaits();
                         break;
                     case Outcome.Refused:
                         KeepWhatWaitsForTheNextWrite(new List<Change> { change });

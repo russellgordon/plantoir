@@ -87,13 +87,14 @@ public sealed record SettingsStrip(bool ReplacedSidebarChange, ImmutableList<Set
         {
             if (before.CannotGoAheadBecause is not null || !before.GoesTo.SequenceEqual(goesTo)) continue;
             if (deploys.Any(now => now.Section == before.Section)) continue;
+            if (stillToCome.Contains((before.Section, before.Moment))) deploys = deploys.Add(before);
         }
         return latest with { ReplacedSidebarChange = ReplacedSidebarChange || latest.ReplacedSidebarChange, ScheduledDeploys = deploys };
     }
 
     /// <summary>The settings were read again: nothing is said of a deploy for a course that now deploys somewhere else.</summary>
     public SettingsStrip KeepingDeploysTo(IReadOnlyList<string> goesTo) =>
-        this with { ScheduledDeploys = ScheduledDeploys };
+        this with { ScheduledDeploys = ScheduledDeploys.RemoveAll(deploy => !deploy.GoesTo.SequenceEqual(goesTo)) };
 
     /// <summary>Preview was pressed: what is said about a preview is answered.</summary>
     public SettingsStrip WithoutPreview() => OffersPreview ? this with { Running = WhatIsRunning.Nothing } : this;

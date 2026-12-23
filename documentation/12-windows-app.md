@@ -85,14 +85,35 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
   loads its own `CourseConfiguration`, so the whole-file `Write` lost the other
   window's Save exactly as on the mac. `Write` now merges per top-level key and
   returns what it kept or replaced; `WorkspaceViewModel.OtherCopiesReread`
-  re-reads every other unchanged copy; Revert reads the file. After a Save,
-  Course Settings says `settingsSaveReplacedSidebarChange` first, then
-  `settingsSavedWhilePublishing` or `settingsSavedWhilePreviewing` with a
-  Preview Again button (stops and restarts every open preview of the course,
-  in whichever window; `settingsPreviewAgainNothingOpen` and the button
-  disabled once none is open); a preview started with unsaved edits in ANY
-  window says `previewUsesSavedSettings`. Events: `preview started with
-  unsaved settings`, `preview again after settings saved`.
+  re-reads every other unchanged copy; since #986 the copies are read off the
+  window's thread and their pages drawn again. What a write then says is
+  under "Course Settings has no Save (#986)", just below. Event: `preview
+  again after settings saved`.
+- **Course Settings has no Save (#986).** Save, Revert, Ctrl+S, both Course
+  menu items and every sentence about unsaved settings are gone, with the
+  trail's `settings save held back`, `preview started with unsaved settings`,
+  `deploy used the saved settings` and `exclusions reverted`. Each finished
+  change is written by `SettingsAutosave`. Two rows at the bottom of the page,
+  each there only when it has something to say:
+  - **The strip** (`SettingsStrip`, `savingSettings.theStrip`) is kept as
+    facts, not text: the sidebar list replaced from elsewhere, deploys set for
+    later, then what is running, with a Preview button that stops and starts
+    every open preview of the course in whichever window (greyed, with
+    `settingsPreviewAgainNothingOpen`, once a press finds none). A later write
+    keeps what is still true; where a deploy will go is kept only while it is
+    set for the same moment and the course still deploys there, and goes at an
+    Undo or another window's write (`ShowTheSettingsReadAgain`).
+  - **The change that is not written**, with Try Again: a refused change by its
+    own sentence, one that failed twice by the alert's title, and one that
+    waited behind a stopped write when the teacher answers Not Now. It stays
+    until `SettingsAutosave.HasSomethingToTryAgain` is false. A Put It Back
+    that failed says so in the same row until the next change is written.
+  - Both alerts and both rows belong to the course's page, not to the form
+    that asked (`MainWindow.CourseSettingsOnScreen`): a field's write can fail
+    after the page was drawn again. A page looks once as it appears, so a
+    change an earlier page could not write is tried again.
+  - Nothing on the page asks the disk on the window's thread for this: the
+    deploys set for later and the Account ID are read beside the write.
 - **The acts read the saved file (#357 / mac #335).** `SavedSettings.Read` at
   the Deploy press (and the assistant pressing it) and in the schedule sheet
   (on open and again at the press); unreadable refuses with
@@ -3895,7 +3916,7 @@ the mac: the school name, three switches (Name, Date, Class #), two pickers
   the mac owes the fix (a `mac` issue). An empty list is still no blanks.
 
 **The `settings saved` line** says what a Save changed about printing
-(`SettingsSavedLine`, unit-tested now; it was built inline in `Save_Click`
+(`SettingsSavedLine`, unit-tested now; it was built inline in the page
 and untested): `; printing: school name set|changed|cleared` (never the
 name), `blanks Name, Date → Name, Date, Class #`, `school name top left →
 not printed`, `course code bottom left → top left`, only the parts that
@@ -6407,7 +6428,7 @@ what the dialog decides, and the dialog is thin call sites around them:
   starting-point keys and the marks pool, i.e. everything the Starting Content
   answers decide in `course_config.json`.
 - `CourseSettingsProtection` / `CourseSettingsExclusions` — the context Course
-  Settings protects its rows with, and the click recorders and Revert.
+  Settings protects its rows with, and the click recorders.
 
 **Goldens before the fix, the mac's technique.** Before a line of #250 was
 written, a throwaway test ran the OLD rule over `NewCourseAnswers` for ADA1O,
@@ -7003,14 +7024,9 @@ follows the box comes from `WizardWording.Panel(IsClub)` — never from
 `ClubCodeRule`, which only pre-ticks the box until the teacher touches it.
 
 Course Settings: `ClubSettingsRows.Shown` (locked rows only when recorded),
-Rename… disabled with `renameLockedNumbered` for a numbered course, and
-`SettingsSaveState.Decide` for Save. Measured/decided: the old
-`dirty && Problem is null` held Save back for a course whose folder is missing
-on THIS PC even for a colour scheme; now only an edit that moves
-`deploy_target`, `deploy_folder_path` or `additional_deploy_targets` (compared
-with the file as last read or written, a missing key equal to an empty one)
-is held back, with `courseSettingsWording.saveHeldBack` in the Save status
-line and `settings save held back` on the trail once per visit. The legacy
+Rename… disabled with `renameLockedNumbered` for a numbered course. (`SettingsSaveState`, which held
+Save back for a destination with a problem, went with Save in #986: a change is
+written whatever is missing, and Deploying says what is.) The legacy
 course-wide `show_grade_in_title`/`include_curriculum_coverage` Bool is SEEDED
 into every section before one is changed (it was replaced by an empty map,
 the mac's finding 10, and Windows had the same shape). The emoji field now
@@ -8449,7 +8465,7 @@ when they land.
 | Menu | Items (Windows key) |
 |---|---|
 | File | Open Working Folder… (Ctrl+O), Open Recent ▸, New Window (Ctrl+N), New Course… (Ctrl+Shift+N) · Import Courses for Reference…, Restore from Archive…, Reload Courses (Ctrl+Shift+R) · Settings… (a window of its own since #491 — "The Settings window, Plantoir Help and the Account ID's refusals" below), Check for Updates… (only while the updater has a feed) |
-| Course | Add Section…, Copy a Page from This Course… (Ctrl+Shift+K since #990) · Save Course Settings (Ctrl+S), Revert Course Settings · Rename (F2; its grey reason line under it went with #990), Set School Year…, Keep a Copy for Reference… · Back Up Now, Restore from Backup… · Revise With ▸, Open in Obsidian (Ctrl+Shift+O), Show in File Explorer, Open in Terminal · Delete Backup…, Delete Archive…, Remove Course… |
+| Course | Add Section…, Copy a Page from This Course… (Ctrl+Shift+K since #990) · Rename (F2; its grey reason line under it went with #990), Set School Year…, Keep a Copy for Reference… · Back Up Now, Restore from Backup… · Revise With ▸, Open in Obsidian (Ctrl+Shift+O), Show in File Explorer, Open in Terminal · Delete Backup…, Delete Archive…, Remove Course… |
 | Section | Since #990 (grouping A, drawn from `subjectMenus.layout`; "Section and Classes, drawn from the contract (#990)" below): Preview / Stop Preview (Ctrl+Shift+P), and since #514 its second item Preview at Last Viewed / Preview (no key; absent while a preview runs — "Preview at Last Viewed on Windows" below), Rebuild Preview (Ctrl+Shift+B), Open in Browser · Publish Class for a Date…, Publish Pages…, Hide Pages…, Publish Pages That Links Lead To… (Undo Last Change and Undo Getting Ready for the Start of the Year… gone in #949 E10/E10b: Edit ▸ Undo is the only Undo) · Deploy… (Ctrl+Shift+D), Schedule Deploy…, Remove Scheduled Deploy (Cancel Scheduled Deploy… until #987; no ellipsis since #990) · Revise With ▸ · Open in Obsidian (Ctrl+Shift+O when a section is selected), Show in File Explorer, Open in Terminal · Remove Section (no ellipsis since #990) |
 | Classes | Since #990: Add Class… (#927) · Class Dates…, Re-date Classes…, Make Room for Classes… · Roll Over to a New Year… (#954), Get Ready for the Start of the Year… |
 | View | Back (Alt+Left), Forward (Alt+Right) · Reload Page (Ctrl+R) |
@@ -8476,8 +8492,7 @@ drawn, greyed on a course row.
 **What the rule is fed** is `MainWindow.CurrentSituation()`, read from the
 owner that already decides each fact, so the menu and the button cannot
 disagree: Preview and Deploy from the section window's own buttons
-(`SectionDetailView.PreviewButtonIsEnabled`, `DeployButtonIsEnabled`), Save
-and Revert from Course Settings' (`SaveIsEnabled`, `RevertIsEnabled`), the
+(`SectionDetailView.PreviewButtonIsEnabled`, `DeployButtonIsEnabled`), the
 schedule from the sidebar row's clock (`ScheduledDeployShownFor` — the tree
 already re-reads Task Scheduler on every refresh, and asking it again per
 menu refresh would spawn work on every hover), copying from the work lease
@@ -8493,8 +8508,7 @@ claims ("The Section menu's functions", below). A `mac` issue records the first.
 context menus call (`OpenAddSectionDialog`, `KeepACopy`, `BackUpCourse`,
 `ConfirmRestoreBackup`, `AskWhenToDeploy`, …); Section ▸ Preview and Deploy…
 press the toolbar's own handlers on its own predicates (so today's-class
-question, #406, is asked from the menu too); Save Course Settings presses
-Save. Remove Course… and Remove Section… share the footer button's question
+question, #406, is asked from the menu too). Remove Course… and Remove Section… share the footer button's question
 (`SidebarPane.ConfirmRemove`, factored out of `Remove_Click`; since #491
 `ConfirmRemoveCourse` / `ConfirmRemoveSection`, which the − button, the Delete
 key and the rows' new Remove… items reach through `MainWindow.RunFromTheSidebar`).
@@ -8522,7 +8536,7 @@ two runs, Windows App SDK 1.8.260921001, **Intel i5-8365U, Windows 11 Pro
 
 So enablement is applied AHEAD of time (`ApplyMenuEnablement`) on every change
 the window hears — the selection, the folder's state, the section window's
-`PreviewChromeChanged`, Course Settings' new `SaveStateChanged`, the tools
+`PreviewChromeChanged`, the tools
 getting ready (#473), activation, a sidebar refresh, a backup starting and
 ending — and again on `PointerEntered` and `PointerPressed` of each menu
 title, on `AppMenuBar.GotFocus`, and on the `Loaded` of each menu's first item
@@ -8531,8 +8545,7 @@ showed, `Invoke` asks `DialogGate` and the rule AGAIN at the click; that is the
 guard that counts, as the mac's `MenuRoute.run` is.
 
 **Keys live on the menu items, and nowhere else.** The root Grid's seven
-accelerators are gone, Course Settings' Save button lost Ctrl+S (now Course ▸
-Save Course Settings), and the section window's three view-scoped
+accelerators are gone, and the section window's three view-scoped
 accelerators (Ctrl+R, Alt+Left, Alt+Right) are gone too: the measurement shows
 no XAML key fires with the page focused, whatever its scope, and with focus
 anywhere else the items' keys fire — so the view-scoped copies added nothing.
@@ -8559,7 +8572,7 @@ coped with the key on both (the enabled one fires, measured), but the key
 would then be DRAWN on both, and one key means one thing.
 
 **Why the keys are these.** Ctrl+O, Ctrl+N, Ctrl+Shift+R and F2 were already
-Windows' own; Ctrl+S is Save everywhere on Windows; Alt+Left/Right and Ctrl+R
+Windows' own; Alt+Left/Right and Ctrl+R
 are every Windows browser's Back, Forward and Reload. Ctrl+Shift+N, P, D and
 O follow the mac's ⇧⌘ letters. **Not Ctrl+Alt+anything**: on many European
 layouts AltGr IS Ctrl+Alt, so a Ctrl+Alt key fires while a teacher types @,
@@ -8591,7 +8604,7 @@ here where Windows has the same thing:
   source (no installed test around the menu bar's `Add`; since #1017, that
   `ApplyMenuEnablement` sets only `IsEnabled` on the ruled items and the
   only `Visibility` it sets is Preview's alternate). The mac's dimmed
-  Fix with buttons (and Revert on Planning) also carry the reason as a help
+  Fix with buttons also carry the reason as a help
   tag, shown when the pointer rests on them, and the shared Help page says
   "Hold the pointer over the button to read why". Since #990's second review
   Windows gives a dimmed Fix with button its reason twice:
@@ -8633,12 +8646,7 @@ here where Windows has the same thing:
   tooltip; Narrator reads `HelpText`. The mac's Help sentence "Hold the
   pointer over the button to read why" is now true on Windows for a mouse
   user; `help/pages/fix-with.md` was not changed (886b onward owns the
-  Windows Help book). Revert on the Planning
-  tab, the mac's other new help tag (`unitPlanning.tab.saveOnPlanning.rule`),
-  has no Windows counterpart until #801 builds the Planning tab; when it
-  does, `PlanningTab.RevertOnPlanning` is that item's reason, and a disabled
-  `MenuFlyoutItem` has the same problem, with no frame of its own to carry a
-  tooltip (not measured).
+  Windows Help book).
   `FixWithButtonsUiTests` had also failed on 2026-11-19 at the Codex door's
   argument count (12 expected, 14 sent): #884 (c319d04f5) added the sixth
   `-c` pair, `PLANTOIR_DOOR_ASSISTANT="codex"`, on purpose. Since #1017 the
@@ -8660,7 +8668,7 @@ Stop Showing Deployed Folder, a group of their own in the section row's menu).
   Rename's reason line (`courseRenameReason`) is gone. The row's context
   menus keep their lines (the ruling named the two menus): the busy note under
   Add Section… and the Revise hold under Revise With ▸. Windows never drew the
-  mac's other grey rows (Revert on Planning, Open in Browser's reason,
+  mac's other grey rows (Open in Browser's reason,
   "Available once deploy completed", the Revise notes in the menu bar).
 - **Set Up an Assistant… only under Revise With ▸** (Q10): Windows has neither
   item (the set-up is #903), so there was no Help-menu item to take out and
@@ -9766,8 +9774,7 @@ caption with the field it explains. The view listens to
 `Changed`: an ID changed in Settings is not an edit to the course. The wizard
 re-reads Create on it (with no ID it keeps refusing with the contract's
 "Paste your Cloudflare Account ID." beside Open Settings…); Course Settings
-listens itself and re-reads Save only (`RefreshDirtyState`, never
-`MarkChanged`), so a held-back Save frees itself when a valid ID arrives.
+writes nothing for it.
 
 *MEASURED, and why every Unloaded is checked.* Inside the wizard's
 `ContentDialog`, the view's `Unloaded` arrived about 70 ms AFTER its `Loaded`
@@ -9842,11 +9849,10 @@ window titled Settings; the ID typed in Deploying reaches the run's
 `settings.json`, the trail says "…was changed" without the ID, and a
 Cloudflare course shows it read-only with no field; the wizard refuses Create
 with no ID, Open Settings… raises Settings on Deploying while the wizard stays
-open, and a valid ID typed there enables Create; and (since 3B) a course moved
-to Cloudflare with no ID holds Save back until an ID typed in Settings frees
-it, after which moving the course back leaves nothing to save or revert — the
-ID was not counted as an edit to the course
-(`CourseSettingsSaveFollowsTheIdTypedInSettings`). The single-writer scan
+open, and a valid ID typed there enables Create; and (since #986) a course moved
+to Cloudflare with no ID is written, shows an ID typed in Settings, and has
+nothing written for that ID
+(`CourseSettingsShowsTheIdTypedInSettingsAndWritesNothingForIt`). The single-writer scan
 reads Plantoir, Core and the MCP server and matches the property on a word
 boundary, so an object initialiser counts. `PlantoirHelpUiTests` —
 `links-opened.txt` and the line. `DrivenApp.FindTopLevel(automationId)` finds

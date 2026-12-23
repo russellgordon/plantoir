@@ -1057,8 +1057,8 @@ public sealed partial class CourseSettingsView : UserControl
     /// every list — a disk walk per row, on the UI thread, for an answer that
     /// cannot change between two rows of the same pass. Everything that DOES
     /// change it goes through <see cref="BuildForm"/> anyway: the constructor,
-    /// <see cref="RebuildProtectedRows"/> after any list edit or tick, and
-    /// Revert. The one thing it cannot see is the disk changing underneath —
+    /// <see cref="RebuildProtectedRows"/> and after any list edit or
+    /// tick. The one thing it cannot see is the disk changing underneath —
     /// a folder made in Obsidian while this page is open — which the next tick
     /// picks up.</para>
     /// </summary>
@@ -1138,7 +1138,7 @@ public sealed partial class CourseSettingsView : UserControl
         Form.Children.Clear();
         _renameUnitWordButton = null;
         _renameUnitWordWaits = null;
-        _fontSampleHeaders.Clear();   // rebuilt below; Revert re-enters here
+        _fontSampleHeaders.Clear();   // rebuilt below
         _typedFields.Clear();
         _emojiFields.Clear();
 

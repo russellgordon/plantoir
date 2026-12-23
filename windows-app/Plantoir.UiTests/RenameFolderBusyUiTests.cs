@@ -53,10 +53,6 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         try { Directory.Delete(_releaseFolder, recursive: true); } catch { }
     }
 
-    private static string UnderWay() =>
-        JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "shared-rules.json")))!
-            ["undo"]!["wording"]!["renameFolderUnderWay"]!.ToString().Replace("{course}", Code);
-
     /// <summary>The app's top-level window other than the main one: File ▸ New Window's.</summary>
     private static AutomationElement? SecondWindow(DrivenApp app)
     {

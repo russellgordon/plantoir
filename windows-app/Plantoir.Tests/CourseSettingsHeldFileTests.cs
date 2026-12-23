@@ -220,7 +220,7 @@ public sealed class CourseSettingsHeldFileTests : IDisposable
 
     /// <summary>
     /// W8-11 to 13 review 1, LOW 3: the Save Course Settings makes since
-    /// W8-12 (<see cref="CourseConfiguration.SaveCourseSettings(Course)"/>, one
+    /// W8-12 (<see cref="CourseConfiguration.SaveCourseSettings"/>, one
     /// step through the door), with the file held by a reader that lets it be
     /// read but not replaced: the door's rename is refused as in use, said
     /// with its in-use words naming the file, the file is as it was, nothing

@@ -164,7 +164,7 @@ public static class SubjectMenuRules
     /// #949 E2b (the mac's u7-12b): <paramref name="situation"/> with an Undo
     /// or Redo of this copy folded in. While any part of the course is
     /// undone its course items wait (Rename, Add Section, Keep a Copy, Back
-    /// Up Now, Remove Course, Restore…, Course Settings' Save); while the
+    /// Up Now, Remove Course, Restore…); while the
     /// section itself is undone, its Preview, Deploy and other items wait
     /// too, and a sibling section's do not. Greyed only: no reason is added.
     /// </summary>
