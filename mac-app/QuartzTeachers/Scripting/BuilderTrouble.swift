@@ -28,7 +28,9 @@ enum BuilderTrouble: Equatable {
         case exampleCourse
         /// A preview of a section of the course named.
         case preview(course: String)
-        /// Anything else: a deploy, a share of unit plans.
+        /// A deploy of one section.
+        case deploy(course: String, section: Int)
+        /// Anything else: a share of unit plans.
         case other
     }
 
@@ -82,6 +84,8 @@ enum BuilderTrouble: Equatable {
             }
         case .exampleCourse:
             paragraphs.append("The example course was not added.")
+        case .deploy(let course, let section):
+            paragraphs.append("\(course) Section \(section) was not deployed.")
         case .preview, .other:
             break
         }
@@ -92,7 +96,7 @@ enum BuilderTrouble: Equatable {
                 paragraphs.append("Restarting the Mac usually fixes this. Then add the course again.")
             case .preview(let course):
                 paragraphs.append("Restarting the Mac usually fixes this. Then open \(course) and choose Preview.")
-            case .other:
+            case .deploy, .other:
                 paragraphs.append("Restarting the Mac usually fixes this.")
             }
             paragraphs.append("If it happens again, choose Report a Problem… from the Help menu.")

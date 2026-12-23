@@ -2250,7 +2250,8 @@ struct SectionDetailView: View {
                             },
                             openFolderInBrowser: { sectionFolder in
                                 openTheFolderADeployNamed(sectionFolder)
-                            }
+                            },
+                            taskForBuilderTrouble: .deploy(course: course.displayCode, section: sectionNumber)
                         )
                     }
                 }

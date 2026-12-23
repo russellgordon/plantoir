@@ -73,12 +73,11 @@ is told sooner than before.
 **After a course that was not made** the message ends "Restarting the Mac
 usually fixes this. Then add the course again." (ruling 150). It is said for
 every course being made: a new one, one made for reference, and the example
-course. A preview, a deploy and a share of unit plans keep their words. All of
-them are `contracts/app-rules.json` → `builderTrouble`, the Mac's alone.
+course. A preview and a share of unit plans keep their words. All of them are
+`contracts/app-rules.json` → `builderTrouble`, the Mac's alone.
 
-Left as it is, because the words are Russell's: a deploy or a share of unit
-plans says that the builder could not start, not that the section was not
-deployed.
+**After a failed deploy** the message also says "ICS3U Section 1 was not
+deployed.", and "The example course was not added." stays (ruling 177).
 
 The symbol is the app's own for a problem that stops a teacher (the stop sign),
 not the drawing's triangle: one symbol per meaning, app-wide.

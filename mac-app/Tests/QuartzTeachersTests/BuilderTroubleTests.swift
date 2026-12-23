@@ -76,7 +76,7 @@ final class BuilderTroubleTests: XCTestCase {
         }
 
         let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        XCTAssertGreaterThanOrEqual(cases.count, 9)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let trouble: BuilderTrouble = try XCTUnwrap(troubles[testCase["trouble"] as? String ?? ""], name)
@@ -89,6 +89,10 @@ final class BuilderTroubleTests: XCTestCase {
                 task = .exampleCourse
             case "preview":
                 task = .preview(course: try XCTUnwrap(course, name))
+            case "deploy":
+                task = .deploy(
+                    course: try XCTUnwrap(course, name), section: try XCTUnwrap(testCase["section"] as? Int, name)
+                )
             case "other":
                 task = .other
             default:
@@ -133,6 +137,23 @@ final class BuilderTroubleTests: XCTestCase {
             "Restarting the Mac usually fixes this.",
             "If it happens again, choose Report a Problem… from the Help menu.",
         ])
+    }
+
+    /// The deploy's panel is told which section it was deploying (ruling 177).
+    @MainActor
+    func testTheDeployPanelNamesItsSection() throws {
+        let source: String = try String(
+            contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("Section/SectionDetailView.swift"),
+            encoding: .utf8
+        )
+        var deployPanels: Int = 0
+        for chain in SheetConventionScanTests.chains(of: "TaskProgressView(", in: source, file: "SectionDetailView.swift") {
+            if chain.arguments.contains("stopQuestion: .deploy") {
+                deployPanels += 1
+                XCTAssertTrue(chain.arguments.contains("taskForBuilderTrouble: .deploy("))
+            }
+        }
+        XCTAssertEqual(deployPanels, 1)
     }
 
     /// What the assistant answers with, and what the problem report records.
