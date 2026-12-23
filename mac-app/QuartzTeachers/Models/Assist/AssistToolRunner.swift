@@ -5982,19 +5982,20 @@ final class AssistToolRunner {
             if planned.leftoverFiles.isEmpty {
                 return (planned.said, [])
             }
+            let movedAway: [AssistSavedFile] = AssistToolRunner.onlyTheHalvesMovedAway(planned.leftoverFiles)
             if recordsItsOwnChange {
                 history.record(AssistChange(
                     whatHappened: "set aside old website records no deploy reads for Section \(sectionNumber)",
                     courseCode: course.code,
                     sectionNumber: sectionNumber,
                     rebuildsThePreview: false,
-                    files: planned.leftoverFiles
+                    files: movedAway
                 ))
-                return (planned.said, planned.leftoverFiles)
             }
-            return (planned.said, AssistToolRunner.onlyTheHalvesMovedAway(planned.leftoverFiles))
+            return (planned.said, movedAway)
         }
         let fromTheMenu: Bool = surface == .menu
+        let movedAway: [AssistSavedFile] = AssistToolRunner.onlyTheHalvesMovedAway(release.savedFiles)
         if recordsItsOwnChange {
             history.record(
                 AssistChange(
@@ -6004,7 +6005,7 @@ final class AssistToolRunner {
                     // Nothing a build reads changed — the pages are untouched and
                     // the website this points at is only consulted when publishing.
                     rebuildsThePreview: false,
-                    files: release.savedFiles
+                    files: movedAway
                 )
             )
         }
@@ -6039,13 +6040,10 @@ final class AssistToolRunner {
             + release.keptFiles.joined(separator: ", "),
             course: course.code, section: sectionNumber
         )
-        if recordsItsOwnChange {
-            return (said, release.savedFiles)
-        }
-        return (said, AssistToolRunner.onlyTheHalvesMovedAway(release.savedFiles))
+        return (said, movedAway)
     }
 
-    /// The menu's rollover records only the half of each marker's move that
+    /// A rollover's in-memory change records only the half of each marker's move that
     /// left the marker's own place (`before` the marker, `after` nothing),
     /// never the kept copy's half (the implementation review's I1, measured
     /// there). Undo Last Change puts a marker back only where its place is
@@ -6054,9 +6052,10 @@ final class AssistToolRunner {
     /// place, the place's half was left alone, and the kept copy's half
     /// matched and was DELETED, so last year's website's only record went.
     /// An undo now leaves the kept copy beside the marker it put back, where
-    /// nothing reads it (`releasedMarkerName`). The window keeps both halves,
-    /// as before; #899's journal reverses a move as a pair
-    /// (`S/drafts/899-seams-from-other-pieces.md`).
+    /// nothing reads it (`releasedMarkerName`). The menu's rollover has done
+    /// so since #897; an outside assistant's, whose own undo is still this
+    /// list, since #959. The Undo list reverses a move as a pair
+    /// (`UndoOpKind.moveApart`).
     static func onlyTheHalvesMovedAway(_ files: [AssistSavedFile]) -> [AssistSavedFile] {
         var movedAway: [AssistSavedFile] = []
         for file in files {

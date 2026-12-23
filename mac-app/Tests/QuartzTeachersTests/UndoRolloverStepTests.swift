@@ -317,6 +317,67 @@ final class UndoRolloverStepTests: XCTestCase {
         XCTAssertFalse(UndoContractReplay.staysBeside(made.root))
     }
 
+    /// #959 with the deploy as the step it is today (#1071): a change, a
+    /// rollover onto a new website, then that website's first deploy. Undo
+    /// takes the deploy back, Undo again takes the rollover back (its
+    /// marker left apart, since the deploy wrote a new one), and the change
+    /// before the rollover is the next one Undo offers. MUST FAIL with the
+    /// markers judged with the rest of the step.
+    func testAfterADeployUndoTwiceReachesTheChangeBeforeTheRollover() async throws {
+        let made: AssistFixture.Made = try section(surface: .menu)
+        let root: URL = made.root
+        let earlier: JournaledStep = JournaledStep(course: made.course, section: 1, maker: UndoStepMaker.sheet("earlierStep"))
+        earlier.write("An earlier change.\n", to: made.course.directoryURL.appendingPathComponent("notes.md"))
+        try earlier.make()
+        let pageBefore: String? = text(UndoRolloverStepTests.pagePath, in: made)
+        let fragmentBefore: String? = text(UndoRolloverStepTests.fragmentPath, in: made)
+        _ = await rollOver(made, surface: .menu)
+
+        // The first deploy to the new website: its marker, its fragment and
+        // its own step, recorded as the deploy's runner records it.
+        try UndoRolloverStepTests.thisYear.write(to: root.appendingPathComponent(UndoRolloverStepTests.markerPath), atomically: true, encoding: .utf8)
+        let newFragment: String = "courses/ICS3U/.publish_state/section1.published-pages/20260910T120000Z-netlify.json"
+        let namesBefore: Set<String> = UndoDeployRecord.fragmentNames(
+            in: UndoDeployRecord.fragmentFolder(courseDirectory: made.course.directoryURL, section: 1)
+        )
+        try "{\"places\": []}".write(to: root.appendingPathComponent(newFragment), atomically: true, encoding: .utf8)
+        let deployed: JournaledStep = JournaledStep(
+            course: made.course, section: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey)
+        )
+        let line: String = UndoDeployRecord.markerPrefix
+            + " {\"destination\":\"netlify\",\"site\":\"this-year\",\"before\":null,\"after\":\"first\"}"
+        let replaced: UndoDeployRecord.Replaced = try XCTUnwrap(UndoDeployRecord.replaced(inLine: line))
+        XCTAssertTrue(UndoDeployRecord.recordTheWebsite(into: deployed, courseCode: "ICS3U", section: 1, replaced: replaced))
+        UndoDeployRecord.recordTheMadeFragments(
+            into: deployed, courseDirectory: made.course.directoryURL, section: 1, workingFolder: root, before: namesBefore
+        )
+        try deployed.make()
+        let host: StandInWebsiteHost = StandInWebsiteHost()
+        host.show("netlify", "this-year", UndoWebsiteLive.version("first"))
+
+        let list: UndoJournal = journal()
+        let first: UndoOutcome = await UndoLeaseTaking.move(
+            .backward, in: list, resolveRoot: { _ in root }, places: UndoMovePlaces(website: host)
+        )
+        guard case .undone(3, _, _) = first else {
+            return XCTFail("the deploy is the first thing taken back: \(first)")
+        }
+        let second: UndoOutcome = await UndoLeaseTaking.move(
+            .backward, in: list, resolveRoot: { _ in root }, places: UndoMovePlaces(website: host)
+        )
+        XCTAssertEqual(second, .undone(seq: 2, leftApart: [UndoRolloverStepTests.markerPath]))
+        XCTAssertEqual(text(UndoRolloverStepTests.pagePath, in: made), pageBefore, "the dates came back")
+        XCTAssertEqual(text(UndoRolloverStepTests.fragmentPath, in: made), fragmentBefore, "the record came back")
+        XCTAssertEqual(text(UndoRolloverStepTests.markerPath, in: made), UndoRolloverStepTests.thisYear, "the new website's marker is left")
+        XCTAssertEqual(keptMarkers(in: made).count, 1, "last year's kept marker is left")
+        XCTAssertEqual(try list.offer().head?.step.seq, 1, "the change before the rollover is the one Undo offers now")
+        let third: UndoOutcome = await UndoLeaseTaking.move(
+            .backward, in: list, resolveRoot: { _ in root }, places: UndoMovePlaces(website: host)
+        )
+        XCTAssertEqual(third, .undone(seq: 1))
+        XCTAssertNil(text("courses/ICS3U/notes.md", in: made))
+    }
+
     /// With no deploy between, Undo puts the marker back in its place, from
     /// the kept copy (one rename), and leaves nothing apart.
     func testAnUndoWithNoDeployPutsTheMarkerBack() async throws {

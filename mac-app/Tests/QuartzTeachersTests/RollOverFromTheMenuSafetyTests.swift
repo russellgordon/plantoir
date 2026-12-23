@@ -61,6 +61,30 @@ final class RollOverFromTheMenuSafetyTests: XCTestCase {
         XCTAssertEqual(RollOverFromTheMenuSafetyTests.keptMarkers(in: folder), kept)
     }
 
+    /// The same for an outside assistant, whose own undo is still today's
+    /// in-memory list (#959): its website entry never deletes last year's
+    /// kept record either. FAILED before: the first undo deleted it, the
+    /// only record of last year's website.
+    func testAnOutsideAssistantsUndoAfterADeployNeverDeletesTheKeptMarker() async throws {
+        let made = try AssistFixture.makeSectionNeedingReDating(withMarker: true, surface: .mcp, for: self)
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        _ = RollOverFromTheMenuTests.countCopies(of: made)
+        let folder: URL = made.course.directoryURL.appendingPathComponent(".netlify_sites")
+        let marker: URL = folder.appendingPathComponent("section1.json")
+        try "{\"site_id\": \"last-year\"}".write(to: marker, atomically: true, encoding: .utf8)
+        _ = await AssistFixture.run("re_date_classes", with: ["rollover": "yes", "website": "new"], on: made.runner)
+        let kept: [String] = RollOverFromTheMenuSafetyTests.keptMarkers(in: folder)
+        XCTAssertEqual(kept.count, 1, "the rollover kept last year's marker aside")
+        try "{\"site_id\": \"this-year\"}".write(to: marker, atomically: true, encoding: .utf8)
+
+        _ = await AssistFixture.run("undo_last_change", with: [:], on: made.runner)
+        XCTAssertEqual(RollOverFromTheMenuSafetyTests.keptMarkers(in: folder), kept, "last year's kept marker is never deleted")
+        XCTAssertEqual(try String(contentsOf: marker, encoding: .utf8), "{\"site_id\": \"this-year\"}",
+                       "the marker the deploy wrote is left alone")
+    }
+
     /// With no deploy between, one undo puts the marker back where deploying
     /// reads it, and the kept copy is not deleted either.
     func testAnUndoWithNoDeployPutsTheMarkerBackAndKeepsTheCopy() async throws {
