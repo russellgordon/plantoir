@@ -12,3 +12,4 @@ Started 15:27 on 2026-12-23; hard stop 18:06. Branch `issue/827-a-groups-core-wi
 - **Written, not built:** the round after the review (2026-12-23, 16:52) has not been compiled or run; no Windows machine was free. Build it and run this branch's own classes before the gate.
 - That round was built on the PC at dcf488940: `ReferenceShelfTests` 22 of 22, `NamedGapLedgerTests` 8 of 8.
 - #1143, copied from the mac (`mac-app/notes/mac-1143-1144.md`) after its branch was merged in: a new shelf file is spelled by the member rule. The contract's 3 `newFile.cases` and 7 `undoSequences.cases` are run, the held known failure and its ledger row are gone, and `HoldsTheSame` stays for a file that was there before, where values are the promise.
+- **Written, not built:** the merge of the mac's branch (it brings `dev` d207285e8 in, so a machine needs the new runtime) and what follows it have not been compiled or run; no Windows machine was free at 17:32 on 2026-12-23.
