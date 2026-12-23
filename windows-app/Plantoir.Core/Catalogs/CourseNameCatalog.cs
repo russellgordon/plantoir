@@ -28,8 +28,9 @@ public sealed class CourseNameCatalog
         var catalog = new CourseNameCatalog();
         foreach (string file in new[] { "ontario_secondary_courses.json", "british_columbia_secondary_courses.json" })
         {
-            using Stream? stream = typeof(CourseNameCatalog).Assembly.GetManifestResourceStream(file);
-            if (stream is not null) catalog.Add(JsonNode.Parse(stream));
+            using Stream stream = typeof(CourseNameCatalog).Assembly.GetManifestResourceStream(file)
+                ?? throw new InvalidOperationException($"Plantoir.Core was built without {file}.");
+            catalog.Add(JsonNode.Parse(stream));
         }
         return catalog;
     }
