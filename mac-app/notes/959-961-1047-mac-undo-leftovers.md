@@ -16,7 +16,10 @@ Started 22:18 on 2026-12-22; hard stop 00:48. Base 14e36f706. The red runs were 
 
 Fixed here: the deletion. Its website entry (and the entry for old records no deploy reads) records only the half that left the marker's place, as the menu's has since #897. So the undo refuses with the existing sentence and the kept record stays. With no deploy between, the marker goes back and the kept copy stays beside it, where nothing reads it.
 
-**Not built, parked:** that entry still does not come off the list, so the dates before it stay out of the outside assistant's reach. Taking it off makes the reply's last line untrue ("That change is still on the list, so you can ask me to undo it again…"), which changes what is said.
+**Ruled and built (Russell, Round 42 number 13).** The undo gives up on the website, says so and takes that entry off its list; the next one puts the dates back. A website record stands apart in that list as it does on the Undo list (`AssistStandsApart`: `website` for the section's records, all together, as `moveApart`; `noDeployReads` for an old record, on its own, as `setAside`).
+- **What it says** is the second and third sentences of the question Edit > Undo asks (`UndoNewWebsiteAfterRollOver.stillOnline`, now one constant for both): "The new website you deployed is still online, and this section still uses it. Last year's website was not changed." Nothing says the change is still on the list. When the record now there does not name a new website (rewritten by hand, unreadable), those words may be untrue, so the existing "I have not changed anything" sentence answers instead.
+- **Contract:** `assist-cases.json` → `undoFiles.websiteGivenUp`, 4 rows, for both platforms: Windows copies them.
+- Red with the two new rules switched off: 3 of the 4 rows (the one with no deploy since never fails), and the walk through the assistant.
 
 ## #961: permissions
 A file written over keeps its own, and a moved file (the marker, on the Undo list) is renamed, so both were right already. A file made where nothing is was always 644.
@@ -31,4 +34,6 @@ A file written over keeps its own, and a moved file (the marker, on the Undo lis
 - #1111 already paid on `dev`: part a L1 (the comment), L3 and L4 (part a2); part a2 L2 and L3 (part a3).
 - #1111 not done: part a2 L1 (the settle's lease), part b LOW 2 (a put-back count lost when the settle does not close) and LOW 3 (a second folder left half moved behind the first's exception; needs a fixture with two folders). Each changes recovery and wants its own piece. Part a L2 was "leave it".
 
-Must-fail rows: `vm-tools/guest/mac-m1-mustfail.json` (7), not run.
+- Lows of this branch's own review: a file put back from its kept original has its permissions (L1); the marker, the checklist's answers and a deploy's fragment are each proven through their real callers (L3). L2 is left, as `deploy.py` writes the same way.
+
+Must-fail rows: `vm-tools/guest/mac-m1-mustfail.json` (13), not run.
