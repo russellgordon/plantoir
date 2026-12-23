@@ -124,6 +124,11 @@
         "why": "Issue #812's review: when a section window's preview never starts (the runner records why and is not running, sometimes with no exit code), the window ends its wait, hands back its record and its lease, and shows that sentence as a refusal (quittingWhileWorkIsUnderWay.previewBuildRecord.pressCases, \"a run that could not start, then a press\"). It used to wait ten minutes in silence, and every later Preview in the window did nothing, so this line is the record of what the teacher was told."
       },
       {
+        "carries": "the launcher's file name and what lies behind the failure: that the working folder has no such launcher, or what the system said when it would not open a terminal for the run or launch it, written with the teacher's own details taken out as every trail line is. NEVER on the console or in the sentence the teacher is shown",
+        "event": "run could not be launched",
+        "why": "Issue #930: a deploy, a set-up or the assistant's rebuild with no window that could not be launched showed the teacher a plain sentence and kept what lay behind it nowhere; only a section window's preview wrote it. Written once, where every run is launched, so no kind of run can miss it. A section window's preview writes its own line, preview could not start, as well."
+      },
+      {
         "carries": "the launcher and its arguments, redacted; and, written by deploy.sh itself (launcherLineWhenADeployRunningOutsidePlantoirHoldsItsSection), the course and section a deploy running outside Plantoir holds, and nothing else",
         "event": "task started",
         "why": "What was actually asked for, as against what the teacher believes they asked for.",
@@ -15387,7 +15392,7 @@
     "previewBuildRecord": {
       "rule": "A preview build is recorded by CLAIM: each start that records one (a section window's start, the assistant's rebuild with no window) holds its own claim on the section's record and ends only that claim, so the record lasts while any start of the section is still building, and whatCountsAsUnderWay counts each section once however many claims it has. A start asked for while the same window's own start is still under way (its wait for the page has begun and it holds its own preview lease, which is the case while it waits for an old stop to finish and while it builds) does nothing at all: nothing is recorded, no lease is asked for, no refusal is shown, and a trail line says so (activityTrail.mustRecord: preview already starting). A start refused by a lease ends its own claim and nobody else's (issue #812). A run that never started (the runner is not running and has recorded a launch problem, which a run that did start always clears, whatever exit code an earlier run left) ends its start as any run's end does, and the teacher is shown the runner's sentence (activityTrail.mustRecord: preview could not start).",
       "why": "The mac kept one record per section, and every ending removed it. A second start, by a second press during the old stop, from Section > Preview, or from the assistant (which saw no running preview yet), ended the first start's record and was refused by the first start's own lease, and the first start then built with nothing recorded: quitting went ahead without asking, which whatCountsAsUnderWay says it must not. The same happened through another window on the section, and between a window and the assistant's rebuild. Measured 2026-11-13 on dev fcd0a51c5 by compiling the real PreviewBuildWait with copies of the real record functions: after a second press the record count was 0 while the first start went on to build. Windows records per start already (CourseActivity.BeginPreviewBuild returns one token per start) and writes the record after the lease, so a refused press there ends nothing.",
-      "pressCasesHow": "Section 1 of ICS3U in one working folder. Steps, in order: A.start and B.start (window A or B asks for a preview: if its own start is under way nothing happens and alreadyStarting counts it; otherwise its build is recorded and a preview lease taken, and a refused lease ends that window's own claim and counts in refusals); A.runEnds and B.runEnds (that window's start ends, however it ends: its wait ends and its lease is handed back); A.couldNotStart (window A's run never started: the runner is not running, has no exit code and has recorded a launch problem; the window treats that as the run having ended, so its wait ends and its lease is handed back, and it shows the runner's sentence, which counts in refusals); assistant.begins and assistant.ends (the assistant's rebuild with no window records the build and ends it; it takes no preview lease). expect.records is how many sections a quit would ask about at the end, and aIsWaiting whether window A is still waiting for its page.",
+      "pressCasesHow": "Section 1 of ICS3U in one working folder. Steps, in order: A.start and B.start (window A or B asks for a preview: if its own start is under way nothing happens and alreadyStarting counts it; otherwise its build is recorded and a preview lease taken, and a refused lease ends that window's own claim and counts in refusals); A.runEnds and B.runEnds (that window's start ends, however it ends: its wait ends and its lease is handed back); A.pageAnswers (window A's page answered: its wait and its record end, and its lease is kept while the preview shows); A.servedRunEnds (the run behind the preview window A is showing ends and the teacher did not stop it: any wait ends and the lease is handed back); A.couldNotStart (window A's run never started: the runner is not running, has no exit code and has recorded a launch problem; the window treats that as the run having ended, so its wait ends and its lease is handed back, and it shows the runner's sentence, which counts in refusals); assistant.begins and assistant.ends (the assistant's rebuild with no window records the build and ends it; it takes no preview lease). expect.records is how many sections a quit would ask about at the end, and aIsWaiting whether window A is still waiting for its page.",
       "pressCases": [
         {
           "name": "one start",
@@ -15550,6 +15555,22 @@
             "aIsWaiting": true
           },
           "why": "Issue #812's review. After a run that could not start, the next press starts again. Before this, the first start still looked under way, so the press did nothing at all and said nothing: on the old one-record design it had at least raised a refusal."
+        },
+        {
+          "name": "a served preview ends on its own, then a press",
+          "steps": [
+            "A.start",
+            "A.pageAnswers",
+            "A.servedRunEnds",
+            "A.start"
+          ],
+          "expect": {
+            "records": 1,
+            "refusals": 0,
+            "alreadyStarting": 0,
+            "aIsWaiting": true
+          },
+          "why": "Issue #929. A preview that was showing ends without the teacher stopping it: another program's deploy built the section and closed it, or its server stopped. Nothing handed the lease back, so the next press was refused by the window's own lease with a sentence about another window that did not exist, and other programs read the preview as still open."
         }
       ],
       "previewAgainRule": "A repair's Preview Again (the button in the dialog after a repair) is recorded AT ONCE, before anything is awaited, as a token for the section page that pressed it, in a record nothing else writes. A preview that is up is stopped and the stop waited for; then the section's preview starts only if the press still holds. Leaving the page (a switch of section or course, the window closing) abandons its press, quitting abandons every press, and a later Preview Again of the same page replaces it. A press that starts nothing writes a trail line (activityTrail.mustRecord: preview again abandoned). Quitting during the stop is not asked about, since nothing is being built yet (issue #813).",
