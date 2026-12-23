@@ -207,6 +207,19 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         Assert.True(stillRunning, "Plantoir ended " + when);
     }
 
+    /// <summary>
+    /// Changes the name and finishes the edit: a field that has the keyboard
+    /// is still being typed in until Return (#986), one that has not is
+    /// finished as it changes.
+    /// </summary>
+    private static bool ChangeTheName(AutomationElement field, string name)
+    {
+        field.AsTextBox().Text = name;
+        bool hasTheKeyboard = field.Properties.HasKeyboardFocus.ValueOrDefault;
+        if (hasTheKeyboard) Keyboard.Press(VirtualKeyShort.RETURN);
+        return hasTheKeyboard;
+    }
+
     /// <summary>The course's name in its settings file, or null while a write holds it.</summary>
     private static string? NameOnDisk(DrivenApp app)
     {
@@ -321,9 +334,9 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         ClickIn(secondAfter!, "sidebar-" + Code, "the course's sidebar row");
         Assert.True(Retry.WhileFalse(() => NameOnDisk(app) == "Held Rename Course", Patience).Result,
                     "the change made during the rename was never written");
-        In(secondAfter!, "courseNameField", "Course name").AsTextBox().Text = "After Rename Course";
+        bool hadTheKeyboard = ChangeTheName(In(secondAfter!, "courseNameField", "Course name"), "After Rename Course");
         Assert.True(Retry.WhileFalse(() => NameOnDisk(app) == "After Rename Course", Patience).Result,
-                    "a change made after the rename was not written");
+                    $"a change made after the rename was not written (the field had the keyboard: {hadTheKeyboard})");
         AssertStillRunning(app, "at the end of the test");
     }
 }

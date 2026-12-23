@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using FlaUI.Core.WindowsAPI;
+using FlaUI.Core.Input;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Tools;
 
@@ -62,6 +64,19 @@ public sealed class RenameFolderCancelUiTests : IDisposable
         Assert.True(stillRunning, "Plantoir ended " + when);
     }
 
+    /// <summary>
+    /// Changes the name and finishes the edit: a field that has the keyboard
+    /// is still being typed in until Return (#986), one that has not is
+    /// finished as it changes.
+    /// </summary>
+    private static bool ChangeTheName(AutomationElement field, string name)
+    {
+        field.AsTextBox().Text = name;
+        bool hasTheKeyboard = field.Properties.HasKeyboardFocus.ValueOrDefault;
+        if (hasTheKeyboard) Keyboard.Press(VirtualKeyShort.RETURN);
+        return hasTheKeyboard;
+    }
+
     /// <summary>The course's name in its settings file, or null while a write holds it.</summary>
     private static string? NameOnDisk(DrivenApp app)
     {
@@ -103,9 +118,9 @@ public sealed class RenameFolderCancelUiTests : IDisposable
                     "the Rename sheet did not close at Cancel");
 
         // The course is given back at once, the plan still held: a change is written.
-        app.Find("courseNameField", "Course name").AsTextBox().Text = "Cancelled Rename Course";
+        bool hadTheKeyboard = ChangeTheName(app.Find("courseNameField", "Course name"), "Cancelled Rename Course");
         Assert.True(Retry.WhileFalse(() => NameOnDisk(app) == "Cancelled Rename Course", Patience).Result,
-                    "no change was written after Cancel: the halted rename still holds the course");
+                    $"no change was written after Cancel (the field had the keyboard: {hadTheKeyboard}): the halted rename still holds the course");
         Assert.False(File.Exists(ReleaseFile), "the plan was let go before the course came back");
 
         // Let the held plan go: it stops at its next check and writes nothing.
