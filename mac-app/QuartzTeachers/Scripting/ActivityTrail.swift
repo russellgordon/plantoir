@@ -636,6 +636,12 @@ nonisolated enum ActivityTrail {
         /// carrying the old vocabulary is the expensive mistake, because the
         /// contract pins it on both platforms.
         case scheduledDeployTurnedOff = "scheduled deploy turned off"
+        /// Reading the folder tried to turn off a deploy a course kept for
+        /// reference still had set, and it would not go (#890). Carries the
+        /// course, the section and why it was to go off. Once per launch for
+        /// each section, and never for a refused removal, which says so on
+        /// screen.
+        case scheduledDeployCouldNotBeTurnedOff = "scheduled deploy could not be turned off"
         /// A scheduled deploy was set for a section that already had one, and
         /// the old one was replaced (issue #195). Carries the section, the
         /// moment the old one was set for, and the moment the new one is set
