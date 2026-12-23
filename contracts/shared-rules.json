@@ -28682,6 +28682,7 @@
       "openInBrowser",
       "stopShowingDeployedFolder",
       "scheduleDeploy",
+      "changeDeployTime",
       "cancelScheduledDeploy",
       "getReadyForTheStartOfTheYear",
       "publishPagesLinksLeadTo",
@@ -28716,7 +28717,7 @@
           "groups": [
             ["preview", "rebuildPreview", "openInBrowser", "stopShowingDeployedFolder"],
             ["publishClassForADate", "publishPages", "hidePages", "publishPagesLinksLeadTo"],
-            ["deploy", "scheduleDeploy", "cancelScheduledDeploy"],
+            ["deploy", "scheduleDeploy", "changeDeployTime", "cancelScheduledDeploy"],
             ["sectionReviseWith"],
             ["sectionOpenInObsidian", "sectionShowInFinder", "sectionNewTerminalAtFolder"],
             ["removeSection"]
@@ -28740,16 +28741,11 @@
           "then": "A separator, then Set Up an Assistant... (no item of `items`: it opens Settings and is never greyed), on the platforms that have it (#903 on Windows)."
         }
       },
-      "reservedPlaces": [
-        {
-          "item": "changeDeployTime",
-          "issue": 525,
-          "menu": "section",
-          "after": "scheduleDeploy",
-          "before": "cancelScheduledDeploy",
-          "why": "Ruled with grouping A (2026-11-20): Change Deploy Time... goes between Schedule Deploy... and Remove Scheduled Deploy when #525 builds it, and becomes an item of `items` then. Not built in #990."
-        }
-      ],
+      "reservedPlaces": [],
+      "changeDeployTime": {
+        "note": "GitHub #525 (Russell, 2026-11-12; as drawn on prototype page four, 2026-12-23). In the Section menu between Schedule Deploy... and Remove Scheduled Deploy, live only while the selected section has a deploy scheduled and the course is not kept for reference; in a section row's right-click menu above Remove Scheduled Deploy, there only while one is scheduled, never dimmed (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). It opens the Schedule Deploy sheet already holding the time that was set; its Schedule button replaces the schedule. The title is the same in both menus and never carries the time.",
+        "title": "Change Deploy Time…"
+      },
       "menuBar": {
         "mac": ["Plantoir", "File", "Edit", "View", "Course", "Section", "Classes", "Window", "Help"],
         "windows": ["File", "Edit", "Course", "Section", "Classes", "View", "Help"],
@@ -29006,6 +29002,7 @@
           "back",
           "backUpNow",
           "cancelScheduledDeploy",
+          "changeDeployTime",
           "classDates",
           "copyAPage",
           "deploy",

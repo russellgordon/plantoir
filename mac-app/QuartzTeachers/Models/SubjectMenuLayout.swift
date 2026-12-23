@@ -43,15 +43,13 @@ nonisolated enum SubjectMenuLayout {
     /// Section ▸, group by group. A separator goes between groups.
     ///
     /// No Undo items of its own: Edit ▸ Undo takes back a change made from
-    /// any menu (#899 u7-21). Change Deploy Time… (#525) will
-    /// go between Schedule Deploy… and Remove Scheduled Deploy
-    /// (`subjectMenus.layout.reservedPlaces`).
+    /// any menu (#899 u7-21).
     static let sectionGroups: [[Entry]] = [
         [.item(.preview), .item(.rebuildPreview), .item(.openInBrowser), .item(.stopShowingDeployedFolder)],
         [
             .item(.publishClassForADate), .item(.publishPages), .item(.hidePages), .item(.publishPagesLinksLeadTo),
         ],
-        [.item(.deploy), .item(.scheduleDeploy), .item(.cancelScheduledDeploy)],
+        [.item(.deploy), .item(.scheduleDeploy), .item(.changeDeployTime), .item(.cancelScheduledDeploy)],
         [.submenu(.sectionReviseWith)],
         [.item(.sectionOpenInObsidian), .item(.sectionShowInFinder), .item(.sectionNewTerminalAtFolder)],
         [.item(.removeSection)],

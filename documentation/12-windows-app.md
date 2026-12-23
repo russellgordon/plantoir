@@ -8796,7 +8796,9 @@ menus from the contract less those gaps and compares them with
 `SubjectMenuLayout`; the day a gap closes, the item must be added to the
 Windows lists, in its place, or the test goes red. The two Undo items stay in
 Section, last in the publishing group, until W11b. Change Deploy Time… (#525)
-has its place reserved in `layout.reservedPlaces`.
+is in the contract's lists since the mac built it (2026-12-23); Windows owes it,
+between Schedule Deploy… and Remove Scheduled Deploy, and the row's command
+loses its time.
 
 **Ellipses.** Remove Section and Remove Scheduled Deploy lost theirs (ruled
 on #990: a command that only asks for a confirmation takes none), in the

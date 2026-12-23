@@ -57,7 +57,8 @@ struct SidebarView: View {
     @State var copyPageCourse: Course?
 
 
-    /// The section "Schedule Deploy…" was chosen on, while its sheet is up.
+    /// The section "Schedule Deploy…" or "Change Deploy Time…" was chosen
+    /// on, while its sheet is up.
     @State var scheduleRequest: ScheduledDeployRequest?
 
     /// The section "Get Ready for the Start of the Year…" (or its undo) was
@@ -621,13 +622,9 @@ struct SidebarView: View {
         }
         .sheet(item: $scheduleRequest) { request in
             if let workspaceURL = workspace.workspaceURL {
-                ScheduleDeploySheet(
-                    course: request.course,
-                    sectionNumber: request.sectionNumber,
-                    workspaceURL: workspaceURL
-                ) {
+                ScheduleDeploySheet(request: request, workspaceURL: workspaceURL, onScheduled: {
                     scheduleGeneration += 1
-                }
+                })
             }
         }
         .alert("Could not change the scheduled deploy", isPresented: scheduleProblemBinding) {
@@ -1862,6 +1859,20 @@ struct SidebarView: View {
         // set before the course was kept
         // must still be turnable off.
         if let scheduledFor {
+            // #525: the same sheet, already holding the time that was set.
+            // Not on a reference course, which can only have its deploy
+            // removed.
+            if !course.isKeptForReference {
+                Button(SectionMenu.title(for: .changeDeployTime, noun: course.configuration.classNoun) ?? "", systemImage: "clock") {
+                    select(row)
+                    scheduleRequest = ScheduledDeployRequest(
+                        course: course,
+                        sectionNumber: sectionNumber,
+                        when: scheduledFor
+                    )
+                }
+                .accessibilityIdentifier("changeDeployTime-\(course.code)-section\(sectionNumber)")
+            }
             Button(ScheduledDeployRemovalWording.menuItem, systemImage: "clock") {
                 select(row)
                 cancelScheduledDeploy(ScheduledDeployRequest(
@@ -2291,6 +2302,11 @@ struct SidebarView: View {
             if let course, let sectionNumber {
                 scheduleRequest = ScheduledDeployRequest(course: course, sectionNumber: sectionNumber, when: nil)
             }
+        case .changeDeployTime:
+            if let course, let sectionNumber,
+               let when = scheduledDeployTime(courseCode: course.code, sectionNumber: sectionNumber, generation: scheduleGeneration) {
+                scheduleRequest = ScheduledDeployRequest(course: course, sectionNumber: sectionNumber, when: when)
+            }
         case .cancelScheduledDeploy:
             if let course, let sectionNumber,
                let when = scheduledDeployTime(courseCode: course.code, sectionNumber: sectionNumber, generation: scheduleGeneration) {
@@ -2396,9 +2412,17 @@ struct ScheduledDeployRequest: Identifiable {
 
     let course: Course
     let sectionNumber: Int
+
+    /// When the section's deploy is already set for, or nil when none is.
     let when: Date?
 
     // MARK: - Computed properties
+
+    /// The time the Schedule Deploy sheet opens holding: the one already
+    /// set (Change Deploy Time…, #525), or tomorrow morning.
+    var startingMoment: Date {
+        return when ?? ScheduleDeploySheet.defaultMoment()
+    }
 
     var id: String {
         return "\(course.code)-section\(sectionNumber)"

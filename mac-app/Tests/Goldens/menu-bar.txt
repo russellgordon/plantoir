@@ -76,6 +76,7 @@ menus: Plantoir · File · Edit · View · Course · Section · Classes · Windo
   ----
   Deploy…  [⇧⌘D]
   Schedule Deploy…
+  Change Deploy Time…
   Remove Scheduled Deploy
   ----
   Revise With

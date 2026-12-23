@@ -7953,9 +7953,14 @@ item.
 
 **Left where they are.** The two Undo items stay in Section, last in the
 publishing group, until #899 U7 folds them into Edit ▸ Undo. Change Deploy
-Time… (#525) is not built; its place is in `layout.reservedPlaces`, between
-Schedule Deploy… and Remove Scheduled Deploy, and a test fails the day it
-becomes an item without a place in the layout.
+Time… (#525) is between Schedule Deploy… and Remove Scheduled Deploy, live
+only while the section has a deploy set for later and the course is not kept
+for reference. A section row's right-click menu has it above Remove Scheduled
+Deploy, there only while a deploy is set (HIG, Context menus: "Hide
+unavailable menu items, don't dim them"). Both open the Schedule Deploy sheet
+already holding the time that was set (`ScheduledDeployRequest.startingMoment`),
+and Schedule replaces the schedule, as one Undo step. The title carries no
+time, on either platform (`layout.changeDeployTime`). `ChangeDeployTimeTests`.
 
 **Ellipses** (ruled on #990, 2026-11-20: "an ellipsis goes on a command only
 when more information must be provided … a confirmation does not count"):

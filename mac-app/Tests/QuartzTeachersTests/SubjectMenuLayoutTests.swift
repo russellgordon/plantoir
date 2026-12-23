@@ -154,9 +154,9 @@ final class SubjectMenuLayoutTests: XCTestCase {
     }
 
     /// Every entry names an item of `subjectMenus.items` or a submenu, and
-    /// no item is in two places; Change Deploy Time… (#525) is reserved
-    /// between Schedule Deploy… and Remove Scheduled Deploy, and is no item
-    /// yet.
+    /// no item is in two places; a place kept for an item not built yet is
+    /// between its neighbours (none is since #525 built Change Deploy
+    /// Time…).
     func testEveryEntryIsAnItemOnceAndTheReservedPlaceIsBetweenItsNeighbours() throws {
         let rule: [String: Any] = try SharedRulesContractTests.section("subjectMenus")
         let items: [String] = try XCTUnwrap(rule["items"] as? [String])

@@ -18,7 +18,9 @@ struct ScheduleDeploySheet: View {
     /// with its clock.
     let onScheduled: () -> Void
 
-    @State var when: Date = ScheduleDeploySheet.defaultMoment()
+    /// The time picked: tomorrow morning at first, or the time already set
+    /// when the sheet was opened by Change Deploy Time… (#525).
+    @State var when: Date
 
     /// Why scheduling failed, when it did. Refusals are shown live under
     /// the picker; this is for the rarer case of launchd itself saying no.
@@ -49,6 +51,16 @@ struct ScheduleDeploySheet: View {
             return nil
         }
         return ScheduleDeploySheet.netlifyNote(for: saved.configuration)
+    }
+
+    // MARK: - Initializer
+
+    init(request: ScheduledDeployRequest, workspaceURL: URL, onScheduled: @escaping () -> Void) {
+        self.course = request.course
+        self.sectionNumber = request.sectionNumber
+        self.workspaceURL = workspaceURL
+        self.onScheduled = onScheduled
+        self._when = State(initialValue: request.startingMoment)
     }
 
     // MARK: - Body
