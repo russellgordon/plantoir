@@ -779,6 +779,24 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.Contains(name, ListedUnderArchived());
     }
 
+    /// <summary>E3g2: an archive a step ON THE LIST names is never put back, with no newer step said to name it: that half of the check alone.</summary>
+    [Fact]
+    public void AHeldArchiveAStepOnTheListNamesIsNotPutBack()
+    {
+        UndoForThisProcess list = List();
+        string name = Path.GetFileName(Remove(list));
+        UndoStep step = Assert.Single(list.Journal.Read().Folded.Steps.Values).Step;
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.True(IsHeld(name), "the undone removal holds its archive");
+
+        UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, Folder, new HashSet<string>(StringComparer.Ordinal) { UndoHeldByZip.HeldPlace + "/" + name }, neverWhollyMade: true);
+        Assert.True(IsHeld(name), "an archive a step on the list names was put back");
+        Assert.DoesNotContain(name, ListedUnderArchived());
+
+        UndoHeldByZip.ReleaseZipsInTheHeldPlace(step, Folder, neverWhollyMade: true);
+        Assert.Contains(name, ListedUnderArchived());
+    }
+
     /// <summary>E3g2's low (#949 D line lows 4). Walk 2, then the done restore leaves the list with the rolled-back removal still in the list's files: the restore's held archive goes for good with it (S1), never back under Archived beside the live course.</summary>
     [Fact]
     public void ARestoreLeavingTheListTakesItsArchiveEvenWithAnOlderRolledBackRemovalOfIt()

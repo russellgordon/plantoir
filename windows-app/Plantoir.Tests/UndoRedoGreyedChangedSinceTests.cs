@@ -411,6 +411,7 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         _host.LetGo(0);
         await earlier;
         await menu.Refresh();
+        Assert.Equal(1, menu.AskingsUnanswered);
         Assert.Equal(2, _host.Readings());
         _host.LetGo(1);
         await menu.HostAnswered();

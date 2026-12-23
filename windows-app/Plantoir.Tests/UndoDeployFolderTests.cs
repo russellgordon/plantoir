@@ -990,9 +990,36 @@ public sealed class UndoDeployFolderTests : IDisposable
             undo = await Choose(backward: true);
         Assert.Equal(UndoRefusalKind.FileIsInUse, undo.Refusal?.Kind);
         Assert.Equal(heldIndex, EditUndoWording.FileToAskAbout(undo));
+        // Round 42 number 16: a copy Plantoir keeps is one of the course's files, never the website's.
+        Assert.Equal("Plantoir could not undo Deploy, because OneDrive is using one of this course's files. Close OneDrive, then choose Edit > Undo again.",
+                     Whole(Said(undo, true, new FileHolders(FileHoldersKind.OneName, "OneDrive"))));
+        Assert.Equal("Plantoir could not undo Deploy, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again.",
+                     Whole(Said(undo, true, FileHolders.NoneOrCannotTell)));
+        Assert.DoesNotContain("folder deploy's folder", EditUndoWording.Reason(undo));
         Assert.False(undo.ClearedTheList);
         Assert.Equal(_deployed, Files(_site));
         Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+    }
+
+    /// <summary>A Redo left part way, chosen again while ANOTHER of its files is in use: the alert has its sentence, by where that file is; nothing cleared.</summary>
+    [Theory]
+    [InlineData(false, "Plantoir could not redo Deploy, because another program is using one of the website's files. Close any program that has the website's folder open, then choose Edit > Redo again.")]
+    [InlineData(true, "Plantoir could not redo Deploy, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.")]
+    public async Task AStepLeftPartWayWithAnotherFileInUseSaysSo(bool theKeptCopy, string expected)
+    {
+        Deployed();
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        using (new FileStream(Path.Combine(KeptPlace, "index.html"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Equal(UndoOutcomeKind.Refused, (await Choose(backward: false, PutBackRefused())).Kind);
+        string locked = Path.Combine(theKeptCopy ? KeptPlace : _site, "lessons", "one.html");
+        UndoOutcome again;
+        using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None)) again = await Choose(backward: false);
+        Assert.Equal(UndoRefusalKind.FileIsInUse, again.Refusal?.Kind);
+        Assert.Equal(locked, EditUndoWording.FileToAskAbout(again));
+        Assert.Equal(expected, Whole(Said(again, false, FileHolders.NoneOrCannotTell)));
+        Assert.False(again.ClearedTheList);
+        Assert.Equal(UndoOutcomeKind.Redone, (await Choose(backward: false)).Kind);
+        Assert.Equal(_deployed, Files(_site));
     }
 
     /// <summary>D4a1's L2: a website file Plantoir may not read cannot be told, never "changed since"; nothing is cleared.</summary>
@@ -1015,6 +1042,7 @@ public sealed class UndoDeployFolderTests : IDisposable
         }
         Assert.NotEqual(UndoRefusalKind.ChangedSince, undo.Refusal?.Kind);
         Assert.NotEqual(UndoOutcomeKind.Undone, undo.Kind);
+        Assert.Equal(_site, undo.Refusal?.DeployFolder);
         Assert.False(undo.ClearedTheList);
         Assert.Equal(_deployed, Files(_site));
         Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);

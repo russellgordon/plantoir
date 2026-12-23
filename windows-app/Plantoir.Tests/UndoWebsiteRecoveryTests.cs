@@ -392,6 +392,72 @@ public sealed class UndoWebsiteRecoveryTests : IDisposable
         Assert.Equal(0, _host.CallsWhileTheLockWasHeld);
     }
 
+    /// <summary>
+    /// The menu's move knows a cut-off first deploy's one page, by its lines
+    /// (Netlify) or by its message (Cloudflare), so an Undo of a later change
+    /// settles it as undone, never "changed by hand" with the list cleared.
+    /// The step chosen is read last.
+    /// </summary>
+    [Theory]
+    [InlineData("netlify", "site", "s-1", true)]
+    [InlineData("cloudflare_pages", "project", "p-1", false)]
+    public async Task TheMenusMoveKnowsACutOffFirstDeploysOnePage(string destination, string key, string site, bool named)
+    {
+        string target = "website:TST1O/section1/" + destination;
+        JsonObject Showing(string version) => new() { [key] = site, ["version"] = version };
+        void MadeNow(long seq, JsonObject op, long? pid)
+        {
+            JsonObject line = pid is { } gone ? _scribe.BeginLine(seq, new JsonArray { op }, "A", pid: gone) : _scribe.BeginLine(seq, new JsonArray { op }, "A");
+            line["step"]!["madeAt"] = UndoMoment.Format(DateTimeOffset.UtcNow);
+            _scribe.Append(line);
+            _scribe.Event(seq, "applied");
+        }
+        MadeNow(1, new JsonObject { ["kind"] = "external", ["target"] = target, ["before"] = null, ["after"] = Showing("v-new") }, UndoScribe.AProcessThatIsGone);
+        var undoing = new JsonObject { ["process"] = _scribe.Process(UndoScribe.AProcessThatIsGone) };
+        if (named) undoing["stoodIn"] = new JsonObject { [target] = Showing("one-page-7") };
+        _scribe.Event(1, "undoing", undoing);
+        MadeNow(2, new JsonObject
+        {
+            ["kind"] = "external", ["target"] = "website:TST1O/section2/netlify",
+            ["before"] = new JsonObject { ["site"] = "s-2", ["version"] = "d-a" }, ["after"] = new JsonObject { ["site"] = "s-2", ["version"] = "d-b" },
+        }, null);
+        _host.Show(destination, site, new UndoWebsiteLive.Version("one-page-7"));
+        _host.Mark("one-page-7");
+        _host.Show("netlify", "s-2", new UndoWebsiteLive.Version("d-b"));
+        _host.LockIsFree = TheLockIsFree;
+        UndoWebsiteRecovery.UseHost(null);
+        string folder = (string)_scribe.WorkingFolder("A")["pathAtTheTime"]!;
+        var list = new UndoForThisProcess(_scribe.JournalFolder, null);
+        var menu = new EditUndoMenu(() => folder, _ => list, website: () => _host);
+        await menu.Refresh();
+        UndoMenuItem undo = menu.Shown(new UndoMenuFront(folder, UndoScribe.ThisCourse)).Undo;
+        Assert.Equal(2, undo.Seq);
+        await menu.Choose(true, undo, _ => { });
+        Assert.Null(_scribe.Fold().LastClearing);
+        Assert.Equal(UndoStepState.Undone, _scribe.Fold().Steps[1].State);
+        Assert.Equal(UndoStepState.Undone, _scribe.Fold().Steps[2].State);
+        List<string> calls = _host.Calls();
+        Assert.EndsWith(" " + site, calls[0]);
+        Assert.Equal(0, _host.CallsWhileTheLockWasHeld);
+    }
+
+    /// <summary>The settling's watcher notes a read-back that failed, awaited or not, and nothing for one that answered.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheWatcherNotesAFailedReadBack(bool awaited)
+    {
+        _host.Show("cloudflare_pages", "p-1", new UndoWebsiteLive.Version("one-page-7"));
+        var watcher = new UndoWebsiteAnswerWatcher(_host);
+        async Task<UndoWebsiteReadBack> Read() =>
+            awaited ? await watcher.ReadBackAsync("cloudflare_pages", "p-1") : watcher.ReadBack("cloudflare_pages", "p-1");
+        await Read();
+        Assert.False(watcher.MetAHostThatDidNotAnswer);
+        _host.ReadBacksNotAnswered = 1;
+        await Read();
+        Assert.True(watcher.MetAHostThatDidNotAnswer);
+    }
+
     // ---- #1071 D4c3: a cut-off Cloudflare Undo known by the one page's message ------
 
     private const string Cloudflare = "website:TST1O/section1/cloudflare_pages";
