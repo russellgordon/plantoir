@@ -1,10 +1,372 @@
 {
   "backups": {
-    "note": "What happens to backups over time (issue #242). DECIDED by Russell, 2026-09-21 (option C): keep every backup a teacher makes, with a way to delete several at once. No backup shows a size, on screen or on the trail (Russell, 2026-12-07, 'Don't show backup sizes at all'); keeping the space backups take in check is #1063's cap, not a figure the teacher reads. The assistant's own backups keep their cap. AUTHORED; edit as text. pruneCases run the pruning that follows a new backup, deleteCases the delete.",
+    "note": "What happens to backups over time (issue #242). DECIDED by Russell, 2026-09-21 (option C): keep every backup a teacher makes, with a way to delete several at once. No backup shows a size, on screen or on the trail (Russell, 2026-12-07, 'Don't show backup sizes at all'); keeping the space backups take in check is #1063's limit (spaceLimit below), and Settings > Backups is the one place the space is shown. The assistant's own backups keep their cap. AUTHORED; edit as text. pruneCases run the pruning that follows a new backup, deleteCases the delete.",
     "assistantKept": 5,
     "assistantKeptWhy": "The assistant saves one backup per conversation whether or not anybody asked, so it clears up after itself: the five most recent of ITS backups of a course are kept, counted per course, and a backup whose stamp cannot be true is neither counted nor deleted (zipNames.couldHaveBeenStamped).",
     "teacherBackupsPruned": "never",
     "teacherBackupsPrunedWhy": "A backup made on purpose before a risky change should not vanish because ten more were made after it - deciding on a teacher's behalf that last month's copy has expired is not the app's call. The answer was never to remove them on the teacher's behalf: the Backups list lets the teacher delete several at once, and the teacher decides what goes. (#242 first showed the space they take; no backup shows a size since Russell's ruling of 2026-12-07.) A cap for teacher backups with the oldest shown before removal was the alternative considered and not chosen.",
+    "spaceLimit": {
+      "why": "#1063 (Russell, 2026-12-06 and 2026-12-23, R43-80 and R43-92). The limit is on what ONE working folder's backups use on the disk, over all its courses. It is an app-level setting, kept as 'key'. After every backup Plantoir saves on its own (the assistant's, a menu's, and one saved before an action), the oldest backups of 'assistant' and 'menu' are moved to the Trash (the Recycle Bin) until the rest fit. A Back Up the teacher pressed removes nothing. The keep-five rules (assistantKept) run first, as they did.",
+      "key": "backupSpaceLimit",
+      "default": "1GB",
+      "choices": [
+        {
+          "stored": "500MB",
+          "title": "500 MB",
+          "bytes": 500000000
+        },
+        {
+          "stored": "1GB",
+          "title": "1 GB",
+          "bytes": 1000000000
+        },
+        {
+          "stored": "2GB",
+          "title": "2 GB",
+          "bytes": 2000000000
+        },
+        {
+          "stored": "5GB",
+          "title": "5 GB",
+          "bytes": 5000000000
+        },
+        {
+          "stored": "noLimit",
+          "title": "No Limit",
+          "bytes": null
+        }
+      ],
+      "whatIsCounted": "Every zip Backups lists, in every folder of courses/_backups, and each picture of the shared store once, however many of those backups list it (its size is the one in the backup's own list). Archives and the wizard's own zips are not backups and are not counted. A picture no backup lists is not counted: the sweep takes it.",
+      "neverRemoved": [
+        "a backup made by 'teacher', which Backups says 'You made' of: Back Up Now's, and one saved before an action, which is named the same",
+        "one a step on the working folder's Undo list names",
+        "one an open assistant conversation, or an outside session, can restore from",
+        "one whose stamp cannot be true (zipNames.couldHaveBeenStamped)",
+        "the backup just made"
+      ],
+      "rule": "Oldest first, by the stamp and then by the file's name, stopping as soon as the rest fit (at the limit exactly, they fit). If they would not fit with every removable one gone, NOTHING is removed. A drive with no Trash: nothing is removed. One sweep of the shared store follows the removals. Not a step on the Undo list: the Trash is the way back.",
+      "removeCases": [
+        {
+          "name": "under the limit nothing goes",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 300000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 300000000
+            }
+          ],
+          "expectRemoved": [],
+          "expectInUse": 600000000,
+          "fits": true
+        },
+        {
+          "name": "at the limit exactly nothing goes",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000
+            }
+          ],
+          "expectRemoved": [],
+          "expectInUse": 1000000000,
+          "fits": true
+        },
+        {
+          "name": "the oldest go, and it stops as soon as the rest fit",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-04_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-04_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1600000000,
+          "fits": true
+        },
+        {
+          "name": "oldest over all the courses of the folder",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "MPM2D_backup_2026-08-30_120000_menu-section1_shared-media.zip",
+              "bytes": 600000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "MPM2D_backup_2026-08-30_120000_menu-section1_shared-media.zip"
+          ],
+          "expectInUse": 1200000000,
+          "fits": true
+        },
+        {
+          "name": "the teacher's own is older and stays",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-08-21_090000.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 300000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 300000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1200000000,
+          "fits": true
+        },
+        {
+          "name": "the teacher's own alone pass the limit: Plantoir's stay",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-08-21_090000.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "ICS3U_backup_2026-08-22_090000.zip",
+              "bytes": 500000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 200000000
+            }
+          ],
+          "expectRemoved": [],
+          "expectInUse": 1300000000,
+          "fits": false,
+          "expectTeachersOwn": 1100000000
+        },
+        {
+          "name": "one the Undo list or an open conversation holds stays",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000,
+              "held": true
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1400000000,
+          "fits": true
+        },
+        {
+          "name": "the backup just made is never removed",
+          "limit": "500MB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [],
+          "expectInUse": 600000000,
+          "fits": false
+        },
+        {
+          "name": "a stamp that cannot be true is counted and never removed",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2569-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 100000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1300000000,
+          "fits": true
+        },
+        {
+          "name": "a shared picture is counted once, and removing one backup of two frees only its zip",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 100000000,
+              "pictures": {
+                "a": 700000000
+              }
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 100000000,
+              "pictures": {
+                "a": 700000000
+              }
+            },
+            {
+              "name": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+              "bytes": 200000000,
+              "pictures": {
+                "b": 100000000
+              }
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+            "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1200000000,
+          "fits": true
+        },
+        {
+          "name": "no limit removes nothing",
+          "limit": "noLimit",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 9000000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 9000000000
+            }
+          ],
+          "expectRemoved": [],
+          "expectInUse": 18000000000,
+          "fits": true
+        }
+      ],
+      "alert": {
+        "why": "Once ever, app-wide, after a backup of any kind leaves the folder's backups at 80% of the limit or more, over that folder's window. It never comes back, even if the limit changes. Open Settings… opens the Backups pane.",
+        "toldKey": "backupSpaceLimitTold",
+        "atPercent": 80,
+        "title": "Your backups are close to their limit.",
+        "message": "They use {used} of {limit}. At the limit, Plantoir moves the oldest backups it made on its own to the Trash.",
+        "second": "Backups you made with Back Up Now are never removed.",
+        "buttons": [
+          "Not Now",
+          "Open Settings…"
+        ],
+        "defaultButton": "Open Settings…",
+        "onWindows": "'the Recycle Bin' for 'the Trash'"
+      },
+      "pane": {
+        "title": "Backups",
+        "after": "deploying",
+        "uses": "Backups use {used}",
+        "menu": "the five choices",
+        "folderName": "With more than one working folder open, the front one's name is above the line; its backups are the ones counted.",
+        "over": "Backups you made with Back Up Now use {teachers}. Plantoir never removes those. To make room, delete some or choose a higher limit.",
+        "overWhen": "only while the teacher's own alone pass the limit (not at it): no alert, no banner"
+      },
+      "sizeWords": {
+        "why": "Decimal, as the Finder counts. The only place a backup's space is named is the pane and its alert.",
+        "cases": [
+          [
+            0,
+            "0 KB"
+          ],
+          [
+            1,
+            "1 KB"
+          ],
+          [
+            340000,
+            "340 KB"
+          ],
+          [
+            999600,
+            "1 MB"
+          ],
+          [
+            1000000,
+            "1 MB"
+          ],
+          [
+            640400000,
+            "640 MB"
+          ],
+          [
+            820000000,
+            "820 MB"
+          ],
+          [
+            999600000,
+            "1 GB"
+          ],
+          [
+            1000000000,
+            "1 GB"
+          ],
+          [
+            1100000000,
+            "1.1 GB"
+          ],
+          [
+            1960000000,
+            "2 GB"
+          ],
+          [
+            12340000000,
+            "12.3 GB"
+          ]
+        ]
+      }
+    },
     "mediaIsAlwaysIncluded": true,
     "mediaIsAlwaysIncludedWhy": "Every backup restores the whole course, Media included. A Back Up the teacher presses carries its Media in its zip (measured at 467 MB and 9.7 s for a real course with 487 MB of Media). Every copy Plantoir saves on its own (the assistant's, the Section menu's, and those saved before an action) keeps each Media file once in the working folder's store (sharedMedia below), and its restore puts them back from there, so nothing is deleted (#785, Russell's ruling 2026-11-13; ANSWERS 2026-12-06). REJECTED, and recorded so it is not proposed again: a lighter backup that leaves Media out. Restoring one would DELETE the course's Media.",
     "neverDeletedWhileAConversationCanRestoreFromIt": true,
