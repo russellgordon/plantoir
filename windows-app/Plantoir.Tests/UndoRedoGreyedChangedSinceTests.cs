@@ -344,6 +344,80 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         Assert.Equal(readings, _host.Readings());
     }
 
+    // ---- What is kept, and an answer that cannot be used (#1071 D5b's lows) -----------
+
+    /// <summary>LOW 2: whatever the asking throws, inside the judging it starts included, is one diagnostic line, and the asking ends.</summary>
+    [Fact]
+    public async Task AnUnforeseenFailureInTheAskingWritesOneLineAndEnds()
+    {
+        DeployedAndUndone("d-later");
+        var said = new List<string>();
+        var asking = new UndoRedoHostAsking(said.Add);
+        UndoJournal journal = new UndoForThisProcess(_scribe.JournalFolder, null).Journal;
+        UndoRedoAsked redo = UndoRedoChangedSince.Candidate(journal)!.Value.Asked;
+        asking.AskIfNotAsked(redo, journal, _host, _ => throw new InvalidOperationException("the judging failed"));
+        await asking.Answered();
+        Assert.Equal(0, asking.Unanswered);
+        Assert.Equal("undo could not use the host's answer about a Redo Deploy: InvalidOperationException", Assert.Single(said));
+    }
+
+    /// <summary>LOW 3: once the list has moved on, what was kept for its earlier state goes; another list's answer stays.</summary>
+    [Fact]
+    public async Task AnEarlierStateOfTheSameListIsForgottenAndAnotherListsIsNot()
+    {
+        DeployedAndUndone("d-later");
+        string? front = FolderA;
+        _list = new UndoForThisProcess(_scribe.JournalFolder, null);
+        using var otherScribe = new UndoScribe();
+        var other = new UndoForThisProcess(otherScribe.JournalFolder, null);
+        var menu = new EditUndoMenu(() => front, folder => folder is null ? other : _list, website: () => _host, asksTheHostForRedo: true);
+        await Judged(menu);
+        UndoRedoAsked first = Assert.Single(menu.RedosAnswered());
+        _scribe.Event(1, "redoing");
+        _scribe.Event(1, "redone");
+        _scribe.Event(1, "undoing");
+        _scribe.Event(1, "undone");
+        front = null;
+        await Judged(menu);
+        Assert.Equal(first, Assert.Single(menu.RedosAnswered()));
+        front = FolderA;
+        await Judged(menu);
+        Assert.NotEqual(first, Assert.Single(menu.RedosAnswered()));
+        Assert.Equal(ChangedSinceLine, RedoOf(menu).Reason);
+        Assert.Equal(2, _host.Readings());
+    }
+
+    /// <summary>
+    /// LOW 3, the hang the first attempt met: an answer for an earlier state
+    /// landing while the state offered now is still being asked about must not
+    /// forget that asking, or each judging asks the host again.
+    /// </summary>
+    [Fact]
+    public async Task ALateAnswerForAnEarlierStateDoesNotAskAboutTheOneOfferedAgain()
+    {
+        DeployedAndUndone("d-later");
+        EditUndoMenu menu = Menu();
+        _host.Holds = true;
+        await menu.Refresh();
+        await _host.Reached(0);
+        Task earlier = Assert.Single(menu.AskingsOpen());
+        _scribe.Event(1, "redoing");
+        _scribe.Event(1, "redone");
+        _scribe.Event(1, "undoing");
+        _scribe.Event(1, "undone");
+        await menu.Refresh();
+        await _host.Reached(1);
+        _host.Holds = false;
+        _host.LetGo(0);
+        await earlier;
+        await menu.Refresh();
+        Assert.Equal(2, _host.Readings());
+        _host.LetGo(1);
+        await menu.HostAnswered();
+        Assert.Equal(2, _host.Readings());
+        Assert.Equal(ChangedSinceLine, RedoOf(menu).Reason);
+    }
+
     // ---- No lock, no UI thread -------------------------------------------------------
 
     [Fact]

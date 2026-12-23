@@ -111,7 +111,8 @@ internal static class UndoRedoChangedSince
 /// menu and the assistant window's judging of it (<see cref="EditUndoMenu.ForFolder"/>),
 /// so both grey alike. Everything behind one lock, never held across an await.
 /// </summary>
-internal sealed class UndoRedoHostAsking
+/// <param name="diagnostic">Where an unforeseen failure of an asking is said (none given: <see cref="UndoReach.Diagnostic"/>, the app's support log).</param>
+internal sealed class UndoRedoHostAsking(Action<string>? diagnostic = null)
 {
     // ---- Stored properties ---------------------------------------------------------
 
@@ -132,6 +133,18 @@ internal sealed class UndoRedoHostAsking
         get { lock (_guard) return _askings.Count; }
     }
 
+    /// <summary>The askings not answered yet, oldest first.</summary>
+    internal IReadOnlyList<Task> Open()
+    {
+        lock (_guard) return [.. _askings.OrderBy(asking => asking.Key).Select(asking => asking.Value)];
+    }
+
+    /// <summary>The Redos an answer is kept for.</summary>
+    internal IReadOnlyList<UndoRedoAsked> Answers()
+    {
+        lock (_guard) return [.. _kept.Keys];
+    }
+
     // ---- Functions -------------------------------------------------------------------
 
     /// <summary>Plantoir came to the front: the next refresh forgets every asking, of every folder, so each Redo is asked again.</summary>
@@ -140,14 +153,24 @@ internal sealed class UndoRedoHostAsking
         lock (_guard) _cameToTheFront = true;
     }
 
-    /// <summary>The refresh that is kept: lowers "came to the front" and forgets what was asked if it was raised.</summary>
-    internal void RefreshKept()
+    /// <summary>
+    /// The refresh that is kept: lowers "came to the front" and forgets what
+    /// was asked if it was raised. What belongs to an earlier state of
+    /// <paramref name="now"/>'s own list is forgotten too, so one Redo a list
+    /// is kept, not one for each state it was ever in. Only the Redo offered
+    /// NOW decides what is earlier, never an answer landing: a late answer for
+    /// an earlier state must not forget the asking about this one, or every
+    /// judging asks the host again without end (#949, the D line's lows).
+    /// </summary>
+    internal void RefreshKept(UndoRedoAsked? now)
     {
         lock (_guard)
         {
-            if (!_cameToTheFront) return;
-            _cameToTheFront = false;
-            _asked.Clear();
+            if (_cameToTheFront)
+            {
+                _cameToTheFront = false;
+                _asked.Clear();
+            }
         }
     }
 
