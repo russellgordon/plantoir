@@ -38,7 +38,9 @@ public sealed class PlanningAssetsTests : IDisposable
     {
         Assert.True(Files(TemplateAssets).Count >= 22, "the template's assets shrank");
         string csproj = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Plantoir.csproj"));
-        Assert.Contains(@"<Content Include=""..\..\support\**"" Link=""Toolchain\support\%(RecursiveDir)%(Filename)%(Extension)""", csproj);
+        // #808 put an Exclude (compiled Python) between the two attributes, so each is looked for on its own.
+        Assert.Contains(@"<Content Include=""..\..\support\**""", csproj);
+        Assert.Contains(@"Link=""Toolchain\support\%(RecursiveDir)%(Filename)%(Extension)""", csproj);
         Assert.Equal(Path.Combine(@"C:\app\Toolchain", "support", "agent_guidance", "skills", "plantoir-unit-planning", "template", "assets"),
                      PlanningAssets.BundledTemplateAssets(@"C:\app\Toolchain"));
     }
