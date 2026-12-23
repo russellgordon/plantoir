@@ -44009,9 +44009,102 @@
         "rule": "Written by share_plan.py (mode 600), first with name and subdomain as soon as the project exists, so a crash never leaves a project the next share cannot find; then whole after the share. `year` is the starting year; `asked` is the mode the teacher last asked for (protected or open), which a share with no flag keeps (modeCases); `protected` is what the proof showed, so a protected share the address did not prove asks for protection again next time and is not shown as protected meanwhile; `answerKeys` is in or out, and `answerKeysLeftOut` how many an open share left out; `lastShared` is an ISO date-time in UTC. No account id and no project id: every call is by name, and an account id is the one thing in it worth not keeping. Never a username or a password. Removed by a Stop Sharing that succeeded. `state` is sending (written before the upload: the share has not been proved, so the bar says it may be open), shared (proved), or stopping (a Stop Sharing that has not been confirmed); interruptionCases says what each leaves behind. Since #833: `documents` holds the teacher's remembered choices (rememberedChoices), which the APP writes too, into this same file, when the teacher presses Share and before it answers (the one key the app writes; it keeps every other key as it found it); `documentsShared` and `documentsHeldBack` count the listed documents the last share sent and held back; `newPasswordWaiting` is true from a Change Password that saved a new password (share_plan.py --new-password-waiting) until a share proves the address, and is kept by every marker a share writes before that (changePasswordCases). A marker holding only `documents` (choices made before a first share that was then cancelled) has no address and reads as not shared."
       },
       "credential": {
-        "rule": "A protected share's username and password are kept in the macOS Keychain, service containerized-quartz-unit-plan, account <working-folder id>/<CODE>, secret username:password: one per course across school years, so a colleague keeps one password. Asked by deploy.sh with the prompts credentialPrompts names (unitPlanUsername, unitPlanPassword) when there is none or --change-password is given. A username is 1 to 32 of A-Z a-z 0-9 . _ -; a password is 8 to 64 printable characters. Handed to the website builder through a fresh file for each share, 0600 inside its own 0700 folder (/tmp/plan_cred.XXXXXX/cred, made by mktemp -d), named to share_plan.py by --credential-file (a path, never the secret); share_plan.py deletes the file and the folder as soon as it has read them and again on every way out, so two courses shared at once never read each other's (review M4). The password is used exactly as typed, spaces at either end included; neither the username nor the password is echoed into the console (both are read without echo). Never in argv beyond the Keychain store's instant, an environment variable, the trail, the console, the marker or a test fixture. Only --remove-password deletes it, after the share succeeded; --stop-sharing deletes it when no year of the course is still shared.",
+        "rule": "A protected share's username and password are kept in the macOS Keychain, service containerized-quartz-unit-plan, account <working-folder id>/<CODE>, secret username:password: one per course across school years, so a colleague keeps one password. Asked by deploy.sh with the prompts credentialPrompts names (unitPlanUsername, unitPlanPassword) when there is none or --change-password is given. A username is 1 to 32 of A-Z a-z 0-9 . _ -; a password is 8 to 64 printable characters. Handed to the website builder through a fresh file for each share, 0600 inside its own 0700 folder (/tmp/plan_cred.XXXXXX/cred, made by mktemp -d), named to share_plan.py by --credential-file (a path, never the secret); share_plan.py deletes the file and the folder as soon as it has read them and again on every way out, so two courses shared at once never read each other's (review M4). The password is used exactly as typed, spaces at either end included; neither the username nor the password is echoed into the console (both are read without echo). Saved by keychain_save_secret, so it is never in any program's arguments (#922). Never in argv, an environment variable, the trail, the console, the marker or a test fixture. Only --remove-password deletes it, after the share succeeded; --stop-sharing deletes it when no year of the course is still shared.",
         "usernamePattern": "^[A-Za-z0-9._-]{1,32}$",
-        "passwordRule": "8 to 64 printable ASCII characters (space to ~)"
+        "passwordRule": "8 to 64 printable ASCII characters (space to ~)",
+        "passwordCheck": {
+          "why": "#922 (ruling 103, drawing 8): the app's box is marked at once and Continue is greyed while the password cannot be used. The first that fits is said: a line break, another character that cannot be used, too long. A password still too short greys Continue and is not marked, because it is not wrong yet. The launcher asks again for any it cannot use, in its own prompt.",
+          "words": {
+            "lineBreak": [
+              "This password has a line break in it, probably picked up when it was copied.",
+              "Type the password instead."
+            ],
+            "otherCharacter": [
+              "Type a password of 8 to 64 letters, digits, spaces or symbols."
+            ],
+            "tooLong": [
+              "This password is too long. Use 8 to 64 characters."
+            ]
+          },
+          "lineBreaks": "U+000A to U+000D, U+0085, U+2028 and U+2029",
+          "cases": [
+            {
+              "typed": "",
+              "problem": null,
+              "canContinue": false
+            },
+            {
+              "typed": "short12",
+              "problem": null,
+              "canContinue": false
+            },
+            {
+              "typed": "exactly8",
+              "problem": null,
+              "canContinue": true
+            },
+            {
+              "typed": " two spaces ",
+              "problem": null,
+              "canContinue": true
+            },
+            {
+              "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "problem": null,
+              "canContinue": true
+            },
+            {
+              "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "problem": "tooLong",
+              "canContinue": false
+            },
+            {
+              "typed": "invented-pass\nword",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "invented-password\r\n",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "invented\u2028password",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "invented\u000bpassword",
+              "problem": "lineBreak",
+              "canContinue": false
+            },
+            {
+              "typed": "motdepass\u00e9",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "\u00e9",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "invented\tpassword",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+              "problem": "otherCharacter",
+              "canContinue": false
+            },
+            {
+              "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+              "problem": "lineBreak",
+              "canContinue": false
+            }
+          ]
+        }
       },
       "stopSharing": {
         "rule": "--plans --stop-sharing [--year YYYY] marks the year's marker stopping, then deletes the year's project (DELETE .../pages/projects/{name}); if the delete is refused, the deployments are deleted one by one and it is tried once more, and a refusal puts the marker back (words.stopFailed). After a delete, or a 404, the address is fetched every 2 s for up to 30 s, and stopped is said only once it no longer answers with the plans (200, 401, or any answer carrying X-Plantoir-Share): a 404 from the delete alone proves nothing, since the token may now reach another account (review M5). Still answering at 30 s: words.stopUnconfirmed, the marker kept as stopping, the outcome unconfirmed, and the bar keeps the row with Stop Sharing.",
@@ -44100,7 +44193,7 @@
         "a share without --protect removing the password: protection is sticky, and only --remove-password drops it, after the warning",
         "functions/_middleware.js instead of _worker.js: wrangler takes functions/ from the folder it runs in, not the uploaded one",
         "PBKDF2 at 100,000 iterations: 16.1 ms against a 10 ms CPU limit",
-        "the credential in argv (beyond the Keychain store's instant), an environment variable, a file under courses/, or the marker",
+        "the credential in argv, an environment variable, a file under courses/, or the marker",
         "staging under the builds root: a temp folder in the website builder is never backed up and needs no link",
         "a new work-lease kind for sharing: publish already means sending something somewhere to every reader of a lease",
         "the account id or project id in the marker: every call is by name",

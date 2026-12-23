@@ -2999,6 +2999,10 @@ plans_share() {  # plans_share <logfile> <flags...>
   run_deploy "$log" "$COURSE" --plans --year "$PLANS_YEAR" --non-interactive "$@"
 }
 
+# The launcher's own save, cut from it by its markers, so these invented
+# values are on no command line either (#922).
+eval "$(sed -n '/^# BEGIN keychain_save$/,/^# END keychain_save$/p' "$REPO/deploy.sh")"
+
 hdr "Sharing unit plans — Cloudflare Pages (#709)"
 if [ "$HAVE_CLOUDFLARE" != true ]; then
   skip "unit plans (no Cloudflare credentials)"
@@ -3018,7 +3022,7 @@ else
   mkdir -p "$PLANS_DIR/unit/pdfs"
   printf '%%PDF-1.4 invented quiz\n' >"$PLANS_DIR/unit/pdfs/Quiz 1, Part A.pdf"
   printf '%%PDF-1.4 invented answer key\n' >"$PLANS_DIR/unit/pdfs/Quiz 1 - Solutions.pdf"
-  security add-generic-password -U -s containerized-quartz-unit-plan -a "$PLANS_ACCOUNT" -w "$PLANS_USER:$PLANS_PASS" >/dev/null 2>&1 \
+  keychain_save_secret containerized-quartz-unit-plan "$PLANS_ACCOUNT" "$PLANS_USER:$PLANS_PASS" >/dev/null 2>&1 \
     && PLANS_STORED=true
 
   # 1. Open.
@@ -3077,7 +3081,7 @@ else
     plans_expect "a share with no flag is still protected" 401 "$PLANS_URL"
 
     # 4. A new password.
-    security add-generic-password -U -s containerized-quartz-unit-plan -a "$PLANS_ACCOUNT" -w "$PLANS_USER:$PLANS_PASS2" >/dev/null 2>&1
+    keychain_save_secret containerized-quartz-unit-plan "$PLANS_ACCOUNT" "$PLANS_USER:$PLANS_PASS2" >/dev/null 2>&1
     plans_share "$WORK/plans-new-password.log" --protect && ok "a share with a new password exited 0" || no "a share with a new password failed"
     plans_expect "the old password" 401 "$PLANS_URL" "$PLANS_USER:$PLANS_PASS"
     plans_expect "the new password" 200 "$PLANS_URL" "$PLANS_USER:$PLANS_PASS2"

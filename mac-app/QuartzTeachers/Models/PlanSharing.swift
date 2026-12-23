@@ -604,6 +604,69 @@ nonisolated enum PlanSharingWording {
     static let listsByName: String = "Both lists are by file name only. Plantoir has not read the files, so an answer written inside a page or a PDF is shared with it."
     static let listsShareButton: String = "Share"
     static let courseBusy: String = "Another program is working on this course right now, so the plans were not shared. Share them again once it has finished."
+/// What is wrong with a unit plan's password as it is typed (#922,
+/// unitPlanning.share.credential.passwordCheck). A password still too short is
+/// not wrong yet: Continue waits, and nothing is marked.
+nonisolated enum PlanPasswordCheck {
+
+    /// What makes a password one that cannot be used, named as the contract
+    /// names it.
+    enum Problem: String {
+        case lineBreak
+        case otherCharacter
+        case tooLong
+    }
+
+    // MARK: - Stored properties
+
+    static let shortest: Int = 8
+    static let longest: Int = 64
+
+    /// Said under the box, a paragraph each.
+    static let lineBreakWords: [String] = [
+        "This password has a line break in it, probably picked up when it was copied.",
+        "Type the password instead.",
+    ]
+    static let otherCharacterWords: [String] = ["Type a password of 8 to 64 letters, digits, spaces or symbols."]
+    static let tooLongWords: [String] = ["This password is too long. Use 8 to 64 characters."]
+
+    // MARK: - Functions
+
+    static func problem(in typed: String) -> Problem? {
+        var holdsAnotherCharacter: Bool = false
+        for scalar in typed.unicodeScalars {
+            if CharacterSet.newlines.contains(scalar) {
+                return .lineBreak
+            }
+            if scalar.value < 0x20 || scalar.value > 0x7E {
+                holdsAnotherCharacter = true
+            }
+        }
+        if holdsAnotherCharacter {
+            return .otherCharacter
+        }
+        if typed.unicodeScalars.count > longest {
+            return .tooLong
+        }
+        return nil
+    }
+
+    static func canBeUsed(_ typed: String) -> Bool {
+        return problem(in: typed) == nil && typed.unicodeScalars.count >= shortest
+    }
+
+    static func words(for problem: Problem) -> [String] {
+        switch problem {
+        case .lineBreak:
+            return lineBreakWords
+        case .otherCharacter:
+            return otherCharacterWords
+        case .tooLong:
+            return tooLongWords
+        }
+    }
+}
+
     static let changePasswordNote: String = "A new password applies to this school year's plans once they are shared again; an earlier year keeps the password it was shared with."
     static let newPasswordSavedTitle: String = "Share the plans again with the new password?"
     static let newPasswordSavedMessage: String = "The new password is not in use yet."

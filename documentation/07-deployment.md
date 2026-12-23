@@ -1583,7 +1583,10 @@ vertical tab and a form feed are refused with it: `security -i` was measured
 to keep both inside a quoted argument (the second fix review read them as
 separators, which was its probe's line splitting, not the tool's), so this is
 a second guard behind the paste rule, which refuses all whitespace, and the
-only guard for a plans password, which has no paste rule.
+only guard for a plans password typed at a prompt, which has no paste rule.
+Since #922 the unit plans' username and password and the Account ID are saved
+through it too, and `verify-deploy.sh` cuts the same function out for its own
+invented ones: neither script starts the store tool with a value to save.
 
 **One line is at most 4096 bytes.** `security -i` reads a line of up to 4096
 bytes before its line break as one command and splits a longer one, running

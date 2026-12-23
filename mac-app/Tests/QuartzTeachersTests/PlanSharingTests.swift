@@ -379,3 +379,34 @@ final class PlanSharingTests: XCTestCase {
         XCTAssertNotEqual(explanation, CredentialRequest.unitPlanUsername.explanation, "the app fills the placeholder")
     }
 }
+    /// #922, drawing 8: a password that cannot be used is said at once, and
+    /// Continue waits.
+    func testEveryPasswordCheckCase() throws {
+        let credential: [String: Any] = try XCTUnwrap(try PlanSharingTests.share()["credential"] as? [String: Any])
+        let check: [String: Any] = try XCTUnwrap(credential["passwordCheck"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(check["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 15)
+        for testCase in cases {
+            let typed: String = try XCTUnwrap(testCase["typed"] as? String)
+            XCTAssertEqual(PlanPasswordCheck.problem(in: typed)?.rawValue, testCase["problem"] as? String, "\(testCase)")
+            XCTAssertEqual(
+                CredentialRequestSheet.canSend(typed, for: CredentialRequest.unitPlanPassword),
+                testCase["canContinue"] as? Bool,
+                "\(testCase)"
+            )
+        }
+        let words: [String: [String]] = try XCTUnwrap(check["words"] as? [String: [String]])
+        XCTAssertEqual(words.count, 3)
+        for (name, paragraphs) in words {
+            let problem: PlanPasswordCheck.Problem = try XCTUnwrap(PlanPasswordCheck.Problem(rawValue: name), name)
+            XCTAssertEqual(PlanPasswordCheck.words(for: problem), paragraphs)
+        }
+    }
+
+    func testOnlyAPlansPasswordIsCheckedAsItIsTyped() {
+        XCTAssertTrue(CredentialRequestSheet.canSend("abc", for: CredentialRequest.cloudflareToken))
+        XCTAssertTrue(CredentialRequestSheet.canSend("sci", for: CredentialRequest.unitPlanUsername))
+        XCTAssertFalse(CredentialRequestSheet.canSend("  ", for: CredentialRequest.cloudflareToken))
+        XCTAssertFalse(CredentialRequestSheet.canSend("abc", for: CredentialRequest.unitPlanPassword))
+    }
+
