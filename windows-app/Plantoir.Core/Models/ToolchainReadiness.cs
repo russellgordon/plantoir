@@ -771,10 +771,17 @@ public static class ToolchainReadiness
         return found;
     }
 
-    /// <summary>A marker's text.</summary>
+    /// <summary>
+    /// A marker's text, read without getting in its owner's way (#1120). A
+    /// waiting copy looks every half second, and <c>File.ReadAllText</c>
+    /// refuses a delete for as long as it has the file open, so a look could
+    /// stop the other program taking its own marker away. Sharing the delete
+    /// lets it through at once.
+    /// </summary>
     private static string ReadMarker(string marker)
     {
-        using var stream = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var stream = new FileStream(marker, FileMode.Open, FileAccess.Read,
+                                          FileShare.ReadWrite | FileShare.Delete);
         MarkerIsOpen?.Invoke(marker);
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();

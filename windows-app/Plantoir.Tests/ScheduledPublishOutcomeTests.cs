@@ -893,7 +893,7 @@ public class ScheduledPublishOutcomeTests : IDisposable
         return lines;
     }
 
-    private static void Run(string script, string workingDirectory)
+    private void Run(string script, string workingDirectory)
     {
         var info = new ProcessStartInfo("powershell.exe")
         {
@@ -904,6 +904,11 @@ public class ScheduledPublishOutcomeTests : IDisposable
         };
         // #179: the wrapper's $healthDir and $pendingDir follow this in the CHILD only.
         info.Environment[TaskScheduling.TestStateDirVariable] = AppDataRoot.Current;
+        // #931: started by hand here rather than by the app, so it is handed
+        // its trail folder here. Without it the wrapper's own lines went into
+        // the teacher's real trail: "ICS3U/1 · built the website before
+        // deploying it", six for every run of the suite.
+        info.Environment[LauncherEnvironment.TrailVariable] = TrailFolder;
         foreach (string a in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script })
             info.ArgumentList.Add(a);
 

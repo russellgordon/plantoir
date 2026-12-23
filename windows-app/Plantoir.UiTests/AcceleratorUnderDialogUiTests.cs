@@ -127,6 +127,23 @@ public class AcceleratorUnderDialogUiTests
                $"{Read(() => element.Properties.ControlType.ValueOrDefault.ToString())}]";
     }
 
+    /// <summary>The window Ctrl+N opened, once its sidebar is there, or null.</summary>
+    private static AutomationElement? SecondWindowShowingItsCourses(DrivenApp app)
+    {
+        IntPtr first = app.Window.Properties.NativeWindowHandle.Value;
+        try
+        {
+            foreach (var top in app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId)))
+            {
+                if (top.Properties.NativeWindowHandle.ValueOrDefault != first
+                    && top.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-ICS3U")) is not null)
+                    return top;
+            }
+        }
+        catch (System.Runtime.InteropServices.COMException) { }   // a window still being made: looked at again
+        return null;
+    }
+
     /// <summary>Shut whatever the key opened in the control, and wait until it has gone.</summary>
     private static void CloseWhatTheKeyOpened(DrivenApp app, string key, int pid, int windowsBefore)
     {
@@ -140,17 +157,20 @@ public class AcceleratorUnderDialogUiTests
                 Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(10)).Result, "the rename dialog would not close");
                 break;
             case "Ctrl+N":
-                Assert.True(Retry.WhileFalse(() => desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Length > windowsBefore,
-                                             TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result, "Ctrl+N arrived but no second window opened");
-                var second = desktop.FindAllChildren(cf => cf.ByProcessId(pid))
-                                    .First(w => w.Properties.NativeWindowHandle.ValueOrDefault != app.Window.Properties.NativeWindowHandle.ValueOrDefault);
+                // The window is there for UI Automation before its contents are.
+                // A Close asked in between is the likeliest reason this window
+                // stayed open (#770 item 1), so it is closed only once it shows
+                // its courses, as RenameFolderWindowCloseUiTests does.
+                var second = Retry.WhileNull(() => SecondWindowShowingItsCourses(app),
+                                             TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result
+                             ?? throw new Xunit.Sdk.XunitException("Ctrl+N arrived but no second window came to show its courses. Now: " +
+                                 string.Join("; ", desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Select(Describe)));
                 string chosen = Describe(second);
                 second.AsWindow().Close();
                 if (!Retry.WhileFalse(() => desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Length == windowsBefore,
                                       TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result)
-                    // What was there, so a failure can say whether "the second
-                    // window" was a window at all: the review's hypothesis is a
-                    // tooltip or popup counted, or chosen, in its place (#638).
+                    // What was there. On 2026-10-23 this showed the right window
+                    // chosen and still open, so it was not a tooltip or a popup (#638).
                     throw new Xunit.Sdk.XunitException(
                         $"the second window would not close. Before Ctrl+N the process had {windowsBefore} top-level " +
                         $"element(s); closed: {chosen}; the main window is 0x{app.Window.Properties.NativeWindowHandle.ValueOrDefault.ToInt64():X}. " +
