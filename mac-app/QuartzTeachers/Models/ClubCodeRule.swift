@@ -40,4 +40,19 @@ enum ClubCodeRule {
         let characters: [Character] = Array(trimmed)
         return !characters[3].isNumber
     }
+
+    /// Whether "This is a club" is ticked (`shared-rules.json` →
+    /// `wizard.clubToggle`): the teacher's own choice once they have made one
+    /// (#267). Until then it follows the code, except when they came for a
+    /// reference course: "chem", typed to find SCH3U, reads as a club's code,
+    /// and a club is never kept for reference (#1144).
+    static func isTicked(code: String, teachersChoice: Bool?, cameForReference: Bool) -> Bool {
+        if let teachersChoice {
+            return teachersChoice
+        }
+        if cameForReference {
+            return false
+        }
+        return isClub(code)
+    }
 }

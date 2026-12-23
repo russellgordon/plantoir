@@ -161,18 +161,11 @@ final class ReferencePanelTypingTests: XCTestCase {
         try checkTheTypingCases(openedFrom: "newReferenceCourse", count: 3)
     }
 
-    /// In New Course the club box follows the code. A KNOWN FAILURE, now and
-    /// then (about one run in twenty, measured 2026-12-23): after "chem" the
-    /// panel has read the code and the club box is still off ten seconds
-    /// later, though each key was drawn before the next. The cause is not
-    /// found; the panel's rule there is unchanged by #1144. Not strict, since
-    /// most runs pass: take this out when the cause is mended.
+    /// In New Course the club box follows the code. MUST FAIL, some runs in
+    /// a hundred, with the tick a copy kept by `.onChange(of: courseCode)`,
+    /// which SwiftUI can drop (#1146).
     func testTypingInNewCourseMovesTheClubBox() throws {
-        let options: XCTExpectedFailure.Options = XCTExpectedFailure.Options()
-        options.isStrict = false
-        try XCTExpectFailure("the club box now and then does not follow the code in New Course", options: options) {
-            try checkTheTypingCases(openedFrom: "newCourse", count: 2)
-        }
+        try checkTheTypingCases(openedFrom: "newCourse", count: 2)
     }
 
     func checkTheTypingCases(openedFrom panel: String, count: Int) throws {
@@ -205,8 +198,6 @@ final class ReferencePanelTypingTests: XCTestCase {
             let expectClub: Bool = try XCTUnwrap(testCase["expectClub"] as? Bool)
             let expectForReference: Bool = try XCTUnwrap(testCase["expectForReference"] as? Bool)
 
-            // The club box follows the code one drawing after the name box
-            // does, and the reference box is offered only once it has.
             wait("\(label): This is a club is \(expectClub)", until: { return isAClub(in: window) == expectClub })
             if hasReadyMadePages {
                 wait("\(label): the reference box is offered", until: { return referenceBox(in: window) != nil })
