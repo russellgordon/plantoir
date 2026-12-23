@@ -39,7 +39,9 @@ final class ReferencePanelTypingTests: XCTestCase {
         XCTFail("never happened: " + what)
     }
 
-    func shown(startsForReference: Bool) -> NSWindow {
+    /// The panel in a window off screen; with `listsAreOpen`, "Folders and
+    /// files" is open from the start.
+    func shown(startsForReference: Bool, listsAreOpen: Bool = false) -> NSWindow {
         let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         workspace.workspaceURL = root
         let size: NSSize = NSSize(width: 800, height: 1600)
@@ -49,9 +51,12 @@ final class ReferencePanelTypingTests: XCTestCase {
         )
         window.isReleasedWhenClosed = false
         window.animationBehavior = .none
-        window.contentView = NSHostingView(
-            rootView: NewCourseWizardView(startsForReference: startsForReference).environment(workspace)
-        )
+        let panel = NewCourseWizardView(startsForReference: startsForReference).environment(workspace)
+        if listsAreOpen {
+            window.contentView = NSHostingView(rootView: panel.disclosureGroupStyle(OpenDisclosureGroupStyle()))
+        } else {
+            window.contentView = NSHostingView(rootView: panel)
+        }
         window.setFrameOrigin(TableHost.offScreenOrigin(for: size))
         window.orderFrontRegardless()
         return window
@@ -244,5 +249,177 @@ final class ReferencePanelTypingTests: XCTestCase {
 
             XCTAssertEqual(isKeptForReference(in: window), false, label)
         }
+    }
+
+    /// Unticked by the teacher for CODING, the club box stays off whatever is
+    /// typed next, CODING again included; ticked by the teacher for a
+    /// course's code, it stays on. MUST FAIL with the box following the code
+    /// after the teacher has touched it.
+    func testATeachersOwnClubChoiceSurvivesMoreTyping() throws {
+        let choices: [(first: String, isAClubBefore: Bool, thenTyped: [String])] = [
+            (first: "CODING", isAClubBefore: true, thenTyped: ["ROBOTS", "AMU3M", "CODING"]),
+            (first: "AMU3M", isAClubBefore: false, thenTyped: ["CODING", "SCH3U", "AMU3M"]),
+        ]
+        for choice in choices {
+            let window: NSWindow = shown(startsForReference: false)
+            defer {
+                window.orderOut(nil)
+                window.contentView = nil
+                window.close()
+            }
+            wait("\(choice.first): the boxes are drawn", until: { return textBoxes(in: window).count >= 2 })
+            XCTAssertTrue(window.makeFirstResponder(textBoxes(in: window).first))
+            let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+            type(choice.first, into: editor, in: window)
+            wait("\(choice.first): the box follows the code", until: { return isAClub(in: window) == choice.isAClubBefore })
+
+            try XCTUnwrap(clubBox(in: window)).performClick(nil)
+            wait("\(choice.first): the teacher's press is taken", until: { return isAClub(in: window) == !choice.isAClubBefore })
+
+            for text in choice.thenTyped {
+                type(text, into: editor, in: window)
+                XCTAssertEqual(editor.string, text)
+                XCTAssertEqual(isAClub(in: window), !choice.isAClubBefore, "\(choice.first), pressed, then \(text)")
+            }
+        }
+    }
+
+    /// The same rule asked directly, `ClubCodeRule.isTicked`.
+    func testTheTickIsTheTeachersOwnElseTheCodes() {
+        for cameForReference in [true, false] {
+            for code in ["", "chem", "CODING", "SCH3U"] {
+                XCTAssertTrue(ClubCodeRule.isTicked(code: code, teachersChoice: true, cameForReference: cameForReference), code)
+                XCTAssertFalse(ClubCodeRule.isTicked(code: code, teachersChoice: false, cameForReference: cameForReference), code)
+            }
+        }
+        XCTAssertTrue(ClubCodeRule.isTicked(code: "CODING", teachersChoice: nil, cameForReference: false))
+        XCTAssertFalse(ClubCodeRule.isTicked(code: "SCH3U", teachersChoice: nil, cameForReference: false))
+        XCTAssertFalse(ClubCodeRule.isTicked(code: "CODING", teachersChoice: nil, cameForReference: true))
+    }
+
+    // MARK: - The folders
+
+    /// How many folders the panel's "Shared folders" list shows: the first
+    /// table down the panel. Nil while no table is drawn.
+    func sharedFoldersShown(in window: NSWindow) -> Int? {
+        var tables: [NSTableView] = []
+        gatherTables(in: window.contentView, into: &tables)
+        var topmost: NSTableView? = nil
+        var top: CGFloat = -CGFloat.greatestFiniteMagnitude
+        for table in tables {
+            let tableTop: CGFloat = table.convert(table.bounds, to: nil).maxY
+            if tableTop > top {
+                top = tableTop
+                topmost = table
+            }
+        }
+        return topmost?.numberOfRows
+    }
+
+    func gatherTables(in view: NSView?, into found: inout [NSTableView]) {
+        for child in view?.subviews ?? [] {
+            if let table = child as? NSTableView {
+                found.append(table)
+            }
+            gatherTables(in: child, into: &found)
+        }
+    }
+
+    /// The panel's own scroll view: the tallest in the window.
+    func panelScroller(in view: NSView?) -> NSScrollView? {
+        var tallest: NSScrollView? = view as? NSScrollView
+        for child in view?.subviews ?? [] {
+            if let found = panelScroller(in: child), found.frame.height > (tallest?.frame.height ?? 0) {
+                tallest = found
+            }
+        }
+        return tallest
+    }
+
+    /// Scrolls the panel a little further down: a form draws a row only as
+    /// it comes near.
+    func scrollDown(in window: NSWindow) {
+        guard let scroller = panelScroller(in: window.contentView), let page = scroller.documentView else {
+            return
+        }
+        let clip: NSClipView = scroller.contentView
+        let lowest: CGFloat = max(0, page.frame.height - clip.bounds.height)
+        var place: NSPoint = clip.bounds.origin
+        if page.isFlipped {
+            place.y = min(lowest, place.y + 100)
+        } else {
+            place.y = max(0, place.y - 100)
+        }
+        clip.scroll(to: place)
+        scroller.reflectScrolledClipView(clip)
+    }
+
+    /// The folder list follows the code as it is typed: the general folders,
+    /// music's, and each after the other. Neither code has ready-made pages.
+    /// The names are drawn text, so the rows are counted, and the counts are
+    /// checked to differ. MUST FAIL with nothing offering the subject's
+    /// folders when the code changes.
+    func testTheSubjectsFoldersFollowTyping() throws {
+        let general: Int = try XCTUnwrap(SkeletonCatalog.family(forCode: "ABC1D")).sharedFolders.count
+        let music: Int = try XCTUnwrap(SkeletonCatalog.family(forCode: "AMU3M")).sharedFolders.count
+        XCTAssertNotEqual(general, music)
+        XCTAssertNotEqual(general, WizardDefaults.sharedFolders.count)
+        XCTAssertNotEqual(music, WizardDefaults.sharedFolders.count)
+        let cases: [(typed: [String], folders: Int)] = [
+            (typed: ["ABC1D"], folders: general),
+            (typed: ["ABC1D", "AMU3M"], folders: music),
+            (typed: ["AMU3M", "ABC1D"], folders: general),
+        ]
+        for testCase in cases {
+            let window: NSWindow = shown(startsForReference: false, listsAreOpen: true)
+            defer {
+                window.orderOut(nil)
+                window.contentView = nil
+                window.close()
+            }
+            wait("\(testCase.typed): the boxes are drawn", until: { return textBoxes(in: window).count >= 2 })
+            XCTAssertTrue(window.makeFirstResponder(textBoxes(in: window).first))
+            let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+            for text in testCase.typed {
+                type(text, into: editor, in: window)
+            }
+            wait("\(testCase.typed): \(testCase.folders) folders are shown", until: {
+                let folders: Int? = sharedFoldersShown(in: window)
+                if folders == nil {
+                    scrollDown(in: window)
+                }
+                return folders == testCase.folders
+            })
+        }
+    }
+
+    // MARK: - No notification to miss
+
+    /// Nothing in the wizard's files hangs on SwiftUI noticing that the code
+    /// or the club tick changed: it can miss one (#1146), which the tests
+    /// above would catch only some of the time. MUST FAIL with an
+    /// `.onChange(of: courseCode)` or `.onChange(of: isClubCourse)` put back.
+    func testNothingInTheWizardWaitsToBeToldTheCodeChanged() throws {
+        let watched: NSRegularExpression = try NSRegularExpression(
+            pattern: "(onChange\\(\\s*of:|onReceive\\(|task\\(\\s*id:)\\s*(self\\.)?"
+                + "(courseCode|typedCode|normalizedCourseCode|isClubCode|isClubCourse|teachersClubChoice)\\b"
+        )
+        let folder: URL = TextFieldStyleScanTests.viewsURL().appendingPathComponent("Wizard")
+        var filesRead: [String] = []
+        for file in UserFacingLabelWordsTests.swiftFiles(under: folder) {
+            var code: String = ""
+            for line in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n") {
+                if !line.trimmingCharacters(in: .whitespaces).hasPrefix("//") {
+                    code += line + "\n"
+                }
+            }
+            let everything: NSRange = NSRange(location: 0, length: (code as NSString).length)
+            XCTAssertNil(watched.firstMatch(in: code, range: everything), file.lastPathComponent)
+            filesRead.append(file.lastPathComponent)
+        }
+        XCTAssertTrue(filesRead.contains("NewCourseWizardView.swift"))
+        XCTAssertTrue(filesRead.contains("CourseCodePickerView.swift"))
+        let broken: String = ".onChange(of: courseCode) {"
+        XCTAssertNotNil(watched.firstMatch(in: broken, range: NSRange(location: 0, length: (broken as NSString).length)))
     }
 }

@@ -10852,7 +10852,23 @@ lose to the detail pane; do not reach for it.
 
 The New Course wizard shows **This is a club** under Basics for every code. It
 starts ticked for a code `ClubCodeRule` calls a club (CODING yes, ICS3U and a
-BC code no) and follows the code until the teacher touches it. Ticking it:
+BC code no) and follows the code until the teacher touches it.
+
+**The tick is worked out, never a copy (#1146).** `isClubCourse` is
+`ClubCodeRule.isTicked`, from the code and the teacher's own choice
+(`teachersClubChoice`, nil until they touch the box); in New Reference Course…
+it never follows the code (#1144). It was a stored copy moved by
+`.onChange(of: courseCode)`, and SwiftUI drops that action when the text changes
+twice in one drawing ("tried to update multiple times per frame"): in 11 of 50
+runs typed letter by letter off screen, "chem" left the box off and the folder
+lists where they were. So everything that follows from a new code runs in
+`NewCourseWizardView.changeCourseCode(to:)`, the code box's binding and the
+popup's pick alike. Rejected: a wait or a retry; waiting for each key to be
+drawn did not cure it. `ReferencePanelTypingTests` holds it, with a source check
+that no `onChange` of the code or the tick comes back, since the fault showed
+only some of the time.
+
+Ticking it:
 
 - fills a club's words through `ClubFill.applying` (pure, `Models/ClubFill.swift`
   — a SwiftUI `@State` has no backing store off screen): class folder

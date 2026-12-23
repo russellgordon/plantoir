@@ -807,8 +807,9 @@ final class UndoInTheBoxTests: XCTestCase {
     /// an Undo, makes the course with the name the box shows. The folder's
     /// setup script is a stand-in that keeps what it was given.
     ///
-    /// The code is there from the start, never typed: typing one opens the
-    /// list of codes, which has Return while it is open.
+    /// A course's code, so what is made is a course (a club's would tick the
+    /// club box, #1146). It is there from the start, never typed: typing one
+    /// opens the list of codes, which has Return while it is open.
     func testNewCourseIsCreatedWithWhatTheBoxShows() throws {
         let given: URL = root.appendingPathComponent("given.json")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("courses"), withIntermediateDirectories: true)
@@ -820,7 +821,7 @@ final class UndoInTheBoxTests: XCTestCase {
         let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         workspace.workspaceURL = root
         let window: NSWindow = shown(
-            NewCourseWizardView(courseCode: "ROBOT").environment(workspace), size: NSSize(width: 800, height: 1600)
+            NewCourseWizardView(courseCode: "ABC1D").environment(workspace), size: NSSize(width: 800, height: 1600)
         )
         defer {
             window.orderOut(nil)
@@ -830,7 +831,7 @@ final class UndoInTheBoxTests: XCTestCase {
         var nameBox: NSTextField? = nil
         try wait("the name box is drawn", until: {
             for box in boxes(in: window.contentView) {
-                if let field = box as? NSTextField, field.placeholderString == "ROBOT" {
+                if let field = box as? NSTextField, field.placeholderString == "ABC1D" {
                     nameBox = field
                 }
             }

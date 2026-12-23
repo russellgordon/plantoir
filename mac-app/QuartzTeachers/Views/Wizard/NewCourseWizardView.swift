@@ -2199,8 +2199,9 @@ struct NewCourseWizardView: View {
             fontsSectionsMap[key] = fontChoice.dictionaryRepresentation
         }
 
-        // The structure written to disk is the one the skeleton chose,
-        // whether or not the code field's onChange has run — a config that
+        // The structure written to disk is the one the skeleton chose for
+        // the code being written, even for a panel opened with a code in it,
+        // where nothing has changed the code yet (tests do that) — a config that
         // disagreed with the pages about to be installed would leave empty
         // folders beside them.
         var chosenSharedFolders: [String] = sharedFolders
