@@ -464,6 +464,12 @@ public sealed partial class SidebarPane
             case Item.ScheduleDeploy:
                 if (section is int scheduling) AskWhenToDeploy(course, scheduling, existing: null);
                 return true;
+            case Item.ChangeDeployTime:
+                if (section is int changing && folder is not null
+                    && Plantoir.Core.Assist.TaskScheduling.NextRun(folder, course.Code, changing) is { } setFor)
+                    AskWhenToDeploy(course, changing, existing: setFor);
+                else Refresh();   // gone already: the clock goes, and the menu with it
+                return true;
             case Item.CancelScheduledDeploy:
                 if (section is int cancelling && folder is not null
                     && Plantoir.Core.Assist.TaskScheduling.NextRun(folder, course.Code, cancelling) is not null)

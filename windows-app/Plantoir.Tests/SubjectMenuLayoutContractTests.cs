@@ -86,6 +86,16 @@ public class SubjectMenuLayoutContractTests
         }
     }
 
+    /// <summary>#525: the contract's words, with no time in them, in the menu bar and in the section row, which takes them from the same place.</summary>
+    [Fact]
+    public void ChangeDeployTimeSaysTheContractsWordsInBothMenus()
+    {
+        Assert.Equal(Layout["changeDeployTime"]!["title"]!.ToString(), SubjectMenuLayout.TitleHere(Item.ChangeDeployTime, ClassNoun.Class));
+        string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        Assert.Contains("SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.ChangeDeployTime,", sidebar);
+        Assert.DoesNotContain("\"Change Deploy Time", sidebar);
+    }
+
     /// <summary>Every section item this app has is in exactly one of the two menus, once.</summary>
     [Fact]
     public void EverySectionItemIsInOneMenuOnce()

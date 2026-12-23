@@ -508,6 +508,8 @@ public class SectionAndClassesUiTests
         var section = MenuBar.Open(app, "Section", "sectionRemoveSection");
         Assert.Equal("Remove Section", section["sectionRemoveSection"].Name);
         Assert.Equal("Remove Scheduled Deploy", section["sectionCancelScheduledDeploy"].Name);
+        Assert.Equal("Change Deploy Time…", section["sectionChangeDeployTime"].Name);
+        Assert.False(section["sectionChangeDeployTime"].IsEnabled, "Section > Change Deploy Time… was live with no deploy scheduled");
         MenuBar.Close();
 
         // Classes > Class Dates… opens the section's class dates, as the row's menu does.

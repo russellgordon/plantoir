@@ -15,11 +15,17 @@ public static partial class TaskScheduling
 {
     // ---- Setting and cancelling as one step (#949 S6) ---------------------------
 
-    /// <summary>The sidebar's Schedule Deploy: one step, made by <paramref name="madeBy"/>, on the working folder's own list.</summary>
+    /// <summary>The action Edit ▸ Undo names after Schedule Deploy…, and after an assistant's own set, replacing or not.</summary>
+    public const string SetActionKey = "scheduleDeploy";
+
+    /// <summary>The action Edit ▸ Undo names after Change Deploy Time… (#525, ruling 143).</summary>
+    public const string ChangeActionKey = "changeDeployTime";
+
+    /// <summary>The sidebar's Schedule Deploy or Change Deploy Time (<paramref name="actionKey"/>): one step, made by <paramref name="madeBy"/>, on the working folder's own list.</summary>
     public static string? ScheduleDeployAsAStep(string workingFolder, string courseCode, int section, DateTime when,
-                                          IReadOnlyList<CourseConfiguration.DeployDestination> promised, string madeBy) =>
+                                          IReadOnlyList<CourseConfiguration.DeployDestination> promised, string madeBy, string actionKey) =>
         ScheduleDeployAsAStep(workingFolder, courseCode, section, when, promised,
-                        new UndoActionStep(new UndoStepMaker(madeBy, "scheduleDeploy"), workingFolder, courseCode, section));
+                        new UndoActionStep(new UndoStepMaker(madeBy, actionKey), workingFolder, courseCode, section));
 
     /// <summary>
     /// The set, made as <paramref name="step"/> (a test's list, or the

@@ -81,8 +81,8 @@ public sealed class UndoStepContractTests : IDisposable
         string taskName = TaskScheduling.NameFor("ICS3U", 1, folder);
         string target = UndoScheduledDeployPlaces.Family + taskName;
         DateTime Ahead(int days) => DateTime.Now.Date.AddDays(days).AddHours(6).AddMinutes(30);
-        string? Set(DateTime when) => TaskScheduling.ScheduleDeployAsAStep(folder, "ICS3U", 1, when, [],
-            new UndoActionStep(new UndoStepMaker("sheet", "scheduleDeploy"), folder, "ICS3U", 1, undo: list));
+        string? Set(DateTime when, string action = TaskScheduling.SetActionKey) => TaskScheduling.ScheduleDeployAsAStep(folder, "ICS3U", 1, when, [],
+            new UndoActionStep(new UndoStepMaker("sheet", action), folder, "ICS3U", 1, undo: list));
         string? Cancel() => TaskScheduling.CancelScheduledDeployAsAStep(folder, "ICS3U", 1,
             new UndoActionStep(new UndoStepMaker("menu", "cancelScheduledDeploy"), folder, "ICS3U", 1, undo: list));
         string? Held()
@@ -103,7 +103,7 @@ public sealed class UndoStepContractTests : IDisposable
         {
             Assert.Null(Set(Ahead(3)));
             before = Held();
-            Assert.Null(Set(Ahead(5)));
+            Assert.Null(Set(Ahead(5), TaskScheduling.ChangeActionKey));
         }
         else
         {
@@ -132,7 +132,7 @@ public sealed class UndoStepContractTests : IDisposable
         else
         {
             JsonObject step = steps[^1]["step"]!.AsObject();
-            Assert.Equal(kind == "cancelScheduledDeploy" ? "cancelScheduledDeploy" : "scheduleDeploy", (string?)step["action"]!["key"]);
+            Assert.Equal(kind == "scheduleDeployReplacing" ? TaskScheduling.ChangeActionKey : kind, (string?)step["action"]!["key"]);
             JsonObject op = Assert.Single(step["ops"]!.AsArray())!.AsObject();
             Assert.Equal(UndoOp.External, (string?)op["kind"]);
             Assert.Equal(target, (string?)op["target"]);
