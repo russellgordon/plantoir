@@ -296,7 +296,7 @@ take_verify_lock
 _ran_by_name_list="/tmp/verify_ran_by_name.list"
 : >"$_ran_by_name_list"
 ran_by_name() { printf '%s\n' "$1" >>"$_ran_by_name_list"; printf '%s' "$1"; }
-tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_published_pages_record.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
+tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_published_pages_record.py test_raw_html_pages.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
 # A run line that hands python3 a scripts/test_*.py without ran_by_name would
 # be missing from the list, so the discovery would run that file a second
 # time (#1052). Comment, echo, printf, pass and fail lines are left out. The
@@ -1755,6 +1755,21 @@ if docker run --rm \
 else
   fail "folder titles: every titleQuoting case and the sweep read back as their names in the build's reader (scripts/test_folder_titles.py in the image, #506)"
   cat /tmp/verify_folder_titles_image_test.log
+fi
+
+# ---- pages with ordinary HTML in them, built by the image's Quartz (#1119) ----
+# hast-util-raw drives parse5 from the inside, so a version of either that the
+# other does not know stops the whole build on such a page, or drops words from
+# it, with every version check green. This builds the pages and reads them.
+echo ""
+echo "🔎 Checking that pages with ordinary HTML in them build and keep every word…"
+if docker run --rm \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_raw_html_pages.py" /opt/scripts/test_raw_html_pages.py),readonly" \
+  "$DEV_TEST_IMAGE" python3 "/opt/scripts/$(ran_by_name test_raw_html_pages.py)" >/tmp/verify_raw_html_pages_test.log 2>&1; then
+  pass "a page with ordinary HTML in it (a div and a list, a comment, a details block, HTML in a table) builds and keeps every word (scripts/test_raw_html_pages.py in the image, #1119)"
+else
+  fail "a page with ordinary HTML in it stops the build or loses words (scripts/test_raw_html_pages.py in the image, #1119)"
+  cat /tmp/verify_raw_html_pages_test.log
 fi
 
 # ---- Grove Colours' two ids, with the image's Pillow (#891, #1052) ----

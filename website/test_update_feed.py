@@ -88,7 +88,7 @@ class MacUpdateWindowNotesTests(unittest.TestCase):
         template = (WEBSITE / "testdata" / "release-notes-template.md").read_text(encoding="utf-8")
         section = update_feed.notes_section("1.3.2", "3100", template, False)
         for gone in ("|", "**", "SHA-256", "Downloads", "Course Settings opens faster", "Windows:",
-                     "(macOS)", "(Windows)", "5708cc", "no changes", "stays at 1.3.1"):
+                     "(macOS)", "(Mac)", "(Windows)", "5708cc", "no changes", "stays at 1.3.1"):
             self.assertNotIn(gone, section, f"{gone!r} reached the update window")
         for kept in ("<p>Plantoir 1.3.2 is for the Mac. Plantoir 1.4.0 or later on the Mac will offer this update by itself.</p>",
                      "<h3>New</h3>", "<h3>Improved</h3>", "<h3>Fixed</h3>",
@@ -97,7 +97,7 @@ class MacUpdateWindowNotesTests(unittest.TestCase):
                      "<code>brackets</code>"):
             self.assertIn(kept, section)
         skill = (WEBSITE.parent / ".claude" / "skills" / "cut-release" / "SKILL.md").read_text(encoding="utf-8")
-        for shape in ("| File | Size | SHA-256 |", '"(Windows)"', "**New**, **Improved**, **Fixed**"):
+        for shape in ("| File | Size | SHA-256 |", '"(Windows)" / "(Mac)"', "**New**, **Improved**, **Fixed**"):
             self.assertIn(shape, skill, f"The skill no longer writes {shape!r}; update the fixture and the renderer")
 
     def test_the_renderers_edge_cases(self) -> None:
@@ -112,6 +112,21 @@ class MacUpdateWindowNotesTests(unittest.TestCase):
         self.assertNotIn("&gt; Update", section)
         self.assertIn("<code>**star**</code>", section)
         self.assertNotIn("<code><strong>", section)
+
+    def test_the_macs_own_label_is_dropped_however_it_is_spelled(self) -> None:
+        """ "(Mac)" is what the notes have said since #841, "(macOS)" what they said
+        before. Every line in this window is about the Mac, so neither is shown."""
+        expected = {
+            "- {label} A deploy you scheduled keeps the fault.": "<li>A deploy you scheduled keeps the fault.</li>",
+            "- Previews open sooner. {label}": "<li>Previews open sooner.</li>",
+            "- {label} **Before you update**, close it.": "<li><strong>Before you update</strong>, close it.</li>",
+            "{label} Update soon.": "<p>Update soon.</p>",
+        }
+        for label in ("(Mac)", "(macOS)"):
+            for line, shown in expected.items():
+                with self.subTest(label=label, line=line):
+                    section = update_feed.notes_section("2.0.0", "9000", line.format(label=label), False)
+                    self.assertIn(shown, section)
 
     def test_notes_are_text_never_markup(self) -> None:
         section = update_feed.notes_section("1.3.2", "3100", "- <script>alert(1)</script>", False)
