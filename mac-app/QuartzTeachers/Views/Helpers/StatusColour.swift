@@ -162,6 +162,10 @@ enum DeployButtonTint {
 
 /// The tint of the Assistant's Go button (#1122): a blue its white title
 /// reads on at 4.5:1 or more. White on the system blue is 4.02:1.
+///
+/// Only the blue is replaced. A teacher who has chosen another accent colour
+/// in System Settings sees that colour here, as on every other default
+/// button (HIG, Color).
 enum GoButtonTint {
 
     // MARK: - Stored properties
@@ -169,9 +173,36 @@ enum GoButtonTint {
     /// The Color Set's name in `StatusColours.xcassets`.
     nonisolated static let assetName: String = "GoButtonTint"
 
-    // MARK: - Computed properties
+    /// Where macOS keeps the accent colour chosen in System Settings: a
+    /// number, or nothing at all for Multicolor.
+    nonisolated static let accentSettingKey: String = "AppleAccentColor"
 
-    static var color: Color {
+    /// The number macOS writes for Blue.
+    nonisolated static let blueAccentSetting: Int = 4
+
+    // MARK: - Functions
+
+    /// The Mac's accent colour setting now, or nil for Multicolor.
+    static func accentSetting(in defaults: UserDefaults = UserDefaults.standard) -> Int? {
+        if defaults.object(forKey: accentSettingKey) == nil {
+            return nil
+        }
+        return defaults.integer(forKey: accentSettingKey)
+    }
+
+    /// Whether the button wears the teacher's own accent colour: any choice
+    /// but Multicolor, which is blue in Plantoir, and Blue.
+    static func wearsTheTeachersAccent(accentSetting: Int?) -> Bool {
+        guard let accentSetting else {
+            return false
+        }
+        return accentSetting != blueAccentSetting
+    }
+
+    static func color(accentSetting: Int?) -> Color {
+        if wearsTheTeachersAccent(accentSetting: accentSetting) {
+            return Color.accentColor
+        }
         return Color(assetName)
     }
 }

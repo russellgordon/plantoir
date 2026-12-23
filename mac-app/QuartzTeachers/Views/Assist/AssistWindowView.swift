@@ -814,6 +814,10 @@ private struct AssistApprovalView: View {
     let approve: () -> Void
     let decline: () -> Void
 
+    /// The Mac's accent colour setting, read again when macOS says its
+    /// colours have changed (#1122).
+    @State private var accentSetting: Int? = GoButtonTint.accentSetting()
+
     // MARK: - Computed properties
 
     private var goTitle: String {
@@ -830,8 +834,11 @@ private struct AssistApprovalView: View {
                 // A deploy is the one act that cannot be taken back, so its
                 // button says so in the way macOS says it.
                 .buttonStyle(.borderedProminent)
-                .tint(isDeploy ? DeployButtonTint.color : GoButtonTint.color)
+                .tint(isDeploy ? DeployButtonTint.color : GoButtonTint.color(accentSetting: accentSetting))
                 .accessibilityIdentifier("assistApproveButton")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSColor.systemColorsDidChangeNotification)) { _ in
+            accentSetting = GoButtonTint.accentSetting()
         }
         .padding(.top, 2)
         .frame(maxWidth: .infinity, alignment: .trailing)
