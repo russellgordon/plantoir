@@ -1979,7 +1979,7 @@ an ID that stops Create or Save is red).
 
 **One home: `StatusColour`** (`Views/Helpers/StatusColour.swift`), with
 the values in a Color Set each (`QuartzTeachers/StatusColours.xcassets`:
-`StatusWarning`, `StatusBlocking`), with Any, Dark, and High Contrast
+`StatusWarning`, `StatusBlocking`, and since #1005 `StatusFinished`), with Any, Dark, and High Contrast
 variants of both, so the system resolves the variant and redraws when the
 teacher changes appearance or Increase Contrast (HIG, Dark Mode: "When you
 need a custom color, add a Color Set asset to your app's asset catalog").
@@ -2008,6 +2008,7 @@ on):
 |---|---|---|---|---|
 | Caution orange | #A84300: 6.06 / 4.59 | #983C00: 7.04 / 5.34 | #FF9230: 7.47 / 4.94 | #FFA056: 8.27 / 5.47 |
 | Stopping red | #BF0019: 6.50 / 4.93 | #9E0014: 8.52 / 6.46 | #FF8587: 7.11 / 4.70 | #FF9496: 7.88 / 5.22 |
+| Finished green (#1005) | #006B26: 6.71 / 5.08 | #005A1E: 8.46 / 6.41 | #30D158: 8.25 / 5.46 | #4AD968: 9.06 / 6.00 |
 
 #983C00 is the brightest orange that reaches 7:1 on white; it is dark, so
 the triangle carries the kind as much as the hue. (#7A3000, the first
@@ -2018,10 +2019,8 @@ each against those backgrounds, checks that the app draws the catalog's
 Light and Dark values, that the orange keeps an orange hue and the red a
 red one, and scans every Swift file in the app target for `.orange`,
 `.red` (any use: `.tint`, `return`, `.fill`, `.foregroundColor`,
-`Color.`/`NSColor.`) and `systemOrange`/`systemRed`, with four named
-exemptions: the Assistant's Deploy button tint, and the console's
-"Cancelled", "Waiting for your answer…" and "Cancelling…", which are
-statuses, not problems, and keep their colour. **Rejected:** keeping the
+`Color.`/`NSColor.`) and `systemOrange`/`systemRed`, and since #1005 the
+same for green. It has no exemptions left. **Rejected:** keeping the
 system colours and relying on Increase Contrast (the HIG allows that only
 "if your app doesn't provide this minimum contrast by default", and the
 system's own Increase Contrast orange still fails on a sheet); plain text
@@ -2039,10 +2038,21 @@ cell's `backgroundStyle`, white when AppKit marks the row `.emphasized`
 the window: its triangle is 5.05:1 in Light and 6.05:1 in Dark (2.09:1
 with the system orange).
 
-**Not changed, named for whoever comes next:** the Assistant window's Deploy
-button is tinted the system orange (`.tint(.orange)`), white on #FF8D28
-being 2.31:1; and "Done", "Finished" and the console's other green labels
-are the system green (2.22:1, measured by the review). VoiceOver hears a
+**Finished, and the states between (#1005).** "Done", "Finished", a
+destination's tick in the deploy checklist and the scheduled-deploy band's
+good news wear `StatusColour.finished`; the system green they wore is 2.22:1
+on white in Light. Dark already passed, so Dark keeps the system green's own
+published values. The tick on its own band (the green at 12% over the window)
+is 5.56:1 or more in Light. "Cancelled", "Waiting for your answer…" and
+"Cancelling…" report a state and not a problem, so they are neither red nor
+orange: they wear the primary label colour, and their symbols tell them
+apart. **Rejected** for them: the secondary label colour, 3.95:1 on white in
+Light. The Assistant's Deploy button keeps a tint of its own,
+`DeployButtonTint` (#A84300, and #983C00 with Increase Contrast, in Light and
+Dark alike, since its title is white in both): white on it is 6.06:1 and
+7.04:1, where the system orange gave 2.31:1 in Light and 2.23:1 in Dark.
+
+**Not changed, named for whoever comes next:** VoiceOver hears a
 red sentence and an orange one alike; that belongs to #993. Windows matches in
 stage 3 of #975.
 

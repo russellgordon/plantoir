@@ -443,7 +443,7 @@ struct TaskProgressView: View {
                                 // A state, not a problem (#994): the primary
                                 // label colour, readable everywhere (#1005).
                                 Label("Cancelled", systemImage: "xmark.circle.fill")
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(.primary)
                                     .accessibilityIdentifier("cancelledNotice")
                             } else if runner.wasStoppedByUser {
                                 Label("Stopped", systemImage: "stop.circle.fill")
@@ -545,7 +545,7 @@ struct TaskProgressView: View {
                     if runner.isAwaitingInput {
                         // A state, not a problem (#994), in the primary label colour (#1005).
                         Label("Waiting for your answer…", systemImage: "questionmark.bubble")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(.primary)
                             .accessibilityIdentifier("awaitingInputNotice")
                     }
 
@@ -553,7 +553,7 @@ struct TaskProgressView: View {
                     if runner.wasCancelled && runner.isRunning {
                         // A state, not a problem (#994), in the primary label colour (#1005).
                         Label("Cancelling…", systemImage: "xmark.circle")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(.primary)
                             .accessibilityIdentifier("cancellingNotice")
                     }
 
