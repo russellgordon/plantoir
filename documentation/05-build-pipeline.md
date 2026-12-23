@@ -3839,13 +3839,17 @@ on geogebra.org (`material_id:`, fetched once and kept — item 9).
 1. **When.** ALWAYS section, straight after the figures pass and BEFORE the
    folder checks (`_prepare_geogebra`), so a sketch that cannot be shown is
    said where every folder problem is said. It never stops a build.
-2. **Which pages — TWO scans.** `geogebra.pages_students_see` runs
-   `figures.pages_students_see` once with `must_contain="```geogebra"` and
-   once with `"~~~geogebra"`, merged by path. `must_contain` is a plain
-   substring test, so one scan alone never reads a page whose only sketch is
-   in tildes (plan review finding 9; `test_geogebra.py`
-   `test_a_tilde_fence_is_found_by_the_page_scan` is its must-fail, measured
-   red with the second scan taken out).
+2. **Which pages.** One scan for the word `geogebra` anywhere in the page's
+   text (`geogebra.pages_students_see`), as PhET's pass makes. `must_contain`
+   is a plain substring test, and CommonMark lets spaces stand between a
+   fence and its language, so the two scans this replaced (one for each
+   fence character with the word straight after it) skipped a page whose
+   only sketch was ` ``` geogebra `: it deployed as a code block and nothing
+   said so (#938). `sketches_on_page` then reads each kept page exactly.
+   `test_geogebra.py`
+   `test_every_page_with_a_sketch_is_one_the_scan_keeps` holds every
+   `fences` case to the scan; the figures' own scan (#548) looks for a fence
+   of any kind and never had the gap.
 3. **Reading a fence** (`read_fence`, ruling Q1): leading `key: value` lines
    whose key is one of the Obsidian GeoGebra plugin's (`file`,
    `material_id`, `app`, `height`, `width`, `alt`, `caption`, `toolbar`,
