@@ -140,6 +140,12 @@ rule is in full, with its reasons, in
   each. He answers by letter and number; only a follow-up ambiguity is asked
   separately. When in doubt, do what Apple's own apps do. The first such page
   settled #1129 (deploy accounts).
+- **How a sprint is run rides with the private companion repository**
+  `plantoir-dev-setup` (cloned beside this checkout as `vm-tools`): the standing
+  rules for directing work (`standing-rules/`, index `MEMORY.md`), the
+  director's checklist, the rulings, briefs, proof and gate scripts, and the two
+  machine skills. On a new machine clone it, run `./setup-new-machine.sh`, and
+  read `briefs/DIRECTOR-CHECKLIST.md` before directing any work.
 
 ## Testing — what gates what, in brief
 
