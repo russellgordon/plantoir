@@ -54,11 +54,11 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
         ))
     }
 
-    /// The size a pane takes, laid out at the Settings window's width, on
-    /// a screen that allows it `tallest` points.
-    static func fittedSize(of pane: some View, tallest: CGFloat = 4000) -> NSSize {
-        let hostingView: NSHostingView = NSHostingView(rootView: AnyView(pane.settingsPaneFitsItsContent(tallest: tallest)))
-        hostingView.frame = NSRect(x: 0, y: 0, width: PlantoirSettingsView.paneWidth, height: 2000)
+    /// The size a pane takes, laid out at `width`, on a screen that allows
+    /// it `tallest` points.
+    static func fittedSize(of pane: some View, width: CGFloat, tallest: CGFloat = 4000) -> NSSize {
+        let hostingView: NSHostingView = NSHostingView(rootView: AnyView(pane.settingsPaneFitsItsContent(width: width, tallest: tallest)))
+        hostingView.frame = NSRect(x: 0, y: 0, width: width, height: 2000)
         hostingView.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
         hostingView.layoutSubtreeIfNeeded()
@@ -327,26 +327,87 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
     /// is measured and printed, Deploying with its Stopping section (#988)
     /// and Other Assistants included.
     func testEachSettingsPaneIsAsTallAsWhatItHolds() {
-        let assistant: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: AssistantSettingsView())
-        let preview: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: PreviewSettingsView())
-        let obsidian: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: ObsidianSettingsView())
-        let deploying: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: DeployingSettingsView())
-        let otherAssistants: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: OtherAssistantsSettingsView())
+        let assistant: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: AssistantSettingsView(), width: SettingsPane.assistant.width)
+        let preview: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: PreviewSettingsView(), width: SettingsPane.preview.width)
+        let obsidian: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: ObsidianSettingsView(), width: SettingsPane.obsidian.width)
+        let deploying: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: DeployingSettingsView(), width: SettingsPane.deploying.width)
+        let otherAssistants: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: OtherAssistantsSettingsView(), width: SettingsPane.otherAssistants.width)
         print("LayoutAndSmallBehaviourTests: Settings panes' own heights: Assistant \(assistant.height), Preview \(preview.height), Obsidian \(obsidian.height), Deploying \(deploying.height), Other Assistants \(otherAssistants.height)")
         for size in [assistant, preview, obsidian, deploying, otherAssistants] {
-            XCTAssertEqual(size.width, PlantoirSettingsView.paneWidth)
             XCTAssertGreaterThan(size.height, 100, "a pane folded to nothing")
         }
+        XCTAssertEqual(assistant.width, 650)
+        XCTAssertEqual(preview.width, 540)
+        XCTAssertEqual(obsidian.width, 580)
+        XCTAssertEqual(deploying.width, 540)
+        XCTAssertEqual(otherAssistants.width, 560)
         XCTAssertLessThan(preview.height, 300, "Preview is mostly empty space")
         XCTAssertLessThan(obsidian.height, 300, "Obsidian is mostly empty space")
         XCTAssertGreaterThan(assistant.height, preview.height + 100, "the panes share one height")
     }
 
+    /// The whole Settings view takes the chosen pane's width and height,
+    /// so the window opens at the size of the pane last used and changes
+    /// with the pane (#1028). The tab bar's own edge is the same for every
+    /// pane, so sizes are compared with the Preview pane's.
+    func testTheSettingsViewIsTheSizeOfTheChosenPane() throws {
+        let defaults: UserDefaults = PlantoirDefaults.shared
+        let paneBefore: String? = defaults.string(forKey: SettingsPane.storageKey)
+        defer {
+            defaults.set(paneBefore, forKey: SettingsPane.storageKey)
+        }
+        SettingsPane.select(.preview)
+        let preview: NSSize = LayoutAndSmallBehaviourTests.settingsViewSize()
+        SettingsPane.select(.assistant)
+        let assistant: NSSize = LayoutAndSmallBehaviourTests.settingsViewSize()
+        SettingsPane.select(.preview)
+        let previewAgain: NSSize = LayoutAndSmallBehaviourTests.settingsViewSize()
+        print("LayoutAndSmallBehaviourTests: the Settings view is \(preview) on Preview and \(assistant) on Assistant")
+        XCTAssertEqual(assistant.width - preview.width, 110, accuracy: 0.5, "the Settings view is not as wide as the chosen pane")
+        XCTAssertGreaterThan(assistant.height, preview.height + 100, "the Settings view is not as tall as the chosen pane")
+        XCTAssertEqual(previewAgain, preview, "coming back to a pane did not bring back its size")
+    }
+
+    /// The size the whole Settings view asks for, on the pane now chosen.
+    static func settingsViewSize() -> NSSize {
+        let hostingView: NSHostingView = NSHostingView(rootView: PlantoirSettingsView())
+        hostingView.layoutSubtreeIfNeeded()
+        return hostingView.fittingSize
+    }
+
+    /// Every pane asks for a whole number of points in height. A window is
+    /// whole points tall and rounds down, so the Obsidian pane, asking for
+    /// 151.5 at its own width, came up half a point short of what it holds
+    /// and kept a scroll bar (#1028, seen in the running app).
+    func testEverySettingsPaneAsksForWholePoints() {
+        let heights: [String: CGFloat] = [
+            "Assistant": LayoutAndSmallBehaviourTests.exactHeight(of: AssistantSettingsView(), width: SettingsPane.assistant.width),
+            "Preview": LayoutAndSmallBehaviourTests.exactHeight(of: PreviewSettingsView(), width: SettingsPane.preview.width),
+            "Obsidian": LayoutAndSmallBehaviourTests.exactHeight(of: ObsidianSettingsView(), width: SettingsPane.obsidian.width),
+            "Deploying": LayoutAndSmallBehaviourTests.exactHeight(of: DeployingSettingsView(), width: SettingsPane.deploying.width),
+            "Other Assistants": LayoutAndSmallBehaviourTests.exactHeight(of: OtherAssistantsSettingsView(), width: SettingsPane.otherAssistants.width),
+            "a view 151.5 points tall": LayoutAndSmallBehaviourTests.exactHeight(of: Color.clear.frame(height: 151.5), width: 580),
+        ]
+        print("LayoutAndSmallBehaviourTests: exact heights \(heights)")
+        for (name, height) in heights {
+            XCTAssertGreaterThan(height, 100, "\(name) folded to nothing")
+            XCTAssertEqual(height, height.rounded(.up), "\(name) asks for part of a point")
+        }
+        XCTAssertEqual(heights["a view 151.5 points tall"], 152)
+    }
+
+    /// The height a pane asks for, before AppKit rounds it.
+    static func exactHeight(of pane: some View, width: CGFloat) -> CGFloat {
+        let controller: NSHostingController = NSHostingController(rootView: pane.settingsPaneFitsItsContent(width: width, tallest: 4000))
+        controller.view.layoutSubtreeIfNeeded()
+        return controller.sizeThatFits(in: NSSize(width: width, height: 4000)).height
+    }
+
     /// At its own size the Assistant pane shows everything it holds without
     /// scrolling, where at 560 it scrolled.
     func testTheAssistantPaneDoesNotScrollAtItsOwnSize() throws {
-        let size: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: AssistantSettingsView())
-        let host: TableHost = TableHost(AssistantSettingsView().settingsPaneFitsItsContent(tallest: 4000), size: size)
+        let size: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: AssistantSettingsView(), width: SettingsPane.assistant.width)
+        let host: TableHost = TableHost(AssistantSettingsView().settingsPaneFitsItsContent(width: SettingsPane.assistant.width, tallest: 4000), size: size)
         defer {
             host.close()
         }
@@ -367,14 +428,14 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
     /// the Dock, or a scaled 1024 x 640) with no way to its bottom, where
     /// the last download's button (Download, or Remove…) is.
     func testATallPaneScrollsToItsLastControlOnAShortScreen() throws {
-        let own: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: AssistantSettingsView())
+        let own: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: AssistantSettingsView(), width: SettingsPane.assistant.width)
         let tallest: CGFloat = 400
         XCTAssertGreaterThan(own.height, tallest + 100, "the Assistant pane is not tall enough to test this with")
-        let held: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: AssistantSettingsView(), tallest: tallest)
+        let held: NSSize = LayoutAndSmallBehaviourTests.fittedSize(of: AssistantSettingsView(), width: SettingsPane.assistant.width, tallest: tallest)
         print("LayoutAndSmallBehaviourTests: the Assistant pane, \(own.height) pt of content, is held to \(held.height) pt")
         XCTAssertEqual(held.height, tallest, accuracy: 1, "the pane is not held to what the screen allows")
 
-        let host: TableHost = TableHost(AssistantSettingsView().settingsPaneFitsItsContent(tallest: tallest), size: held)
+        let host: TableHost = TableHost(AssistantSettingsView().settingsPaneFitsItsContent(width: SettingsPane.assistant.width, tallest: tallest), size: held)
         defer {
             host.close()
         }
@@ -548,6 +609,55 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
         let tallerThanTheScreen: NSRect = NSRect(x: 100, y: 150 - 412, width: 560, height: 900)
         let highest: NSPoint? = SettingsPaneHeight.originAfterResize(from: before, to: tallerThanTheScreen, visible: visible, shownAreas: [visible])
         XCTAssertEqual(highest?.y ?? 0, visible.maxY - 900, accuracy: 0.5, "the title bar was pushed above the screen")
+    }
+
+    /// The same rule across the screen (#1028): a wider pane that pushes
+    /// the window's right edge out of sight moves it left just far enough,
+    /// and nothing else moves it sideways.
+    func testOnlyAWideningPastTheRightEdgeMovesTheWindowLeft() {
+        let visible: NSRect = NSRect(x: 0, y: 70, width: 1280, height: 705)
+        let before: NSRect = NSRect(x: 720, y: 300, width: 540, height: 300)
+        let widened: NSRect = NSRect(x: 720, y: 300, width: 600, height: 300)
+        XCTAssertEqual(SettingsPaneHeight.originAfterResize(from: before, to: widened, visible: visible, shownAreas: [visible]), NSPoint(x: 680, y: 300))
+
+        // Taller as well, past the bottom: both edges come back at once.
+        let widerAndTaller: NSRect = NSRect(x: 720, y: 0, width: 600, height: 600)
+        XCTAssertEqual(SettingsPaneHeight.originAfterResize(from: before, to: widerAndTaller, visible: visible, shownAreas: [visible]), NSPoint(x: 680, y: 70))
+
+        let withRoom: NSRect = NSRect(x: 400, y: 300, width: 540, height: 300)
+        let widenedWithRoom: NSRect = NSRect(x: 400, y: 300, width: 600, height: 300)
+        XCTAssertNil(SettingsPaneHeight.originAfterResize(from: withRoom, to: widenedWithRoom, visible: visible, shownAreas: [visible]), "a window with room to widen was moved")
+
+        let leftFarRight: NSRect = NSRect(x: 900, y: 300, width: 600, height: 300)
+        let narrowed: NSRect = NSRect(x: 900, y: 300, width: 540, height: 300)
+        XCTAssertNil(SettingsPaneHeight.originAfterResize(from: leftFarRight, to: narrowed, visible: visible, shownAreas: [visible]), "a window that got narrower was moved")
+        XCTAssertEqual(SettingsPaneHeight.originAfterResize(from: narrowed, to: leftFarRight, visible: visible, shownAreas: [visible]), NSPoint(x: 840, y: 300), "a window left past the right edge was not put back where the person left that edge")
+
+        // A display beside this one shows the right edge, so nothing is hidden.
+        let beside: NSRect = NSRect(x: 1280, y: 0, width: 1920, height: 1055)
+        XCTAssertNil(SettingsPaneHeight.originAfterResize(from: before, to: widened, visible: visible, shownAreas: [visible, beside]), "a window whose right edge is on the next display was moved")
+    }
+
+    /// What a wider pane moved the window left by is given back when a
+    /// narrower one is chosen, unless the person has moved the window
+    /// since (#1028), as it is for height.
+    func testAWindowMovedLeftGoesBackWhenTheNextPaneIsNarrower() {
+        let visible: NSRect = NSRect(x: 0, y: 0, width: 1280, height: 900)
+        let placed: NSRect = NSRect(x: 720, y: 300, width: 540, height: 300)
+        let widened: NSRect = NSRect(x: 720, y: 100, width: 600, height: 500)
+        var lift: SettingsWindowLift = SettingsWindowLift()
+        for _ in 1...2 {
+            XCTAssertEqual(lift.origin(afterResizeFrom: placed, to: widened, visible: visible, shownAreas: [visible]), NSPoint(x: 680, y: 100))
+            let moved: NSRect = NSRect(x: 680, y: 100, width: 600, height: 500)
+            let narrowed: NSRect = NSRect(x: 680, y: 300, width: 540, height: 300)
+            XCTAssertEqual(lift.origin(afterResizeFrom: moved, to: narrowed, visible: visible, shownAreas: [visible]), NSPoint(x: 720, y: 300), "the window did not go back where the person put it")
+        }
+
+        XCTAssertNotNil(lift.origin(afterResizeFrom: placed, to: widened, visible: visible, shownAreas: [visible]))
+        lift.personMovedTheWindow()
+        let dragged: NSRect = NSRect(x: 500, y: 100, width: 600, height: 500)
+        let narrowedAfter: NSRect = NSRect(x: 500, y: 300, width: 540, height: 300)
+        XCTAssertNil(lift.origin(afterResizeFrom: dragged, to: narrowedAfter, visible: visible, shownAreas: [visible]), "the window went sideways after the person moved it")
     }
 
     /// A person's placement survives every pane change (#997, the fourth
@@ -755,5 +865,33 @@ final class LayoutAndSmallBehaviourTests: XCTestCase {
         shown.resize(toHeight: 300)
         XCTAssertEqual(shown.window.frame.height, 300, accuracy: 0.5)
         XCTAssertEqual(shown.window.askedOrigins, [], "a window left low was moved by a resize that did not grow it")
+    }
+
+    /// A pane changed while Settings is closed (a course's Open Settings…
+    /// asks for Deploying) resizes the window before it is shown again. It
+    /// is kept on the screen then too (#1028).
+    func testAPaneChangedWhileSettingsIsClosedKeepsTheWindowOnTheScreen() throws {
+        let shown: ShownSettingsWindow = ShownSettingsWindow(bottomAboveTheVisibleArea: 100)
+        defer {
+            shown.close()
+        }
+        shown.center.post(name: NSWindow.didBecomeKeyNotification, object: shown.window)
+        shown.window.orderOut(nil)
+        XCTAssertFalse(shown.window.isVisible, "the window is still shown, so nothing about a closed one is tested")
+        shown.resize(toHeight: 700)
+        let moved: NSPoint = try XCTUnwrap(shown.window.askedOrigins.last, "a taller pane chosen while Settings was closed pushed its bottom off the screen and it was not moved")
+        XCTAssertEqual(moved.y, shown.visible.minY, accuracy: 0.5)
+    }
+
+    /// Before it is shown for the first time the window has no place of the
+    /// person's to keep: AppKit is still making it, so it is not moved.
+    func testASettingsWindowNotYetShownIsNotMoved() {
+        let shown: ShownSettingsWindow = ShownSettingsWindow(bottomAboveTheVisibleArea: 100)
+        defer {
+            shown.close()
+        }
+        shown.window.orderOut(nil)
+        shown.resize(toHeight: 700)
+        XCTAssertEqual(shown.window.askedOrigins, [], "a window not yet shown was moved")
     }
 }

@@ -39,15 +39,12 @@ struct PlantoirSettingsView: View {
     /// there (#997, D42).
     @State var placement: SettingsWindowPlacement = SettingsWindowPlacement()
 
-    /// Every pane's width.
-    static let paneWidth: CGFloat = 560
-
     // MARK: - Computed properties
 
     var body: some View {
         TabView(selection: $pane) {
             AssistantSettingsView()
-                .settingsPaneFitsItsContent(tallest: placement.tallest)
+                .settingsPaneFitsItsContent(width: SettingsPane.assistant.width, tallest: placement.tallest)
                 .tabItem {
                     Label("Assistant", systemImage: "sparkles")
                 }
@@ -56,7 +53,7 @@ struct PlantoirSettingsView: View {
             // were here, because it is neither about the assistant nor about
             // deploying (decision 504-5).
             PreviewSettingsView()
-                .settingsPaneFitsItsContent(tallest: placement.tallest)
+                .settingsPaneFitsItsContent(width: SettingsPane.preview.width, tallest: placement.tallest)
                 .tabItem {
                     Label(PreviewStartPageWording.paneTitle, systemImage: "play.rectangle")
                 }
@@ -64,13 +61,13 @@ struct PlantoirSettingsView: View {
             // Obsidian's add-ons for diagrams and graphs (#495): after
             // Preview, the one way back from "Don't ask again".
             ObsidianSettingsView()
-                .settingsPaneFitsItsContent(tallest: placement.tallest)
+                .settingsPaneFitsItsContent(width: SettingsPane.obsidian.width, tallest: placement.tallest)
                 .tabItem {
                     Label(ObsidianFigureAddOnsWording.paneTitle, systemImage: "square.and.pencil")
                 }
                 .tag(SettingsPane.obsidian.rawValue)
             DeployingSettingsView()
-                .settingsPaneFitsItsContent(tallest: placement.tallest)
+                .settingsPaneFitsItsContent(width: SettingsPane.deploying.width, tallest: placement.tallest)
                 .tabItem {
                     Label("Deploying", systemImage: "paperplane")
                 }
@@ -78,16 +75,16 @@ struct PlantoirSettingsView: View {
             // The outside assistants Plantoir can set up (#855, ruling 3):
             // last, because Plantoir works without any of them.
             OtherAssistantsSettingsView()
-                .settingsPaneFitsItsContent(tallest: placement.tallest)
+                .settingsPaneFitsItsContent(width: SettingsPane.otherAssistants.width, tallest: placement.tallest)
                 .tabItem {
                     Label(AssistantSetUpWording.paneTitle, systemImage: "person.2")
                 }
                 .tag(SettingsPane.otherAssistants.rawValue)
         }
-        // Fixed width, the way macOS settings windows are: the panel is a
-        // column of sentences, and a resizable one lets the explanations
-        // stretch into single lines that are far harder to read.
-        .frame(width: PlantoirSettingsView.paneWidth)
+        // No size here: each pane has its own (#1028), and the window takes
+        // the chosen pane's, as Safari's Settings does. A fixed one, not one
+        // the teacher drags: a pane is a column of sentences, and stretched
+        // into single lines they are far harder to read.
         // The Settings window itself, the moment the pane is put in it, so
         // the cap follows the window's OWN screen rather than whichever
         // window was key when Settings opened (the same accessor the
@@ -193,6 +190,19 @@ enum SettingsPaneHeight {
         return false
     }
 
+    /// Whether the right edge of a window of `frame` is on show, on any of
+    /// the displays: `bottomIsShown`, across the screen (#1028).
+    static func rightEdgeIsShown(of frame: NSRect, on shownAreas: [NSRect]) -> Bool {
+        for area in shownAreas {
+            let reachesTheRightEdge: Bool = area.minX < frame.maxX && frame.maxX <= area.maxX + 0.5
+            let sharesItsHeight: Bool = area.minY < frame.maxY && frame.minY < area.maxY
+            if reachesTheRightEdge && sharesItsHeight {
+                return true
+            }
+        }
+        return false
+    }
+
     /// Where a window must move after AppKit resized it from `before` to
     /// `after`, on a screen whose visible area is `visible`, or nil when it
     /// stays where it is. `shownAreas` are the visible areas of every
@@ -209,9 +219,23 @@ enum SettingsPaneHeight {
     /// a taller pane never hides more than was hidden before. Never so far
     /// its title bar leaves the top. Where the person put the window is
     /// never, by itself, a reason to move it: the HIG's Windows page,
-    /// "people can reposition them", and "the system remembers window
-    /// size and placement".
+    /// under macOS, "People can move a window by dragging the frame".
+    ///
+    /// Across the screen the rule is the same (#1028): a wider pane grows
+    /// the window to the right from its left edge, so its right edge is
+    /// what can go out of sight (`leftAfterResize`).
     static func originAfterResize(from before: NSRect, to after: NSRect, visible: NSRect, shownAreas: [NSRect]) -> NSPoint? {
+        let bottom: CGFloat? = bottomAfterResize(from: before, to: after, visible: visible, shownAreas: shownAreas)
+        let left: CGFloat? = leftAfterResize(from: before, to: after, visible: visible, shownAreas: shownAreas)
+        if bottom == nil && left == nil {
+            return nil
+        }
+        return NSPoint(x: left ?? after.minX, y: bottom ?? after.minY)
+    }
+
+    /// The bottom edge `originAfterResize` moves the window up to, or nil
+    /// when the window is not moved up.
+    static func bottomAfterResize(from before: NSRect, to after: NSRect, visible: NSRect, shownAreas: [NSRect]) -> CGFloat? {
         if after.height <= before.height + 0.5 {
             return nil
         }
@@ -231,7 +255,37 @@ enum SettingsPaneHeight {
         if bottom <= after.minY + 0.5 {
             return nil
         }
-        return NSPoint(x: after.minX, y: bottom)
+        return bottom
+    }
+
+    /// The left edge `originAfterResize` moves the window back to, or nil
+    /// when the window is not moved sideways: only when a resize WIDENED it
+    /// and pushed its right edge out of sight on every display. It moves
+    /// left just far enough: to the visible right edge or, when the person
+    /// had left its right edge further out than that, back to where they
+    /// left it. Never so far its close button leaves the left of the screen.
+    static func leftAfterResize(from before: NSRect, to after: NSRect, visible: NSRect, shownAreas: [NSRect]) -> CGFloat? {
+        if after.width <= before.width + 0.5 {
+            return nil
+        }
+        if after.maxX <= before.maxX + 0.5 {
+            return nil
+        }
+        if rightEdgeIsShown(of: after, on: shownAreas) {
+            return nil
+        }
+        var right: CGFloat = visible.maxX
+        if before.maxX > right {
+            right = before.maxX
+        }
+        var left: CGFloat = right - after.width
+        if left < visible.minX {
+            left = visible.minX
+        }
+        if left >= after.minX - 0.5 {
+            return nil
+        }
+        return left
     }
 
     /// Whether a move of the window from `known` to `now` is the person's
@@ -263,33 +317,55 @@ struct SettingsWindowLift: Equatable {
     /// given back.
     private(set) var owed: CGFloat = 0
 
+    /// Points the window has been moved left by widening panes and not yet
+    /// given back (#1028).
+    private(set) var owedAcross: CGFloat = 0
+
     // MARK: - Functions
 
     /// Where the window goes after AppKit resized it from `before` to
-    /// `after`, or nil when it stays: lifted when a growth hid its bottom
-    /// (`SettingsPaneHeight.originAfterResize`), or lowered again, by no
-    /// more than is owed and no more than it shrank, when it shrinks.
+    /// `after`, or nil when it stays: lifted when a growth hid its bottom,
+    /// moved left when a widening hid its right edge
+    /// (`SettingsPaneHeight.originAfterResize`), and put back, by no more
+    /// than is owed and no more than it shrank, when it shrinks.
     mutating func origin(afterResizeFrom before: NSRect, to after: NSRect, visible: NSRect, shownAreas: [NSRect]) -> NSPoint? {
-        if let lifted = SettingsPaneHeight.originAfterResize(from: before, to: after, visible: visible, shownAreas: shownAreas) {
-            owed += lifted.y - after.minY
-            return lifted
-        }
-        let shrinkage: CGFloat = before.height - after.height
-        if shrinkage > 0.5 && owed > 0.5 {
-            var givenBack: CGFloat = shrinkage
-            if owed < givenBack {
-                givenBack = owed
-            }
+        var origin: NSPoint = after.origin
+        if let bottom = SettingsPaneHeight.bottomAfterResize(from: before, to: after, visible: visible, shownAreas: shownAreas) {
+            owed += bottom - after.minY
+            origin.y = bottom
+        } else {
+            let givenBack: CGFloat = SettingsWindowLift.givenBack(ofOwed: owed, shrinkage: before.height - after.height)
             owed -= givenBack
-            return NSPoint(x: after.minX, y: after.minY - givenBack)
+            origin.y -= givenBack
         }
-        return nil
+        if let left = SettingsPaneHeight.leftAfterResize(from: before, to: after, visible: visible, shownAreas: shownAreas) {
+            owedAcross += after.minX - left
+            origin.x = left
+        } else {
+            let givenBack: CGFloat = SettingsWindowLift.givenBack(ofOwed: owedAcross, shrinkage: before.width - after.width)
+            owedAcross -= givenBack
+            origin.x += givenBack
+        }
+        if origin == after.origin {
+            return nil
+        }
+        return origin
+    }
+
+    /// How much of what is owed a window that shrank by `shrinkage` gets
+    /// back: all of it, up to what it shrank.
+    static func givenBack(ofOwed owed: CGFloat, shrinkage: CGFloat) -> CGFloat {
+        if shrinkage <= 0.5 || owed <= 0.5 {
+            return 0
+        }
+        return min(owed, shrinkage)
     }
 
     /// The person moved the window: where it is now is theirs, and nothing
     /// is owed.
     mutating func personMovedTheWindow() {
         owed = 0
+        owedAcross = 0
     }
 }
 
@@ -360,6 +436,12 @@ final class SettingsWindowPlacement {
     /// `didMoveNotification` that move posts is not taken for the person's.
     @ObservationIgnored var isMovingTheWindowItself: Bool = false
 
+    /// Whether the window has been shown since it was made. Until then
+    /// AppKit is still giving it its place, so it is left alone; from then
+    /// on that place is kept, also while Settings is closed and a pane
+    /// chosen elsewhere (a course's Open Settings…) resizes it (#1028).
+    @ObservationIgnored var hasBeenShown: Bool = false
+
     @ObservationIgnored let center: NotificationCenter
 
     @ObservationIgnored var observers: [NSObjectProtocol] = []
@@ -399,18 +481,23 @@ final class SettingsWindowPlacement {
         }
         observers = []
         frameBeforeResize = window.frame
-        let capNames: [Notification.Name] = [
-            NSWindow.didChangeScreenNotification,
-            NSWindow.didBecomeKeyNotification,
-        ]
-        for name in capNames {
-            let observer: NSObjectProtocol = center.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.refreshCap()
-                }
+        let becameKey: NSObjectProtocol = center.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: window, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.hasBeenShown = true
+                self?.refreshCap()
             }
-            observers.append(observer)
         }
+        observers.append(becameKey)
+        let changedScreen: NSObjectProtocol = center.addObserver(
+            forName: NSWindow.didChangeScreenNotification, object: window, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.refreshCap()
+            }
+        }
+        observers.append(changedScreen)
         let resized: NSObjectProtocol = center.addObserver(
             forName: NSWindow.didResizeNotification, object: window, queue: nil
         ) { [weak self] _ in
@@ -475,6 +562,9 @@ final class SettingsWindowPlacement {
         guard let window, !isMovingTheWindowItself else {
             return
         }
+        if window.isVisible {
+            hasBeenShown = true
+        }
         let now: NSRect = window.frame
         guard let known = frameBeforeResize else {
             frameBeforeResize = now
@@ -493,11 +583,14 @@ final class SettingsWindowPlacement {
         guard let window else {
             return
         }
+        if window.isVisible {
+            hasBeenShown = true
+        }
         let after: NSRect = window.frame
         let before: NSRect = frameBeforeResize ?? after
         frameBeforeResize = after
         // A person dragging an edge is placing the window themselves.
-        if window.isVisible && !window.inLiveResize, let visible = visibleFrame() {
+        if hasBeenShown && !window.inLiveResize, let visible = visibleFrame() {
             var shownAreas: [NSRect] = []
             for area in screens() {
                 shownAreas.append(area.visibleFrame)
@@ -526,15 +619,44 @@ extension View {
     /// accommodates the size of the current pane, people don't need to
     /// expand the window to see more."
     ///
-    /// The cap comes BEFORE `fixedSize`: asked for its ideal height, the
+    /// The cap comes BEFORE `WholePointsTall`: asked for its ideal height, the
     /// frame answers the content's own height or `tallest`, whichever is
     /// less, and the form inside, given that height, scrolls the rest.
-    /// `fixedSize` alone (the first version) let a 674 pt pane run past a
+    /// The content's own height alone (the first version) let a 674 pt pane run past a
     /// 640 pt screen with no way to its bottom.
-    func settingsPaneFitsItsContent(tallest: CGFloat) -> some View {
-        return self
-            .frame(width: PlantoirSettingsView.paneWidth)
-            .frame(maxHeight: tallest)
-            .fixedSize(horizontal: false, vertical: true)
+    ///
+    /// The width is the pane's own too (`SettingsPane.width`, #1028).
+    func settingsPaneFitsItsContent(width: CGFloat, tallest: CGFloat) -> some View {
+        return WholePointsTall {
+            self
+                .frame(width: width)
+                .frame(maxHeight: tallest)
+        }
+    }
+}
+
+/// Gives a Settings pane its own height, rounded UP to a whole point.
+///
+/// A window is a whole number of points tall and rounds down, so a pane
+/// that asked for 151.5 (Obsidian, #1028) got 151 and kept a scroll bar
+/// for the missing half point. Whether a pane's height has a fraction
+/// depends on its words, so it is rounded for every pane.
+struct WholePointsTall: Layout {
+
+    // MARK: - Functions
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let pane = subviews.first else {
+            return CGSize.zero
+        }
+        let ownSize: CGSize = pane.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: ownSize.width, height: ownSize.height.rounded(.up))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let pane = subviews.first else {
+            return
+        }
+        pane.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
     }
 }
