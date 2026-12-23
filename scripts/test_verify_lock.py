@@ -8,7 +8,8 @@ second run therefore says who holds the lock and exits 1, rather than
 queueing silently; the lock is let go on every exit, Ctrl-C, a kill and a
 hang-up included, and only by the run that took it. Since #906 the same
 traps pass a signal on to the check the run is in the middle of, through
-run_check, and to nothing else.
+run_check, and to nothing else. Since #932 every browser check in verify.sh
+must be run that way, and no check may start a browser of its own.
 
 **How this runs the real thing.** The functions are cut out of the
 repository's `verify.sh` between its VERIFY LOCK markers — not retyped — and
@@ -25,6 +26,7 @@ Pure stdlib. Run with:
 """
 
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -287,6 +289,84 @@ class TheLockIsTakenBeforeAnythingShared(unittest.TestCase):
         self.assertGreater(taken, 0, "verify.sh never takes the lock")
         self.assertLess(taken, text.find(">/tmp/verify_"), "a shared log is written before the lock is taken")
         self.assertLess(text.find("if [[ ! -t 0 ]]"), taken, "the terminal check should come first")
+
+
+def commands_of(script: str) -> list:
+    """(line number, command) for every line of a shell script that runs
+    something: continued lines are joined, comments and messages left out."""
+    commands = []
+    started = 0
+    joined = ""
+    for number, line in enumerate(script.splitlines(), start=1):
+        if joined == "":
+            started = number
+        if line.endswith("\\"):
+            joined += line[:-1] + " "
+            continue
+        command = (joined + line).strip()
+        joined = ""
+        if not re.match(r"(#|echo\b|printf\b|pass\b|fail\b|skip\b)", command):
+            commands.append((started, command))
+    return commands
+
+
+def checks_run_plainly(script: str) -> list:
+    """The commands that run a browser check without run_check in front."""
+    plain = []
+    for number, command in commands_of(script):
+        for found in re.finditer(r"\bnode\s[^;|&]*?browser-checks/\S+\.mjs", command):
+            if re.search(r"browser-checks/lib/own_processes\.mjs\s+leftovers\b", command[found.start():]):
+                continue
+            # What stands between the last command separator and `node`; one
+            # inside single quotes (perl's program) separates nothing.
+            unquoted = re.sub(r"'[^']*'", "''", command[:found.start()])
+            before = re.split(r"&&|\|\||[;|&(]", unquoted)[-1]
+            if not re.match(r"\s*((if|elif|then|else|do|while|until)\s+)*(!\s+)?run_check\s", before):
+                plain.append(f"{number}: {command}")
+    return plain
+
+
+def files_that_spawn(folder: Path) -> list:
+    """The .mjs files under `folder` that call spawn( themselves."""
+    spawning = []
+    for file in sorted(folder.rglob("*.mjs")):
+        if "node_modules" in file.parts:
+            continue
+        for line in file.read_text(encoding="utf-8").splitlines():
+            if not line.lstrip().startswith("//") and re.search(r"\bspawn\(", line):
+                spawning.append(file.relative_to(folder).as_posix())
+                break
+    return spawning
+
+
+class EveryBrowserCheckCanBeStopped(unittest.TestCase):
+    """#932: #906 holds only for a check run_check started, and only for a
+    browser spawnBrowser started. A plain line would run in the foreground,
+    where a signal to verify.sh waits for the check to end by itself."""
+
+    def setUp(self):
+        self.script = (REPOSITORY_ROOT / "verify.sh").read_text(encoding="utf-8")
+
+    def test_every_browser_check_runs_through_run_check(self):
+        self.assertEqual(checks_run_plainly(self.script), [], "start these lines with run_check")
+
+    def test_a_plain_line_is_seen(self):
+        """The must-fail: each run_check line in turn, written plainly."""
+        lines = self.script.splitlines()
+        tried = 0
+        for index, line in enumerate(lines):
+            if line.lstrip().startswith("#") or not re.search(r"\brun_check node browser-checks/", line):
+                continue
+            tried += 1
+            broken = lines[:index] + [line.replace("run_check node", "node", 1)] + lines[index + 1:]
+            with self.subTest(line=index + 1):
+                self.assertEqual(len(checks_run_plainly("\n".join(broken))), 1, line)
+        self.assertGreater(tried, 10, "verify.sh's browser checks were not found, so nothing was tried")
+
+    def test_only_own_processes_starts_a_browser(self):
+        self.assertEqual(files_that_spawn(REPOSITORY_ROOT / "browser-checks"),
+                         ["lib/own_processes.mjs", "lib/test_own_processes.mjs"],
+                         "start a browser with spawnBrowser (browser-checks/lib/own_processes.mjs)")
 
 
 if __name__ == "__main__":

@@ -119,6 +119,34 @@ if [[ ! -t 0 ]]; then
   exit 1
 fi
 
+# -------------------- 0.1. The Mac's own python3 is 3.10 or later --------------------
+# >>> HOST PYTHON >>> — extracted between these markers and run by
+# scripts/test_verify_host_python.py. Keep the markers.
+#
+# The shared scripts use Python 3.10's syntax (`str | None`), and step 0 runs
+# their tests on this Mac's own python3. The one macOS ships with the
+# command-line tools is 3.9, which fails a dozen of those tests for that
+# reason alone (#935), so an older one is refused here, before any of them.
+require_host_python() {
+  local found version
+  found="$(command -v python3 || true)"
+  if [[ -z "$found" ]]; then
+    echo "❌ verify.sh needs Python 3.10 or later, and there is no python3 on this Mac's PATH."
+    echo "   Install one (brew install python), then run this again."
+    exit 1
+  fi
+  version="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || true)"
+  if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+    echo "❌ verify.sh needs Python 3.10 or later; the python3 it found is ${version:-one that does not run}: $found"
+    echo "   The shared scripts' tests run on this Mac's own python3, and an older one fails them for that reason alone."
+    echo "   Install a newer one (brew install python) or put it first on PATH, then run this again."
+    exit 1
+  fi
+  echo "🐍 Python $version: $found"
+}
+# <<< HOST PYTHON <<<
+require_host_python
+
 # -------------------- 0.2. One verify.sh at a time on this Mac --------------------
 # >>> VERIFY LOCK >>> — extracted between these markers and run by
 # scripts/test_verify_lock.py. Keep the markers.
@@ -176,6 +204,9 @@ release_verify_lock() {
 # never signals a number another process may have taken.
 RUNNING_CHECK_PID=""
 
+# One instant is not covered (#933): a signal that lands after the check has
+# started and before its pid is recorded on the next line finds no pid, so it
+# is not passed on and the check runs on with no parent.
 run_check() {
   "$@" &
   RUNNING_CHECK_PID=$!
@@ -1188,6 +1219,12 @@ for _two_at_once in test_deploy_token_handoff test_shared_writes_two_at_once tes
   fi
 done
 
+if (cd scripts && python3 "$(ran_by_name test_verify_host_python.py)") >/tmp/verify_host_python_test.log 2>&1; then
+  pass "verify.sh says which python3 it found and refuses one older than 3.10 before any test (scripts/test_verify_host_python.py, #935)"
+else
+  fail "verify.sh says which python3 it found and refuses one older than 3.10 before any test (scripts/test_verify_host_python.py, #935)"
+  cat /tmp/verify_host_python_test.log
+fi
 if (cd scripts && python3 "$(ran_by_name test_verify_lock.py)") >/tmp/verify_lock_test.log 2>&1; then
   pass "verify.sh lets one run at a time hold this Mac, names the holder to a second, and lets go on every exit (scripts/test_verify_lock.py)"
 else
@@ -6673,10 +6710,16 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   cp -Rc "$SITE_PUBLIC/." "$GEOGEBRA_SITE/" 2>/dev/null || cp -R "$SITE_PUBLIC/." "$GEOGEBRA_SITE/"
   rm -f "$GEOGEBRA_SITE/_headers"
   (cd scripts && python3 -c 'import sys; from pathlib import Path; import isolation_headers, netlify_badge; site = Path(sys.argv[1]); isolation_headers.publish_headers(site, "netlify", printer=lambda line: None); netlify_badge.write_netlify_headers_file(site)' "$GEOGEBRA_SITE") >/tmp/verify_geogebra_applet.log 2>&1 || true
+  if run_check node browser-checks/lib/test_refused_sketch.mjs >/tmp/verify_refused_sketch.log 2>&1; then
+    pass "the GeoGebra check's refused-file wait: words said 25 s and 60 s after the press heard, a press that missed made once more and said, a page silent past its own limit told from a press that never landed (browser-checks/lib/test_refused_sketch.mjs, #819)"
+  else
+    fail "the GeoGebra check's refused-file wait gives up too early, or cannot tell a press that missed from a silent page (browser-checks/lib/test_refused_sketch.mjs, #819)"
+    cat /tmp/verify_refused_sketch.log
+  fi
   if run_check node browser-checks/geogebra_applet.mjs "$PRINT_CHROME" "$GEOGEBRA_SITE" /Investigations/GeoGebra-Fixture.html \
        /Discussions/GeoGebra-Second.html "$HIT_COURSE/Investigations/GeoGebra Fixture Lines.ggb" \
        /Investigations/Quiz-GeoGebra.html >>/tmp/verify_geogebra_applet.log 2>&1; then
-    pass "GeoGebra sketches in a browser, under the policy a Netlify publish sends and again cross-origin isolated, served on [::1]: nothing fetched before a tap, the first sketch pressed for real and, while its engine was held, the contract's two lines inside its card in a polite live region, readable in light and dark, the page not moved by 1 px until it drew, and a sketch whose file was refused back to its button with couldNotLoad below (#756), a file sketch and one from commands opened, opened again after the site's own page change and back, a picture of each for paper with the printed attribution, the commands sketch's refused lines exactly the contract's in GeoGebra's own words and none of the working ones, then no shade of GeoGebra's left on the page, the sketch's own canvas at its centre and its slider moved by a real drag - and the must-fail, a dialog removed the way the loader did before #755, leaving the same drag unmoved (#755), GeoGebra's reset icon pressed for real on the commands sketch and the file sketch, each back as it opened and taking a drag again, and real Shift+Tab and Space while a 150-line sketch's lines ran leaving every point (#792), the geogebra.org sketch opened from the site's copy with its author and licence linked, on a quiz page nothing fetched until the explanation's sketch was shown and tapped and the shuffled question's sketch the same working applet after a print, no refusal by the policy, no request off the site, the sketch on the site once - $(grep '^OK: ' /tmp/verify_geogebra_applet.log | head -1 | sed 's/^OK: //') (#578, #755, #792, #756, browser-checks/geogebra_applet.mjs)"
+    pass "GeoGebra sketches in a browser, under the policy a Netlify publish sends and again cross-origin isolated, served on [::1]: nothing fetched before a tap, the first sketch pressed for real and, while its engine was held, the contract's two lines inside its card in a polite live region, readable in light and dark, the page not moved by 1 px until it drew, and a sketch whose file was refused back to its button with couldNotLoad below (#756), a file sketch and one from commands opened, opened again after the site's own page change and back, a picture of each for paper with the printed attribution, the commands sketch's refused lines exactly the contract's in GeoGebra's own words and none of the working ones, then no shade of GeoGebra's left on the page, the sketch's own canvas at its centre and its slider moved by a real drag - and the must-fail, a dialog removed the way the loader did before #755, leaving the same drag unmoved (#755), GeoGebra's reset icon pressed for real on the commands sketch and the file sketch, each back as it opened and taking a drag again, and real Shift+Tab and Space while a 150-line sketch's lines ran leaving every point (#792), the geogebra.org sketch opened from the site's copy with its author and licence linked, on a quiz page nothing fetched until the explanation's sketch was shown and tapped and the shuffled question's sketch the same working applet after a print, no refusal by the policy, no request off the site, the sketch on the site once - $(grep '^OK: ' /tmp/verify_geogebra_applet.log | head -1 | sed 's/^OK: //') (#578, #755, #792, #756, browser-checks/geogebra_applet.mjs); $(grep -c '^NOTE: ' /tmp/verify_geogebra_applet.log || true) press(es) missed and made again (#819)"
   else
     fail "GeoGebra sketches did not open under the Netlify policy, after a page change or cross-origin isolated, or were refused, left the site, were published twice, or once their lines had run were shaded over or would not take a drag, or did not come back as they opened after a press on the reset icon, or were left half built by keys pressed while their lines ran (browser-checks/geogebra_applet.mjs, #578, #755, #792), or did not say inside the box that they were opening, or moved the page while they opened (#756)"
     cat /tmp/verify_geogebra_applet.log

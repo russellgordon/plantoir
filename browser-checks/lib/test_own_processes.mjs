@@ -12,7 +12,10 @@
 //
 //   node browser-checks/lib/test_own_processes.mjs
 //
-// Every process this test starts is ended by it: by pid, never by name.
+// Every process this test starts is ended by it: by pid, never by name. That
+// holds when the test itself is ended by a signal part way (#933): what it
+// starts, it starts through spawnOwned, and each stand-in's own child is
+// ended as this process exits, a plain one and a SIGKILLed check's included.
 
 import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
@@ -23,6 +26,11 @@ import { checkoutMark, leftovers, spawnBrowser, spawnOwned } from "./own_process
 
 const HERE = fileURLToPath(import.meta.url)
 const SLEEPER = ["-e", "setTimeout(() => {}, 600000)"]
+// A real Chrome's twelve processes took about 9 s to go under load (3 s
+// unloaded, #906). The wait ends as soon as they are gone.
+const CHROME_WAIT_TRIES = 300
+// The stand-ins' children not yet seen gone, ended as this test exits.
+const standInChildren = new Set()
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 
 // ---- the stand-in check -------------------------------------------------
@@ -45,8 +53,27 @@ if (process.argv[2] === "--as-check") {
   if (ending === "exit") setTimeout(() => process.exit(1), 300)
   else if (ending === "throw") setTimeout(() => { throw new Error("a check's own mistake") }, 300)
   else setTimeout(() => {}, 600000)
+} else if (process.argv[2] === "--as-self-test") {
+  // This test part way through, for the case that ends it: one of each
+  // process it starts, all running, and nothing after them.
+  answerOwnEnding()
+  const bystander = spawnOwned(process.execPath, SLEEPER, { stdio: "ignore" })
+  const pids = [bystander.pid]
+  for (const how of ["owned", "plain", "marked"]) {
+    const run = standIn(how, "wait", how === "marked" ? "/plantoir-self-test" : "")
+    pids.push(run.check.pid, await run.child)
+  }
+  console.log(`started ${pids.join(" ")}`)
+  setTimeout(() => {}, 600000)
 } else {
+  answerOwnEnding()
   await main()
+}
+
+function answerOwnEnding() {
+  process.on("exit", () => {
+    for (const pid of standInChildren) endOurs(pid)
+  })
 }
 
 // ---- the tests ------------------------------------------------------------
@@ -63,7 +90,10 @@ function running(pid) {
 async function gone(pid, milliseconds = 5000) {
   const until = Date.now() + milliseconds
   while (Date.now() < until) {
-    if (!running(pid)) return true
+    if (!running(pid)) {
+      standInChildren.delete(pid)
+      return true
+    }
     await pause(50)
   }
   return !running(pid)
@@ -71,14 +101,16 @@ async function gone(pid, milliseconds = 5000) {
 
 // Starts the stand-in; answers it once it has said its child's pid.
 function standIn(how, ending, extra = "", work = "") {
-  const check = spawn(process.execPath, [HERE, "--as-check", how, ending, extra, "", work], { stdio: ["ignore", "pipe", "ignore"] })
+  const check = spawnOwned(process.execPath, [HERE, "--as-check", how, ending, extra, "", work], { stdio: ["ignore", "pipe", "ignore"] })
   const exited = new Promise((resolve) => check.once("exit", (code, signal) => resolve({ code, signal })))
   const child = new Promise((resolve, reject) => {
     let said = ""
     check.stdout.on("data", (chunk) => {
       said += chunk.toString()
       const found = /child (\d+)/.exec(said)
-      if (found) resolve(Number(found[1]))
+      if (!found) return
+      standInChildren.add(Number(found[1]))
+      resolve(Number(found[1]))
     })
     check.once("exit", () => reject(new Error("the stand-in ended before it started its child")))
   })
@@ -131,7 +163,7 @@ async function main() {
 
   {
     // Nothing the check did not start: a sleeper of this test's own, beside it.
-    const bystander = spawn(process.execPath, SLEEPER, { stdio: "ignore" })
+    const bystander = spawnOwned(process.execPath, SLEEPER, { stdio: "ignore" })
     const run = standIn("owned", "wait")
     const child = await run.child
     run.check.kill("SIGTERM")
@@ -173,6 +205,27 @@ async function main() {
   }
 
   {
+    // This test itself, ended part way by a signal (#933).
+    const test = spawnOwned(process.execPath, [HERE, "--as-self-test"], { stdio: ["ignore", "pipe", "ignore"] })
+    const exited = new Promise((resolve) => test.once("exit", (code) => resolve(code)))
+    const pids = await new Promise((resolve, reject) => {
+      let said = ""
+      test.stdout.on("data", (chunk) => {
+        said += chunk.toString()
+        const found = /started ([\d ]+)\n/.exec(said)
+        if (found) resolve(found[1].split(" ").map(Number))
+      })
+      test.once("exit", () => reject(new Error("the self-test ended before it started its stand-ins")))
+    })
+    test.kill("SIGTERM")
+    const code = await exited
+    const left = []
+    for (const pid of pids) if (!(await gone(pid, 3000))) left.push(pid)
+    expect(`this self-test sent SIGTERM part way ends all ${pids.length} processes it started`, pids.length === 7 && left.length === 0 && code === 143, `${left.length} still running, exit ${code}`)
+    for (const pid of left) endOurs(pid)
+  }
+
+  {
     // A real headless Chrome, counted by its profile folder.
     const chrome = findChrome()
     if (chrome === null) {
@@ -185,14 +238,14 @@ async function main() {
       const run = standIn("chrome", "wait", chrome, work)
       const child = await run.child
       let during = 0
-      for (let attempt = 0; attempt < 100 && during < 2; attempt += 1) {
+      for (let attempt = 0; attempt < CHROME_WAIT_TRIES && during < 2; attempt += 1) {
         await pause(100)
         during = await count()
       }
       run.check.kill("SIGTERM")
       await run.exited
       let after = await count()
-      for (let attempt = 0; attempt < 100 && after > 0; attempt += 1) {
+      for (let attempt = 0; attempt < CHROME_WAIT_TRIES && after > 0; attempt += 1) {
         await pause(100)
         after = await count()
       }

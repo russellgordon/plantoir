@@ -68,7 +68,9 @@ The image is layered as follows (in order):
    TLS is Debian's `libssl3t64` (the floor in item 6) and is current. What
    the mac must KNOW: **`scripts/` and `support/` must keep running on
    3.11**, and no unit-test gate runs them on 3.11 any more. `verify.sh`
-   runs `scripts/test_*.py` on the Mac's own `python3`, not in the image;
+   runs `scripts/test_*.py` on the Mac's own `python3`, not in the image
+   (that host Python must be 3.10 or later: `verify.sh` names the one it
+   found and refuses an older one before any test, #935);
    only what the launchers run inside the container meets 3.11, at build
    time. Windows runs the shared tests on 3.14.10 (its runtime's Python,
    `PythonToolchainTests`) and, as the one 3.11 check, parses every

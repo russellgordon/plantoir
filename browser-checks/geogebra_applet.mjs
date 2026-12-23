@@ -94,10 +94,12 @@
 //    centre. Then the fourth sketch on the first page, from a file and not
 //    yet opened, pressed with its file refused (Fetch.failRequest): the
 //    words go, the button is back, and the contract's
-//    words.site.couldNotLoad is said below the sketch. No picture is taken
-//    here: a screenshot made Chrome fetch the theme's font again, which
-//    the off-site count then reported (measured); the pictures to look at
-//    come from the issue's own measurements.
+//    words.site.couldNotLoad is said below the sketch, waited for past
+//    the page's own 60 s limit after a press confirmed to have landed
+//    (lib/refused_sketch.mjs, #819). No picture is taken here: a
+//    screenshot made Chrome fetch the theme's font again, which the
+//    off-site count then reported (measured); the pictures to look at come
+//    from the issue's own measurements.
 //
 // It prints a line starting "OK:" with the time from tap to sketch and the
 // bytes fetched, or "FAIL:" with what went wrong.
@@ -114,6 +116,7 @@ import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { gzipSync } from "node:zlib"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { refusedSketchSays } from "./lib/refused_sketch.mjs"
 
 const [chromePath, siteFolder, pageA, pageB, sketchFile, quizPage] = process.argv.slice(2)
 if (!chromePath || !siteFolder || !pageA || !pageB || !sketchFile) {
@@ -263,6 +266,7 @@ async function connect(chunk) {
   // until let go, "fail" refuses it, anything else lets it through.
   let fetchMode = "pass"
   let held = []
+  let filesRefused = 0
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data)
     if (message.id && waiting.has(message.id)) {
@@ -273,8 +277,10 @@ async function connect(chunk) {
     if (message.method === "Fetch.requestPaused") {
       const requestId = message.params.requestId
       if (fetchMode === "hold") held.push(requestId)
-      else if (fetchMode === "fail") void send("Fetch.failRequest", { requestId, errorReason: "Failed" })
-      else void send("Fetch.continueRequest", { requestId })
+      else if (fetchMode === "fail") {
+        filesRefused += 1
+        void send("Fetch.failRequest", { requestId, errorReason: "Failed" })
+      } else void send("Fetch.continueRequest", { requestId })
       return
     }
     if (message.method === "Network.requestWillBeSent") {
@@ -455,14 +461,20 @@ async function connect(chunk) {
     if (fromAFile !== true) return [`${phase}: the sketch at ${index} on ${pageA} is not an unopened sketch from a file, so its file cannot be refused`]
     fetchMode = "fail"
     await send("Fetch.enable", { patterns: [{ urlPattern: "*.ggb", requestStage: "Request" }] })
-    const pressed = await pressOpen(index)
-    let gave = false
-    if (pressed.why) found.push(`${phase}: with its file refused, ${pressed.why}`)
-    else gave = await waitFor(`(() => { const m = document.querySelectorAll("figure.pl-geogebra")[${index}].querySelector(":scope > .pl-geogebra-message"); return !m.hidden && m.textContent === ${JSON.stringify(contract.words.site.couldNotLoad)} })()`, 80)
+    const answer = await refusedSketchSays({
+      press: () => pressOpen(index),
+      read: async () => {
+        const state = await opening(index)
+        return { opening: state.opening, loaded: state.loaded, said: state.message === contract.words.site.couldNotLoad, message: state.message }
+      },
+      asked: () => filesRefused,
+      clock: { now: () => performance.now(), pause },
+    })
+    for (const note of answer.notes) console.log(`NOTE: ${phase}: with its file refused, ${note}`)
     fetchMode = "pass"
     await send("Fetch.disable")
     const after = await opening(index)
-    if (!gave) found.push(`${phase}: with its file refused, the sketch never said the contract's couldNotLoad below it: ${JSON.stringify({ message: after.message })}`)
+    if (!answer.gave) found.push(`${phase}: with its file refused, ${answer.why}`)
     else if (after.opening || !after.button || after.boxShown || (after.region && (after.visible || after.text !== ""))) found.push(`${phase}: with its file refused, the sketch is not back to its button with the contract's couldNotLoad below it: ${JSON.stringify({ message: after.message, opening: after.opening, button: after.button, boxShown: after.boxShown, words: after.text })}`)
     return found
   }

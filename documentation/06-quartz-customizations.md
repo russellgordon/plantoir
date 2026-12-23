@@ -4515,7 +4515,13 @@ the figure went 435.58 → 829.17 → 433.58 px, a 393.6 px jump and back.
   with and without reduced motion, and the figure's height and the page's scroll height on
   every change and every frame until drawn (within 1 px); then presses a
   fourth, unopened sketch with its file refused (`Fetch.failRequest`) and
-  reads `couldNotLoad` below it with the button back. On dev's loader it
+  reads `couldNotLoad` below it with the button back. That wait
+  (`browser-checks/lib/refused_sketch.mjs`, #819) first confirms the press
+  landed, presses once more if it did not (a NOTE line in the log), and then
+  waits 75 s, past the page's own 60 s `GIVE_UP_MS`; it once waited about 20 s
+  after a press it never confirmed, and failed a gate now and then on a busy
+  Mac with an empty message. With the refusal held back 25 s in a real Chrome
+  the old wait fails with that same line and this one passes. On dev's loader it
   fails twelve ways per phase, the 393.6 px jump among them. The box-under-card
   reading cannot fail in Chromium, which kept the ratio without the fix;
   the same reading in headless WebKit (outside the gate, Playwright) fails
@@ -5327,7 +5333,9 @@ ends them, and ends them only with `PLANTOIR_END_LEFTOVER_BROWSERS=1`, since
 the run did not start them. It prints the line again under the summary,
 whether the run passed or failed, because the last lines are the ones read.
 Ended that way, a real Chrome's twelve processes took about 9 s to go under
-load (3 s unloaded). Without `node` the self-test is a SKIP line by name, and
+load (3 s unloaded), so the self-test waits up to 30 s for it (#933). A signal
+to the self-test itself ends every stand-in and sleeper it started, which one
+of its own cases holds by ending a copy of it part way. Without `node` the self-test is a SKIP line by name, and
 without Chrome for Testing its real-Chrome case is a SKIP line of its own, so
 the summary's count of SKIPs includes it.
 
@@ -5342,12 +5350,17 @@ and left the check running with no parent. Every browser check in
 `verify.sh` now runs through `run_check`, which starts it in the background and waits on it, so
 the signal interrupts the wait at once; `stop_for_signal` passes the signal
 on to that one pid and to nothing else, waits for the check to end (it then
-ends its own Chrome, above), and exits 129, 130 or 143. An INT is passed on
+ends its own Chrome, above), and exits 129, 130 or 143. One instant is not
+covered: a signal between the check starting and its pid being recorded is
+not passed on (#933). An INT is passed on
 as TERM, because a command bash starts in the background with no job
 control ignores INT. `scripts/test_verify_lock.py` holds it: the check gone,
 a process the run started some other way still running, for each of the
 three signals; a foreground `run_check`, a trap that passes nothing on, and
-one that signals every child of the run each turn it red. `verify.sh`'s own
+one that signals every child of the run each turn it red. The same file reads
+`verify.sh` for a browser check run without `run_check`, and `browser-checks/`
+for a file other than `lib/own_processes.mjs` and its test that calls `spawn(`
+(#932); either turns it red. `verify.sh`'s own
 page server (`python3 -m http.server`) is ended by its EXIT trap as well, so
 a run stopped part way leaves neither behind. A SIGKILL to `verify.sh`
 cannot be answered: the check and the page server run on, and a check that
