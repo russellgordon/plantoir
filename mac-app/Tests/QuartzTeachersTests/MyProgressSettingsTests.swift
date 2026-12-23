@@ -218,6 +218,10 @@ final class MyProgressSettingsTests: XCTestCase {
                 list.select(rowsWithIDs: ids, for: course)
             case "menuRemove":
                 list.removeFromTheRowMenu(Set(rows), from: course, autosave: nil)
+            case "plus":
+                list.add(to: course)
+            case "menuRename":
+                list.rename(try XCTUnwrap(rows.first, name), in: course)
             case "anotherCourse":
                 let other: Course = self.course([key: rows], in: "Other")
                 list.type("x", in: other)
@@ -232,7 +236,7 @@ final class MyProgressSettingsTests: XCTestCase {
             }
             XCTAssertEqual(course.configuration.values[key] as? [String], one["after"] as? [String], name)
             XCTAssertEqual(list.selected, Set(try XCTUnwrap(one["selected"] as? [String])), name)
-            XCTAssertNil(list.edit, name)
+            XCTAssertEqual(list.edit?.text, one["nowTyping"] as? String, name)
         }
     }
 
@@ -469,8 +473,8 @@ final class MyProgressSettingsTests: XCTestCase {
     /// The row clicked is the one selected, so − removes what is highlighted;
     /// the name being typed is kept. Its new name moves it down the list, so
     /// the row clicked is no longer in the place that was clicked. (The table
-    /// is given the keyboard and the row, as a click gives them: a real one,
-    /// held down, needs a window in front of every other app's.)
+    /// is given the keyboard and the row in one turn, as a quick click does;
+    /// the next test holds the button down.)
     func testClickingAnotherRowWhileTypingSelectsThatRow() async throws {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
         course.configuration.successCriteriaHeadings = ["A", "B", "C"]
@@ -489,6 +493,71 @@ final class MyProgressSettingsTests: XCTestCase {
         try await wait("the file has the name", until: { return try onDisk(course)[key] as? [String] == ["B", "C", "Z"] })
         list.removeSelected(from: course)
         try await wait("B is removed", until: { return try onDisk(course)[key] as? [String] == ["C", "Z"] })
+    }
+
+    /// The mouse button held down on another row: the box has lost the
+    /// keyboard, and the table has not yet said which row was pressed. The
+    /// rows may not change places until it has, or the row that moved to that
+    /// place is the one selected.
+    func testHoldingTheMouseButtonOnAnotherRowSelectsThatRow() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        course.configuration.successCriteriaHeadings = ["A", "B", "C"]
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        let host: TableHost = host(course, list: list)
+        defer { host.close() }
+        list.rename("A", in: course)
+        try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
+        try type("Z", into: try XCTUnwrap(box(in: host.window.contentView)))
+        try await wait("the model has it", until: { return list.edit?.text == "Z" })
+        host.pump()
+
+        let table: NSTableView = try XCTUnwrap(host.tables().first)
+        _ = host.window.makeFirstResponder(table)
+        runAsATableFollowingAClick()
+        XCTAssertNil(box(in: host.window.contentView)?.currentEditor(), "the premise: the box has lost the keyboard")
+        XCTAssertNotNil(list.edit, "the edit ended while the button was down")
+        XCTAssertEqual(names(of: list.rows(for: course)), ["A", "B", "C"], "the rows moved while the button was down")
+        table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        host.pump()
+        XCTAssertNil(list.edit)
+        XCTAssertEqual(list.selected, ["B"])
+        XCTAssertEqual(names(of: list.rows(for: course)), ["B", "C", "Z"])
+        XCTAssertEqual(host.tables().first?.selectedRowIndexes, IndexSet(integer: 0))
+    }
+
+    /// The run loop in the mode a table keeps it in while the button is down.
+    func runAsATableFollowingAClick() {
+        let end: Date = Date().addingTimeInterval(0.3)
+        while Date() < end {
+            _ = RunLoop.main.run(mode: .eventTracking, before: end)
+        }
+    }
+
+    /// The switch turned off while a row is typed in: the name is kept as
+    /// Return keeps it, no box is left, and the choice is back with the switch.
+    func testTurningTheSwitchOffWhileTypingKeepsTheName() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        course.configuration.successCriteriaHeadings = ["A", "B"]
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        let host: TableHost = host(course, list: list)
+        defer { host.close() }
+        list.rename("A", in: course)
+        try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
+        try type("Z", into: try XCTUnwrap(box(in: host.window.contentView)))
+        try await wait("the model has it", until: { return list.edit?.text == "Z" })
+        course.configuration.includesMyProgress = false
+        try await wait("the edit has ended", until: { return list.edit == nil })
+        host.pump()
+        XCTAssertNil(box(in: host.window.contentView), "a box is left")
+        XCTAssertFalse(host.window.firstResponder is NSTextView, "something still has the keyboard")
+        XCTAssertEqual(host.tables().first?.selectedRowIndexes, IndexSet())
+        try await wait("the file has both", until: {
+            let saved: [String: Any] = try onDisk(course)
+            return saved[key] as? [String] == ["B", "Z"] && saved["include_my_progress"] as? Bool == false
+        })
+        course.configuration.includesMyProgress = true
+        host.pump()
+        XCTAssertEqual(host.tables().first?.selectedRowIndexes, IndexSet(integer: 1), "Z is not selected again")
     }
 
     /// + while a row is selected: the table moving its highlight to the new
@@ -530,6 +599,11 @@ final class MyProgressSettingsTests: XCTestCase {
         XCTAssertNil(list.edit)
         XCTAssertEqual(names(of: list.rows(for: course)), ["AA", "C"])
         XCTAssertEqual(try UndoJournal(folderURL: listFolder).read().records.count, steps + 2)
+
+        _ = UndoJournal(folderURL: listFolder).undoNewest(resolveRoot: { _ in self.root })
+        XCTAssertEqual(try headingsOnDisk(course), ["AA", "B", "C"], "the removal is undone first")
+        _ = UndoJournal(folderURL: listFolder).undoNewest(resolveRoot: { _ in self.root })
+        XCTAssertEqual(try headingsOnDisk(course), ["A", "B", "C"], "then the new name")
     }
 
     func testRenameFromTheRowMenuGivesTheRowABox() async throws {
@@ -735,6 +809,22 @@ final class MyProgressSettingsTests: XCTestCase {
         XCTAssertEqual(course.configuration.successCriteriaHeadings, headingsOnThePage())
         XCTAssertEqual(try headingsOnDisk(course), headingsOnThePage())
         XCTAssertEqual(try stepCount(), 0)
+    }
+
+    /// Switching app wrote the text so far, so Escape afterwards writes what
+    /// was there before, as a step of its own.
+    func testEscapeAfterSwitchingAppWritesWhatWasThere() async throws {
+        let course: Course = try makeCourse(with: headingsOnThePage(), in: root)
+        let host: TableHost = try await pageWithZebraHalfTyped(SettingsWhenLeavingTests.Shown(course: course))
+        defer { host.close() }
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        AppDelegate().applicationDidResignActive(Notification(name: NSApplication.didResignActiveNotification))
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try headingsOnDisk(course), headingsOnThePage(firstRenamed: "Zebra"))
+        host.press(keyCode: 53, characters: "\u{1b}")
+        try await wait("the file has what was there", until: { return try headingsOnDisk(course) == headingsOnThePage() })
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try stepCount(), 2)
     }
 }
 
