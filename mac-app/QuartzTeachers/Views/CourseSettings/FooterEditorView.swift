@@ -28,7 +28,7 @@ struct FooterEditorView: View {
                     // drawn over the empty box is not a name.
                     .accessibilityLabel(Text("Footer"))
                     .accessibilityIdentifier("footerEditor")
-                    .handsOverWhatUndoChanges()
+                    .handsOverWhatUndoChanges(to: $footerHTML)
                     .writtenWhenTheEditEnds("footer_html", orAfterAPauseIn: footerHTML)
 
                 if footerHTML.isEmpty {

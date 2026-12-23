@@ -318,6 +318,10 @@ final class UndoInTheBoxTests: XCTestCase {
         try checkRedoThenLeave(UndoInTheBoxTests.webAddress)
     }
 
+    func testRedoInTheFooterBox() throws {
+        try checkRedoThenLeave(UndoInTheBoxTests.footer)
+    }
+
     // MARK: - A short label longer than the box takes
 
     /// An older label may be longer than 12. Undo gives back a letter, or
@@ -364,6 +368,10 @@ final class UndoInTheBoxTests: XCTestCase {
 
     func testUndoToTheStoredWebAddressWritesNothing() throws {
         try checkUndoToTheStoredText(UndoInTheBoxTests.webAddress)
+    }
+
+    func testUndoToTheStoredFooterWritesNothing() throws {
+        try checkUndoToTheStoredText(UndoInTheBoxTests.footer)
     }
 
     // MARK: - Undo, then leave the form

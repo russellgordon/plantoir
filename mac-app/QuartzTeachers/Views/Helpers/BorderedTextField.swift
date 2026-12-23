@@ -31,9 +31,16 @@ struct BorderedTextField: ViewModifier {
 /// typing gives, so SwiftUI never took the text, and what the teacher had
 /// undone was what got saved. The box's own undo manager says when it has
 /// undone or redone something, and the notice is given then.
+///
+/// A `TextEditor` cannot take the notice at that moment: SwiftUI puts the
+/// form's text back in the box before it reads the box, and the Undo is lost.
+/// Its binding is given the text instead.
 struct HandsOverWhatUndoChanges: ViewModifier {
 
     // MARK: - Stored properties
+
+    /// What a `TextEditor` edits; nil for a text field.
+    let editorText: Binding<String>?
 
     /// The window this box is in, where the text being edited is found.
     @State private var boxWindow: FinishesTheEditAsItsWindowCloses.FormWindow = .init()
@@ -58,7 +65,7 @@ struct HandsOverWhatUndoChanges: ViewModifier {
 
     // MARK: - Functions
 
-    /// Gives the notice typing gives, when `undoManager` is the one of the
+    /// Gives the form the box's text, when `undoManager` is the one of the
     /// text being edited in this box.
     private func handOverTheText(changedBy undoManager: UndoManager?) {
         guard hasTheKeyboard, let undoManager else {
@@ -67,7 +74,12 @@ struct HandsOverWhatUndoChanges: ViewModifier {
         guard let editor = boxWindow.window?.firstResponder as? NSTextView else {
             return
         }
-        if editor.undoManager === undoManager {
+        guard editor.undoManager === undoManager else {
+            return
+        }
+        if let editorText {
+            editorText.wrappedValue = editor.string
+        } else {
             editor.didChangeText()
         }
     }
@@ -83,8 +95,9 @@ extension View {
     }
 
     /// Undo and Redo inside this box reach the form. Every text field has it
-    /// from `borderedTextField()`; a `TextEditor` asks for it itself.
-    func handsOverWhatUndoChanges() -> some View {
-        return modifier(HandsOverWhatUndoChanges())
+    /// from `borderedTextField()`; a `TextEditor` asks for it itself, with
+    /// the text it edits.
+    func handsOverWhatUndoChanges(to editorText: Binding<String>? = nil) -> some View {
+        return modifier(HandsOverWhatUndoChanges(editorText: editorText))
     }
 }
