@@ -13,6 +13,11 @@ struct FontChoiceEditorView: View {
     /// headline, not a stand-in course's.
     var sampleHeadline: String = ""
 
+    /// Whether the header and body fonts are sampled under their picker: in
+    /// the new-course sheet, not in Course Settings (#986). The code font's
+    /// sample is always there.
+    var showsPairingSample: Bool = true
+
     // MARK: - Computed properties
 
     /// The pairing picker works on a "header|body" combined tag so custom
@@ -76,13 +81,15 @@ struct FontChoiceEditorView: View {
 
             // Live previews rendered in the actual fonts (bundled with
             // the app); an unavailable font falls back to the system font.
-            SampleBox {
-                Text(FontChoiceEditorView.headlineSample(for: sampleHeadline))
-                    .font(FontChoiceEditorView.previewFont(family: choice.header, size: 19))
-                Text("Body text on your site will look like this sentence does.")
-                    .font(FontChoiceEditorView.previewFont(family: choice.body, size: 13))
+            if showsPairingSample {
+                SampleBox {
+                    Text(FontChoiceEditorView.headlineSample(for: sampleHeadline))
+                        .font(FontChoiceEditorView.previewFont(family: choice.header, size: 19))
+                    Text("Body text on your site will look like this sentence does.")
+                        .font(FontChoiceEditorView.previewFont(family: choice.body, size: 13))
+                }
+                .accessibilityIdentifier("fontPairingPreview")
             }
-            .accessibilityIdentifier("fontPairingPreview")
         }
 
         VStack(alignment: .leading, spacing: 8) {

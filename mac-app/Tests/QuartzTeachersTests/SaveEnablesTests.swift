@@ -209,7 +209,7 @@ final class SaveEnablesTests: XCTestCase {
         XCTAssertEqual(keysCovered, Set(listed), "every per-section key has a case")
     }
 
-    /// The real window: the section's own toggle, pressed through
+    /// The real window: the toggle of the section shown (the first, #986), pressed through
     /// accessibility, enables Save and Revert (#373's report, done the way a
     /// teacher does it).
     func testASectionTogglePressedInTheRealWindowEnablesSave() async throws {
@@ -218,16 +218,16 @@ final class SaveEnablesTests: XCTestCase {
         XCTAssertFalse(course.configuration.hasUnsavedChanges)
         guard SaveEnablesTests.windowCanBeRead(workspace) else {
             // The model half of this direction is testEveryPerSectionEditEnablesSave.
-            course.configuration.setShowsGradeInTitle(false, forSection: 2)
+            course.configuration.setShowsGradeInTitle(false, forSection: 1)
             XCTAssertTrue(course.configuration.hasUnsavedChanges)
             try course.configuration.revertToFile(at: course.configFileURL)
             workspace.selection = nil
             throw XCTSkip("The window could not be read, so the toggle was not pressed through accessibility.")
         }
-        XCTAssertTrue(AccessibilityInspector.press(identifier: "gradeInTitleToggle-section2"), "the section's toggle could not be pressed")
+        XCTAssertTrue(AccessibilityInspector.press(identifier: "gradeInTitleToggle-section1"), "the section's toggle could not be pressed")
         await settle(seconds: 0.8)
         XCTAssertTrue(course.configuration.hasUnsavedChanges)
-        XCTAssertFalse(course.configuration.showsGradeInTitle(forSection: 2))
+        XCTAssertFalse(course.configuration.showsGradeInTitle(forSection: 1))
         XCTAssertEqual(SaveEnablesTests.enabledState("saveButton"), "enabled")
         XCTAssertEqual(SaveEnablesTests.enabledState("revertButton"), "enabled")
         try course.configuration.revertToFile(at: course.configFileURL)
@@ -408,7 +408,9 @@ final class SaveEnablesTests: XCTestCase {
         }
         let section: Int = try XCTUnwrap(change["section"] as? Int)
         let key: String = try XCTUnwrap(change["key"] as? String)
-        let view: SectionSettingsView = SectionSettingsView(configuration: configuration, sectionNumber: section)
+        let view: SectionSettingsView = SectionSettingsView(
+            configuration: configuration, sectionNumber: section, showsAdvanced: .constant(false)
+        )
         switch key {
         case "emojis.sections.section<N>":
             view.emojiBinding.wrappedValue = try XCTUnwrap(change["value"] as? String)

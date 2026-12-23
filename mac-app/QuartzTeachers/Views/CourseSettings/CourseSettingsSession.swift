@@ -24,6 +24,11 @@ import Observation
 ///   on this visit to the course (#373), so a switch of tabs does not count
 ///   as a new visit and write it twice.
 ///
+/// - `chosenSection`: the section whose settings are shown (#986), so a look
+///   at the plan and back keeps it.
+/// - `showsAdvancedSectionSettings`: whether that group's Advanced part is
+///   open, so choosing another section does not close it.
+///
 /// It starts afresh for each course: the page is rebuilt per course
 /// (`.id(code)` in `MainWindowView`), and so is this.
 @Observable
@@ -42,4 +47,30 @@ final class CourseSettingsSession {
     /// u7-11b-2). Kept here, not by the form: the Planning tab's Save builds
     /// a form of its own, and the two share one Save in hand.
     var saveWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
+
+    /// The section the "Settings for" pop-up button names; nil until the
+    /// form has been shown, or when the course has no sections.
+    var chosenSection: Int? = nil
+
+    var showsAdvancedSectionSettings: Bool = false
+
+    // MARK: - Functions
+
+    /// Keeps the choice on a section the course has: the one chosen while it
+    /// is there (adding a section never moves it), otherwise the first.
+    func settleChosenSection(among sectionNumbers: [Int]) {
+        let settled: Int? = sectionToShow(among: sectionNumbers)
+        if chosenSection != settled {
+            chosenSection = settled
+        }
+    }
+
+    /// The section whose settings are shown for a course with these sections:
+    /// always one of them, even before the choice has settled.
+    func sectionToShow(among sectionNumbers: [Int]) -> Int? {
+        if let chosenSection, sectionNumbers.contains(chosenSection) {
+            return chosenSection
+        }
+        return sectionNumbers.first
+    }
 }

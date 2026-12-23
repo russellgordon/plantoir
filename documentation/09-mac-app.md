@@ -5362,6 +5362,22 @@ pinned to `courseSettingsWording`. A Save that changed printing adds to the
 Date, Class #; course code bottom left → top left" — only what changed, and
 the school's name NEVER (it is something the teacher wrote).
 
+### Course Settings → Section Settings
+
+One group, always for the section named in its "Settings for" pop-up button
+(`ChosenSectionSettingsView`, #986), however many sections the course has. The
+choice is `CourseSettingsSession.chosenSection`, so the Planning tab and back
+keeps it: it opens on the first section, goes to the first one left when the
+chosen section is removed, and does not move when one is added. Choosing a
+section changes no setting and is not an Undo step. `SectionSettingsView` takes
+the number as a constant, inside a `ForEach` over a list of one, so a different
+section means NEW controls: a field still being edited ends its edit for the
+section it was typed for. Handing the same controls a new number instead would
+leave the keyboard in the field, and the next keys would go to the other
+section. The colour swatches and the headline sample are drawn in the
+new-course sheet only (`showsSample`, `showsPairingSample`); the code font keeps
+its sample in both. The words are in `courseSettingsWording`.
+
 ### The preview hands Print to the web browser
 
 The preview is a `WKWebView` with no print dialog and no new windows:

@@ -28,6 +28,12 @@ enum CourseSettingsWording {
     /// found by the label scan).
     nonisolated static let colourSchemeNoneChosen: String = "Standard colours (none chosen)"
 
+    /// Heads the one group of section settings (#986).
+    nonisolated static let sectionSettingsHeader: String = "Section Settings"
+
+    /// Beside the pop-up button that chooses whose settings are shown (#986).
+    nonisolated static let settingsForLabel: String = "Settings for"
+
     // MARK: Printing (#454) - Course Settings' Printing section
 
     nonisolated static let printingHeader: String = "Printing"
