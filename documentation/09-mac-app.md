@@ -6105,6 +6105,30 @@ equal widths make aligned numbers "sit at one offset in both" columns. The
 skills follow the 14:19 refinement in both places. That file is his, not
 this repository's, and was left alone.
 
+**An app running, shown on a page (#1080, v2.0.0).** `plantoir-app-recordings`
+makes a still or a short silent video of an app's window for a course page.
+It exists because the first ones, made by an assistant on this Mac on
+2026-12-15, took several failed takes; the method that worked is the skill.
+The rule is `printablePages.agentGuidance.appRecordingsSkill`; its pins are
+in `mustSay`. What was decided, and why:
+
+- **Videos are made with ScreenCaptureKit**, not with macOS's own capture
+  command: its video mode hung with no file at 33 seconds, and once at 26.
+  `SCRecordingOutput` drops the last frame when nothing changes after it,
+  so `nudge` moves the pointer through the closing hold.
+- **The five tools ship as source** in the skill's `tools/` and are compiled
+  into a scratch folder: the skill's own folder is replaced whole by the
+  app. They compile in Swift 6 mode with no opt-out from the data-race
+  check; the issue's `rec.swift` waited on a semaphore, and the shipped one
+  waits for the recorder's own word that the file is finished.
+- **A Mac only.** Windows writes the same files (the skill folder is
+  enumerated), and the skill has an assistant there say so and offer
+  pictures the teacher takes.
+- **`![[clip.mp4|400]]` works** (it did not when the skill was drafted), so
+  the skill says a width sets a video's size.
+- `scripts/test_app_recordings_skill.py` checks the routes, the pins and the
+  tools, and on a Mac compiles each one. It runs none of them.
+
 **Handouts at the owner's own quality (#859 piece B, v2.0.0).** The bar,
 in Russell's words: teachers get handouts "at the quality level that I am
 producing with you on this machine". The plan's audit (30 rules and

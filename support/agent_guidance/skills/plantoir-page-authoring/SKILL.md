@@ -584,6 +584,11 @@ cannot:
 - **Check before use**: shrink a copy of each picture to 720 pixels wide
   and look at it. What the step asks students to read must be comfortable
   to read in that copy; if it is not, take the picture again.
+- **A picture or a short video of an app running** (what the finished game
+  looks like, what a button does): the `plantoir-app-recordings` skill
+  (`.claude/skills/plantoir-app-recordings/SKILL.md`, the same file is at
+  `.agents/skills/plantoir-app-recordings/SKILL.md`). It works on a Mac
+  only.
 
 **Videos and applets** need the internet when a student opens the page,
 and do not print:

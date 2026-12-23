@@ -4019,7 +4019,10 @@ managed section in `AGENTS.md` and `CLAUDE.md`. Where it runs and why:
   `plantoir-test-authoring` (#751, templates for a unit test's marking
   guide and marking kit, and `scripts/check_kit.py`, which an assistant
   runs and the app never does; `assessment.agentGuidance.testAuthoringSkill`,
-  09 → "Tests, marking and report comments"). Two more skills are kept in
+  09 → "Tests, marking and report comments") and `plantoir-app-recordings`
+  (#1080, five Swift files in `tools/`, for a Mac only: on Windows the skill
+  has the assistant say so; `printablePages.agentGuidance.appRecordingsSkill`,
+  09 → "An app running, shown on a page"). Two more skills are kept in
   the repository and HELD from v2.0.0, so no working folder on either
   platform gets them: `plantoir-marking` (#750
   pieces 750a and 750c, five Python scripts in `scripts/` that an assistant
