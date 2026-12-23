@@ -4814,9 +4814,19 @@ brought to match in stage 3.
   193.0 at open and the columns ended at 501.5 in 501 once the rows
   arrived, so the sideways bar came back; SwiftUI's `TableColumn` gives
   no way to make a column resizable by a person without also sharing the
-  table's own changes with it. Still owed: a way to let them be widened
-  that keeps them at 501; until then a long folder name is read from its
-  help tag. `testThePickerShowsNoSidewaysScrollBar`
+  table's own changes with it. Built since (#1025, `DraggableTableColumns`,
+  behind the table): the set widths stay, and the view opens the columns of
+  the `NSTableView` underneath to dragging. What one column is dragged, Page
+  gives up, down to its own least, where the drag stops; dragging Page's line
+  gives the room to Folder. The columns therefore always fill the table and
+  the sideways bar cannot come, on a sheet made wider or narrower too. The
+  widths go back into the sheet's `@State`, since SwiftUI sets every column
+  afresh when the rows change (measured: widths, limits and resizing mask all
+  go back). The limits are set again on `NSWindow.didUpdateNotification`,
+  which follows every event. SwiftUI's table is an `NSOutlineView`, whose
+  resize notice has its own name. They open at 135 and 175 each time; a
+  chosen width is not remembered. `testFolderAndDateCanBeDraggedWider` drags
+  the real header. `testThePickerShowsNoSidewaysScrollBar`
   checks both moments with no tolerance (the first version allowed half a
   point, which was the fault, so it passed either way) and that the
   sideways scroll bar is still on, and fails with the widths put back.
