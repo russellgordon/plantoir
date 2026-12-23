@@ -2807,6 +2807,9 @@ public sealed partial class AssistWorkspace
 
         var numbered = NumberedClasses(course, section, out _);
         var chosen = new List<(string Page, Meeting Meeting)>();
+        // The meetings as the sheet has them, so a number names the sheet's own
+        // row; the classes by position take its distinct days instead (below).
+        IReadOnlyList<Meeting> days = timetable.Meetings;
         if (assignedPages.Count > 0)
         {
             foreach (var pair in assignedPages.Zip(assignedMeetings))
@@ -2825,7 +2828,9 @@ public sealed partial class AssistWorkspace
                 throw new AssistRefusal(
                     AssistWording.NoNumberedClassPagesToReDate(course.Code, section),
                     AssistWording.NoNumberedClassPagesToReDate(course.Code, section, course.Configuration.ClassNoun));
-            IReadOnlyList<Meeting> days = timetable.Meetings;
+            // One class a day, in date order, as the dates are written down and
+            // as the mac's list is made: a day the sheet gives twice is one day.
+            days = timetable.Meetings.OrderBy(meeting => meeting.Date).DistinctBy(meeting => meeting.Date).ToList();
             for (int i = 0; i < numbered.Count; i++)
                 chosen.Add((numbered[i].Path, i < days.Count ? days[i] : days[^1]));
         }
@@ -2836,7 +2841,7 @@ public sealed partial class AssistWorkspace
         {
             var (path, meeting) = chosen[i];
             bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, path);
-            bool isOverflow = i >= timetable.Meetings.Count;
+            bool isOverflow = i >= days.Count;
             bool isVisible = false;
             try
             {
@@ -2882,7 +2887,7 @@ public sealed partial class AssistWorkspace
 
         var firstDay = dates.Count > 0 ? dates[0].New : default;
         var lastDay = dates.Count > 0 ? dates[^1].New : default;
-        int spareDates = Math.Max(0, timetable.Meetings.Count - chosen.Count);
+        int spareDates = Math.Max(0, days.Count - chosen.Count);
 
         return new ReDatePlan
         {
@@ -2900,7 +2905,7 @@ public sealed partial class AssistWorkspace
             }),
             NonTeachingDays = timetable.NonTeachingDays,
             UnusedMeetings = spareDates,
-            Overflowing = Math.Max(0, numbered.Count - timetable.Meetings.Count),
+            Overflowing = Math.Max(0, numbered.Count - days.Count),
             Moves = moves,
             FirstDay = firstDay,
             LastDay = lastDay,
