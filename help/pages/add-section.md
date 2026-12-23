@@ -40,7 +40,7 @@ Each shared page also gets a published or hidden setting for the new section, co
 
 So the new section's website starts out showing the pages that section's shows, and you do not need to publish them again. Nothing that is already on this {{machine}} is written over.
 
-The look of the website is not copied. The new section's emoji, colour scheme, fonts and title switches start at their defaults, whatever the other section uses. Set them in the new section's part of the course's settings: see [Change how a section's site looks](page:section-look).
+The look of the website is not copied. The new section's emoji, colour scheme, fonts and title switches start at their defaults, whatever the other section uses. Set them in the course's settings: see [Change how a section's site looks](page:section-look).
 
 ## What to do next
 

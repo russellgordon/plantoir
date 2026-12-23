@@ -5378,6 +5378,15 @@ section. The colour swatches and the headline sample are drawn in the
 new-course sheet only (`showsSample`, `showsPairingSample`); the code font keeps
 its sample in both. The words are in `courseSettingsWording`.
 
+Between the button and the settings, `SectionPreviewRow` draws one small
+likeness of the top-left corner of each section's website. Each is drawn from a
+value, `SectionPreviewLook`, worked out from the settings the form holds (rule
+and cases: `shared-rules.json` → `sectionPreviewLook`): no page is read, no
+build runs and there is no web view. A likeness keeps the scheme's light colours
+in Dark Mode. Each is a real button that sets the same choice as the pop-up
+button. The row scrolls sideways when the previews do not fit, and moves only as
+far as it must to show the chosen one whole, its frame included.
+
 ### The preview hands Print to the web browser
 
 The preview is a `WKWebView` with no print dialog and no new windows:

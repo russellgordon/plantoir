@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The one group of section settings in Course Settings (#986): a "Settings
-/// for" pop-up button that chooses a section, then that section's settings.
+/// for" pop-up button that chooses a section, a small preview of every
+/// section's website, then the chosen section's settings.
 struct ChosenSectionSettingsView: View {
 
     // MARK: - Stored properties
@@ -39,10 +40,10 @@ struct ChosenSectionSettingsView: View {
         .padding(.bottom, 4)
     }
 
-    /// The place for the row of section previews (#986 h), between the pop-up
-    /// button and the settings.
+    /// A small preview of every section's website, between the pop-up button
+    /// and the settings.
     var sectionPreviews: some View {
-        EmptyView()
+        SectionPreviewRow(configuration: configuration, chosenSection: sectionBinding)
     }
 
     /// The pop-up button's choice, always one of the course's sections.
