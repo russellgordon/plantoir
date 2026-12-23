@@ -1449,6 +1449,16 @@ nonisolated enum AssistWording {
         return "\(unitWord) \(unit) is already hidden."
     }
 
+    // MARK: - The club's word, in the model's instructions
+
+    /// The last line of the in-app assistant's instructions in a club, and
+    /// only there (#1041). Read by the model, never by a teacher. The tools
+    /// and what they answer keep saying "class" (#267), so it speaks only of
+    /// what the model writes.
+    static let instructionsSayMeeting: String =
+        "In this course a class is called a meeting. When you write to the teacher, say \"meeting\" "
+        + "and \"meetings\", never \"class\" or \"classes\"."
+
     // MARK: - What publishing means here
 
     /// The two acts, in a teacher's words, said once.
