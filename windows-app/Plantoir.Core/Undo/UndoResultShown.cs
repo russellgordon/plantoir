@@ -17,6 +17,10 @@ public interface IWindowShowingAnUndo
     /// <summary>Reads the courses again, keeping each course with unsaved Course Settings edits as the same object, re-based on its file.</summary>
     void ReadTheCoursesAgainKeepingUnsavedEdits();
 
+    /// <summary>A removal's band taken away or shown again in this window (Round 43 number 67).</summary>
+    /// <param name="shownCode">The code the teacher reads for the course.</param>
+    void MoveTheRemovalBanner(RemovalBannerMove move, string shownCode);
+
     /// <summary>Tells the window the result was shown, so a page that reads its files itself reads them again.</summary>
     void TellTheUndoResultWasShown();
 }
@@ -40,13 +44,21 @@ public static class UndoResultShown
     /// manually" (Russell, Round 26). A window on another folder is not
     /// touched. One refresh for every kind of step.
     /// </summary>
+    /// <param name="banner">What the step does to a removal's band, in every one of those windows; null for nothing.</param>
     public static void ShowTheResult(string? folder, string? course, int? section,
-                                     IWindowShowingAnUndo? chosen, IEnumerable<IWindowShowingAnUndo> windows)
+                                     IWindowShowingAnUndo? chosen, IEnumerable<IWindowShowingAnUndo> windows,
+                                     RemovalBannerMove? banner = null)
     {
         if (folder is null) return;
         foreach (IWindowShowingAnUndo window in windows.ToList())
         {
             if (window.WorkingFolder is not { } shown || !WorkingFolder.Comparer.Equals(shown, folder)) continue;
+            if (banner is not null)
+            {
+                // Named before the courses are read again: a Redo has taken the course out.
+                Course? removed = window.Courses.FirstOrDefault(c => c.Code == banner.Removal.CourseCode);
+                window.MoveTheRemovalBanner(banner, removed is null ? banner.Removal.CourseCode : ReferenceCourse.ShownCode(removed));
+            }
             window.ReadTheCoursesAgainKeepingUnsavedEdits();
             Course? stepsCourse = ReferenceEquals(window, chosen) && course is not null
                 ? window.Courses.FirstOrDefault(c => string.Equals(c.Code, course, StringComparison.OrdinalIgnoreCase))

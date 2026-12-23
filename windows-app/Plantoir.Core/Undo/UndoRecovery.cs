@@ -86,13 +86,13 @@ internal static class UndoTrail
 
     /// <summary>
     /// <c>the undo list keeps the page courses/ICS3U/section1/Unit 1, Day 3.md,
-    /// removed or moved away by a change that stopped, as courses/ICS3U/section1/Unit 1,
+    /// from a change that stopped, as courses/ICS3U/section1/Unit 1,
     /// Day 3 (kept by Undo).md, because something else now holds …</c> (the
     /// mac's <c>keptAPageLine</c>; "undo kept a page under a visible name").
     /// Written just before the rename. Never page text.
     /// </summary>
     internal static string KeptAPageWords(string place, string keptAs) =>
-        $"the undo list keeps the page {place}, removed or moved away by a change that stopped, as {keptAs}, because something else now holds {place}";
+        $"the undo list keeps the page {place}, from a change that stopped, as {keptAs}, because something else now holds {place}";
 
     /// <summary><c>… , found 1 file changed by hand since, and cleared the list</c>.</summary>
     internal static string InterruptedWords(UndoPhase phase, int putBack, int inTheWay) =>
@@ -706,13 +706,14 @@ internal static class UndoRecovery
     /// one way or the other) that is the only copy of what it holds while
     /// something else (a file, a folder or a link) now holds that place is
     /// renamed, never over anything, to the first free visible name beside it,
-    /// <c>Unit 1, Day 3 (kept by Undo).md</c>, then <c>(kept by Undo 2)</c>
+    /// <c>Unit 1, Day 3 (kept by Undo).md</c>, then <c>(kept by Undo) 2</c>
     /// (<see cref="UndoSwap.RenameToAVisibleName"/>, the folder's own loop).
     /// The trail line naming the place and the visible name is written just
     /// before the rename. A kept original whose place is free, or that is a
-    /// copy of what its place holds, is left as it is; one beside its own page
-    /// (a page changed in place) is never looked at, since no op leaves or
-    /// fills that place. False when a place cannot be read now: the page stays
+    /// copy of what its place holds, is left as it is. A page the step changed
+    /// in place is kept the same way once another program has changed it
+    /// (<see cref="PagesEditedInPlace"/>; Round 43 number 58), and left as it
+    /// is otherwise. False when a place cannot be read now: the page stays
     /// hidden for a later try and nothing is said.
     /// </summary>
     /// <param name="lookAt">How a place is looked at (<see cref="UndoLinks.Look(string)"/>); a test passes one that cannot.</param>
@@ -729,6 +730,12 @@ internal static class UndoRecovery
             }
         }
         bool allNamed = true;
+        foreach ((string page, UndoOpState state) in FileStates(step with { Ops = PagesEditedInPlace(step) }, root))
+        {
+            if (places.Contains(page)) continue;
+            if (state == UndoOpState.Neither) places.Add(page);
+            else if (state is UndoOpState.InUse or UndoOpState.CannotTell) allNamed = false;   // a later try
+        }
         foreach (string place in places)
         {
             string full = UndoDoor.FullPath(root, place);
@@ -746,6 +753,22 @@ internal static class UndoRecovery
             }
         }
         return allNamed;
+    }
+
+    /// <summary>
+    /// The step's edits of a page in place: only a <c>.md</c> page, so a
+    /// course's settings file is never given a visible second copy, and never
+    /// a file a rule keeps true, which is written again and not put back.
+    /// </summary>
+    private static List<UndoOp> PagesEditedInPlace(UndoStep step)
+    {
+        var edits = new List<UndoOp>();
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Kind is not (UndoOp.WriteFile or UndoOp.EditLine or UndoOp.ReplaceText)) continue;
+            if (op.Path is { } path && path.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) edits.Add(op);
+        }
+        return edits;
     }
 
     /// <summary>Every kept original (<c>-orig</c>, <c>-&lt;n&gt;-orig</c>, a file) of this step's beside one place, by name order.</summary>

@@ -358,7 +358,7 @@ public sealed partial class MainWindow
             if (choice.MovedTheStep)
             {
                 UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section,
-                                              null, WorkspaceViewModel.WindowModels);
+                                              null, WorkspaceViewModel.WindowModels, choice.RemovalBanner);
             }
             return;
         }
@@ -399,9 +399,9 @@ public sealed partial class MainWindow
         if (choice.MovedTheStep)
         {
             if (IsClosed)
-                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, null, WorkspaceViewModel.WindowModels);
+                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, null, WorkspaceViewModel.WindowModels, choice.RemovalBanner);
             else
-                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, Workspace, WorkspaceViewModel.WindowModels);
+                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, Workspace, WorkspaceViewModel.WindowModels, choice.RemovalBanner);
             if (!IsClosed) ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
             // Sweep 37, MUST FIX: the reply comes at once, as the mac's
             // offerToDeploy only sets its alert and returns; the offer is not waited for.
@@ -625,7 +625,7 @@ public sealed partial class MainWindow
     /// </summary>
     internal void ShowTheResult(EditMenuChoice choice) =>
         UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section,
-                                      Workspace, WorkspaceViewModel.WindowModels);
+                                      Workspace, WorkspaceViewModel.WindowModels, choice.RemovalBanner);
 
     /// <summary>
     /// This window's model was told an Undo's result was shown (the mac's
@@ -637,6 +637,7 @@ public sealed partial class MainWindow
     private void ShowTheUndoResultHere()
     {
         if (IsClosed) return;
+        RefreshTurnedOffDeployNotices();
         switch (DetailHost.Content)
         {
             case CourseSettingsView settings:
