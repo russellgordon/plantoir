@@ -1,5 +1,8 @@
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
 
 namespace Plantoir.UiTests;
 
@@ -47,5 +50,72 @@ public class ClubSettingsUiTests
         app.AssertAbsent("clubLockedRow_noun", "a club's noun row");
         Assert.DoesNotContain(SettingsRows()["lockedCaption"]!.ToString(), DrivenApp.TextsUnder(app.Window));
         Assert.True(app.Find("renameUnitWordButton", "Rename…").IsEnabled);
+    }
+
+    /// <summary>
+    /// The short label's box takes no 13th character (Round 43 ruling 74).
+    /// What only WinUI's own box can show: where the caret is told to be, and
+    /// an emoji counted as one.
+    /// </summary>
+    [UiFact]
+    public void TheShortLabelTakesNoThirteenthCharacter()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        app.SelectCourse(CourseFixtures.Club);
+        TextBox Box() => app.Find("clubShortLabelField", "the short label").AsTextBox();
+        void Reads(string text, string when) =>
+            Assert.True(Retry.WhileFalse(() => Box().Text == text, TimeSpan.FromSeconds(10)).Result, $"{when}: the box reads \"{Box().Text}\"");
+        void Empty()
+        {
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+            Keyboard.Type(VirtualKeyShort.DELETE);
+            Reads("", "emptied");
+        }
+
+        app.BringToFront();
+        Box().Focus();
+        Assert.True(Retry.WhileFalse(() => Box().Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)).Result, "the box never took the keyboard");
+        Empty();
+        // The last key typed is one that is taken, so each wait is for all the keys before it.
+        Keyboard.Type("Robotics Club");
+        Keyboard.Type(VirtualKeyShort.BACK);
+        Keyboard.Type("b");
+        Reads("Robotics Clb", "a 13th at the end");
+
+        Keyboard.Type(VirtualKeyShort.HOME);
+        Keyboard.Type("X");
+        Keyboard.Type(VirtualKeyShort.DELETE);
+        Keyboard.Type("C");
+        Reads("Cobotics Clb", "a 13th at the start");
+
+        // Typed as a paste arrives, in one change: cut, then pasted twice over.
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_X);
+        Reads("", "cut");
+        Keyboard.Type("ab");
+        Keyboard.Type(VirtualKeyShort.LEFT);
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_V);
+        Reads("aCobotics Cb", "a longer paste in the middle");
+        Keyboard.Type(VirtualKeyShort.BACK);
+        Keyboard.Type("Z");
+        Reads("aCobotics Zb", "the caret after the paste");
+
+        // What was not taken never comes back through the box's own Undo and Redo.
+        Empty();
+        Keyboard.Type("Robotics Club");
+        Reads("Robotics Clu", "a full box");
+        foreach (VirtualKeyShort key in new[] { VirtualKeyShort.KEY_Z, VirtualKeyShort.KEY_Z, VirtualKeyShort.KEY_Y, VirtualKeyShort.KEY_Y })
+        {
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, key);
+            Wait.UntilInputIsProcessed();
+            Assert.True(Box().Text.Length <= 12, $"after {key} the box reads \"{Box().Text}\"");
+        }
+
+        Empty();
+        Keyboard.Type("Robotics Cl🤖u");
+        Keyboard.Type(VirtualKeyShort.HOME);
+        Keyboard.Type(VirtualKeyShort.DELETE);
+        Keyboard.Type("r");
+        Reads("robotics Cl🤖", "an emoji as the twelfth");
     }
 }

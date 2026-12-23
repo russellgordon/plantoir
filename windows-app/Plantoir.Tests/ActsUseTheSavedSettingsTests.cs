@@ -75,7 +75,6 @@ public class ActsUseTheSavedSettingsTests : IDisposable
         Assert.Equal(Message("settingsCouldNotBeReadToDeploy").Replace("{course}", "ICS3U"), SavedSettings.CouldNotBeReadToDeploy("ICS3U"));
         Assert.Equal(Message("settingsSavedWhilePreviewing"), SavedSettings.SavedWhilePreviewing);
         Assert.Equal(Message("settingsSavedWhilePublishing"), SavedSettings.SavedWhilePublishing);
-        Assert.Equal(Message("settingsPreviewAgainNothingOpen"), SavedSettings.PreviewAgainNothingOpen);
     }
 
     /// <summary>#986: no act speaks of settings not saved, and none of the retired trail lines is left.</summary>

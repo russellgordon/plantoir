@@ -21,6 +21,11 @@ struct SectionPreviewLook: Equatable {
     let headerFont: String
     let bodyFont: String
 
+    /// The front page's second line and the part of it drawn as a link, with
+    /// the course's own word for a unit: "Start with Module 2, Day 1."
+    let startLine: String
+    let startLink: String
+
     // MARK: - Initializer
 
     init(configuration: CourseConfiguration, sectionNumber: Int) {
@@ -54,6 +59,8 @@ struct SectionPreviewLook: Equatable {
         let fonts: FontChoice = configuration.fontChoice(forSection: sectionNumber)
         headerFont = fonts.header
         bodyFont = fonts.body
+        startLine = CourseSettingsWording.sectionPreviewStart(unitWord: configuration.unitWord)
+        startLink = CourseSettingsWording.sectionPreviewStartLink(unitWord: configuration.unitWord)
     }
 
     // MARK: - Functions

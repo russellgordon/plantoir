@@ -146,13 +146,6 @@ enum SpecialNames {
             + "the way this course is set now: \(reason). Put that right and it will go ahead as set."
     }
 
-    /// In place of Preview Again when the preview that was open at the Save
-    /// has stopped since, or its window has closed — the button would do
-    /// nothing (issue #265, the review's L2).
-    /// `specialNames.settingsPreviewAgainNothingOpen`.
-    nonisolated static let settingsPreviewAgainNothingOpen: String =
-        "That preview has stopped since, so there is nothing to preview again. Open the section and press Preview to see what you saved."
-
     // MARK: - Functions
 
     /// Why a deploy, or setting one, was refused (#335): the settings file

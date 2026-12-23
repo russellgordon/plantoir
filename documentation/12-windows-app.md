@@ -110,9 +110,10 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
   - **The strip** (`SettingsStrip`, `savingSettings.theStrip`) is kept as
     facts, not text: the sidebar list replaced from elsewhere, deploys set for
     later, then what is running, with a Preview button that stops and starts
-    every open preview of the course in whichever window (greyed, with
-    `settingsPreviewAgainNothingOpen`, the moment the last one stops:
-    `CourseActivity.PreviewChanged`). A later write
+    every preview of the course made with the earlier settings, in whichever
+    window. That sentence and its button go once the last such preview has
+    stopped or been built again (`PreviewLeases.Lease.Start` tells one start
+    from the next; `CourseActivity.PreviewChanged`). A later write
     keeps what is still true; where a deploy will go is kept only while it is
     set for the same moment and the course still deploys there, and goes at an
     Undo or another window's write (`ShowTheSettingsReadAgain`).

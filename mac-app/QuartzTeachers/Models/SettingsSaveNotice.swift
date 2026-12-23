@@ -21,6 +21,10 @@ struct SettingsSaveNotice: Equatable {
     /// builds afresh. Empty when the button is not offered.
     let sectionsToPreviewAgain: [Int]
 
+    /// The previews that were up at that write, so were made with the earlier
+    /// settings: each `PreviewLeases.Lease.start`.
+    var olderPreviews: [UUID] = []
+
     /// What this Save means for the course's scheduled deploys in this
     /// working folder (#323), kept as FACTS rather than parsed back out of
     /// the sentences, for the trail line.
@@ -116,11 +120,18 @@ struct SettingsSaveNotice: Equatable {
         if !previewedSections.isEmpty {
             sentences.append(SpecialNames.settingsSavedWhilePreviewing)
         }
+        var olderPreviews: [UUID] = []
+        for lease in previewLeases {
+            if standardised(lease.folderPath) == folder && lease.courseCode == courseCode {
+                olderPreviews.append(lease.start)
+            }
+        }
         if sentences.isEmpty {
             return nil
         }
         return SettingsSaveNotice(
-            sentences: sentences, sectionsToPreviewAgain: previewedSections, scheduledDeploys: scheduledDeploys
+            sentences: sentences, sectionsToPreviewAgain: previewedSections, olderPreviews: olderPreviews,
+            scheduledDeploys: scheduledDeploys
         )
     }
 
@@ -181,6 +192,7 @@ struct SettingsSaveNotice: Equatable {
         return SettingsSaveNotice(
             sentences: sentences,
             sectionsToPreviewAgain: latest?.sectionsToPreviewAgain ?? [],
+            olderPreviews: latest?.olderPreviews ?? [],
             scheduledDeploys: scheduled
         )
     }
@@ -274,7 +286,8 @@ struct SettingsSaveNotice: Equatable {
             return nil
         }
         return SettingsSaveNotice(
-            sentences: remaining, sectionsToPreviewAgain: sectionsToPreviewAgain, scheduledDeploys: kept
+            sentences: remaining, sectionsToPreviewAgain: sectionsToPreviewAgain, olderPreviews: olderPreviews,
+            scheduledDeploys: kept
         )
     }
 
@@ -293,6 +306,21 @@ struct SettingsSaveNotice: Equatable {
         }
         return SettingsSaveNotice(
             sentences: remaining, sectionsToPreviewAgain: [], scheduledDeploys: scheduledDeploys
+        )
+    }
+
+    /// This notice as it is true now (Round 43 ruling 72), with `sections`
+    /// the ones still showing a preview made with the earlier settings.
+    func whileOlderPreviewsAreUp(in sections: [Int]) -> SettingsSaveNotice? {
+        if sectionsToPreviewAgain.isEmpty {
+            return self
+        }
+        if sections.isEmpty {
+            return withoutPreviewAgain()
+        }
+        return SettingsSaveNotice(
+            sentences: sentences, sectionsToPreviewAgain: sections, olderPreviews: olderPreviews,
+            scheduledDeploys: scheduledDeploys
         )
     }
 
@@ -316,24 +344,30 @@ struct SettingsSaveNotice: Equatable {
         return previewedSections
     }
 
-    /// Of the sections the notice offered to preview again, the ones Preview
-    /// Again can still reach NOW: a preview still leased in this folder, and
+    /// Of the sections the notice offered to preview again, the ones whose
+    /// older preview is still up NOW: that very preview (`olderPreviews`, so
+    /// not one started since) still leased in this folder, and
     /// a section window on screen whose preview is running
     /// (`previewIsRunning` answers nil when no window is registered for the
     /// section). The notice is worked out at the Save and stays up, so its
-    /// preview can stop, or its window close, before the button is pressed —
-    /// and then the button did nothing and said nothing (the review's L2).
-    /// Empty means the button is disabled and
-    /// `settingsPreviewAgainNothingOpen` is shown instead.
+    /// preview can stop, or its window close, before the button is pressed.
+    /// Empty means the sentence and its button go (Round 43 ruling 72).
     static func sectionsStillPreviewed(
         offered: [Int],
+        olderPreviews: [UUID],
         folderPath: String,
         courseCode: String,
         previewLeases: [PreviewLeases.Lease],
         previewIsRunning: (Int) -> Bool?
     ) -> [Int] {
+        var olderLeases: [PreviewLeases.Lease] = []
+        for lease in previewLeases {
+            if olderPreviews.contains(lease.start) {
+                olderLeases.append(lease)
+            }
+        }
         let leased: [Int] = sectionsPreviewed(
-            folderPath: folderPath, courseCode: courseCode, previewLeases: previewLeases
+            folderPath: folderPath, courseCode: courseCode, previewLeases: olderLeases
         )
         var reachable: [Int] = []
         for section in offered {

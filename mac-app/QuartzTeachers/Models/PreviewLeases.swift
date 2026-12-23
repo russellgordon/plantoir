@@ -22,6 +22,11 @@ enum PreviewLeases {
         let folderPath: String
         let courseCode: String
         let sectionNumber: Int
+
+        /// Which start of the preview this is: a preview stopped and started
+        /// again, on the same port even, is another one, made with the
+        /// settings as they were by then (Round 43 ruling 72).
+        let start: UUID = UUID()
     }
 
     /// Why a preview could not start, in words a teacher can act on.

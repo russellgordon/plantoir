@@ -53,8 +53,8 @@
             <TextBlock x:Name="StripText" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        AutomationProperties.AutomationId="settingsStrip" />
-            <!-- #272: builds every open preview of this course afresh. Beside
-                 settingsSavedWhilePreviewing; greyed once those have stopped. -->
+            <!-- #272: builds every preview made with the earlier settings afresh. Beside
+                 settingsSavedWhilePreviewing, and gone with it once those have stopped. -->
             <Button x:Name="PreviewAgainButton" Grid.Column="1" VerticalAlignment="Center"
                     Click="PreviewAgain_Click" AutomationProperties.AutomationId="previewAgainButton" />
         </Grid>

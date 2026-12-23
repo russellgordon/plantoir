@@ -163,12 +163,13 @@ public sealed partial class CourseSettingsView : UserControl
         _listeningForOtherActions = listen;
         // #899 W8b-19b2: a Rename folder's claim beginning or ending, in any
         // window, greys or frees the Unit word's Rename….
-        // #986: a preview stopping, in any window, greys the strip's Preview.
+        // #986: a preview stopping, in any window, takes the strip's
+        // sentence about it, and its Preview button, away.
         if (listen)
         {
             CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
             CourseActivity.PreviewChanged += OnPreviewChanged;
-            GreyPreviewIfNoneIsOpen();
+            SayNothingOfAPreviewThatHasGone();
         }
         else
         {
@@ -177,13 +178,10 @@ public sealed partial class CourseSettingsView : UserControl
         }
     }
 
-    private void OnPreviewChanged() => DispatcherQueue?.TryEnqueue(GreyPreviewIfNoneIsOpen);
+    private void OnPreviewChanged() => DispatcherQueue?.TryEnqueue(SayNothingOfAPreviewThatHasGone);
 
-    /// <summary>The last preview the strip speaks of has stopped: its button greys, with why (<c>settingsPreviewAgainNothingOpen</c>).</summary>
-    private void GreyPreviewIfNoneIsOpen()
-    {
-        if (_strip.PreviewCanBePressed && OpenPreviewsOfThisCourse().Count == 0) Show(_strip.OnceThePreviewStopped());
-    }
+    /// <summary>Once every preview made with the earlier settings has stopped or been built again, the strip says nothing of one (Round 43 ruling 72).</summary>
+    private void SayNothingOfAPreviewThatHasGone() => Show(_strip.WhileOlderPreviewsAreUp(OpenPreviewsOfThisCourse()));
 
     private void OnFolderRenameChanged() => DispatcherQueue?.TryEnqueue(() =>
     {
@@ -519,7 +517,6 @@ public sealed partial class CourseSettingsView : UserControl
         StripText.Text = string.Join(" ", strip.Sentences);
         Strip.Visibility = strip.Sentences.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PreviewAgainButton.Visibility = strip.OffersPreview ? Visibility.Visible : Visibility.Collapsed;
-        PreviewAgainButton.IsEnabled = strip.PreviewCanBePressed;
     }
 
     /// <summary>The bottom row, with Try Again beside it: <paramref name="sentence"/> until the change it is about is written.</summary>
@@ -1281,7 +1278,8 @@ public sealed partial class CourseSettingsView : UserControl
 
         if (Config.IsClub(CourseNameCatalogs.Shared))
         {
-            var shortBox = new TextBox { Text = Config.CustomShortName, MaxLength = 12 };
+            TextBox shortBox = FormBuilders.ClubShortLabelBox(Config.CustomShortName, setting: () => Config.CustomShortName);
+            AutomationProperties.SetAutomationId(shortBox, "clubShortLabelField");
             FollowTypedField(shortBox, "custom_short_name", "custom_short_name", () => Config.CustomShortName, v => Config.CustomShortName = v);
             Form.Children.Add(FormBuilders.LabeledRow("Short label beside emoji (clubs, ≤ 12 characters)", shortBox));
         }
@@ -1938,6 +1936,8 @@ public sealed partial class CourseSettingsView : UserControl
     {
         if (Path.GetDirectoryName(Path.GetDirectoryName(_course.DirectoryPath)) is not { } workingFolder) return;
         var course = new Course(_course.Code, _course.DirectoryPath, written);
+        // Before the wait below: a preview started during it has the new settings.
+        ImmutableList<Guid> olderPreviews = OpenPreviewsOfThisCourse().Select(lease => lease.Start).ToImmutableList();
         var (stillToCome, aboutScheduled) = await Task.Run<(IReadOnlyList<(int Section, DateTime Moment)>, IReadOnlyList<SettingsStrip.ScheduledDeploy>)>(() =>
         {
             try
@@ -1955,12 +1955,13 @@ public sealed partial class CourseSettingsView : UserControl
         // A running deploy comes before a preview: it is the one that sends
         // the earlier settings out, and no preview starts beside it.
         var running = CourseActivity.IsPublishing(workingFolder, _course.Code) ? SettingsStrip.WhatIsRunning.ADeploy
-            : OpenPreviewsOfThisCourse().Count > 0 ? SettingsStrip.WhatIsRunning.APreview : SettingsStrip.WhatIsRunning.Nothing;
+            : olderPreviews.Count > 0 ? SettingsStrip.WhatIsRunning.APreview : SettingsStrip.WhatIsRunning.Nothing;
         // The sidebar list (#272): the last write wins for the whole of it, but said.
-        var latest = new SettingsStrip(report.ReplacedChangesFromElsewhere.Contains("hidden"), aboutScheduled.ToImmutableList(), running);
+        var latest = new SettingsStrip(report.ReplacedChangesFromElsewhere.Contains("hidden"), aboutScheduled.ToImmutableList(), running) { OlderPreviews = olderPreviews };
         // The settings may have been read again since the write, by an Undo.
         IReadOnlyList<string> goesTo = SettingsStrip.DestinationsOf(page.Config.AsLastSaved());
-        page.Show(page._strip.Then(latest, stillToCome, goesTo).KeepingDeploysTo(goesTo));
+        page.Show(page._strip.Then(latest, stillToCome, goesTo).KeepingDeploysTo(goesTo)
+                             .WhileOlderPreviewsAreUp(OpenPreviewsOfThisCourse()));
     }
 
     /// <summary>
@@ -2028,18 +2029,18 @@ public sealed partial class CourseSettingsView : UserControl
     }
 
     /// <summary>
-    /// Preview, in the strip (#272 / mac #265): stop and start every open
-    /// preview of this course, in whichever window shows it, so it bakes in
-    /// what was just written. Removes only the preview sentence. When none is
-    /// open any more the button stays, disabled, with
-    /// settingsPreviewAgainNothingOpen.
+    /// Preview, in the strip (#272 / mac #265): stop and start every preview
+    /// of this course made with the earlier settings, in whichever window
+    /// shows it, so it bakes in what was just written. Removes only the
+    /// preview sentence.
     /// </summary>
     private async void PreviewAgain_Click(object sender, RoutedEventArgs e)
     {
-        var open = OpenPreviewsOfThisCourse();
+        var open = _strip.OlderAmong(OpenPreviewsOfThisCourse());
         if (open.Count == 0)
         {
-            Show(_strip.OnceThePreviewStopped());
+            // The press came before the page heard that the last one had gone.
+            Show(_strip.WithoutPreview());
             ActivityTrail.Note(ActivityTrail.Event.PreviewAgainAfterSettingsSaved,
                 "Preview Again pressed in Course Settings for " + _course.Code + ": no preview was still open");
             return;

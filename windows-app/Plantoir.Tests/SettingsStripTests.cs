@@ -35,7 +35,7 @@ public sealed class SettingsStripTests
         strip = strip.Then(strip, [(1, Moment)], AFolder);
         Assert.Equal(new[] { CourseConfiguration.SaveReplacedSidebarChange, Goes(1, AFolder).Sentence, SavedSettings.SavedWhilePreviewing },
                      strip.Sentences);
-        Assert.True(strip.OffersPreview && strip.PreviewCanBePressed);
+        Assert.True(strip.OffersPreview);
         Assert.Empty(SettingsStrip.Nothing.Sentences);
     }
 
@@ -71,9 +71,38 @@ public sealed class SettingsStripTests
 
         Assert.False(strip.WithoutPreview().OffersPreview);
         Assert.Equal(2, strip.WithoutPreview().ScheduledDeploys.Count);
-        SettingsStrip stopped = strip.OnceThePreviewStopped();
-        Assert.True(stopped.OffersPreview && !stopped.PreviewCanBePressed);
-        Assert.Contains(SavedSettings.PreviewAgainNothingOpen, stopped.Sentences);
-        Assert.DoesNotContain(SavedSettings.SavedWhilePreviewing, stopped.Sentences);
+    }
+
+    /// <summary>
+    /// Round 43 ruling 72: "Only while an older preview is up". The sentence and
+    /// its button go with the last preview made with the earlier settings, and
+    /// nothing is said in their place; one started since, on the same port even, is not such a preview.
+    /// </summary>
+    [Fact]
+    public void TheSentenceAboutAPreviewIsThereOnlyWhileAnOlderOneIsUp()
+    {
+        static PreviewLeases.Lease Started(int port, int section) => new(port, @"C:\folder", "ICS3U", section);
+        PreviewLeases.Lease first = Started(8081, 1), second = Started(8082, 2);
+        SettingsStrip strip = Says(SettingsStrip.WhatIsRunning.APreview, Goes(1, AFolder)) with { OlderPreviews = [first.Start, second.Start] };
+
+        Assert.Contains(SavedSettings.SavedWhilePreviewing, strip.WhileOlderPreviewsAreUp([first, second]).Sentences);
+        SettingsStrip oneLeft = strip.WhileOlderPreviewsAreUp([second, Started(8081, 1)]);
+        Assert.True(oneLeft.OffersPreview);
+        Assert.Equal(new[] { second }, oneLeft.OlderAmong([second, Started(8081, 1)]));   // Preview leaves the new one alone
+
+        foreach (PreviewLeases.Lease[] up in new[] { Array.Empty<PreviewLeases.Lease>(), new[] { Started(8081, 1), Started(8082, 2) } })
+        {
+            SettingsStrip gone = strip.WhileOlderPreviewsAreUp(up);
+            Assert.False(gone.OffersPreview);
+            Assert.Equal(new[] { Goes(1, AFolder).Sentence }, gone.Sentences);   // the other sentences stay
+        }
+        // A deploy's sentence is not about a preview.
+        SettingsStrip deploying = Says(SettingsStrip.WhatIsRunning.ADeploy);
+        Assert.Equal(new[] { SavedSettings.SavedWhilePublishing }, deploying.WhileOlderPreviewsAreUp([]).Sentences);
+        // A later write counts the previews up at that write.
+        PreviewLeases.Lease third = Started(8083, 3);
+        SettingsStrip later = strip.Then(Says(SettingsStrip.WhatIsRunning.APreview) with { OlderPreviews = [third.Start] }, [], AFolder);
+        Assert.True(later.WhileOlderPreviewsAreUp([third]).OffersPreview);
+        Assert.False(later.WhileOlderPreviewsAreUp([first]).OffersPreview);
     }
 }

@@ -1280,10 +1280,9 @@ struct NewCourseWizardView: View {
                     // off (Russell, 2026-08-23, spotting the odd one out).
                     VStack(alignment: .leading, spacing: 4) {
                         LabeledContent("Short label") {
-                            TextField("", text: $customShortName)
+                            ClubShortLabelField(title: "", label: $customShortName)
                                 .accessibilityLabel(Text("Short label"))
                                 .accessibilityIdentifier("wizardCustomShortNameField")
-                                .borderedTextField()
                         }
                         ExampleCaption("Shown beside the emoji — 12 characters at most")
                     }

@@ -74,7 +74,8 @@
       },
       {
         "key": "custom_short_name",
-        "type": "string"
+        "type": "string",
+        "why": "What a club shows beside its emoji in place of its code. Both apps' boxes take at most 12 characters (shared-rules.json → clubShortLabel)."
       },
       {
         "key": "deploy_folder_path",

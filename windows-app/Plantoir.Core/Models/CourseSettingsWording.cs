@@ -31,8 +31,8 @@ public static class CourseSettingsWording
     /// <summary>Two lines of the page a preview shows, each with the part of it drawn as a link.</summary>
     public const string SectionPreviewWelcome = "Welcome! This is where to find today’s class and everything we have done so far.";
     public const string SectionPreviewWelcomeLink = "today’s class";
-    public const string SectionPreviewStart = "Start with Unit 2, Day 1.";
-    public const string SectionPreviewStartLink = "Unit 2, Day 1";
+    public static string SectionPreviewStart(string unitWord) => $"Start with {unitWord} 2, Day 1.";
+    public static string SectionPreviewStartLink(string unitWord) => $"{unitWord} 2, Day 1";
     public const string SectionPreviewSearch = "Search";
     public static readonly IReadOnlyList<string> SectionPreviewSidebar = Array.AsReadOnly(new[] { "All Classes", "Concepts", "Tasks" });
 

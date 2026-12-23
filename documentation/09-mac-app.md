@@ -5120,6 +5120,15 @@ another process, and a per-call read must never replace a window's unsaved
 edits. The whole story is docs 10 → "Settings are read at the call, not when
 the window opened (#322)".
 
+**A club's short label takes 12 characters** (ruling 74, 2026-12-23;
+`shared-rules.json` → `clubShortLabel`). `ClubShortLabelField` is the box in
+Course Settings and in the New Course window. While it has the keyboard its
+`NSTextField` carries `ClubShortLabelFormatter`, which AppKit asks before each
+edit, so what is refused is never in the box's Undo. An edit no formatter was
+asked about is cut in the field's own window's editor, because SwiftUI does not
+draw a field again when its value is set to what it already was
+(`ClubShortLabelTests`).
+
 **What a Save tells you** (`SettingsSaveNotice`). A preview and a publish read
 the settings once, when their build begins — measured: 20 s after a Save the
 served sidebar filter was unchanged. So:
@@ -5128,19 +5137,15 @@ served sidebar filter was unchanged. So:
   (Russell's choice). Leaving a section for its course's settings STOPS that
   section's preview (`SectionDetailView.onDisappear`), so an open preview is in
   ANOTHER window; the button restarts it through `SectionWindowControllers` —
-  the same stop-then-start the assistant uses. The notice is worked out at the
-  Save and stays up, so the preview it names can stop, or its window close,
-  before the button is pressed; the button then did nothing and said nothing
-  (the review's L2). Measured from the code: an in-app lease is taken only in
-  `SectionDetailView.startPreview` and released in the same synchronous
-  `onDisappear` that unregisters the window, so a lease with no window does not
-  persist — what persists is the notice. So Preview Again is live:
-  `SettingsSaveNotice.sectionsStillPreviewed` keeps a section only while its
-  lease is held AND its window is registered AND its preview is running, the
-  button is disabled when none is left, and
-  `SpecialNames.settingsPreviewAgainNothingOpen` is shown instead. Reading
-  `PreviewLeases.active` (observable) is what redraws it; a press that reaches
-  nothing in the instant between still leaves a trail line.
+  the same stop-then-start the assistant uses. It shows ONLY while a preview
+  made with the earlier settings is still up (ruling 72, 2026-12-23): the notice
+  keeps which previews those were (`olderPreviews`, each lease's `start`), and
+  `SettingsSaveNotice.whileOlderPreviewsAreUp` drops the sentence and the button
+  as soon as none of them is (`sectionsStillPreviewed`: the lease is held, its
+  window is registered and its preview is running). A preview started again is a
+  new lease, so it is no older preview. Nothing is said in the sentence's place.
+  Reading `PreviewLeases.active` (observable) is what redraws it; a press that
+  reaches nothing in the instant between still leaves a trail line.
 - **A publish of the course is running** (the plan review's A3) →
   `settingsSavedWhilePublishing` instead, and NO button: a preview is refused
   while that course publishes (`rebuildAfterRepair`), so a button that could only
