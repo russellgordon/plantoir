@@ -173,37 +173,32 @@ enum GoButtonTint {
     /// The Color Set's name in `StatusColours.xcassets`.
     nonisolated static let assetName: String = "GoButtonTint"
 
-    /// Where macOS keeps the accent colour chosen in System Settings: a
-    /// number, or nothing at all for Multicolor.
-    nonisolated static let accentSettingKey: String = "AppleAccentColor"
-
-    /// The number macOS writes for Blue.
-    nonisolated static let blueAccentSetting: Int = 4
-
     // MARK: - Functions
 
-    /// The Mac's accent colour setting now, or nil for Multicolor.
-    static func accentSetting(in defaults: UserDefaults = UserDefaults.standard) -> Int? {
-        if defaults.object(forKey: accentSettingKey) == nil {
-            return nil
-        }
-        return defaults.integer(forKey: accentSettingKey)
+    /// Whether the Mac's accent colour is a blue now.
+    static func theAccentIsBlue() -> Bool {
+        return isBlue(NSColor.controlAccentColor)
     }
 
-    /// Whether the button wears the teacher's own accent colour: any choice
-    /// but Multicolor, which is blue in Plantoir, and Blue.
-    static func wearsTheTeachersAccent(accentSetting: Int?) -> Bool {
-        guard let accentSetting else {
+    /// Whether an accent colour is a blue, which this tint stands in for:
+    /// Multicolor (blue in Plantoir) and Blue. Every other choice is worn as
+    /// it is.
+    ///
+    /// Asked of the hue, not by comparing with `NSColor.systemBlue`: on
+    /// macOS 26 the two blues differ.
+    static func isBlue(_ accent: NSColor) -> Bool {
+        guard let colour: NSColor = accent.usingColorSpace(.sRGB) else {
             return false
         }
-        return accentSetting != blueAccentSetting
+        let hueInDegrees: CGFloat = colour.hueComponent * 360
+        return colour.saturationComponent >= 0.5 && hueInDegrees >= 190 && hueInDegrees <= 230
     }
 
-    static func color(accentSetting: Int?) -> Color {
-        if wearsTheTeachersAccent(accentSetting: accentSetting) {
-            return Color.accentColor
+    static func color(accentIsBlue: Bool) -> Color {
+        if accentIsBlue {
+            return Color(assetName)
         }
-        return Color(assetName)
+        return Color.accentColor
     }
 }
 

@@ -115,25 +115,30 @@ final class StatusColourTests: XCTestCase {
         }
         XCTAssertNotNil(NSColor(named: GoButtonTint.assetName), "it is in the asset catalog")
         let view: String = "Views/Assist/AssistWindowView.swift"
-        try assertSource(view, wears: "GoButtonTint.color(accentSetting: accentSetting)", never: ".accentColor)")
+        try assertSource(view, wears: "GoButtonTint.color(accentIsBlue: accentIsBlue)", never: ".accentColor)")
         try assertSource(view, wears: "NSColor.systemColorsDidChangeNotification", never: "Timer")
     }
 
     /// The Go button follows the teacher's accent colour (#1122; HIG,
     /// Color): the readable blue stands in for Multicolor and Blue only.
     func testTheGoButtonFollowsAnAccentColourTheTeacherChose() throws {
-        let readableBlue: Color = Color(GoButtonTint.assetName)
-        XCTAssertEqual(GoButtonTint.color(accentSetting: nil), readableBlue, "Multicolor")
-        XCTAssertEqual(GoButtonTint.color(accentSetting: 4), readableBlue, "Blue")
-        let otherChoices: [(String, Int)] = [
-            ("Graphite", -1), ("Red", 0), ("Orange", 1), ("Yellow", 2), ("Green", 3), ("Purple", 5), ("Pink", 6),
+        let choices: [(name: String, hue: CGFloat, saturation: CGFloat, isBlue: Bool)] = [
+            ("Multicolor and Blue", 211, 1.00, true), ("the system blue", 208, 1.00, true),
+            ("Graphite", 0, 0.00, false), ("Red", 358, 0.75, false), ("Orange", 28, 0.89, false),
+            ("Yellow", 45, 0.85, false), ("Green", 106, 0.62, false), ("Purple", 299, 0.52, false),
+            ("Pink", 332, 0.68, false),
         ]
-        for (name, setting) in otherChoices {
-            XCTAssertEqual(GoButtonTint.color(accentSetting: setting), Color.accentColor, name)
+        for choice in choices {
+            let accent: NSColor = NSColor(
+                colorSpace: .sRGB, hue: choice.hue / 360, saturation: choice.saturation, brightness: 0.9, alpha: 1
+            )
+            XCTAssertEqual(GoButtonTint.isBlue(accent), choice.isBlue, choice.name)
         }
-        let defaults: UserDefaults = TestDefaults.make()
-        defaults.set(5, forKey: GoButtonTint.accentSettingKey)
-        XCTAssertEqual(GoButtonTint.accentSetting(in: defaults), 5)
+        XCTAssertEqual(GoButtonTint.color(accentIsBlue: true), Color(GoButtonTint.assetName))
+        XCTAssertEqual(GoButtonTint.color(accentIsBlue: false), Color.accentColor)
+        try assertSource(
+            "Views/Helpers/StatusColour.swift", wears: "isBlue(NSColor.controlAccentColor)", never: "AppleAccentColor"
+        )
     }
 
     /// The blue symbol of a destination being deployed (#1122): 4.5:1 on
