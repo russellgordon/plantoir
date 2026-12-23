@@ -5240,7 +5240,9 @@ the file at once:
 - **Two typed values put themselves right as their edit ends** (#986, Round 42
   items 38 and 42), before anything is written and with nothing said. An emptied
   course name becomes the name its code gives, else the code
-  (`course-management.json` → `defaultCourseName.whenEmptied`). A custom domain
+  (`course-management.json` → `defaultCourseName.whenEmptied`); while the box is
+  empty its placeholder is that same name, from the same
+  `CourseConfiguration.courseNameWhenEmpty` (Russell, 2026-12-23). A custom domain
   with a space or no dot goes back to the last good one, which writes nothing,
   or is emptied when the one before it cannot be an address either (released
   versions saved one with only a warning)

@@ -1409,6 +1409,14 @@ class CourseConfiguration {
         if !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return typed
         }
+        return courseNameWhenEmpty(courseCode: courseCode)
+    }
+
+    /// What a course with no name is called: the name a new course with this
+    /// code would start with, else the code itself. An empty Course name box
+    /// shows it as its placeholder (`defaultCourseName.whenEmptied` →
+    /// `placeholder`).
+    static func courseNameWhenEmpty(courseCode: String) -> String {
         return CourseNameCatalog.defaultName(forCode: courseCode) ?? courseCode
     }
 

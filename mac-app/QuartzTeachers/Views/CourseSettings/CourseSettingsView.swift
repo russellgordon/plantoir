@@ -63,7 +63,11 @@ struct CourseSettingsView: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    TextField("Course name", text: $configuration.courseName)
+                    TextField(
+                        "Course name",
+                        text: $configuration.courseName,
+                        prompt: Text(CourseConfiguration.courseNameWhenEmpty(courseCode: configuration.courseCode))
+                    )
                         .borderedTextField()
                         // The visible title, said explicitly: in the grouped
                         // form VoiceOver read only the value (#993, D40).
