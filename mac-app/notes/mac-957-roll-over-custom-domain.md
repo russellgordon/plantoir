@@ -38,3 +38,28 @@ CONTRACT COMMIT 540af5f09
 - Sheets: "Avoid showing all three buttons — Cancel, Done, and Back — together." This sheet has Cancel, Back and Continue, as Russell accepted it; it has no Done until it has finished, when the other two are gone.
 - Radio buttons: "Consider using radio buttons if you need to present a set of more than two mutually exclusive options."
 - Text fields: "The appropriate time to check the data depends on the context: when entering an email address, it's best to validate when people switch to another field". "it can also be useful to include a separate label describing the field".
+
+## Tests
+
+- `RollOverCustomDomainTests` (12): green. Written beside the product code, so seen red afterwards: with the settings, undo and assistant fixes taken out, 5 of the 12 fail; with only the Delete Website fix taken out, its own test fails.
+- Also green: the Undo step, writer scan, sweep, Edit menu, contract, settings autosave, two-window, menu layout and voice, and other Roll Over classes; Help's own checks.
+- **Nobody has looked at the sheet on screen.** Measured in a view 520 points wide with the box and its red line showing: the step is 252 points tall, and each choice's grey line is whole (Keep it wraps to two).
+
+Must-fail rows, one at a time against `RollOverCustomDomainTests`:
+
+| Take out | Goes red |
+|---|---|
+| `SettingsAutosave.takeWhatChanged`: `followTheFilesDomains()` | `testSettingsOpenWithTheCursorInADomainBox…` |
+| `WorkspaceModel.followTheFile`: `rebaseOnTheFile` | `testSettingsOpenWithADomainHalfTyped…` |
+| `UndoCheck.plan`: the `goesWithTheWebsiteRecords` skip | `testAfterADeployAnUndoLeavesTheDomainWithTheNewWebsite` |
+| `afterTheUndo`: `putTheDomainBack` | `testDeleteWebsitePutsTheDomainBackAndKeepWebsiteLeavesIt` (seen red alone) |
+| `domainsOfTheRollover`: `surface == .menu` | `testAnAssistantNeverGuessesAndNothingIsChanged` |
+
+The first three and the last were seen red together, not one by one.
+
+## Set aside
+
+- A host with a domain and no website yet, on a course whose other host has one: its step still says the domain "still opens the old website". Reached by adding a second host and typing its domain before the first deploy there.
+- The same domain typed under Change it: allowed, and nothing changes.
+- A club: "The new class's pages" and "Which address should the new class use?" say class.
+- Two new websites deployed at once, then Undo: Plantoir already offers no Delete Website there, so both domains stay as chosen.
