@@ -1011,6 +1011,23 @@ the release side.
 - **After deploying**, `--deploy` (and `--verify-deploy`) fetch the live feed,
   compare its SHA-256 with `site/`, and follow its newest download to a 200 of
   the right length. **Do not report a mac release complete until that line is ✅.**
+- **The oldest macOS (#966).** From 2.0.0 Plantoir opens on **macOS 15.7.7 or
+  later** (it was 15.0). `mac-app/project.yml` says it once, all three parts:
+  Xcode 27.2 takes them, and the built program's own minimum
+  (`LC_BUILD_VERSION`, `minos 15.7.7`) and `LSMinimumSystemVersion` both came
+  out as 15.7.7 (measured 2026-12-23), so nothing has to be set in `Info.plist`
+  by hand. `generate_appcast` copies that number into the new item's
+  `sparkle:minimumSystemVersion`; the items before it keep 15.0, because those
+  releases do run there (`test_each_release_asks_for_the_macos_it_opens_on`).
+  **What a Mac on 15.0 to 15.7.6 is told is NOT BUILT.** Russell ruled that it
+  must be told why there is no update (rulings 98 and 103: a notice in the
+  update window of the Plantoir already installed there, 1.9.3 or older). The
+  way in is a second feed item for those Macs alone, with
+  `sparkle:maximumSystemVersion`, an `informationalUpdate` element, no
+  download, a link to `https://plantoir.app/support/#what-you-need`, and the
+  approved words as its notes. It was read in Sparkle 2.9.6's source and never
+  seen working. `mac-app/notes/batch-1f.md` says what proves it. Until then
+  such a Mac's daily check finds nothing newer, and says nothing.
 - **A release that publishes a DMG without updating the feed ships an update
   nobody is offered.** Teachers on v1.3.1 or earlier — the last release without an updater — have no updater at all and
   install the first release that carries one by hand.

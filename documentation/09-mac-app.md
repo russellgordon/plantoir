@@ -15283,7 +15283,7 @@ about 4.5 minutes rather than 7; at 10 Mbit/s about 7.5 rather than 14. The
 app bundle grows from ~125 MB to ~600 MB (599 MB signed); the DMG from 58.8 MB
 to **410,488,446 bytes** with LZMA (ULMO), which publish.sh now uses — the
 planner measured 466 MB with zlib and 432 MB with LZMA on an earlier app, and
-converting took 29 s at the rehearsal; macOS 15, the minimum, reads it. At the
+converting took 29 s at the rehearsal; macOS 15 (15.7.7 is the minimum, #966) reads it. At the
 #312 rehearsal (two `-Sign` builds, 2026-09-26): upload to the notary about
 35 s each, **accepted after 625 s and 203 s** from submission, no issues in the
 notary log (nothing about `vm/*.raw.gz` or the Linux guest agent), stapled,
