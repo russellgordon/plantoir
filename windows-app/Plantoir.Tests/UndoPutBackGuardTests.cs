@@ -229,7 +229,81 @@ public sealed class UndoPutBackGuardTests : IDisposable
         Assert.Empty(_scribe.StagedLeftovers("A"));
     }
 
+    /// <summary>
+    /// The review's LOW 1: a folder already under the kept name (step numbers
+    /// that match across two computers) is never replaced or deleted, and an
+    /// undisturbed folder is still taken back, by the next kept name.
+    /// </summary>
+    [Fact]
+    public void AFolderAlreadyUnderTheKeptNameIsLeftAloneAndTheNewFolderIsStillTakenBack()
+    {
+        string another = UndoSwap.BesidePath(_scribe.FullPath("A", UnitTwo), "1-apply", "orig");
+        Directory.CreateDirectory(another);
+        File.WriteAllText(Path.Combine(another, "theirs.md"), "Someone else's.\n");
+
+        UndoSwapResult.Refused refused = RefuseTheLast([MakeUnitTwo()], () => { });
+
+        Assert.False(refused.LeftPartWay, "an undisturbed folder was not taken back");
+        Assert.False(Directory.Exists(_scribe.FullPath("A", UnitTwo)));
+        Assert.Equal("Someone else's.\n", File.ReadAllText(Path.Combine(another, "theirs.md")));
+        Assert.Single(Directory.GetFileSystemEntries(another));
+        Assert.Equal(another, Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(another)!, ".Unit 2*")));
+    }
+
     // MARK: - Undo, Redo and recovery
+
+    /// <summary>The process dying at a rename: not a failure the swap could answer.</summary>
+    private sealed class Killed : Exception;
+
+    /// <summary>
+    /// Killed just after the new folder was renamed aside, a folder already
+    /// under the first kept name: recovery knows the later name, settles the
+    /// step, and keeps the other folder and what was written in this one.
+    /// </summary>
+    [Fact]
+    public void AStepKilledWithTheFolderAsideUnderALaterKeptNameIsRecovered()
+    {
+        (UndoTreeListing listing, Dictionary<string, byte[]> contents) = AUnit();
+        (JsonObject first, List<byte[]> blobs) = UndoKindsForTheCases.Tree("createTree", UnitTwo, listing, contents.Values);
+        (JsonObject last, _) = UndoKindsForTheCases.Tree("createTree", UnitThree, listing, contents.Values);
+        string unitTwo = _scribe.FullPath("A", UnitTwo);
+        string unitThree = _scribe.FullPath("A", UnitThree);
+        string another = "";
+        string aside = "";
+        var seams = new UndoSeams
+        {
+            BeforeEachSwap = (_, path) =>
+            {
+                if (path != unitThree) return;
+                another = UndoSwap.BesidePath(unitTwo, _scribe.Fold().Steps.Keys.Max() + "-apply", "orig");
+                Directory.CreateDirectory(another);
+                File.WriteAllText(Path.Combine(another, "theirs.md"), "Someone else's.\n");
+                Write(UnitThree + "/theirs.md", "Someone else's.\n");
+            },
+            EachRename = (from, _) =>
+            {
+                if (another.Length == 0 || !from.EndsWith("-2-orig", StringComparison.Ordinal)) return;
+                aside = from;
+                throw new Killed();
+            },
+        };
+        Assert.Throws<Killed>(() => _scribe.Door(seams, UndoScribe.AProcessThatIsGone).Perform(_scribe.OpsDraft("A", new JsonArray(first, last), blobs)));
+        Assert.True(Directory.Exists(aside), "the folder is not aside under the later name");
+        Assert.False(Directory.Exists(unitTwo));
+        // Another program writes in it where it now is: only a name recovery knows as kept is spared.
+        File.WriteAllText(Path.Combine(aside, "theirs.md"), "Someone else's.\n");
+
+        _scribe.Door().Recover();
+
+        int theirs = 0;
+        foreach (string file in Directory.EnumerateFiles(_scribe.FolderPath("A"), "theirs.md", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+        {
+            if (File.ReadAllText(file) == "Someone else's.\n") theirs++;
+        }
+        Assert.True(theirs == 3, $"{theirs} of the 3 files another program wrote are left");
+        Assert.False(Directory.Exists(aside), "the folder is still aside");
+        Assert.Equal(UndoStepState.Interrupted, _scribe.Fold().Steps.Values.Single().State);
+    }
 
     /// <summary>A step that edits, removes and makes a page, with one more edit that the Undo reaches last.</summary>
     private long AStepOfEveryPageKind()
