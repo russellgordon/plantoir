@@ -45,7 +45,8 @@ struct ScheduledPublishNoticeView: View {
     /// Increase Contrast), 6.05:1 in Dark (6.54:1), and the band's words
     /// 12.61:1 in Light and 9.75:1 in Dark. The system orange's triangle was
     /// 2.09:1 on the same band in Light. The green tick on its own band
-    /// (#1005) is 5.56:1 or more in Light; the system green's was 2.01:1.
+    /// (#1005) is 5.56:1 in Light over a white window (4.78:1 over #ECECEC);
+    /// the system green's was 2.01:1.
     var bandColour: Color {
         if needsAttention {
             return StatusColour.warning.color

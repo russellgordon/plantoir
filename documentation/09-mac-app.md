@@ -2043,7 +2043,7 @@ destination's tick in the deploy checklist and the scheduled-deploy band's
 good news wear `StatusColour.finished`; the system green they wore is 2.22:1
 on white in Light. Dark already passed, so Dark keeps the system green's own
 published values. The tick on its own band (the green at 12% over the window)
-is 5.56:1 or more in Light. "Cancelled", "Waiting for your answer…" and
+is 5.56:1 in Light over a white window, and 4.78:1 over #ECECEC. "Cancelled", "Waiting for your answer…" and
 "Cancelling…" report a state and not a problem, so they are neither red nor
 orange: they wear the primary label colour, and their symbols tell them
 apart. **Rejected** for them: the secondary label colour, 3.95:1 on white in

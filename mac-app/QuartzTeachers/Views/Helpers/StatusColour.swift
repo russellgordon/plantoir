@@ -13,7 +13,7 @@ import SwiftUI
 /// objects, indicate interactivity, or communicate essential information").
 ///
 /// The values live in the asset catalog (`StatusColours.xcassets`,
-/// `StatusWarning` and `StatusBlocking`), each with Any, Dark, and High
+/// `StatusWarning`, `StatusBlocking` and `StatusFinished`), each with Any, Dark, and High
 /// Contrast variants of both, so the system picks the variant and redraws
 /// when the teacher switches appearance or Increase Contrast (HIG, Dark
 /// Mode: "When you need a custom color, add a Color Set asset to your app's
@@ -91,7 +91,8 @@ enum StatusColour {
 
     /// The symbol that says the same thing as the colour: a triangle for a
     /// caution (the one the sidebar and every caution label already wear), a
-    /// stop sign for a problem that stops, a tick for a finish. One symbol per meaning, app-wide.
+    /// stop sign for a problem that stops, a tick for a finish. One symbol per
+    /// meaning, app-wide.
     var symbolName: String {
         switch self {
         case .warning:

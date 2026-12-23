@@ -72,6 +72,7 @@ final class StatusColourTests: XCTestCase {
         let values: [String: String] = try StatusColourTests.assetValues(of: .finished)
         let windows: [(String, String)] = [
             ("light", "FFFFFF"), ("lightIncreasedContrast", "FFFFFF"),
+            ("light", "ECECEC"), ("lightIncreasedContrast", "ECECEC"),
             ("dark", "1E1E1E"), ("darkIncreasedContrast", "1E1E1E"),
         ]
         for (variant, window) in windows {
