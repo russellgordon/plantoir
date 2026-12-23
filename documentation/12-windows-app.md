@@ -18841,7 +18841,16 @@ nothing"; this is what differs or is worth knowing here.
   drawn by `MainWindow.RefreshTurnedOffDeployNotices`. Informational, not
   Warning: the teacher chose the removal. Dismiss is its one button (no X
   beside it, which would be the same command twice). It stays through another
-  row and through Undo and Redo, as on the mac, and goes with the working folder.
+  row and goes with the working folder.
+- **Edit ▸ Undo takes the band away, Redo shows it again** (Round 43 number 67,
+  2026-12-23), in every window on the folder, one where it was dismissed or
+  never shown included. `RemovalBannerMove.After` reads it from the step just
+  moved (`removeCourse` or `removeSection` with a scheduled-deploy op that went
+  from set to not set, and that the Redo did not leave as it was) and
+  `UndoResultShown.ShowTheResult` hands it to each window
+  (`WindowFolderState.Follow`). The course is the step's own, never read from
+  the task's name, where the space of "CS CLUB" is a dash. The band is named
+  before the courses are read again, since a Redo has taken the course out.
 - **What was restored is selected and unfolded into view**
   (`SidebarPane.RevealTheSelection`). A TreeView has no node for a row whose
   group was never opened, so nothing under a folded group can be highlighted

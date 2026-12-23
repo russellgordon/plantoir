@@ -415,6 +415,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
 
     void IWindowShowingAnUndo.ReadTheCoursesAgainKeepingUnsavedEdits() => ReloadKeepingUnsavedEdits(Courses);
 
+    void IWindowShowingAnUndo.MoveTheRemovalBanner(RemovalBannerMove move, string shownCode) => _state.Follow(move, shownCode);
+
     void IWindowShowingAnUndo.TellTheUndoResultWasShown() => UndoResultShownHere?.Invoke();
 
     /// <summary>
