@@ -18691,7 +18691,7 @@ The whole-course restore refuses in `refusalWhy`'s order through `CourseRestorer
 Notes: `windows-app/notes/899-w8b-19a3-*.md`, `19a4a-*`, `19a4b-*`, `19a4c-*`, `19b1-*`, `19b2-*`, `19b2b-*`, `19b3-*`, `20a1-*`, `20a2-*`, `20b1-*`, `20b2-*`.
 
 - **More acts refuse at the click (19a3, 19a4b, 19a4c).** Through the same `CourseActivity.FolderRenameRefusal`: the assistant window's site work (`rebuild_preview`, `deploy_section`) and its Restore Section; Copy a Page into the course (at the press and again before the write); Rename Unit Word (on the sheet's problem line, the sheet stays open); the Links checklist offer (before it is offered and again at its Publish press); Get Ready's Go (nothing written, no backup; the trail records `folderRenameUnderWay`) and Get Ready's Undo (as the sheet opens and again at its press; nothing put back, the undo stays available). Page edits and `schedule_deploy` are not refused, as on the Mac. The Mac refuses the same five acts and records the same trail reason `folderRenameUnderWay` since #1065 (2026-12-07); its automatic Links offer waits without saying the sentence, as it does for a deploy. Held: the outside assistant cannot refuse, because the claim lives in the app's memory and no `workLease` kind carries it; it needs a new lease kind (ORDER file, question 3). Copy a Page FROM a course being renamed is parked.
-- **Greyed before the click (19b1, 19b2, 19b2b).** Six menu items, four buttons, and three Restore… controls grey while the claim holds, in every window, following `CourseActivity.FolderRenameChanged`: the menus through `structuralHold` and `StructuralHoldOn`; Save through `SettingsSaveState.Decide`, with the rename reason before a destination problem's sentence (as the Mac); Preview and Deploy through `SectionButtons`; the assistant's Restore Section through `AssistSectionRestore.WaitsForARename`; the backup pane's, the archived pane's and All Backups' Restore… through `SidebarPane.RenameHolds`. The reason shows only where Windows already has a reason surface (the sidebar course menu's note, Save's status line, Preview's and Deploy's tooltip and help text); the three Restore… controls show none, as on the Mac.
+- **Greyed before the click (19b1, 19b2, 19b2b).** Six menu items, four buttons, and three Restore… controls grey while the claim holds, in every window, following `CourseActivity.FolderRenameChanged`: the menus through `structuralHold` and `StructuralHoldOn`; Save greyed too until #986 took it away, and a finished change in Course Settings now waits for the rename to end; Preview and Deploy through `SectionButtons`; the assistant's Restore Section through `AssistSectionRestore.WaitsForARename`; the backup pane's, the archived pane's and All Backups' Restore… through `SidebarPane.RenameHolds`. The reason shows only where Windows already has a reason surface (the sidebar course menu's note, Preview's and Deploy's tooltip and help text); the three Restore… controls show none, as on the Mac.
 - **The row and the sheet show it (19b3).** The course row carries an indeterminate `ProgressRing` (`CourseActivity.WorkUnderWay`), and the Rename sheet a ring with the name field and Rename disabled while the rename runs (`ShowRenaming`). WinUI names a turning ring "Busy <name>", so Narrator says "Busy Renaming" where VoiceOver says "Renaming"; ruled to stay. A reference course's row gets no spinner, and a copy being saved gets none (the Mac's "Saving a copy"); not built.
 - **The rename sheet's deferral crash (19a4a).** The sheet no longer holds a button-click deferral across the rename: another ContentDialog answered in another window meanwhile left it completed, and the handler's `Complete` threw on the UI thread when the rename ended. Reachable on `dev` before this with two windows on one course and a slow rename.
 - **U4b2-8 is built (20a1).** A rename's plan and make run on their own thread (`SpecialFolderRenamer.OnItsOwnThread`, never `Task.Run`), and the walk checks a `CancellationToken` between folders and before and after each page (`StopIfThePlanIsHalted`). Measured in VM A with sixteen held plans: 36 threads before, on the pool, 38 on their own threads; after release 37 against 23; 34 s against 2 s. The Mac's numbers (U4b2-8) are 7 / 10 before, 23 / 26 held.
@@ -18797,3 +18797,33 @@ nothing"; this is what differs or is worth knowing here.
   group was never opened, so nothing under a folded group can be highlighted
   straight away: each layout pass (`Tree.LayoutUpdated`) opens the next group,
   and the last highlights the row and scrolls to it. Rejected: a timer.
+
+## The deploy folder is chosen, never typed (#986 e, the mac's)
+
+The rule and its cases are the mac's (`contracts/app-rules.json` →
+`configurationRules.deployFolderRow`; docs 09, "The deploy folder is chosen,
+never typed"). What differs here:
+
+- **The picker** is Windows' own (`Services/DeployFolderPicker.cs`, the common
+  item dialog), asked for directly because only `IFileDialogEvents.OnFileOk`
+  can refuse a choice and leave the picker open. A folder that cannot be
+  written to is refused when Select Folder is pressed. Windows cannot grey a
+  folder in its picker. It runs on a thread of its own, so a slow drive never
+  holds the window's.
+- **The answer** goes to the settings page on screen
+  (`MainWindow.CourseSettingsOnScreen`), because an Undo in another window may
+  have made that page anew. The folder and the destination are both set before
+  `Changed` is raised once: one written change, one Undo step.
+- **The trail** is `Views/FolderTrail.xaml`, the only `BreadcrumbBar` in the
+  app. The main window and the picker view use it too.
+- **Looking at the folders** (`FolderLooks.cs` and `DeployFolder.cs` in
+  `Plantoir.Core/Models`) is off the window's thread, one look per folder at a
+  time, the last answer kept. `TakesFiles` asks Windows for the right to add
+  files and writes nothing: `DeployFolderProblem`'s write-and-delete would set
+  a synced folder working each time the window came to the front. The Deploy
+  press still asks for itself.
+- **When it looks:** the page showing, its window coming to the front, a drive
+  coming or going (`Services/DriveChanges.cs`, `WM_DEVICECHANGE`), and after an
+  Undo. Never on a timer.
+
+**Pinned** by `DeployFolderTests` and, in a real window, `DeployFolderUiTests`.

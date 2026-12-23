@@ -5318,6 +5318,48 @@ so Windows' `PythonToolchainTests` runs it too (`userFacingLabelWords.data`).
 Three pieces of the printable-pages feature are the app's; the rest is the
 build and the site ([06 → F](06-quartz-customizations.md#f-additions-installed-every-build-printable-pages-454-v200)).
 
+### The deploy folder is chosen, never typed (#986 e)
+
+The rule and its cases are `contracts/app-rules.json` →
+`configurationRules.deployFolderRow`; the sentence is `shared-rules.json` →
+`courseSettingsWording.deployFolderGone`.
+
+- **One way in.** `DeployFolderChoice` opens the system's chooser as a sheet
+  and leaves the answer in `picked`; the view on screen takes it
+  (`takeTheChosenFolder`). A course read again while the chooser was open
+  still gets the answer, and a page that has gone gets nothing. The
+  destination and its folder are set in one turn, so they are one change and
+  one Undo step.
+- **The menu while the chooser is open** shows the new choice from
+  `folderChoice.asking`, never from the settings. Cancel clears it.
+- **What the chooser greys** is only a folder that cannot be opened. A greyed
+  folder cannot be gone through, so greying every read-only one shut a teacher
+  out of their own folder on a school server whose top folder is read-only.
+  `DeployFolderChooserRule` refuses a folder that cannot be written to when
+  Choose is pressed.
+- **The location** is drawn by `FinderPathBarView`, the working folder's own
+  trail. When the folder cannot be used its last crumb is a folder with a
+  question mark.
+- **Looking at the folders.** `DeployFolderLooks` holds one answer per folder
+  for the whole app; the settings row, the section's Deploy and the offer after
+  an Undo read it. The disk is asked off the main actor, because a network
+  drive that has stopped answering can hold the question for half a minute. One
+  look at a folder runs at a time, the last answer stands meanwhile, and an
+  event during a look is followed by one more. Until the first answer a folder
+  counts as usable: the press asks for itself.
+- **When it looks.** `DeployFolderWatch` looks when the course's SAVED
+  destinations change, and `LooksAgainAtDeployFolders` when a window becomes
+  key and when a drive is mounted or unmounted. Never on a timer: those are
+  the events after which a folder can have gone or come back while the teacher
+  was elsewhere.
+- **The trail's own icons and names** come from `FolderCrumbLooks` in the same
+  way. Before the first answer a crumb is a plain folder with the name its path
+  gives it. A trail's folders are asked about one after another, so a drive
+  that does not answer holds one thread and not one per folder.
+
+**Pinned** by `DeployFolderTests` and `FinderPathBarTests`, each with a disk
+that does not answer until the test lets it.
+
 ### Course Settings → Printing
 
 A section between Footer and Content Structure (`PrintSettingsView`): the
@@ -5326,7 +5368,7 @@ school name and the course code print (top left, bottom left, not printed),
 and a sketch of a page's corners that follows the build's rule. Course-wide.
 The four accessors on `CourseConfiguration` NEVER write when read: an unknown
 blank or place reads as nothing or the default and stays in the file until
-the teacher changes that setting (`savingSettings.whatEnablesSave.freshOpenCases`
+the teacher changes that setting (`course-settings-shapes.json`
 → "printing settings, with an unknown blank and an unknown place"). An empty
 school name removes the key. The words are `CourseSettingsWording.printing*`,
 pinned to `courseSettingsWording`. A Save that changed printing adds to the
