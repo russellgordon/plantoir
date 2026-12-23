@@ -1257,7 +1257,7 @@ shadow writes.
 
 ### For W7: the "(kept by Undo)" folder is a real folder (LOW 4)
 
-`<name> (kept by Undo)` (and `(kept by Undo 2)` and on) is an ordinary folder
+`<name> (kept by Undo)` (and `(kept by Undo) 2` and on) is an ordinary folder
 beside its place, so under `courses/` it is part of the course: a build and a
 deploy include its pages. That follows Russell's ruling of 2026-11-19 and the
 mac; the director is telling him. No sentence on screen says it yet (the only
