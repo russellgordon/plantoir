@@ -873,12 +873,14 @@ public sealed class UndoRolloverStepTests : IDisposable
 
     /// <summary>
     /// The cases of <c>class-planning.json</c>, <c>reDatingASection.reportedCounts</c>,
-    /// all five RUN through the tool, so the PLAN is judged and not only the
+    /// every one RUN through the tool, so the PLAN is judged and not only the
     /// count (#1118): classes by unit and day, and a page a class brings on
     /// that class's day. The reply counts the dates written, so a class whose
     /// date was already right and was only hidden is not said to be re-dated
     /// (the mac's <c>testReDatingReportsWhatMovedAsTheContractSays</c>).
-    /// MUST FAIL with every changed class counted.
+    /// The section has a front page, as every real one does, on the day of the
+    /// last class (or the case's own <c>frontPage</c>): it is in neither count.
+    /// MUST FAIL with every changed class counted, or the front page counted.
     /// </summary>
     [Theory]
     [MemberData(nameof(ReportedCountsCases))]
@@ -898,6 +900,9 @@ public sealed class UndoRolloverStepTests : IDisposable
             File.WriteAllText(Path.Combine(sharedFolder, (string)page!["title"]! + ".md"),
                 $"---\npublishForSection1: {((bool?)page["visible"] == true ? "true" : "false")}\n" +
                 $"createdSection1: {(string)page["date"]!}T07:00:00.000-0400\n---\nBody.\n{LinksOf(page)}");
+        string frontPageDate = (string?)one["frontPage"]?["date"] ?? (string)one["classes"]!.AsArray()[^1]!["date"]!;
+        File.WriteAllText(Path.Combine(Course, "section1", "index.md"),
+            $"---\npublish: true\ncreated: {frontPageDate}T07:00:00.000-0400\n---\n# Most Recent Class\n");
         var meetings = new List<DateOnly>();
         foreach (JsonNode? day in one["timetable"]!.AsArray()) meetings.Add(DateOnly.Parse((string)day!, System.Globalization.CultureInfo.InvariantCulture));
         Assert.True(TimetableMemory.Write(Folder, "ICS3U", 1, meetings.ToArray(), "typed in by hand", new DateOnly(2026, 9, 8)));
