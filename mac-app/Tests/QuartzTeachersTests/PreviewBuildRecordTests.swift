@@ -76,6 +76,10 @@ final class PreviewBuildRecordTests: XCTestCase {
                     PreviewBuildRecordTests.runEnds(windowA)
                 case "B.runEnds":
                     PreviewBuildRecordTests.runEnds(windowB)
+                case "A.pageAnswers":
+                    windowA.wait.end()
+                case "A.servedRunEnds":
+                    PreviewBuildRecordTests.runEnds(windowA)
                 case "A.couldNotStart":
                     PreviewBuildRecordTests.couldNotStart(windowA, counted: &counted)
                 case "assistant.begins":

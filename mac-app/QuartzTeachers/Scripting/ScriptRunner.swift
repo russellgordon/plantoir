@@ -133,6 +133,13 @@ class ScriptRunner {
     /// this is a failed build, whatever else is happening on the Mac.
     var hasBeenServing: Bool = false
 
+    /// Told once, when a run that had been serving ends and the teacher did
+    /// not stop it (#929): another program's deploy closed the preview, or
+    /// its server ended. The section window hands back what the preview
+    /// held. Set when the page first answers, and let go of at the run's end.
+    @ObservationIgnored
+    var whenAServedRunEndsByItself: (() -> Void)?
+
     /// What `build_site.stop_preview_serving` leaves in a serving preview's
     /// output when it SIGKILLs the server: Python's own CalledProcessError
     /// sentence for a child killed by that signal, in the traceback the
@@ -1804,6 +1811,11 @@ class ScriptRunner {
         lastExitCode = exitCode
         isRunning = false
         ScriptRunner.forgetInFlight(self)
+        let tellTheWindow: (() -> Void)? = whenAServedRunEndsByItself
+        whenAServedRunEndsByItself = nil
+        if hasBeenServing && !wasStoppedByUser {
+            tellTheWindow?()
+        }
         terminal?.masterHandle.readabilityHandler = nil
         process = nil
         terminal = nil

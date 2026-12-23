@@ -3688,6 +3688,17 @@ struct SectionDetailView: View {
                         // Serving from here: a later end may be a deploy
                         // elsewhere closing it (#433's stack review).
                         previewRunner.hasBeenServing = true
+                        // A preview that ends by itself from here holds its
+                        // lease no longer (#929): the next press was refused
+                        // by it, with a sentence about another window. Only
+                        // the lease that served: a later start has its own.
+                        let leaseThatServed: PreviewLeases.Lease? = previewLease
+                        previewRunner.whenAServedRunEndsByItself = {
+                            if previewLease == leaseThatServed {
+                                previewBuildWait.end()
+                                releasePreviewLease()
+                            }
+                        }
                         previewRoot = addressToOpen
                         // `previewURL` IS the page shown, not the root: the
                         // view's `updateNSView` asks for it on every redraw,
