@@ -999,7 +999,12 @@ struct NewCourseWizardView: View {
             SheetTitle("New Course or Club")
 
             if hasStarted {
-                TaskProgressView(runner: creator.runner, title: progressTitle, canCancel: false)
+                TaskProgressView(
+                    runner: creator.runner,
+                    title: progressTitle,
+                    canCancel: false,
+                    taskForBuilderTrouble: creator.taskForBuilderTrouble
+                )
                 Spacer(minLength: 0)
             } else {
                 exampleCourseInvitation

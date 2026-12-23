@@ -2261,7 +2261,8 @@ struct SectionDetailView: View {
                     takesTheCancelKeys: SectionDetailView.progressPanelTakesTheCancelKeys(previewIsShowing: previewURL != nil),
                     onCancel: {
                         cancelPreview()
-                    }
+                    },
+                    taskForBuilderTrouble: .preview(course: course.displayCode)
                 )
             }
             Spacer(minLength: 0)

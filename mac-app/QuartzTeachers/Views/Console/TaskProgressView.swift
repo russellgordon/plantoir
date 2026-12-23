@@ -71,6 +71,10 @@ struct TaskProgressView: View {
     /// in Browser open the same show. Nil where no deploy is shown.
     let openFolderInBrowser: ((URL) -> Void)?
 
+    /// What the teacher asked for, for the sentences about their course when
+    /// the website builder cannot be used (#969).
+    let taskForBuilderTrouble: BuilderTrouble.Task
+
     @State var isShowingDetails: Bool = false
     @State var isShowingWhyTakingLong: Bool = false
 
@@ -88,7 +92,8 @@ struct TaskProgressView: View {
         allLegs: [MultiDestinationDeployRunner.Leg]? = nil,
         onCancel: (() -> Void)? = nil,
         reportsRenderNoteHeight: ((CGFloat) -> Void)? = nil,
-        openFolderInBrowser: ((URL) -> Void)? = nil
+        openFolderInBrowser: ((URL) -> Void)? = nil,
+        taskForBuilderTrouble: BuilderTrouble.Task = .other
     ) {
         self.runner = runner
         self.title = title
@@ -102,6 +107,7 @@ struct TaskProgressView: View {
         self.onCancel = onCancel
         self.reportsRenderNoteHeight = reportsRenderNoteHeight
         self.openFolderInBrowser = openFolderInBrowser
+        self.taskForBuilderTrouble = taskForBuilderTrouble
         _isShowingDetails = State(initialValue: showingDetailsForTesting)
     }
 
@@ -133,6 +139,19 @@ struct TaskProgressView: View {
     @Environment(\.controlActiveState) var controlActiveState
 
     // MARK: - Computed properties
+
+    /// Why the website builder could not be used, once a task has failed for
+    /// that reason: its words then take the place of "Something went wrong"
+    /// (#969). Nil for every other ending.
+    var builderTrouble: BuilderTrouble? {
+        guard !runner.isRunning, !runner.isBetweenPhases, let exitCode = runner.lastExitCode, exitCode != 0 else {
+            return nil
+        }
+        if runner.wasCancelled || runner.wasStoppedByUser || runner.wasClosedForADeploy {
+            return nil
+        }
+        return BuilderTrouble.reading(runner.transcript.recentText(maximumCharacters: 8000))
+    }
 
     /// Whether stopping this task asks first now: it has a question, and
     /// the teacher has not turned that question off. While it is off,
@@ -433,6 +452,11 @@ struct TaskProgressView: View {
                                 // presented from the panel as a whole.
                                 .dialogSuppressionToggle(StopQuestionSettingsWording.dontAskAgain, isSuppressed: $asking.dontAskAgain)
                             }
+                        }
+                    } else if let builderTrouble {
+                        BuilderTroubleView(trouble: builderTrouble, task: taskForBuilderTrouble)
+                        if hidesSiteLink, let allLegs {
+                            DeployDestinationLinks(legs: allLegs, openFolderInBrowser: openFolderInBrowser)
                         }
                     } else if let exitCode = runner.lastExitCode {
                         HStack(spacing: 8) {
