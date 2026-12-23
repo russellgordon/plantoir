@@ -200,7 +200,7 @@ public sealed class SettingsAutosave
     }
 
     /// <summary>Every edit under way has ended, each field keeping the keyboard: the window closes, leaves the front, or Plantoir quits.</summary>
-    public void EveryEditEnded()
+    public void EveryEditEnded(bool afterTheWait = false)
     {
         foreach (string field in _fieldsBeingEdited.Keys.ToList()) EditEnded(field);
     }

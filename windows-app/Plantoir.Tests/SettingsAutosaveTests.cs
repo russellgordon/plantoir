@@ -888,6 +888,137 @@ public sealed partial class SettingsAutosaveTests : IDisposable
         Assert.Equal("Typed on", (string?)OnDisk()["course_name"]);
     }
 
+    /// <summary>What else changes the course, held until disposed.</summary>
+    private IDisposable BeginAnotherAction(string which) => which switch
+    {
+        "restore" => CourseActivity.BeginRestore(Folder, "ICS3U"),
+        "rename" => CourseActivity.BeginFolderRename(Folder, "ICS3U")!,
+        _ => CourseActivity.BeginUnitWordRename(Folder, "ICS3U"),
+    };
+
+    /// <summary>
+    /// #986 c, the review's MEDIUM: the change waits for the other action, its
+    /// field still with the keyboard, and after a close there is no later end
+    /// of that edit to write it.
+    /// </summary>
+    [Theory]
+    [InlineData("restore")]
+    [InlineData("rename")]
+    [InlineData("unit word")]
+    public async Task WhatIsTypedAsTheWindowClosesDuringAnotherActionIsWrittenOnceThatEnds(string which)
+    {
+        IDisposable other = BeginAnotherAction(which);
+        await _window.Start(() =>
+        {
+            _autosave.EditBegan("name", "course_name");
+            Set("course_name", "Typed");
+            _autosave.EveryEditEnded();
+            return Task.FromResult(true);
+        });
+        Task quit = SettingsAutosave.WhenEveryWriteEnds();
+        Assert.False(quit.IsCompleted);
+        Assert.Equal("Computer Science", (string?)OnDisk()["course_name"]);
+
+        other.Dispose();
+        await quit.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal("Typed", (string?)OnDisk()["course_name"]);
+        Assert.Single(Steps());
+    }
+
+    /// <summary>Typed into again while the other action goes on: that is an edit of its own, written once, when it ends.</summary>
+    [Fact]
+    public async Task WhatIsTypedOnAfterTheEditEndedDuringARestoreWaitsForItsOwnEnd()
+    {
+        IDisposable restore = BeginAnotherAction("restore");
+        await _window.Start(() =>
+        {
+            _autosave.EditBegan("name", "course_name");
+            Set("course_name", "Typed");
+            _autosave.EveryEditEnded();
+            Set("course_name", "Typed on");
+            return Task.FromResult(true);
+        });
+        restore.Dispose();
+        await SettingsAutosave.WhenEveryWriteEnds().WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal("Computer Science", (string?)OnDisk()["course_name"]);
+
+        await InTheWindow(() => _autosave.EveryEditEnded());
+        Assert.Equal("Typed on", (string?)OnDisk()["course_name"]);
+        Assert.Single(Steps());
+    }
+
+    /// <summary>
+    /// #986 c: the close that waited for a write comes back to the same field.
+    /// A write that failed is not begun again by it, or the quit would never
+    /// end; what has been typed since is.
+    /// </summary>
+    [Fact]
+    public async Task TheCloseThatWaitedDoesNotBeginAFailedWriteAgain()
+    {
+        for (int i = 0; i < 4; i++) _answers.Enqueue(Ends(SettingsAutosave.Outcome.Failed));
+        await InTheWindow(() =>
+        {
+            _autosave.EditBegan("name", "course_name");
+            Set("course_name", "Typed");
+            _autosave.EveryEditEnded();
+        });
+        Assert.Equal(2, _asked.Count);   // tried twice, then said
+        Assert.Single(_alerts);
+
+        await InTheWindow(() => _autosave.EveryEditEnded(afterTheWait: true));
+        Assert.Equal(2, _asked.Count);
+        Assert.Single(_alerts);
+
+        _answers.Clear();
+        await InTheWindow(() =>
+        {
+            Set("course_name", "Typed on");
+            _autosave.EveryEditEnded(afterTheWait: true);
+        });
+        Assert.Equal("Typed on", (string?)OnDisk()["course_name"]);
+    }
+
+    /// <summary>
+    /// #986 c: the courses are read again under half-typed text. The page keeps
+    /// it, and it is written once, for the course it was typed in; a course
+    /// with the same code in another working folder never takes it.
+    /// </summary>
+    [Fact]
+    public async Task WhatIsTypedOutlivesTheCoursesReadAgainAndNeverGoesToAnotherFoldersCourse()
+    {
+        string elsewhere = Path.Combine(_root, "other", "courses", "ICS3U");
+        Directory.CreateDirectory(elsewhere);
+        string otherPath = Path.Combine(elsewhere, "course_config.json");
+        File.Copy(ConfigPath, otherPath);
+        string otherBefore = File.ReadAllText(otherPath);
+        await InTheWindow(() =>
+        {
+            _autosave.EditBegan("name", "course_name");
+            Set("course_name", "Typed");
+        });
+
+        var readAgain = new Course("ICS3U", CourseFolder, CourseConfiguration.Load(ConfigPath));
+        var other = new Course("ICS3U", elsewhere, CourseConfiguration.Load(otherPath));
+        Assert.Same(_course, Assert.Single(CourseRereading.KeepingUnsavedEdits([readAgain], [_course])));
+        Assert.Same(other, Assert.Single(CourseRereading.KeepingUnsavedEdits([other], [_course])));
+
+        await InTheWindow(() => _autosave.EveryFieldWasLeft());
+        Assert.Equal("Typed", (string?)OnDisk()["course_name"]);
+        Assert.Single(Steps());
+        Assert.Equal(otherBefore, File.ReadAllText(otherPath));
+    }
+
+    /// <summary>#986 c: a quit to install an update raises no window's Closing, so it finishes what is typed itself, and before the installer starts.</summary>
+    [Fact]
+    public void AQuitToInstallAnUpdateFinishesWhatIsTypedBeforeTheInstallerStarts()
+    {
+        string prompts = AppSource("Services", "UpdatePrompts.cs");
+        int finishes = prompts.IndexOf("await App.FinishWhatIsTypedInEveryWindow();", StringComparison.Ordinal);
+        int starts = prompts.IndexOf("Process.Start(new ProcessStartInfo(installerPath", StringComparison.Ordinal);
+        Assert.True(finishes > 0 && finishes < starts, "the installer starts with settings still typed and not written");
+    }
+
     // ---- The page ------------------------------------------------------------------------------
 
     private static string AppSource(params string[] parts) =>
