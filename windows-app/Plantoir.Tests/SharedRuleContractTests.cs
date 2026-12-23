@@ -876,21 +876,27 @@ public sealed class SharedRuleContractTests : IDisposable
         // The honest limit: this reads Reload's OWN body. A write inside
         // something Reload calls — NotifyLoaded today — is invisible to it,
         // and so is a write in another class reached through the model.
-        string reload = BodyOfReload(code);
+        string reload = BodyOf(code, @"public void Reload\(\)");
         Assert.DoesNotContain("Selection", reload, StringComparison.Ordinal);
 
         // Load-bearing twice: it re-renders the pane with the selection gone,
         // and it is what drives App.RememberOpenWindows(), without which the
         // remembered frame still names the old folder's course and the defect
         // returns on the next launch.
-        Assert.Equal(1, Regex.Matches(code, @"Notify\(nameof\(Selection\)\)").Count);
+        // Read in the funnel's OWN body, and after its Reload: a removal moves
+        // the selection too and says so itself (NoteRemoved, #1002), which is
+        // no adoption of a folder.
+        string funnel = BodyOf(code, @"private string\? PointAtFolder\(string path\)");
+        int reloads = funnel.IndexOf("Reload();", StringComparison.Ordinal);
+        int tells = funnel.IndexOf("Notify(nameof(Selection))", StringComparison.Ordinal);
+        Assert.True(reloads >= 0 && tells > reloads, "PointAtFolder no longer tells the window of the selection after its Reload.");
     }
 
-    /// <summary><c>WorkspaceViewModel.Reload()</c>'s body, by brace counting.</summary>
-    private static string BodyOfReload(string commentStrippedSource)
+    /// <summary>The body of the <c>WorkspaceViewModel</c> method with this signature, by brace counting.</summary>
+    private static string BodyOf(string commentStrippedSource, string signature)
     {
-        var header = Regex.Match(commentStrippedSource, @"public void Reload\(\)\s*\r?\n\s*\{");
-        Assert.True(header.Success, "WorkspaceViewModel.Reload() is no longer shaped as this scan expects.");
+        var header = Regex.Match(commentStrippedSource, signature + @"\s*\r?\n\s*\{");
+        Assert.True(header.Success, $"WorkspaceViewModel has no method shaped as this scan expects: {signature}");
         int open = commentStrippedSource.IndexOf('{', header.Index);
         int depth = 0;
         for (int i = open; i < commentStrippedSource.Length; i++)
@@ -899,7 +905,7 @@ public sealed class SharedRuleContractTests : IDisposable
             else if (commentStrippedSource[i] == '}' && --depth == 0)
                 return commentStrippedSource[(open + 1)..i];
         }
-        throw new InvalidOperationException("Reload()'s body never closed.");
+        throw new InvalidOperationException($"The body never closed: {signature}");
     }
 
     /// <summary>
