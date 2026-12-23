@@ -29,21 +29,13 @@ struct BorderedTextField: ViewModifier {
 ///
 /// AppKit changes the box's text for them without the "text changed" notice
 /// typing gives, so SwiftUI never took the text, and what the teacher had
-/// undone was what got saved. The box's own undo manager says when it has
-/// undone or redone something, and the notice is given then.
-///
-/// A `TextEditor` cannot take the notice at that moment: SwiftUI puts the
-/// form's text back in the box before it reads the box, and the Undo is lost.
-/// Its binding is given the text instead.
+/// undone was what got saved. While the box has the keyboard, `UndoListener`
+/// gives that notice.
 struct HandsOverWhatUndoChanges: ViewModifier {
 
     // MARK: - Stored properties
 
-    /// What a `TextEditor` edits; nil for a text field.
-    let editorText: Binding<String>?
-
-    /// The window this box is in, where the text being edited is found.
-    @State private var boxWindow: FinishesTheEditAsItsWindowCloses.FormWindow = .init()
+    @State private var listener: UndoListener = UndoListener()
 
     @FocusState private var hasTheKeyboard: Bool
 
@@ -53,33 +45,57 @@ struct HandsOverWhatUndoChanges: ViewModifier {
         content
             .focused($hasTheKeyboard)
             .background(WindowAccessor { (window: NSWindow) in
-                boxWindow.window = window
+                listener.window = window
             })
-            .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange)) { notification in
-                handOverTheText(changedBy: notification.object as? UndoManager)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidRedoChange)) { notification in
-                handOverTheText(changedBy: notification.object as? UndoManager)
+            .onChange(of: hasTheKeyboard, initial: true) { (_: Bool, hasItNow: Bool) in
+                if hasItNow {
+                    listener.start()
+                } else {
+                    listener.stop()
+                }
             }
     }
+}
+
+/// Hears the undo manager of the text being edited say that it has undone or
+/// redone something, and gives the notice typing gives.
+///
+/// It listens to the notification itself, not through SwiftUI's `onReceive`:
+/// that runs inside a SwiftUI update, where a `TextEditor` gets the form's
+/// old text back before the form has taken the new, and the Undo is lost.
+@MainActor
+final class UndoListener: NSObject {
+
+    // MARK: - Stored properties
+
+    /// The window the box is in, where the text being edited is found. Held
+    /// weakly: the window holds the form, and the form holds this.
+    weak var window: NSWindow? = nil
 
     // MARK: - Functions
 
-    /// Gives the form the box's text, when `undoManager` is the one of the
-    /// text being edited in this box.
-    private func handOverTheText(changedBy undoManager: UndoManager?) {
-        guard hasTheKeyboard, let undoManager else {
+    func start() {
+        stop()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(somethingWasUndoneOrRedone), name: .NSUndoManagerDidUndoChange, object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(somethingWasUndoneOrRedone), name: .NSUndoManagerDidRedoChange, object: nil
+        )
+    }
+
+    func stop() {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc private func somethingWasUndoneOrRedone(_ notification: Notification) {
+        guard let undoManager = notification.object as? UndoManager else {
             return
         }
-        guard let editor = boxWindow.window?.firstResponder as? NSTextView else {
+        guard let editor = window?.firstResponder as? NSTextView else {
             return
         }
-        guard editor.undoManager === undoManager else {
-            return
-        }
-        if let editorText {
-            editorText.wrappedValue = editor.string
-        } else {
+        if editor.undoManager === undoManager {
             editor.didChangeText()
         }
     }
@@ -95,9 +111,8 @@ extension View {
     }
 
     /// Undo and Redo inside this box reach the form. Every text field has it
-    /// from `borderedTextField()`; a `TextEditor` asks for it itself, with
-    /// the text it edits.
-    func handsOverWhatUndoChanges(to editorText: Binding<String>? = nil) -> some View {
-        return modifier(HandsOverWhatUndoChanges(editorText: editorText))
+    /// from `borderedTextField()`; a `TextEditor` asks for it itself.
+    func handsOverWhatUndoChanges() -> some View {
+        return modifier(HandsOverWhatUndoChanges())
     }
 }
