@@ -183,6 +183,37 @@ final class UndoObsidianHoldTests: XCTestCase {
         }
     }
 
+    /// Round 41 number 2 (2026-12-19): Undo of Restore from Archive says
+    /// its own menu name in both sentences, from the step to the words.
+    /// MUST FAIL while the step is asked about as a New Course.
+    func testUndoRestoreFromArchiveSaysItsOwnNameInBothSentences() throws {
+        let place: String = root.appendingPathComponent("courses/HIST1O").path
+        let step: UndoStep = landingStep(action: CourseRestorer.restoreArchivedAction)
+        guard case .closeObsidianFirst(let request) = answer(step, .undo, open: [place]) else {
+            XCTFail("asks nothing")
+            return
+        }
+        XCTAssertEqual(request.after, .takenOut)
+        let asked: String = CourseRenamer.obsidianQuestion(for: request.question, openVaultCount: 1)
+        let stillOpen: String = EditUndoWording.obsidianDidNotClose(.backward, action: EditUndoWording.actionName(of: request.question))
+        XCTAssertEqual(
+            asked,
+            "Undo Restore from Archive removes this course’s folder, which is currently open in Obsidian.\n\n"
+                + "To ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. "
+                + "Proceed, closing Obsidian for you?"
+        )
+        XCTAssertEqual(
+            stillOpen,
+            "Plantoir did not undo Restore from Archive, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again."
+        )
+        let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
+        let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
+        let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        XCTAssertEqual(asked, wording["undoRestoreFromArchiveObsidianQuestion"] as? String)
+        XCTAssertEqual(stillOpen, wording["undoRestoreFromArchiveObsidianDidNotClose"] as? String)
+        XCTAssertEqual(answer(step, .redo, open: [place]), .noQuestion)
+    }
+
     func testAFolderMadeInsideACourseAsksNothing() {
         let place: String = root.appendingPathComponent("courses/HIST1O").path
         let addFolder: UndoStep = landingStep(action: "addFolder", at: "courses/HIST1O/Unit 2")
