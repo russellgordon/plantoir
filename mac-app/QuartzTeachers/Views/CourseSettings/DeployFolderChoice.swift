@@ -82,8 +82,8 @@ final class DeployFolderChoice {
         panel.canCreateDirectories = true
         panel.prompt = "Choose"
         panel.message = "Choose the folder this course's sections deploy into."
-        let writableFolders: WritableFoldersOnly = WritableFoldersOnly()
-        panel.delegate = writableFolders
+        let rule: DeployFolderChooserRule = DeployFolderChooserRule()
+        panel.delegate = rule
         let response: NSApplication.ModalResponse
         if let window {
             response = await panel.beginSheetModal(for: window)
@@ -91,7 +91,7 @@ final class DeployFolderChoice {
             response = await panel.begin()
         }
         // The panel holds its delegate weakly.
-        return withExtendedLifetime(writableFolders) {
+        return withExtendedLifetime(rule) {
             if response == .OK {
                 return panel.url?.path
             }
@@ -100,18 +100,23 @@ final class DeployFolderChoice {
     }
 }
 
-/// Greys every folder Plantoir cannot write to in the chooser.
+/// What the chooser greys, and what Choose refuses.
+///
+/// A greyed folder cannot be gone through, so only one that cannot be opened
+/// is grey: a school server's top folder is often read-only with the teacher's
+/// own folder inside it. One that opens and cannot be written to is refused
+/// when Choose is pressed; the chooser says why and stays open.
 @MainActor
-final class WritableFoldersOnly: NSObject, NSOpenSavePanelDelegate {
+final class DeployFolderChooserRule: NSObject, NSOpenSavePanelDelegate {
 
     // MARK: - Functions
 
     func panel(_ sender: Any, shouldEnable url: URL) -> Bool {
-        return FileManager.default.isWritableFile(atPath: url.path)
+        let fileManager: FileManager = FileManager.default
+        // To open a folder is to list it and to go into it.
+        return fileManager.isReadableFile(atPath: url.path) && fileManager.isExecutableFile(atPath: url.path)
     }
 
-    /// The folder the chooser is standing in can be chosen with nothing
-    /// selected, where there is no row to grey.
     func panel(_ sender: Any, validate url: URL) throws {
         if let problem = CourseConfiguration.deployFolderProblem(forPath: url.path) {
             throw CocoaError(.fileWriteNoPermission, userInfo: [NSLocalizedDescriptionKey: problem])

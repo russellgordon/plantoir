@@ -525,16 +525,10 @@ private struct LocalFolderDetailFields: View {
     let problemIdentifier: String
     let choose: () -> Void
 
-    /// The row as last looked at, for the folder it was looked at for.
-    @State var lastLook: DeployFolderRow? = nil
-
     // MARK: - Computed properties
 
     var shown: DeployFolderRow {
-        if let lastLook, lastLook.path == path.trimmingCharacters(in: .whitespaces) {
-            return lastLook
-        }
-        return DeployFolderRow(path: path)
+        return DeployFolderLooks.shared.row(forFolder: path)
     }
 
     // MARK: - Body
@@ -567,8 +561,11 @@ private struct LocalFolderDetailFields: View {
                 ExampleCaption("Each section deploys into its own subfolder here — section1, section2 — and only changed files are copied. Upload the folder to your web host however you prefer (e.g. over SFTP). Netlify isn’t involved.")
             }
         }
+        .onChange(of: path, initial: true) { _, newPath in
+            DeployFolderLooks.shared.look(atFolder: newPath)
+        }
         .modifier(LooksAgainAtDeployFolders {
-            lastLook = DeployFolderRow(path: path)
+            DeployFolderLooks.shared.look(atFolder: path)
         })
     }
 }

@@ -62,7 +62,7 @@ extension WorkspaceModel {
         let heldElsewhere: Bool = LeaseWatchers.shared.watcher(forFolder: folder)?.holding(forCourse: courseCode, section: section) != nil
         var foldersAreUsable: Bool = true
         for course in courses where course.code.lowercased() == courseCode.lowercased() {
-            foldersAreUsable = DeployFolderRow.everyFolderIsUsable(
+            foldersAreUsable = DeployFolderLooks.shared.everyFolderIsUsable(
                 in: course.configuration.savedDeployDestinations ?? []
             )
         }

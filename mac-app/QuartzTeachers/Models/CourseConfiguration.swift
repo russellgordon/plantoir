@@ -341,7 +341,7 @@ class CourseConfiguration {
     /// full location — a name on its own, or a path that does not start at
     /// the top of the disk. Contract data: `app-rules.json` →
     /// `configurationRules.deployFolder`.
-    static let deployFolderIsNotAFullLocation: String =
+    nonisolated static let deployFolderIsNotAFullLocation: String =
         "That isn’t a full folder location — use Choose… to pick the folder."
 
     /// What is wrong with a folder chosen for local-folder publishing, or
@@ -349,7 +349,29 @@ class CourseConfiguration {
     /// wizard check this live — and block saving when the edit sets or
     /// changes the destination (`SaveEnablement`, #373) — so a deploy never
     /// discovers the problem after the fact.
-    static func deployFolderProblem(forPath rawPath: String) -> String? {
+    nonisolated static func deployFolderProblem(forPath rawPath: String) -> String? {
+        if let problem = deployFolderLocationProblem(forPath: rawPath) {
+            return problem
+        }
+        let path: String = rawPath.trimmingCharacters(in: .whitespaces)
+        let fileManager: FileManager = FileManager.default
+        var isDirectory: ObjCBool = false
+        let exists: Bool = fileManager.fileExists(atPath: path, isDirectory: &isDirectory)
+        if !exists {
+            return "That folder doesn’t exist — use Choose… to pick or create one."
+        }
+        if !isDirectory.boolValue {
+            return "That’s a file — deploying needs a folder."
+        }
+        if !fileManager.isWritableFile(atPath: path) {
+            return "That folder can’t be written to — choose a different one."
+        }
+        return nil
+    }
+
+    /// The part of `deployFolderProblem` that the location's text answers by
+    /// itself, without asking the disk: nothing chosen, or a partial path.
+    nonisolated static func deployFolderLocationProblem(forPath rawPath: String) -> String? {
         let path: String = rawPath.trimmingCharacters(in: .whitespaces)
         if path.isEmpty {
             return "Choose the folder this course deploys into."
@@ -365,18 +387,6 @@ class CourseConfiguration {
         // path, so only a typed one can reach this.
         if !path.hasPrefix("/") {
             return deployFolderIsNotAFullLocation
-        }
-        let fileManager: FileManager = FileManager.default
-        var isDirectory: ObjCBool = false
-        let exists: Bool = fileManager.fileExists(atPath: path, isDirectory: &isDirectory)
-        if !exists {
-            return "That folder doesn’t exist — use Choose… to pick or create one."
-        }
-        if !isDirectory.boolValue {
-            return "That’s a file — deploying needs a folder."
-        }
-        if !fileManager.isWritableFile(atPath: path) {
-            return "That folder can’t be written to — choose a different one."
         }
         return nil
     }
