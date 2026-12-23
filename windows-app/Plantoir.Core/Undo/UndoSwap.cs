@@ -286,27 +286,11 @@ internal static class UndoSwap
         // looked at again there, as a folder taken out is. Aside it has the
         // kept (-orig) name, never the -new one: a folder left there, because
         // it differs and cannot go back or because the process died, is put
-        // back or kept visibly by recovery, never deleted.
+        // back or kept visibly by recovery, never deleted. Nothing else of the
+        // step's is ever inside it (opKinds.wholeOps), so any
+        // difference is another program's.
         bool TakeBackAFolderMade(UndoSwapTarget target, string onto, string listingSha)
         {
-            string place = target.FullPath.Replace('\\', '/');
-            bool IsInside(string path) => UndoOp.PartInside(place, path.Replace('\\', '/')) is { Length: > 0 };
-            // This swap's own leftovers inside are not another program's
-            // change: a staged file not swapped in, and a folder made on the
-            // way to a place inside, when it is empty.
-            for (int index = 0; index < count; index++)
-            {
-                if (staged[index] is not { } file || !IsInside(file.Path)) continue;
-                file.Remove();
-                staged[index] = null;
-            }
-            var foldersMadeInside = new List<string>();
-            foreach (string folder in foldersMade)
-            {
-                if (IsInside(folder)) foldersMadeInside.Add(folder);
-            }
-            RemoveTheEmptyFoldersMade(foldersMadeInside);
-
             UndoListingRule rule = UndoListingRules.ForPlace(target.RelativePath);
             bool IsAsTheSwapMadeIt(string folder) => string.Equals(UndoTreeReading.Read(folder, rule).ListingSha, listingSha, StringComparison.Ordinal);
             if (!IsAsTheSwapMadeIt(target.FullPath)) return false;
@@ -588,7 +572,7 @@ internal static class UndoSwap
                 {
                     refusal = root is not null && PlaceLeadingOut(target, root) is { } leadingOut
                         ? new UndoRefusal(UndoRefusalKind.ChangedSince, leadingOut)
-                        : SwapAWholeOp(target, index, label, seams, places, stagedFolders, asideFolders, foldersMade, ownLeftOut, foldersLeftOutOfAMove);
+                        : SwapAWholeOp(target, index, label, seams, places, stagedFolders, asideFolders, ownLeftOut, foldersLeftOutOfAMove);
                 }
                 catch (UndoFolderDeploy.CutOffByATest)
                 {
@@ -660,10 +644,9 @@ internal static class UndoSwap
     };
 
     /// <summary>One whole op's change (the mac's swap of <c>moveHere</c>, <c>makeTree</c>, <c>takeTree</c>, <c>setExternal</c>); the refusal, or null when it went in.</summary>
-    /// <param name="foldersMade">Each folder a move makes on the way to its place is noted here, so a refused swap takes it away again while it is empty (#1123).</param>
     /// <param name="ownLeftOut">For a move: this swap's own staged and kept files inside the folder, relative to it, left out of its last look (#899 W8-2b).</param>
     private static UndoRefusal? SwapAWholeOp(UndoSwapTarget target, int index, string label, UndoSeams? seams, IUndoExternalPlaces? places,
-                                             string?[] stagedFolders, string?[] asideFolders, List<string> foldersMade,
+                                             string?[] stagedFolders, string?[] asideFolders,
                                              IReadOnlyDictionary<string, UndoCurrent>? ownLeftOut = null, List<string>? foldersLeftOutOfAMove = null)
     {
         switch (target.Change)
@@ -698,7 +681,7 @@ internal static class UndoSwap
                     return new UndoRefusal(UndoRefusalKind.CannotTellNow, move.FromRelative);
                 if (atFrom != UndoMoveSide.HoldsTheContent || atTarget != UndoMoveSide.Free)
                     return new UndoRefusal(UndoRefusalKind.ChangedSince, move.FromRelative);
-                try { MakeTheFolderOf(target.FullPath, foldersMade); }
+                try { Directory.CreateDirectory(Path.GetDirectoryName(target.FullPath)!); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
                     return new UndoRefusal(UndoRefusalKind.CouldNotWrite, move.FromRelative);
@@ -812,7 +795,7 @@ internal static class UndoSwap
                     return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 if (trashed.Backward)
                 {
-                    try { MakeTheFolderOf(target.FullPath, foldersMade); }
+                    try { Directory.CreateDirectory(Path.GetDirectoryName(target.FullPath)!); }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                     {
                         return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath);

@@ -60,7 +60,10 @@ public sealed class UndoPutBackGuardTests : IDisposable
                 EachRename = alsoRename?.EachRename,
             };
             UndoSwapResult result = UndoSwap.Swap(targets, "1-apply", _scribe.FolderPath("A"), seams);
-            return Assert.IsType<UndoSwapResult.Refused>(result);
+            UndoSwapResult.Refused refused = Assert.IsType<UndoSwapResult.Refused>(result);
+            // The last page's refusal, so every change before it had gone in.
+            Assert.Equal(new UndoRefusal(UndoRefusalKind.FileIsInUse, Gate) { SharingViolation = true }, refused.Refusal);
+            return refused;
         }
         finally
         {
@@ -82,7 +85,7 @@ public sealed class UndoPutBackGuardTests : IDisposable
     {
         byte[] page = Bytes(TheUnitPage);
         string sha = UndoCheck.Sha(page);
-        return (new UndoTreeListing([], [("index.md", sha)]), new Dictionary<string, byte[]>(StringComparer.Ordinal) { [sha] = page });
+        return (new UndoTreeListing([], [("index.md", sha)]), new Dictionary<string, byte[]>(StringComparer.Ordinal) { ["index.md"] = page });
     }
 
     private UndoSwapTarget MakeUnitTwo()
@@ -223,43 +226,6 @@ public sealed class UndoPutBackGuardTests : IDisposable
         Assert.False(refused.LeftPartWay);
         Assert.True(File.Exists(Path.Combine(staged, "index.md")));
         Assert.False(Directory.Exists(_scribe.FullPath("A", UnitTwo)));
-        Assert.Empty(_scribe.StagedLeftovers("A"));
-    }
-
-    /// <summary>A folder the step itself made inside its new folder, for a page it moved there, is not another program's change.</summary>
-    [Fact]
-    public void AFolderTheStepMadeInsideItsNewFolderIsNotAnotherProgramsChange()
-    {
-        Write(Edited, "Two.\n");
-        (UndoTreeListing listing, Dictionary<string, byte[]> contents) = AUnit();
-        var ops = new JsonArray();
-        var blobs = new List<byte[]>();
-        (JsonObject first, List<byte[]> firstBlobs) = UndoKindsForTheCases.Tree("createTree", UnitTwo, listing, contents.Values);
-        (JsonObject last, _) = UndoKindsForTheCases.Tree("createTree", UnitThree, listing, contents.Values);
-        ops.Add(first);
-        ops.Add(UndoKindsForTheCases.MoveFile(Edited, UnitTwo + "/Lessons/Day 2.md", Bytes("Two.\n")));
-        ops.Add(last);
-        blobs.AddRange(firstBlobs);
-        string unitThree = _scribe.FullPath("A", UnitThree);
-        bool moved = false;
-        var seams = new UndoSeams
-        {
-            BeforeEachSwap = (_, path) =>
-            {
-                if (path != unitThree) return;
-                moved = Text(UnitTwo + "/Lessons/Day 2.md") == "Two.\n";
-                Write(UnitThree + "/theirs.md", "Someone else's.\n");
-            },
-        };
-
-        UndoOutcome outcome = _scribe.Door(seams).Perform(_scribe.OpsDraft("A", ops, blobs));
-
-        Assert.Equal("changedSince", outcome.Word);
-        Assert.True(moved, "the page had not been moved into the new folder");
-        Assert.False(outcome.LeftPartWay, "the step was not wholly put back");
-        Assert.Equal("Two.\n", Text(Edited));
-        Assert.False(Directory.Exists(_scribe.FullPath("A", UnitTwo)));
-        Assert.Equal("Someone else's.\n", Text(UnitThree + "/theirs.md"));
         Assert.Empty(_scribe.StagedLeftovers("A"));
     }
 
