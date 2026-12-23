@@ -265,6 +265,8 @@ public sealed class NewCourseDialog : ContentDialog
         _creator = new NewCourseCreator(new ScriptRunner(System.Threading.SynchronizationContext.Current))
         {
             SkeletonsRoot = SkeletonsRoot,
+            // A reference course is then being locked and put in place: nothing is left to stop.
+            WhenSetupHasEnded = () => IsSecondaryButtonEnabled = false,
         };
         _nameCatalog = CourseNameCatalogs.Shared;
         _codeBox.ItemTemplate = BuildCodeSuggestionTemplate();

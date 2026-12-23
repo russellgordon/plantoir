@@ -199,8 +199,10 @@ public sealed class NewCourseCreator
             bool succeeded = Runner.LastRunSucceeded;
             bool stopped = Runner.WasStoppedByUser || Runner.WasCancelled;
             string transcript = Runner.Transcript.DisplayText;
+            WhenSetupHasEnded?.Invoke();
             finishing = true;   // Finish takes the hidden folder away itself, however it ends
-            var made = await Task.Run(() => ReferenceCreation.Finish(prepared, succeeded, stopped, transcript, Undo, UndoDoorOfATest));
+            var made = await Task.Run(() => ReferenceCreation.Finish(prepared, succeeded, stopped, transcript, Undo, UndoDoorOfATest,
+                stopWasAsked: () => Runner.WasStoppedByUser || Runner.WasCancelled));
             MadeReferenceFolderName = made.FolderName;
         }
         catch (ReferenceCreation.NotMade notMade)

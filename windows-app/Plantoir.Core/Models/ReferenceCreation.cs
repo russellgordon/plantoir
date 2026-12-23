@@ -176,10 +176,12 @@ public static class ReferenceCreation
     /// <summary>
     /// Finishes once setup has ended, or takes everything away again
     /// (<c>creating.sequence</c>). Run it OFF the UI thread: locking a course
-    /// is thousands of access rules.
+    /// is thousands of access rules. <paramref name="stopWasAsked"/> is asked
+    /// again just before the course is put in place, so a Cancel pressed while
+    /// it was being locked still adds nothing (<c>creating.rule</c> 7).
     /// </summary>
     internal static ReferenceCopier.Made Finish(Prepared prepared, bool setupSucceeded, bool wasStopped, string transcript,
-        UndoForThisProcess? undo = null, UndoDoor? door = null)
+        UndoForThisProcess? undo = null, UndoDoor? door = null, Func<bool>? stopWasAsked = null)
     {
         try
         {
@@ -191,16 +193,20 @@ public static class ReferenceCreation
             if (problem is not null) throw Refused(prepared.ShownCode, prepared.FolderName, problem);
 
             ReferenceCopier.Made made;
+            bool stoppedBeforeItLanded = false;
             try
             {
                 var staged = ReferenceCopier.MakeIntoAReferenceCourse(prepared.Staging, prepared.SchoolYear);
-                NewCourseCreator.Land(prepared.Staging, prepared.FolderName, prepared.CoursesDirectory, "newCourse", undo, door);
+                stoppedBeforeItLanded = stopWasAsked?.Invoke() == true;
+                if (!stoppedBeforeItLanded)
+                    NewCourseCreator.Land(prepared.Staging, prepared.FolderName, prepared.CoursesDirectory, "newCourse", undo, door);
                 made = staged with { FolderName = prepared.FolderName };
             }
             catch (Exception)
             {
                 throw Refused(prepared.ShownCode, prepared.FolderName, Say("couldNotBeMade", prepared.ShownCode));
             }
+            if (stoppedBeforeItLanded) throw Refused(prepared.ShownCode, prepared.FolderName, Wording["stopped"]);
             ActivityTrail.Note(ActivityTrail.Event.CourseCreatedForReference, TrailLine(made));
             return made;
         }
