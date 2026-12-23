@@ -57,15 +57,27 @@ final class CourseSettingsSession {
     /// asks for it.
     @ObservationIgnored private var madeAutosave: SettingsAutosave? = nil
 
+    /// The course `madeAutosave` writes for. Reading the courses again, as
+    /// every Edit > Undo does, gives the same page a new `Course`.
+    @ObservationIgnored private var autosavesCourse: Course? = nil
+
     // MARK: - Functions
 
-    /// The one autosave of this course's page, for both of its tabs.
+    /// Whether the page's changes are written to this very `Course`.
+    func writesFor(_ course: Course) -> Bool {
+        return autosavesCourse === course
+    }
+
+    /// The one autosave of this course's page, for both of its tabs: made
+    /// anew when the page shows a course read again. The earlier one still
+    /// writes, by itself, whatever it was handed.
     func autosave(for course: Course) -> SettingsAutosave {
-        if let madeAutosave {
+        if let madeAutosave, writesFor(course) {
             return madeAutosave
         }
         let made: SettingsAutosave = SettingsAutosave(
             course: course,
+            takingOverFrom: madeAutosave,
             write: { [weak self] (change: SettingsAutosave.Change) in
                 // The page may be gone by the time its last edit is written.
                 let session: CourseSettingsSession = self ?? CourseSettingsSession()
@@ -80,6 +92,7 @@ final class CourseSettingsSession {
             }
         )
         madeAutosave = made
+        autosavesCourse = course
         return made
     }
 }

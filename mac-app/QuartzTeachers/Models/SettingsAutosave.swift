@@ -20,6 +20,34 @@ final class SettingsAutosave {
 
     // MARK: - Types
 
+    /// A folder a list's Add names: made on disk in the same step as its
+    /// name reaches the list.
+    @MainActor
+    final class AddedFolder {
+
+        // MARK: - Stored properties
+
+        let name: String
+
+        let scope: FolderScope
+
+        /// What was made, once it is.
+        var made: FolderScaffold.Outcome? = nil
+
+        /// Why the last write that should have made it did not.
+        var problem: (any Error)? = nil
+
+        /// Whether a change waiting, or being written, holds it.
+        var isInAChange: Bool = false
+
+        // MARK: - Initializer
+
+        init(name: String, scope: FolderScope) {
+            self.name = name
+            self.scope = scope
+        }
+    }
+
     /// The settings one action changed, by top-level key.
     struct Change {
 
@@ -31,7 +59,15 @@ final class SettingsAutosave {
         /// The settings that are now absent from the file altogether.
         var absent: Set<String> = []
 
+        /// The folders made on disk by the same action, in the same step.
+        var folders: [AddedFolder] = []
+
         // MARK: - Computed properties
+
+        /// Whether there is nothing in it at all.
+        var isEmpty: Bool {
+            return keys.isEmpty && folders.isEmpty
+        }
 
         /// Every setting this change touches.
         var keys: Set<String> {
@@ -110,16 +146,33 @@ final class SettingsAutosave {
     /// Settings a write could not keep; the next write carries them.
     private var notKept: Set<String> = []
 
+    /// Folders added in a list and not made yet, oldest first.
+    private var addedFolders: [AddedFolder] = []
+
     /// The setting each field with the keyboard is typing into.
     private var fieldsBeingEdited: [UUID: String] = [:]
 
     /// The writing under way, if any.
     private var writing: Task<Void, Never>? = nil
 
+    // MARK: - Computed properties
+
+    /// The settings being typed now, which wait for their edit to end.
+    var keysBeingTyped: Set<String> {
+        var keys: Set<String> = []
+        for key in fieldsBeingEdited.values {
+            keys.insert(key)
+        }
+        return keys
+    }
+
     // MARK: - Initializer
 
+    /// `earlier` wrote for the same page before the course was read again: a
+    /// field that still has the keyboard goes on being typed into here.
     init(
         course: Course,
+        takingOverFrom earlier: SettingsAutosave? = nil,
         write: @escaping @MainActor (Change) async -> Outcome,
         couldNotBeWritten: @escaping @MainActor (any Error) -> Void,
         pause: @escaping @MainActor () async throws -> Void = {
@@ -131,6 +184,10 @@ final class SettingsAutosave {
         self.couldNotBeWritten = couldNotBeWritten
         self.pause = pause
         self.lastSeen = course.configuration.savedValues
+        if let earlier {
+            self.fieldsBeingEdited = earlier.fieldsBeingEdited
+            earlier.fieldsBeingEdited = [:]
+        }
     }
 
     // MARK: - Functions
@@ -172,6 +229,31 @@ final class SettingsAutosave {
         editEnded(field: field)
     }
 
+    /// A list's Add put a folder's name in its list: the change that holds
+    /// the name makes the folder too. Called before the form looks.
+    func folderWasAdded(_ name: String, scope: FolderScope) {
+        addedFolders.append(AddedFolder(name: name, scope: scope))
+    }
+
+    /// The folder just added, once its change has been written or could not
+    /// be.
+    func untilTheFolderIsMade(_ name: String, scope: FolderScope) async -> AddedFolder {
+        var added: AddedFolder? = nil
+        for folder in addedFolders {
+            if folder.name == name && folder.scope == scope {
+                added = folder
+            }
+        }
+        let folder: AddedFolder = added ?? AddedFolder(name: name, scope: scope)
+        if added == nil {
+            addedFolders.append(folder)
+        }
+        // The form may have looked already; then this finds nothing new.
+        valuesChanged()
+        await untilEverythingIsWritten()
+        return folder
+    }
+
     /// Returns once nothing is being written and nothing waits.
     func untilEverythingIsWritten() async {
         while let writing {
@@ -210,7 +292,13 @@ final class SettingsAutosave {
             }
             change.take(key, from: current)
         }
-        if change.keys.isEmpty {
+        for folder in addedFolders {
+            if !folder.isInAChange {
+                folder.isInAChange = true
+                change.folders.append(folder)
+            }
+        }
+        if change.isEmpty {
             return
         }
         lastSeen = change.applied(to: lastSeen)
@@ -243,8 +331,15 @@ final class SettingsAutosave {
                 outcome = await write(change)
             }
             switch outcome {
-            case .done, .stoppedPartWay:
+            case .done:
                 notKept.subtract(change.keys)
+                forget(change.folders)
+            case .stoppedPartWay:
+                // The teacher is being asked: nothing more is written
+                // behind the question.
+                notKept.subtract(change.keys)
+                forget(change.folders)
+                keepForTheNextWrite(Change())
             case .refused:
                 keepForTheNextWrite(change)
             case .failed(let error):
@@ -257,11 +352,28 @@ final class SettingsAutosave {
     /// A change that could not be written, and those behind it, are carried
     /// by the next write: the same trouble is said once, not once each.
     private func keepForTheNextWrite(_ change: Change) {
-        notKept.formUnion(change.keys)
-        for later in waiting {
-            notKept.formUnion(later.keys)
+        for kept in [change] + waiting {
+            notKept.formUnion(kept.keys)
+            for folder in kept.folders {
+                folder.isInAChange = false
+            }
         }
         waiting = []
+    }
+
+    /// These folders are made, or are no longer to be made.
+    private func forget(_ folders: [AddedFolder]) {
+        for folder in folders {
+            addedFolders.removeAll(where: { (added: AddedFolder) in
+                return added === folder
+            })
+        }
+    }
+
+    /// Whether the folder's name is still in its list.
+    private func isStillListed(_ folder: AddedFolder) -> Bool {
+        let names: [String] = course.configuration.values[folder.scope.configurationKey] as? [String] ?? []
+        return names.contains(folder.name)
     }
 
     /// After a rename, a restore or an Undo, which may have changed the same
@@ -276,6 +388,13 @@ final class SettingsAutosave {
                     notKept.insert(key)
                 } else {
                     together.take(key, from: course.configuration.values)
+                }
+            }
+            for folder in change.folders {
+                if isStillListed(folder) {
+                    together.folders.append(folder)
+                } else {
+                    forget([folder])
                 }
             }
         }

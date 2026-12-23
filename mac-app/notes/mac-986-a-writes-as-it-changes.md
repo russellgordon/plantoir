@@ -25,5 +25,13 @@ Started 23:45 on 2026-12-22; hard stop 01:45. Base `origin/dev` 14e36f706. Contr
 - Green: the 14 settings, Undo and wording classes beside it, and `CourseDetailTab`/`PlanningTabTests`.
 
 ## Not done, set aside
-- Adding a folder is still TWO steps: the folder made on disk (`addFolder`, as before) and its name in the list (a settings step).
 - Choose… for the deploy folder, pressed while the typed folder field beside it has the keyboard, is written when that field is left. The typed field goes with the chooser-only piece.
+
+## Fixes after the review (started 00:06 on 2026-12-23, hard stop 01:06)
+- H1: `CourseSettingsSession` makes a new autosave when the page shows a different `Course` object (every Undo and Redo reads the courses again). A field that kept the keyboard is handed over; the earlier autosave finishes what it holds. The form also looks once as it appears.
+- M1: adding a folder is one `addFolder` step: the folder's tree and the settings members together. `Change.folders` carries the folder; Add's spinner and notice wait for that write. If it fails, the next write carries both.
+- M2: a finished change never creates a missing settings file (`planWrite(onlyIfItIsThere:)`); it counts as a failed write.
+- LOW 1: one window test types into all six fields of the real form. LOW 2: the offer names only the change that stopped, and Put It Back keeps what is being typed. LOW 3: nothing is written behind that offer. LOW 7, LOW 8 done.
+- Left: LOW 4 and LOW 5 (986-b), LOW 6 (986-e).
+- The contract is unchanged. `undo-action-steps.json` and `undo-traces.json` still record `addFolder` as its `createTree` alone; the step from Add's press now also holds `editJSON` members.
+- Seen red: every new test, each before its fix or with the fix taken out.

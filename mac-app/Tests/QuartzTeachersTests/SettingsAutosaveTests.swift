@@ -86,6 +86,19 @@ final class SettingsAutosaveTests: XCTestCase {
         try course.configuration.reloadFromDisk(url: course.configFileURL)
     }
 
+    /// Puts one setting in the list's own spelling, as a course that has been
+    /// changed before has it, so bytes can be compared after an Undo.
+    func respell(_ key: String, in course: Course) throws {
+        let whole: [String: Any] = try onDisk(course)
+        var without: [String: Any] = whole
+        without[key] = [String]()
+        let read: Data = try Data(contentsOf: course.configFileURL)
+        let changed: Data = try XCTUnwrap(CourseConfiguration.memberChanges(from: read, to: without)).bytes
+        let back: Data = try XCTUnwrap(CourseConfiguration.memberChanges(from: changed, to: whole)).bytes
+        try back.write(to: course.configFileURL)
+        try course.configuration.reloadFromDisk(url: course.configFileURL)
+    }
+
     func trailLines(containing text: String) -> Int {
         var count: Int = 0
         let files: [URL] = (try? FileManager.default.contentsOfDirectory(
@@ -317,15 +330,9 @@ final class SettingsAutosaveTests: XCTestCase {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
         try start(course, with: "graded_folders", as: ["Tests"])
         let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
-        // A file already in the list's own spelling, so bytes can be compared.
-        course.configuration.locale = "fr-CA"
-        session.autosave(for: course).valuesChanged()
-        await session.autosave(for: course).untilEverythingIsWritten()
-        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }), .undone(seq: 1))
-        try course.configuration.reloadFromDisk(url: course.configFileURL)
-        session.autosave(for: course).valuesChanged()
-        await session.autosave(for: course).untilEverythingIsWritten()
-        let before: [String: Any] = try onDisk(course)
+        try respell("graded_folders", in: course)
+        try respell("shared_folders", in: course)
+        let before: Data = try Data(contentsOf: course.configFileURL)
         let stepsBefore: Int = try stepCount()
 
         course.configuration.sharedFolders = ["Concepts", "Curriculum", "Tasks"]
@@ -338,7 +345,40 @@ final class SettingsAutosaveTests: XCTestCase {
         guard case .undone = journal().undoNewest(resolveRoot: { _ in self.root }) else {
             return XCTFail("not undone")
         }
-        XCTAssertEqual(NSDictionary(dictionary: try onDisk(course)), NSDictionary(dictionary: before))
+        XCTAssertEqual(try Data(contentsOf: course.configFileURL), before)
+    }
+
+    /// Adding a folder is ONE step: the folder made on disk, with its pages,
+    /// and its name in the list. Undo takes out both and Redo brings both
+    /// back. MUST FAIL with the folder made in a step of its own.
+    func testAddingAFolderIsOneStepWithItsNameInTheList() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        let made: URL = course.directoryURL.appendingPathComponent("Labs")
+        try respell("shared_folders", in: course)
+        let before: Data = try Data(contentsOf: course.configFileURL)
+
+        // As Add's press does it, in the same order.
+        course.configuration.sharedFolders.append("Labs")
+        form.folderWasAdded("Labs", scope: .shared)
+        let notice: String? = await form.noticeAfterAddingAFolder("Labs", scope: .shared)
+        session.autosave(for: course).valuesChanged()
+        await session.autosave(for: course).untilEverythingIsWritten()
+
+        XCTAssertEqual(notice, SpecialNames.addCreatesTheFolderMessage(name: "Labs"))
+        XCTAssertEqual(try stepCount(), 1)
+        XCTAssertEqual(try settingsOfEachStep(), [["shared_folders", ""]], "its name, and the folder")
+        XCTAssertEqual(try journal().read().records[1]?.step.action?.key, "addFolder")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: made.appendingPathComponent("index.md").path))
+        XCTAssertEqual(trailLines(containing: "created the folder Labs"), 1)
+
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }), .undone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: made.path))
+        XCTAssertEqual(try Data(contentsOf: course.configFileURL), before)
+
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }), .redone(seq: 1))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: made.appendingPathComponent("index.md").path))
+        XCTAssertEqual(try onDisk(course)["shared_folders"] as? [String], ["Concepts", "Curriculum", "Tasks", "Tests", "Labs"])
     }
 
     /// One switch, undone: the file is what it was, byte for byte.
@@ -421,10 +461,220 @@ final class SettingsAutosaveTests: XCTestCase {
         XCTAssertEqual(trailLines(containing: "tried twice"), 1)
     }
 
+    /// The course was removed, or renamed, while a field was being typed in:
+    /// the late write does not bring its folder back. MUST FAIL with a
+    /// finished change planned as a whole new file.
+    func testALateWriteNeverBringsARemovedCourseBack() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        let field: UUID = UUID()
+        autosave.editBegan(field: field, key: "course_name")
+        course.configuration.courseName = "Intro"
+        autosave.valuesChanged()
+        try FileManager.default.removeItem(at: course.directoryURL)
+
+        autosave.fieldWasLeft(field: field)
+        await autosave.untilEverythingIsWritten()
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: course.directoryURL.path), "the course came back")
+        XCTAssertEqual(try stepCount(), 0)
+        XCTAssertEqual(trailLines(containing: "tried twice"), 1)
+    }
+
+    /// A write that stopped part way waits for the teacher's answer: the
+    /// changes behind it are carried by the next write, not sent one after
+    /// another behind the alert. MUST FAIL with the queue going on.
+    func testNothingIsWrittenBehindTheOfferToPutBack() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        var stops: Bool = true
+        var writes: Int = 0
+        let autosave: SettingsAutosave = SettingsAutosave(
+            course: course,
+            write: { (change: SettingsAutosave.Change) in
+                writes += 1
+                if stops {
+                    stops = false
+                    return .stoppedPartWay
+                }
+                return await form.writeAFinishedChange(change)
+            },
+            couldNotBeWritten: { (_: any Error) in XCTFail("not written") }
+        )
+        course.configuration.hiddenItems = ["Media"]
+        autosave.valuesChanged()
+        course.configuration.locale = "fr-CA"
+        autosave.valuesChanged()
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(writes, 1)
+        XCTAssertEqual(try stepCount(), 0)
+
+        course.configuration.showReadingTime = !course.configuration.showReadingTime
+        autosave.valuesChanged()
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try onDisk(course)["locale"] as? String, "fr-CA")
+    }
+
+    // MARK: - The course read again
+
+    /// The settings changed in another window while this page showed
+    /// Planning: choosing the old value again here is a change. MUST FAIL
+    /// with the form not looking when it appears.
+    func testTheOldValueChosenAgainAfterAFollowedWriteIsWritten() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let startsWith: Bool = true
+        try start(course, with: "show_reading_time", as: startsWith)
+        // The page made its autosave, then went to Planning.
+        _ = session.autosave(for: course)
+        try start(course, with: "show_reading_time", as: !startsWith)
+        let window: NSWindow = shown(CourseSettingsView(course: course, session: session))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        try await wait("the form is drawn", until: { return !textFields(in: window.contentView).isEmpty })
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(try stepCount(), 0, "following a write is not a change")
+        course.configuration.showReadingTime = startsWith
+        try await wait("the file has it", until: { return try onDisk(course)["show_reading_time"] as? Bool == startsWith })
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(try stepCount(), 1)
+    }
+
+    /// Edit > Undo reads the courses again, so the page on screen shows a new
+    /// `Course`: the next change is still written, as a step, and a field
+    /// that kept the keyboard through the Undo is still not written at a
+    /// keystroke. MUST FAIL with the autosave staying with the first course.
+    func testAChangeAfterAnUndoIsWritten() async throws {
+        let first: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        try Data("#!/bin/bash\n".utf8).write(to: root.appendingPathComponent("preview.sh"))
+        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        model.workspaceURL = root
+        model.reloadCourses()
+        let before: Course = try XCTUnwrap(model.courses.first)
+        XCTAssertEqual(before.code, first.code)
+        let window: NSWindow = shown(PageOfTheFirstCourse(workspace: model, session: session))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        try await wait("the form is drawn", until: { return !textFields(in: window.contentView).isEmpty })
+        let field: NSTextField = try XCTUnwrap(textField(holding: "Introduction to Computer Science", in: window))
+        XCTAssertTrue(window.makeFirstResponder(field))
+        try await wait("the field has the keyboard", until: { return session.autosave(for: before).keysBeingTyped == ["course_name"] })
+        before.configuration.hiddenItems = ["Media"]
+        try await wait("the first change is a step", until: { return try stepCount() == 1 })
+        await session.autosave(for: before).untilEverythingIsWritten()
+
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }), .undone(seq: 1))
+        WorkspaceModel.showTheResult(
+            ofStepInFolderAt: UndoMenuFront.canonicalFolderPath(of: root), course: "ICS3U", chosenIn: model, in: [model]
+        )
+        let after: Course = try XCTUnwrap(model.courses.first)
+        XCTAssertFalse(after === before, "the premise: the course is read again")
+        try await wait("the form shows the new course", until: { return session.writesFor(after) })
+
+        let stepsBefore: Int = try stepCount()
+        after.configuration.locale = "fr-CA"
+        try await wait("the file has it", until: { return try onDisk(after)["locale"] as? String == "fr-CA" })
+        await session.autosave(for: after).untilEverythingIsWritten()
+        XCTAssertEqual(try settingsOfEachStep().last, ["locale"])
+        XCTAssertEqual(session.autosave(for: after).keysBeingTyped, ["course_name"])
+        XCTAssertGreaterThanOrEqual(try stepCount(), stepsBefore)
+    }
+
     // MARK: - In a window
 
-    func shown<Page: View>(_ page: Page) -> NSWindow {
-        let size: NSSize = NSSize(width: 900, height: 900)
+    func textField(holding text: String, in window: NSWindow) -> NSTextField? {
+        for field in textFields(in: window.contentView) {
+            if field.stringValue == text {
+                return field
+            }
+        }
+        return nil
+    }
+
+    func textBoxes(in view: NSView?) -> [NSTextView] {
+        var found: [NSTextView] = []
+        for child in view?.subviews ?? [] {
+            if let box = child as? NSTextView, box.isEditable, !box.isFieldEditor {
+                found.append(box)
+            }
+            found += textBoxes(in: child)
+        }
+        return found
+    }
+
+    /// Every typed setting on the real form, found by what it holds: what is
+    /// typed is not written at a keystroke, and is when the field is left.
+    /// MUST FAIL for a field that lost `writtenWhenTheEditEnds`.
+    func testEveryTypedSettingOnTheFormWaitsForItsEditToEnd() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let given: [(key: String, value: Any)] = [
+            (key: "course_code", value: "ROBOT"),
+            (key: "course_name", value: "Robotics"),
+            (key: "custom_short_name", value: "Robo"),
+            (key: "print_school_name", value: "Our School"),
+            (key: "footer_html", value: "Our footer"),
+            (key: "deploy_target", value: "local_folder"),
+            (key: "deploy_folder_path", value: "/Sites/Robots"),
+            (key: "additional_deploy_targets", value: [["type": "netlify"]]),
+            (key: "custom_domains", value: ["sections": ["section1": ["netlify": "robots.example.com"]]]),
+        ]
+        for one in given {
+            try start(course, with: one.key, as: one.value)
+        }
+        let window: NSWindow = shown(
+            CourseSettingsView(course: course, session: session).disclosureGroupStyle(OpenDisclosureGroupStyle()),
+            size: NSSize(width: 900, height: 5000)
+        )
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let fields: [(key: String, holds: String)] = [
+            (key: "course_name", holds: "Robotics"),
+            (key: "custom_short_name", holds: "Robo"),
+            (key: "print_school_name", holds: "Our School"),
+            (key: "deploy_folder_path", holds: "/Sites/Robots"),
+            (key: "custom_domains", holds: "robots.example.com"),
+            (key: "footer_html", holds: "Our footer"),
+        ]
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        for one in fields {
+            var responder: NSView? = nil
+            try await wait(one.key + " is drawn", until: {
+                responder = textField(holding: one.holds, in: window)
+                for box in textBoxes(in: window.contentView) {
+                    if box.string == one.holds {
+                        responder = box
+                    }
+                }
+                return responder != nil
+            })
+            let typedInto: NSView = try XCTUnwrap(responder, one.key)
+            let stepsBefore: Int = try stepCount()
+            XCTAssertTrue(window.makeFirstResponder(typedInto), one.key)
+            try await wait(one.key + " waits for its edit to end", until: { return autosave.keysBeingTyped == [one.key] })
+            let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView, one.key)
+            editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+            let was: Any? = course.configuration.values[one.key]
+            editor.insertText("x", replacementRange: editor.selectedRange())
+            try await wait(one.key + " is in the form", until: {
+                return !CourseConfiguration.sameValue(course.configuration.values[one.key], was)
+            })
+            autosave.valuesChanged()
+            await autosave.untilEverythingIsWritten()
+            XCTAssertEqual(try stepCount(), stepsBefore, one.key + ": a keystroke was written")
+
+            window.makeFirstResponder(nil)
+            try await wait(one.key + " is a step", until: { return try stepCount() == stepsBefore + 1 })
+            await autosave.untilEverythingIsWritten()
+            XCTAssertEqual(try settingsOfEachStep().last, [one.key])
+        }
+    }
+
+    func shown<Page: View>(_ page: Page, size: NSSize = NSSize(width: 900, height: 900)) -> NSWindow {
         let window: NSWindow = NSWindow(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable],
             backing: .buffered, defer: false
@@ -495,5 +745,39 @@ final class SettingsAutosaveTests: XCTestCase {
         window.makeFirstResponder(nil)
         try await wait("the file has it", until: { return try onDisk(course)["course_name"] as? String == "Intro" })
         XCTAssertEqual(try stepCount(), 1)
+    }
+}
+
+/// The course's page as the main window draws it: whichever `Course` the
+/// window's model has now, with the page's own session kept (`.id(code)`).
+struct PageOfTheFirstCourse: View {
+
+    // MARK: - Stored properties
+
+    let workspace: WorkspaceModel
+
+    let session: CourseSettingsSession
+
+    // MARK: - Body
+
+    var body: some View {
+        if let course = workspace.courses.first {
+            CourseSettingsView(course: course, session: session)
+                .id(course.code)
+        }
+    }
+}
+
+/// Draws every disclosure group open, so a field inside Advanced is in the
+/// window without a click.
+struct OpenDisclosureGroupStyle: DisclosureGroupStyle {
+
+    // MARK: - Functions
+
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading) {
+            configuration.label
+            configuration.content
+        }
     }
 }

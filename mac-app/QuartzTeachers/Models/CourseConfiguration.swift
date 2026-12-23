@@ -1603,7 +1603,13 @@ class CourseConfiguration {
     /// bytes `write(to:)` writes, as a `writeFile`. Nothing is written
     /// until the caller makes the step; then `finishWrite` makes this copy
     /// the file, as `write(to:)` does.
-    func planWrite(to url: URL, into step: JournaledStep, mine: [String: Any]? = nil) throws -> PlannedWrite {
+    ///
+    /// With `onlyIfItIsThere`, a missing file throws instead (#986): the
+    /// course may have been removed or renamed, and a whole new file would
+    /// bring its folder back.
+    func planWrite(
+        to url: URL, into step: JournaledStep, mine: [String: Any]? = nil, onlyIfItIsThere: Bool = false
+    ) throws -> PlannedWrite {
         let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         // A settings file that is a link is written where the link leads,
         // the link left a link (the U4a sweep, LOW 2): the door never writes
@@ -1622,6 +1628,9 @@ class CourseConfiguration {
                 continue
             }
             break
+        }
+        if onlyIfItIsThere && before == nil {
+            throw CocoaError(.fileNoSuchFile)
         }
         var whole: Data = try JSONSerialization.data(withJSONObject: merge.toWrite, options: options)
         whole.append(contentsOf: [0x0A])
@@ -1733,10 +1742,13 @@ class CourseConfiguration {
     ///
     /// With `only`, that one change is written and nothing else this copy
     /// holds (#986): a setting being typed, or a change made later, stays
-    /// in the copy, not written yet.
+    /// in the copy, not written yet. `planningAlso` plans what else belongs
+    /// in the same step (a folder added with its name), before the settings
+    /// and afresh for each attempt.
     @discardableResult
     func writeAsOneStepOffTheMainActor(
         to url: URL, madeBy maker: UndoStepMaker, only change: SettingsAutosave.Change? = nil,
+        planningAlso planMore: @MainActor (JournaledStep) -> Void = { (_: JournaledStep) in },
         whileTheFileIsShown reportTheSave: @MainActor () -> Void = {}
     ) async throws -> WriteResult {
         var attempts: Int = 0
@@ -1750,7 +1762,10 @@ class CourseConfiguration {
             if let change {
                 handedOver = change.applied(to: savedValues)
             }
-            let planned: PlannedWrite = try planWrite(to: url, into: step, mine: handedOver)
+            planMore(step)
+            let planned: PlannedWrite = try planWrite(
+                to: url, into: step, mine: handedOver, onlyIfItIsThere: change != nil
+            )
             do {
                 try await step.makeOffTheMainActor()
             } catch JournaledStepError.refused(.changedSince, _) where attempts < 3 {
