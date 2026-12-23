@@ -214,6 +214,11 @@ enum DeployCommand {
         /// "could not be moved off" says something nobody knows.
         let couldNotRead: [String]
 
+        /// The destination types whose website the section left, so its own
+        /// address for each goes with it (#957). Planned by
+        /// `planSiteRelease` alone: a reference copy has no addresses.
+        var websitesLeft: [String] = []
+
         // MARK: - Computed properties
 
         /// Whether this section was pinned to any website at all.
@@ -454,6 +459,8 @@ enum DeployCommand {
         var savedFiles: [AssistSavedFile] = []
         var stillPinned: [String] = []
         var couldNotRead: [String] = []
+        var websitesLeft: [String] = []
+        let hostsInUse: Set<String> = webHostsInUse(by: course)
 
         for destinationType in CourseConfiguration.knownDeployTargetTypes {
             guard let markerURL = firstDeployMarkerURL(
@@ -464,12 +471,18 @@ enum DeployCommand {
             guard FileManager.default.fileExists(atPath: markerURL.path) else {
                 continue
             }
+            // A record of a host the course no longer deploys to is set aside
+            // with the rest; one that cannot be is left and not mentioned,
+            // since no deploy goes there (#960).
+            let isInUse: Bool = hostsInUse.contains(destinationType)
             if destinationType == "netlify" {
                 guard (try? Data(contentsOf: markerURL)) != nil else {
                     // Its bytes cannot be read at all: what it names cannot
                     // be told now (11-19 #4), and the teacher is told
                     // exactly that (#899 night-2).
-                    couldNotRead.append(nameForTeacher(markerURL))
+                    if isInUse {
+                        couldNotRead.append(nameForTeacher(markerURL))
+                    }
                     continue
                 }
                 if netlifySite == nil {
@@ -481,14 +494,19 @@ enum DeployCommand {
                 }
             }
             guard let contents = try? String(contentsOf: markerURL, encoding: .utf8) else {
-                couldNotRead.append(nameForTeacher(markerURL))
+                if isInUse {
+                    couldNotRead.append(nameForTeacher(markerURL))
+                }
                 continue
             }
             let keptURL: URL = keptNames.choose(for: markerURL, stamp: stampText)
             if !step.move(markerURL, to: keptURL, standsApart: true) {
-                stillPinned.append(nameForTeacher(markerURL))
+                if isInUse {
+                    stillPinned.append(nameForTeacher(markerURL))
+                }
                 continue
             }
+            websitesLeft.append(destinationType)
             keptFiles.append(nameForTeacher(keptURL))
             savedFiles.append(AssistSavedFile(
                 fileURL: markerURL, before: contents, after: nil, permissions: UndoFilePermissions.read(at: markerURL),
@@ -517,7 +535,8 @@ enum DeployCommand {
 
         return PlannedRelease(
             release: SiteRelease(
-                keptFiles: keptFiles, savedFiles: savedFiles, stillPinned: stillPinned, couldNotRead: couldNotRead
+                keptFiles: keptFiles, savedFiles: savedFiles, stillPinned: stillPinned, couldNotRead: couldNotRead,
+                websitesLeft: websitesLeft
             ),
             broughtIn: broughtIn
         )
@@ -546,8 +565,13 @@ enum DeployCommand {
     /// current record or legacy record whose bytes cannot be read at all
     /// still pins (cannot tell now, 11-19 #4), as the release reports it
     /// still pinned or refuses. Cloudflare: any marker on disk.
+    ///
+    /// Only a record of a host the course deploys to NOW counts (#960): the
+    /// next deploy does not go to the website any other record names. The
+    /// cases are `subjectMenus.rollOverSheet.recordsThatCount`.
     static func sectionIsPinned(forSection sectionNumber: Int, in course: Course) -> Bool {
-        for destinationType in CourseConfiguration.knownDeployTargetTypes {
+        let hostsInUse: Set<String> = webHostsInUse(by: course)
+        for destinationType in CourseConfiguration.knownDeployTargetTypes where hostsInUse.contains(destinationType) {
             guard let markerURL = firstDeployMarkerURL(
                 forSection: sectionNumber, in: course, destinationType: destinationType
             ) else {
@@ -563,11 +587,25 @@ enum DeployCommand {
                 return true
             }
         }
+        // What is left to ask is Netlify's: the older record, and the site.
+        if !hostsInUse.contains("netlify") {
+            return false
+        }
         let legacyURL: URL = legacyMarkerURL(forSection: sectionNumber, in: course)
         if FileManager.default.fileExists(atPath: legacyURL.path) && (try? Data(contentsOf: legacyURL)) == nil {
             return true
         }
         return netlifySiteADeployGoesOnWith(forSection: sectionNumber, in: course) != nil
+    }
+
+    /// The web hosts the course deploys to now, the primary and every
+    /// additional destination; a folder is not one.
+    static func webHostsInUse(by course: Course) -> Set<String> {
+        var hosts: Set<String> = []
+        for destination in course.configuration.allDeployDestinations where destination.type != "local_folder" {
+            hosts.insert(destination.type)
+        }
+        return hosts
     }
 
     /// The moment, spelled the way both apps spell it in a kept filename.

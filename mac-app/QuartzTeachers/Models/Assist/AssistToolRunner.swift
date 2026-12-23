@@ -5722,6 +5722,11 @@ final class AssistToolRunner {
         /// for today's undo.
         var leftoverFiles: [AssistSavedFile] = []
 
+        /// The course's settings with the section's own address set aside
+        /// for each website it leaves (#957), and the text they held before;
+        /// nil when it has none.
+        var settings: (planned: CourseConfiguration.PlannedWrite, before: String)? = nil
+
         /// The deploys set for later planned to be removed, as targets.
         var schedules: [String] = []
 
@@ -5988,8 +5993,46 @@ final class AssistToolRunner {
             return planned
         }
         planned.release = release
+        planTheAddressesAside(release.websitesLeft, course: course, sectionNumber: sectionNumber, into: step, planned: &planned)
         planScheduledPublishesOff(course: course, sectionNumber: sectionNumber, into: step, planned: &planned)
         return planned
+    }
+
+    /// Plans the section's own address for each website it leaves out of the
+    /// course's settings, in the rollover's step, so the new website does not
+    /// name last year's address (#957).
+    private func planTheAddressesAside(
+        _ websitesLeft: [String], course: Course, sectionNumber: Int,
+        into step: JournaledStep, planned: inout PlannedWebsite
+    ) {
+        guard let read = try? Data(contentsOf: course.configFileURL),
+              let written = try? course.configuration.planRecordOnDisk({ values in
+                  return CourseConfiguration.settingTheAddressesAside(
+                      in: values, forSection: sectionNumber, websitesLeft: websitesLeft
+                  )
+              }, at: course.configFileURL, read: read, into: step),
+              written.bytes != read else {
+            return
+        }
+        planned.settings = (planned: written, before: String(decoding: read, as: UTF8.self))
+    }
+
+    /// Once the step is made: this copy of the settings follows the file, and
+    /// the file joins the change `undo_last_change` takes back.
+    private func finishTheAddresses(
+        _ planned: PlannedWebsite, websitesLeft: [String], course: Course, sectionNumber: Int
+    ) -> [AssistSavedFile] {
+        guard let settings = planned.settings else {
+            return []
+        }
+        course.configuration.finishRecord(settings.planned) { values in
+            return CourseConfiguration.settingTheAddressesAside(
+                in: values, forSection: sectionNumber, websitesLeft: websitesLeft
+            )
+        }
+        let after: String = (try? String(contentsOf: course.configFileURL, encoding: .utf8))
+            ?? String(decoding: settings.planned.bytes, as: UTF8.self)
+        return [AssistSavedFile(fileURL: course.configFileURL, before: settings.before, after: after)]
     }
 
     /// Says, records and leaves on the trail what the website part of a
@@ -6025,7 +6068,10 @@ final class AssistToolRunner {
             return (planned.said, movedAway)
         }
         let fromTheMenu: Bool = surface == .menu
-        let movedAway: [AssistSavedFile] = AssistToolRunner.onlyTheHalvesMovedAway(release.savedFiles)
+        let addresses: [AssistSavedFile] = finishTheAddresses(
+            planned, websitesLeft: release.websitesLeft, course: course, sectionNumber: sectionNumber
+        )
+        let movedAway: [AssistSavedFile] = AssistToolRunner.onlyTheHalvesMovedAway(release.savedFiles) + addresses
         if recordsItsOwnChange {
             history.record(
                 AssistChange(
@@ -6067,7 +6113,8 @@ final class AssistToolRunner {
         ActivityTrail.note(
             .sectionStartedANewWebsiteOnRollover,
             "rolled the section over onto a new website — last year's details kept at "
-            + release.keptFiles.joined(separator: ", "),
+            + release.keptFiles.joined(separator: ", ")
+            + (addresses.isEmpty ? "" : ", and its own web address set aside"),
             course: course.code, section: sectionNumber
         )
         return (said, movedAway)

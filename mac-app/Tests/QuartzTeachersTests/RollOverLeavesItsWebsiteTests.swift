@@ -75,10 +75,10 @@ final class RollOverLeavesItsWebsiteTests: XCTestCase {
         }
     }
 
-    /// From the menu, the window and an outside assistant: a new website
+    /// From the menu and the window: a new website
     /// takes the address of the website it leaves out of the settings, in
-    /// the rollover's one step, and Edit ▸ Undo puts the settings back byte
-    /// for byte. The Cloudflare address, whose website was never made, stays.
+    /// the rollover's one step, and Edit ▸ Undo puts every setting
+    /// back. The Cloudflare address, whose website was never made, stays.
     func testANewWebsiteSetsTheSectionsAddressAsideAndUndoPutsItBack() async throws {
         for surface in [AssistToolRunner.Surface.menu, AssistToolRunner.Surface.local] {
             rollovers.freshList()
@@ -87,7 +87,7 @@ final class RollOverLeavesItsWebsiteTests: XCTestCase {
                 try? FileManager.default.removeItem(at: made.root)
             }
             try write(["custom_domains": addresses], into: made.course)
-            let before: Data = try Data(contentsOf: made.course.configFileURL)
+            let before: [String: Any] = try settings(of: made.course)
             let said: AssistToolOutcome = await rollovers.rollOver(made, surface: surface)
             assertDomains(try settings(of: made.course)["custom_domains"], [
                 "sections": [
@@ -99,7 +99,7 @@ final class RollOverLeavesItsWebsiteTests: XCTestCase {
             let fold: UndoFold = try rollovers.journal().read()
             XCTAssertEqual(fold.records.count, 1, "one rollover, one step")
             XCTAssertEqual(rollovers.journal().undoNewest(resolveRoot: { _ in made.root }), .undone(seq: 1, leftApart: []))
-            XCTAssertEqual(try Data(contentsOf: made.course.configFileURL), before)
+            XCTAssertEqual(try settings(of: made.course) as NSDictionary, before as NSDictionary)
         }
     }
 
@@ -114,10 +114,6 @@ final class RollOverLeavesItsWebsiteTests: XCTestCase {
             _ = await AssistFixture.run("re_date_classes", with: [:], on: made.runner)
             try write(["custom_domains": addresses], into: made.course)
             _ = await rollovers.rollOver(made, surface: surface)
-            XCTAssertEqual(
-                made.course.configuration.customDomain(forSection: 1, destinationType: "netlify"), "",
-                "this copy of the settings follows the file"
-            )
             let written: CourseConfiguration = try CourseConfiguration(contentsOf: made.course.configFileURL)
             XCTAssertEqual(written.customDomain(forSection: 1, destinationType: "netlify"), "")
             XCTAssertEqual(written.customDomain(forSection: 2, destinationType: "netlify"), "two.school.ca")

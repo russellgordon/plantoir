@@ -1305,7 +1305,45 @@ class CourseConfiguration {
     static func settingTheAddressesAside(
         in values: [String: Any], forSection sectionNumber: Int, websitesLeft: [String]
     ) -> [String: Any] {
-        return values
+        let sectionKey: String = "section\(sectionNumber)"
+        guard var domains = values["custom_domains"] as? [String: Any],
+              var sections = domains["sections"] as? [String: Any],
+              let stored = sections[sectionKey] else {
+            return values
+        }
+        var staying: [String: Any] = [:]
+        if let perDestination = stored as? [String: Any] {
+            staying = perDestination
+        } else if let olderShape = stored as? String {
+            // A bare string is the primary destination's (`customDomain`).
+            let primary: String = CourseConfiguration(values: values, lastSavedData: Data()).deployTarget
+            staying[primary] = olderShape
+        }
+        var setAside: [String: Any] = domains["set_aside"] as? [String: Any] ?? [:]
+        var setAsideHere: [String: Any] = setAside[sectionKey] as? [String: Any] ?? [:]
+        var movedAnAddress: Bool = false
+        for destinationType in websitesLeft {
+            guard let address = staying[destinationType] as? String, !address.isEmpty else {
+                continue
+            }
+            setAsideHere[destinationType] = address
+            staying.removeValue(forKey: destinationType)
+            movedAnAddress = true
+        }
+        if !movedAnAddress {
+            return values
+        }
+        if staying.isEmpty {
+            sections.removeValue(forKey: sectionKey)
+        } else {
+            sections[sectionKey] = staying
+        }
+        setAside[sectionKey] = setAsideHere
+        domains["sections"] = sections
+        domains["set_aside"] = setAside
+        var changed: [String: Any] = values
+        changed["custom_domains"] = domains
+        return changed
     }
 
     /// A typed or pasted domain, reduced to just the domain: whitespace

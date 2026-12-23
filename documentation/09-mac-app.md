@@ -8600,6 +8600,21 @@ The marker test is `DeployCommand.sectionIsPinned`, over the same URLs
 sheet and the release cannot disagree. The call carries only "new" or "same",
 so the window's "say one of two sentences" answer never reaches a sheet.
 
+**Only a record of a host the course deploys to now counts** (#960; Russell,
+2026-11-20). A course that moved from Netlify to Cloudflare keeps last year's
+Netlify record, and the next deploy does not go to that website, so
+`sectionIsPinned` does not count it and the sheet does not offer to keep it
+(`rollOverSheet.recordsThatCount`). A new website still sets it aside with the
+rest; if it cannot be read or moved it stays, and nothing is said of it.
+
+**A new website does not take last year's address** (#957; Russell,
+2026-11-20). The section's own address (Course Settings) for each website the
+rollover leaves moves to `custom_domains.set_aside` in the rollover's one step
+(`CourseConfiguration.settingTheAddressesAside`, cases in `file-formats.json` →
+`customDomainSetAside`), so Undo puts it back. An address for a destination
+whose website is not left stays. All three surfaces do so, since all three
+settle the website in `AssistToolRunner.planTheWebsite`.
+
 **What differs from the window, all on `.menu` only** (the plan review's
 amendment 1; the window and an outside assistant are unchanged, and
 `RolloverWebsiteTests` stays on `.local`):
