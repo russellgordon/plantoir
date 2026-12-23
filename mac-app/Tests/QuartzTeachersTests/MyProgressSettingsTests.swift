@@ -37,6 +37,7 @@ final class MyProgressSettingsTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        FolderRenameRun.quitIsGoingAhead = false
         UndoJournalLocation.folderOverride = nil
         ActivityTrail.store = previousTrail
         try? FileManager.default.removeItem(at: listFolder)
@@ -47,6 +48,15 @@ final class MyProgressSettingsTests: XCTestCase {
 
     func configuration(_ values: [String: Any]) -> CourseConfiguration {
         return CourseConfiguration(values: values, lastSavedData: Data())
+    }
+
+    /// A course with these settings, in a working folder of its own.
+    func course(_ values: [String: Any], in folder: String = "Mine") -> Course {
+        return Course(
+            code: "ICS3U",
+            directoryURL: root.appendingPathComponent(folder).appendingPathComponent("courses/ICS3U"),
+            configuration: configuration(values)
+        )
     }
 
     func settings() throws -> [String: Any] {
@@ -145,33 +155,84 @@ final class MyProgressSettingsTests: XCTestCase {
             if let before = one["before"] as? [String] {
                 values[key] = before
             }
-            let configuration: CourseConfiguration = configuration(values)
+            let course: Course = course(values)
             let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
             if let removed = one["remove"] as? [String] {
                 var ids: Set<String> = []
                 for heading in removed {
                     ids.insert(SuccessCriteriaHeadingsList.rowID(for: heading))
                 }
-                list.select(rowsWithIDs: ids, for: configuration)
-                list.removeSelected(from: configuration)
+                list.select(rowsWithIDs: ids, for: course)
+                list.removeSelected(from: course)
             } else {
                 var typed: String = ""
                 if let renamed = one["rename"] as? [String] {
-                    list.rename(renamed[0], in: configuration)
+                    list.rename(renamed[0], in: course)
                     typed = renamed[1]
                 } else {
-                    list.add(to: configuration)
-                    XCTAssertFalse(list.showsPlaceholders(for: configuration), name)
+                    list.add(to: course)
+                    XCTAssertFalse(list.showsPlaceholders(for: course), name)
                     typed = try XCTUnwrap(one["add"] as? String, name)
                 }
-                list.type(typed, in: configuration)
+                list.type(typed, in: course)
                 list.endEdit(try XCTUnwrap(list.edit?.id, name))
             }
-            XCTAssertEqual(configuration.values[key] as? [String], one["after"] as? [String], name)
-            XCTAssertEqual(names(of: list.rows(for: configuration)), one["shown"] as? [String], name)
-            XCTAssertEqual(list.showsPlaceholders(for: configuration), one["placeholders"] as? Bool, name)
+            XCTAssertEqual(course.configuration.values[key] as? [String], one["after"] as? [String], name)
+            XCTAssertEqual(names(of: list.rows(for: course)), one["shown"] as? [String], name)
+            XCTAssertEqual(list.showsPlaceholders(for: course), one["placeholders"] as? Bool, name)
             XCTAssertEqual(list.selected, Set(try XCTUnwrap(one["selected"] as? [String])), name)
-            XCTAssertEqual(list.canRemove(from: configuration), !list.selected.isEmpty, name)
+            XCTAssertEqual(list.canRemove(from: course), !list.selected.isEmpty, name)
+        }
+    }
+
+    /// What may happen while a row is being typed in.
+    func testWhatHappensWhileTypingLeavesWhatTheContractSays() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try settings()["whileTypingCases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for one in cases {
+            let name: String = try XCTUnwrap(one["name"] as? String)
+            var values: [String: Any] = [:]
+            if let before = one["before"] as? [String] {
+                values[key] = before
+            }
+            let course: Course = course(values)
+            let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+            if let renamed = one["rename"] as? [String] {
+                list.rename(renamed[0], in: course)
+                list.type(renamed[1], in: course)
+            } else {
+                list.add(to: course)
+                list.type(try XCTUnwrap(one["add"] as? String, name), in: course)
+            }
+            let rows: [String] = one["rows"] as? [String] ?? []
+            switch try XCTUnwrap(one["then"] as? String, name) {
+            case "escape":
+                list.cancelEdit(in: course)
+            case "minus":
+                list.removeSelected(from: course)
+            case "click":
+                var ids: Set<String> = []
+                for heading in rows {
+                    ids.insert(SuccessCriteriaHeadingsList.rowID(for: heading))
+                }
+                list.select(rowsWithIDs: ids, for: course)
+            case "menuRemove":
+                list.removeFromTheRowMenu(Set(rows), from: course, autosave: nil)
+            case "anotherCourse":
+                let other: Course = self.course([key: rows], in: "Other")
+                list.type("x", in: other)
+                list.cancelEdit(in: other)
+                list.pageShowsAnotherCourse()
+                list.type("x", in: other)
+                list.cancelEdit(in: other)
+                list.removeSelected(from: other)
+                XCTAssertEqual(other.configuration.values[key] as? [String], rows, name)
+            default:
+                XCTFail("not known: " + name)
+            }
+            XCTAssertEqual(course.configuration.values[key] as? [String], one["after"] as? [String], name)
+            XCTAssertEqual(list.selected, Set(try XCTUnwrap(one["selected"] as? [String])), name)
+            XCTAssertNil(list.edit, name)
         }
     }
 
@@ -193,36 +254,75 @@ final class MyProgressSettingsTests: XCTestCase {
     // MARK: - The list
 
     func testAFileInAnotherOrderIsShownInOrderAndNotWritten() {
-        let configuration: CourseConfiguration = configuration([key: ["Learning goals", "I can"]])
+        let course: Course = course([key: ["Learning goals", "I can"]])
         let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
-        XCTAssertEqual(names(of: list.rows(for: configuration)), ["I can", "Learning goals"])
-        list.rename("I can", in: configuration)
-        list.type("I can", in: configuration)
+        XCTAssertEqual(names(of: list.rows(for: course)), ["I can", "Learning goals"])
+        list.rename("I can", in: course)
+        list.type("I can", in: course)
         list.endEdit(list.edit?.id ?? UUID())
-        XCTAssertEqual(configuration.values[key] as? [String], ["Learning goals", "I can"])
+        XCTAssertEqual(course.configuration.values[key] as? [String], ["Learning goals", "I can"])
     }
 
     func testEscapeGivesBackWhatWasThere() {
-        let configuration: CourseConfiguration = configuration([:])
+        let course: Course = course([:])
         let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
-        list.add(to: configuration)
-        list.type("I can", in: configuration)
-        XCTAssertEqual(configuration.successCriteriaHeadings, ["I can"])
-        list.cancelEdit(in: configuration)
-        XCTAssertNil(configuration.values[key])
-        XCTAssertTrue(list.showsPlaceholders(for: configuration))
+        list.add(to: course)
+        list.type("I can", in: course)
+        XCTAssertEqual(course.configuration.successCriteriaHeadings, ["I can"])
+        list.cancelEdit(in: course)
+        XCTAssertNil(course.configuration.values[key])
+        XCTAssertTrue(list.showsPlaceholders(for: course))
     }
 
     func testAPlaceholderCannotBeSelected() {
-        let configuration: CourseConfiguration = configuration([:])
+        let course: Course = course([:])
         let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
         var ids: Set<String> = []
-        for row in list.rows(for: configuration) {
+        for row in list.rows(for: course) {
             ids.insert(row.id)
         }
-        list.select(rowsWithIDs: ids, for: configuration)
-        XCTAssertTrue(list.selectedRowIDs().isEmpty)
-        XCTAssertFalse(list.canRemove(from: configuration))
+        list.select(rowsWithIDs: ids, for: course)
+        XCTAssertTrue(list.selectedRowIDs(for: course).isEmpty)
+        XCTAssertFalse(list.canRemove(from: course))
+    }
+
+    /// An edit is of the settings file it was begun in: another working
+    /// folder's course with the same code takes nothing from it. The course
+    /// read again from the same file goes on with it.
+    func testAnEditBelongsToTheFileItWasBegunIn() {
+        let mine: Course = course([key: ["Mine"]])
+        let other: Course = course([key: ["Second folder"]], in: "Other")
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        list.rename("Mine", in: mine)
+        list.type("Mine and more", in: mine)
+
+        XCTAssertNil(list.edit(in: other))
+        XCTAssertEqual(names(of: list.rows(for: other)), ["Second folder"])
+        XCTAssertFalse(list.canRemove(from: other))
+        XCTAssertTrue(list.selectedRowIDs(for: other).isEmpty)
+        list.type("x", in: other)
+        list.cancelEdit(in: other)
+        list.removeSelected(from: other)
+        XCTAssertEqual(other.configuration.values[key] as? [String], ["Second folder"])
+
+        let again: Course = course([key: ["Mine"]])
+        list.type("Mine again", in: again)
+        XCTAssertEqual(again.configuration.successCriteriaHeadings, ["Mine again"])
+    }
+
+    /// Another row chosen with the one being typed in (Shift or Command held)
+    /// ends the edit, and both are selected.
+    func testChoosingAnotherRowTooSelectsBoth() {
+        let course: Course = course([key: ["A", "B", "C"]])
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        list.rename("A", in: course)
+        list.type("AA", in: course)
+        let ids: Set<String> = [
+            SuccessCriteriaHeadingsList.rowID(for: "A"), SuccessCriteriaHeadingsList.rowID(for: "C"),
+        ]
+        list.select(rowsWithIDs: ids, for: course)
+        XCTAssertNil(list.edit)
+        XCTAssertEqual(list.selected, ["AA", "C"])
     }
 
     // MARK: - In a window
@@ -237,7 +337,7 @@ final class MyProgressSettingsTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(host.tables().first).numberOfRows, 3)
         XCTAssertEqual(host.tables().first?.rowHeight, ListTableMetrics.rowHeight)
 
-        list.add(to: course.configuration)
+        list.add(to: course)
         try await wait("the new row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
         let field: NSTextField = try XCTUnwrap(box(in: host.window.contentView))
         try type("I can", into: field)
@@ -260,7 +360,7 @@ final class MyProgressSettingsTests: XCTestCase {
         let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
         let host: TableHost = host(course, list: list)
         defer { host.close() }
-        list.rename("Goals", in: course.configuration)
+        list.rename("Goals", in: course)
         try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
         try type("I can", into: try XCTUnwrap(box(in: host.window.contentView)))
         host.press(keyCode: 36, characters: "\r")
@@ -294,6 +394,326 @@ final class MyProgressSettingsTests: XCTestCase {
         try await wait("the rows are selected", until: { return list.selected == ["A", "C"] })
         XCTAssertEqual(host.tables().first?.numberOfRows, 3)
     }
+
+    /// The box being typed in takes the row it is in and no more: none of it
+    /// is cut off, and no other row moves.
+    func testTheBoxFitsInItsRow() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        course.configuration.successCriteriaHeadings = ["A", "B", "C"]
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        let host: TableHost = host(course, list: list)
+        defer { host.close() }
+        list.rename("B", in: course)
+        try await wait("the renamed row has a box", until: { return box(in: host.window.contentView) != nil })
+        host.pump()
+        try checkTheBox(isInRow: 1, of: host)
+        list.add(to: course)
+        try await wait("the new row has a box", until: { return host.tables().first?.numberOfRows == 4 })
+        host.pump()
+        try checkTheBox(isInRow: 3, of: host)
+    }
+
+    func checkTheBox(isInRow typedRow: Int, of host: TableHost) throws {
+        let table: NSTableView = try XCTUnwrap(host.tables().first)
+        for row in 0..<table.numberOfRows {
+            XCTAssertEqual(table.rect(ofRow: row).height, ListTableMetrics.rowHeight, "row \(row)")
+        }
+        let field: NSTextField = try XCTUnwrap(box(in: host.window.contentView))
+        let boxFrame: NSRect = field.convert(field.bounds, to: table)
+        XCTAssertTrue(table.rect(ofRow: typedRow).contains(boxFrame), "\(boxFrame)")
+        XCTAssertTrue(table.visibleRect.contains(boxFrame), "\(boxFrame) is cut off by \(table.visibleRect)")
+    }
+
+    /// A disabled `Table` leaves its text as it was, so the list dims it.
+    func testTheHeadingsLookGreyWhileTheSwitchIsOff() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        course.configuration.successCriteriaHeadings = ["Learning goals"]
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        let host: TableHost = host(course, list: list)
+        defer { host.close() }
+        host.window.appearance = NSAppearance(named: .aqua)
+        host.pump()
+        let whileOn: CGFloat = try contrastOfTheFirstRow(in: host)
+        course.configuration.includesMyProgress = false
+        host.pump()
+        let whileOff: CGFloat = try contrastOfTheFirstRow(in: host)
+        XCTAssertGreaterThan(whileOn, 0.5, "the premise: the heading was drawn")
+        XCTAssertGreaterThan(whileOff, 0.05, "the heading can still be read")
+        XCTAssertLessThan(whileOff, whileOn * 0.6)
+    }
+
+    /// How far apart the darkest and the lightest points of a row's text are.
+    func contrastOfTheFirstRow(in host: TableHost) throws -> CGFloat {
+        let content: NSView = try XCTUnwrap(host.window.contentView)
+        let table: NSTableView = try XCTUnwrap(host.tables().first)
+        let area: NSRect = table.convert(table.rect(ofRow: 0).insetBy(dx: 12, dy: 5), to: content)
+        let picture: NSBitmapImageRep = try XCTUnwrap(content.bitmapImageRepForCachingDisplay(in: area))
+        content.cacheDisplay(in: area, to: picture)
+        var darkest: CGFloat = 1
+        var lightest: CGFloat = 0
+        for x in 0..<picture.pixelsWide {
+            for y in 0..<picture.pixelsHigh {
+                if let colour = picture.colorAt(x: x, y: y)?.usingColorSpace(.deviceGray) {
+                    darkest = min(darkest, colour.whiteComponent)
+                    lightest = max(lightest, colour.whiteComponent)
+                }
+            }
+        }
+        return lightest - darkest
+    }
+
+    /// The row clicked is the one selected, so − removes what is highlighted;
+    /// the name being typed is kept.
+    func testClickingAnotherRowWhileTypingSelectsThatRow() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        course.configuration.successCriteriaHeadings = ["A", "B", "C"]
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        let host: TableHost = host(course, list: list)
+        defer { host.close() }
+        list.rename("A", in: course)
+        try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
+        try type("AA", into: try XCTUnwrap(box(in: host.window.contentView)))
+        try await wait("the model has it", until: { return list.edit?.text == "AA" })
+        host.clickCell(of: try XCTUnwrap(host.tables().first), column: 0, row: 2)
+        try await wait("the edit has ended", until: { return list.edit == nil })
+        host.pump()
+        XCTAssertEqual(list.selected, ["C"])
+        XCTAssertEqual(host.tables().first?.selectedRowIndexes, IndexSet(integer: 2))
+        try await wait("the file has the name", until: { return try onDisk(course)[key] as? [String] == ["AA", "B", "C"] })
+        list.removeSelected(from: course)
+        try await wait("C is removed", until: { return try onDisk(course)[key] as? [String] == ["AA", "B"] })
+    }
+
+    /// + while a row is selected: the table moving its highlight to the new
+    /// row is not a click on another row.
+    func testAddingWhileARowIsSelectedKeepsTheNewRow() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        course.configuration.successCriteriaHeadings = ["A", "B", "C"]
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        let host: TableHost = host(course, list: list)
+        defer { host.close() }
+        host.clickCell(of: try XCTUnwrap(host.tables().first), column: 0, row: 1)
+        XCTAssertEqual(list.selected, ["B"])
+        list.add(to: course)
+        try await wait("the new row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
+        host.pump()
+        XCTAssertNotNil(list.edit)
+        XCTAssertEqual(host.tables().first?.selectedRowIndexes, IndexSet(integer: 3))
+    }
+
+    /// Remove from the menu of another row while one is being typed in: the
+    /// name typed is kept, the row goes and stays gone, a step each.
+    func testRemoveFromTheRowMenuWhileTyping() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        course.configuration.successCriteriaHeadings = ["A", "B", "C"]
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        let host: TableHost = host(course, list: list)
+        defer { host.close() }
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        await autosave.untilEverythingIsWritten()
+        let steps: Int = try UndoJournal(folderURL: listFolder).read().records.count
+        list.rename("A", in: course)
+        try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
+        try type("AA", into: try XCTUnwrap(box(in: host.window.contentView)))
+        try await wait("the model has it", until: { return list.edit?.text == "AA" })
+        // The first row with a Remove to choose is B's: A is a box.
+        let menu: NSMenu = try XCTUnwrap(RemoveGroupTests.rowMenu(holding: "Remove", in: host.window))
+        menu.performActionForItem(at: menu.indexOfItem(withTitle: "Remove"))
+        try await wait("the file has both", until: { return try onDisk(course)[key] as? [String] == ["AA", "C"] })
+        await autosave.untilEverythingIsWritten()
+        XCTAssertNil(list.edit)
+        XCTAssertEqual(names(of: list.rows(for: course)), ["AA", "C"])
+        XCTAssertEqual(try UndoJournal(folderURL: listFolder).read().records.count, steps + 2)
+    }
+
+    func testRenameFromTheRowMenuGivesTheRowABox() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        course.configuration.successCriteriaHeadings = ["A", "B"]
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        let host: TableHost = host(course, list: list)
+        defer { host.close() }
+        let menu: NSMenu = try XCTUnwrap(RemoveGroupTests.rowMenu(holding: "Rename", in: host.window))
+        menu.performActionForItem(at: menu.indexOfItem(withTitle: "Rename"))
+        try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
+        XCTAssertEqual(list.edit?.original, "A")
+    }
+
+    // MARK: - On the page itself
+
+    /// More rows than any other list on the page, so that this one is known.
+    let numberOfRowsOnThePage: Int = 13
+
+    func headingsOnThePage() -> [String] {
+        var headings: [String] = []
+        for number in 1...numberOfRowsOnThePage {
+            headings.append(String(format: "Heading %02d", number))
+        }
+        return headings
+    }
+
+    /// `headingsOnThePage` with the first renamed.
+    func headingsOnThePage(firstRenamed name: String) -> [String] {
+        var headings: [String] = headingsOnThePage()
+        headings.removeFirst()
+        headings.append(name)
+        return headings
+    }
+
+    func headingsOnDisk(_ course: Course) throws -> [String]? {
+        return try onDisk(course)[key] as? [String]
+    }
+
+    func stepCount() throws -> Int {
+        return try UndoJournal(folderURL: listFolder).read().records.count
+    }
+
+    func makeCourse(with headings: [String], in folder: URL) throws -> Course {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: folder)
+        course.configuration.successCriteriaHeadings = headings
+        _ = try course.configuration.write(to: course.configFileURL)
+        return course
+    }
+
+    func readAgain(_ course: Course) throws -> Course {
+        let loaded: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
+        return Course(code: course.code, directoryURL: course.directoryURL, configuration: loaded)
+    }
+
+    /// The whole Course Settings page, its first heading double-clicked and
+    /// `Zebra` typed over it, with the keyboard still in the row.
+    func pageWithZebraHalfTyped(_ shown: SettingsWhenLeavingTests.Shown) async throws -> TableHost {
+        let course: Course = try XCTUnwrap(shown.course)
+        let host: TableHost = TableHost(
+            SettingsWhenLeavingTests.Page(shown: shown, session: session), size: NSSize(width: 900, height: 5000)
+        )
+        var headingsTables: [NSTableView] = []
+        for table in host.tables() {
+            if table.numberOfRows == numberOfRowsOnThePage {
+                headingsTables.append(table)
+            }
+        }
+        XCTAssertEqual(headingsTables.count, 1, "the premise: one list has this many rows")
+        host.doubleClickCell(of: try XCTUnwrap(headingsTables.first), column: 0, row: 0)
+        try await wait("the row has the keyboard", until: { return boxWithTheKeyboard(in: host) != nil })
+        let field: NSTextField = try XCTUnwrap(boxWithTheKeyboard(in: host))
+        XCTAssertEqual(field.stringValue, "Heading 01")
+        try type("Zebra", into: field)
+        let typed: [String] = headingsOnThePage(firstRenamed: "Zebra")
+        try await wait("the form has it", until: { return course.configuration.successCriteriaHeadings == typed })
+        host.pump()
+        XCTAssertEqual(try headingsOnDisk(course), headingsOnThePage(), "the premise: nothing is written while it is typed")
+        return host
+    }
+
+    func boxWithTheKeyboard(in host: TableHost) -> NSTextField? {
+        let editor: NSTextView? = host.window.firstResponder as? NSTextView
+        return editor?.delegate as? NSTextField
+    }
+
+    /// The same course code in another working folder keeps the page. What was
+    /// typed is the first course's; no later key reaches the second.
+    func testAnotherWorkingFoldersCourseNeverTakesAHeadingBeingTyped() async throws {
+        for escapeIsPressed in [false, true] {
+            session = CourseSettingsSession()
+            let folder: URL = root.appendingPathComponent(escapeIsPressed ? "Escape" : "Typing")
+            let course: Course = try makeCourse(with: headingsOnThePage(), in: folder)
+            let other: Course = try makeCourse(with: ["Second folder"], in: folder.appendingPathComponent("Other"))
+            let shown: SettingsWhenLeavingTests.Shown = SettingsWhenLeavingTests.Shown(course: course)
+            let stepsBefore: Int = try stepCount()
+            let host: TableHost = try await pageWithZebraHalfTyped(shown)
+            defer { host.close() }
+            shown.course = other
+            let typed: [String] = headingsOnThePage(firstRenamed: "Zebra")
+            try await wait("the first course has it", until: { return try headingsOnDisk(course) == typed })
+            host.pump()
+            if escapeIsPressed {
+                host.press(keyCode: 53, characters: "\u{1b}")
+            } else if let editor = host.window.firstResponder as? NSTextView {
+                editor.insertText("x", replacementRange: editor.selectedRange())
+            }
+            host.pump()
+            host.window.makeFirstResponder(nil)
+            host.pump()
+            await session.autosave(for: other).untilEverythingIsWritten()
+            XCTAssertEqual(other.configuration.successCriteriaHeadings, ["Second folder"], "Escape: \(escapeIsPressed)")
+            XCTAssertEqual(try headingsOnDisk(other), ["Second folder"], "Escape: \(escapeIsPressed)")
+            XCTAssertEqual(try headingsOnDisk(course), typed)
+            XCTAssertTrue(session.autosave(for: other).keysBeingTyped.isEmpty)
+            XCTAssertEqual(try stepCount(), stepsBefore + 1)
+        }
+    }
+
+    /// The course read again from the same file, as every Edit > Undo does:
+    /// the row goes on being typed in.
+    func testTheCourseReadAgainKeepsTheHeadingBeingTyped() async throws {
+        let course: Course = try makeCourse(with: headingsOnThePage(), in: root)
+        let shown: SettingsWhenLeavingTests.Shown = SettingsWhenLeavingTests.Shown(course: course)
+        let host: TableHost = try await pageWithZebraHalfTyped(shown)
+        defer { host.close() }
+        let again: Course = try readAgain(course)
+        shown.course = again
+        try await wait("the form shows the new course", until: { return session.writesFor(again) })
+        host.pump()
+        let editor: NSTextView = try XCTUnwrap(host.window.firstResponder as? NSTextView, "the row was closed")
+        editor.insertText("s", replacementRange: NSRange(location: (editor.string as NSString).length, length: 0))
+        host.pump()
+        host.window.makeFirstResponder(nil)
+        try await wait("the file has it", until: {
+            return try headingsOnDisk(course) == headingsOnThePage(firstRenamed: "Zebras")
+        })
+    }
+
+    func testClosingTheWindowWritesTheHeadingBeingTyped() async throws {
+        let course: Course = try makeCourse(with: headingsOnThePage(), in: root)
+        let host: TableHost = try await pageWithZebraHalfTyped(SettingsWhenLeavingTests.Shown(course: course))
+        host.close()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(try headingsOnDisk(course), headingsOnThePage(firstRenamed: "Zebra"))
+        XCTAssertEqual(try stepCount(), 1)
+    }
+
+    func testQuittingWritesTheHeadingBeingTyped() async throws {
+        let course: Course = try makeCourse(with: headingsOnThePage(), in: root)
+        let host: TableHost = try await pageWithZebraHalfTyped(SettingsWhenLeavingTests.Shown(course: course))
+        defer { host.close() }
+        XCTAssertTrue(AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans(), "the quit does not wait for the write")
+        await AppDelegate.waitForWorkUnderWay()
+        XCTAssertEqual(try headingsOnDisk(course), headingsOnThePage(firstRenamed: "Zebra"))
+        XCTAssertEqual(try stepCount(), 1)
+    }
+
+    /// The row keeps the keyboard, and what is typed after coming back is a
+    /// step of its own.
+    func testSwitchingAppWritesTheHeadingAndTheRowGoesOn() async throws {
+        let course: Course = try makeCourse(with: headingsOnThePage(), in: root)
+        let host: TableHost = try await pageWithZebraHalfTyped(SettingsWhenLeavingTests.Shown(course: course))
+        defer { host.close() }
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        AppDelegate().applicationDidResignActive(Notification(name: NSApplication.didResignActiveNotification))
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try headingsOnDisk(course), headingsOnThePage(firstRenamed: "Zebra"))
+        let editor: NSTextView = try XCTUnwrap(host.window.firstResponder as? NSTextView, "the row was closed")
+        editor.insertText("s", replacementRange: NSRange(location: (editor.string as NSString).length, length: 0))
+        host.pump()
+        XCTAssertEqual(try stepCount(), 1, "a keystroke was written")
+        host.window.makeFirstResponder(nil)
+        try await wait("the file has it", until: {
+            return try headingsOnDisk(course) == headingsOnThePage(firstRenamed: "Zebras")
+        })
+        XCTAssertEqual(try stepCount(), 2)
+    }
+
+    func testEscapeInTheRowGivesBackWhatWasThere() async throws {
+        let course: Course = try makeCourse(with: headingsOnThePage(), in: root)
+        let host: TableHost = try await pageWithZebraHalfTyped(SettingsWhenLeavingTests.Shown(course: course))
+        defer { host.close() }
+        host.press(keyCode: 53, characters: "\u{1b}")
+        try await wait("the row is closed", until: { return boxWithTheKeyboard(in: host) == nil })
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(course.configuration.successCriteriaHeadings, headingsOnThePage())
+        XCTAssertEqual(try headingsOnDisk(course), headingsOnThePage())
+        XCTAssertEqual(try stepCount(), 0)
+    }
 }
 
 /// The group as Course Settings holds it: in its form, with the page's own
@@ -312,7 +732,7 @@ struct MyProgressUnderTest: View {
 
     var body: some View {
         Form {
-            MyProgressSettingsView(configuration: course.configuration, list: list)
+            MyProgressSettingsView(course: course, list: list)
         }
         .formStyle(.grouped)
         .environment(\.settingsAutosave, session.autosave(for: course))

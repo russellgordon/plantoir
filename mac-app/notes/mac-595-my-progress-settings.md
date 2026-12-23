@@ -12,3 +12,31 @@ How it is built:
 - What is typed goes into the settings at each keystroke already in its place, so closing the window or quitting mid-row writes a tidy list. `SettingsAutosave` holds the setting back until the edit ends; the table tells it, because told from the box in the cell (`writtenWhenTheEditEnds`) a keystroke was written (run `595-green-1`). The other rows stay where they were until the edit ends.
 - Several rows may be selected (Round 43 rulings 59 and 71, which the brief did not name). Rows that come back from outside the list are selected, which is how Undo highlights them.
 - The list is greyed while the switch is off, as "Explain the map on the page" is.
+
+## Fix round 1 (review at a7a82ebe1; `vm-tools/briefs/2026-12-23-pm-review-595.md`)
+
+Started 14:24 on 2026-12-23.
+
+- **An edit belongs to the settings file it was begun in (H1).** `Edit` holds the course; everything that reads or changes the list is handed the course on the page and asks `edit(in:)`, which has nothing for another file (`Course.hasTheSameSettingsFile`, the rule `SettingsAutosave` already used, now in one place). When the page changes course the edit and the selection are dropped; `SettingsAutosave` has by then written what was typed to its own course. The course read again from the same file keeps the edit.
+- **The box fits its row (M1).** Measured on macOS 26.6: a row with the bordered box grew from 24 to 32 points, 4 above and 4 below the 24-point box. That space is given back, so no row moves.
+- **Grey while the switch is off (M2).** Measured: a disabled `Table` does not dim its text, whatever its colour. HIG, Color, macOS system colours, read live 2026-12-23: "Unavailable control text color: The text of a control that's unavailable." That is the colour used (`disabledControlTextColor`). The list's label stays black, as a switch's own label does in a greyed form row.
+- **A click on another row ends the edit and selects the row clicked (M3)**, as the Finder does. The table following the row being typed in is not a click.
+- **The row menu's Remove ends the edit first (M4)**, telling the autosave at once, so the new name and the removal are a step each.
+- HIG, Context menus: "Hide unavailable menu items, don't dim them": the row menu is not there while the list is greyed.
+
+### What Windows must copy, complete
+
+Start from this branch's head. Everything is in `contracts/`; nothing here is a rule of its own.
+
+1. `shared-rules.json` → `courseSettingsWording`: `myProgressHeader`, `myProgressInclude`, `myProgressHeadingsLabel`.
+2. `myProgress.settings`, all of it: `where`, `switch`, `list`, `gestures` (nine parts), `whenAnEditEnds`, `whatEndsAnEdit`, `whoseEditItIs`, `removingTheLast`. Run as tests: `order.cases`, `cases`, `whileTypingCases`, and `myProgress.headings.cases` for what counts as the same heading.
+3. `CourseConfiguration.SuccessCriteriaHeadings` answers the three defaults when the teacher has none. The list needs a reader of his own rows only, or it writes Plantoir's three as his.
+4. The switch shows `IncludesMyProgress(1)` and writes ONE plain boolean, not the per-section way `include_curriculum_coverage` is written.
+5. `savingSettings.whenAChangeIsWritten` for the list's key: held while a row is typed in; `leaving` for closing, switching app, quitting and another working folder. An edit that changes nothing leaves an absent key absent.
+6. Tests of the same shapes as `MyProgressSettingsTests`' window tests: another working folder's course with the same code (a key, and Escape, after the change); the course read again keeps the row; a click on another row, then −; Remove from the row menu while typing (two steps); + with a row selected; close, quit and switch app mid-row; Escape in the box; the box inside its row; the headings grey while the switch is off, in the platform's own disabled text colour.
+7. Undo of a removal selects the rows that came back; Redo removes the same ones.
+8. Stale text to change with it: the "#595" comments in `CourseConfiguration.cs` and `documentation/12-windows-app.md` ("read-only … the switch and the list are #595"). No `NamedGapLedger.cs` row names #595.
+
+### Queued question
+
+A heading renamed to one already in the list goes back to its old name with nothing said (`whenAnEditEnds`). The Finder says the name is taken; a custom domain that cannot be used goes back silently, as here. Kept as it is.

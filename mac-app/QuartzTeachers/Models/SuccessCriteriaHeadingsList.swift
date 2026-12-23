@@ -7,6 +7,9 @@ import Foundation
 /// in its place and never blank or repeated, so that whatever ends the edit
 /// (Return, leaving the row, the window closing, quitting) writes the list as
 /// it should be. `SettingsAutosave` holds the setting back until then.
+///
+/// An edit belongs to the settings file it was begun in: for any other
+/// course it is not there, so nothing typed can reach that course's list.
 @MainActor
 @Observable
 final class SuccessCriteriaHeadingsList {
@@ -14,11 +17,14 @@ final class SuccessCriteriaHeadingsList {
     // MARK: - Types
 
     /// A row being typed in.
-    struct Edit: Equatable {
+    struct Edit {
 
         // MARK: - Stored properties
 
         let id: UUID
+
+        /// The course whose settings file it was begun in.
+        let course: Course
 
         /// What the row was called, or nil for a new row.
         let original: String?
@@ -59,23 +65,33 @@ final class SuccessCriteriaHeadingsList {
         return "heading|" + heading
     }
 
+    /// The row being typed in, if it is one of this course's. The course read
+    /// again from the same file is the same course.
+    func edit(in course: Course) -> Edit? {
+        guard let edit, edit.course.hasTheSameSettingsFile(as: course) else {
+            return nil
+        }
+        return edit
+    }
+
     /// Whether the grey headings show: the teacher has none, and none is
     /// being typed.
-    func showsPlaceholders(for configuration: CourseConfiguration) -> Bool {
-        return edit == nil && configuration.successCriteriaHeadings.isEmpty
+    func showsPlaceholders(for course: Course) -> Bool {
+        return edit(in: course) == nil && course.configuration.successCriteriaHeadings.isEmpty
     }
 
     /// The rows, in the order they show. While a row is typed in, the others
     /// stay where they were.
-    func rows(for configuration: CourseConfiguration) -> [ListTableRow] {
+    func rows(for course: Course) -> [ListTableRow] {
+        let edit: Edit? = self.edit(in: course)
         var rows: [ListTableRow] = []
-        if showsPlaceholders(for: configuration) {
+        if showsPlaceholders(for: course) {
             for heading in SuccessCriteriaHeadings.inOrder(SuccessCriteriaHeadings.defaults) {
                 rows.append(ListTableRow(id: "placeholder|" + heading, name: heading))
             }
             return rows
         }
-        let headings: [String] = edit?.headingsBefore ?? configuration.successCriteriaHeadings
+        let headings: [String] = edit?.headingsBefore ?? course.configuration.successCriteriaHeadings
         var seen: Set<String> = []
         for heading in SuccessCriteriaHeadings.inOrder(headings) {
             // A file edited by hand may hold one heading twice.
@@ -90,8 +106,8 @@ final class SuccessCriteriaHeadingsList {
     }
 
     /// The ids of the selected rows, for the table.
-    func selectedRowIDs() -> Set<String> {
-        if let edit {
+    func selectedRowIDs(for course: Course) -> Set<String> {
+        if let edit = self.edit(in: course) {
             return [edit.rowID]
         }
         var ids: Set<String> = []
@@ -102,9 +118,9 @@ final class SuccessCriteriaHeadingsList {
     }
 
     /// The headings of these rows: none for a placeholder.
-    func headings(ofRowsWithIDs ids: Set<String>, for configuration: CourseConfiguration) -> Set<String> {
+    func headings(ofRowsWithIDs ids: Set<String>, for course: Course) -> Set<String> {
         var headings: Set<String> = []
-        for heading in configuration.successCriteriaHeadings {
+        for heading in course.configuration.successCriteriaHeadings {
             if ids.contains(SuccessCriteriaHeadingsList.rowID(for: heading)) {
                 headings.insert(heading)
             }
@@ -112,39 +128,51 @@ final class SuccessCriteriaHeadingsList {
         return headings
     }
 
-    func select(rowsWithIDs ids: Set<String>, for configuration: CourseConfiguration) {
-        // The row being typed in stays selected until its edit ends.
-        if edit == nil {
-            selected = headings(ofRowsWithIDs: ids, for: configuration)
+    /// The rows clicked. Another row than the one being typed in ends the
+    /// edit, as Return does, and is then what is selected, as in the Finder.
+    func select(rowsWithIDs ids: Set<String>, for course: Course) {
+        var clicked: Set<String> = ids
+        var headingJustTyped: Set<String> = []
+        if let edit = self.edit(in: course) {
+            let typedRowStaysSelected: Bool = clicked.remove(edit.rowID) != nil
+            if clicked.isEmpty {
+                // The table following the row being typed in.
+                return
+            }
+            endEdit(edit.id)
+            if typedRowStaysSelected {
+                headingJustTyped = selected
+            }
         }
+        selected = headings(ofRowsWithIDs: clicked, for: course).union(headingJustTyped)
     }
 
     /// Whether − and Delete have something to remove.
-    func canRemove(from configuration: CourseConfiguration) -> Bool {
-        return edit != nil || !selected.intersection(configuration.successCriteriaHeadings).isEmpty
+    func canRemove(from course: Course) -> Bool {
+        return edit(in: course) != nil || !selected.intersection(course.configuration.successCriteriaHeadings).isEmpty
     }
 
     /// +: a new row, already being typed in.
-    func add(to configuration: CourseConfiguration) {
-        begin(original: nil, text: "", in: configuration)
+    func add(to course: Course) {
+        begin(original: nil, text: "", in: course)
     }
 
-    func rename(_ heading: String, in configuration: CourseConfiguration) {
-        begin(original: heading, text: heading, in: configuration)
+    func rename(_ heading: String, in course: Course) {
+        begin(original: heading, text: heading, in: course)
     }
 
     /// The row's text as it stands after a keystroke.
-    func type(_ text: String, in configuration: CourseConfiguration) {
-        guard var edit else {
+    func type(_ text: String, in course: Course) {
+        guard var edit = self.edit(in: course) else {
             return
         }
         edit.text = text
         self.edit = edit
         let headings: [String] = headingsWithWhatIsTyped(edit)
         if headings == edit.headingsBefore {
-            configuration.values[SuccessCriteriaHeadingsList.key] = storedBeforeTheEdit
+            course.configuration.values[SuccessCriteriaHeadingsList.key] = storedBeforeTheEdit
         } else {
-            configuration.successCriteriaHeadings = headings
+            course.configuration.successCriteriaHeadings = headings
         }
     }
 
@@ -171,11 +199,11 @@ final class SuccessCriteriaHeadingsList {
     }
 
     /// Escape: the row goes back to what it was, and a new one goes away.
-    func cancelEdit(in configuration: CourseConfiguration) {
-        guard let edit else {
+    func cancelEdit(in course: Course) {
+        guard let edit = self.edit(in: course) else {
             return
         }
-        configuration.values[SuccessCriteriaHeadingsList.key] = storedBeforeTheEdit
+        course.configuration.values[SuccessCriteriaHeadingsList.key] = storedBeforeTheEdit
         selected = []
         if let original = edit.original {
             selected = [original]
@@ -183,23 +211,31 @@ final class SuccessCriteriaHeadingsList {
         self.edit = nil
     }
 
-    /// −, Delete and the row menu's Remove. Nothing is asked: Edit > Undo
-    /// brings the rows back.
-    func remove(_ headings: Set<String>, from configuration: CourseConfiguration) {
-        let kept: [String] = SuccessCriteriaHeadings.removing(headings, from: configuration.successCriteriaHeadings)
-        if kept != configuration.successCriteriaHeadings {
-            configuration.successCriteriaHeadings = SuccessCriteriaHeadings.inOrder(kept)
+    /// The row menu's Remove. A row being typed in is finished first, as
+    /// Return finishes it, and `autosave` is told, so that its new name and
+    /// the removal are a step each.
+    func removeFromTheRowMenu(_ headings: Set<String>, from course: Course, autosave: SettingsAutosave?) {
+        if let edit = self.edit(in: course) {
+            endEdit(edit.id)
+            autosave?.fieldWasLeft(field: edit.id)
         }
-        selected.subtract(headings)
+        remove(headings, from: course)
     }
 
     /// − and Delete: the selected rows, or the one being typed in.
-    func removeSelected(from configuration: CourseConfiguration) {
-        if edit != nil {
-            // A new row only goes away; a renamed one is removed as it was.
-            cancelEdit(in: configuration)
-        }
-        remove(selected, from: configuration)
+    func removeSelected(from course: Course) {
+        // A new row only goes away; a renamed one is removed as it was.
+        cancelEdit(in: course)
+        remove(selected, from: course)
+    }
+
+    /// The page shows another working folder's course: what was typed is
+    /// written to its own course by `SettingsAutosave`, and none of it, nor
+    /// what was selected, is kept here.
+    func pageShowsAnotherCourse() {
+        edit = nil
+        storedBeforeTheEdit = nil
+        selected = []
     }
 
     /// The settings changed from outside the list (Edit > Undo or Redo): the
@@ -214,13 +250,26 @@ final class SuccessCriteriaHeadingsList {
         }
     }
 
-    private func begin(original: String?, text: String, in configuration: CourseConfiguration) {
+    /// Nothing is asked: Edit > Undo brings the rows back.
+    private func remove(_ headings: Set<String>, from course: Course) {
+        let before: [String] = course.configuration.successCriteriaHeadings
+        let kept: [String] = SuccessCriteriaHeadings.removing(headings, from: before)
+        if kept != before {
+            course.configuration.successCriteriaHeadings = SuccessCriteriaHeadings.inOrder(kept)
+        }
+        selected.subtract(headings)
+    }
+
+    private func begin(original: String?, text: String, in course: Course) {
         if let edit {
             endEdit(edit.id)
         }
-        storedBeforeTheEdit = configuration.values[SuccessCriteriaHeadingsList.key]
+        storedBeforeTheEdit = course.configuration.values[SuccessCriteriaHeadingsList.key]
         selected = []
-        edit = Edit(id: UUID(), original: original, headingsBefore: configuration.successCriteriaHeadings, text: text)
+        edit = Edit(
+            id: UUID(), course: course, original: original,
+            headingsBefore: course.configuration.successCriteriaHeadings, text: text
+        )
     }
 
     private func headingsWithWhatIsTyped(_ edit: Edit) -> [String] {

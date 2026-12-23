@@ -7,18 +7,19 @@ struct MyProgressSettingsView: View {
 
     // MARK: - Stored properties
 
-    @Bindable var configuration: CourseConfiguration
+    let course: Course
 
     @State var list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
 
     // MARK: - Body
 
     var body: some View {
+        @Bindable var configuration: CourseConfiguration = course.configuration
         Section {
             Toggle(CourseSettingsWording.myProgressInclude, isOn: $configuration.includesMyProgress)
                 .accessibilityLabel(Text(CourseSettingsWording.myProgressInclude))
                 .accessibilityIdentifier("myProgressToggle")
-            SuccessCriteriaHeadingsTable(configuration: configuration, list: list)
+            SuccessCriteriaHeadingsTable(course: course, list: list)
                 .disabled(!configuration.includesMyProgress)
         } header: {
             FormSectionHeader(CourseSettingsWording.myProgressHeader)
@@ -30,9 +31,32 @@ struct MyProgressSettingsView: View {
 /// in where they are.
 struct SuccessCriteriaHeadingsTable: View {
 
+    // MARK: - Types
+
+    /// The headings on screen and the course they are from: a change of one
+    /// means nothing without the other.
+    struct Shown: Equatable {
+
+        // MARK: - Stored properties
+
+        let course: Course
+
+        let headings: [String]
+
+        // MARK: - Functions
+
+        static func == (first: Shown, second: Shown) -> Bool {
+            return first.course === second.course && first.headings == second.headings
+        }
+    }
+
     // MARK: - Stored properties
 
-    let configuration: CourseConfiguration
+    /// The bordered box is as tall as a row. The space a row keeps above and
+    /// below its text is given back, so the box fits and no row moves.
+    static let spaceAroundARowsText: CGFloat = 4
+
+    let course: Course
 
     let list: SuccessCriteriaHeadingsList
 
@@ -56,8 +80,12 @@ struct SuccessCriteriaHeadingsTable: View {
 
     var selection: Binding<Set<String>> {
         return Binding(
-            get: { return list.selectedRowIDs() },
-            set: { (ids: Set<String>) in list.select(rowsWithIDs: ids, for: configuration) }
+            get: { return list.selectedRowIDs(for: course) },
+            set: { (ids: Set<String>) in
+                if isEnabled {
+                    list.select(rowsWithIDs: ids, for: course)
+                }
+            }
         )
     }
 
@@ -66,24 +94,31 @@ struct SuccessCriteriaHeadingsTable: View {
     var body: some View {
         // Worked out here and handed to the cells as values, never asked
         // from inside a cell (`StringListEditorView.nameTable`).
-        let rows: [ListTableRow] = list.rows(for: configuration)
-        let showsPlaceholders: Bool = list.showsPlaceholders(for: configuration)
-        let edit: SuccessCriteriaHeadingsList.Edit? = list.edit
-        VStack(alignment: .leading, spacing: 6) {
+        let rows: [ListTableRow] = list.rows(for: course)
+        let showsPlaceholders: Bool = list.showsPlaceholders(for: course)
+        let edit: SuccessCriteriaHeadingsList.Edit? = list.edit(in: course)
+        // A disabled `Table` does not dim its text by itself.
+        var textColour: Color = .primary
+        if !isEnabled {
+            textColour = Color(nsColor: .disabledControlTextColor)
+        } else if showsPlaceholders {
+            textColour = .secondary
+        }
+        return VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.headline)
             VStack(alignment: .leading, spacing: 0) {
-                table(rows: rows, showsPlaceholders: showsPlaceholders, edit: edit)
+                table(rows: rows, textColour: textColour, showsPlaceholders: showsPlaceholders, edit: edit)
                 ListAddRemoveFooter(
                     addLabel: "Add",
                     removeLabel: "Remove",
                     title: title,
-                    canRemove: list.canRemove(from: configuration),
+                    canRemove: list.canRemove(from: course),
                     onAdd: {
-                        list.add(to: configuration)
+                        list.add(to: course)
                     },
                     onRemove: {
-                        list.removeSelected(from: configuration)
+                        list.removeSelected(from: course)
                     },
                     isAdding: .constant(false)
                 ) {
@@ -112,15 +147,20 @@ struct SuccessCriteriaHeadingsTable: View {
                 autosave?.fieldWasLeft(field: edit.id)
             }
         }
-        .onChange(of: configuration.successCriteriaHeadings) { (before: [String], after: [String]) in
-            list.headingsChanged(from: before, to: after)
+        .onChange(of: Shown(course: course, headings: course.configuration.successCriteriaHeadings)) {
+            (before: Shown, after: Shown) in
+            if before.course.hasTheSameSettingsFile(as: after.course) {
+                list.headingsChanged(from: before.headings, to: after.headings)
+            } else {
+                list.pageShowsAnotherCourse()
+            }
         }
     }
 
     // MARK: - Functions
 
     func table(
-        rows: [ListTableRow], showsPlaceholders: Bool, edit: SuccessCriteriaHeadingsList.Edit?
+        rows: [ListTableRow], textColour: Color, showsPlaceholders: Bool, edit: SuccessCriteriaHeadingsList.Edit?
     ) -> some View {
         return Table(rows, selection: selection) {
             TableColumn(title) { (row: ListTableRow) in
@@ -128,7 +168,7 @@ struct SuccessCriteriaHeadingsTable: View {
                     field(for: edit)
                 } else {
                     Text(row.name)
-                        .foregroundStyle(showsPlaceholders ? .secondary : .primary)
+                        .foregroundStyle(textColour)
                         // VoiceOver says a placeholder is dimmed.
                         .disabled(showsPlaceholders)
                 }
@@ -140,29 +180,29 @@ struct SuccessCriteriaHeadingsTable: View {
         // The grey headings are not rows to select.
         .allowsHitTesting(!showsPlaceholders)
         .contextMenu(forSelectionType: String.self) { (ids: Set<String>) in
-            let headings: Set<String> = list.headings(ofRowsWithIDs: ids, for: configuration)
+            let headings: Set<String> = list.headings(ofRowsWithIDs: ids, for: course)
             if isEnabled && !headings.isEmpty {
                 if let heading = headings.first, headings.count == 1 {
                     Button("Rename") {
-                        list.rename(heading, in: configuration)
+                        list.rename(heading, in: course)
                     }
                     Divider()
                 }
                 Button("Remove", role: .destructive) {
-                    list.remove(headings, from: configuration)
+                    list.removeFromTheRowMenu(headings, from: course, autosave: autosave)
                 }
             }
         } primaryAction: { (ids: Set<String>) in
             // A double-click renames the row.
-            let headings: Set<String> = list.headings(ofRowsWithIDs: ids, for: configuration)
+            let headings: Set<String> = list.headings(ofRowsWithIDs: ids, for: course)
             if let heading = headings.first, headings.count == 1, isEnabled {
-                list.rename(heading, in: configuration)
+                list.rename(heading, in: course)
             }
         }
         .onDeleteCommand {
             // Delete does what − does.
-            if isEnabled && edit == nil && list.canRemove(from: configuration) {
-                list.removeSelected(from: configuration)
+            if isEnabled && edit == nil && list.canRemove(from: course) {
+                list.removeSelected(from: course)
             }
         }
         .accessibilityLabel(Text(title))
@@ -174,17 +214,18 @@ struct SuccessCriteriaHeadingsTable: View {
             title,
             text: Binding(
                 get: { return list.edit?.text ?? edit.text },
-                set: { (text: String) in list.type(text, in: configuration) }
+                set: { (text: String) in list.type(text, in: course) }
             )
         )
         .labelsHidden()
         .borderedTextField()
+        .padding(.vertical, -SuccessCriteriaHeadingsTable.spaceAroundARowsText)
         .focused($editWithTheKeyboard, equals: edit.id)
         .onSubmit {
             list.endEdit(edit.id)
         }
         .onExitCommand {
-            list.cancelEdit(in: configuration)
+            list.cancelEdit(in: course)
         }
         .onAppear {
             editWithTheKeyboard = edit.id
