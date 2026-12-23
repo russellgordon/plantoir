@@ -171,6 +171,13 @@ final class RealWriteRecordTests: XCTestCase {
             }
             XCTAssertFalse(words.contains("Another Plantoir"), words)
         }
+        // The end marker's own event can be among the lost ones: the same
+        // skip, not a failure that blames the app for ending early.
+        let noEnd: RealWriteRecord = RealWriteRecord(text: "watching\nmissed\n")
+        XCTAssertFalse(noEnd.stopsForNoKnownReason)
+        XCTAssertNotNil(noEnd.skipMessage(cannotTell: []))
+        XCTAssertTrue(RealWriteRecord(text: "watching\n").stopsForNoKnownReason)
+        XCTAssertFalse(RealWriteRecord(text: "watching\nfinished\n").stopsForNoKnownReason)
         let both: String = try XCTUnwrap(record.skipMessage(cannotTell: ["one thing"]))
         XCTAssertTrue(both.contains("one thing") && both.contains("macOS dropped some file events"), both)
     }

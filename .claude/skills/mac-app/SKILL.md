@@ -375,9 +375,11 @@ Ordinary rebuilding does not clear these. Clear them yourself and say so.
   wait for them. Run UI tests alone:
   `-only-testing:QuartzTeachersUITests`.
 - **The UI target runs with Plantoir open** — `StateDirectoryUITests` reads
-  the test copy's own record of what it wrote (#985), and skips only when
-  something changed that the record cannot answer for. A run alone proves more,
-  so do one before a release. A window of the open Plantoir that is moved while
+  the test copy's own record of what it wrote (#985), and skips when
+  something changed that the record cannot answer for, or when macOS dropped file
+  events, which a build running meanwhile can cause. `xcodebuild` still succeeds
+  then: read the line, which must say passed. A run alone proves more, so one is
+  a release step (`cut-release`, 2d). A window of the open Plantoir that is moved while
   a UI test runs may have its saved frame put back to where it was (#361).
   Every UI test launches through
   `IsolatedLaunch` with `--state-dir` (#154), so it no longer writes the real

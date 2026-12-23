@@ -35,6 +35,13 @@ struct RealWriteRecord {
 
     // MARK: - Computed properties
 
+    /// The record ends before the app did, and macOS did not say it had
+    /// dropped events: a failure. When it did, the end marker's own event may
+    /// be among the lost ones, and the test skips for that (`skipMessage`).
+    var stopsForNoKnownReason: Bool {
+        return isFinished == false && missedEvents == false
+    }
+
     /// Who may have changed a file that is not in `files`, with another
     /// Plantoir open. Never that copy for certain: nothing records what a
     /// program macOS starts for the app writes.

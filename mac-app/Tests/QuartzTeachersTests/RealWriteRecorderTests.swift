@@ -87,7 +87,7 @@ final class RealWriteRecorderTests: XCTestCase {
                 conditions.append(text == "#if DEBUG")
             } else if text.hasPrefix("#else") {
                 conditions[conditions.count - 1] = false
-            } else if text == "#endif" {
+            } else if text.hasPrefix("#endif") {
                 conditions.removeLast()
             } else if text.isEmpty == false && text.hasPrefix("//") == false {
                 result.append((text: text, isDebugOnly: conditions.contains(true)))
@@ -104,9 +104,11 @@ final class RealWriteRecorderTests: XCTestCase {
         for line in try productLines("Models/RealWriteRecorder.swift") {
             XCTAssertTrue(line.isDebugOnly, "outside #if DEBUG: \(line.text)")
         }
+        // The door's name is cut short: spelt whole, it would count as a
+        // caller in `RealHomeTripwireTests`, which reads strings too.
         let places: [(file: String, code: String)] = [
             (file: "Models/RealWriteRecorder.swift", code: "final class RealWriteRecorder {"),
-            (file: "Models/RealHome.swift", code: "static var realHomeForTheRecorder"),
+            (file: "Models/RealHome.swift", code: "static var realHomeFor"),
             (file: "Models/PlantoirDefaults.swift", code: "static func savedSettings("),
             (file: "App/PlantoirMain.swift", code: "RealWriteRecorder.startIfAsked("),
         ]

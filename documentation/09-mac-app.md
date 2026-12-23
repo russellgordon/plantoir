@@ -19088,7 +19088,8 @@ the listening process (`kFSEventStreamCreateFlagMarkSelf`). Measured
 The end is certain, not timed: the recorder finishes from `atexit`, after the
 whole quit path, by making an empty file in the state folder and waiting for
 that file's own event, which comes after every earlier one. Then it writes
-`finished`; without that line the test fails.
+`finished`; without that line the test fails, unless macOS said it dropped
+events, when the marker's own may be among them and the test skips.
 
 Once that event has come it looks again at the files still open and at every
 setting: a setting's notice is delivered on the main queue, so one changed on
@@ -19131,8 +19132,10 @@ that. A `CFPreferences` change put back before the end is seen by neither.
 
 **A run beside an open Plantoir proves less than one alone.** In the compared
 places, a child's leak, a leaked setting and a leak by a program macOS started
-fail the test alone, and only skip it beside another copy. So before a release, run this test once with no
-other Plantoir open.
+fail the test alone, and only skip it beside another copy. So each Mac release
+runs this test once with no other Plantoir open and nothing building, and it must
+read passed, not skipped: a skip leaves `xcodebuild` successful, and no gate runs
+this test (`cut-release`, step 2d).
 
 **AppKit's own bookkeeping is put back (#361, v1.4.1).** AppKit and SwiftUI
 write their window frames, split-view positions and open/save panel folders

@@ -149,7 +149,7 @@ final class StateDirectoryUITests: XCTestCase {
         // POSITIVE controls — what makes the negative half able to fail.
         let record: RealWriteRecord = RealWriteRecord(text: try String(contentsOf: recordURL, encoding: .utf8))
         XCTAssertTrue(record.isWatching, "The app under test never began recording its own writes.")
-        XCTAssertTrue(record.isFinished, "The record of the app's own writes stops before the app ended.")
+        XCTAssertFalse(record.stopsForNoKnownReason, "The record of the app's own writes stops before the app ended.")
         XCTAssertGreaterThanOrEqual(
             launch.trailLines().count, 1,
             "Nothing in the redirected trail at \(launch.trailURL.path): the app is not keeping its trail there."

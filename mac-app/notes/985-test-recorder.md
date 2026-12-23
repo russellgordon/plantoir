@@ -20,3 +20,9 @@ Reasons, measurements and what it can and cannot see: `documentation/09-mac-app.
 - **R2:** `testASettingChangedAndPutBackIsRecorded` pins the notice itself.
 - **R3, R4, R5:** wording: what no run sees; a recorded setting "changed while the app under test ran"; what comes after the last look.
 - **R6:** `testTheRecorderIsInADebugBuildOnly`.
+
+## Fix round 3 (confirmation of df37c7114)
+
+- **C0:** the DEBUG scan no longer spells the recorder's door whole, which `RealHomeTripwireTests` counted as a second caller. **C4:** `#endif // note` closes a condition too.
+- **C1:** a record with `missed` and no `finished` skips instead of failing (`testARecordThatLostFileEventsIsNeverAPass`).
+- **C2, C3:** the release step is `cut-release` 2d; the skill and the documentation say when it skips.
