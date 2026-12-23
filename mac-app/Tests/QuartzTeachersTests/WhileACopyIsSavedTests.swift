@@ -156,9 +156,10 @@ final class WhileACopyIsSavedTests: XCTestCase {
     }
 
     /// Asked for a rebuild while a folder of the course is being renamed,
-    /// the assistant answers with the rename's own sentence, never that the
-    /// preview did not build (Round 43 number 69;
-    /// `undo.wording.renameFolderUnderWay`).
+    /// the built-in assistant answers with the rename's own sentence, never
+    /// that the preview did not build (`undo.wording.renameFolderUnderWay`).
+    /// An outside assistant is another program and cannot see the rename:
+    /// it is not covered here (Round 43 number 69 is still open for it).
     func testTheAssistantsRebuildDuringAFolderRenameSaysTheRename() async throws {
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         defer { try? FileManager.default.removeItem(at: made.root) }
