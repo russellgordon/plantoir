@@ -708,6 +708,86 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal("re-dated 1 class and what they use", Assert.Single(history.Entries).Description);
     }
 
+    /// <summary>
+    /// Every case of <c>class-planning.json</c>, <c>reDatingASection.reportedCounts</c>,
+    /// RUN through the tool: the reply counts the dates written, so a class
+    /// whose date was already right and was only hidden is not said to be
+    /// re-dated (the mac's <c>testReDatingReportsWhatMovedAsTheContractSays</c>).
+    /// MUST FAIL with every changed class counted.
+    /// </summary>
+    [Fact]
+    public void AReDatesReplyCountsTheDatesWrittenInEveryContractCase()
+    {
+        JsonArray cases = ContractLoader.LoadJson("class-planning.json")["reDatingASection"]!["reportedCounts"]!["cases"]!.AsArray();
+        Assert.Contains(cases, one => ((string)one!["name"]!).Contains("only hidden"));
+        string classFolder = Path.Combine(Course, "section1", "All Classes");
+        string sharedFolder = Path.Combine(Course, "Concepts");
+        foreach (JsonNode? one in cases)
+        {
+            string name = (string)one!["name"]!;
+            Directory.Delete(classFolder, recursive: true);
+            Directory.CreateDirectory(classFolder);
+            if (Directory.Exists(sharedFolder)) Directory.Delete(sharedFolder, recursive: true);
+            Directory.CreateDirectory(sharedFolder);
+            foreach (JsonNode? page in one["classes"]!.AsArray())
+                File.WriteAllText(Path.Combine(classFolder, (string)page!["title"]! + ".md"),
+                    $"---\npublish: true\ncreated: {(string)page["date"]!}T07:00:00.000-0400\n---\nBody.\n{LinksOf(page)}");
+            foreach (JsonNode? page in one["pages"]!.AsArray())
+                File.WriteAllText(Path.Combine(sharedFolder, (string)page!["title"]! + ".md"),
+                    $"---\npublishForSection1: {((bool?)page["visible"] == true ? "true" : "false")}\n" +
+                    $"createdSection1: {(string)page["date"]!}T07:00:00.000-0400\n---\nBody.\n{LinksOf(page)}");
+            var meetings = new List<DateOnly>();
+            foreach (JsonNode? day in one["timetable"]!.AsArray()) meetings.Add(DateOnly.Parse((string)day!, System.Globalization.CultureInfo.InvariantCulture));
+            TimetableMemory.Write(Folder, "ICS3U", 1, meetings.ToArray(), "typed in by hand", new DateOnly(2026, 9, 8));
+
+            CallToolResult answered = new PlantoirTools(Workspace())
+                .ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default, pages: null, meetings: null,
+                               firstDay: "", startYear: 0, website: "", rollover: "")
+                .GetAwaiter().GetResult();
+            string said = string.Join("\n", answered.Content.OfType<TextContentBlock>().Select(block => block.Text));
+
+            JsonNode expect = one["expect"]!;
+            int classes = (int)expect["classesReDated"]!, pages = (int)expect["pagesTheyUseReDated"]!;
+            string wanted = (string)expect["sentence"]! switch
+            {
+                "reDated" => AssistWording.ReDated(classes, pages),
+                "reDatedOnlyPagesTheyUse" => AssistWording.ReDatedOnlyPagesTheyUse(pages),
+                _ => AssistWording.EveryPageIsAlreadyOnItsDay("ICS3U", "1"),
+            };
+            Assert.True(said.StartsWith(wanted, StringComparison.Ordinal), $"{name}: expected “{wanted}”, got: {said}");
+            // The plan is not empty in this case: the class was hidden, so the reply is ApplyReDate's.
+            if (name.Contains("only hidden"))
+                Assert.Contains("publish: false", File.ReadAllText(Path.Combine(classFolder, "Unit 1, Day 2.md")));
+        }
+
+        static string LinksOf(JsonNode page)
+        {
+            string links = "";
+            if (page["links"] is JsonArray titles)
+                foreach (JsonNode? title in titles) links += $"[[{(string)title!}]]\n";
+            return links;
+        }
+    }
+
+    /// <summary>
+    /// The list of recent changes names a re-date's course and section after
+    /// its clause, as the mac's <c>AssistChange.description</c> does for a
+    /// place that has not named them (<c>AssistChangeHistory.swift</c>
+    /// 102-107); "undo that" keeps the bare clause. MUST FAIL with the bare
+    /// clause in the list.
+    /// </summary>
+    [Fact]
+    public void TheListOfRecentChangesNamesAReDatesCourseAndSection()
+    {
+        var history = new UndoHistory();
+        var tools = new PlantoirTools(Workspace(history: history));
+        tools.ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default, pages: null, meetings: null,
+                            firstDay: "", startYear: 0, website: "", rollover: "").GetAwaiter().GetResult();
+
+        Assert.Contains(" — re-dated 1 class and what they use in ICS3U Section 1 (", tools.ListRecentChanges());
+        Assert.Equal("re-dated 1 class and what they use", history.Undo().Description);
+    }
+
     /// <summary>The mac's three forms, by how many classes' dates were written (<c>SectionReDatePlanner.swift</c> 355-361).</summary>
     [Theory]
     [InlineData(0, "re-dated what the classes use")]
