@@ -871,7 +871,7 @@ class CourseConfiguration {
     // courseConfigKeys (print_*) and shared-rules.json → printablePages.corners.
     // The getters NEVER write: an unknown blank or place reads as nothing or
     // the default, and stays in the file until the teacher changes the setting
-    // (savingSettings.whatEnablesSave.freshOpenCases).
+    // (mac-app/Tests/Goldens/course-settings-shapes.json).
 
     /// The places a school name or course code can print.
     nonisolated static let printPlaces: [String] = ["header_left", "footer_left", "none"]
@@ -2076,11 +2076,9 @@ class CourseConfiguration {
 
     /// True when the in-memory values differ from what was last saved.
     ///
-    /// Compared over EVERY top-level key, course-wide and per-section alike
-    /// (`contracts/shared-rules.json` → `savingSettings.whatEnablesSave`).
-    /// #373 reported a per-section change that did not enable Save; this
-    /// comparison was measured right in both directions (#364, #373), and
-    /// the cases pin it.
+    /// Compared over EVERY top-level key, course-wide and per-section alike,
+    /// and measured right in both directions (#364, #373); `SaveEnablesTests`
+    /// pins it.
     var hasUnsavedChanges: Bool {
         guard let savedDecoded = try? JSONSerialization.jsonObject(with: lastSavedData) else {
             return true
