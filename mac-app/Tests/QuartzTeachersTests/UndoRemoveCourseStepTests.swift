@@ -1,7 +1,7 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// u7-3 of #899: Remove Course… and Remove Section are each ONE step. The
+/// u7-3 of #899: Remove Course and Remove Section are each ONE step. The
 /// archive is made first, as before; then the folder is taken out as a
 /// `removeTree` held by that archive (u7-2's `heldBy`), with each deploy
 /// set for later that the removal cancels as an `external` op and the

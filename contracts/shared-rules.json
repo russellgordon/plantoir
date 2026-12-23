@@ -5078,7 +5078,9 @@
       ]
     },
     "wording": {
-      "confirmationSectionRemoved": "Section {section} is set to deploy on its own. Removing it turns that off.",
+      "turnedOffBanner": "{what} was set to deploy on its own. That is now turned off. To take this back, choose Edit > Undo.",
+      "turnedOffBannerDismiss": "Dismiss",
+      "turnedOffBannerRule": "#1002 (Russell, Round 42 numbers 3 and 22 of 2026-12-12-RULINGS-pm, 2026-12-22): Remove Course and Remove Section ask nothing, since Edit > Undo takes them back; only a whole course open in Obsidian is still asked (undo.wording.removeCourseObsidianQuestion). When the removal turned off a deploy set for later, turnedOffBanner shows across the top of the window, with turnedOffBannerDismiss; when it turned none off, or did not happen, nothing shows. {what} is the course ('ICS3U') when the whole course was removed, however many of its sections had a deploy set, and the course and section ('ICS3U Section 2') when one section was. Removing a course's only section removes the course, so it is named as the course. The banner belongs to the window's working folder, not to a row: choosing another row leaves it there, and a second such removal adds a banner of its own. It stays until the teacher dismisses it, after Undo too ('Banner stays until dismissed by the user'), and goes when the window opens another working folder. It shows after the Obsidian question as well. Restoring an archived course or section asks nothing either (number 4), and what was restored is selected (number 24); restoring a backup still asks.",
       "confirmationCourseRemovedOneSection": "{sections} of {course} is set to deploy on its own. Removing {course} turns that off.",
       "confirmationCourseRemovedSeveralSections": "{sections} of {course} are set to deploy on their own. Removing {course} turns that off.",
       "couldNotTurnItOffOneSection": "{sections} of {course} is set to deploy on its own, and Plantoir could not turn that off — so nothing has been removed. Turn off the scheduled deploy from the section’s menu, then try again.",
@@ -5093,7 +5095,7 @@
         "7": "1 week",
         "14": "2 weeks"
       },
-      "rule": "{sections} renders as 'Section 1' or 'Sections 1 and 2', the same listing a rename uses. The singular and the plural are separate strings rather than one string with a verb placeholder, for the reason assist-wording's linkedClassWasLeftAlone / linkedClassesWereLeftAlone are a pair: one rendering cannot show both branches, and a contract holding half a sentence is a contract the other platform has to finish by guessing. NOTHING is said after a cancel that WORKED - the confirmation already said it would happen, and a second alert saying it did is noise. A rename shows one because a rename's confirmation never mentions the schedule. removalFailedAfterTurningItOffOneSection and removalFailedAfterTurningItOffSeveralSections are reached on Windows only, until its copy of #899 u7-3: on the Mac a removal turns its deploys off in the same step that takes the folder out, all or none, so a removal that fails leaves them set and says only its reason (order).",
+      "rule": "{sections} renders as 'Section 1' or 'Sections 1 and 2', the same listing a rename uses. The singular and the plural are separate strings rather than one string with a verb placeholder, for the reason assist-wording's linkedClassWasLeftAlone / linkedClassesWereLeftAlone are a pair: one rendering cannot show both branches, and a contract holding half a sentence is a contract the other platform has to finish by guessing. The two confirmation sentences are said only inside the Obsidian questions (undo.wording.removeCourseObsidianQuestionWithScheduledDeploys and its Redo twin) since #1002: a removal asks nothing else, and turnedOffBanner says afterwards what was turned off. No alert is shown after a cancel that WORKED. removalFailedAfterTurningItOffOneSection and removalFailedAfterTurningItOffSeveralSections are reached on Windows only, until its copy of #899 u7-3: on the Mac a removal turns its deploys off in the same step that takes the folder out, all or none, so a removal that fails leaves them set and says only its reason (order).",
       "machineryCheck": "No 'job', 'agent', 'plist', 'launchd', 'task' or 'scheduler' in any sentence above. 'Scheduled deploy' is the teacher's name for it."
     },
     "whatWasRejected": [
@@ -28490,7 +28492,7 @@
         ]
       },
       {
-        "why": "A section of a course kept for reference, with a deploy still recorded as scheduled: neither Schedule nor Cancel — nothing deploys from a kept course, its section row's context menu offers neither, and the menu bar may not disagree with it (the director's ruling on #457's implementation review; Plantoir turns such a schedule off itself, ScheduledDeployCleanup). Deploy is greyed even though nothing else is running; Preview is not. Remove Section is greyed too: interface.whatIsWithheld withholds \"Remove Section N (removing the whole course stays)\", and until the HIG sweep (#457 item 4) this case wrongly listed it; Remove Course… stays live on the course.",
+        "why": "A section of a course kept for reference, with a deploy still recorded as scheduled: neither Schedule nor Cancel — nothing deploys from a kept course, its section row's context menu offers neither, and the menu bar may not disagree with it (the director's ruling on #457's implementation review; Plantoir turns such a schedule off itself, ScheduledDeployCleanup). Deploy is greyed even though nothing else is running; Preview is not. Remove Section is greyed too: interface.whatIsWithheld withholds \"Remove Section N (removing the whole course stays)\", and until the HIG sweep (#457 item 4) this case wrongly listed it; Remove Course stays live on the course.",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -28553,7 +28555,7 @@
         ]
       },
       {
-        "why": "An archived row: restored from File ▸ Restore from Archive…, deleted from Course ▸ Delete Archive.",
+        "why": "An archived row: restored from File ▸ Restore from Archive, deleted from Course ▸ Delete Archive.",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -29277,7 +29279,7 @@
       "One 'Actions' menu for everything (Russell, 2026-10-07): a menu whose half applies to courses and half to sections, with no name for either, is where things go to be lost.",
       "A menu per window kind, swapped in as the window in front changes (rejected as Canopy rejected it, documentation/09-mac-app.md): the menu bar is the app's command memory, and a menu that changes its NAME with focus cannot be learned.",
       "Hiding items that do not apply to the selection, the way the context menus do: the menu bar's items would come and go with every click.",
-      "The same verb in both subject menus acting on the same thing (the plan review, #457 item 4 — 'no word appears twice'): New Course is in File only, the backup's restore is 'Restore from Backup…' so it is not File's 'Restore from Archive…', and the Revise and folder group appears in both menus only because the two act on different rows and only one is ever live.",
+      "The same verb in both subject menus acting on the same thing (the plan review, #457 item 4 — 'no word appears twice'): New Course is in File only, the backup's restore is 'Restore from Backup…' so it is not File's 'Restore from Archive', and the Revise and folder group appears in both menus only because the two act on different rows and only one is ever live.",
       "Leaving the menu items live under a sheet and relying on each action's own refusal: several actions have none (Delete Backup, Copy a Page), and those that do would say it in a second alert behind the first.",
       "#457 batch B: hiding the assistant's functions on a course kept for reference or while a deploy runs - the menu bar greys, as every other item does; the section row's context menu hides them, as it hides every item that does not apply.",
       "#457 batch B: ⌘Z on Undo Last Change - it belongs to text editing in the Edit menu, and a key that takes back a page change from inside a text field is a surprise nobody could undo."
@@ -29435,7 +29437,7 @@
     ]
   },
   "sidebarDeleteKey": {
-    "note": "GitHub #457 item 4 (the HIG sweep; Russell, 2026-10-08: yes). The Delete key on a selected sidebar row asks to remove or delete it, as in Finder and Mail. It RUNS THE MENU ITEM named here: that item's own enablement (subjectMenus) decides whether anything happens, and its own action asks the same question the menu bar, the row's context menu and the − button ask. Nothing is removed without that question. Where the item is greyed — a section of a course kept for reference, anything under a sheet, a course whose copy is being zipped — the key beeps, as a greyed menu item's key does.",
+    "note": "GitHub #457 item 4 (the HIG sweep; Russell, 2026-10-08: yes). The Delete key on a selected sidebar row asks to remove or delete it, as in Finder and Mail. It RUNS THE MENU ITEM named here: that item's own enablement (subjectMenus) decides whether anything happens, and its own action does what the menu bar, the row's context menu and the − button do. Since #1002 (Round 42 number 3) removing a course or a section asks nothing, unless the course is open in Obsidian: it goes to Archived at once and Edit > Undo takes it back. Where the item is greyed — a section of a course kept for reference, anything under a sheet, a course whose copy is being zipped — the key beeps, as a greyed menu item's key does.",
     "rule": "Delete on the row → the item. Inside a text field the key edits the text, never this: it is not a key equivalent on the menu item, because a menu key equivalent is matched before the field editor and would take ⌫ (and ⌘⌫, delete to the start of the line) from every field in the window.",
     "cases": [
       { "row": "course", "item": "removeCourse" },
@@ -29447,7 +29449,7 @@
     ],
     "rejected": [
       "⌘⌫ (or ⌫) as the menu items' key equivalent: matched before the field editor, it would delete a course from inside a text field where the teacher meant to delete a word.",
-      "Removing without the question, Finder-style straight to an undoable place: removal archives and a backup's deletion is real, and neither has an undo in the window — the question IS the safety net."
+      "Keeping the question before a course or a section is removed (#457's rule until #1002): removal archives, and Edit > Undo takes it back, so the question guarded nothing."
     ]
   },
   "printablePages": {
@@ -55310,7 +55312,7 @@
       "removeCourseObsidianHoldButton": "Close Obsidian and Remove",
       "removeCourseObsidianDidNotClose": "Plantoir did not remove this course, because Obsidian is still open. Close Obsidian, then choose Remove Course again.",
       "redoRemoveCourseObsidianDidNotClose": "Plantoir did not redo Remove Course, because Obsidian is still open. Close Obsidian, then choose Edit > Redo again.",
-      "removeCourseObsidianWhy": "#1092, Round 37 number 10 of 2026-12-12-RULINGS-pm (2026-12-17, \"Ask both times\"): Remove Course, and Redo Remove Course, ask only when the course is open in Obsidian (FolderActions.openVaultWouldBeStranded, the rename's test), titled undoObsidianHoldTitle; Redo's button is undoObsidianHoldRedoButton, Cancel on Escape on both. In place of Remove Course's own question, never after it. On yes Obsidian is quit first and nothing is written, the archive included, until it has gone; still running: removeCourseObsidianDidNotClose (title renameCourseObsidianDidNotCloseTitle) and nothing is changed. Redo's sentence follows redoRenameCourseObsidianDidNotClose's pattern. Round 38 number 2 (2026-12-18): removeCourseObsidianQuestionWithScheduledDeploys. When the course has a deploy set for later in this working folder (the same condition as the plain \"Remove …?\" question's warning), Remove Course's Obsidian question is this in place of removeCourseObsidianQuestion; {scheduledDeploys} is the plain question's own sentence, scheduledDeployCancellation's wording.confirmationCourseRemovedOneSection or confirmationCourseRemovedSeveralSections, filled the same way. Without one, removeCourseObsidianQuestion as it is. Round 39 number 3 (2026-12-18): when the course has a deploy set for later in this working folder at the Redo (the same condition as Remove Course's), Redo Remove Course's Obsidian question is redoRemoveCourseObsidianQuestionWithScheduledDeploys, with {scheduledDeploys} filled the same way as Remove Course's; without one, redoRemoveCourseObsidianQuestion as it is.",
+      "removeCourseObsidianWhy": "#1092, Round 37 number 10 of 2026-12-12-RULINGS-pm (2026-12-17, \"Ask both times\"): Remove Course, and Redo Remove Course, ask only when the course is open in Obsidian (FolderActions.openVaultWouldBeStranded, the rename's test), titled undoObsidianHoldTitle; Redo's button is undoObsidianHoldRedoButton, Cancel on Escape on both. It is the only question Remove Course asks (#1002). On yes Obsidian is quit first and nothing is written, the archive included, until it has gone; still running: removeCourseObsidianDidNotClose (title renameCourseObsidianDidNotCloseTitle) and nothing is changed. Redo's sentence follows redoRenameCourseObsidianDidNotClose's pattern. Round 38 number 2 (2026-12-18): removeCourseObsidianQuestionWithScheduledDeploys. When the course has a deploy set for later in this working folder (the condition scheduledDeployCancellation's turnedOffBanner has too), Remove Course's Obsidian question is this in place of removeCourseObsidianQuestion; {scheduledDeploys} is scheduledDeployCancellation's wording.confirmationCourseRemovedOneSection or confirmationCourseRemovedSeveralSections, filled the same way. Without one, removeCourseObsidianQuestion as it is. Round 39 number 3 (2026-12-18): when the course has a deploy set for later in this working folder at the Redo (the same condition as Remove Course's), Redo Remove Course's Obsidian question is redoRemoveCourseObsidianQuestionWithScheduledDeploys, with {scheduledDeploys} filled the same way as Remove Course's; without one, redoRemoveCourseObsidianQuestion as it is.",
       "editUndoRefusedChangedSince": "Plantoir did not undo {action}, because “{page}” has been changed since then. Nothing was changed.",
       "editRedoRefusedChangedSince": "Plantoir did not redo {action}, because “{page}” has been changed since then. Nothing was changed.",
       "editUndoEarlierChangesGone": "Earlier changes can no longer be undone. To get an earlier version back, restore the course from a backup.",

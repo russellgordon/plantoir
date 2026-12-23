@@ -1068,18 +1068,6 @@
    "windows": null,
    "raw": false
   },
-  "rename-remove-2": {
-   "page": "rename-remove",
-   "shows": "The Remove question",
-   "labels": [
-    "Remove"
-   ],
-   "expectText": [],
-   "awaiting_capture": true,
-   "setup": "",
-   "windows": null,
-   "raw": false
-  },
   "working-folder-1": {
    "page": "working-folder",
    "shows": "Plantoir's window with no working folder open, showing Choose Your Working Folder",

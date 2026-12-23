@@ -805,7 +805,7 @@ nonisolated final class JournaledStep: Sendable {
 
     /// Plans the folder at `url` to be TAKEN OUT as one `removeTree` whose
     /// content the zip at `zipURL` holds, at `inZip` inside it (#899 u7-3,
-    /// u7-2's `heldBy`): Remove Course… and Remove Section, whose archive
+    /// u7-2's `heldBy`): Remove Course and Remove Section, whose archive
     /// is made first and stays in Archived. The listing is read now, by the
     /// rule for `url`'s path, and it is the listing the step records, so a
     /// file changed between now and `make()` refuses the step; the zip's
@@ -1614,7 +1614,7 @@ extension JournaledStep {
         var plannedFolderMoves: [(from: URL, to: URL, listingSha: String)] = []
 
         /// Each folder planned to be TAKEN OUT whose content a zip Plantoir has
-        /// just made holds (#899 u7-3: Remove Course… and Remove Section), as
+        /// just made holds (#899 u7-3: Remove Course and Remove Section), as
         /// one `removeTree` carrying `heldBy` (u7-2), in the order planned. The
         /// list keeps only the folder's listing; Undo makes it from the zip.
         var plannedHeldRemovals: [(

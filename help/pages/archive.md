@@ -28,9 +28,9 @@ Removing a course or a section does not delete it. Plantoir moves it to {{contro
 {{picture:archive-1}}
 alt: The sidebar with the Archived group, and a removed course listed in it.
 
-2. Choose {{menu:restoreFromArchive}}, or right-click the row and choose {{control:sidebarRowRestoreMenuItem}}. A question opens.
-3. Read the question. For a course, it says the course will be put back into {{control:sidebarCoursesAndClubsGroup}} and will no longer be listed as archived. For a section, it says the section will be put back into its course.
-4. Press {{control:sidebarRestoreQuestionRestoreButton}}.
+2. Choose {{menu:restoreFromArchive}}, or right-click the row and choose {{control:sidebarArchivedRestoreMenuItem}}.
+
+A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. It is selected in the sidebar, and is no longer listed as archived.
 
 ## Keep an archived course for reference instead
 

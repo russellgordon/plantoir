@@ -865,7 +865,7 @@ nonisolated enum ReferenceShelfStore {
         }
     }
 
-    /// Plans the forgetting of a course being REMOVED (Remove Course…) into
+    /// Plans the forgetting of a course being REMOVED (Remove Course) into
     /// the removal's own step (#899 u7-3), so its folder name, freed by the
     /// step, carries no group to the next course given it, and Undo Remove
     /// Course puts its placement back with the folder. The same change as

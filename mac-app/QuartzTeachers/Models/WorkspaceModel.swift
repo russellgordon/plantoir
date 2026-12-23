@@ -504,8 +504,13 @@ class WorkspaceModel {
     /// Courses and sections the teacher has removed, newest first.
     var archivedItems: [ArchivedItem] = []
 
-    /// The archived item a confirmation is being shown for, if any.
-    var restoreRequest: ArchivedItem?
+    /// The course Remove Course asks about, open in Obsidian; nothing else
+    /// about a removal is asked (#1002).
+    var removalRequest: RemovalRequest?
+
+    /// The bands saying which removals turned off a deploy set for later,
+    /// oldest first. Each stays until the teacher dismisses it.
+    var turnedOffDeployBanners: [TurnedOffDeployBanner] = []
 
     /// The archive a drive with no Trash asks about (#899 U5c).
     var archiveDeleteForGoodRequest: ArchivedItem?
@@ -1464,7 +1469,8 @@ class WorkspaceModel {
         // Confirmations waiting on an answer about a particular archive,
         // backup or course. Each holds something from the old folder, so
         // answering one after the window has moved would act there.
-        restoreRequest = nil
+        removalRequest = nil
+        turnedOffDeployBanners = []
         archiveDeleteForGoodRequest = nil
         backupRestoreRequest = nil
         backupDeleteForGoodRequest = nil
@@ -2696,7 +2702,11 @@ class WorkspaceModel {
         }
         selection = nil
         reloadCourses()
+        // Unfolded first: a selected row inside a shut course or a shut
+        // reference group is a row nobody can see (Round 42 number 24).
+        revealReferenceCourse(folderName: item.courseCode)
         if let sectionNumber = item.sectionNumber {
+            expandedCourseCodes.insert(item.courseCode)
             selection = SidebarSelection.section(item.courseCode, sectionNumber)
         } else {
             selection = SidebarSelection.course(item.courseCode)
@@ -2738,7 +2748,7 @@ class WorkspaceModel {
         return isBeingCopied(courseCode) || longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
     }
 
-    /// Whether Restore… for an archive of this course waits: a Rename
+    /// Whether Restore for an archive of this course waits: a Rename
     /// folder of the course is under way in any window (#909). A section's
     /// archive goes back into the course the rename is changing.
     func restoreFromArchivedWaits(_ courseCode: String) -> Bool {

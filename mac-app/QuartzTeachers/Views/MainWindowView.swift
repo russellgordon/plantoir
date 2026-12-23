@@ -38,6 +38,13 @@ struct MainWindowView: View {
                     // The path bar sits under the content, spanning the
                     // detail column, exactly where Finder puts its own.
                     VStack(spacing: 0) {
+                        // Above whatever is selected: a banner is about the
+                        // working folder, not a row (#1002).
+                        ForEach(workspace.turnedOffDeployBanners) { banner in
+                            TurnedOffDeployNoticeView(sentence: banner.sentence) {
+                                workspace.dismiss(banner)
+                            }
+                        }
                         detailView
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         // The note about a synced folder the window
@@ -185,8 +192,8 @@ struct MainWindowView: View {
                 } description: {
                     Text("\(item.subtitle). It is not part of your courses until you restore it.")
                 } actions: {
-                    Button("Restore…") {
-                        workspace.restoreRequest = item
+                    Button("Restore") {
+                        workspace.restore(item)
                     }
                     // The accent only while it can be pressed (#457); it
                     // waits for a Rename folder of the course (#909).

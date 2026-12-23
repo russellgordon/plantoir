@@ -4,7 +4,7 @@ import XCTest
 /// A whole-course restore through the SAME entries the menus call (#909,
 /// after the implementation review): `WorkspaceModel.restoreBackup` for
 /// Restore from Backup…, and `WorkspaceModel.restore(_:)` for File ▸
-/// Restore from Archive…, each on a temporary working folder.
+/// Restore from Archive, each on a temporary working folder.
 ///
 /// Why this file exists: the review's W1 found that every whole-course
 /// restore from Backups refused itself with `anotherRestoreUnderWay`, after
@@ -50,7 +50,7 @@ final class WholeCourseRestoreDoorTests: XCTestCase {
         XCTAssertFalse(fixture.trailText().contains("did not go ahead"), fixture.trailText())
     }
 
-    /// File ▸ Restore from Archive…, end to end: a whole course archived and
+    /// File ▸ Restore from Archive, end to end: a whole course archived and
     /// removed comes back, staged, and the archive is used up.
     func testRestoreFromArchiveThroughTheMenusEntryPutsTheCourseBack() async throws {
         let fixture: WholeCourseFixture = try WholeCourseFixture()
