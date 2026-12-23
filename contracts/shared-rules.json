@@ -23177,6 +23177,9 @@
     "printingSampleTitle": "Page title",
     "sectionSettingsHeader": "Section Settings",
     "settingsForLabel": "Settings for",
+    "myProgressHeader": "My progress",
+    "myProgressInclude": "Include the My progress page",
+    "myProgressHeadingsLabel": "Success criteria headings",
     "sectionPreviewWelcome": "Welcome! This is where to find today’s class and everything we have done so far.",
     "sectionPreviewWelcomeLink": "today’s class",
     "sectionPreviewStart": "Start with {unitWord} 2, Day 1.",
@@ -38738,8 +38741,8 @@
     "why": "Russell, 2026-10-16: a student who ticks the items under a page's success criteria should see, in one place and for their eyes only, how they are doing across every page they have worked through.",
     "config": {
       "keys": {
-        "include_my_progress": "Whether a section gets the page. Read EXACTLY as include_curriculum_coverage is (#545 plan review F4, the director's ruling): a boolean, or a per-section map - {\"sections\": {\"section2\": false}}, then {\"section2\": false}, then {\"default\": false} - the section's own entry first. Absent, or a map that says nothing about the section, is ON. No app writes it yet (#595); both builds honour it when present.",
-        "success_criteria_headings": "The headings that count, as a list of strings. A list with at least one heading that is not blank REPLACES the defaults; absent, not a list, or nothing but blanks gives the defaults. Entries that are not strings are left out. Compared normalised (headings.rule). No app writes it yet (#595)."
+        "include_my_progress": "Whether a section gets the page. Read EXACTLY as include_curriculum_coverage is (#545 plan review F4, the director's ruling): a boolean, or a per-section map - {\"sections\": {\"section2\": false}}, then {\"section2\": false}, then {\"default\": false} - the section's own entry first. Absent, or a map that says nothing about the section, is ON. Course Settings writes a plain boolean (settings, below).",
+        "success_criteria_headings": "The headings that count, as a list of strings. A list with at least one heading that is not blank REPLACES the defaults; absent, not a list, or nothing but blanks gives the defaults. Entries that are not strings are left out. Compared normalised (headings.rule). Course Settings writes the teacher's own rows (settings, below)."
       },
       "cases": [
         {
@@ -38945,6 +38948,38 @@
             "I can"
           ]
         }
+      ]
+    },
+    "settings": {
+      "why": "#595; Russell 2026-12-22 and 2026-12-23, Round 42 rulings 18, 35 and 45, Round 43 rulings 71, 77, 78 and 106.",
+      "where": "Course Settings, a group of its own right after Marks (courseSettingsWording.myProgressHeader): the switch (myProgressInclude), then the list (myProgressHeadingsLabel, above it; no column heading). The list is greyed while the switch is off, as the coverage map's second switch is.",
+      "switch": "Shows what the build reads for section 1 (config.keys.include_my_progress). A press writes one plain boolean, which replaces a per-section map written by hand.",
+      "list": "Shows the teacher's own headings, in alphabetical order whatever order the file has them in. With none (config: absent, empty, or nothing but blanks) it shows headings.defaults in grey, in the same order, as placeholders: they cannot be selected, renamed or removed, and nothing is said about them. They are never written to the file.",
+      "gestures": "+ adds a row already being typed in; the placeholders leave the list while it is. - removes every selected row, as Delete does, asks nothing, and is greyed while nothing is selected. A row is renamed in place. No dragging. Undo of a removal brings every row back, selected; Redo removes the same ones.",
+      "whenAnEditEnds": "The text is trimmed and takes its alphabetical place, selected. A heading with no words in it (by headings.rule) is not kept, and neither is one that is the same, by headings.rule, as another row: a new row goes away (the row it repeats is selected), a renamed row goes back to what it was. When nothing has changed nothing is written, so an absent key stays absent. Rows not touched are left as they are.",
+      "removingTheLast": "The file's list is empty, and the placeholders show again.",
+      "order": {
+        "rule": "As the Finder and File Explorer order names: case and accents do not separate, and numbers count as numbers.",
+        "cases": [
+          {"name": "case does not separate", "headings": ["success criteria", "Learning goals", "I can"], "inOrder": ["I can", "Learning goals", "success criteria"]},
+          {"name": "accents do not separate", "headings": ["Fin", "Évaluation", "Devoirs"], "inOrder": ["Devoirs", "Évaluation", "Fin"]},
+          {"name": "numbers count as numbers", "headings": ["Goal 10", "Goal 2"], "inOrder": ["Goal 2", "Goal 10"]},
+          {"name": "Plantoir's own", "headings": ["Test of success", "Tests of success", "Success criteria"], "inOrder": ["Success criteria", "Test of success", "Tests of success"]}
+        ]
+      },
+      "casesHow": "before and after are success_criteria_headings in the file (null: the key is absent). One action is made: add (what is typed in a new row), rename (from, then what is typed) or remove (the rows selected). shown is what the list then shows, placeholders whether those are the grey ones, selected the rows selected.",
+      "cases": [
+        {"name": "the first heading replaces the placeholders", "before": null, "add": "I can", "after": ["I can"], "shown": ["I can"], "placeholders": false, "selected": ["I can"]},
+        {"name": "a new heading takes its place", "before": ["Learning goals"], "add": " I can ", "after": ["I can", "Learning goals"], "shown": ["I can", "Learning goals"], "placeholders": false, "selected": ["I can"]},
+        {"name": "one of Plantoir's own, typed by the teacher", "before": null, "add": "Success criteria", "after": ["Success criteria"], "shown": ["Success criteria"], "placeholders": false, "selected": ["Success criteria"]},
+        {"name": "a blank new row is not kept", "before": null, "add": "  ", "after": null, "shown": ["Success criteria", "Test of success", "Tests of success"], "placeholders": true, "selected": []},
+        {"name": "a repeated heading is not added twice", "before": ["I can", "Learning goals"], "add": "i CAN:", "after": ["I can", "Learning goals"], "shown": ["I can", "Learning goals"], "placeholders": false, "selected": ["I can"]},
+        {"name": "a renamed heading moves to its place", "before": ["I can", "Learning goals"], "rename": ["I can", "Today I can"], "after": ["Learning goals", "Today I can"], "shown": ["Learning goals", "Today I can"], "placeholders": false, "selected": ["Today I can"]},
+        {"name": "a heading may be renamed to another spelling of itself", "before": ["I can"], "rename": ["I can", "I Can:"], "after": ["I Can:"], "shown": ["I Can:"], "placeholders": false, "selected": ["I Can:"]},
+        {"name": "a heading emptied goes back", "before": ["I can", "Learning goals"], "rename": ["I can", " "], "after": ["I can", "Learning goals"], "shown": ["I can", "Learning goals"], "placeholders": false, "selected": ["I can"]},
+        {"name": "a heading renamed to another row goes back", "before": ["I can", "Learning goals"], "rename": ["I can", "learning goals"], "after": ["I can", "Learning goals"], "shown": ["I can", "Learning goals"], "placeholders": false, "selected": ["I can"]},
+        {"name": "several removed at once", "before": ["A", "B", "C"], "remove": ["A", "C"], "after": ["B"], "shown": ["B"], "placeholders": false, "selected": []},
+        {"name": "the last one removed", "before": ["I can"], "remove": ["I can"], "after": [], "shown": ["Success criteria", "Test of success", "Tests of success"], "placeholders": true, "selected": []}
       ]
     },
     "headings": {
