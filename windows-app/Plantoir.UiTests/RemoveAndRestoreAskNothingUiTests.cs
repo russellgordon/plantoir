@@ -155,6 +155,25 @@ public class RemoveAndRestoreAskNothingUiTests
             catch (COMException) { return false; }
         }, Patience, TimeSpan.FromMilliseconds(200)).Result;
 
+    /// <summary>
+    /// Edit ▸ Undo or Redo, once lit: a step with a deploy in it is judged by
+    /// asking Task Scheduler, off the window's thread, and the answer is drawn
+    /// when the menu opens.
+    /// </summary>
+    private static void ChooseOnceItIsLit(DrivenApp app, string item)
+    {
+        AutomationElement? lit = Retry.WhileNull(() => Look(() =>
+        {
+            CopyAPageEscapeUiTests.Front(app);
+            AutomationElement found = MenuBar.Open(app, "Edit", item)[item];
+            if (found.IsEnabled) return found;
+            Keyboard.Type(VirtualKeyShort.ESCAPE);
+            return null;
+        }), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500)).Result;
+        Assert.True(lit is not null, item + " stayed greyed");
+        DrivenApp.PressMenuItem(lit!);
+    }
+
     [UiFact]
     public void UndoTakesTheBandAwayAndRedoShowsItInBothWindowsOnTheFolder()
     {
@@ -173,11 +192,11 @@ public class RemoveAndRestoreAskNothingUiTests
             Assert.True(Shows(app.Window, true), "the removal turned off a deploy and showed no band");
             Assert.NotEqual(0, Schtasks("/Query", "/TN", task));
 
-            EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+            ChooseOnceItIsLit(app, "editUndo");
             Assert.True(Shows(app.Window, false), "Undo left the band up");
             Assert.Equal(0, Schtasks("/Query", "/TN", task));
 
-            EndToEnd.PressMenuBarItem(app, "Edit", "editRedo");
+            ChooseOnceItIsLit(app, "editRedo");
             Assert.True(Shows(app.Window, true), "Redo did not show the band again");
             Assert.True(Shows(second!, true), "Redo did not show the band in the other window");
 
@@ -185,9 +204,9 @@ public class RemoveAndRestoreAskNothingUiTests
             app.Find("dismissTurnedOffDeploy", "the band's Dismiss").AsButton().Invoke();
             Assert.True(Shows(app.Window, false), "Dismiss left the band up");
             Assert.True(Shows(second!, true), "Dismiss in one window took the band from the other");
-            EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+            ChooseOnceItIsLit(app, "editUndo");
             Assert.True(Shows(second!, false), "Undo left the band up in the other window");
-            EndToEnd.PressMenuBarItem(app, "Edit", "editRedo");
+            ChooseOnceItIsLit(app, "editRedo");
             Assert.True(Shows(app.Window, true), "Redo did not show the band where it was dismissed");
             Assert.True(Shows(second!, true), "the second Redo did not show the band in the other window");
         }
