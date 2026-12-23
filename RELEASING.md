@@ -312,6 +312,9 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    section from an app** — see step 2 for why that is not optional. And
    **revisit the npm audit** (#667): read verify.sh's npm-audit line, and on
    Windows run `windows-app\audit-runtime.ps1` (#685) (step 2).
+   **2.0.0 is not cut while #966 is open:** a Mac on macOS 15.0 to 15.7.6
+   must be told why it gets no update ("The update feed (macOS)", "The oldest
+   macOS").
 1a. **Minor releases (x.y.0) only: is Cloudflare Pages still safe?** Check
    Cloudflare's changelog for a Pages end-of-life date and whether Workers now
    takes custom domains with outside nameservers. Checklist step 1a says what

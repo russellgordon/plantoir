@@ -21,7 +21,6 @@ final class BuilderTroubleTests: XCTestCase {
     """
 
     static let cannotRun: String = """
-    🐳 Setting up this Mac…
     ❌ This Mac can't run the website builder.
        Open your working folder in Plantoir on another Mac.
     """
@@ -59,12 +58,53 @@ final class BuilderTroubleTests: XCTestCase {
         }
     }
 
+    /// `contracts/app-rules.json` → `builderTrouble`: every case, word for word.
+    @MainActor
+    func testEveryCaseInTheContractHolds() throws {
+        let repository: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let data: Data = try Data(contentsOf: repository.appendingPathComponent("contracts/app-rules.json"))
+        let rules: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let section: [String: Any] = try XCTUnwrap(rules["builderTrouble"] as? [String: Any])
+        let titles: [String: String] = try XCTUnwrap(section["titles"] as? [String: String])
+        let launcherLines: [String: String] = try XCTUnwrap(section["launcherLines"] as? [String: String])
+        let troubles: [String: BuilderTrouble] = ["couldNotStart": .couldNotStart, "cannotRunHere": .cannotRunHere]
+        for (key, trouble) in troubles {
+            XCTAssertEqual(titles[key], trouble.title, key)
+            XCTAssertEqual(BuilderTrouble.reading("❌ " + (launcherLines[key] ?? "")), trouble, key)
+        }
+
+        let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let trouble: BuilderTrouble = try XCTUnwrap(troubles[testCase["trouble"] as? String ?? ""], name)
+            let course: String? = testCase["course"] as? String
+            let task: BuilderTrouble.Task
+            switch testCase["task"] as? String {
+            case "newCourse":
+                task = .newCourse(named: course)
+            case "exampleCourse":
+                task = .exampleCourse
+            case "preview":
+                task = .preview(course: try XCTUnwrap(course, name))
+            case "other":
+                task = .other
+            default:
+                XCTFail("\(name): a task this test does not know")
+                continue
+            }
+            XCTAssertEqual(trouble.paragraphs(for: task), testCase["expect"] as? [String], name)
+        }
+    }
+
     @MainActor
     func testTheWordsForACourseThatWasNotMade() {
         XCTAssertEqual(BuilderTrouble.couldNotStart.title, "The website builder could not start.")
         XCTAssertEqual(BuilderTrouble.couldNotStart.paragraphs(for: .newCourse(named: "ICS3U")), [
             "ICS3U was not added.",
-            "Restarting the Mac usually fixes this.",
+            "Restarting the Mac usually fixes this. Then add the course again.",
             "If it happens again, choose Report a Problem… from the Help menu.",
         ])
         XCTAssertEqual(BuilderTrouble.cannotRunHere.title, "This Mac can’t run the website builder.")
@@ -79,7 +119,7 @@ final class BuilderTroubleTests: XCTestCase {
         // A course made for reference has its own sentence under the panel.
         XCTAssertEqual(
             BuilderTrouble.couldNotStart.paragraphs(for: .newCourse(named: nil)).first,
-            "Restarting the Mac usually fixes this."
+            "Restarting the Mac usually fixes this. Then add the course again."
         )
     }
 

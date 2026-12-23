@@ -1,4 +1,90 @@
 {
+  "builderTrouble" : {
+    "appliesOn" : [
+      "mac"
+    ],
+    "appliesOnWhy" : "PERMANENT: Windows builds natively, so there is no website builder to start.",
+    "cases" : [
+      {
+        "course" : "ICS3U",
+        "expect" : [
+          "ICS3U was not added.",
+          "Restarting the Mac usually fixes this. Then add the course again.",
+          "If it happens again, choose Report a Problem… from the Help menu."
+        ],
+        "name" : "a new course",
+        "task" : "newCourse",
+        "trouble" : "couldNotStart"
+      },
+      {
+        "expect" : [
+          "Restarting the Mac usually fixes this. Then add the course again.",
+          "If it happens again, choose Report a Problem… from the Help menu."
+        ],
+        "name" : "a course made for reference, whose own sentence under the panel says it was not made",
+        "task" : "newCourse",
+        "trouble" : "couldNotStart"
+      },
+      {
+        "expect" : [
+          "The example course was not added.",
+          "Restarting the Mac usually fixes this. Then add the course again.",
+          "If it happens again, choose Report a Problem… from the Help menu."
+        ],
+        "name" : "the example course",
+        "task" : "exampleCourse",
+        "trouble" : "couldNotStart"
+      },
+      {
+        "course" : "ICS3U",
+        "expect" : [
+          "Restarting the Mac usually fixes this. Then open ICS3U and choose Preview.",
+          "If it happens again, choose Report a Problem… from the Help menu."
+        ],
+        "name" : "a preview",
+        "task" : "preview",
+        "trouble" : "couldNotStart"
+      },
+      {
+        "expect" : [
+          "Restarting the Mac usually fixes this.",
+          "If it happens again, choose Report a Problem… from the Help menu."
+        ],
+        "name" : "anything else: a deploy, a share of unit plans",
+        "task" : "other",
+        "trouble" : "couldNotStart"
+      },
+      {
+        "course" : "ICS3U",
+        "expect" : [
+          "ICS3U was not added.",
+          "The builder needs a feature that this Mac does not have. This happens when macOS is running inside another computer’s virtual machine.",
+          "Open your working folder in Plantoir on another Mac."
+        ],
+        "name" : "a new course, on a Mac that can never run the builder",
+        "task" : "newCourse",
+        "trouble" : "cannotRunHere"
+      },
+      {
+        "expect" : [
+          "The builder needs a feature that this Mac does not have. This happens when macOS is running inside another computer’s virtual machine.",
+          "Open your working folder in Plantoir on another Mac."
+        ],
+        "name" : "anything else, on a Mac that can never run the builder",
+        "task" : "other",
+        "trouble" : "cannotRunHere"
+      }
+    ],
+    "launcherLines" : {
+      "cannotRunHere" : "This Mac can't run the website builder.",
+      "couldNotStart" : "The website builder did not start."
+    },
+    "note" : "What a teacher reads when the website builder cannot be used (#969; drawing 12 of the third prototype page, rulings 103 and 150). trouble is read from the launcher's own line, in launcherLines; task is what the teacher had asked for; expect is the short paragraphs under the title, in order. A course being made is never half there when this shows, so its teacher is told to add it again. The mac runs every case in BuilderTroubleTests.",
+    "titles" : {
+      "cannotRunHere" : "This Mac can’t run the website builder.",
+      "couldNotStart" : "The website builder could not start."
+    }
+  },
   "builderWarmUp" : {
     "appliesOn" : [
       "mac"

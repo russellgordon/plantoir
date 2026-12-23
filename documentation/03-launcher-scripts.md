@@ -758,7 +758,9 @@ command line. The bash launchers:
    under `set -e` it stopped `setup.sh` and `deploy.sh` on the spot, at
    Colima's own `FATA` line, with neither the restart nor the sentence.
    A course being made is never half there afterwards: setup works in a
-   staged folder that the app takes away, so the panel says it was not added.
+   staged folder that the app takes away, so the panel says it was not added,
+   and to add it again after the restart. The words are
+   `contracts/app-rules.json` → `builderTrouble`.
 
    Every line this step and steps 2–3 print — the whole block from its
    `# >>> FIRST-RUN BLOCK >>>` line to the bare `ensure_container_runtime`

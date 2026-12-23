@@ -66,11 +66,13 @@ enum BuilderTrouble: Equatable {
         return nil
     }
 
-    /// The short paragraphs under the title.
+    /// The short paragraphs under the title
+    /// (`contracts/app-rules.json` → `builderTrouble`).
     ///
     /// A course is never half made: setup works in a hidden folder that is
     /// taken away when it fails (`NewCourseCreator.finishTheRun`), so the
-    /// fact to state is always that the course was not added.
+    /// fact to state is always that the course was not added, and the last step
+    /// is to add it again (ruling 150).
     func paragraphs(for task: Task) -> [String] {
         var paragraphs: [String] = []
         switch task {
@@ -85,9 +87,12 @@ enum BuilderTrouble: Equatable {
         }
         switch self {
         case .couldNotStart:
-            if case .preview(let course) = task {
+            switch task {
+            case .newCourse, .exampleCourse:
+                paragraphs.append("Restarting the Mac usually fixes this. Then add the course again.")
+            case .preview(let course):
                 paragraphs.append("Restarting the Mac usually fixes this. Then open \(course) and choose Preview.")
-            } else {
+            case .other:
                 paragraphs.append("Restarting the Mac usually fixes this.")
             }
             paragraphs.append("If it happens again, choose Report a Problem… from the Help menu.")
