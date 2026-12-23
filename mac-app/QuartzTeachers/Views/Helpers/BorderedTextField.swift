@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The ONE style every editable text field in Plantoir wears: the bordered,
@@ -10,13 +11,53 @@ import SwiftUI
 /// no allow-list (#457). (The wizard's fields and the searchable picker drew
 /// a 24pt imitation of this bezel until #456; the sidebar's rename card, the
 /// assistant's composer and an alert's field were exempt until #457.)
+///
+/// It is also where Undo and Redo inside a box reach the form (#1131). AppKit
+/// changes the box's text for them without the "text changed" notice typing
+/// gives, so SwiftUI never took the text, and what the teacher had undone was
+/// what got saved. The box's own undo manager says when it has undone or
+/// redone something, and the notice is given then.
 struct BorderedTextField: ViewModifier {
 
-    // MARK: - Functions
+    // MARK: - Stored properties
+
+    /// The window this box is in, so an Undo in another window is not taken
+    /// for one here.
+    @State private var boxWindow: FinishesTheEditAsItsWindowCloses.FormWindow = .init()
+
+    @FocusState private var hasTheKeyboard: Bool
+
+    // MARK: - Body
 
     func body(content: Content) -> some View {
         content
             .textFieldStyle(.roundedBorder)
+            .focused($hasTheKeyboard)
+            .background(WindowAccessor { (window: NSWindow) in
+                boxWindow.window = window
+            })
+            .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange)) { notification in
+                handOverTheText(changedBy: notification.object as? UndoManager)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidRedoChange)) { notification in
+                handOverTheText(changedBy: notification.object as? UndoManager)
+            }
+    }
+
+    // MARK: - Functions
+
+    /// Gives the notice typing gives, when `undoManager` is the one of the
+    /// text being edited in this box.
+    private func handOverTheText(changedBy undoManager: UndoManager?) {
+        guard hasTheKeyboard, let undoManager else {
+            return
+        }
+        guard let editor = boxWindow.window?.firstResponder as? NSTextView else {
+            return
+        }
+        if editor.isFieldEditor && editor.undoManager === undoManager {
+            editor.didChangeText()
+        }
     }
 }
 

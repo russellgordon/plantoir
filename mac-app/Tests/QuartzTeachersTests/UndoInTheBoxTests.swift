@@ -1,0 +1,396 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import QuartzTeachers
+
+/// Edit > Undo and Redo while typing in a settings box (#1131): what the box
+/// shows is what the form holds and what is written to the file. The boxes
+/// are the real ones, in the real Course Settings form and the real New
+/// Course window, drawn off the screen.
+@MainActor
+final class UndoInTheBoxTests: XCTestCase {
+
+    // MARK: - Types
+
+    /// One box of Course Settings, by its setting and the text it starts with.
+    struct Box {
+
+        // MARK: - Stored properties
+
+        let key: String
+
+        let holds: String
+    }
+
+    // MARK: - Stored properties
+
+    static let courseName: Box = Box(key: "course_name", holds: "Robotics")
+    static let shortLabel: Box = Box(key: "custom_short_name", holds: "Robo")
+    static let schoolName: Box = Box(key: "print_school_name", holds: "Our School")
+    static let webAddress: Box = Box(key: "custom_domains", holds: "robots.example.com")
+    static let footer: Box = Box(key: "footer_html", holds: "Our footer")
+
+    var listFolder: URL = FileManager.default.temporaryDirectory
+
+    var root: URL = FileManager.default.temporaryDirectory
+
+    var previousTrail: ProblemReportStore = ActivityTrail.store
+
+    var session: CourseSettingsSession = CourseSettingsSession()
+
+    // MARK: - Setting up
+
+    override func setUp() async throws {
+        previousTrail = ActivityTrail.store
+        let unique: String = UUID().uuidString
+        listFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-in-the-box-list-\(unique)", isDirectory: true)
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("undo-in-the-box-\(unique)", isDirectory: true)
+        UndoJournalLocation.folderOverride = listFolder
+        ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
+        session = CourseSettingsSession()
+    }
+
+    override func tearDown() async throws {
+        UndoJournalLocation.folderOverride = nil
+        ActivityTrail.store = previousTrail
+        try? FileManager.default.removeItem(at: listFolder)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    // MARK: - Helpers
+
+    func stepCount() throws -> Int {
+        return try UndoJournal(folderURL: listFolder).read().records.count
+    }
+
+    /// Waits for an event, or fails after ten seconds.
+    func wait(_ what: String, until isTrue: () throws -> Bool) async throws {
+        let end: Date = Date().addingTimeInterval(10)
+        while Date() < end {
+            if try isTrue() {
+                return
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTFail("never happened: " + what)
+    }
+
+    func shown<Page: View>(_ page: Page, size: NSSize) -> NSWindow {
+        let window: NSWindow = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable],
+            backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.animationBehavior = .none
+        window.contentView = NSHostingView(rootView: page)
+        window.setFrameOrigin(TableHost.offScreenOrigin(for: size))
+        window.orderFrontRegardless()
+        return window
+    }
+
+    /// The boxes a teacher can type in, down the window: fields, and text
+    /// boxes such as the footer's.
+    func boxes(in view: NSView?) -> [NSView] {
+        var found: [NSView] = []
+        for child in view?.subviews ?? [] {
+            if let field = child as? NSTextField, field.isEditable {
+                found.append(field)
+            } else if let box = child as? NSTextView, box.isEditable, !box.isFieldEditor {
+                found.append(box)
+            }
+            found += boxes(in: child)
+        }
+        return found
+    }
+
+    func text(of box: NSView) -> String {
+        if let field = box as? NSTextField {
+            return field.stringValue
+        }
+        return (box as? NSTextView)?.string ?? ""
+    }
+
+    /// A club with every box of Course Settings filled in, as its file has it.
+    func makeClub() throws -> Course {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let data: Data = try Data(contentsOf: course.configFileURL)
+        var whole: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        whole["course_code"] = "ROBOT"
+        whole["deploy_target"] = "netlify"
+        whole[UndoInTheBoxTests.courseName.key] = UndoInTheBoxTests.courseName.holds
+        whole[UndoInTheBoxTests.shortLabel.key] = UndoInTheBoxTests.shortLabel.holds
+        whole[UndoInTheBoxTests.schoolName.key] = UndoInTheBoxTests.schoolName.holds
+        whole[UndoInTheBoxTests.footer.key] = UndoInTheBoxTests.footer.holds
+        whole[UndoInTheBoxTests.webAddress.key] = ["sections": ["section1": ["netlify": UndoInTheBoxTests.webAddress.holds]]]
+        let filledIn: Data = try JSONSerialization.data(withJSONObject: whole, options: [.prettyPrinted, .sortedKeys])
+        try filledIn.write(to: course.configFileURL)
+        try course.configuration.reloadFromDisk(url: course.configFileURL)
+        return course
+    }
+
+    func settingsForm(of course: Course) -> NSWindow {
+        return shown(
+            CourseSettingsView(course: course, session: session).disclosureGroupStyle(OpenDisclosureGroupStyle()),
+            size: NSSize(width: 900, height: 5000)
+        )
+    }
+
+    func value(of box: Box, in configuration: CourseConfiguration) -> String? {
+        if box.key == UndoInTheBoxTests.webAddress.key {
+            return configuration.customDomain(forSection: 1, destinationType: "netlify")
+        }
+        return configuration.values[box.key] as? String
+    }
+
+    func valueInTheFile(of box: Box, for course: Course) throws -> String? {
+        return value(of: box, in: try CourseConfiguration(contentsOf: course.configFileURL))
+    }
+
+    /// Gives the box the keyboard and hands over what is typed into.
+    func startTyping(in box: Box, of course: Course, in window: NSWindow) async throws -> NSTextView {
+        var found: NSView? = nil
+        try await wait(box.key + " is drawn", until: {
+            for candidate in boxes(in: window.contentView) {
+                if text(of: candidate) == box.holds {
+                    found = candidate
+                }
+            }
+            return found != nil
+        })
+        XCTAssertTrue(window.makeFirstResponder(try XCTUnwrap(found, box.key)))
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        try await wait(box.key + " has the keyboard", until: { return autosave.keysBeingTyped == [box.key] })
+        let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView, box.key)
+        editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+        return editor
+    }
+
+    /// Types `typed` as one thing Undo takes back. The group is closed here:
+    /// AppKit closes it at the end of a key event, and a test has none.
+    func type(_ typed: String, into editor: NSTextView) throws {
+        let undoManager: UndoManager = try XCTUnwrap(editor.undoManager)
+        editor.breakUndoCoalescing()
+        for character in typed {
+            editor.insertText(String(character), replacementRange: editor.selectedRange())
+        }
+        editor.breakUndoCoalescing()
+        while undoManager.groupingLevel > 0 {
+            undoManager.endUndoGrouping()
+        }
+    }
+
+    /// Return, as a window offers it to its default button.
+    func pressReturn(in window: NSWindow) throws -> Bool {
+        let event: NSEvent = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil,
+            characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36
+        ))
+        return window.performKeyEquivalent(with: event)
+    }
+
+    /// What Edit > Undo and Edit > Redo send to the box with the keyboard.
+    func choose(_ action: String, in editor: NSTextView) {
+        XCTAssertTrue(editor.tryToPerform(Selector((action + ":")), with: nil), "nothing takes \(action)")
+    }
+
+    /// Types "a", then "b", and takes the "b" back.
+    func typeTwiceAndUndoOnce(in box: Box, of course: Course, in window: NSWindow) async throws -> NSTextView {
+        let editor: NSTextView = try await startTyping(in: box, of: course, in: window)
+        try type("a", into: editor)
+        try type("b", into: editor)
+        try await wait(box.key + ": the form has the typing", until: {
+            return value(of: box, in: course.configuration) == box.holds + "ab"
+        })
+        choose("undo", in: editor)
+        XCTAssertEqual(editor.string, box.holds + "a", box.key + ": the box after Undo")
+        return editor
+    }
+
+    func leave(_ box: Box, of course: Course, in window: NSWindow) async throws {
+        XCTAssertTrue(window.makeFirstResponder(nil))
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        try await wait(box.key + " is left", until: { return autosave.fieldsBeingEdited.isEmpty })
+        await autosave.untilEverythingIsWritten()
+    }
+
+    /// Undo, then leaving the box: the form and the file have what it shows,
+    /// as one step.
+    func checkUndoThenLeave(_ box: Box, line: UInt = #line) async throws {
+        let course: Course = try makeClub()
+        let window: NSWindow = settingsForm(of: course)
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        _ = try await typeTwiceAndUndoOnce(in: box, of: course, in: window)
+        XCTAssertEqual(value(of: box, in: course.configuration), box.holds + "a", "the form after Undo", line: line)
+        try await leave(box, of: course, in: window)
+        XCTAssertEqual(try valueInTheFile(of: box, for: course), box.holds + "a", "the file", line: line)
+        XCTAssertEqual(try stepCount(), 1, line: line)
+    }
+
+    /// Undo, Redo, then leaving the box.
+    func checkRedoThenLeave(_ box: Box, line: UInt = #line) async throws {
+        let course: Course = try makeClub()
+        let window: NSWindow = settingsForm(of: course)
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let editor: NSTextView = try await typeTwiceAndUndoOnce(in: box, of: course, in: window)
+        XCTAssertEqual(value(of: box, in: course.configuration), box.holds + "a", "the form after Undo", line: line)
+        choose("redo", in: editor)
+        XCTAssertEqual(editor.string, box.holds + "ab", "the box after Redo", line: line)
+        XCTAssertEqual(value(of: box, in: course.configuration), box.holds + "ab", "the form after Redo", line: line)
+        try await leave(box, of: course, in: window)
+        XCTAssertEqual(try valueInTheFile(of: box, for: course), box.holds + "ab", "the file", line: line)
+        XCTAssertEqual(try stepCount(), 1, line: line)
+    }
+
+    /// Undo all the way back, then leaving the box: nothing to write.
+    func checkUndoToTheStoredText(_ box: Box, line: UInt = #line) async throws {
+        let course: Course = try makeClub()
+        let window: NSWindow = settingsForm(of: course)
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let before: Data = try Data(contentsOf: course.configFileURL)
+        let editor: NSTextView = try await typeTwiceAndUndoOnce(in: box, of: course, in: window)
+        choose("undo", in: editor)
+        XCTAssertEqual(editor.string, box.holds, "the box after the second Undo", line: line)
+        try await leave(box, of: course, in: window)
+        XCTAssertEqual(value(of: box, in: course.configuration), box.holds, "the form", line: line)
+        XCTAssertEqual(try Data(contentsOf: course.configFileURL), before, "the file was written", line: line)
+        XCTAssertEqual(try stepCount(), 0, "a step for nothing", line: line)
+    }
+
+    // MARK: - Undo, then leave
+
+    func testUndoInTheCourseNameBox() async throws {
+        try await checkUndoThenLeave(UndoInTheBoxTests.courseName)
+    }
+
+    func testUndoInTheShortLabelBox() async throws {
+        try await checkUndoThenLeave(UndoInTheBoxTests.shortLabel)
+    }
+
+    func testUndoInTheSchoolNameBox() async throws {
+        try await checkUndoThenLeave(UndoInTheBoxTests.schoolName)
+    }
+
+    func testUndoInASectionsWebAddressBox() async throws {
+        try await checkUndoThenLeave(UndoInTheBoxTests.webAddress)
+    }
+
+    /// The footer is a text box, not a `borderedTextField()`.
+    func testUndoInTheFooterBox() async throws {
+        try await checkUndoThenLeave(UndoInTheBoxTests.footer)
+    }
+
+    // MARK: - Redo, then leave
+
+    func testRedoInTheCourseNameBox() async throws {
+        try await checkRedoThenLeave(UndoInTheBoxTests.courseName)
+    }
+
+    func testRedoInTheShortLabelBox() async throws {
+        try await checkRedoThenLeave(UndoInTheBoxTests.shortLabel)
+    }
+
+    func testRedoInASectionsWebAddressBox() async throws {
+        try await checkRedoThenLeave(UndoInTheBoxTests.webAddress)
+    }
+
+    // MARK: - Undo back to what is stored
+
+    func testUndoToTheStoredCourseNameWritesNothing() async throws {
+        try await checkUndoToTheStoredText(UndoInTheBoxTests.courseName)
+    }
+
+    func testUndoToTheStoredWebAddressWritesNothing() async throws {
+        try await checkUndoToTheStoredText(UndoInTheBoxTests.webAddress)
+    }
+
+    // MARK: - Undo, then leave the form
+
+    /// Closing the window with the keyboard still in the box.
+    func testUndoThenCloseTheWindow() async throws {
+        let course: Course = try makeClub()
+        let window: NSWindow = settingsForm(of: course)
+        let box: Box = UndoInTheBoxTests.courseName
+        _ = try await typeTwiceAndUndoOnce(in: box, of: course, in: window)
+        window.close()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(try valueInTheFile(of: box, for: course), box.holds + "a")
+        XCTAssertEqual(try stepCount(), 1)
+    }
+
+    /// What a quit calls, with the keyboard still in the box
+    /// (`AppDelegate.applicationShouldTerminate`).
+    func testUndoThenQuit() async throws {
+        let course: Course = try makeClub()
+        let window: NSWindow = settingsForm(of: course)
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let box: Box = UndoInTheBoxTests.schoolName
+        _ = try await typeTwiceAndUndoOnce(in: box, of: course, in: window)
+        SettingsAutosave.finishWhatIsBeingTypedEverywhere()
+        await SettingsAutosave.untilEveryWriteHasEnded()
+        XCTAssertEqual(try valueInTheFile(of: box, for: course), box.holds + "a")
+        XCTAssertEqual(try stepCount(), 1)
+    }
+
+    // MARK: - New Course
+
+    /// Create Course, by Return with the keyboard still in the name box after
+    /// an Undo, makes the course with the name the box shows. The folder's
+    /// setup script is a stand-in that keeps what it was given.
+    func testNewCourseIsCreatedWithWhatTheBoxShows() async throws {
+        let given: URL = root.appendingPathComponent("given.json")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("courses"), withIntermediateDirectories: true)
+        let script: URL = root.appendingPathComponent("setup.sh")
+        let lines: String = "#!/bin/bash\ncd \"" + root.path + "\"\n"
+            + "find courses -name course_config.json -exec cp {} given.json \\;\nexit 1\n"
+        try lines.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.workspaceURL = root
+        let window: NSWindow = shown(
+            NewCourseWizardView().environment(workspace), size: NSSize(width: 800, height: 1600)
+        )
+        defer {
+            window.orderOut(nil)
+            window.contentView = nil
+            window.close()
+        }
+        try await wait("the window is drawn", until: { return boxes(in: window.contentView).count > 1 })
+        XCTAssertTrue(window.makeFirstResponder(boxes(in: window.contentView)[0]))
+        let codeEditor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+        codeEditor.insertText("ROBOT", replacementRange: codeEditor.selectedRange())
+        var nameBox: NSTextField? = nil
+        try await wait("the window takes the code", until: {
+            for box in boxes(in: window.contentView) {
+                if let field = box as? NSTextField, field.placeholderString == "ROBOT" {
+                    nameBox = field
+                }
+            }
+            return nameBox != nil
+        })
+        XCTAssertTrue(window.makeFirstResponder(nameBox))
+        let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+        try type("Robotics", into: editor)
+        try type(" Club", into: editor)
+        choose("undo", in: editor)
+        XCTAssertEqual(editor.string, "Robotics")
+        try await wait("Create Course takes Return", until: { return try pressReturn(in: window) })
+        try await wait("the setup was given a course", until: { return FileManager.default.fileExists(atPath: given.path) })
+        try await wait("its settings are whole", until: { return (try? CourseConfiguration(contentsOf: given)) != nil })
+        XCTAssertEqual(try CourseConfiguration(contentsOf: given).courseName, "Robotics")
+    }
+}
