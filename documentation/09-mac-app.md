@@ -18843,8 +18843,9 @@ without resting on that measurement:** immediately before each launch
 `IsolatedLaunch` records every running Plantoir this run did not launch
 (pid, start time and path, wherever it was opened from), and immediately
 after it fails the test, naming the path and pid, if any of them is no
-longer the same process, because the launch ended a Plantoir the run did
-not start. It never skips, quits or relaunches that copy; a copy at another
+longer the same process: either the launch ended a Plantoir the run did
+not start, or whoever opened it quit it at that moment (the message says
+both, #985). It never skips, quits or relaunches that copy; a copy at another
 path otherwise does not touch these tests (element queries go to the
 launched bundle), so they run beside it. **One skip is left as it was, for
 Russell to rule on:** `StateDirectoryUITests.testALaunchKeepsItsStateInItsOwnFolder`
@@ -18858,6 +18859,18 @@ test build its own bundle identifier*: a project change to every Debug
 build, which is also the build the Dock opens. The marketing captures make
 their own `XCUIApplication`, are opt-in and drive the real toolchain, and
 carry no such check.
+
+**Closer still, #985 (2026-12-23).** At a test's end the app is quit through
+XCTest only while a process that is Plantoir AND names that test's own
+folders is running, and what is waited for is that process's exit, not the
+proxy's state: a proxy whose copy has gone may report one somebody else
+opened from the same build. If the kernel's process list cannot be read, the
+folders are left and the console says so. A leftover process is signalled only while its
+start time is the one it was found with, and is still given its ten seconds
+when the kernel has no `kqueue` to spare. A running copy that gives no bundle
+path is refused before a launch, like one from the build folder. One gap is
+inherent: a copy opened from the build folder between that check and
+`launch()`.
 
 `UITestFoldersTests` (in the UI target, launches nothing) pins the name
 check, that a link with a removable name is not followed, and that a link
@@ -19041,6 +19054,7 @@ in `IsolatedLaunch.swift` and `MarketingScreenshotTests.swift`.
 | `UserDefaults(suiteName: "/abs/path/<name>")`? | **Works** from a probe process: writes `/abs/path/<name>.plist`, creating the folders; reads back. |
 | …with `<name>` = the app's OWN bundle identifier, inside the app? | **No — it is the real domain.** In the unit host, `…/ca.russellgordon.Plantoir` created no file and `UserDefaults.standard` saw the write (caught by `StateDirectoryTests`, 2026-09-26; the probe key was removed and the real domain checked clean). |
 | …anywhere else? | **Only under `/private/tmp`.** A probe with the same name under `/private/tmp` wrote the file at the path; under `$TMPDIR` (`/var/folders/…`) or under the home folder — where a UI runner's temp folder is, inside its container — it silently wrote `~/Library/Preferences/<last component>.plist` instead, the REAL preferences folder. (The litter from that probe was deleted.) So a state folder's preferences live in `/private/tmp`, named by a hash of the state folder's path, and the state folder carries a note saying where (`PlantoirDefaults.honouredParent`, `locationNoteName`). Each launch makes that small folder; since #978c `UITestFolders` removes it once the app has quit, building its name by the app's rule from the state folder it made (before that it was left, for macOS to empty `/private/tmp` at restart). The unit test asserts the file appears where the note says and that the standard store never sees the write. |
+| Does a second launch on the same state folder read back what it changes? | **Not by itself (#1121, measured 2026-12-23, macOS 26.6).** When the file is there at a process's first open, each key it held then reads as it was for the whole run: a write or a removal reaches the disk and is never read back; a key it did not hold reads correctly. Tried without effect: `synchronize()`, `CFPreferencesAppSynchronize`, writing before reading, a fresh copy of the file, a renamed folder, removing the quarantine flag, the `/tmp` spelling. An ordinary named suite is not affected, so a teacher's run is not. So `PlantoirDefaults.makeReadyToOpen` takes the settings from the daemon, removes the file, opens the suite and puts the settings back, once per path in each process and before its first open, on whichever thread that is. Two processes live on one folder still saw each other's writes in the same probe. `StateDirectoryTests.testASecondLaunchReadsBackWhatItChanges`. |
 | Does a path suite see the argument domain? | Yes: `-assistantAsksBeforeChanging YES` reads, and is not written into the file. |
 | And the global domain? | Yes: `AppleLocale`, `NSQuitAlwaysKeepsWindows`, `AppleInterfaceStyle`. Reading creates no file. |
 | Can the sandboxed UI runner read the real Logs and Preferences? | Its entitlements carry `temporary-exception.files.absolute-path.read-only` for `/`, plus `(allow signal)`. `StateDirectoryUITests` FAILS rather than skips on any read that is refused, so this is re-measured on every run. Measured green on 2026-09-26: every read of the real trail, `runs/`, `scheduled/`, `assist/`, `builds/`, `LaunchAgents` and the real preferences file succeeded. |

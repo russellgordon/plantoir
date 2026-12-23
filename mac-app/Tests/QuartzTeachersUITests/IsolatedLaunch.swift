@@ -232,12 +232,14 @@ struct IsolatedLaunch {
     }
 
     /// This account's running copies of the app opened from the bundle this
-    /// runner launches.
+    /// runner launches. A copy that gives no bundle path is counted as one of
+    /// them, so a launch is refused rather than risk ending it (#985).
     static func runningCopiesOfTheAppUnderTest() -> [NSRunningApplication] {
         let targetPath: String = appUnderTestURL.standardizedFileURL.resolvingSymlinksInPath().path
         var copies: [NSRunningApplication] = []
         for application in runningCopiesOfPlantoir() {
             guard let bundleURL = application.bundleURL else {
+                copies.append(application)
                 continue
             }
             if bundleURL.standardizedFileURL.resolvingSymlinksInPath().path == targetPath {
@@ -301,7 +303,8 @@ struct IsolatedLaunch {
             }
         }
         if described.isEmpty == false {
-            let message: String = "Not launched: a Plantoir this run did not start is open from \(appUnderTestURL.path) "
+            let message: String = "Not launched: a Plantoir this run did not start is open from \(appUnderTestURL.path), "
+                + "or would not say where it was opened from "
                 + "(\(described.joined(separator: ", "))), and launching the app under test would end it. "
                 + "This run will not end a Plantoir it did not start; whoever opened that copy must close it."
             XCTFail(message)
@@ -328,14 +331,17 @@ struct IsolatedLaunch {
     /// The tripwire (#978c): fails the test, loudly, for each Plantoir that
     /// was running before the launch, was not this run's, and is no longer
     /// the same process after it. It does not rest on any measurement of
-    /// what XCUITest ends; it only checks that nothing else was ended.
+    /// what XCUITest ends; it only checks that nothing else was ended. A
+    /// copy its owner quits during the launch looks the same, and the
+    /// message says so.
     static func failIfTheLaunchEndedAnyOf(_ otherCopiesBefore: [OtherCopy]) {
         for other in otherCopiesBefore {
             let now: ProcessStamp? = LaunchProcesses.stamp(ofProcess: other.stamp.processIdentifier)
             if now != other.stamp {
                 XCTFail(
-                    "The UI test launch ended a Plantoir this run did not start: pid "
-                    + "\(other.stamp.processIdentifier) at \(other.path) was running before the launch and is gone after it."
+                    "A Plantoir this run did not start went away during the UI test's launch: pid "
+                    + "\(other.stamp.processIdentifier) at \(other.path) was running before the launch and is gone after it. "
+                    + "Either the launch ended it, or whoever opened it quit it at that moment; if it was quit, run the test again."
                 )
             }
         }
