@@ -112,6 +112,12 @@ public static class ObsidianProcesses
         foreach (var window in shown.Where(w => !w.Owned)) PostMessage(window.Handle, WmClose, IntPtr.Zero, IntPtr.Zero);
         foreach (var window in shown.Where(w => w.Owned)) PostMessage(window.Handle, WmClose, IntPtr.Zero, IntPtr.Zero);
         if (shown.Count > 0) return;
+        AskEachProcess();
+    }
+
+    /// <summary>For an Obsidian with no window shown, or one whose shown windows have had their chance.</summary>
+    private static void AskEachProcess()
+    {
         foreach (var process in InThisSession())
         {
             try { process.CloseMainWindow(); } catch { }
@@ -145,11 +151,7 @@ public static class ObsidianProcesses
                 // Nothing shown left, or the shown ones had their chance: a
                 // window that is not shown must not be a dead end.
                 nudged = true;
-                foreach (var process in InThisSession())
-                {
-                    try { process.CloseMainWindow(); } catch { }
-                    process.Dispose();
-                }
+                AskEachProcess();
             }
         }
     }
