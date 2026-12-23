@@ -144,6 +144,9 @@ public class CourseSettingsAutosaveUiTests
         Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") == "Functions", Patience).Result, "the field never showed the title");
         Assert.Null(app.OpenDialog());
 
+        // While a field has the keyboard, Edit > Undo is the field's own.
+        Keyboard.Type(VirtualKeyShort.TAB);
+        Assert.True(Retry.WhileFalse(() => !app.Find("courseNameField", "Course name").Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "Tab did not leave the field");
         EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
         Assert.True(Retry.WhileFalse(() => Name(path) == "Mine", Patience).Result, "Undo did not give the earlier name back");
         Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") == "Mine", Patience).Result, "the field never showed the Undo");

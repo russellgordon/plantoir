@@ -143,10 +143,10 @@ public class MarksPoolRemovalUiTests
         // One Undo takes all of it back, and Redo makes it again.
         string removed = File.ReadAllText(configPath);
         EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
-        Assert.True(Retry.WhileFalse(() => Text(configPath) == opened, TimeSpan.FromSeconds(15)).Result, "Undo did not give the file back");
+        Assert.True(Retry.WhileFalse(() => Holds(configPath, opened), TimeSpan.FromSeconds(15)).Result, "Undo did not give the file back: " + File.ReadAllText(configPath));
         app.Find("row:Shared folders (all sections):Tasks", "Tasks, back in the list");
         EndToEnd.PressMenuBarItem(app, "Edit", "editRedo");
-        Assert.True(Retry.WhileFalse(() => Text(configPath) == removed, TimeSpan.FromSeconds(15)).Result, "Redo did not take the folder off again");
+        Assert.True(Retry.WhileFalse(() => Holds(configPath, removed), TimeSpan.FromSeconds(15)).Result, "Redo did not take the folder off again");
         app.AssertAbsent("row:Shared folders (all sections):Tasks", "Tasks after Redo", TimeSpan.FromSeconds(10));
     }
 
@@ -189,10 +189,10 @@ public class MarksPoolRemovalUiTests
                     "the one left was not greyed again");
     }
 
-    /// <summary>The file as text, or "" while a write holds it.</summary>
-    private static string Text(string path)
+    /// <summary>The same settings, however Undo spells the lines it puts back; false while a write holds the file.</summary>
+    private static bool Holds(string path, string settings)
     {
-        try { return File.ReadAllText(path); }
-        catch (IOException) { return ""; }
+        try { return JsonNode.DeepEquals(JsonNode.Parse(File.ReadAllText(path)), JsonNode.Parse(settings)); }
+        catch (Exception error) when (error is IOException or System.Text.Json.JsonException) { return false; }
     }
 }
