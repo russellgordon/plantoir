@@ -100,14 +100,11 @@ public class DeployFolderUiTests
             app.SelectSection("UIGONE", 1);
             Assert.True(Soon(() => !app.Find("deployButton", "Deploy").IsEnabled), "Deploy is offered with its folder gone");
             Assert.Equal(CourseSettingsWording.DeployFolderGone, app.Find("deployButton", "Deploy").HelpText);
+            Assert.True(FixWithButtonsUiTests.RestThePointerOn(app, app.Find("deployButton", "Deploy"), CourseSettingsWording.DeployFolderGone, "", "deploy"),
+                        "the pointer on the greyed Deploy is told nothing");
 
             Directory.CreateDirectory(site);
-            // The teacher was in File Explorer: the window leaves the front and comes back.
-            var window = app.Window.Patterns.Window.Pattern;
-            window.SetWindowVisualState(WindowVisualState.Minimized);
-            Assert.True(Soon(() => window.WindowVisualState.Value == WindowVisualState.Minimized), "the window would not leave the front");
-            window.SetWindowVisualState(WindowVisualState.Normal);
-            app.BringToFront();
+            FolderTrailUiTests.LeaveTheFrontAndComeBack(app);
             Assert.True(Soon(() => app.Find("deployButton", "Deploy").IsEnabled), "Deploy did not come back with its folder");
         }
         finally { Directory.Delete(root, recursive: true); }

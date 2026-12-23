@@ -219,42 +219,20 @@ public sealed class DeployFolderTests : IDisposable
         Assert.False(course.HasUnsavedChanges);
     }
 
-    /// <summary>The course is read again by an Undo while the picker is open: the answer goes to the course on screen then, never the one that opened it.</summary>
-    [Fact]
-    public async Task TheFolderChosenGoesToTheCourseReadAgainMeanwhile()
-    {
-        var opened = Course("netlify", "");
-        CourseConfiguration onScreen = opened;
-        var answer = new TaskCompletionSource<string?>();
-        var choice = new DeployFolderChoice(() => answer.Task);
-        int taken = 0;
-        Task choosing = choice.Choose(DeployFolderSlot.Primary, (_, path) =>
-        {
-            taken++;
-            onScreen.DeployFolderPath = path;
-            onScreen.DeployTarget = "local_folder";
-        }, () => Assert.Fail("a folder was chosen"));
-        Assert.Equal(DeployFolderSlot.Primary, choice.Asking);
-        onScreen = Course("netlify", "");
-        answer.SetResult(_folder);
-        await choosing;
-        Assert.Equal(1, taken);
-        Assert.Null(choice.Asking);
-        Assert.False(opened.HasUnsavedChanges);
-        Assert.Equal(new[] { new CourseConfiguration.DeployDestination("local_folder", _folder) }, onScreen.AllDeployDestinations);
-    }
-
     [Fact]
     public async Task OnlyOnePickerIsOpenAtATime()
     {
         var answer = new TaskCompletionSource<string?>();
         int opened = 0, putBack = 0;
+        var taken = new List<(DeployFolderSlot, string)>();
         var choice = new DeployFolderChoice(() => { opened++; return answer.Task; });
-        Task first = choice.Choose(DeployFolderSlot.Primary, (_, _) => { }, () => { });
+        Task first = choice.Choose(DeployFolderSlot.Primary, (slot, path) => taken.Add((slot, path)), () => Assert.Fail("a folder was chosen"));
         Task second = choice.Choose(DeployFolderSlot.Additional, (_, _) => { }, () => putBack++);
         Assert.Equal((1, 1), (opened, putBack));
-        answer.SetResult(null);
+        answer.SetResult(_folder);
         await Task.WhenAll(first, second);
+        Assert.Equal(new[] { (DeployFolderSlot.Primary, _folder) }, taken);
+        Assert.Null(choice.Asking);
     }
 
     [Fact]
@@ -333,6 +311,54 @@ public sealed class DeployFolderTests : IDisposable
         Assert.True(take.IndexOf("_setPath(path)", StringComparison.Ordinal) < take.IndexOf("Changed?.Invoke()", StringComparison.Ordinal));
         Assert.True(take.IndexOf("_setTarget(\"local_folder\")", StringComparison.Ordinal) < take.IndexOf("Changed?.Invoke()", StringComparison.Ordinal));
         Assert.Contains("_onScreen()?.Take(", view);
+    }
+
+    /// <summary>An Undo may read the course again while the picker is open: the folder goes to the settings page on screen when the picker answers.</summary>
+    [Fact]
+    public void TheFolderChosenGoesToTheSettingsPageOnScreen()
+    {
+        Assert.Contains("_choice.Choose(slot, (chosenSlot, path) => _onScreen()?.Take(chosenSlot, path)", App("Views", "PublishingChoiceView.cs"));
+        Assert.Contains("onScreen: () => _window.CourseSettingsOnScreen(_course)?._publishingChoice);", App("Views", "CourseSettingsView.xaml.cs"));
+        Assert.Contains("!IsClosed && DetailHost.Content is CourseSettingsView page\n        && string.Equals(page.Course.DirectoryPath, course.DirectoryPath",
+                        App("MainWindow.xaml.cs"));
+    }
+
+    /// <summary>A disabled button opens no tooltip (#1017), so the greyed Deploy's is its frame's; the words stay on the button for Narrator.</summary>
+    [Fact]
+    public void TheDeployTooltipIsOnTheButtonsFrameAndTheHelpTextOnTheButton()
+    {
+        string page = App("Views", "SectionDetailView.xaml.cs"), markup = App("Views", "SectionDetailView.xaml");
+        Assert.Contains("ToolTipService.SetToolTip(DeployFrame, deploy.Tip);", page);
+        Assert.DoesNotContain("SetToolTip(DeployButton", page);
+        Assert.Contains("AutomationProperties.SetHelpText(DeployButton, deploy.HelpText);", page);
+        int frame = markup.IndexOf("<Border x:Name=\"DeployFrame\" Grid.Column=\"7\" Background=\"Transparent\"", StringComparison.Ordinal);
+        Assert.True(frame >= 0, "Deploy has no frame the pointer can rest on");
+        string inside = markup[frame..markup.IndexOf("</Border>", frame, StringComparison.Ordinal)];
+        int button = inside.IndexOf("<Button x:Name=\"DeployButton\"", StringComparison.Ordinal);
+        Assert.True(button > 0, "Deploy is not in its frame");
+        Assert.DoesNotContain("ToolTip", inside[button..]);
+    }
+
+    /// <summary>A trail asked to show the folder it shows looks at each crumb again, and is not drawn again.</summary>
+    [Fact]
+    public void TheTrailLooksAgainAtTheSameFolder()
+    {
+        string trail = App("Views", "FolderTrail.xaml.cs");
+        int same = trail.IndexOf("if (_shown == (path, lastIsQuestioned))", StringComparison.Ordinal);
+        int drawn = trail.IndexOf("Crumbs.ItemsSource = ", StringComparison.Ordinal);
+        Assert.True(same >= 0 && same < drawn, "the same folder is drawn again");
+        Assert.Contains("LookAgain();\n            return;", trail[same..drawn]);
+        Assert.Contains("Services.DriveChanges.Changed += LookAgain;", trail);
+        Assert.Contains("Services.DriveChanges.Changed -= LookAgain;", trail);
+        // As a window comes to the front: the main window's trail, and the deploy folder's.
+        string window = App("MainWindow.xaml.cs");
+        int front = window.IndexOf("InFrontAt = App.NextActivation();", StringComparison.Ordinal);
+        Assert.Contains("RefreshPathBar();", window[front..window.IndexOf("ApplyMenuEnablement();", front, StringComparison.Ordinal)]);
+        string choice = App("Views", "PublishingChoiceView.cs");
+        int activated = choice.IndexOf("private void OnWindowActivated(", StringComparison.Ordinal);
+        string body = choice[activated..choice.IndexOf("\n    }\n", activated, StringComparison.Ordinal)];
+        Assert.Contains("_folder.LookAgain();", body);
+        Assert.Contains("_additionalFolder?.LookAgain();", body);
     }
 
     [Fact]
