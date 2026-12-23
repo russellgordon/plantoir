@@ -71,14 +71,14 @@ public static class WizardWording
     public sealed record PanelWords(
         string CreateButton, string NamingHeading, string NamingCaption, string CreatingTitle,
         string CodeLabel, string NameLabel, string SectionMarkerCaption, string GradeCaption,
-        string StructureCaption, string GradedFolderCaption, string DefaultSiteName);
+        string StructureCaption, string GradedFolderCaption);
 
     public static PanelWords ForACourse { get; } = new(
         CreateCourseButton, "Units",
         "Chosen once, when the course is made — the pages are named this way as they are written",
         "Creating your course", "Course code", "Course name",
         "e.g. “S1” appears beside the course code", "e.g. “Grade 12” before the course name",
-        "Defaults are fine for most courses", GradedFolderRule.Caption, "Course Website");
+        "Defaults are fine for most courses", GradedFolderRule.Caption);
 
     public static PanelWords ForAClub { get; } = new(
         "Create Club", "Meetings",
@@ -86,8 +86,7 @@ public static class WizardWording
         "Creating your club", "Club code", "Club name",
         "e.g. “S1” appears beside the club code", "e.g. “Grade 12” before the club name",
         "Defaults are fine for most clubs",
-        "Tick the folders holding work that counts for marks. A club starts without a curriculum coverage map, so these matter only if the coverage page is turned on later in Course Settings.",
-        "Club Website");
+        "Tick the folders holding work that counts for marks. A club starts without a curriculum coverage map, so these matter only if the coverage page is turned on later in Course Settings.");
 
     /// <summary>The words for what the box says will be made.</summary>
     public static PanelWords Panel(bool isClub) => isClub ? ForAClub : ForACourse;

@@ -17,12 +17,8 @@ public class SectionPreviewLookTests
     private static IReadOnlyList<ColourScheme> Schemes =>
         ColourSchemeCatalog.Load(ContractLoader.GetSupportPath("colour_schemes.json"));
 
-    private static CourseNameCatalog Names => CourseNameCatalog.Load(
-        ContractLoader.GetSupportPath("ontario_secondary_courses.json"),
-        ContractLoader.GetSupportPath("british_columbia_secondary_courses.json"));
-
     private static SectionPreviewLook Look(string config, int section) =>
-        SectionPreviewLook.For(CourseConfiguration.FromBytes(Encoding.UTF8.GetBytes(config)), section, Schemes, Names);
+        SectionPreviewLook.For(CourseConfiguration.FromBytes(Encoding.UTF8.GetBytes(config)), section, Schemes);
 
     [Fact]
     public void EveryCaseOfTheContractHolds()

@@ -177,7 +177,7 @@ public static class Workspace
         if (query.Length == 0) return courses.ToList();
         return courses.Where(c =>
             c.Code.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-            c.Configuration.CourseName.Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            c.Configuration.ShownCourseName.Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
     }
 
     /// <summary>

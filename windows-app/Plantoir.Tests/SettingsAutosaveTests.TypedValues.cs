@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Newtonsoft.Json.Linq;
-using Plantoir.Core.Catalogs;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
 
@@ -15,10 +14,6 @@ namespace Plantoir.Tests;
 public sealed partial class SettingsAutosaveTests
 {
     // ---- Computed properties -------------------------------------------------------
-
-    private static CourseNameCatalog Titles { get; } = CourseNameCatalog.Load(
-        ContractLoader.GetSupportPath("ontario_secondary_courses.json"),
-        ContractLoader.GetSupportPath("british_columbia_secondary_courses.json"));
 
     private static JsonNode DomainRule =>
         ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["customDomainAtTheEndOfAnEdit"]!;
@@ -58,7 +53,7 @@ public sealed partial class SettingsAutosaveTests
     // ---- The course name -------------------------------------------------------------
 
     [Fact]
-    public async Task AnEmptiedCourseNameBecomesTheTitleOfItsCodeElseItsCodeAsOneStep()
+    public async Task AnEmptiedCourseNameStaysEmptyInTheFileAndIsShownByItsCodeAsOneStep()
     {
         var cases = ContractLoader.LoadJson("course-management.json")["defaultCourseName"]!["whenEmptied"]!["cases"]!.AsArray();
         Assert.NotEmpty(cases);
@@ -75,7 +70,9 @@ public sealed partial class SettingsAutosaveTests
             });
             string name = (string?)OnDisk()["course_name"] ?? "absent";
             int steps = Steps().Count - before;
-            if (name != one["expect"]!.ToString() || steps != (int)one["steps"]!) wrong.Add($"{one.ToJsonString()}: \"{name}\", {steps} steps");
+            string shown = CourseConfiguration.Load(ConfigPath).ShownCourseName;
+            if (name != one["kept"]!.ToString() || shown != one["expect"]!.ToString() || steps != (int)one["steps"]!)
+                wrong.Add($"{one.ToJsonString()}: \"{name}\", shown \"{shown}\", {steps} steps");
         }
         Assert.True(wrong.Count == 0, string.Join(" | ", wrong));
     }
@@ -93,11 +90,40 @@ public sealed partial class SettingsAutosaveTests
         Assert.Equal("Computer Science", (string?)OnDisk()["course_name"]);
 
         await InTheWindow(() => _autosave.EditEnded("name"));   // Return: the field keeps the keyboard
-        Assert.Equal("Intro to Comp Sci", (string?)Values["course_name"]);
-        Assert.Equal("Intro to Comp Sci", (string?)OnDisk()["course_name"]);
+        Assert.Equal("", (string?)Values["course_name"]);
+        Assert.Equal("", (string?)OnDisk()["course_name"]);
 
         Assert.Equal(UndoOutcomeKind.Undone, Door().Undo().Kind);
         Assert.Equal("Computer Science", (string?)OnDisk()["course_name"]);
+    }
+
+    /// <summary>No name in the file, however that is written there, and none in the box: nothing is written, and it is no step.</summary>
+    [Theory]
+    [InlineData("  \"course_name\": \"\"")]
+    [InlineData("  \"course_name\": \"   \"")]
+    [InlineData(null)]
+    public async Task EmptyingANameThatWasAlreadyEmptyWritesNothing(string? line)
+    {
+        const string named = "  \"course_name\": \"Computer Science\"";
+        string file = File.ReadAllText(ConfigPath);
+        Assert.Contains(named, file);
+        File.WriteAllText(ConfigPath, line is null ? file.Replace(named + ",\n", "") : file.Replace(named, line));
+        byte[] opened = File.ReadAllBytes(ConfigPath);
+        _course = new Course("ICS3U", CourseFolder, CourseConfiguration.Load(ConfigPath));
+        OpenThePage();
+        int before = Steps().Count;
+
+        await InTheWindow(() =>
+        {
+            _autosave.EditBegan("name", "course_name");
+            Set("course_name", "x");
+            Set("course_name", "");
+            _autosave.FieldWasLeft("name");
+        });
+
+        Assert.Equal(opened, File.ReadAllBytes(ConfigPath));
+        Assert.Equal(before, Steps().Count);
+        Assert.Equal("Intro to Comp Sci", _course.Configuration.ShownCourseName);
     }
 
     // ---- The custom domain -----------------------------------------------------------
@@ -168,7 +194,7 @@ public sealed partial class SettingsAutosaveTests
     }
 
     [Fact]
-    public async Task TryAgainNeverWritesAHalfTypedDomainOrAnEmptyName()
+    public async Task TryAgainNeverWritesAHalfTypedDomainAndWritesAnEmptiedNameEmpty()
     {
         foreach (var (key, typed) in new[] { (Domains, "good.school.ca"), ("course_name", "Typed") })
         {
@@ -185,7 +211,7 @@ public sealed partial class SettingsAutosaveTests
             string written = key == Domains
                 ? (string)OnDisk()[Domains]!["sections"]!["section1"]!["netlify"]!
                 : (string)OnDisk()[key]!;
-            Assert.Equal(key == Domains ? "good.school.ca" : "Intro to Comp Sci", written);
+            Assert.Equal(key == Domains ? "good.school.ca" : "", written);
         }
     }
 
@@ -256,12 +282,12 @@ public sealed partial class SettingsAutosaveTests
         Assert.Equal(removed, File.ReadAllBytes(ConfigPath));
     }
 
-    /// <summary>The page draws what was put right, looks titles up where the wizard does, and says nothing about a domain.</summary>
+    /// <summary>The page draws what was put right, shows an empty name's placeholder, and says nothing about a domain.</summary>
     [Fact]
     public void ThePageShowsWhatWasPutRightAndSaysNothing()
     {
         Assert.Contains("putRight: PutRight", View);
-        Assert.Contains("CourseNameCatalogs.Shared.DefaultName", View);
+        Assert.Contains("PlaceholderText = NameWhileThereIsNone()", View);
         Assert.DoesNotContain("look like a domain", View);
         Assert.DoesNotContain("domainWarning", View);
     }

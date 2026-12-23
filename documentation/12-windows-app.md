@@ -130,9 +130,9 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
   - Nothing on the page asks the disk on the window's thread for this: the
     deploys set for later and the Account ID are read beside the write.
   - A typed value that cannot be kept puts itself right as its edit ends, with
-    nothing said (`CourseConfiguration.PutRightAtTheEndOfAnEdit`): an emptied
-    course name takes its code's title, else the code; a custom domain that
-    cannot be an address goes back to the last good one.
+    nothing said (`CourseConfiguration.PutRightAtTheEndOfAnEdit`): a course
+    name of only spaces becomes no name; a custom domain that cannot be an
+    address goes back to the last good one.
   - **Leaving ends the edit as Enter does** (`leaving`): `WriteWhatIsBeingTyped`
     from the window's Closing, from its Deactivated, and from
     `App.FinishWhatIsTypedInEveryWindow` before an update's installer starts
@@ -141,6 +141,21 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
     begin a failed write again. On switching app a half-typed web address
     stays in its box, not written. What waited for a restore or a rename is
     written when that ends, though its field still has the keyboard.
+- **A course may have no name (Round 43 rulings 52 and 84, the mac's).** An
+  emptied name is "" in the file and stays empty in its box, as one Undo step;
+  one that was already empty is given back as it was stored, so nothing is
+  written. `CourseConfiguration.NameShown` is the one rule for what is shown
+  instead: the short title looked up for the code, else the code. The boxes in
+  Course Settings and New Course show it as their placeholder, and everything
+  that shows or searches a name reads `ShownCourseName`
+  (`CourseNameShownTests.OnlyTheBoxAndTheFileReadTheNameItself` refuses any
+  other reader). The titles are built into Plantoir.Core
+  (`CourseNameCatalog.Shared`), because `plantoir-mcp` and Core's own writers
+  of front pages need them and have no path to the app's `Toolchain` folder.
+  New Course never fills the name in: a suggested-name button does, and that
+  name goes again when the code changes (`FollowTheCodeInTheName`). Create
+  Course is the default button with no name typed only for a known code
+  (`NameIsSettled`), so Enter never makes a club with no name.
 - **The acts read the saved file (#357 / mac #335).** `SavedSettings.Read` at
   the Deploy press (and the assistant pressing it) and in the schedule sheet
   (on open and again at the press); unreadable refuses with
@@ -7683,8 +7698,8 @@ window of that process and ends it, and everything still naming the folder
   `website/shots/marketing/folders.json` by `demo_folders.provision_courses_argument`
   and `reference_copy_argument` since #459, never written in the script) sets a folder up and makes
   each course through the New Course panel (`AutoCreate`, after the code is
-  filled in as typed, so the course gets the name a teacher is offered — the
-  first folder made without that was called "Course Website"), then keeps a
+  filled in as typed; the course has no name of its own and is shown by its
+  code's title), then keeps a
   reference copy with Keep a Copy for Reference's own `ReferenceCopier`. The
   College Board scenes use the mac's ICS3U, ICS4U and ICS3U-2025, copied in
   (every picture's path bar shows `~/Desktop/Teaching`, as the mac's do: the

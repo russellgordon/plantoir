@@ -10,13 +10,10 @@ namespace Plantoir.Services;
 /// </summary>
 public static class CourseNameCatalogs
 {
-    private static CourseNameCatalog? _shared;
     private static List<CourseCatalogEntry>? _ontario;
     private static List<CourseCatalogEntry>? _britishColumbia;
 
-    public static CourseNameCatalog Shared => _shared ??= CourseNameCatalog.Load(
-        BundledToolchain.SupportPath("ontario_secondary_courses.json"),
-        BundledToolchain.SupportPath("british_columbia_secondary_courses.json"));
+    public static CourseNameCatalog Shared => CourseNameCatalog.Shared;
 
     /// <summary>The per-province lists the course-code picker browses and searches — see CourseCatalog.</summary>
     public static List<CourseCatalogEntry> ForProvince(string province) => province switch

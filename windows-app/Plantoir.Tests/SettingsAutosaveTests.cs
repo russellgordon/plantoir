@@ -91,7 +91,7 @@ public sealed partial class SettingsAutosaveTests : IDisposable
             change => Write(course, change), _alerts.Add,
             () => CourseActivity.UntilNothingElseChangesTheCourse(Folder, "ICS3U"), _ => _pause.Task,
             stillWaits: () => _tryAgain.Add(true), everythingIsWritten: () => _tryAgain.Add(false),
-            putRight: (key, lastGood) => course.Configuration.PutRightAtTheEndOfAnEdit(key, lastGood, Titles.DefaultName));
+            putRight: (key, lastGood) => course.Configuration.PutRightAtTheEndOfAnEdit(key, lastGood));
     }
 
     private async Task<SettingsAutosave.Attempt> Write(Course course, SettingsAutosave.Change change)

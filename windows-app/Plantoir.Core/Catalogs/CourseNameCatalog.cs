@@ -13,6 +13,39 @@ public sealed class CourseNameCatalog
 {
     private readonly Dictionary<string, CourseNames> _entries = new();
 
+    private static readonly Lazy<CourseNameCatalog> _shared = new(LoadBuiltIn);
+
+    /// <summary>
+    /// The one copy, Ontario and British Columbia, built into Plantoir.Core:
+    /// the app, the assistants' server and the scheduled run all show a course
+    /// with no name by it. Loaded once and never changed, so any thread may
+    /// read it.
+    /// </summary>
+    public static CourseNameCatalog Shared => _shared.Value;
+
+    private static CourseNameCatalog LoadBuiltIn()
+    {
+        var catalog = new CourseNameCatalog();
+        foreach (string file in new[] { "ontario_secondary_courses.json", "british_columbia_secondary_courses.json" })
+        {
+            using Stream? stream = typeof(CourseNameCatalog).Assembly.GetManifestResourceStream(file);
+            if (stream is not null) catalog.Add(JsonNode.Parse(stream));
+        }
+        return catalog;
+    }
+
+    private void Add(JsonNode? parsed)
+    {
+        if (parsed is not JsonObject root) return;
+        foreach (var (code, value) in root)
+        {
+            if (value is not JsonObject entry) continue;
+            if (entry["formal_name"] is not JsonValue f || !f.TryGetValue<string>(out string? formal)) continue;
+            if (entry["short_name"] is not JsonValue s || !s.TryGetValue<string>(out string? shortName)) continue;
+            _entries[code] = new CourseNames(formal, shortName);
+        }
+    }
+
     public static CourseNameCatalog Load(params string[] jsonPaths)
     {
         var catalog = new CourseNameCatalog();
@@ -21,14 +54,7 @@ public sealed class CourseNameCatalog
             if (!File.Exists(jsonPath)) continue;
             try
             {
-                if (JsonNode.Parse(File.ReadAllBytes(jsonPath)) is JsonObject root)
-                    foreach (var (code, value) in root)
-                    {
-                        if (value is not JsonObject entry) continue;
-                        if (entry["formal_name"] is not JsonValue f || !f.TryGetValue<string>(out string? formal)) continue;
-                        if (entry["short_name"] is not JsonValue s || !s.TryGetValue<string>(out string? shortName)) continue;
-                        catalog._entries[code] = new CourseNames(formal, shortName);
-                    }
+                catalog.Add(JsonNode.Parse(File.ReadAllBytes(jsonPath)));
             }
             catch { }
         }
