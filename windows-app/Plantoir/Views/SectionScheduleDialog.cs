@@ -408,77 +408,60 @@ public sealed class SectionScheduleDialog : ContentDialog
 
     private async void OnSecondaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        var deferral = args.GetDeferral();
-        try
-        {
-            args.Cancel = true; // keep dialog open
-            await ReadDatesAsync();
-            RefreshButtons();
-        }
-        finally
-        {
-            deferral.Complete();
-        }
+        args.Cancel = true; // keep dialog open; no deferral is held across the reading (#1064)
+        await ReadDatesAsync();
+        RefreshButtons();
     }
 
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        var deferral = args.GetDeferral();
-        try
+        // A safety net: the button is greyed until dates are read, but if
+        // it is pressed with none (or they were cleared underneath), read now,
+        // as Read the Dates does: the dates found are shown, to be saved by the
+        // next press. No deferral is held across the reading (#1064).
+        if (_parsedDates is null || _parsedDates.Count == 0)
         {
-            // A safety net: the button is greyed until dates are read, but if
-            // it is pressed with none (or they were cleared underneath), read now.
-            if (_parsedDates is null || _parsedDates.Count == 0)
-            {
-                bool ok = await ReadDatesAsync();
-                RefreshButtons();
-                if (!ok || _parsedDates is null || _parsedDates.Count == 0)
-                {
-                    args.Cancel = true;
-                    return;
-                }
-            }
+            args.Cancel = true;
+            await ReadDatesAsync();
+            RefreshButtons();
+            return;
+        }
 
-            string source = string.IsNullOrWhiteSpace(_sourceBox.Text) ? "the teacher" : _sourceBox.Text.Trim();
-            var today = DateOnly.FromDateTime(DateTime.Now);
+        string source = string.IsNullOrWhiteSpace(_sourceBox.Text) ? "the teacher" : _sourceBox.Text.Trim();
+        var today = DateOnly.FromDateTime(DateTime.Now);
 
-            // What TimetableMemory.Read would not believe, Write refuses; say
-            // which date rather than "could not save" (#144).
-            if (TimetableMemory.EveryUnbelievable(_parsedDates, today) is { Count: > 0 } impossible)
-            {
-                _statusBlock.Text = ClassDatesDialogWords.CannotBeADate(impossible, _course, _sectionNumber);
-                _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-                args.Cancel = true;
-                return;
-            }
+        // What TimetableMemory.Read would not believe, Write refuses; say
+        // which date rather than "could not save" (#144).
+        if (TimetableMemory.EveryUnbelievable(_parsedDates, today) is { Count: > 0 } impossible)
+        {
+            _statusBlock.Text = ClassDatesDialogWords.CannotBeADate(impossible, _course, _sectionNumber);
+            _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+            args.Cancel = true;
+            return;
+        }
 
-            var written = TimetableMemory.WriteDown(_workspacePath, _course.Code, _sectionNumber, _parsedDates, source, today);
-            if (written.Remembered)
+        var written = TimetableMemory.WriteDown(_workspacePath, _course.Code, _sectionNumber, _parsedDates, source, today);
+        if (written.Remembered)
+        {
+            SavedDates = _parsedDates;
+            SavedSource = source;
+            // The dates went in and what their file held is kept beside
+            // it as a hidden file (#899 W7b1, review 1, MEDIUM 1): said
+            // here, the mac's savedWithWhatItHeldKept words, and the
+            // sheet stays open so it is read; Save again closes it, the
+            // same dates changing nothing.
+            if (written.WhatWasKept is { } kept)
             {
-                SavedDates = _parsedDates;
-                SavedSource = source;
-                // The dates went in and what their file held is kept beside
-                // it as a hidden file (#899 W7b1, review 1, MEDIUM 1): said
-                // here, the mac's savedWithWhatItHeldKept words, and the
-                // sheet stays open so it is read; Save again closes it, the
-                // same dates changing nothing.
-                if (written.WhatWasKept is { } kept)
-                {
-                    _statusBlock.Text = TimetableMemory.RememberedWithWhatItHeldKept(_course, _sectionNumber, kept);
-                    _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-                    args.Cancel = true;
-                }
-            }
-            else
-            {
-                _statusBlock.Text = written.RefusedForAnotherChange ?? "Could not save timetable to disk.";
+                _statusBlock.Text = TimetableMemory.RememberedWithWhatItHeldKept(_course, _sectionNumber, kept);
                 _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
                 args.Cancel = true;
             }
         }
-        finally
+        else
         {
-            deferral.Complete();
+            _statusBlock.Text = written.RefusedForAnotherChange ?? "Could not save timetable to disk.";
+            _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+            args.Cancel = true;
         }
     }
 

@@ -828,7 +828,12 @@ public sealed partial class CourseSettingsView : UserControl
 
         dialog.PrimaryButtonClick += async (_, args) =>
         {
-            var deferral = args.GetDeferral();
+            // The press never closes the sheet itself, and holds no deferral
+            // across the rename (#1064, as the Rename folder sheet below):
+            // Hide closes it once the rename has ended whole.
+            args.Cancel = true;
+            if (running) return;
+            bool renamed = false;
             string newWord = field.Text.Trim();
             string workingFolder = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(_course.DirectoryPath)!)!;
             string coursesDirectory = System.IO.Path.GetDirectoryName(_course.DirectoryPath)!;
@@ -840,14 +845,12 @@ public sealed partial class CourseSettingsView : UserControl
                 {
                     problem.Text = renaming;
                     problem.Visibility = Visibility.Visible;
-                    args.Cancel = true;
                     return;
                 }
                 if (CourseActivity.IsPreviewing(workingFolder, _course.Code) || CourseActivity.IsPublishing(workingFolder, _course.Code))
                 {
                     problem.Text = UnitWordRenameWording.ProblemBusy(_course.Code);
                     problem.Visibility = Visibility.Visible;
-                    args.Cancel = true;
                     return;
                 }
                 running = true;
@@ -863,25 +866,24 @@ public sealed partial class CourseSettingsView : UserControl
                 });
                 ShowFolderNotice(UnitWordRenameWording.Done(oldWord, newWord, outcome));
                 BuildFormKeepingTheField();
+                renamed = true;
             }
             catch (UnitWordRenameProblem failure)
             {
                 problem.Text = failure.Message;
                 problem.Visibility = Visibility.Visible;
-                args.Cancel = true;
             }
             catch (Exception error)
             {
                 problem.Text = error.Message;
                 problem.Visibility = Visibility.Visible;
-                args.Cancel = true;
             }
             finally
             {
                 running = false;
                 DialogButtons.EnablePrimary(dialog, true);
-                deferral.Complete();
             }
+            if (renamed) dialog.Hide();
         };
 
         try { await dialog.ShowAsync(); }

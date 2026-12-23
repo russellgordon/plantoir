@@ -114,10 +114,8 @@ public sealed class CopyAPageDialog
         _owner.Closed += OwnerClosed;
         _dialog.PrimaryButtonClick += async (_, args) =>
         {
-            var deferral = args.GetDeferral();
-            args.Cancel = true;            // every stage decides for itself whether the dialog goes
-            try { await PrimaryPressed(); }
-            finally { deferral.Complete(); }
+            args.Cancel = true;            // the press never closes the dialog, and holds no deferral across the copy (#1064)
+            await PrimaryPressed();
         };
 
         AutomationProperties.SetAutomationId(_picker, "copyPagePicker");
