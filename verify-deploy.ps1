@@ -896,7 +896,10 @@ server.serve_forever()
         # What a case that went wrong says, for its No line.
         function Get-CaseWords($Case) { "$($Case.Passes) ok line(s), failed: $(@($Case.Failures | Select-Object -First 4) -join ' | ') said: $($script:NsSaid -join ' | ') measured: $($script:Measured -join ' | ')" }
         $script:NsFirstPublish = $true
-        $script:NsPoll = 1; $script:NsWait = 4; $script:NsCallWait = 60
+        # The cases that end in an answer wait longer than the mac's 4 s: they
+        # stop as soon as it comes, and one ask can take seconds on a busy PC
+        # (a first run here got one retry in, not two, in 10 s).
+        $script:NsPoll = 1; $script:NsWait = 30; $script:NsCallWait = 60
 
         Start-WholeStub good good good
         $case = Measure-Engine
@@ -919,6 +922,7 @@ server.serve_forever()
         # Three fetches of the page (its block, its isolation, its CSP) each
         # ask again until $NsWait, so at least 12 s; the ceiling is wide for a
         # slow machine.
+        $script:NsWait = 4
         Start-WholeStub '522:inf' good good
         $clock = [Diagnostics.Stopwatch]::StartNew()
         $case = Measure-Engine
@@ -935,6 +939,7 @@ server.serve_forever()
         } else { No "a page that never answers, CSP: $(Get-CaseWords $case)" }
         Stop-Stub
 
+        $script:NsWait = 30
         Start-WholeStub good '404:2' '404:1'
         $case = Measure-Links
         $said = $script:NsSaid -join ' | '
@@ -944,6 +949,7 @@ server.serve_forever()
         } else { No "a brand-new site's page links: $(Get-CaseWords $case)" }
         Stop-Stub
 
+        $script:NsWait = 4
         Start-WholeStub good '522:inf' good
         $case = Measure-Engine
         if (($case.Failures -join ' | ') -like "*case's front page answered HTTP 522, so whether it sends COEP could not be judged*") {
