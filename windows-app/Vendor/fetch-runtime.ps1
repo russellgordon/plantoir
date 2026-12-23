@@ -54,15 +54,15 @@ deleting runtime\ to rebuild it.
 
 RE-RUN IT after pulling a change to any pin below: the run decides from
 runtime\manifest.json what is missing, comparing every key's VALUE with its
-pin. No manifest: everything is fetched. A BASE pin (node, python, quartz,
-wrangler, emoji) that differs from the manifest: the run REFUSES and says to
+pin. No manifest: everything is fetched. A BASE pin (node, python, quartz and
+the packages moved in its tree, wrangler, emoji) that differs from the manifest: the run REFUSES and says to
 delete runtime\ and re-run, because the base phase cannot be redone in place
 (the node folder would be moved INSIDE the old one, and git clone refuses a
 non-empty quartz\) - that is a full re-fetch of ~600 MB, as #675's Node 22
 bump needs. Until #675 only the base KEYS were checked, never their values,
 so a Node bump answered "[OK] Runtime already in place" on Node 20 (measured
 2026-10-28 on a copy of a 20.18.1 runtime). Base pins all current but a
-VENDOR version that differs or is missing (every runtime made before
+VENDOR version, or the TikZ engine's lockfile, that differs or is missing (every runtime made before
 2026-10-15 lacks them all; before #687, geogebra): runtime\vendor is deleted
 and ONLY the vendor phase runs, against the node and python already there,
 so nobody fetches ~600 MB again for the vendor pieces.
@@ -92,6 +92,12 @@ $PythonOpensslAtLeast = "3.5.9"
 $WranglerVersion = "4.171.1"
 $QuartzTag       = "v4.5.0"
 $EmojiFontTag    = "v2.047"
+# The packages moved past Quartz's own lockfile (#1066, #1119), as the npm pkg
+# set line below moves them. In the manifest because $QuartzTag does not change
+# when only these do, so a runtime fetched before a move read as current.
+# scripts/test_npm_audit.py holds this line, the npm line, the Dockerfile and
+# Plantoir.csproj to one another.
+$QuartzPackages = "ws 8.23.1, cross-spawn 7.1.2, parse5 8.1.1, hast-util-raw 9.2.2"
 
 # The vendor pins (#496, #503). Each URL below is written OUT IN FULL, never
 # built from these variables: ToolchainContractTests reads this file as text
@@ -102,6 +108,11 @@ $PagedjsVersion      = "0.4.3"
 $LatinModernVersion  = "2.005-1"
 $FunctionPlotVersion = "1.25.4"
 $NodeTikzjaxVersion  = "1.0.5"
+# The SHA-256 of support\figures\package-lock.json, read with LF line endings
+# (Git may check it out with CR LF): the engine's version stays 1.0.5 when only
+# a package under it moves (#1119), so the manifest records the lockfile too.
+# scripts/test_npm_audit.py holds this line and Plantoir.csproj to the file.
+$TikzLockfileSha256 = "8edc8d8c11739c34bd44b61a6778c6626d6a7b60b0840796c62744c5010303ce"
 $PyodideVersion      = "314.0.7"
 # ONE space before the "=", deliberately, not aligned with the lines above:
 # contracts/toolchain.json -> pins -> geogebra -> windowsRuntimeContains is
@@ -296,6 +307,7 @@ $VendorPins = [ordered]@{
     latinModern  = $LatinModernVersion
     functionPlot = $FunctionPlotVersion
     nodeTikzjax  = $NodeTikzjaxVersion
+    tikzLockfile = $TikzLockfileSha256
     pyodide      = $PyodideVersion
     geogebra     = $GeogebraVersion
 }
@@ -303,8 +315,19 @@ $BasePins   = [ordered]@{
     node     = $NodeVersion
     python   = $PythonVersion
     quartz   = $QuartzTag
+    quartzPackages = $QuartzPackages
     wrangler = $WranglerVersion
     emoji    = $EmojiFontTag
+}
+
+# The lockfile this clone holds must be the one the pin above names, or the
+# manifest would record one tree and npm ci install another.
+$tikzLockfileText = [IO.File]::ReadAllText((Join-Path $RepoRoot "support\figures\package-lock.json")).Replace("`r`n", "`n")
+$sha256 = [Security.Cryptography.SHA256]::Create()
+$tikzLockfileFound = -join ($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($tikzLockfileText)) | ForEach-Object { $_.ToString("x2") })
+$sha256.Dispose()
+if ($tikzLockfileFound -ne $TikzLockfileSha256) {
+    throw "support\figures\package-lock.json has SHA-256 $tikzLockfileFound (with LF line endings), and the pin here is ${TikzLockfileSha256}: change them together."
 }
 
 # What to run is decided from the manifest's keys AND VALUES, never from
@@ -324,7 +347,8 @@ if (Test-Path $Manifest) {
     }
     foreach ($key in $BasePins.Keys) {
         if ([string]$existing.$key -ne $BasePins[$key]) {
-            throw ("runtime\manifest.json says $key $($existing.$key), and the pin is now $($BasePins[$key]). " +
+            $found = if ($names -contains $key) { [string]$existing.$key } else { "(not recorded)" }
+            throw ("runtime\manifest.json says $key $found, and the pin is now $($BasePins[$key]). " +
                    "That part of the runtime cannot be replaced in place: delete $Runtime and re-run (a full fetch, about 600 MB).")
         }
     }
@@ -369,7 +393,7 @@ function Write-RuntimeManifest($Fields) {
 }
 
 # The manifest as it should read while runtime\vendor is absent or being
-# made: every key found (or the five base keys on a fresh run) WITHOUT the
+# made: every key found (or the base keys on a fresh run) WITHOUT the
 # vendor keys. Written BEFORE the vendor folder is touched, so a run
 # that dies part-way leaves a manifest the app's build refuses
 # (CheckNativeRuntimeManifest) and the next run repairs by the vendor-only
@@ -387,6 +411,7 @@ function Get-BaseFields {
         $fields.node     = $NodeVersion
         $fields.python   = $PythonVersion
         $fields.quartz   = $QuartzTag
+        $fields.quartzPackages = $QuartzPackages
         $fields.wrangler = $WranglerVersion
         $fields.emoji    = $EmojiFontTag
     }
@@ -714,8 +739,13 @@ try {
     Push-Location $quartzDir
     # #1066, the Dockerfile's own move: ws to exactly 8.23.1 and cross-spawn
     # to exactly 7.1.2 (an override), past the versions v4.5.0's lockfile
-    # names, which carry high and critical npm advisories.
-    & "$nodeDir\npm.cmd" pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2
+    # names, which carry high and critical npm advisories. #1119 adds parse5,
+    # to exactly 8.1.1 (an override), for the same reason, and with it
+    # hast-util-raw, to exactly 9.2.2 (an override): the version Quartz's
+    # lockfile names stops the build, or drops words, on a page with HTML in
+    # it once parse5 is 8. The two move together. $QuartzPackages, above, says
+    # the same four and goes in the manifest.
+    & "$nodeDir\npm.cmd" pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2 overrides.parse5=8.1.1 overrides.hast-util-raw=9.2.2
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm pkg set for Quartz failed" }
     & "$nodeDir\npm.cmd" install --no-audit --no-fund --silent
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm install for Quartz failed" }
@@ -725,6 +755,10 @@ try {
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls ws@8.23.1 failed: Quartz's install did not resolve the pinned ws" }
     & "$nodeDir\npm.cmd" ls cross-spawn@7.1.2 | Out-Null
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls cross-spawn@7.1.2 failed: Quartz's install did not resolve the overridden cross-spawn" }
+    & "$nodeDir\npm.cmd" ls parse5@8.1.1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls parse5@8.1.1 failed: Quartz's install did not resolve the overridden parse5" }
+    & "$nodeDir\npm.cmd" ls hast-util-raw@9.2.2 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls hast-util-raw@9.2.2 failed: Quartz's install did not resolve the overridden hast-util-raw" }
     Pop-Location
 
     # Bake the Explorer hide-filter anchor AND the side lists' steady labels
@@ -928,7 +962,7 @@ if missing:
 
     # node-tikzjax 1.0.5 (#503): the TikZ engine, run at BUILD time by
     # support\figures\plantoir-figures.mjs with the runtime's node. Installed
-    # from the LOCKFILE, which pins all 133 packages under it - never
+    # from the LOCKFILE, which pins all 136 packages under it - never
     # `npm install`. NOT named `tikz`: that is a site's fonts folder, and this
     # one is never copied into a site.
     $tikzDir = Join-Path $VendorOut "tikz-engine"

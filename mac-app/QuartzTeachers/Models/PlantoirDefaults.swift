@@ -1,6 +1,7 @@
 import AppKit
 import CryptoKit
 import Foundation
+import Synchronization
 
 /// The ONE place Plantoir picks its preferences store (#154).
 ///
@@ -56,6 +57,10 @@ nonisolated enum PlantoirDefaults {
     /// its preferences went, so a test can find them without re-deriving the
     /// rule.
     static let locationNoteName: String = "plantoir-preferences-location.txt"
+
+    /// The state folders' preferences this process has opened, by path, so
+    /// each is made ready once, before its first open (`makeReadyToOpen`).
+    private static let pathsMadeReady: Mutex<Set<String>> = Mutex([])
 
     /// The store every product preference is read from and written to on
     /// the main actor: the windows, `@AppStorage` and `AppSettings`.
@@ -190,6 +195,7 @@ nonisolated enum PlantoirDefaults {
                 return UserDefaults.standard
             }
             suiteName = preferencesPath(inStateDirectory: stateDirectory)
+            makeReadyToOpen(path: suiteName)
         case .suite(let name):
             suiteName = name
         }
@@ -202,6 +208,41 @@ nonisolated enum PlantoirDefaults {
         return resolved
     }
 
+    /// Makes a state folder's preferences ready for this process to open,
+    /// when an earlier launch left the file (#1121). Once per path.
+    ///
+    /// **Measured, 2026-12-23 (macOS 26.6).** A path suite whose file is on
+    /// the disk at a process's first open goes on reading each key the file
+    /// held then as it was, for the whole run: a write or a removal reaches
+    /// the disk and is never read back. A key the file did not hold reads
+    /// correctly, and so does everything when there was no file. A suite
+    /// with an ordinary name is not affected, so a teacher's run is not.
+    ///
+    /// So the settings are taken from the preferences daemon, the file is
+    /// removed, the suite is opened with no file there, and the settings are
+    /// put back. They go back through `CFPreferences`, not the suite, so no
+    /// change notice is posted while the lock is held.
+    static func makeReadyToOpen(path: String) {
+        pathsMadeReady.withLock { (ready: inout Set<String>) -> Void in
+            if ready.contains(path) {
+                return
+            }
+            ready.insert(path)
+            let file: String = path + ".plist"
+            if FileManager.default.fileExists(atPath: file) == false {
+                return
+            }
+            let name: CFString = path as CFString
+            let settings: CFDictionary = CFPreferencesCopyMultiple(
+                nil, name, kCFPreferencesCurrentUser, kCFPreferencesAnyHost
+            )
+            try? FileManager.default.removeItem(atPath: file)
+            // The read is what opens it; which key does not matter.
+            _ = UserDefaults(suiteName: path)?.object(forKey: locationNoteName)
+            CFPreferencesSetMultiple(settings, nil, name, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        }
+    }
+
     /// The store for a process: the standard one without a state folder, a
     /// preferences file inside the folder with one.
     static func makeStore(stateDirectory: URL?) -> UserDefaults {
@@ -209,6 +250,7 @@ nonisolated enum PlantoirDefaults {
             return UserDefaults.standard
         }
         let path: String = preferencesPath(inStateDirectory: stateDirectory)
+        makeReadyToOpen(path: path)
         if let store = UserDefaults(suiteName: path) {
             let noteFolder: URL = stateDirectory.appendingPathComponent("Library/Preferences", isDirectory: true)
             try? FileManager.default.createDirectory(at: noteFolder, withIntermediateDirectories: true)

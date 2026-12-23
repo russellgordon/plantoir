@@ -4019,7 +4019,10 @@ managed section in `AGENTS.md` and `CLAUDE.md`. Where it runs and why:
   `plantoir-test-authoring` (#751, templates for a unit test's marking
   guide and marking kit, and `scripts/check_kit.py`, which an assistant
   runs and the app never does; `assessment.agentGuidance.testAuthoringSkill`,
-  09 → "Tests, marking and report comments"). Two more skills are kept in
+  09 → "Tests, marking and report comments") and `plantoir-app-recordings`
+  (#1080, five Swift files in `tools/`, for a Mac only: on Windows the skill
+  has the assistant say so; `printablePages.agentGuidance.appRecordingsSkill`,
+  09 → "An app running, shown on a page"). Two more skills are kept in
   the repository and HELD from v2.0.0, so no working folder on either
   platform gets them: `plantoir-marking` (#750
   pieces 750a and 750c, five Python scripts in `scripts/` that an assistant
@@ -13331,6 +13334,25 @@ windows-app\Vendor\runtime, re-run windows-app\Vendor\fetch-runtime.ps1 (a
 full fetch, about 600 MB) and build again." Proven 2026-11-11: the 4.80.0
 runtime's own manifest refused with that line, the 4.156.0 one built, and
 the test failed with the project file's value changed to 4.80.0.
+
+**Packages that move while no pin does (#1119).** #1119 moves parse5 and
+hast-util-raw inside Quartz's tree, and parse5 and domutils in the TikZ
+engine's lockfile. Neither changes a version the manifest had (`quartz` stays
+v4.5.0, `nodeTikzjax` 1.0.5), so a runtime fetched before the move read "[OK]
+Runtime already in place" and built an installer with the old packages. The
+manifest now also records `quartzPackages` (the four moved packages and their
+versions, `$QuartzPackages`) and `tikzLockfile` (the SHA-256 of
+`support\figures\package-lock.json` read with LF line endings,
+`$TikzLockfileSha256`). A different or missing `quartzPackages` is a base
+difference: the fetch refuses and asks for a full re-fetch. A different or
+missing `tikzLockfile` re-fetches `runtime\vendor` alone.
+`CheckNativeRuntimeManifest` stops the build for either, and
+`scripts/test_npm_audit.py` (`MovedPackagesTests`) holds the recipe, the
+project file, the Dockerfile and the lockfile together. The fetch also refuses
+at the start when the clone's lockfile is not the one it pins. Exercised on the
+Mac on 2026-12-23, in containers, with five hand-made manifests: the fetch
+script's own decision under PowerShell 7.4 and the target alone under .NET 9's
+MSBuild. Not yet run on Windows, nor under Windows PowerShell 5.1.
 
 A second fix the re-fetch found: the scaffold bake (`setup_course`'s two
 `ensure_…` calls) prints a check mark, and with the script's output sent to a

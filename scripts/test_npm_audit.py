@@ -12,7 +12,10 @@ runtime is gated there too.
 from __future__ import annotations
 
 import copy
+import hashlib
+import html
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -269,6 +272,99 @@ class CommandLineTests(unittest.TestCase):
         offline = self.run_compare(small_contract(), {"quartz": "offline.json", "wrangler": "offline.json",
                                                       "pagedjs": "lockfile-step-offline.json"})
         self.assertEqual(offline.returncode, 2, offline.stdout)
+
+
+class MovedPackagesTests(unittest.TestCase):
+    """The packages moved past an advisory (#1066, #1119): the Dockerfile and
+    Windows' fetch-runtime.ps1 move the same ones in Quartz's tree, each with
+    its own `npm ls`, and the figures lockfile holds its own two."""
+
+    QUARTZ_MOVES = {
+        "dependencies.ws": "8.23.1",
+        "overrides.cross-spawn": "7.1.2",
+        "overrides.parse5": "8.1.1",
+        # The two only work as a pair: test_raw_html_pages.py builds pages.
+        "overrides.hast-util-raw": "9.2.2",
+    }
+
+    def moves_in(self, recipe: str) -> dict[str, str]:
+        line = re.search(r"pkg set ((?:(?:dependencies|overrides)\.\S+=\S+ ?)+)", recipe)
+        self.assertIsNotNone(line, "no `npm pkg set` for Quartz")
+        moves: dict[str, str] = {}
+        for word in line.group(1).split():
+            name, version = word.split("=")
+            moves[name] = version
+        return moves
+
+    def test_both_recipes_move_the_same_quartz_packages_and_check_each(self) -> None:
+        for path in ["Dockerfile", "windows-app/Vendor/fetch-runtime.ps1"]:
+            with self.subTest(recipe=path):
+                recipe = (npm_audit.REPOSITORY / path).read_text(encoding="utf-8-sig")
+                self.assertEqual(self.moves_in(recipe), self.QUARTZ_MOVES)
+                for name, version in self.QUARTZ_MOVES.items():
+                    package = name.split(".", 1)[1]
+                    guard = rf"(?m)^[^#\n]*npm(?:\.cmd\")? ls {re.escape(package)}@{re.escape(version)}(?=\s|$)"
+                    self.assertRegex(recipe, guard)
+
+    def test_the_figures_lockfile_holds_the_moved_packages(self) -> None:
+        figures = npm_audit.REPOSITORY / "support" / "figures"
+        package = json.loads((figures / "package.json").read_text(encoding="utf-8"))
+        lock = json.loads((figures / "package-lock.json").read_text(encoding="utf-8"))
+        moves = {"parse5": "8.1.1", "domutils": "4.1.2"}
+        self.assertEqual(package.get("overrides"), moves)
+        for name, version in moves.items():
+            found = []
+            for place, entry in lock["packages"].items():
+                if place.endswith("node_modules/" + name):
+                    found.append(entry["version"])
+            self.assertEqual(found, [version], name)
+
+    def windows_text(self, *parts: str) -> str:
+        return npm_audit.REPOSITORY.joinpath("windows-app", *parts).read_text(encoding="utf-8-sig")
+
+    def test_windows_records_the_moved_quartz_packages_and_refuses_a_runtime_without_them(self) -> None:
+        # Nothing else in the manifest changes when only these move, so a
+        # runtime fetched before the move read as current (1a review, M1).
+        words = []
+        for name, version in self.QUARTZ_MOVES.items():
+            words.append(f"{name.split('.', 1)[1]} {version}")
+        packages = ", ".join(words)
+        recipe = self.windows_text("Vendor", "fetch-runtime.ps1")
+        self.assertIn(f'\n$QuartzPackages = "{packages}"\n', recipe)
+        pins = re.search(r"(?ms)^\$BasePins\s*=\s*\[ordered\]@\{(.*?)^\}", recipe).group(1)
+        self.assertRegex(pins, r"(?m)^    quartzPackages\s*=\s*\$QuartzPackages$")
+        self.assertIn("\n        $fields.quartzPackages = $QuartzPackages\n", recipe)
+        self.assert_the_build_refuses("QuartzPackages", "quartzPackages", packages)
+
+    def test_windows_records_the_figures_lockfile_and_refuses_a_runtime_from_another(self) -> None:
+        # Git on Windows may check the file out with CR LF, so the digest is
+        # the file's with LF, which is what the recipe works out too.
+        lockfile = (npm_audit.REPOSITORY / "support" / "figures" / "package-lock.json").read_bytes()
+        digest = hashlib.sha256(lockfile.replace(b"\r\n", b"\n")).hexdigest()
+        recipe = self.windows_text("Vendor", "fetch-runtime.ps1")
+        self.assertIn(f'\n$TikzLockfileSha256 = "{digest}"\n', recipe)
+        pins = re.search(r"(?ms)^\$VendorPins\s*=\s*\[ordered\]@\{(.*?)^\}", recipe).group(1)
+        self.assertRegex(pins, r"(?m)^    tikzLockfile\s*=\s*\$TikzLockfileSha256$")
+        self.assertRegex(recipe, r"(?m)^if \(\$tikzLockfileFound -ne \$TikzLockfileSha256\) \{\n    throw ")
+        self.assert_the_build_refuses("TikzLockfile", "tikzLockfile", digest)
+
+    def assert_the_build_refuses(self, name: str, key: str, value: str) -> None:
+        """Plantoir.csproj holds the value, and its pattern, as MSBuild would
+        expand it, takes a manifest that records it and no other."""
+        project = self.windows_text("Plantoir", "Plantoir.csproj")
+        self.assertIn(f"<_PlantoirRuntime{name}>{value}</_PlantoirRuntime{name}>", project)
+        pattern = re.search(rf"<_PlantoirRuntime{name}Pattern>(.*?)</", project)
+        self.assertIsNotNone(pattern, f"no _PlantoirRuntime{name}Pattern")
+        expanded = html.unescape(pattern.group(1))
+        expanded = expanded.replace(f"$(_PlantoirRuntime{name}.Replace('.', '\\.'))", value.replace(".", "\\."))
+        expanded = expanded.replace(f"$(_PlantoirRuntime{name})", value)
+        self.assertNotIn("$(", expanded)
+        # Two spaces: Windows PowerShell 5.1's ConvertTo-Json.
+        self.assertRegex(f'{{\n    "{key}":  "{value}",\n    "made": "x"\n}}', expanded)
+        self.assertNotRegex('{\n    "quartz":  "v4.5.0",\n    "nodeTikzjax": "1.0.5"\n}', expanded)
+        self.assertNotRegex(f'{{"{key}":  "{value}1"}}', expanded)
+        self.assertRegex(project, r'<Error Condition="!\$\(\[System\.Text\.RegularExpressions\.Regex\]::IsMatch'
+                                  rf'\(\$\(_PlantoirRuntimeManifest\), \$\(_PlantoirRuntime{name}Pattern\)\)\)"')
 
 
 class RealContractTests(unittest.TestCase):
