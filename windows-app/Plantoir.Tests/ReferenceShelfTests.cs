@@ -763,6 +763,128 @@ public sealed class ReferenceShelfTests : IDisposable
         Assert.Single(now.Groups);   // the group itself goes nowhere when a course leaves it
     }
 
+    /// <summary>The three courses the contract's sequences of group changes are made on.</summary>
+    private static readonly ReferenceShelf.Entry[] CoursesOfTheSequences =
+    [
+        new("ICS3U-2025", "ICS3U", 2025), new("MPM2D-2025", "MPM2D", 2025), new("ADA1O-REF", "ADA1O", null),
+    ];
+
+    private static ReferenceShelf.MadeGroup GroupNamed(string name, string courses) =>
+        ReferenceShelfStore.Read(courses).Arrangement.Groups.Single(group => group.Name == name);
+
+    /// <summary>Makes one act of a case (<c>undoSequences.acts</c>) through the app's own command.</summary>
+    private static void MakeAct(JsonNode act, string courses, UndoForThisProcess list, string label)
+    {
+        if (act["newGroup"] is { } made)
+        {
+            ReferenceShelfStore.Moving? moving = act["thenMove"] is { } moved
+                ? new ReferenceShelfStore.Moving(CoursesOfTheSequences.Single(one => one.FolderName == moved.ToString()), CoursesOfTheSequences)
+                : null;
+            ReferenceShelfStore.MadeOutcome outcome = ReferenceShelfStore.MakeGroup(made.ToString(), courses, moving, list);
+            Assert.True(outcome.Refusal is null && outcome.MoveRefusal is null, $"{label}: {outcome}");
+        }
+        else if (act["renameGroup"] is { } title)
+        {
+            ReferenceShelf.Arrangement now = ReferenceShelfStore.Read(courses).Arrangement;
+            ReferenceShelf.Place place = title.ToString() == now.NoYearTitle
+                ? ReferenceShelf.Place.ForYear(null)
+                : new ReferenceShelf.Place.Made(GroupNamed(title.ToString(), courses).Id);
+            string? refusal = ReferenceShelfStore.RenameGroup(place, act["to"]!.ToString(), courses, list);
+            Assert.True(refusal is null, $"{label}: {refusal}");
+        }
+        else if (act["move"] is { } folder)
+        {
+            ReferenceShelf.Place place = act["to"] is { } group
+                ? new ReferenceShelf.Place.Made(GroupNamed(group.ToString(), courses).Id)
+                : ReferenceShelf.Place.ForYear(2025);
+            string? refusal = ReferenceShelfStore.Move(CoursesOfTheSequences.Single(one => one.FolderName == folder.ToString()), place,
+                CoursesOfTheSequences, courses, list);
+            Assert.True(refusal is null, $"{label}: {refusal}");
+        }
+        else
+        {
+            // Every case removes a group that holds no course by then.
+            string? refusal = CourseArchiver.RemoveReferenceGroup(GroupNamed(act["removeGroup"]!.ToString(), courses).Id, [], courses, list).Refusal;
+            Assert.True(refusal is null, $"{label}: {refusal}");
+        }
+    }
+
+    /// <summary>Undoes every act, newest first; after each, the file says what it said before that act, and no file means no file.</summary>
+    private static void UndoEveryAct(List<byte[]?> said, string courses, UndoForThisProcess list, string label)
+    {
+        for (int number = said.Count - 1; number >= 1; number--)
+        {
+            UndoOutcomeKind kind = list.Door().Undo().Kind;
+            Assert.True(kind == UndoOutcomeKind.Undone, $"{label}, Undo of act {number}: {kind}");
+            Assert.True(HoldsTheSame(said[number - 1], ShelfBytes(courses)), $"{label}, after the Undo of act {number}");
+        }
+        Assert.Equal(UndoOutcomeKind.NothingToUndo, list.Door().Undo().Kind);
+    }
+
+    /// <summary><c>groups.undoSequences</c> (#1143): every change to the groups is undone, redone and undone again, in order.</summary>
+    [Fact]
+    public void EverySequenceOfGroupChangesIsUndoneInOrder()
+    {
+        JsonArray cases = Groups["undoSequences"]!["cases"]!.AsArray();
+        Assert.Equal(7, cases.Count);
+        foreach (JsonNode? theCase in cases)
+        {
+            string name = theCase!["name"]!.ToString();
+            (string courses, UndoForThisProcess list) = ANewFolder();
+            foreach (ReferenceShelf.Entry one in CoursesOfTheSequences) WriteCourse(courses, one);
+            WriteShelf(courses, TextBytes(theCase["file"]));
+            var said = new List<byte[]?> { ShelfBytes(courses) };
+            foreach (JsonNode? act in theCase["acts"]!.AsArray())
+            {
+                MakeAct(act!, courses, list, name);
+                said.Add(ShelfBytes(courses));
+            }
+
+            UndoEveryAct(said, courses, list, name);
+            for (int number = 1; number < said.Count; number++)
+            {
+                UndoOutcomeKind kind = list.Door().Redo().Kind;
+                Assert.True(kind == UndoOutcomeKind.Redone, $"{name}, Redo of act {number}: {kind}");
+                Assert.True(HoldsTheSame(said[number], ShelfBytes(courses)), $"{name}, after the Redo of act {number}");
+            }
+            UndoEveryAct(said, courses, list, name + ", the second time");
+        }
+    }
+
+    /// <summary><c>referenceShelf.writing.newFile</c> (#1143): a new file's bytes are the member rule's own spelling.</summary>
+    [Fact]
+    public void ANewFileIsSpelledAsTheMemberRuleSpellsIt()
+    {
+        JsonNode rules = FileFormat["writing"]!["newFile"]!;
+        JsonArray cases = rules["cases"]!.AsArray();
+        Assert.Equal(3, cases.Count);
+        Assert.Equal(rules["start"]!.ToString(), ReferenceShelfStore.NewFileStart);
+        foreach (JsonNode? theCase in cases)
+        {
+            string name = theCase!["name"]!.ToString();
+            (string courses, UndoForThisProcess list) = ANewFolder();
+            foreach (ReferenceShelf.Entry one in CoursesOfTheSequences) WriteCourse(courses, one);
+            foreach (JsonNode? act in theCase["acts"]!.AsArray()) MakeAct(act!, courses, list, name);
+            string expected = theCase["expectText"]!.ToString();
+            foreach (ReferenceShelf.MadeGroup made in ReferenceShelfStore.Read(courses).Arrangement.Groups)
+                expected = expected.Replace("{id}", made.Id, StringComparison.Ordinal);
+            Assert.Equal(expected, new UTF8Encoding(false).GetString(ShelfBytes(courses)!));
+        }
+    }
+
+    /// <summary>The check of a made file stays exact: one changed by hand since is not taken away by an Undo.</summary>
+    [Fact]
+    public void AMadeFileChangedByHandIsNotRemovedByAnUndo()
+    {
+        (string courses, UndoForThisProcess list) = ANewFolder();
+        Assert.Null(ReferenceShelfStore.MakeGroup("From colleagues", courses, null, list).Refusal);
+        File.AppendAllText(ReferenceShelfStore.FilePath(courses), "\n");
+        byte[] changed = ShelfBytes(courses)!;
+
+        Assert.Equal(UndoOutcomeKind.Refused, list.Door().Undo().Kind);
+        Assert.True(changed.AsSpan().SequenceEqual(ShelfBytes(courses)));
+    }
+
     /// <summary>
     /// A KNOWN FAILURE, on both platforms (#1143), held in
     /// <see cref="NamedGapLedger"/>, which a signed cut refuses: with no shelf

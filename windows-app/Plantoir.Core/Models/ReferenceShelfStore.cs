@@ -168,6 +168,9 @@ public static class ReferenceShelfStore
         return bytes is null ? Decision.Refused(ReferenceGroupWording.CouldNotSaveGroups) : Decision.Write(bytes, onDisk);
     }
 
+    /// <summary>The shelf file with nothing on it yet, which a new file is spelled from (<c>referenceShelf.writing.newFile.start</c>, #1143).</summary>
+    internal const string NewFileStart = "{\n  \"version\": 1,\n  \"groups\": [],\n  \"placements\": {}\n}";
+
     /// <summary>
     /// Plans a decided change into <paramref name="step"/>: a file made whole
     /// where there was none, else one <c>editJSON</c> for each member that
