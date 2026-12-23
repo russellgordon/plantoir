@@ -116,6 +116,7 @@ import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { gzipSync } from "node:zlib"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 import { refusedSketchSays } from "./lib/refused_sketch.mjs"
 
 const [chromePath, siteFolder, pageA, pageB, sketchFile, quizPage] = process.argv.slice(2)
@@ -307,6 +308,15 @@ async function connect(chunk) {
     if (answer?.exceptionDetails) return { thrown: answer.exceptionDetails.exception?.description ?? answer.exceptionDetails.text }
     return answer?.result?.value
   }
+  // A student's press (#761). `onSketch` is an expression over `f`, the
+  // sketch at `index`.
+  const pointer = realPointer({ send, evaluate })
+  const pressOn = (index, onSketch, what, options) => pointer.press(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[${index}]; return ${onSketch} })()`, what, options)
+  const answerRightly = async (index) => {
+    await pressOn(index, `(() => { const quiz = f.closest(".plantoir-quiz"); return quiz.querySelector('.plantoir-quiz-choice[data-choice="' + JSON.parse(quiz.dataset.quiz).correct[0] + '"] input') })()`, "the right answer")
+    await pressOn(index, `f.closest(".plantoir-quiz").querySelector(".plantoir-quiz-check")`, "Check")
+    return true
+  }
   const waitFor = async (expression, tries = 120) => {
     for (let attempt = 0; attempt < tries; attempt += 1) {
       const value = await evaluate(expression)
@@ -327,7 +337,7 @@ async function connect(chunk) {
     const ready = await waitFor(`document.querySelectorAll("figure.pl-geogebra .pl-geogebra-open").length > ${index}`, 40)
     if (!ready) return { opened: false, ms: null, bytes: 0, why: "no such sketch on the page" }
     if (watch === null) {
-      await evaluate(`(() => { window.__plantoirTap = performance.now(); document.querySelectorAll("figure.pl-geogebra")[${index}].querySelector(".pl-geogebra-open").click(); return true })()`)
+      await pressOn(index, `f.querySelector(".pl-geogebra-open")`, `sketch ${index}'s Open button`, { onPress: "window.__plantoirTap = performance.now()" })
     } else {
       const pressed = await pressOpen(index)
       if (pressed.why) return { opened: false, ms: null, bytes: 0, why: pressed.why }
@@ -354,14 +364,11 @@ async function connect(chunk) {
   // person does - move, press, release at its centre (Input.dispatchMouseEvent),
   // never a scripted click (#761) - once the button is what lies there.
   const pressOpen = async (index) => {
-    const place = await evaluate(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[${index}]; f.scrollIntoView({ block: "center", behavior: "instant" }); const b = f.querySelector(".pl-geogebra-open"); const r = b.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const top = document.elementFromPoint(x, y); return { x, y, onButton: !!top && b.contains(top) } })()`)
-    if (!place || place.thrown) return { why: `its button could not be found: ${place?.thrown}` }
-    if (!place.onButton) return { why: "its button is not what lies at the button's centre, so a press there would miss it" }
-    const mouse = (type, buttons) => send("Input.dispatchMouseEvent", { type, x: place.x, y: place.y, button: "left", buttons, clickCount: type === "mouseMoved" ? 0 : 1 })
-    await mouse("mouseMoved", 0)
-    await evaluate("(() => { window.__plantoirTap = performance.now(); return true })()")
-    await mouse("mousePressed", 1)
-    await mouse("mouseReleased", 0)
+    try {
+      await pressOn(index, `f.querySelector(".pl-geogebra-open")`, "its button", { onPress: "window.__plantoirTap = performance.now()" })
+    } catch (error) {
+      return { why: error.message }
+    }
     return {}
   }
   // 13 (#756): the sketch at `index`, its card's words and the sizes that
@@ -592,7 +599,7 @@ async function connect(chunk) {
     tapped = true
     const ready = await waitFor(`document.querySelectorAll("figure.pl-geogebra .pl-geogebra-open").length > ${index}`, 40)
     if (!ready) return { why: "no such sketch on the page" }
-    await evaluate(`(() => { document.querySelectorAll("figure.pl-geogebra")[${index}].querySelector(".pl-geogebra-open").click(); return true })()`)
+    await pressOn(index, `f.querySelector(".pl-geogebra-open")`, `sketch ${index}'s Open button`)
     const loaded = await waitFor(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[${index}]; return !!f && f.classList.contains("pl-geogebra-loaded") && !!f.querySelector(".pl-geogebra-applet canvas") })()`, 240)
     if (!loaded) return { why: "it did not open" }
     const ran = `document.querySelectorAll("figure.pl-geogebra")[${index}].dataset.geogebraCommands === "ran"`
@@ -631,7 +638,7 @@ async function connect(chunk) {
     return { changed: arrived, frame: await frameUnderHtml() }
   }
 
-  socket.onopen = async () => {
+  const everyStep = async () => {
     await send("Network.enable")
     await send("Page.enable")
     await send("Runtime.enable")
@@ -771,7 +778,7 @@ async function connect(chunk) {
         if (!stem || !stem.quiz || stem.explain || stem.choices || !stem.visible) problems.push(`${phase}: the quiz page's first sketch is not a visible sketch in a question: ${JSON.stringify(stem)}`)
         if (!explained || !explained.explain || explained.visible) problems.push(`${phase}: the explanation's sketch is not hidden inside the explanation before the answer: ${JSON.stringify(explained)}`)
         // Answer the explanation's question rightly, as a student would.
-        const answered = await evaluate(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[1]; const quiz = f.closest(".plantoir-quiz"); const right = JSON.parse(quiz.dataset.quiz).correct[0]; quiz.querySelector('.plantoir-quiz-choice[data-choice="' + right + '"] input').click(); quiz.querySelector(".plantoir-quiz-check").click(); return true })()`)
+        const answered = await answerRightly(1)
         const shown = answered === true && await waitFor(`document.querySelectorAll("figure.pl-geogebra")[1].checkVisibility()`, 20)
         await pause(500)
         const afterAnswer = engineRequests
@@ -789,10 +796,11 @@ async function connect(chunk) {
         // Start again hides the explanation (and its open sketch) again;
         // answering again shows it: the same applet, still drawn at its
         // size and still running commands (stage 5 review, item 2).
-        await evaluate(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[1]; window.__plantoirExplained = f.querySelector(".pl-geogebra-applet"); document.querySelector(".plantoir-quiz-start-again").click(); return true })()`)
+        await evaluate(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[1]; window.__plantoirExplained = f.querySelector(".pl-geogebra-applet"); return true })()`)
+        await pointer.press(`document.querySelector(".plantoir-quiz-start-again")`, "Start again")
         const hiddenAgain = await waitFor(`!document.querySelectorAll("figure.pl-geogebra")[1].checkVisibility()`, 20)
         if (!hiddenAgain) problems.push(`${phase}: Start again did not hide the explanation's sketch`)
-        await evaluate(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[1]; const quiz = f.closest(".plantoir-quiz"); const right = JSON.parse(quiz.dataset.quiz).correct[0]; quiz.querySelector('.plantoir-quiz-choice[data-choice="' + right + '"] input').click(); quiz.querySelector(".plantoir-quiz-check").click(); return true })()`)
+        await answerRightly(1)
         const shownAgain = await waitFor(`document.querySelectorAll("figure.pl-geogebra")[1].checkVisibility()`, 20)
         await pause(500)
         const again = await evaluate(`(() => { const f = document.querySelectorAll("figure.pl-geogebra")[1]; const box = f.querySelector(".pl-geogebra-applet"); const size = box ? box.getBoundingClientRect() : { width: 0, height: 0 }; const canvas = box ? box.querySelector("canvas") : null; const drawn = canvas ? canvas.getBoundingClientRect() : { width: 0, height: 0 }; let ran = null; try { const api = window[box.id.replace(/-box$/, "")]; api.evalCommand("plantoirShownAgain = 5"); ran = api.getValue("plantoirShownAgain") } catch (error) { ran = String(error) } return { same: box === window.__plantoirExplained, connected: !!box && box.isConnected, width: Math.round(size.width), height: Math.round(size.height), canvasWidth: Math.round(drawn.width), canvasHeight: Math.round(drawn.height), ran } })()`)
@@ -813,4 +821,6 @@ async function connect(chunk) {
     if (problems.length > 0) return finish(1, "FAIL: " + problems.join("\n"))
     finish(0, `OK: ${said.join("; ")}; the sketch is on the site once (${copies[0]})`)
   }
+  // A press no pointer could make, or any other error, ends in a FAIL line.
+  socket.onopen = () => everyStep().catch((error) => finish(1, "FAIL: " + (error?.stack ?? error)))
 }

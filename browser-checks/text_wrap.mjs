@@ -49,6 +49,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, pageUrl] = process.argv.slice(2)
 if (!chromePath || !pageUrl) {
@@ -230,6 +231,8 @@ async function connect(chunk) {
   const problems = []
   const report = {}
 
+  const pointer = realPointer({ send, evaluate })
+
   // Steps 1 to 6, in whatever the window is now.
   const checkTheBlocks = async (where) => {
     const said = (text) => problems.push(`${where}: ${text}`)
@@ -307,18 +310,21 @@ async function connect(chunk) {
       if (line.background === "rgba(0, 0, 0, 0)" || line.background === "transparent") said(`highlighted line ${number} has no tint`)
     }
     // 6. The callout's, the list item's and the quiz explanation's blocks.
-    const shown = await evaluate(`(async () => {
+    //    Each opened by a real pointer (#761).
+    const shown = await evaluate(`(() => {
       const figures = window.__wrap.figures()
       const callout = figures[3].closest(".callout")
-      if (callout && callout.classList.contains("is-collapsed")) callout.querySelector(".callout-title").click()
-      const quiz = figures[5].closest(".plantoir-quiz")
       const explain = figures[5].closest(".plantoir-quiz-explain")
-      if (quiz && explain && explain.hidden) {
-        quiz.querySelector('.plantoir-quiz-choice[data-choice="0"] input').checked = true
-        quiz.querySelector(".plantoir-quiz-check").click()
-      }
-      return { callout: !!callout, quiz: !!quiz, explain: !!explain }
+      return { callout: !!callout, quiz: !!figures[5].closest(".plantoir-quiz"), explain: !!explain,
+               folded: !!callout && callout.classList.contains("is-collapsed"), unanswered: !!explain && explain.hidden }
     })()`)
+    const callout = `window.__wrap.figures()[3].closest(".callout")`
+    const quiz = `window.__wrap.figures()[5].closest(".plantoir-quiz")`
+    if (shown.folded) await pointer.press(`${callout}.querySelector(".callout-title")`, `${where}: the folded callout's title`)
+    if (shown.quiz && shown.unanswered) {
+      await pointer.press(`${quiz}.querySelector('.plantoir-quiz-choice[data-choice="0"] input')`, `${where}: the quiz's first choice`)
+      await pointer.press(`${quiz}.querySelector(".plantoir-quiz-check")`, `${where}: the quiz's Check`)
+    }
     if (!shown.callout || !shown.quiz || !shown.explain) said(`the folded callout, the quiz or its explanation is missing: ${JSON.stringify(shown)}`)
     for (const [index, name] of [[3, "the folded callout's block"], [4, "the list item's block"], [5, "the quiz explanation's block"]]) {
       const settled = await until(`(() => {

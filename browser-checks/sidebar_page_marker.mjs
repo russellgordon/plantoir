@@ -44,6 +44,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, pageUrl, folderPageUrl, folderName, nestedFolderName, longTitle] = process.argv.slice(2)
 const nestedPath = folderName + "/" + nestedFolderName
@@ -268,6 +269,7 @@ async function connect(chunk) {
   // Opens the named folder with a click on its chevron, unless it is open
   // already; then waits until its list has a height that has stopped growing
   // (the folder opens with a .3 s grid transition).
+  const pointer = realPointer({ send, evaluate })
   const openFolder = async (name) => {
     const state = await evaluate(`(() => {
       const row = window.__plMarker.folderRow(${JSON.stringify(name)})
@@ -275,10 +277,12 @@ async function connect(chunk) {
       const outer = row.querySelector(":scope > .folder-outer")
       const icon = row.querySelector(":scope > .folder-container > svg.folder-icon")
       if (!outer || !icon) return "no chevron"
-      if (!outer.classList.contains("open")) icon.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-      return "ok"
+      return outer.classList.contains("open") ? "open" : "closed"
     })()`)
-    if (state !== "ok") return state
+    if (state !== "open" && state !== "closed") return state
+    if (state === "closed") {
+      await pointer.press(`window.__plMarker.folderRow(${JSON.stringify(name)}).querySelector(":scope > .folder-container > svg.folder-icon")`, `the chevron of ${name}`)
+    }
     let last = -1
     for (let attempt = 0; attempt < 60; attempt += 1) {
       const height = await evaluate(`(() => {
@@ -515,7 +519,7 @@ async function connect(chunk) {
     if (ratio.ratio < LEAST_CONTRAST) problems.push(`${mode}: the dot is ${ratio.ratio.toFixed(2)}:1 against the sidebar's ${ratio.ground}, under ${LEAST_CONTRAST}:1`)
   }
 
-  socket.onopen = async () => {
+  const everyStep = async () => {
     await send("Page.enable")
     await send("DOM.enable")
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] })
@@ -584,4 +588,6 @@ async function connect(chunk) {
     const summary = `light ${light ?? "-"}:1, dark ${dark ?? "-"}:1, forced colours ${forcedRatio ?? "-"}:1`
     finish(good ? 0 : 1, (good ? `OK: ${summary}\n` : "FAIL: " + problems.join("\n  ") + "\n") + JSON.stringify(report))
   }
+  // A press no pointer could make, or any other error, ends in a FAIL line.
+  socket.onopen = () => everyStep().catch((error) => finish(1, "FAIL: " + (error?.stack ?? error)))
 }

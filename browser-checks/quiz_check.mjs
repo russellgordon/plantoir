@@ -55,6 +55,7 @@ import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { headersFor } from "../support/quartz/cli/plantoirIsolation.mjs"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, siteFolder] = process.argv.slice(2)
 if (!chromePath || !siteFolder) {
@@ -149,20 +150,6 @@ const PAGE_HELPERS = `
 window.__quiz = {
   quiz: (n) => document.querySelector('.plantoir-quiz[data-quiz-n="' + n + '"]'),
   feedback: (n) => window.__quiz.quiz(n).querySelector(".plantoir-quiz-feedback")?.textContent ?? null,
-  choose: (n, places) => {
-    for (const choice of window.__quiz.quiz(n).querySelectorAll(".plantoir-quiz-choice")) {
-      const input = choice.querySelector("input.plantoir-quiz-input")
-      input.checked = places.includes(Number(choice.dataset.choice))
-    }
-  },
-  type: (n, values) => {
-    const boxes = Array.from(window.__quiz.quiz(n).querySelectorAll("input.plantoir-quiz-blank"))
-    values.forEach((value, index) => {
-      boxes[index].value = value
-      boxes[index].dispatchEvent(new Event("input", { bubbles: true }))
-    })
-  },
-  press: (n, name) => window.__quiz.quiz(n).querySelector(".plantoir-quiz-" + name).click(),
   order: (n) => Array.from(window.__quiz.quiz(n).querySelectorAll(".plantoir-quiz-choice")).map((choice) => Number(choice.dataset.choice)),
   visibleText: (element) => {
     if (!element) return false
@@ -225,6 +212,30 @@ async function connect(chunk) {
     if (answer?.exceptionDetails) throw new Error(JSON.stringify(answer.exceptionDetails).slice(0, 400))
     return answer?.result?.value
   }
+  // The quiz, answered the way a student answers it (#761): every choice and
+  // button is pressed by a real pointer, which must be able to reach it, and
+  // every blank is pressed and then typed into.
+  const pointer = realPointer({ send, evaluate })
+  const quizAt = (n) => `window.__quiz.quiz(${n})`
+  const chooseIn = async (quiz, places) => {
+    const choices = await evaluate(`Array.from(${quiz}.querySelectorAll(".plantoir-quiz-choice")).map((choice) => { const input = choice.querySelector("input.plantoir-quiz-input"); return { place: Number(choice.dataset.choice), type: input.type, checked: input.checked } })`)
+    for (const choice of choices) {
+      const wanted = places.includes(choice.place)
+      if (choice.checked === wanted || (choice.type === "radio" && !wanted)) continue
+      await pointer.press(`${quiz}.querySelector('.plantoir-quiz-choice[data-choice="${choice.place}"] input.plantoir-quiz-input')`, `choice ${choice.place} of ${quiz}`)
+    }
+  }
+  const pressIn = (quiz, name) => pointer.press(`${quiz}.querySelector(".plantoir-quiz-${name}")`, `the ${name} button of ${quiz}`)
+  const choose = (n, places) => chooseIn(quizAt(n), places)
+  const press = (n, name) => pressIn(quizAt(n), name)
+  const type = async (n, values) => {
+    for (const [index, value] of values.entries()) {
+      const blank = `${quizAt(n)}.querySelectorAll("input.plantoir-quiz-blank")[${index}]`
+      await pointer.press(blank, `blank ${index} of question ${n}`)
+      await evaluate(`(() => { ${blank}.select(); return true })()`)
+      await send("Input.insertText", { text: value })
+    }
+  }
   const open = async (url) => {
     await send("Page.navigate", { url })
     for (let tries = 0; tries < 80; tries += 1) {
@@ -272,27 +283,31 @@ async function connect(chunk) {
       const loadedOffSite = offSite.length
 
       // Short answer with a formula: empty, wrong, right.
-      await evaluate("window.__quiz.press(1, 'check')")
+      await press(1, "check")
       expect("an empty answer is never checked", (await evaluate("window.__quiz.feedback(1)")) === said("typeFirst"))
       expect("an empty answer reveals nothing", await evaluate("window.__quiz.quiz(1).querySelector('.plantoir-quiz-explain').hidden"))
-      await evaluate("window.__quiz.type(1, ['128']); window.__quiz.press(1, 'check')")
+      await type(1, ['128'])
+      await press(1, "check")
       expect("a wrong short answer says notRight", (await evaluate("window.__quiz.feedback(1)")) === said("notRight"))
       await pause(500)
       const explainShown = await evaluate("window.__quiz.visibleText(Array.from(window.__quiz.quiz(1).querySelectorAll('.plantoir-quiz-explain .callout-content p')).find((p) => p.textContent.includes('playground-explain-7f3a')))")
       expect("after a Check the explanation's TEXT is visible, not only its title (M9, S6)", explainShown === true)
-      await evaluate("window.__quiz.type(1, ['2 ^ 7']); window.__quiz.press(1, 'check')")
+      await type(1, ['2 ^ 7'])
+      await press(1, "check")
       expect("2 ^ 7 is not 2^7 (answers.math)", (await evaluate("window.__quiz.feedback(1)")) === said("notRight"))
-      await evaluate("window.__quiz.type(1, ['$2^7$']); window.__quiz.press(1, 'check')")
+      await type(1, ['$2^7$'])
+      await press(1, "check")
       expect("a right short answer says right", (await evaluate("window.__quiz.feedback(1)")) === said("right"))
-      await evaluate("window.__quiz.press(1, 'show')")
+      await press(1, "show")
       const answerShown = await evaluate("(() => { const answer = window.__quiz.quiz(1).querySelector('.plantoir-quiz-answer'); return { hidden: answer.hidden, katex: !!answer.querySelector('.katex'), visible: window.__quiz.visibleText(answer) } })()")
       expect("Show answer shows the answer, its formula set by KaTeX (S9)", !answerShown.hidden && answerShown.katex && answerShown.visible, answerShown)
       expect("Show answer says answerShown", (await evaluate("window.__quiz.feedback(1)")) === said("answerShown"))
 
       // Multiple choice with a graph in its explanation.
-      await evaluate("window.__quiz.press(2, 'check')")
+      await press(2, "check")
       expect("no choice is never checked", (await evaluate("window.__quiz.feedback(2)")) === said("chooseFirst"))
-      await evaluate("window.__quiz.choose(2, [0]); window.__quiz.press(2, 'check')")
+      await choose(2, [0])
+      await press(2, "check")
       expect("a wrong choice says notRight", (await evaluate("window.__quiz.feedback(2)")) === said("notRight"))
       await evaluate("window.__quiz.quiz(2).querySelector('.plantoir-quiz-explain').scrollIntoView()")
       let drawn = false
@@ -301,9 +316,10 @@ async function connect(chunk) {
         drawn = await evaluate("!!window.__quiz.quiz(2).querySelector('.plantoir-quiz-explain .pl-figure svg')")
       }
       expect("the graph in the explanation is drawn once it is revealed", drawn)
-      await evaluate("window.__quiz.choose(2, [1]); window.__quiz.press(2, 'check')")
+      await choose(2, [1])
+      await press(2, "check")
       expect("the right choice says right", (await evaluate("window.__quiz.feedback(2)")) === said("right"))
-      await evaluate("window.__quiz.press(2, 'show')")
+      await press(2, "show")
       const badges = await evaluate("Array.from(window.__quiz.quiz(2).querySelectorAll('.plantoir-quiz-choice')).filter((choice) => choice.querySelector('.plantoir-quiz-badge')).map((choice) => Number(choice.dataset.choice))")
       expect("Show answer marks the right choice in words", JSON.stringify(badges) === "[1]", badges)
       expect("the badge says correctChoice", (await evaluate("window.__quiz.quiz(2).querySelector('.plantoir-quiz-badge').textContent")) === said("correctChoice"))
@@ -312,13 +328,16 @@ async function connect(chunk) {
       expect("select all says so", (await evaluate("window.__quiz.quiz(3).querySelector('.plantoir-quiz-hint')?.textContent")) === said("selectAll"))
       const described = await evaluate("(() => { const set = window.__quiz.quiz(3).querySelector('fieldset'); return document.getElementById(set.getAttribute('aria-describedby'))?.textContent })()")
       expect("the choices are described by the select-all line", described === said("selectAll"), described)
-      await evaluate("window.__quiz.choose(3, [0]); window.__quiz.press(3, 'check')")
+      await choose(3, [0])
+      await press(3, "check")
       expect("half of select all is not right", (await evaluate("window.__quiz.feedback(3)")) === said("notRight"))
-      await evaluate("window.__quiz.choose(3, [0, 2]); window.__quiz.press(3, 'check')")
+      await choose(3, [0, 2])
+      await press(3, "check")
       expect("all of select all is right", (await evaluate("window.__quiz.feedback(3)")) === said("right"))
 
       // Fill in the blank: marks in words, tolerance and alternatives.
-      await evaluate("window.__quiz.type(4, ['50', 'Standard']); window.__quiz.press(4, 'check')")
+      await type(4, ['50', 'Standard'])
+      await press(4, "check")
       expect("one blank of two right says the contract's feedback.blanks case", (await evaluate("window.__quiz.feedback(4)")) === blanksSay(1, 2))
       const marks = await evaluate("Array.from(window.__quiz.quiz(4).querySelectorAll('.plantoir-quiz-mark')).map((mark) => mark.textContent)")
       expect("each blank is marked in words and a sign", JSON.stringify(marks) === JSON.stringify([said("markWrong"), said("markRight")]), marks)
@@ -326,15 +345,16 @@ async function connect(chunk) {
       expect("each blank carries aria-invalid", JSON.stringify(invalid) === '["true","false"]', invalid)
       const labels = await evaluate("Array.from(window.__quiz.quiz(4).querySelectorAll('input.plantoir-quiz-blank')).map((box) => box.getAttribute('aria-label'))")
       expect("the blanks are labelled Blank n of count", JSON.stringify(labels) === JSON.stringify([said("blankLabel", { n: 1, count: 2 }), said("blankLabel", { n: 2, count: 2 })]), labels)
-      await evaluate("window.__quiz.type(4, ['100.7', 'sea level']); window.__quiz.press(4, 'check')")
+      await type(4, ['100.7', 'sea level'])
+      await press(4, "check")
       expect("100.7 is inside 100 ± 1", (await evaluate("window.__quiz.feedback(4)")) === said("right"))
 
       // ±3 is an answer, typed as +-3 (S8).
-      await evaluate("window.__quiz.type(8, ['+-3']); window.__quiz.press(8, 'check')")
+      await type(8, ['+-3'])
+      await press(8, "check")
       expect("+-3 matches ±3", (await evaluate("window.__quiz.feedback(8)")) === said("right"))
       // Enter in a box is Check.
-      await evaluate("window.__quiz.type(8, ['4'])")
-      await evaluate("window.__quiz.quiz(8).querySelector('input.plantoir-quiz-blank').focus()")
+      await type(8, ['4'])
       await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 })
       await send("Input.dispatchKeyEvent", { type: "char", key: "Enter", text: "\r" })
       await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 })
@@ -354,18 +374,19 @@ async function connect(chunk) {
       expect("a choice whose words are 'Graph A' is described by its graph's description (S7)", figureName.label === "Graph A" && figureName.described === "an upward parabola", figureName)
       const imageName = await evaluate("window.__quiz.quiz(7).querySelector('.plantoir-quiz-choice[data-choice=\"2\"] .plantoir-quiz-choice-text').textContent.trim()")
       expect("a choice with words keeps its words", imageName === "A picture", imageName)
-      const runInChoice = await evaluate("(() => { const choice = window.__quiz.quiz(7).querySelector('.plantoir-quiz-choice[data-choice=\"0\"]'); const run = choice.querySelector('.plantoir-runner-run'); if (!run) return 'no Run button'; run.click(); return choice.querySelector('input.plantoir-quiz-input').checked })()")
+      const choiceWithCode = "window.__quiz.quiz(7).querySelector('.plantoir-quiz-choice[data-choice=\"0\"]')"
+      await pointer.press(`${choiceWithCode}.querySelector(".plantoir-runner-run")`, "Run on the code in a choice")
+      const runInChoice = await evaluate(`${choiceWithCode}.querySelector("input.plantoir-quiz-input").checked`)
       expect("pressing Run on code in a choice does not tick it", runInChoice === false, runInChoice)
 
       // 4b. Swift to run (#493) in a choice and in an explanation (#563
       // review S2): Run in the choice prints and does not tick it, and the
       // explanation's program runs once the explanation is revealed.
-      const runSwift = async (selector) => evaluate(`(async () => {
+      const runSwift = async (selector) => {
+        await pointer.press(`${selector}.querySelector(".plantoir-runner-run")`, `Run in ${selector}`)
+        return evaluate(`(async () => {
         const block = ${selector}
         if (!block) return { error: "no block" }
-        const run = block.querySelector(".plantoir-runner-run")
-        if (!run) return { error: "no Run button", html: block.outerHTML.slice(0, 300) }
-        run.click()
         const ended = ${JSON.stringify(["finished", "finishedWithError", "stopped", "couldNotLoad", "engineMissing", "notReady"].map((key) => (RUNNER_WORDS[key] ?? "").split("{language}").join("Swift")))}
         const until = Date.now() + 90000
         while (Date.now() < until) {
@@ -375,10 +396,12 @@ async function connect(chunk) {
         }
         return { status: block.querySelector(".plantoir-runner-status")?.textContent, output: block.querySelector(".plantoir-runner-output")?.textContent }
       })()`)
+      }
       const swiftChoice = await runSwift("window.__quiz.quiz(9).querySelector('.plantoir-quiz-choice[data-choice=\"0\"] .plantoir-runner')")
       expect("Swift run in a choice prints its output", swiftChoice.output === "6\n", swiftChoice)
       expect("and does not tick the choice", (await evaluate("window.__quiz.quiz(9).querySelector('.plantoir-quiz-choice[data-choice=\"0\"] input').checked")) === false)
-      await evaluate("window.__quiz.choose(9, [0]); window.__quiz.press(9, 'check')")
+      await choose(9, [0])
+      await press(9, "check")
       expect("the Swift quiz checks", (await evaluate("window.__quiz.feedback(9)")) === said("right"))
       await evaluate("window.__quiz.quiz(9).querySelector('.plantoir-quiz-explain').scrollIntoView()")
       const swiftExplain = await runSwift("window.__quiz.quiz(9).querySelector('.plantoir-quiz-explain .plantoir-runner')")
@@ -427,10 +450,13 @@ async function connect(chunk) {
       await evaluate("window.localStorage.clear()")
       await open(playground)
       expect("no score before anything is answered", await evaluate("document.querySelector('.plantoir-quiz-score').hidden"))
-      await evaluate("window.__quiz.choose(2, [1]); window.__quiz.press(2, 'check')")
-      await evaluate("window.__quiz.choose(3, [0]); window.__quiz.press(3, 'check')")
-      await evaluate("window.__quiz.choose(3, [0, 2]); window.__quiz.press(3, 'check')")
-      await evaluate("window.__quiz.press(4, 'show')")
+      await choose(2, [1])
+      await press(2, "check")
+      await choose(3, [0])
+      await press(3, "check")
+      await choose(3, [0, 2])
+      await press(3, "check")
+      await press(4, "show")
       const scored = await evaluate("document.querySelector('.plantoir-quiz-score-line').textContent")
       expect("the score counts right on the first try only", scored === said("score", { right: 1, total: 9 }), scored)
       await open(playground)
@@ -438,16 +464,18 @@ async function connect(chunk) {
       expect("the score is kept across a reload", !kept.hidden && kept.line === said("score", { right: 1, total: 9 }), kept)
       const stored = await evaluate("Object.keys(localStorage).filter((key) => key.startsWith('plantoir:quiz:'))")
       expect("the score is kept under plantoir:quiz:<root>:<slug>", JSON.stringify(stored) === '["plantoir:quiz:/:Quiz-Playground"]', stored)
-      await evaluate("document.querySelector('.plantoir-quiz-start-again').click()")
+      await pointer.press("document.querySelector('.plantoir-quiz-start-again')", "Start again")
       const cleared = await evaluate("({ hidden: document.querySelector('.plantoir-quiz-score').hidden, stored: localStorage.getItem('plantoir:quiz:/:Quiz-Playground'), feedback: window.__quiz.feedback(2), ticked: window.__quiz.quiz(2).querySelectorAll('input:checked').length })")
       expect("Start again clears the score and the answers", cleared.hidden && cleared.stored === null && cleared.feedback === "" && cleared.ticked === 0, cleared)
 
       // A question with one blank (#588): wrong, then right, as the contract says.
       if (!(await open(base + "/Quiz-One-Blank.html"))) return finish(1, "FAIL: Quiz One Blank did not load")
-      await evaluate("window.__quiz.type(1, ['Lyon']); window.__quiz.press(1, 'check')")
+      await type(1, ['Lyon'])
+      await press(1, "check")
       const oneBlankWrong = await evaluate("window.__quiz.feedback(1)")
       expect("one blank, wrong, says the contract's feedback.blanks case", oneBlankWrong === blanksSay(0, 1), oneBlankWrong)
-      await evaluate("window.__quiz.type(1, ['Paris']); window.__quiz.press(1, 'check')")
+      await type(1, ['Paris'])
+      await press(1, "check")
       expect("one blank, right, says right", (await evaluate("window.__quiz.feedback(1)")) === blanksSay(1, 1))
 
       // 8c. A blank on paper (#733): the line carrying it is about two of the
@@ -455,7 +483,7 @@ async function connect(chunk) {
       // and nothing typed in it reaches the paper - for a blank on a line
       // after a wrapped question's first, and for a short answer.
       if (!(await open(base + "/Quiz-Wrapped-Blank.html"))) return finish(1, "FAIL: Quiz Wrapped Blank did not load")
-      await evaluate("window.__quiz.type(1, ['typed-733'])")
+      await type(1, ['typed-733'])
       await send("Emulation.setEmulatedMedia", { media: "print", features: [{ name: "prefers-color-scheme", value: "light" }] })
       const blanksOnPaper = await evaluate(BLANKS_ON_PAPER)
       await send("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-color-scheme", value: "light" }] })
@@ -484,7 +512,8 @@ async function connect(chunk) {
       expect("each quiz has one set of listeners after five page changes", root.click === 1 && root.keydown === 1 && root.input === 1, root)
       const rowsAfter = await evaluate("Array.from(document.querySelectorAll('.plantoir-quiz')).map((quiz) => quiz.querySelectorAll('.plantoir-quiz-actions').length).join(',')")
       expect("and one row of buttons each", rowsAfter === "1,1,1,1,1,1,1,1,1", rowsAfter)
-      await evaluate("window.__quiz.choose(2, [1]); window.__quiz.press(2, 'check')")
+      await choose(2, [1])
+      await press(2, "check")
       expect("a quiz still checks after the page changes", (await evaluate("window.__quiz.feedback(2)")) === said("right"))
 
       // 7. Transclusion.
@@ -498,7 +527,8 @@ async function connect(chunk) {
       })()`)
       expect("a transcluded quiz has ids, a label and a radio group of its own (S5)",
         host.count === 2 && host.duplicateIds === 0 && host.names[0] !== host.names[1] && /Host question/.test(host.labelled[0]) && /Source question/.test(host.labelled[1]), host)
-      await evaluate("document.querySelectorAll('.plantoir-quiz')[1].querySelector('.plantoir-quiz-choice[data-choice=\"0\"] input').checked = true; document.querySelectorAll('.plantoir-quiz')[1].querySelector('.plantoir-quiz-check').click()")
+      await chooseIn("document.querySelectorAll('.plantoir-quiz')[1]", [0])
+      await pressIn("document.querySelectorAll('.plantoir-quiz')[1]", "check")
       const hostSaved = await evaluate("JSON.parse(localStorage.getItem('plantoir:quiz:/:Quiz-Host') || '{}')")
       expect("a transcluded quiz is scored under its own page's name", hostSaved?.quizzes?.["Quiz-Source#1"]?.firstTry === true && !("Quiz-Host#1" in (hostSaved?.quizzes ?? {})), hostSaved)
 
@@ -507,7 +537,8 @@ async function connect(chunk) {
       await open(base + "/Quiz-Twice.html")
       await evaluate("localStorage.removeItem('plantoir:quiz:/:Quiz-Twice')")
       await open(base + "/Quiz-Twice.html")
-      await evaluate("document.querySelectorAll('.plantoir-quiz')[0].querySelector('.plantoir-quiz-choice[data-choice=\"0\"] input').checked = true; document.querySelectorAll('.plantoir-quiz')[0].querySelector('.plantoir-quiz-check').click()")
+      await chooseIn("document.querySelectorAll('.plantoir-quiz')[0]", [0])
+      await pressIn("document.querySelectorAll('.plantoir-quiz')[0]", "check")
       const twice = await evaluate(`(() => {
         const ids = Array.from(document.querySelectorAll("[id]")).map((element) => element.id)
         return { copies: document.querySelectorAll(".plantoir-quiz").length, duplicateIds: ids.length - new Set(ids).size,
@@ -521,12 +552,16 @@ async function connect(chunk) {
       expect("served with the headers, the quiz page is cross-origin isolated", (await evaluate("self.crossOriginIsolated === true")) === true)
       const waitingWords = (RUNNER_WORDS.waitingForInput ?? "")
       const askIn = async (selector) => {
-        const asked = await evaluate(`(async () => {
+        await evaluate(`(() => {
           const block = ${selector}
           const editor = block.querySelector("textarea.plantoir-runner-editor")
           editor.value = 'print(input("A? "))'
           editor.dispatchEvent(new Event("input", { bubbles: true }))
-          block.querySelector(".plantoir-runner-run").click()
+          return true
+        })()`)
+        await pointer.press(`${selector}.querySelector(".plantoir-runner-run")`, `Run in ${selector}`)
+        const asked = await evaluate(`(async () => {
+          const block = ${selector}
           const until = Date.now() + 60000
           while (Date.now() < until && block.querySelector(".plantoir-runner-status").textContent !== ${JSON.stringify(waitingWords)}) {
             await new Promise((resolve) => setTimeout(resolve, 100))
@@ -544,7 +579,8 @@ async function connect(chunk) {
       const afterChoice = await evaluate("({ ticked: window.__quiz.quiz(7).querySelector('.plantoir-quiz-choice[data-choice=\"0\"] input.plantoir-quiz-input').checked, feedback: window.__quiz.feedback(7) })")
       expect("code in a choice asks live, and Return in its field ticks nothing and checks nothing",
         inChoice.waiting && inChoice.focused && inChoice.output === "A? x\nx\n" && afterChoice.ticked === false && !afterChoice.feedback, { inChoice, afterChoice })
-      await evaluate("window.__quiz.choose(7, [0]); window.__quiz.press(7, 'check')")
+      await choose(7, [0])
+      await press(7, "check")
       await evaluate("window.__quiz.quiz(7).querySelector('.plantoir-quiz-explain').scrollIntoView()")
       const feedbackBefore = await evaluate("window.__quiz.feedback(7)")
       const inExplain = await askIn("window.__quiz.quiz(7).querySelector('.plantoir-quiz-explain .plantoir-runner')")
@@ -557,9 +593,11 @@ async function connect(chunk) {
         source: "Object.defineProperty(window, 'localStorage', { get() { throw new Error('refused') } })",
       })
       await open(playground)
-      await evaluate("window.__quiz.choose(2, [1]); window.__quiz.press(2, 'check')")
+      await choose(2, [1])
+      await press(2, "check")
       expect("with storage refused a quiz still checks", (await evaluate("window.__quiz.feedback(2)")) === said("right"))
-      await evaluate("window.__quiz.type(4, ['100', 'standard']); window.__quiz.press(4, 'check')")
+      await type(4, ['100', 'standard'])
+      await press(4, "check")
       expect("and a blank too", (await evaluate("window.__quiz.feedback(4)")) === said("right"))
 
       // 8b. The printable page's handout (fresh target so storage works again).
