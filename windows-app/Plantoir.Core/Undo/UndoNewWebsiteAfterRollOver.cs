@@ -16,7 +16,7 @@ public sealed class UndoNewWebsiteQuestion
 
     internal string Root { get; }
 
-    internal string? Course { get; }
+    internal string Course { get; }
 
     internal int Section { get; }
 
@@ -24,7 +24,7 @@ public sealed class UndoNewWebsiteQuestion
 
     // ---- Initializer -----------------------------------------------------------------
 
-    internal UndoNewWebsiteQuestion(UndoNewWebsiteAfterRollOver.NewWebsite website, string root, string? course, int section,
+    internal UndoNewWebsiteQuestion(UndoNewWebsiteAfterRollOver.NewWebsite website, string root, string course, int section,
                                     Func<IUndoWebsiteHost> hostMaker)
     {
         Website = website;
@@ -120,15 +120,16 @@ public static class UndoNewWebsiteAfterRollOver
     /// <summary>
     /// The question to ask after a move, or null: only an Undo of a Roll Over
     /// step whose records were left apart, the one in a record's place naming
-    /// a website other than last year's.
+    /// a website other than last year's. No course named: null (the mac's
+    /// <c>guard let course = judged.course</c>).
     /// </summary>
     internal static UndoNewWebsiteQuestion? QuestionAfter(UndoDeployOffer.Before? before, UndoOutcome outcome, string? course, long? section,
                                                          Func<IUndoWebsiteHost> hostMaker)
     {
         if (before is null || outcome.Kind != UndoOutcomeKind.Undone || outcome.LeftApart.Count == 0) return null;
-        if (before.Step.ActionKey != RollOverActionKey || section is not { } number) return null;
+        if (before.Step.ActionKey != RollOverActionKey || course is null || section is not { } number) return null;
         if (Find(before.Step, outcome.LeftApart, before.Root) is not { } website) return null;
-        return new UndoNewWebsiteQuestion(website, before.Root, course ?? before.Step.Course, (int)number, hostMaker);
+        return new UndoNewWebsiteQuestion(website, before.Root, course, (int)number, hostMaker);
     }
 
     /// <summary>The new website the step's records name now, from the step's own <c>moveApart</c> ops; null when there is not exactly one.</summary>
@@ -192,8 +193,7 @@ public static class UndoNewWebsiteAfterRollOver
     {
         if (question is null) return Answer.NotOffered;
         NewWebsite website = question.Website;
-        string course = question.Course ?? "";
-        bool tryingToDelete = await window.AskToDelete(Title, Message(course, question.Section), DeleteButton, KeepButton);
+        bool tryingToDelete = await window.AskToDelete(Title, Message(question.Course, question.Section), DeleteButton, KeepButton);
         Answer answer = Answer.Kept;
         string? why = null;
         IUndoWebsiteHost? host = null;

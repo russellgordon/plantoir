@@ -533,7 +533,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal(2, history.Entries.Count);
         UndoHistory.Entry reDate = history.Entries[0];
         UndoHistory.Entry website = history.Entries[1];
-        Assert.StartsWith("re-dated ICS3U Section 1 onto block ", reDate.Description);
+        Assert.Equal("re-dated 1 class and what they use", reDate.Description);
         Assert.Equal("started a new website for Section 1", website.Description);
         Assert.Contains(Day2, reDate.Files.Keys);
         Assert.Contains(Answered, reDate.Files.Keys);
@@ -597,23 +597,30 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.False(File.Exists(KeptLeftover));
         Assert.Equal(reDatedDay2, File.ReadAllText(Day2));
         Assert.False(File.Exists(Answered));
-        Assert.StartsWith("re-dated ICS3U Section 1", Assert.Single(history.Entries).Description);
+        Assert.Equal("re-dated 1 class and what they use", Assert.Single(history.Entries).Description);
 
         history.Undo();
         Assert.Empty(history.Entries);
         var undone = Contents();
         Assert.Equal(string.Join(" | ", before.Keys), string.Join(" | ", undone.Keys));
-        // Windows' own timetable file is left out: today's undo of the
-        // re-date's entry does not put it back byte for byte on either path
-        // (parked for the director, #949 S7b fix notes), not this piece's.
+        // The timetable file is left out by rule: today's undo never holds a
+        // timetable, on either platform (TimetableMemory.PlanInto tells it
+        // nothing; the mac's remember_timetable records no entry), so the file
+        // still holds the new meetings. Edit > Undo puts it back byte for byte
+        // (OneUndoPutsAllBackByteForByte_AndRedoMakesItAgain).
         string timetable = Path.Combine(".internal", "timetable", "section1.json");
+        Assert.NotEqual(before[timetable], undone[timetable]);
         foreach (var (path, bytes) in before)
             if (path != timetable) Assert.True(undone[path] == bytes, path + " is not as it was");
     }
 
     /// <summary>
     /// From the menu the mac keeps ONE entry for the same rollover, the
-    /// website's files in it (5488-5510, recordsItsOwnChange false): not split.
+    /// website's files in it (5488-5510, recordsItsOwnChange false): not split,
+    /// named "rolled the section over to a new year" (5240), and of the
+    /// website's files only the halves moved away, never the kept copies'
+    /// (<c>onlyTheHalvesMovedAway</c>, 6060). MUST FAIL with the re-date's
+    /// name, or a kept copy in the entry.
     /// </summary>
     [Fact]
     public void FromTheMenuARedatingRolloverOntoANewWebsiteIsOneEntryForToday()
@@ -624,9 +631,168 @@ public sealed class UndoRolloverStepTests : IDisposable
         RollOver(Workspace(AssistSurface.Menu, history: history), website: "new");
 
         UndoHistory.Entry only = Assert.Single(history.Entries);
+        Assert.Equal("rolled the section over to a new year", only.Description);
         Assert.Contains(Netlify, only.Files.Keys);
         Assert.Contains(Day2, only.Files.Keys);
+        Assert.DoesNotContain(KeptNetlify, only.Files.Keys);
+        Assert.True(File.Exists(KeptNetlify));
     }
+
+    /// <summary>
+    /// From the menu, keeping the website: the same one name (the mac's
+    /// 5488-5510 ask only whether it is a rollover from the menu). MUST FAIL
+    /// with the re-date's name.
+    /// </summary>
+    [Fact]
+    public void FromTheMenuARedatingRolloverKeepingTheWebsiteHasTheRolloversNameForToday()
+    {
+        LastYearsLeftovers();
+        var history = new UndoHistory();
+        RollOver(Workspace(AssistSurface.Menu, history: history));
+
+        UndoHistory.Entry only = Assert.Single(history.Entries);
+        Assert.Equal("rolled the section over to a new year", only.Description);
+        Assert.Contains(Day2, only.Files.Keys);
+        Assert.Contains(Answered, only.Files.Keys);
+    }
+
+    /// <summary>
+    /// From the menu with the dates already right the mac keeps ONE entry
+    /// (<c>menuRolloverWithTheDatesAlreadyRight</c>, 5247-5290): last year's
+    /// page record with both its halves, the website's records and leftovers
+    /// with only the halves moved away. MUST FAIL with two entries, the page
+    /// record's own name, or a kept copy of a website record in the entry.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FromTheMenuADatesAlreadyRightRolloverIsOneEntryForToday(bool ontoANewWebsite)
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        File.WriteAllText(Leftover, LeftoverText);
+        var history = new UndoHistory();
+        var workspace = Workspace(AssistSurface.Menu, history: history);
+        workspace.ReleasePublishedPagesForARollover(workspace.Course("ICS3U")!, 1,
+                                                    ontoANewWebsite ? new AssistWorkspace.WebsiteRelease() : null);
+
+        Assert.Single(Steps());
+        UndoHistory.Entry only = Assert.Single(history.Entries);
+        Assert.Equal("rolled the section over to a new year", only.Description);
+        Assert.Contains(Answered, only.Files.Keys);
+        Assert.Contains(Fragment, only.Files.Keys);
+        Assert.Contains(Path.Combine(Kept, Path.GetFileName(Fragment)), only.Files.Keys);
+        Assert.Equal(ontoANewWebsite, only.Files.ContainsKey(Netlify));
+        Assert.Equal(ontoANewWebsite, only.Files.ContainsKey(Leftover));
+        Assert.DoesNotContain(KeptNetlify, only.Files.Keys);
+        Assert.DoesNotContain(KeptLeftover, only.Files.Keys);
+    }
+
+    /// <summary>
+    /// An ordinary re-date's entry is named as the mac's
+    /// (<c>SectionReDatePlanner.swift</c> 355-361), from either surface: only
+    /// a ROLLOVER from the menu has the rollover's name. MUST FAIL with the
+    /// block named, or the menu's name on every re-date.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistSurface.LocalWindow)]
+    [InlineData(AssistSurface.Menu)]
+    public void AnOrdinaryReDatesEntryForTodayIsNamedAsTheMacs(AssistSurface surface)
+    {
+        var history = new UndoHistory();
+        new PlantoirTools(Workspace(surface, history: history))
+            .ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default, pages: null, meetings: null,
+                           firstDay: "", startYear: 0, website: "", rollover: "")
+            .GetAwaiter().GetResult();
+
+        Assert.Equal("re-dated 1 class and what they use", Assert.Single(history.Entries).Description);
+    }
+
+    /// <summary>
+    /// The cases of <c>class-planning.json</c>, <c>reDatingASection.reportedCounts</c>,
+    /// RUN through the tool, the two whose PLAN is the mac's. The other three
+    /// move different pages on Windows, a difference in the plan and not in the
+    /// count, told to the director (notes/949-win-s7-lows.md): Windows takes
+    /// the classes in order of their present dates (<c>ClassPages</c>), and
+    /// moves a page by its class's own shift (<c>ShiftMaterials</c>). the reply counts the dates written, so a class
+    /// whose date was already right and was only hidden is not said to be
+    /// re-dated (the mac's <c>testReDatingReportsWhatMovedAsTheContractSays</c>).
+    /// MUST FAIL with every changed class counted.
+    /// </summary>
+    [Theory]
+    [InlineData("every class moves and brings one page")]
+    [InlineData("no date written: an overflow class already on the last day is only hidden")]
+    public void AReDatesReplyCountsTheDatesWrittenAsTheContractsCasesSay(string name)
+    {
+        JsonArray cases = ContractLoader.LoadJson("class-planning.json")["reDatingASection"]!["reportedCounts"]!["cases"]!.AsArray();
+        JsonNode one = Assert.Single(cases, each => (string)each!["name"]! == name)!;
+        string classFolder = Path.Combine(Course, "section1", "All Classes");
+        string sharedFolder = Path.Combine(Course, "Concepts");
+        Directory.Delete(classFolder, recursive: true);
+        Directory.CreateDirectory(classFolder);
+        Directory.CreateDirectory(sharedFolder);
+        foreach (JsonNode? page in one["classes"]!.AsArray())
+            File.WriteAllText(Path.Combine(classFolder, (string)page!["title"]! + ".md"),
+                $"---\npublish: true\ncreated: {(string)page["date"]!}T07:00:00.000-0400\n---\nBody.\n{LinksOf(page)}");
+        foreach (JsonNode? page in one["pages"]!.AsArray())
+            File.WriteAllText(Path.Combine(sharedFolder, (string)page!["title"]! + ".md"),
+                $"---\npublishForSection1: {((bool?)page["visible"] == true ? "true" : "false")}\n" +
+                $"createdSection1: {(string)page["date"]!}T07:00:00.000-0400\n---\nBody.\n{LinksOf(page)}");
+        var meetings = new List<DateOnly>();
+        foreach (JsonNode? day in one["timetable"]!.AsArray()) meetings.Add(DateOnly.Parse((string)day!, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.True(TimetableMemory.Write(Folder, "ICS3U", 1, meetings.ToArray(), "typed in by hand", new DateOnly(2026, 9, 8)));
+
+        CallToolResult answered = new PlantoirTools(Workspace())
+            .ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default, pages: null, meetings: null,
+                           firstDay: "", startYear: 0, website: "", rollover: "")
+            .GetAwaiter().GetResult();
+        string said = string.Join("\n", answered.Content.OfType<TextContentBlock>().Select(block => block.Text));
+
+        JsonNode expect = one["expect"]!;
+        int classes = (int)expect["classesReDated"]!, pages = (int)expect["pagesTheyUseReDated"]!;
+        string wanted = (string)expect["sentence"]! == "reDated"
+            ? AssistWording.ReDated(classes, pages)
+            : AssistWording.EveryPageIsAlreadyOnItsDay("ICS3U", "1");
+        Assert.True(said.StartsWith(wanted, StringComparison.Ordinal), $"expected “{wanted}”, got: {said}");
+        // The plan is not empty in this case: the class was hidden, so the reply is ApplyReDate's.
+        if (name.Contains("only hidden"))
+            Assert.Contains("publish: false", File.ReadAllText(Path.Combine(classFolder, "Unit 1, Day 2.md")));
+
+        static string LinksOf(JsonNode page)
+        {
+            string links = "";
+            if (page["links"] is JsonArray titles)
+                foreach (JsonNode? title in titles) links += $"[[{(string)title!}]]\n";
+            return links;
+        }
+    }
+
+    /// <summary>
+    /// The list of recent changes names a re-date's course and section after
+    /// its clause, as the mac's <c>AssistChange.description</c> does for a
+    /// place that has not named them (<c>AssistChangeHistory.swift</c>
+    /// 102-107); "undo that" keeps the bare clause. MUST FAIL with the bare
+    /// clause in the list.
+    /// </summary>
+    [Fact]
+    public void TheListOfRecentChangesNamesAReDatesCourseAndSection()
+    {
+        var history = new UndoHistory();
+        var tools = new PlantoirTools(Workspace(history: history));
+        tools.ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default, pages: null, meetings: null,
+                            firstDay: "", startYear: 0, website: "", rollover: "").GetAwaiter().GetResult();
+
+        Assert.Contains(" — re-dated 1 class and what they use in ICS3U Section 1 (", tools.ListRecentChanges());
+        Assert.Equal("re-dated 1 class and what they use", history.Undo().Description);
+    }
+
+    /// <summary>The mac's three forms, by how many classes' dates were written (<c>SectionReDatePlanner.swift</c> 355-361).</summary>
+    [Theory]
+    [InlineData(0, "re-dated what the classes use")]
+    [InlineData(1, "re-dated 1 class and what they use")]
+    [InlineData(14, "re-dated 14 classes and what they use")]
+    public void AReDatesNameForTodayCountsTheClassesReDated(int classes, string name) =>
+        Assert.Equal(name, AssistWorkspace.WhatAReDateDid(classes));
 
     /// <summary>
     /// The dates already right and last year's record open in another program

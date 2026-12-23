@@ -553,7 +553,8 @@ public sealed partial class AssistWorkspace
             // order: "set aside the record of pages published last year"
             // (AssistToolRunner 5354), then "started a new website" holding
             // the records (5998); the run file's ruling. Undo takes back the
-            // website first, then the page record.
+            // website first, then the page record. From the menu the mac
+            // keeps ONE entry (menuRolloverWithTheDatesAlreadyRight, 5247-5290).
             using var recording = UndoHistory.Record(_undo, "set aside the record of pages published last year");
             try
             {
@@ -567,9 +568,29 @@ public sealed partial class AssistWorkspace
                 // A refused step puts the bring-in back first (#949 S7b3b).
                 throw RefusalForARolloverThatStopped(error, "the section's record and website", section, released);
             }
-            recording.DoneInTwo(TheWebsitesEntry(released, section), TheRecordsMoved(step, released));
+            if (SpeaksFromTheMenu)
+                DoneAsTheMenusRollover(recording, step, released);
+            else
+                recording.DoneInTwo(TheWebsitesEntry(released, section), TheRecordsMoved(step, released));
         }
         if (newWebsite is not null) newWebsite.Released = released;
+    }
+
+    /// <summary>The one entry of today's undo a rollover from the menu keeps (the mac's <c>menuRolloverChange</c>, AssistToolRunner 5240; no contract key holds it).</summary>
+    internal const string MenuRolloverChange = "rolled the section over to a new year";
+
+    /// <summary>
+    /// Ends a rollover from the menu as the mac's ONE entry, whatever the
+    /// website answer: the website's records and leftovers with only the
+    /// halves moved away, so undoing it never deletes a kept copy, last
+    /// year's only record once a deploy wrote a new one (the mac's
+    /// <c>onlyTheHalvesMovedAway</c>, 6060). The page record keeps both halves.
+    /// </summary>
+    private static void DoneAsTheMenusRollover(UndoHistory.Recording recording, UndoActionStep step, SiteRelease? released)
+    {
+        recording.Describe(MenuRolloverChange);
+        recording.LeaveOut(TheRecordsMoved(step, released, onlyTheKeptCopies: true));
+        recording.Done();
     }
 
     /// <summary>
@@ -584,8 +605,8 @@ public sealed partial class AssistWorkspace
             ? $"set aside old website records no deploy reads for Section {section}"
             : $"started a new website for Section {section}";
 
-    /// <summary>The records' and set-aside leftovers' old and kept places, as today's undo was told of them: the mac's "started a new website" entry (its release.savedFiles, 5998-6006), or its leftovers' own entry.</summary>
-    private static List<string> TheRecordsMoved(UndoActionStep step, SiteRelease? released)
+    /// <summary>The records' and set-aside leftovers' old and kept places, as today's undo was told of them: the mac's "started a new website" entry (its release.savedFiles, 5998-6006), or its leftovers' own entry; only the kept places when asked.</summary>
+    private static List<string> TheRecordsMoved(UndoActionStep step, SiteRelease? released, bool onlyTheKeptCopies = false)
     {
         var paths = new List<string>();
         if (released is null) return paths;
@@ -595,7 +616,7 @@ public sealed partial class AssistWorkspace
         foreach (var (from, to) in step.MovesTodaysUndoKeeps)
         {
             if (!moved.Contains(Path.GetFullPath(from))) continue;
-            paths.Add(from);
+            if (!onlyTheKeptCopies) paths.Add(from);
             paths.Add(to);
         }
         return paths;

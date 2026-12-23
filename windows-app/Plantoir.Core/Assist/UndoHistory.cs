@@ -27,7 +27,18 @@ namespace Plantoir.Core.Assist;
 public sealed class UndoHistory
 {
     /// <summary>One operation, and the files it touched.</summary>
-    public sealed record Entry(string Description, DateTime When, IReadOnlyDictionary<string, FileState> Files);
+    public sealed record Entry(string Description, DateTime When, IReadOnlyDictionary<string, FileState> Files)
+    {
+        /// <summary>The course and section the entry's own words leave out ("ICS3U Section 1"); null when nobody named them.</summary>
+        internal string? Where { get; init; }
+
+        /// <summary>
+        /// The entry for a place that has not named the section, such as the
+        /// list of recent changes (the mac's <c>AssistChange.description</c>);
+        /// "undo that" says <see cref="Description"/> alone, as the mac's does.
+        /// </summary>
+        public string DescriptionInAList => Where is null ? Description : $"{Description} in {Where}";
+    }
 
     /// <summary>What a file held before and after. Null means it did not exist.</summary>
     /// <param name="BeforeBytes">The file's bytes before, when the writer had them (#899 W7a, review 1 MEDIUM 3): written back as they were, so a page in another encoding (UTF-16) or with a byte-order mark comes back byte for byte.</param>
@@ -36,6 +47,7 @@ public sealed class UndoHistory
     private readonly List<Entry> _entries = new();
     private Dictionary<string, FileState>? _open;
     private string _description = "";
+    private string? _where;
 
     /// <summary>How many operations back a teacher can go before the backups take over.</summary>
     private const int MostRemembered = 20;
@@ -56,6 +68,7 @@ public sealed class UndoHistory
         if (_open is not null) return false;
         _open = new Dictionary<string, FileState>(StringComparer.OrdinalIgnoreCase);
         _description = description;
+        _where = null;
         return true;
     }
 
@@ -97,6 +110,31 @@ public sealed class UndoHistory
             _owns = history is not null && history.Begin(description);
         }
 
+        /// <summary>
+        /// Name the operation once what it did is known (a re-date counts the
+        /// classes it wrote). A nested scope names nothing: the outermost
+        /// call's name stands.
+        /// </summary>
+        internal void Describe(string description)
+        {
+            if (_settled || !_owns) return;
+            _history!._description = description;
+        }
+
+        /// <summary>Say which course and section the entry is about, for the list of recent changes only.</summary>
+        internal void NameTheSection(string courseCode, int section)
+        {
+            if (_settled || !_owns) return;
+            _history!._where = $"{courseCode} Section {section}";
+        }
+
+        /// <summary>Leave these files out of the entry: today's undo neither puts them back nor removes them.</summary>
+        internal void LeaveOut(IReadOnlyCollection<string> paths)
+        {
+            if (_settled || !_owns) return;
+            foreach (string path in paths) _history!._open?.Remove(path);
+        }
+
         /// <summary>The operation finished. Commit what it touched.</summary>
         public void Done()
         {
@@ -106,8 +144,8 @@ public sealed class UndoHistory
         }
 
         /// <summary>
-        /// Finish as TWO entries, as the mac's dates-already-right rollover
-        /// records them (#949 S7b2 fix): the files in <paramref name="laterPaths"/>
+        /// Finish as TWO entries, as the mac's rollover onto a new website
+        /// from the window records them (#949 S7b2 fix): the files in <paramref name="laterPaths"/>
         /// become a later entry named <paramref name="laterDescription"/>, the
         /// rest stay in this one. An empty half is not remembered.
         /// </summary>
@@ -157,7 +195,7 @@ public sealed class UndoHistory
             .ToDictionary(f => f.Key, f => f.Value, StringComparer.OrdinalIgnoreCase);
         if (touched.Count > 0)
         {
-            _entries.Add(new Entry(_description, DateTime.Now, touched));
+            _entries.Add(new Entry(_description, DateTime.Now, touched) { Where = _where });
             while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
         }
         _open = null;
@@ -181,7 +219,7 @@ public sealed class UndoHistory
             if (later.Contains(path)) second[path] = state;
             else first[path] = state;
         }
-        if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first));
+        if (first.Count > 0) _entries.Add(new Entry(_description, DateTime.Now, first) { Where = _where });
         if (second.Count > 0) _entries.Add(new Entry(laterDescription, DateTime.Now, second));
         while (_entries.Count > MostRemembered) _entries.RemoveAt(0);
         _open = null;
