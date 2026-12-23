@@ -103,6 +103,10 @@ internal static class UndoObsidianHold
         "Undo Import for Reference removes the imported course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?";
     internal const string UndoKeepACopyForReferenceWords =
         "Undo Keep a Copy for Reference removes the copy’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?";
+    internal const string UndoRestoreFromArchiveWords =
+        "Undo Restore from Archive removes this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?";
+    internal const string UndoRestoreFromBackupWords =
+        "Undo Restore from Backup removes this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?";
     internal const string RemoveCourseWords =
         "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\nTo ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. Proceed, closing Obsidian for you?";
     internal const string RemoveCourseWithScheduledDeploysWords =
@@ -127,6 +131,8 @@ internal static class UndoObsidianHold
             case Question.UndoNewCourse: return UndoNewCourseWords;
             case Question.UndoInstallExampleCourse: return UndoInstallExampleCourseWords;
             case Question.UndoImportForReference: return UndoImportForReferenceWords;
+            case Question.UndoRestoreFromArchive: return UndoRestoreFromArchiveWords;
+            case Question.UndoRestoreFromBackup: return UndoRestoreFromBackupWords;
             case Question.RemoveCourse: return RemoveCourseWords;
             // Redo Remove Course's plain words; with a deploy set for later, QuestionText(Request) says it (batch 5).
             case Question.RedoRemoveCourse: return RedoRemoveCourseWords;
@@ -169,9 +175,9 @@ internal static class UndoObsidianHold
     /// What is said when Obsidian was still running after the wait
     /// (<see cref="HeldKind.ObsidianDidNotClose"/>): for Undo or Redo of Rename
     /// Course the ruled sentence (Round 28 number 4); for the steps that take a
-    /// course's folder away, the same sentence with the action's own name, as
-    /// the mac built it (no ruled words of their own: parked, the mac's u7-25
-    /// and #949 E3).
+    /// course's folder away, the same sentence with the action's own name, each
+    /// a row of <c>undo.wording</c> (<c>undo…ObsidianDidNotClose</c>,
+    /// <c>redoRemoveCourseObsidianDidNotClose</c>).
     /// </summary>
     internal static string DidNotCloseText(Question question)
     {
@@ -207,6 +213,10 @@ internal static class UndoObsidianHold
                 return "Install Example Course";
             case Question.UndoImportForReference:
                 return "Import for Reference";
+            case Question.UndoRestoreFromArchive:
+                return "Restore from Archive";
+            case Question.UndoRestoreFromBackup:
+                return "Restore from Backup";
             default:
                 return "Keep a Copy for Reference";
         }
@@ -388,6 +398,8 @@ internal static class UndoObsidianHold
             case "installExampleCourse": return Question.UndoInstallExampleCourse;
             case "importForReference": return Question.UndoImportForReference;
             case "keepACopyForReference": return Question.UndoKeepACopyForReference;
+            case "restoreFromArchive": return Question.UndoRestoreFromArchive;
+            case "restoreFromBackup": return Question.UndoRestoreFromBackup;
             default: return Question.UndoNewCourse;
         }
     }
