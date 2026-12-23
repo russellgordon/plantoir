@@ -86,6 +86,8 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
             if (key.Name is "note" or "whenTheListIsBusy") continue;
             // Not said on Windows: Replace Reference Course comes with its feature (#826), held by Reason899U7_22.
             if (key.Name is "replaceReferenceCourse") continue;
+            // Not said on Windows: Remove Group comes with its feature (#827).
+            if (key.Name is "removeGroup") continue;
             contract[key.Name] = key.Value.GetString()!;
         }
         string N(string sentence) => sentence.Replace("Section 0", "Section {N}");
