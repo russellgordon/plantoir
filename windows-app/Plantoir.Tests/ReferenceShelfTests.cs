@@ -53,6 +53,17 @@ public sealed class ReferenceShelfTests : IDisposable
 
     private string Trail() => File.Exists(TrailPath) ? File.ReadAllText(TrailPath) : "";
 
+    /// <summary>
+    /// Whether two readings of the file hold the same members. An Undo moves a
+    /// member and nothing else (<c>opKinds.editJSON</c>), so one it puts back
+    /// may stand after the others: the values are what it promises, not the bytes.
+    /// </summary>
+    private static bool HoldsTheSame(byte[]? one, byte[]? other)
+    {
+        if (one is null || other is null) return one is null && other is null;
+        return UndoJsonMember.TopLevel(one) is { } first && UndoJsonMember.TopLevel(other) is { } second && UndoJson.Same(first, second);
+    }
+
     /// <summary>How each event the cases name begins its line: the trail holds what happened, not the event's name.</summary>
     private static readonly Dictionary<string, string> LineOf = new()
     {
@@ -417,7 +428,7 @@ public sealed class ReferenceShelfTests : IDisposable
                 Assert.True(manifests[one.FolderName].SequenceEqual(ReferenceFixtures.Manifest(Path.Combine(courses, one.FolderName))), name);
             if (expected != "moved") continue;
             Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
-            Assert.True(before.AsSpan().SequenceEqual(ShelfBytes(courses)), $"{name}: an Undo did not give the file back");
+            Assert.True(HoldsTheSame(before, ShelfBytes(courses)), $"{name}: an Undo did not give the file back");
         }
         Assert.True(cases.Count >= 6);
     }
@@ -517,7 +528,7 @@ public sealed class ReferenceShelfTests : IDisposable
             Assert.Contains(LineOf[theCase["trail"]!.ToString()], Trail(), StringComparison.Ordinal);
 
             Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
-            Assert.True(before.AsSpan().SequenceEqual(ShelfBytes(courses)), $"{name}: an Undo did not give the file back");
+            Assert.True(HoldsTheSame(before, ShelfBytes(courses)), $"{name}: an Undo did not give the file back");
             foreach (ReferenceShelf.Entry one in entries)
                 Assert.Equal($"# {one.FolderName}\n", File.ReadAllText(Path.Combine(courses, one.FolderName, "section1", "index.md")));
             foreach (string folder in leaving) Assert.Empty(Directory.GetFiles(Path.Combine(courses, "_backups", folder), "*.zip"));
