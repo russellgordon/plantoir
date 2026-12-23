@@ -208,6 +208,54 @@ public sealed partial class SettingsAutosaveTests
         Assert.Equal(steps, Steps().Count);
     }
 
+    // ---- A removal (#986 f) ------------------------------------------------------------
+
+    /// <summary>
+    /// Taking a folder off a list changes the list, what is excluded and the
+    /// marks pool together: one step, and one Undo gives the file back byte
+    /// for byte on a course read again from disk.
+    /// </summary>
+    [Theory]
+    [InlineData("Tasks", "shared", """["Tasks","Tests"]""")]                 // counts for marks, the course asked
+    [InlineData("Tasks", "shared", null)]                                    // counts for marks, never asked
+    [InlineData("Ontario Curriculum", "shared", """["Tasks"]""")]            // a curriculum folder, the map off
+    [InlineData("Labs", "per_section", """["Tasks","Labs"]""")]
+    public async Task ARemovalIsOneStepAndUndoTakesItAllBack(string name, string scope, string? graded)
+    {
+        string listKey = scope == CourseConfiguration.SharedScope ? "shared_folders" : "per_section_folders";
+        foreach (string folder in new[] { "Tasks", "Tests", "Ontario Curriculum", "section1/All Classes", "section1/Labs" })
+            Directory.CreateDirectory(Path.Combine(CourseFolder, folder));
+        var file = new JObject
+        {
+            ["shared_folders"] = new JArray("Tasks", "Tests", "Ontario Curriculum"),
+            ["per_section_folders"] = new JArray("All Classes", "Labs"),
+            ["include_curriculum_coverage"] = new JObject { ["sections"] = new JObject { ["section1"] = false } },
+        };
+        if (graded is not null) file["graded_folders"] = JArray.Parse(graded);
+        Open(file);
+        byte[] opened = File.ReadAllBytes(ConfigPath);
+
+        await InTheWindow(() =>
+        {
+            // The list's own order (FormBuilders.StringListEditor): the name off the list, then what the page records.
+            Values[listKey] = new JArray(Values[listKey]!.Select(one => (string)one!).Where(one => one != name));
+            CourseSettingsExclusions.RecordExclusion(_course.Configuration, "ICS3U", CourseFolder, scope, "folder", name);
+            _autosave.ValuesChanged();
+        });
+
+        Assert.Single(Steps());
+        Assert.DoesNotContain(name, OnDisk()[listKey]!.Select(one => (string)one!));
+        Assert.Contains(name, OnDisk()["excluded_items"]![scope]!.Select(one => (string)one!));
+        Assert.DoesNotContain(name, (OnDisk()["graded_folders"] ?? new JArray()).Select(one => (string)one!));
+        byte[] removed = File.ReadAllBytes(ConfigPath);
+
+        Assert.Equal(UndoOutcomeKind.Undone, Door().Undo().Kind);
+        Assert.Equal(opened, File.ReadAllBytes(ConfigPath));
+        Assert.Contains(name, CourseConfiguration.Load(ConfigPath).Values[listKey]!.Select(one => (string)one!));
+        Assert.Equal(UndoOutcomeKind.Redone, Door().Redo().Kind);
+        Assert.Equal(removed, File.ReadAllBytes(ConfigPath));
+    }
+
     /// <summary>The page draws what was put right, looks titles up where the wizard does, and says nothing about a domain.</summary>
     [Fact]
     public void ThePageShowsWhatWasPutRightAndSaysNothing()

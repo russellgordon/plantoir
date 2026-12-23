@@ -1,8 +1,8 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
-using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
+using Plantoir.Core.Models;
 
 namespace Plantoir.UiTests;
 
@@ -15,15 +15,14 @@ namespace Plantoir.UiTests;
 /// plays the six contract cases through
 /// <c>FolderRemoval.RemoveFolderFromCourse</c>, which proves the RULE. It
 /// cannot prove that the gesture a teacher makes reaches that rule: the remove
-/// button could be wired to something else, the confirmation could not go
-/// ahead, Save could write a pool the form invented. That whole path — click,
-/// confirm, Save, file on disk — is what this drives, and the assertion is the
+/// button could be wired to something else, and the write could hold a pool the
+/// form invented. That whole path — click, file on disk — is what this drives, and the assertion is the
 /// one the rule exists for: a course nobody has asked about marks still has no
 /// <c>graded_folders</c> key afterwards.</para>
 ///
 /// <para>Its own fixture rather than <c>CourseFixtures.WriteBoth</c>, for two
 /// reasons. The floor that refuses to leave a course with nothing counting for
-/// marks would REPLACE the remove button with a blocked-reason one if the
+/// marks would GREY the remove button if the
 /// course had only a single inferred marks folder, so this course has two
 /// (<c>Tasks</c> and <c>Thinking Tasks</c>) — and the second one is also what
 /// makes the never-asked case interesting, since the historical rule counts it
@@ -67,7 +66,9 @@ public class MarksPoolRemovalUiTests
     /// <c>graded_folders</c> key at all — with two folders the historical rule
     /// counts.
     /// </summary>
-    private static void WriteNeverAskedCourse(string coursesDir)
+    private static void WriteNeverAskedCourse(string coursesDir) => WriteCourse(coursesDir, _ => { });
+
+    private static void WriteCourse(string coursesDir, Action<JsonObject> more)
     {
         var config = new JsonObject
         {
@@ -80,6 +81,7 @@ public class MarksPoolRemovalUiTests
             ["num_sections"] = 1,
             ["section_numbers"] = new JsonArray(1),
         };
+        more(config);
 
         string dir = Path.Combine(coursesDir, Code);
         Directory.CreateDirectory(Path.Combine(dir, "section1"));
@@ -104,22 +106,15 @@ public class MarksPoolRemovalUiTests
         app.SelectCourse(Code);
 
         string configPath = Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json");
-        Assert.DoesNotContain("graded_folders", File.ReadAllText(configPath));   // the fixture, proved
+        string opened = File.ReadAllText(configPath);
+        Assert.DoesNotContain("graded_folders", opened);   // the fixture, proved
 
         // Since #269 the list is a table: select the row, then press − at its
         // lower left (the ids FormBuilders.StringListEditor gives them).
         app.Find("row:Shared folders (all sections):Tasks", "the shared folder Tasks").AsListBoxItem().Select();
         app.Find("remove:Shared folders (all sections)", "− under the shared folders").AsButton().Invoke();
 
-        // Removing a folder that counts for marks asks first, and the
-        // confirmation's own promise is what the rule under test is keeping.
-        var confirm = Retry.WhileNull(
-            () => app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-                     .FirstOrDefault(b => Name(b) == "Remove"),
-            TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
-        Assert.True(confirm is not null, "the removal confirmation never appeared");
-        confirm!.AsButton().Invoke();
-
+        // Nothing is asked, though the folder counts for marks (#986 f).
         // Read back what was WRITTEN, waiting for it: the write is asynchronous and
         // an immediate read would test the fixture rather than the gesture.
         var written = Retry.WhileNull(() =>
@@ -143,10 +138,61 @@ public class MarksPoolRemovalUiTests
         // passing because nothing did.
         Assert.Contains("Tasks",
             written["excluded_items"]!["shared"]!.AsArray().Select(n => n!.ToString()));
+        Assert.Null(app.OpenDialog());
+
+        // One Undo takes all of it back, and Redo makes it again.
+        string removed = File.ReadAllText(configPath);
+        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        Assert.True(Retry.WhileFalse(() => Text(configPath) == opened, TimeSpan.FromSeconds(15)).Result, "Undo did not give the file back");
+        app.Find("row:Shared folders (all sections):Tasks", "Tasks, back in the list");
+        EndToEnd.PressMenuBarItem(app, "Edit", "editRedo");
+        Assert.True(Retry.WhileFalse(() => Text(configPath) == removed, TimeSpan.FromSeconds(15)).Result, "Redo did not take the folder off again");
+        app.AssertAbsent("row:Shared folders (all sections):Tasks", "Tasks after Redo", TimeSpan.FromSeconds(10));
     }
 
-    private static string Name(AutomationElement element)
+    /// <summary>
+    /// #986 f: what the course needs is greyed, − and tick alike, with the
+    /// reason on the row's info button; ticking a second folder frees the first.
+    /// </summary>
+    [UiFact]
+    public void TheLastFolderThatCountsForMarksGreysRemoveAndItsTickUntilAnotherIsTicked()
     {
-        try { return element.Name ?? ""; } catch { return ""; }
+        const string list = "Shared folders (all sections)";
+        string tick(string name) => $"member:{GradedFolderRule.ListTitle}:{name}";
+        using var app = new DrivenApp(courses => WriteCourse(courses, config =>
+        {
+            config["graded_folders"] = new JsonArray("Tasks");
+            config["include_curriculum_coverage"] = new JsonObject { ["sections"] = new JsonObject { ["section1"] = true } };
+        }));
+        app.SelectCourse(Code);
+        bool RemoveIsLive(string row)
+        {
+            app.Find($"row:{list}:{row}", row).AsListBoxItem().Select();
+            return app.Find("remove:" + list, "−").IsEnabled;
+        }
+        Assert.False(app.Find("remove:" + list, "− with nothing selected").IsEnabled);
+        Assert.True(RemoveIsLive("Concepts"));
+        Assert.False(RemoveIsLive("Tasks"));
+        app.Find($"row:{list}:Tasks", "Tasks").Focus();
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.DELETE);
+        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
+        Assert.NotNull(app.Find($"row:{list}:Tasks", "Tasks after Delete"));
+        Assert.NotNull(app.Find("blockedReason:Tasks", "the info button"));
+        Assert.False(app.Find(tick("Tasks"), "the tick of Tasks").IsEnabled);
+
+        app.Find(tick("Concepts"), "the tick of Concepts").AsCheckBox().Toggle();
+        Assert.True(Retry.WhileFalse(() => app.Find(tick("Tasks"), "the tick of Tasks").IsEnabled, TimeSpan.FromSeconds(10)).Result,
+                    "a second folder ticked did not free the first");
+        Assert.True(Retry.WhileFalse(() => RemoveIsLive("Tasks"), TimeSpan.FromSeconds(10)).Result, "− stayed greyed for Tasks");
+        app.Find(tick("Concepts"), "the tick of Concepts").AsCheckBox().Toggle();
+        Assert.True(Retry.WhileFalse(() => !app.Find(tick("Tasks"), "the tick of Tasks").IsEnabled, TimeSpan.FromSeconds(10)).Result,
+                    "the one left was not greyed again");
+    }
+
+    /// <summary>The file as text, or "" while a write holds it.</summary>
+    private static string Text(string path)
+    {
+        try { return File.ReadAllText(path); }
+        catch (IOException) { return ""; }
     }
 }
