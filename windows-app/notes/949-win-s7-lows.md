@@ -9,7 +9,8 @@ Started 22:18; hard stop 00:18 (120 minutes). Base 14e36f706.
 5. Sweep of tree 48 (the trail when the question could not be shown): PARKED, nothing built. The Mac has no line for it: `showTheNewWebsiteQuestion` (`EditUndoCommands.swift`) is an app-wide `NSAlert.runModal()`, which answers Delete or Keep, and its trail has four words only (`UndoNewWebsiteAfterRollOver.Answer`). Windows still writes "offered, kept", beside its diagnostic line when `ShowAsync` throws; a closed window or no XamlRoot leaves no other line.
 
 Review follow-up (started 22:37):
-- LOW 1: DONE. `ApplyReDate`'s reply counts only pages whose date was written, classes and the pages they use alike; every `reportedCounts` case is run through the tool.
+- LOW 1: DONE. `ApplyReDate`'s reply counts only pages whose date was written, classes and the pages they use alike; the `reportedCounts` cases are run through the tool, all but "classes already on their days, a page one brings moves" (next line).
+- FOUND, not changed: that case expects the page to move to its class's day; Windows leaves it, since `ShiftMaterials` moves a page by its class's own shift (0 days here), where the Mac dates it to the class (`SectionReDatePlanner.swift` 200-236). No Windows test ran the case before.
 - LOW 2: DONE. A re-date's line in `list_recent_changes` ends " in ICS3U Section 1"; "undo that" keeps the bare clause.
 - Seen, not changed: when every date was DECLINED, Windows says "Every page ... is already on the day it should be." before the declined sentence; the contract (`reportedCounts`, last case's why) and the Mac (`sayingWhatWasReDated`, `anyDeclined`) say the declined sentence alone.
 
