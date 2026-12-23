@@ -10547,15 +10547,13 @@ key, that Undo is greyed when nothing would go back, and that the scan sees
 dialogs built with a target-typed `new() { }` (it saw only
 `new ContentDialog { }`, and so missed UpdatePrompts' `Plain`).
 `QuestionDialogKeysUiTests` (real keys): the quit
-question opens on Cancel and Enter and Escape both keep working; Remove
-opens on Cancel, Tab can still reach Remove, and neither key removes; an
-Enter typed straight behind Delete never removes (a race by nature: a pass
-on the old code would prove nothing); Enter with the code list drawn makes
+question opens on Cancel, Tab can still reach Quit Anyway, and Enter and
+Escape both keep working (Remove's own two tests went with its question,
+#1002 a); Enter with the code list drawn makes
 nothing and on a complete form makes the course; Escape while the course is
 made does nothing, Cancel is the Secondary button then, and Escape closes
 the wizard afterwards; a click on Cancel while it is made stops it and
-closes the wizard. Three of the first four failed before the change; all six,
-and `UpdateOfferUiTests`, pass at 8e099e291 on the VM.
+closes the wizard.
 
 **Ruled by Russell** (#979, 2026-11-19): WinUI puts Close, the cancelling
 button, on the right and the go-ahead on the left, always (Microsoft: "The

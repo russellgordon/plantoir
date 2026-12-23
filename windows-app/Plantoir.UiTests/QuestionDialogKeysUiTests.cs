@@ -50,6 +50,26 @@ public class QuestionDialogKeysUiTests
         Assert.True(focused, $"{question} opened with the focus on \"{where}\", not on its Cancel");
     }
 
+    /// <summary>
+    /// The go-ahead is held out of the tab order only until the question is
+    /// open (<c>DialogButtons.AskWithNoDefault</c>); after that Tab, pressed
+    /// for real, reaches it. Leaves the focus there, so press no Enter next.
+    /// </summary>
+    private static void AssertTabReachesTheGoAhead(AutomationElement dialog, string question)
+    {
+        var goAhead = dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
+        Assert.True(goAhead is not null, $"{question} has no go-ahead button");
+        // At most one Tab for each of a question's three buttons. The question
+        // is in front already, and bringing the window forward could move the focus.
+        for (int press = 1; press <= 3; press++)
+        {
+            Keyboard.Type(VirtualKeyShort.TAB);
+            if (Retry.WhileFalse(() => goAhead!.Properties.HasKeyboardFocus.ValueOrDefault,
+                                 TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(100)).Result) return;
+        }
+        Assert.Fail($"Tab never reached the go-ahead of {question}");
+    }
+
     // ---- The quit question (quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking) ----
 
     private static AutomationElement? QuitQuestion(DrivenApp app)
@@ -87,7 +107,9 @@ public class QuestionDialogKeysUiTests
         Thread.Sleep(1500);
         Assert.True(app.Window.IsAvailable, "Enter on the quit question quit the app");
 
-        AskToQuit(app);
+        quit = AskToQuit(app);
+        AssertTheFocusStartsOnCancel(quit, "the quit question");
+        AssertTabReachesTheGoAhead(quit, "the quit question");
         Press(app, VirtualKeyShort.ESCAPE);
         Assert.True(Retry.WhileFalse(() => QuitQuestion(app) is null, Patience).Result,
                     "Escape left the quit question up");

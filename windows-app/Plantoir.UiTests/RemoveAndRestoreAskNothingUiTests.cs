@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
@@ -40,6 +41,40 @@ public class RemoveAndRestoreAskNothingUiTests
     private static bool Gone(DrivenApp app, string id) =>
         Retry.WhileFalse(() => app.FindOrNull(id, TimeSpan.Zero) is null, Patience, TimeSpan.FromMilliseconds(200)).Result;
 
+    /// <summary>A look that times out has not answered: "not yet", as <see cref="DrivenApp.FindOrNull"/> has it.</summary>
+    private static T? Look<T>(Func<T?> look) where T : class
+    {
+        try { return look(); }
+        catch (COMException) { return null; }
+    }
+
+    private static AutomationElement? ArchivedRow(DrivenApp app) =>
+        app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.TreeItem))
+                  .FirstOrDefault(item => (item.Properties.AutomationId.ValueOrDefault ?? "").StartsWith("archived-", StringComparison.Ordinal));
+
+    /// <summary>
+    /// Clicks the archived row until its pane shows Restore, which is what
+    /// says the row is selected: File ▸ Restore from Archive is grey until
+    /// then. A click can miss while the group is still opening, so it is
+    /// checked and made again, as <see cref="DrivenApp.SelectCourse"/> does.
+    /// </summary>
+    private static void SelectTheArchivedRow(DrivenApp app)
+    {
+        const int Tries = 3;
+        for (int attempt = 1; attempt <= Tries; attempt++)
+        {
+            var row = Retry.WhileNull(() => Look(() => ArchivedRow(app)), Patience, TimeSpan.FromMilliseconds(200)).Result;
+            Assert.True(row is not null, "the removed section is not listed under Archived");
+            try { app.ClickMiddleOf(row!); }
+            catch (Exception missed) when (attempt < Tries && missed is (ClickWouldMissException or COMException)) { }
+            var restore = Retry.WhileNull(
+                () => Look(() => app.Window.FindFirstDescendant(cf => cf.ByName("Restore").And(cf.ByControlType(ControlType.Button)))),
+                TimeSpan.FromSeconds(6), TimeSpan.FromMilliseconds(250)).Result;
+            if (restore is not null) return;
+        }
+        Assert.Fail($"the archived section's pane showed no Restore button after {Tries} clicks on its row");
+    }
+
     [UiFact]
     public void ASectionGoesAtOnce_AndComesBackSelectedInAFoldedCourse()
     {
@@ -57,15 +92,11 @@ public class RemoveAndRestoreAskNothingUiTests
         var archived = app.Find("archivedGroup", "the Archived group");
         if (archived.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
             archived.Patterns.ExpandCollapse.Pattern.Expand();
-        var row = Retry.WhileNull(() => app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.TreeItem))
-                                              .FirstOrDefault(item => (item.Properties.AutomationId.ValueOrDefault ?? "").StartsWith("archived-", StringComparison.Ordinal)),
-                                  Patience).Result;
-        Assert.True(row is not null, "the removed section is not listed under Archived");
-        app.ClickMiddleOf(row!);
+        SelectTheArchivedRow(app);
         DrivenApp.PressMenuItem(MenuBar.Open(app, "File", "fileRestoreFromArchive")["fileRestoreFromArchive"]);
 
-        var back = Retry.WhileNull(() => app.FindOrNull(Section, TimeSpan.Zero) is { } found
-                                         && !found.IsOffscreen && found.Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault ? found : null,
+        var back = Retry.WhileNull(() => Look(() => app.FindOrNull(Section, TimeSpan.Zero) is { } found
+                                                    && !found.IsOffscreen && found.Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault ? found : null),
                                    Patience, TimeSpan.FromMilliseconds(200)).Result;
         Assert.True(app.OpenDialog() is null, "Restore from Archive asked a question");
         Assert.True(back is not null, "the restored section is not selected in view");

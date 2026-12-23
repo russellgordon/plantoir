@@ -122,8 +122,8 @@ public sealed class WindowFolderState
     /// <para>On Windows that reduces to the selection, and the reduction is a
     /// finding rather than an omission. The mac also lets go of five pending
     /// confirmations and four alerts, which it holds as FIELDS; here every one
-    /// of those is an awaited modal <c>ContentDialog</c> (SidebarPane's
-    /// archive, restore, delete and rename confirmations), so the state is a
+    /// of those that still asks is an awaited modal <c>ContentDialog</c>
+    /// (SidebarPane's Obsidian, backup-restore and rename questions), so the state is a
     /// continuation on the stack with nothing to clear — and the folder it
     /// acts on is read inside that continuation rather than pinned when the
     /// dialog went up. Inventing fields to clear would mean inventing the

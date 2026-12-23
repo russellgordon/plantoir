@@ -324,10 +324,10 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// Delete on the selected row asks to remove (or delete) it, by running the
+    /// Delete on the selected row removes (or deletes) it, by running the
     /// menu item <c>sidebarDeleteKey</c> names under that item's OWN enablement
-    /// (#491 item 5): the same question the menu bar, the row's menu and the −
-    /// button ask, and nothing at all where the item is greyed — a reference
+    /// (#491 item 5): what the menu bar, the row's menu and the − button do
+    /// (#1002: Edit ▸ Undo takes it back), and nothing at all where the item is greyed — a reference
     /// section, a course being copied — silently, as a greyed menu item's key
     /// is on the mac (Windows has no beep for it, and a dialog explaining why
     /// would be a door the menu says is shut). The row is <c>Tree.SelectedItem</c>,
