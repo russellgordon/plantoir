@@ -13,6 +13,10 @@ nonisolated struct UndoFileChange: Equatable, Sendable {
 
     /// Nil when the change removed it.
     let after: Data?
+
+    /// A removed file's permissions, as `UndoFilePermissions` spells them
+    /// (#961); nil for the plain ones.
+    var permissions: String? = nil
 }
 
 /// What an action hands the door: everything about the step but its number.
@@ -255,7 +259,8 @@ nonisolated enum JournaledWrite {
         let wholeFile: UndoOp = UndoOp.writeFile(
             path: change.relativePath,
             beforeSha: UndoHash.sha256(ofOptional: change.before),
-            afterSha: UndoHash.sha256(ofOptional: change.after)
+            afterSha: UndoHash.sha256(ofOptional: change.after),
+            permissions: change.after == nil ? change.permissions : nil
         )
         guard let beforeData = change.before, let afterData = change.after else {
             return [wholeFile]

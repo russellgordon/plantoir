@@ -30,6 +30,12 @@ struct AssistSavedFile: Equatable {
     /// same. No logic below changed: `undo()` already compared an optional
     /// `current` against this, and already deletes when `before` is nil.
     let after: String?
+
+    /// The permissions of a file the change moved away or removed (#961),
+    /// as `UndoFilePermissions` spells them: `deploy.py` saves a Cloudflare
+    /// marker readable by the teacher alone, and an undo puts it back so.
+    /// Nil for the plain ones.
+    var permissions: String? = nil
 }
 
 /// What kind of change an `AssistChange` was, so an undo from either surface
@@ -340,6 +346,13 @@ final class AssistChangeHistory {
             do {
                 if let before = file.before {
                     try before.write(to: file.fileURL, atomically: true, encoding: .utf8)
+                    if let mode = UndoFilePermissions.mode(of: file.permissions) {
+                        // A file moved away or removed goes back with the
+                        // permissions it had (#961).
+                        try FileManager.default.setAttributes(
+                            [.posixPermissions: Int(mode)], ofItemAtPath: file.fileURL.path
+                        )
+                    }
                 } else {
                     // There was no file before this change. Taking it back
                     // means taking the page away again.

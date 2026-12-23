@@ -232,7 +232,9 @@ nonisolated enum UndoDeployRecord {
                   let path = UndoFolderPlaces.relativePath(of: url, under: workingFolder) else {
                 continue
             }
-            let op: UndoOp = UndoOp.writeFile(path: path, beforeSha: nil, afterSha: UndoHash.sha256(of: bytes))
+            let op: UndoOp = UndoOp.writeFile(
+                path: path, beforeSha: nil, afterSha: UndoHash.sha256(of: bytes), permissions: UndoFilePermissions.read(at: url)
+            )
             step.recordAlreadyMade(op, blobs: [bytes])
         }
     }

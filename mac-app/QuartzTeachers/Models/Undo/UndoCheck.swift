@@ -247,6 +247,9 @@ nonisolated enum UndoCheck {
         var pathsInOrder: [String] = []
         var original: [String: UndoItem] = [:]
         var working: [String: UndoItem] = [:]
+        // Each file's permissions as its op carries them, for one made where
+        // nothing is (#961).
+        var permissions: [String: String] = [:]
         var inTheWay: [String] = []
         var missingContentPath: String? = nil
         // Paths whose content is missing from the list: a later op on one
@@ -556,6 +559,7 @@ nonisolated enum UndoCheck {
                 continue
             }
             working[path] = moved
+            permissions[path] = op.permissions
         }
 
         if let first = inTheWay.first {
@@ -609,6 +613,7 @@ nonisolated enum UndoCheck {
                 relativePath: path,
                 expected: before.data,
                 replacement: after.data,
+                permissions: permissions[path],
                 stagesAtItsTurn: stagedAtItsTurn.contains(path)
             ))
         }
@@ -926,6 +931,11 @@ nonisolated struct UndoSwapTarget: Equatable, Sendable {
 
     let change: UndoSwapChange
 
+    /// The permissions the file is made with when nothing is at the place
+    /// (#961), as `UndoFilePermissions` spells them; nil for the plain ones.
+    /// A file written over keeps its own.
+    let permissions: String?
+
     /// A file inside a folder this same swap moves in first (U4b): staged at
     /// its turn, once the move has gone in, never beforehand, when its
     /// folder is not there yet.
@@ -944,7 +954,7 @@ nonisolated struct UndoSwapTarget: Equatable, Sendable {
 
     init(
         url: URL, place: String? = nil, relativePath: String, expected: Data?, replacement: Data?,
-        stagesAtItsTurn: Bool = false
+        permissions: String? = nil, stagesAtItsTurn: Bool = false
     ) {
         self.url = url
         self.place = place ?? url.path
@@ -952,6 +962,7 @@ nonisolated struct UndoSwapTarget: Equatable, Sendable {
         self.expected = expected
         self.replacement = replacement
         self.change = .file
+        self.permissions = permissions
         self.stagesAtItsTurn = stagesAtItsTurn
     }
 
@@ -962,6 +973,7 @@ nonisolated struct UndoSwapTarget: Equatable, Sendable {
         self.expected = nil
         self.replacement = nil
         self.change = change
+        self.permissions = nil
         self.stagesAtItsTurn = false
     }
 }
@@ -1119,7 +1131,7 @@ nonisolated enum UndoSwap {
         /// when the disk is full or the folder will not take a new file.
         func stageAFile(_ target: UndoSwapTarget, at targetIndex: Int, replacement: Data) -> URL? {
             let stagedURL: URL = UndoSwap.besideURL(for: target.placeURL, label: label, role: "new")
-            var mode: mode_t = 0o644
+            var mode: mode_t = UndoFilePermissions.mode(of: target.permissions) ?? UndoFilePermissions.plain
             var information: stat = stat()
             let found: Int32 = target.url.withUnsafeFileSystemRepresentation { path in
                 guard let path else {

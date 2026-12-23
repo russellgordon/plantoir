@@ -84,7 +84,9 @@ nonisolated enum PublishedPagesRecord {
         let answered: URL = LinksChecklistAnswered.fileURL(courseDirectory: courseDirectory, section: section)
         if let contents = try? String(contentsOf: answered, encoding: .utf8) {
             step.remove(answered)
-            saved.append(AssistSavedFile(fileURL: answered, before: contents, after: nil))
+            saved.append(AssistSavedFile(
+                fileURL: answered, before: contents, after: nil, permissions: UndoFilePermissions.read(at: answered)
+            ))
         }
         // And the classes the teacher kept published at Deploy (#475,
         // `laterClassesKept`: removed on rollover) — last year's dates are
@@ -92,7 +94,9 @@ nonisolated enum PublishedPagesRecord {
         let keptLater: URL = ClassesDatedLater.KeptRecord.fileURL(courseDirectory: courseDirectory, section: section)
         if let contents = try? String(contentsOf: keptLater, encoding: .utf8) {
             step.remove(keptLater)
-            saved.append(AssistSavedFile(fileURL: keptLater, before: contents, after: nil))
+            saved.append(AssistSavedFile(
+                fileURL: keptLater, before: contents, after: nil, permissions: UndoFilePermissions.read(at: keptLater)
+            ))
         }
         let folder: URL = folderURL(courseDirectory: courseDirectory, section: section)
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else {
@@ -114,7 +118,9 @@ nonisolated enum PublishedPagesRecord {
             if FileManager.default.fileExists(atPath: to.path) || !step.move(from, to: to) {
                 continue
             }
-            saved.append(AssistSavedFile(fileURL: from, before: contents, after: nil))
+            saved.append(AssistSavedFile(
+                fileURL: from, before: contents, after: nil, permissions: UndoFilePermissions.read(at: from)
+            ))
             saved.append(AssistSavedFile(fileURL: to, before: nil, after: contents))
         }
         return saved

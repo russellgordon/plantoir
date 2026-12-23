@@ -1468,8 +1468,10 @@ nonisolated final class JournaledStep: Sendable {
         }
         // The disk is read with no lock held (#1094).
         var before: UndoItem? = nil
+        var permissions: String? = nil
         if let placeToRead {
             before = UndoItem.read(at: placeToRead)
+            permissions = UndoFilePermissions.read(at: placeToRead)
         }
         // Checked again under the lock: a file's `before` is what it held
         // when FIRST planned, even had another planner planned it meanwhile.
@@ -1478,6 +1480,7 @@ nonisolated final class JournaledStep: Sendable {
                 plan.plannedOrder.append(key)
                 plan.plannedURL[key] = place
                 plan.plannedBefore[key] = before
+                plan.plannedPermissions[key] = permissions
             }
             plan.plannedAfter[key] = data
         }
@@ -1544,6 +1547,10 @@ extension JournaledStep {
         /// (`changedSince`) instead of being written over; a file that was not
         /// there is never written over either, even by `writePlainly`.
         var plannedBefore: [String: UndoItem] = [:]
+
+        /// The permissions each planned file had when it was first planned,
+        /// for one the step removes (#961); none for the plain ones.
+        var plannedPermissions: [String: String] = [:]
 
         /// Each file planned with `writeNew`: recorded as absent before, so the
         /// door refuses rather than replaces one that is there.
@@ -1931,7 +1938,9 @@ extension JournaledStep {
                 case .absent:
                     result.append(UndoFileChange(relativePath: relative, before: nil, after: after))
                 case .file(let data):
-                    result.append(UndoFileChange(relativePath: relative, before: data, after: after))
+                    result.append(UndoFileChange(
+                        relativePath: relative, before: data, after: after, permissions: plannedPermissions[key]
+                    ))
                 case .notAFile, .unreadable:
                     return nil
                 }

@@ -139,7 +139,7 @@ final class UndoWriterScanTests: XCTestCase {
         "App/QuartzTeachersApp.swift": (2, "notAStep: the app's own state folder for `--state-dir`, and a debug build's test seam writing what Show in Finder was asked to show into a file the test names, only with --state-dir (#899 U3c, Russell's second ruling of 2026-11-20, night)"),
         "Models/AgentGuidance.swift": (2, "notAStep: guidance for an outside assistant, written outside every course, as ClaudeCodeLauncher's and AssistantSetUpCentre's entries say (Russell, 2026-12-12 morning, Q-G: not an Undo step; #899 U4d-11)"),
         "Models/Assist/AppRulesContract.swift": (1, "notAStep: writes the contract files for `--write-contracts`, a developer's command"),
-        "Models/Assist/AssistChangeHistory.swift": (2, "notAStep: an outside assistant's own undo (Round 27 number 5); the built-in assistant's use goes in u7-16"),
+        "Models/Assist/AssistChangeHistory.swift": (3, "notAStep: an outside assistant's own undo (Round 27 number 5), the file it writes back given the permissions it had (#961); the built-in assistant's use goes in u7-16"),
         "Models/Assist/AssistContract.swift": (2, "notAStep: writes the contract files for `--write-contracts`, a developer's command"),
         "Models/Assist/AssistModelStore.swift": (7, "notAStep: the assistant's model download and removal (class D, plan 7)"),
         "Models/Assist/AssistServerHost.swift": (5, "notAStep: the assistant's own launch files"),
