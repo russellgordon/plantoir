@@ -6,7 +6,7 @@ Base 625016f09.
 
 - Contract: `course-management.json` -> `backups.restoreWholeCourse.wording` loses `safetyCopyBlockedByAnOpenFileAssistant`, and `joins` its clause about it. `contracts/README.md` names neither, and no counted list changes.
 - Windows never said it: only the ledger's hold (`NamedGapLedger`, its reason with it) goes. `RestoreWholeCourseContractTests.EveryOtherWordingKeyIsHeldByName` is red on the contract commit alone (the ledger names a key the contract no longer has).
-- The Mac half is owed: `RestoreWholeCourseWording.safetyCopyBlockedByAnOpenFileAssistant` and its line in `RestoreWholeCourseContractTests.swift`.
+- The Mac half: `RestoreWholeCourseWording.safetyCopyBlockedByAnOpenFileAssistant` and its line in `RestoreWholeCourseContractTests.swift` are gone too.
 
 ## 95 (#526): not built, the question goes back
 
