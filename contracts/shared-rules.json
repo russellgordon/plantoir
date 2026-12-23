@@ -23124,7 +23124,7 @@
   },
   "sectionPreviewLook": {
     "why": "#986 (v2.0.0, Russell 2026-12-22, Round 42 item 43): under the “Settings for” pop-up button, Course Settings draws one small preview for each section, a likeness of the top-left corner of that section's website, so a teacher sees what each section's settings look like side by side.",
-    "rule": "One preview for each of the course's sections, in the order the pop-up button lists them, drawn from that section's settings as the form holds them now, before anything is written. siteTitle is the emoji and the label the build puts at the top of the sidebar, with the marker (“S1”) when it is on; pageTitle is the front page's title as the build computes it. The colours are the scheme's LIGHT ones, in Dark Mode too, because the preview is a picture of a website: background is `light`, text is `dark`, and link (the site's title, the linked words) is `secondary`. A section with no scheme chosen shows the scheme `quartz-standard`. The code font and the domain do not show.",
+    "rule": "One preview for each of the course's sections, in the order the pop-up button lists them, drawn from that section's settings as the form holds them now, before anything is written. siteTitle is the emoji and the label the build puts at the top of the sidebar, with the marker (“S1”) when it is on; pageTitle is the front page's title as the build computes it. While the course name is empty or only spaces, its place is taken by the short title looked up for a known course code, otherwise by the code itself (Russell 2026-12-22, Round 42 item 38). The colours are the scheme's LIGHT ones, in Dark Mode too, because the preview is a picture of a website: background is `light`, text is `dark`, and link (the site's title, the linked words) is `secondary`. A section with no scheme chosen shows the scheme `quartz-standard`. The code font and the domain do not show.",
     "row": "The previews stand side by side with “Section 1”, “Section 2” and so on under them. When they do not all fit, the row scrolls sideways and the settings under it do not move. The preview of the section named in the pop-up button is marked with a frame and a filled label, and is brought into view when the choice changes. Each preview is a button named “Section 1”, “Section 2” and so on, said to be selected when it is the chosen one; pressing it chooses its section, exactly as the pop-up button does, and writes nothing.",
     "neverDone": "No page is read, no build runs and no web page is shown to draw a preview.",
     "words": "courseSettingsWording: the sectionPreview* keys.",
@@ -23313,6 +23313,46 @@
         "expect": {
           "siteTitle": "📚 Code Club S1",
           "pageTitle": "Coding Club, Section 1",
+          "background": "#faf8f8",
+          "text": "#2b2b2b",
+          "link": "#284b63",
+          "headerFont": "Helvetica, Arial",
+          "bodyFont": "Helvetica, Arial"
+        }
+      },
+      {
+        "name": "an empty course name shows the short title of a known code",
+        "config": {
+          "course_code": "ICS3U",
+          "course_name": "",
+          "section_numbers": [
+            1
+          ]
+        },
+        "section": 1,
+        "expect": {
+          "siteTitle": "📚 ICS3U S1",
+          "pageTitle": "Grade 11 Intro to Comp Sci, Section 1",
+          "background": "#faf8f8",
+          "text": "#2b2b2b",
+          "link": "#284b63",
+          "headerFont": "Helvetica, Arial",
+          "bodyFont": "Helvetica, Arial"
+        }
+      },
+      {
+        "name": "a name of only spaces, with a code no list knows, shows the code",
+        "config": {
+          "course_code": "EXB3U",
+          "course_name": "  ",
+          "section_numbers": [
+            1
+          ]
+        },
+        "section": 1,
+        "expect": {
+          "siteTitle": "📚 EXB3U S1",
+          "pageTitle": "Grade 11 EXB3U, Section 1",
           "background": "#faf8f8",
           "text": "#2b2b2b",
           "link": "#284b63",
