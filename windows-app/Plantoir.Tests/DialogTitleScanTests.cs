@@ -44,7 +44,6 @@ public class DialogTitleScanTests
         ["Views/CopyAPageDialog.cs"] = 1,
         ["Views/CourseSettingsView.xaml.cs"] = 4,   // +1 with #986: the settings that could not be saved, title and message the contract's; +1 with #899 W8b-19a2: Preview Again's "Cannot Preview Yet" while a Rename folder holds the course
         ["Views/FolderProblemsDialog.cs"] = 2,
-        ["Views/FormBuilders.cs"] = 1,
         ["Views/LinksChecklistDialog.cs"] = 1,
         ["Views/NewCourseDialog.cs"] = 1,
         ["Views/ObsidianWorld.cs"] = 4,   // the add-ons offer and the reopen question (#581); the closing question and its alert (#1003)

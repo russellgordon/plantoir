@@ -110,6 +110,115 @@ public class CourseSettingsAutosaveUiTests
         Assert.True(Retry.WhileFalse(() => Name(path) == "Typed as it closed", Patience).Result, "closing the window lost what was typed");
     }
 
+    /// <summary>The box's text, whatever is redrawn under it.</summary>
+    private static string Shown(DrivenApp app, string field) => app.Find(field, field).AsTextBox().Text;
+
+    private static void TypeIn(DrivenApp app, string field, string text)
+    {
+        app.BringToFront();
+        app.Find(field, field).Focus();   // brings a field further down into view
+        Assert.True(Retry.WhileFalse(() => app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result,
+                    $"{field} never took the keyboard");
+        Wait.UntilInputIsProcessed();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.Type(VirtualKeyShort.DELETE);
+        if (text.Length > 0) Keyboard.Type(text);
+        Assert.True(Retry.WhileFalse(() => Shown(app, field) == text, Patience).Result, $"{field} reads \"{Shown(app, field)}\", not \"{text}\"");
+    }
+
+    /// <summary>#986 d: emptied and left, the course name is the title of its code, and one Undo gives the earlier name back.</summary>
+    [UiFact]
+    public void AnEmptiedCourseNameTakesTheTitleOfItsCodeAndUndoGivesTheEarlierBack()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        string path = ConfigPath(app);
+        app.SelectCourse(Code);
+        Type(app, "Mine");
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Assert.True(Retry.WhileFalse(() => Name(path) == "Mine", Patience).Result, "Enter did not write the name");
+
+        TypeIn(app, "courseNameField", "");
+        Assert.Equal("Mine", Name(path));
+        Keyboard.Type(VirtualKeyShort.RETURN);   // the field keeps the keyboard, and still shows it
+        Assert.True(Retry.WhileFalse(() => Name(path) == "Functions", Patience).Result, $"the file says \"{Name(path)}\"");
+        Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") == "Functions", Patience).Result, "the field never showed the title");
+        Assert.Null(app.OpenDialog());
+
+        // While a field has the keyboard, Edit > Undo is the field's own.
+        Keyboard.Type(VirtualKeyShort.TAB);
+        Assert.True(Retry.WhileFalse(() => !app.Find("courseNameField", "Course name").Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "Tab did not leave the field");
+        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        Assert.True(Retry.WhileFalse(() => Name(path) == "Mine", Patience).Result, "Undo did not give the earlier name back");
+        Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") == "Mine", Patience).Result, "the field never showed the Undo");
+    }
+
+    /// <summary>#986 d: a domain that cannot be an address is anything while it is typed, and goes back when the field is left, the file untouched.</summary>
+    [UiFact]
+    public void ADomainThatCannotBeAnAddressGoesBackWhenTheFieldIsLeft()
+    {
+        const string field = "customDomainField-section1-netlify";
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        string path = ConfigPath(app);
+        app.SelectCourse(Code);
+        app.Find("sectionAdvanced", "Advanced").Patterns.ExpandCollapse.Pattern.Expand();
+        string opened = Bytes(path);
+
+        TypeIn(app, field, "nowhere");
+        Keyboard.Type(VirtualKeyShort.TAB);
+        Assert.True(Retry.WhileFalse(() => Shown(app, field) == "", Patience).Result, "the first domain typed did not go away");
+        Assert.Equal(opened, Bytes(path));
+
+        TypeIn(app, field, "HTTPS://cs.school.ca/");
+        Keyboard.Type(VirtualKeyShort.RETURN);   // the field keeps the keyboard, and shows what was kept
+        Assert.True(Retry.WhileFalse(() => Bytes(path).Contains("\"cs.school.ca\""), Patience).Result, "the good domain was not written");
+        Assert.True(Retry.WhileFalse(() => Shown(app, field) == "cs.school.ca", Patience).Result, $"after Return the box still reads \"{Shown(app, field)}\"");
+        string good = Bytes(path);
+
+        TypeIn(app, field, "cs school.ca");
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Assert.True(Retry.WhileFalse(() => Shown(app, field) == "cs.school.ca", Patience).Result, "the last good domain did not come back");
+        Assert.Equal(good, Bytes(path));
+        Assert.Null(app.OpenDialog());
+    }
+
+    /// <summary>#986 d: the edit also ends when Plantoir leaves the front, when the page goes and when the window closes, and a value that cannot be kept reaches the file at none of them.</summary>
+    [UiFact]
+    public void ADomainThatCannotBeAnAddressIsNeverWrittenHoweverTheEditEnds()
+    {
+        const string field = "customDomainField-section1-netlify";
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        string path = ConfigPath(app);
+        app.SelectCourse(Code);
+        app.Find("sectionAdvanced", "Advanced").Patterns.ExpandCollapse.Pattern.Expand();
+        TypeIn(app, field, "cs.school.ca");
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Assert.True(Retry.WhileFalse(() => Bytes(path).Contains("\"cs.school.ca\""), Patience).Result, "the good domain was not written");
+        string good = Bytes(path);
+
+        // Plantoir leaves the front.
+        TypeIn(app, field, "nowhere");
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
+        Assert.True(Retry.WhileFalse(() => Shown(app, field) == "cs.school.ca", Patience).Result, "leaving the front did not end the edit");
+        Assert.Equal(good, Bytes(path));
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
+
+        // The page goes.
+        TypeIn(app, field, "nowhere");
+        app.SelectCourse(CourseFixtures.Club);
+        Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") == "Coding Club", Patience).Result, "the club's page never came");
+        app.SelectCourse(Code);
+        Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") != "Coding Club", Patience).Result, "the course's page never came back");
+        app.Find("sectionAdvanced", "Advanced").Patterns.ExpandCollapse.Pattern.Expand();
+        Assert.Equal("cs.school.ca", Shown(app, field));
+        Assert.Equal(good, Bytes(path));
+
+        // The window closes.
+        TypeIn(app, field, "nowhere");
+        app.Window.Close();
+        Assert.True(Retry.WhileFalse(() => app.HasExited, TimeSpan.FromSeconds(60)).Result, "Plantoir never closed");
+        Assert.Equal(good, Bytes(path));
+    }
+
     /// <summary>A write that really fails, twice: the alert, then the row with Try Again, which writes the change once the file can be written.</summary>
     [UiFact]
     public void AChangeThatCouldNotBeWrittenKeepsTryAgainUntilItIs()

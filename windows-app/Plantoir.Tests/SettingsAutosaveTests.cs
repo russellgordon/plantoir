@@ -14,7 +14,7 @@ namespace Plantoir.Tests;
 /// thread as a window has.
 /// </summary>
 [Collection(SharedActivityState.Name)]
-public sealed class SettingsAutosaveTests : IDisposable
+public sealed partial class SettingsAutosaveTests : IDisposable
 {
     // ---- Stored properties ---------------------------------------------------------
 
@@ -90,7 +90,8 @@ public sealed class SettingsAutosaveTests : IDisposable
         _autosave = new SettingsAutosave(() => course.Configuration.Values, () => course.Configuration.LastReadOrWritten(),
             change => Write(course, change), _alerts.Add,
             () => CourseActivity.UntilNothingElseChangesTheCourse(Folder, "ICS3U"), _ => _pause.Task,
-            stillWaits: () => _tryAgain.Add(true), everythingIsWritten: () => _tryAgain.Add(false));
+            stillWaits: () => _tryAgain.Add(true), everythingIsWritten: () => _tryAgain.Add(false),
+            putRight: (key, lastGood) => course.Configuration.PutRightAtTheEndOfAnEdit(key, lastGood, Titles.DefaultName));
     }
 
     private async Task<SettingsAutosave.Attempt> Write(Course course, SettingsAutosave.Change change)
@@ -288,7 +289,7 @@ public sealed class SettingsAutosaveTests : IDisposable
     public void ThePageIsNeverLeftOnACourseThatWasReadAgain()
     {
         string menu = AppSource("MainWindow.EditMenu.cs");
-        Assert.Matches(@"ReferenceEquals\(listed, settings\.Course\)\) settings\.ShowTheSettingsReadAgain\(\);\s*else\s*\{\s*DetailHost\.Content = null;\s*ShowDetailForSelection\(\);\s*CourseSettingsOnScreen\(settings\.Course\)\?\.TakeTheStripFrom\(settings\);", menu);
+        Assert.Matches(@"ReferenceEquals\(listed, settings\.Course\)\) settings\.ShowTheSettingsReadAgain\(\);\s*else\s*\{\s*DetailHost\.Content = null;\s*ShowDetailForSelection\(\);\s*CourseSettingsOnScreen\(settings\.Course\)\?\.TakeOverFrom\(settings\);", menu);
         Assert.Contains("private readonly SettingsAutosave _autosave;", View);
     }
 
@@ -768,7 +769,7 @@ public sealed class SettingsAutosaveTests : IDisposable
         Assert.Contains("TryAgainButton.Content = RestoreWholeCourseWording.TryAgainButton;", View);
         Assert.Contains("PreviewAgainButton.Content = SavedSettings.PreviewButton;", View);
         Assert.Contains("stillWaits: SayAChangeStillWaits,", View);
-        Assert.Contains("everythingIsWritten: NothingToTryAgain);", View);
+        Assert.Contains("everythingIsWritten: NothingToTryAgain,", View);
         Assert.Contains("(PageOnScreen ?? this).XamlRoot", View);
         Assert.DoesNotContain("CourseSettings,", AppSource("MainWindow.Menus.cs"));
         Assert.DoesNotMatch(@"Add\(new MenuFlyoutSeparator\(\)\);\s*\w+\.Add\(new MenuFlyoutSeparator", AppSource("MainWindow.Menus.cs"));

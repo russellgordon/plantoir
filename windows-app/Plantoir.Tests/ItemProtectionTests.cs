@@ -118,17 +118,6 @@ public class ItemProtectionTests
     }
 
     [Fact]
-    public void WithTheMapOffTheCurriculumFolderMerelyAsksFirst()
-    {
-        var protection = ItemProtectionRule.For(
-            "Ontario Curriculum", ItemList.SharedFolders, Settings(coverage: false));
-
-        Assert.True(protection.AsksFirst);
-        Assert.Equal(SpecialNames.RemoveCurriculumFolderTitle("Ontario Curriculum"), protection.Title);
-        Assert.Equal(SpecialNames.RemoveCurriculumFolderMessage, protection.Message);
-    }
-
-    [Fact]
     public void InTheWizardTheCoverageMapBlocksBeforeCurriculumPagesDo()
     {
         var protection = ItemProtectionRule.For("Ontario Curriculum", ItemList.SharedFolders,
@@ -162,15 +151,6 @@ public class ItemProtectionTests
         Assert.DoesNotContain("Ontario", protection.Reason);
     }
 
-    [Fact]
-    public void InTheWizardWithBothOffTheCurriculumFolderMerelyAsksFirst()
-    {
-        var protection = ItemProtectionRule.For("Ontario Curriculum", ItemList.SharedFolders,
-            Wizard(coverage: false, pages: false));
-
-        Assert.True(protection.AsksFirst);
-    }
-
     /// <summary>
     /// Only the RESOLVED folder is protected — a second folder that happens to
     /// mention curriculum is not the one the build would use.
@@ -182,6 +162,27 @@ public class ItemProtectionTests
         Assert.True(ItemProtectionRule.For("AP Curriculum", ItemList.SharedFolders, context).IsBlocked);
         Assert.Equal(ProtectionKind.Ordinary,
             ItemProtectionRule.For("Ontario Curriculum", ItemList.SharedFolders, context).Kind);
+    }
+
+    /// <summary>
+    /// A curriculum folder that is not blocked as one is asked the marks floor
+    /// like any other folder (<c>curriculumFolderProtection</c> 3, #986 f; the
+    /// mac's testACurriculumFolderThatIsTheLastMarksFolderGreysRemove). No
+    /// contract case turns red for it.
+    /// </summary>
+    [Fact]
+    public void ACurriculumFolderThatIsTheLastMarksFolderIsBlockedByTheFloor()
+    {
+        var resolved = new[] { "Ontario Curriculum", "AP Curriculum" };
+        foreach (bool wizard in new[] { false, true })
+        {
+            var context = (wizard ? Wizard(coverage: true, pages: false, graded: new[] { "AP Curriculum" })
+                                  : Settings(coverage: true, graded: new[] { "AP Curriculum" }))
+                with { ResolvedCurriculumFolders = resolved };
+            Assert.Equal(wizard ? SpecialNames.LastGradedFolderBlockedWizard : SpecialNames.LastGradedFolderBlocked,
+                         ItemProtectionRule.For("AP Curriculum", ItemList.SharedFolders, context).Reason);
+            Assert.Equal(ItemProtection.Ordinary, ItemProtectionRule.For("Ontario Curriculum", ItemList.SharedFolders, context));
+        }
     }
 
     // ---- The marks floor -------------------------------------------------
@@ -211,10 +212,7 @@ public class ItemProtectionTests
     public void ASecondGradedFolderUnblocksTheFirst()
     {
         var context = Settings(coverage: true, graded: new[] { "Tasks", "Tests" });
-        var protection = ItemProtectionRule.For("Tasks", ItemList.SharedFolders, context);
-
-        Assert.True(protection.AsksFirst);
-        Assert.Equal(SpecialNames.RemoveGradedFolderMessage, protection.Message);
+        Assert.Equal(ItemProtection.Ordinary, ItemProtectionRule.For("Tasks", ItemList.SharedFolders, context));
     }
 
     /// <summary>Turning the map off is the other way out, and the sentence says so.</summary>
@@ -222,10 +220,7 @@ public class ItemProtectionTests
     public void TurningTheMapOffUnblocksTheLastGradedFolder()
     {
         var context = Settings(coverage: false, graded: new[] { "Tasks" });
-        var protection = ItemProtectionRule.For("Tasks", ItemList.SharedFolders, context);
-
-        Assert.True(protection.AsksFirst);
-        Assert.Equal(ProtectionKind.Consequential, protection.Kind);
+        Assert.Equal(ItemProtection.Ordinary, ItemProtectionRule.For("Tasks", ItemList.SharedFolders, context));
     }
 
     [Fact]
@@ -241,8 +236,8 @@ public class ItemProtectionTests
     [Fact]
     public void AGradedFolderIsMatchedWithoutRegardToCase()
     {
-        var context = Settings(coverage: false, graded: new[] { "Tasks" });
-        Assert.True(ItemProtectionRule.For("tasks", ItemList.SharedFolders, context).AsksFirst);
+        var context = Settings(coverage: true, graded: new[] { "Tasks" });
+        Assert.Equal(SpecialNames.LastGradedFolderBlocked, ItemProtectionRule.For("tasks", ItemList.SharedFolders, context).Reason);
     }
 
     // ---- Everything else -------------------------------------------------
@@ -306,7 +301,7 @@ public class ItemProtectionTests
     /// <summary>
     /// The commonest from-scratch path, end to end: a code with no example
     /// content leaves nothing blocked on a switch the teacher cannot see.
-    /// Both folders ask first instead, which is a way forward.
+    /// Both folders simply go instead.
     /// </summary>
     [Fact]
     public void AFromScratchCourseIsNeverBlockedOnAnUnreachableSwitch()
@@ -323,10 +318,8 @@ public class ItemProtectionTests
 
         // The wizard's factory defaults: "Ontario Curriculum" and one graded
         // folder, "Tasks" — the two rows that deadlocked.
-        Assert.True(ItemProtectionRule.For("Ontario Curriculum", ItemList.SharedFolders, context).AsksFirst);
-        Assert.True(ItemProtectionRule.For("Tasks", ItemList.SharedFolders, context).AsksFirst);
-        Assert.False(ItemProtectionRule.For("Ontario Curriculum", ItemList.SharedFolders, context).IsBlocked);
-        Assert.False(ItemProtectionRule.For("Tasks", ItemList.SharedFolders, context).IsBlocked);
+        Assert.Equal(ItemProtection.Ordinary, ItemProtectionRule.For("Ontario Curriculum", ItemList.SharedFolders, context));
+        Assert.Equal(ItemProtection.Ordinary, ItemProtectionRule.For("Tasks", ItemList.SharedFolders, context));
 
         // "All Classes" is blocked by a rule that names no switch at all, so
         // it stays blocked — and that is correct.

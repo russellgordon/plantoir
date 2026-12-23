@@ -113,7 +113,7 @@ public static class GradedFolderChoices
     /// <c>excluded_items.shared</c>, and <paramref name="excludedPerSection"/>
     /// is <c>excluded_items.per_section</c>. A name a teacher has REMOVED from
     /// the course is not offered back, and is not walked into. Without this the
-    /// removal confirmation's own promise — "Removing it will take it out of
+    /// promise the removal question made until #986 f — "Removing it will take it out of
     /// your course's marks pool" — is broken on the very next redraw, because
     /// the folder is still on disk. Matched exactly, case included, the same
     /// way <c>CourseConfiguration.IsExcluded</c> and the build's preflight scan

@@ -789,7 +789,7 @@ public sealed class NewCourseDialog : ContentDialog
                 else AdoptSkeletonStructure();
                 RefreshSkeletonBlock();
                 RefreshCurriculumBlock();
-                RebuildFolderEditors();
+                RebuildStructureLists();   // whether the curriculum pages are offered moves what is needed
                 RefreshStructureArea();
             };
         }
@@ -844,6 +844,7 @@ public sealed class NewCourseDialog : ContentDialog
                 if (_startsFromSkeleton) AdoptSkeletonStructure();
                 else RestoreGenericStructure();
                 RefreshCurriculumBlock();
+                RebuildStructureLists();   // also when the lists are the teacher's own and stayed
             };
         }
         else
@@ -947,7 +948,7 @@ public sealed class NewCourseDialog : ContentDialog
         curriculumToggle.Toggled += (_, _) =>
         {
             _includeCurriculum = curriculumToggle.IsOn;
-            RebuildFolderEditors();
+            RebuildStructureLists();
             coverageToggle.IsEnabled = CurriculumPagesOffered && _includeCurriculum;
             if (!_includeCurriculum) coverageToggle.IsOn = false;
             coverageNotesToggle.IsEnabled = CurriculumPagesOffered && _includeCurriculum && _includeCurriculumCoverage;
@@ -957,9 +958,9 @@ public sealed class NewCourseDialog : ContentDialog
         coverageToggle.Toggled += (_, _) =>
         {
             _includeCurriculumCoverage = coverageToggle.IsOn;
-            // Named by two of the blocked sentences, so the rows have
-            // to be redrawn against the new answer.
-            RebuildFolderEditors();
+            // Named by the blocked sentences of the folder lists and of the
+            // Marks list, so both are drawn again against the new answer.
+            RebuildStructureLists();
             coverageNotesToggle.IsEnabled = CurriculumPagesOffered && _includeCurriculum && _includeCurriculumCoverage;
             if (!_includeCurriculumCoverage) coverageNotesToggle.IsOn = false;
         };
@@ -1141,7 +1142,7 @@ public sealed class NewCourseDialog : ContentDialog
 
     /// <summary>
     /// Recreate the four list editors AND the marks list — for a change that
-    /// altered which folders exist.
+    /// altered which folders exist, or a switch that altered which are needed.
     /// </summary>
     private void RebuildStructureLists()
     {
@@ -1149,10 +1150,12 @@ public sealed class NewCourseDialog : ContentDialog
         RebuildMarksList();
     }
 
+    /// <summary>Draws one folder list again: a folder taken off one list can make the last in the other needed.</summary>
+    private Action? _redrawSharedFolders, _redrawPerSectionFolders;
+
     /// <summary>
     /// Just the four list editors, for a change that altered which rows are
-    /// BLOCKED without altering which folders exist — a coverage switch, or a
-    /// tick in the marks list. Rebuilding the marks list from inside its own
+    /// BLOCKED without altering which folders exist: a tick in the marks list. Rebuilding the marks list from inside its own
     /// checkbox handler would destroy the control mid-event.
     /// </summary>
     private void RebuildFolderEditors()
@@ -1162,17 +1165,19 @@ public sealed class NewCourseDialog : ContentDialog
         // exclude from. The protection closures ARE passed, because the floors
         // they enforce are about the course being built, not about a build.
         lists.Children.Add(FormBuilders.StringListEditor("Shared folders", false,
-            () => _sharedFolders, v => _sharedFolders = v, RebuildMarksList,
+            () => _sharedFolders, v => _sharedFolders = v, () => { RebuildMarksList(); _redrawPerSectionFolders?.Invoke(); },
             protectionFor: name => ItemProtectionRule.For(name, ItemList.SharedFolders, WizardProtection()),
-            onRemovalBlocked: (name, reason) => RecordWizardRemovalBlocked("the shared folders", name, reason)));
+            onRemovalBlocked: (name, reason) => RecordWizardRemovalBlocked("the shared folders", name, reason),
+            givesRedraw: redraw => _redrawSharedFolders = redraw));
         lists.Children.Add(FormBuilders.StringListEditor("Shared files", true,
             () => _sharedFiles, v => _sharedFiles = v, () => { },
             protectionFor: name => ItemProtectionRule.For(name, ItemList.SharedFiles, WizardProtection()),
             onRemovalBlocked: (name, reason) => RecordWizardRemovalBlocked("the shared files", name, reason)));
         lists.Children.Add(FormBuilders.StringListEditor("Per-section folders", false,
-            () => _perSectionFolders, v => _perSectionFolders = v, RebuildMarksList,
+            () => _perSectionFolders, v => _perSectionFolders = v, () => { RebuildMarksList(); _redrawSharedFolders?.Invoke(); },
             protectionFor: name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, WizardProtection()),
-            onRemovalBlocked: (name, reason) => RecordWizardRemovalBlocked("the per-section folders", name, reason)));
+            onRemovalBlocked: (name, reason) => RecordWizardRemovalBlocked("the per-section folders", name, reason),
+            givesRedraw: redraw => _redrawPerSectionFolders = redraw));
         lists.Children.Add(FormBuilders.StringListEditor("Per-section files", true,
             () => _perSectionFiles, v => _perSectionFiles = v, () => { },
             protectionFor: name => ItemProtectionRule.For(name, ItemList.PerSectionFiles, WizardProtection()),

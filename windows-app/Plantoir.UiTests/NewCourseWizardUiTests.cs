@@ -252,6 +252,49 @@ public class NewCourseWizardUiTests
     }
 
     /// <summary>
+    /// #986 f: the one folder that counts for marks is greyed only while the
+    /// coverage map is on, and the Marks list shows it the moment a switch
+    /// moves; a second folder ticked frees the first.
+    /// </summary>
+    [UiFact]
+    public void TheMarksListFollowsTheCurriculumSwitchesAndItsOwnTicks()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        OpenWizard(app);
+        PutCodeIn(app, "ICS4U");
+        TurnOff(app, "prepopulateToggle", "the pre-populate toggle");
+        TickIsLive(app, "Tasks", false, "the only folder that counts, with the map on");
+
+        TurnOff(app, "curriculumCoverageToggle", "the coverage map switch");
+        TickIsLive(app, "Tasks", true, "the map is off");
+        TurnOn(app, "curriculumCoverageToggle", "the coverage map switch");
+        TickIsLive(app, "Tasks", false, "the map is on again");
+        TurnOff(app, "curriculumToggle", "the curriculum pages switch");
+        TickIsLive(app, "Tasks", true, "the curriculum pages are off");
+        TurnOn(app, "curriculumToggle", "the curriculum pages switch");
+        TurnOn(app, "curriculumCoverageToggle", "the coverage map switch");
+        TickIsLive(app, "Tasks", false, "both are on again");
+
+        // The rows of one list: a second folder ticked frees the first, and unticked greys it.
+        app.Find($"member:{GradedFolderRule.ListTitle}:Projects", "the Projects tick").AsCheckBox().Toggle();
+        TickIsLive(app, "Tasks", true, "Projects counts as well");
+        app.Find($"member:{GradedFolderRule.ListTitle}:Projects", "the Projects tick").AsCheckBox().Toggle();
+        TickIsLive(app, "Tasks", false, "Projects no longer counts");
+        Assert.Equal("Why Tasks cannot be unticked", MarksInfoButton(app)?.Name);
+    }
+
+    /// <summary>Whether a folder's tick in the Marks list can be pressed, once the list has been drawn again.</summary>
+    private static void TickIsLive(DrivenApp app, string folder, bool live, string when) =>
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull($"member:{GradedFolderRule.ListTitle}:{folder}", TimeSpan.Zero)?.IsEnabled == live,
+                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100), ignoreException: true).Result,
+                    $"{when}, and the {folder} tick is {(live ? "still greyed" : "not greyed")}");
+
+    /// <summary>The info button beside a greyed tick, by the word only that button uses: a folder list's own says "removed".</summary>
+    private static AutomationElement? MarksInfoButton(DrivenApp app) =>
+        app.Window.FindAllDescendants(cf => cf.ByAutomationId("blockedReason:Tasks"))
+           .FirstOrDefault(button => button.Name.EndsWith("unticked", StringComparison.Ordinal));
+
+    /// <summary>
     /// Declining the ready-made pages AND the skeleton: the course starts
     /// empty, and the note says so WITHOUT "isn't available for this course
     /// code yet" — found by its own automation id, which is why it has one.
@@ -313,6 +356,14 @@ public class NewCourseWizardUiTests
         Assert.True(Retry.WhileFalse(() => pattern.ToggleState.Value == ToggleState.Off,
                                      TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
                     $"{describedAs} never turned off");
+    }
+
+    private static void TurnOn(DrivenApp app, string automationId, string describedAs)
+    {
+        Assert.True(Retry.WhileFalse(() => app.Find(automationId, describedAs).IsEnabled, TimeSpan.FromSeconds(10)).Result, $"{describedAs} stayed greyed");
+        var pattern = app.Find(automationId, describedAs).Patterns.Toggle.Pattern;
+        if (pattern.ToggleState.Value == ToggleState.Off) pattern.Toggle();
+        Assert.True(Retry.WhileFalse(() => pattern.ToggleState.Value == ToggleState.On, TimeSpan.FromSeconds(10)).Result, $"{describedAs} never turned on");
     }
 
     /// <summary>

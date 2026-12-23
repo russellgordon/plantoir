@@ -2176,11 +2176,74 @@ public sealed class CourseConfiguration
     public static string NormalizedCustomDomain(string raw)
     {
         string s = raw.Trim();
-        if (s.StartsWith("https://", StringComparison.Ordinal)) s = s["https://".Length..];
-        else if (s.StartsWith("http://", StringComparison.Ordinal)) s = s["http://".Length..];
+        // A scheme means the same in capitals (#986).
+        if (s.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) s = s["https://".Length..];
+        else if (s.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) s = s["http://".Length..];
         int slash = s.IndexOf('/');
         if (slash >= 0) s = s[..slash];
         return s;
+    }
+
+    /// <summary>
+    /// Whether a custom domain, already reduced to its domain, can be an
+    /// address (<c>shared-rules.json</c> →
+    /// <c>savingSettings.customDomainAtTheEndOfAnEdit.canBeAnAddress</c>).
+    /// Empty is good: the host's own address.
+    /// </summary>
+    public static bool CanBeAnAddress(string domain) =>
+        domain.Length == 0 || (!domain.Contains(' ') && domain.Contains('.'));
+
+    /// <summary>
+    /// Puts a typed setting right as its edit ends, saying nothing (#986):
+    /// true when that changed it. A setting that takes whatever is typed is
+    /// left alone.
+    /// </summary>
+    /// <param name="lastGood">Every setting as its last finished edit left it.</param>
+    /// <param name="titleForCode">The name a new course with a code starts with; null for a code in no lookup.</param>
+    public bool PutRightAtTheEndOfAnEdit(string key, JObject lastGood, Func<string, string?> titleForCode)
+    {
+        if (key == "custom_domains") return PutCustomDomainsRight(new CourseConfiguration(lastGood, []));
+        if (key != "course_name" || !string.IsNullOrWhiteSpace(CourseName)) return false;
+        CourseName = titleForCode(CourseCode) ?? CourseCode;
+        return true;
+    }
+
+    /// <summary>
+    /// Every custom domain that cannot be an address goes back to the last
+    /// good one, or is emptied when the one before it cannot be an address
+    /// either: released versions saved one with only a warning. One that was
+    /// not changed stays as it was stored. When that leaves each domain as it
+    /// was, the setting is given back exactly as it was stored (absent, or an
+    /// older bare string), so nothing is written.
+    /// </summary>
+    private bool PutCustomDomainsRight(CourseConfiguration lastGood)
+    {
+        JToken? stored = lastGood._values["custom_domains"];
+        if (JToken.DeepEquals(_values["custom_domains"], stored)) return false;
+        bool isAsItWas = true, wasPutRight = false;
+        if (_values["custom_domains"] is JObject { } outer && outer["sections"] is JObject sections)
+        {
+            foreach (string sectionKey in sections.Properties().Select(section => section.Name).ToList())
+            {
+                if (!sectionKey.StartsWith("section", StringComparison.Ordinal)
+                    || !int.TryParse(sectionKey["section".Length..], out int section)) continue;
+                foreach (string destinationType in DestinationTypesWithAnAddress)
+                {
+                    string typed = CustomDomain(section, destinationType);
+                    string earlier = lastGood.CustomDomain(section, destinationType);
+                    if (typed == earlier) continue;
+                    if (CanBeAnAddress(typed)) { isAsItWas = false; continue; }
+                    bool earlierWasGood = CanBeAnAddress(earlier);
+                    SetCustomDomain(section, destinationType, earlierWasGood ? earlier : "");
+                    wasPutRight = true;
+                    if (!earlierWasGood) isAsItWas = false;
+                }
+            }
+        }
+        if (!isAsItWas) return wasPutRight;
+        if (stored is null) _values.Remove("custom_domains");
+        else _values["custom_domains"] = stored.DeepClone();
+        return true;
     }
 
     /// <summary>

@@ -101,6 +101,7 @@ public sealed class SettingsAutosave
     private readonly Action<Exception> _couldNotBeWritten;
     private readonly Action _stillWaits;
     private readonly Action _everythingIsWritten;
+    private readonly Action<string, JObject> _putRight;
     private readonly Func<Task?> _anotherAction;
     private readonly Func<CancellationToken, Task> _pause;
 
@@ -124,6 +125,12 @@ public sealed class SettingsAutosave
     /// what the file holds.
     /// </summary>
     private readonly HashSet<string> _notWritten = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Typed settings whose last finished edit is not in the file yet, as that
+    /// edit left them: what a value that cannot be kept goes back to.
+    /// </summary>
+    private readonly Dictionary<string, JToken?> _asItsEditEnded = new(StringComparer.Ordinal);
 
     /// <summary>Settings whose write stopped part way, as they were then: the teacher's answer decides, never a next write.</summary>
     private readonly Dictionary<string, JToken?> _leftToTheTeacher = new(StringComparer.Ordinal);
@@ -149,10 +156,12 @@ public sealed class SettingsAutosave
     /// <param name="pause">The footer box's pause; two seconds by default.</param>
     /// <param name="stillWaits">The question about a change that stopped was answered, and another change still waits.</param>
     /// <param name="everythingIsWritten">No change that could not be written is left.</param>
+    /// <param name="putRight">The edit of a setting ended: puts right what was typed, given every setting as its last finished edit left it.</param>
     public SettingsAutosave(Func<JObject> current, Func<JObject?> lastReadOrWritten, Func<Change, Task<Attempt>> write,
                             Action<Exception> couldNotBeWritten, Func<Task?>? anotherAction = null,
                             Func<CancellationToken, Task>? pause = null,
-                            Action? stillWaits = null, Action? everythingIsWritten = null)
+                            Action? stillWaits = null, Action? everythingIsWritten = null,
+                            Action<string, JObject>? putRight = null)
     {
         _current = current;
         _lastReadOrWritten = lastReadOrWritten;
@@ -161,6 +170,7 @@ public sealed class SettingsAutosave
         _anotherAction = anotherAction ?? (() => null);
         _stillWaits = stillWaits ?? (() => { });
         _everythingIsWritten = everythingIsWritten ?? (() => { });
+        _putRight = putRight ?? ((_, _) => { });
         _pause = pause ?? (cancelled => Task.Delay(TimeSpan.FromSeconds(FooterPauseSeconds), cancelled));
     }
 
@@ -220,6 +230,7 @@ public sealed class SettingsAutosave
     /// </summary>
     public void WriteWhatWasNotWritten()
     {
+        foreach (string key in _fieldsBeingEdited.Values.Where(_notWritten.Contains).Distinct().ToList()) PutRight(key);
         JObject current = _current();
         ForgetWhatIsNoLongerSo(current);
         JObject written = AsItWillBeWritten();
@@ -244,6 +255,7 @@ public sealed class SettingsAutosave
         {
             if (JToken.DeepEquals(current[key], written[key]) || _fieldsBeingEdited.ContainsValue(key)) continue;
             _notKept[key] = current[key]?.DeepClone();
+            _asItsEditEnded[key] = current[key]?.DeepClone();
             _notWritten.Add(key);
         }
     }
@@ -267,6 +279,10 @@ public sealed class SettingsAutosave
     {
         ForgetWhatIsNoLongerSo(_current());
         TellIfEverythingIsWritten();
+        foreach (string key in _asItsEditEnded.Keys.ToList())
+        {
+            if (!_notWritten.Contains(key)) _asItsEditEnded.Remove(key);
+        }
     }
 
     // ---- What a close waits for ------------------------------------------------------
@@ -316,6 +332,26 @@ public sealed class SettingsAutosave
     }
 
     /// <summary>
+    /// The edit of a setting has ended: a value that cannot be kept puts
+    /// itself right before anything is compared or written, so it never
+    /// reaches the file.
+    /// </summary>
+    private void PutRight(string key)
+    {
+        JObject written = AsItWillBeWritten();
+        var lastGood = (JObject)written.DeepClone();
+        if (_asItsEditEnded.TryGetValue(key, out JToken? left))
+        {
+            if (left is null) lastGood.Remove(key);
+            else lastGood[key] = left.DeepClone();
+        }
+        _putRight(key, lastGood);
+        JToken? now = _current()[key];
+        if (JToken.DeepEquals(now, written[key])) _asItsEditEnded.Remove(key);
+        else _asItsEditEnded[key] = now?.DeepClone();
+    }
+
+    /// <summary>
     /// Lines up what differs from the file as ONE change, leaving out every
     /// setting still being typed except <paramref name="finished"/>. A change
     /// a write could not keep goes along with a later one, and is tried again
@@ -323,6 +359,7 @@ public sealed class SettingsAutosave
     /// </summary>
     private void TakeWhatChanged(string? finished)
     {
+        if (finished is not null) PutRight(finished);
         JObject current = _current();
         ForgetWhatIsNoLongerSo(current);
         JObject written = AsItWillBeWritten();
@@ -448,7 +485,9 @@ public sealed class SettingsAutosave
                 {
                     _notKept.Remove(key);
                     _leftToTheTeacher.Remove(key);
-                    if (attempt.Outcome is not (Outcome.Failed or Outcome.Refused)) _notWritten.Remove(key);
+                    if (attempt.Outcome is Outcome.Failed or Outcome.Refused) continue;
+                    _notWritten.Remove(key);
+                    if (attempt.Outcome != Outcome.LeftAsItStopped) _asItsEditEnded.Remove(key);
                 }
                 switch (attempt.Outcome)
                 {

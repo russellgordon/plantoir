@@ -39,7 +39,7 @@ public static class FolderRemoval
     /// see a folder they had just removed.</para>
     ///
     /// <para><b>Why the pool is not simply told to drop the name.</b> The
-    /// confirmation promises "Removing it will take it out of your course's
+    /// question asked until #986 f promised "Removing it will take it out of your course's
     /// marks pool", and leaving a removed folder in the pool would leave
     /// <c>graded_folders</c> naming a folder <c>excluded_items</c> tells the
     /// build to skip. But a removal is not an ANSWER to the marks question, and
@@ -58,10 +58,9 @@ public static class FolderRemoval
     /// <item><b>A name the checklist STILL OFFERS keeps its place.</b> The pool
     /// is a list of NAMES: drop <c>Tasks</c> while <c>Portfolios/Tasks</c> is
     /// still published and you stop counting a folder nobody removed, while the
-    /// checklist goes on showing a <c>Tasks</c> row for it. This is in slight
-    /// tension with the confirmation's literal words — the FOLDER left the
-    /// course, a folder of that name did not — and the trade was made
-    /// deliberately.</item>
+    /// checklist goes on showing a <c>Tasks</c> row for it. The
+    /// FOLDER left the course, a folder of that name did not; the trade was
+    /// made deliberately.</item>
     /// </list>
     ///
     /// <para><b>One reason for the drop that is NOT true</b>, kept here because

@@ -74,9 +74,8 @@ public class MarksFloorContractTests : IDisposable
         {
             ProtectionKind.Blocked => protection.Reason == SpecialNames.LastGradedFolderBlocked
                 ? "refused" : $"blocked by another rule (\"{protection.Reason}\")",
-            ProtectionKind.Consequential => protection.Message == SpecialNames.RemoveGradedFolderMessage
-                ? "confirmed" : $"asked another question (\"{protection.Title}\")",
-            _ => "ordinary",
+            ProtectionKind.Ordinary => "ordinary",
+            _ => "asked a question",
         };
         return actual == expect ? null : $"{name}: expected {expect}, got {actual}";
     }

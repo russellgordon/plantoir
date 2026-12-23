@@ -54,20 +54,6 @@ public class SpecialNamesContractTests
                      SpecialNames.CurriculumFolderBlockedByCurriculumPages("British Columbia"));
     }
 
-    [Fact]
-    public void ConfirmationSentences_MatchContract()
-    {
-        var graded = SpecialNamesJson["removeGradedFolderConfirmation"]!;
-        Assert.Equal(graded["title"]!.ToString().Replace("{name}", "Tasks"),
-                     SpecialNames.RemoveGradedFolderTitle("Tasks"));
-        Assert.Equal(graded["message"]!.ToString(), SpecialNames.RemoveGradedFolderMessage);
-
-        var curriculum = SpecialNamesJson["removeCurriculumFolderConfirmation"]!;
-        Assert.Equal(curriculum["title"]!.ToString().Replace("{name}", "Ontario Curriculum"),
-                     SpecialNames.RemoveCurriculumFolderTitle("Ontario Curriculum"));
-        Assert.Equal(curriculum["message"]!.ToString(), SpecialNames.RemoveCurriculumFolderMessage);
-    }
-
     /// <summary>
     /// Russell's decision of 2026-08-24: the folder named "All Classes" is
     /// blocked outright, and the confirmation sentence that used to cover

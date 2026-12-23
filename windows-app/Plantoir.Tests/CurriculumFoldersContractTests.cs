@@ -90,25 +90,15 @@ public class CurriculumFoldersContractTests
                 "curriculumFolderBlockedByCoverageSetting" => SpecialNames.CurriculumFolderBlockedByCoverageSetting,
                 "curriculumFolderBlockedByCoverageMap" => SpecialNames.CurriculumFolderBlockedByCoverageMap,
                 "curriculumFolderBlockedByCurriculumPages" => SpecialNames.CurriculumFolderBlockedByCurriculumPages(SpecialNames.DefaultJurisdiction),
-                "removeCurriculumFolderWithItsMapConfirmation" => SpecialNames.RemoveCurriculumFolderWithItsMapMessage,
-                "removeCurriculumFolderConfirmation" => SpecialNames.RemoveCurriculumFolderMessage,
                 _ => null,
             };
             string actualKind = protection is null ? "notACurriculumFolder"
-                : protection.IsBlocked ? "blocked" : protection.AsksFirst ? "consequential" : "ordinary";
-            string? actualText = protection is null ? null : protection.IsBlocked ? protection.Reason : protection.Message;
+                : protection.IsBlocked ? "blocked" : protection == ItemProtection.Ordinary ? "ordinary" : "asked";
+            string? actualText = protection is { IsBlocked: true } ? protection.Reason : null;
             if (actualKind != kind || actualText != expectedText)
                 failures.Add($"{c["name"]}: expected {kind} ({sentence}), got {actualKind} (\"{actualText}\")");
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
-    }
-
-    [Fact]
-    public void TheWithItsMapSentenceIsTheContracts()
-    {
-        var sentence = SpecialNamesNode["removeCurriculumFolderWithItsMapConfirmation"]!;
-        Assert.Equal(sentence["title"]!.ToString().Replace("{name}", "X"), SpecialNames.RemoveCurriculumFolderWithItsMapTitle("X"));
-        Assert.Equal(sentence["message"]!.ToString(), SpecialNames.RemoveCurriculumFolderWithItsMapMessage);
     }
 
     [Fact]

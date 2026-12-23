@@ -5,8 +5,8 @@ namespace Plantoir.Tests;
 /// <c>ListTablesUiTests</c> (opt-in, unproven while the desktop was locked).
 /// This pins the two rules a reviewer could "tidy" away without a window to
 /// see it: a DISABLED list ignores Delete (the mac's keys were not stopped by
-/// <c>.disabled</c>), and − and Delete share ONE removal path, so a blocked
-/// row explains itself and records <c>removal blocked</c> either way.
+/// <c>.disabled</c>), and − and Delete share ONE removal path, which asks
+/// nothing and is greyed for what the course needs (#986 f).
 /// </summary>
 public class ListTablesSourceTests
 {
@@ -25,8 +25,46 @@ public class ListTablesSourceTests
     public void MinusAndDeleteShareOneRemovalPath()
     {
         string source = FormBuilders();
-        Assert.Contains("removeButton.Click += async (_, _) => await RemoveSelected(removeButton);", source);
-        Assert.Contains("await RemoveSelected(removeButton);\n        };", source.Replace("\r\n", "\n"));
-        Assert.Contains("onRemovalBlocked?.Invoke(item, now.Reason);", source);
+        Assert.Contains("removeButton.Click += (_, _) => RemoveSelected();", source);
+        Assert.Contains("if (removeButton.IsEnabled) RemoveSelected();", source);
+        Assert.Contains("list.SelectionChanged += (_, _) => GreyRemove();", source);
+    }
+
+    /// <summary>A removal asks nothing; a row that became needed says nothing and is drawn again (specialNames.neededItemsAreGreyed).</summary>
+    [Fact]
+    public void ARemovalAsksNothingAndANeededRowSaysNothing()
+    {
+        string source = FormBuilders();
+        Assert.DoesNotContain("ConfirmRemoval", source);
+        Assert.DoesNotContain("ShowAt(", source);
+        Assert.DoesNotContain("now.Reason", source);
+        // Only the info button leaves the trail line, in the list and in the ticks.
+        Assert.Equal(2, source.Split("onRemovalBlocked?.Invoke(").Length - 1);
+        // Every row's tick is drawn again when one of them is pressed.
+        Assert.Contains("foreach (Action redraw in redraws) redraw();", source);
+        Assert.Contains("check.IsEnabled = !wanted;", source);
+    }
+
+    /// <summary>
+    /// The New Course wizard draws its lists from what the teacher has chosen
+    /// so far, so whatever moves an answer must draw every list that asks it:
+    /// the switches the Marks list too, and each folder list the other one.
+    /// </summary>
+    [Fact]
+    public void TheWizardsSwitchesAndListsRedrawWhatTheyMove()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
+        foreach (string toggle in new[] { "prepopToggle", "skeletonToggle", "curriculumToggle", "coverageToggle" })
+        {
+            int start = source.IndexOf($"{toggle}.Toggled += (_, _) =>", StringComparison.Ordinal);
+            Assert.True(start >= 0, $"{toggle} has no handler");
+            string handler = source[start..source.IndexOf("};", start, StringComparison.Ordinal)];
+            Assert.True(handler.Contains("RebuildStructureLists();"), $"{toggle} leaves the Marks list as it was");
+        }
+        Assert.Contains("v => _sharedFolders = v, () => { RebuildMarksList(); _redrawPerSectionFolders?.Invoke(); }", source);
+        Assert.Contains("v => _perSectionFolders = v, () => { RebuildMarksList(); _redrawSharedFolders?.Invoke(); }", source);
+        Assert.Contains("givesRedraw: redraw => _redrawSharedFolders = redraw", source);
+        Assert.Contains("givesRedraw: redraw => _redrawPerSectionFolders = redraw", source);
     }
 }
