@@ -2841,9 +2841,13 @@ see the reason for.
   (#799's review, L2): an access-denied folder inside the course answers
   `pages`, because passing it over would deploy the last build's copy of it
   (`AFolderThatCannotBeListedCountsAsChanged`, which fails on the code before
-  it). The shared Python's `os.walk` passes such a folder over
-  (`onerror=None`) and reads it as unchanged: a known limit of the shared
-  reader, for the same later issue as the junction loop above. Reach is low:
+  it). The shared Python reads it the same way since #870
+  (`something_in_the_course_is_newer` gives `os.walk` an `onerror`;
+  `AFolderNobodyCanListCountsAsChanged` in
+  `scripts/test_build_freshness_reuse.py`), except that a folder which is
+  not THERE is passed over: its parent's time shows it went. Still passing
+  one over: `deploy.sh`'s `find` (`pages_or_clock_ask_for_a_build`) and the
+  Mac app's `newestChangeDate`. Reach is low:
   the teacher's own course and a denied ACL. A junction whose TARGET is gone
   is not such a folder: it is an entry with its own times, read like any
   other, and is not walked (`ADanglingJunctionInsideTheCourseIsNotAFolderThatCannotBeListed`;
