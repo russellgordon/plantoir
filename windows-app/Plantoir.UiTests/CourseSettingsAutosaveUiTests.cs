@@ -156,11 +156,11 @@ public class CourseSettingsAutosaveUiTests
     [UiFact]
     public void ADomainThatCannotBeAnAddressGoesBackWhenTheFieldIsLeft()
     {
-        const string field = "customDomainField-1-netlify";
+        const string field = "customDomainField-section1-netlify";
         using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
         string path = ConfigPath(app);
         app.SelectCourse(Code);
-        app.Find("advancedSettings-1", "Advanced").Patterns.ExpandCollapse.Pattern.Expand();
+        app.Find("sectionAdvanced", "Advanced").Patterns.ExpandCollapse.Pattern.Expand();
         string opened = Bytes(path);
 
         TypeIn(app, field, "nowhere");

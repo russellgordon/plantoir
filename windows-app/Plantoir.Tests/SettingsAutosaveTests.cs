@@ -289,7 +289,7 @@ public sealed partial class SettingsAutosaveTests : IDisposable
     public void ThePageIsNeverLeftOnACourseThatWasReadAgain()
     {
         string menu = AppSource("MainWindow.EditMenu.cs");
-        Assert.Matches(@"ReferenceEquals\(listed, settings\.Course\)\) settings\.ShowTheSettingsReadAgain\(\);\s*else\s*\{\s*DetailHost\.Content = null;\s*ShowDetailForSelection\(\);\s*CourseSettingsOnScreen\(settings\.Course\)\?\.TakeTheStripFrom\(settings\);", menu);
+        Assert.Matches(@"ReferenceEquals\(listed, settings\.Course\)\) settings\.ShowTheSettingsReadAgain\(\);\s*else\s*\{\s*DetailHost\.Content = null;\s*ShowDetailForSelection\(\);\s*CourseSettingsOnScreen\(settings\.Course\)\?\.TakeOverFrom\(settings\);", menu);
         Assert.Contains("private readonly SettingsAutosave _autosave;", View);
     }
 

@@ -17,6 +17,22 @@ public static class CourseSettingsWording
     public const string LocaleCaption = "Used for dates and the words on your website’s own pages.";
     public const string ColourSchemeNoneChosen = "Standard colours (none chosen)";
 
+    // ---- Section settings and their previews (#986) --------------------------
+
+    public const string SectionSettingsHeader = "Section Settings";
+    public const string SettingsForLabel = "Settings for";
+
+    /// <summary>Two lines of the page a preview shows, each with the part of it drawn as a link.</summary>
+    public const string SectionPreviewWelcome = "Welcome! This is where to find today’s class and everything we have done so far.";
+    public const string SectionPreviewWelcomeLink = "today’s class";
+    public const string SectionPreviewStart = "Start with Unit 2, Day 1.";
+    public const string SectionPreviewStartLink = "Unit 2, Day 1";
+    public const string SectionPreviewSearch = "Search";
+    public static readonly IReadOnlyList<string> SectionPreviewSidebar = Array.AsReadOnly(new[] { "All Classes", "Concepts", "Tasks" });
+
+    /// <summary>The name of one section, in "Settings for" and under its preview.</summary>
+    public static string SectionName(int section) => $"Section {section}";
+
     // ---- Printing (#496; mac #454, #499) ------------------------------------
     // courseSettingsWording.printing*, pinned key by key by
     // PrintablePagesTests.EveryPrintingWordIsTheContracts, which fails on a
