@@ -4905,7 +4905,7 @@ reviewer's probes, `NSTableView` read directly):**
 | Keyboard | Space (`.onKeyPress`) and Delete (`.onDeleteCommand`) reach the table once it is first responder. |
 | **A disabled table** | `.disabled(true)` does NOT stop the keys: the `NSTableView` stays enabled, arrows select, and Space and Delete FIRE. The wizard's Structure section is disabled until a course is chosen, so every key handler (and the double-click action) asks `@Environment(\.isEnabled)` first. |
 | VoiceOver / XCUITest | each checkbox is an `AXCheckBox` carrying its identifier, `AXDescription` = its label, `AXValue` 0/1; AX-press writes the model; rows below the fold are still exposed. |
-| Two popovers on one state | two presenters read from one state opened TWO popover windows, one silently unseen — so the − button's refusal has its own state (`removalExplanation`) apart from the row info button's. |
+| Two popovers on one state | two presenters read from one state opened TWO popover windows, one silently unseen, so one state has one presenter. The − button presents nothing since #986: it is greyed for what the course needs, and only the row's info button says why. |
 
 **Identifiers.** `hideToggle-<item>` and `expandToggle-<item>` in the
 Sidebar Visibility table; `toggle-<item>` on the Marks table ONLY (it used to
@@ -24977,3 +24977,27 @@ common, undoable actions, even when they're destructive").
   backup still asks.
 - The three dots went from Remove Course, Restore from Archive and an archived
   row's Restore.
+
+## Six small repairs in 2.0.0 (#1049, #1030, #1033, #1015, #1021, #1122)
+
+The details and the measurements are in `mac-app/notes/batch-B.md` and
+`mac-app/notes/batch-D.md`.
+
+- **A swap is put back only over its own work (#1049).** When an Undo's swap
+  has to reverse, `UndoSwap.swap` puts an edit back only while the page still
+  holds what the swap wrote, and takes a new file or folder away only while it
+  is the one the swap made. Otherwise the swap is `notPutBack` and recovery
+  settles it. A new page goes in by a rename that replaces nothing.
+- **What was asked of the assistant is a safe trail line (#1030).**
+  `AssistTurnRecord.askedLines` and `lines` go through
+  `ProblemReportStore.safeTrailLine`.
+- **A refused preview says why (#1033).** `startPreview` answers with a
+  `PreviewAnswer`, which also says whether the window has already shown the
+  sentence, so a menu's press shows it once.
+- **No main-queue waits (#1015).** The app has no `DispatchQueue.main` and no
+  `DispatchWorkItem`; the delays that remain are the behaviour
+  (`testNothingWaitsOnTheMainQueue`).
+- **A quit writes the line of a Stop still waiting (#1021).**
+- **The Go button's blue and the deploying symbol are Color Sets (#1122)**,
+  `GoButtonTint` and `DeployingSymbol`. The Go button is that blue for the
+  Multicolor and Blue accents, and the teacher's own accent colour otherwise.

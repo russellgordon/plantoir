@@ -18869,3 +18869,21 @@ never typed"). What differs here:
   Undo. Never on a timer.
 
 **Pinned** by `DeployFolderTests` and, in a real window, `DeployFolderUiTests`.
+
+## One group of section settings, and the previews (#986 g and h, the mac's)
+
+The rule and its cases are the mac's (`shared-rules.json` →
+`courseSettingsWording`, `sectionPreviewLook`; docs 09, "Course Settings →
+Section Settings"). What differs here:
+
+- **Choosing a section** (`ChosenSection`, `CourseSettingsView.ChooseSection`)
+  ends the edits of the section shown first, then makes new controls, so a
+  domain still being typed is written for the section it was typed for. A late
+  `LostFocus` from the old box is dropped. The choice outlives a form drawn
+  again.
+- **The previews** (`Views/SectionPreviewRow.cs`) are drawn from a
+  `SectionPreviewLook`, a value. A plain turn of the wheel over them moves the
+  page, not the row, because a scroller that moves only sideways would take it;
+  a sideways wheel moves the row.
+- **The name shown while the course name is empty** is
+  `CourseConfiguration.NameShown`, which the end of an edit writes too.
