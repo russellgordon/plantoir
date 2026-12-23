@@ -18,8 +18,21 @@ is `notPutBack` and recovery settles it. A page gone altogether is still put
 back, by a rename that replaces nothing. The page is read just before the
 rename, as the swap's own check does; a write in that instant is not seen.
 After recovery the page as it was stays beside the page under its hidden kept
-name and is named on the trail, as `undo.recoveryCases` already has it for a
-page changed since.
+name. The trail does not name it: recovery closes the step `interrupted`, whose
+line gives counts only.
+
+A new FOLDER (`makeTree`, `takeInTree`) is taken back by `takeBackAFolderMade`:
+renamed to its staged name, listed there by its place's rule, and removed only
+while the listing is the one the swap made. Otherwise it goes back to its place
+whole and the swap is `notPutBack`. The swap's own leftovers inside it (a staged
+file, an empty folder made on the way) are cleared first. If its place was taken
+in that instant it is kept as `<name> (kept by Undo)`; no test reaches that
+branch, and the trail does not name it.
+
+A new PAGE goes in by a rename that replaces nothing, refused `changedSince`
+when a page appeared there. exFAT answers "Operation not supported" to that
+rename (measured 2026-12-23; FAT and HFS+ take it), so there the plain rename is
+used as before.
 
 **#1030.** `AssistTurnRecord.askedLines` and `lines` go through
 `ProblemReportStore.safeTrailLine`: redact, clean, redact.
@@ -45,4 +58,4 @@ page changed since.
 - The seams for the tests: `UndoSeams.BeforeEachSwap` and `PutBackFailsAt`
   (`UndoSwapTests.cs`, `UndoStoppedStepTests.cs`). The Mac's cases are the
   four under "An edited page and a new page" in
-  `UndoKeptPageUnderAVisibleNameTests.swift`.
+  `UndoKeptPageUnderAVisibleNameTests.swift`, and those under "A new folder".

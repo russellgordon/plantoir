@@ -1261,6 +1261,43 @@ nonisolated enum UndoSwap {
             return names
         }
 
+        /// Takes a folder this swap made back to `stagedURL`, from where it
+        /// is removed: only while its listing is still the one the swap made
+        /// (#1049). It is renamed FIRST and listed there, as a folder taken
+        /// out is. One another program has written in, or that cannot be
+        /// read, goes back to its place whole and the answer is false; if its
+        /// place was taken in that instant it is kept under a visible name,
+        /// since recovery removes what is left under a staged one.
+        func takeBackAFolderMade(_ target: UndoSwapTarget, to stagedURL: URL, listingSha: String, rule: UndoTreeListing.Rule) -> Bool {
+            // This swap's own leftovers inside are not another's change: a
+            // staged file not yet swapped in, and a folder made on the way
+            // to a place inside, when it is empty.
+            var position: Int = 0
+            while position < staged.count {
+                if let url = staged[position], let inside = UndoOp.partInside(target.place, of: url.path), !inside.isEmpty {
+                    if UndoSwap.removeStaged(url) {
+                        staged[position] = nil
+                    }
+                }
+                position += 1
+            }
+            for folder in foldersMade.reversed() {
+                if let inside = UndoOp.partInside(target.place, of: folder), !inside.isEmpty {
+                    _ = rmdir(folder)
+                }
+            }
+            if !UndoSwap.renameExclusively(target.placeURL, onto: stagedURL) {
+                return false
+            }
+            if UndoTreeReading.read(at: stagedURL, rule: rule).listingSha == listingSha {
+                return true
+            }
+            if !UndoSwap.renameExclusively(stagedURL, onto: target.placeURL) {
+                _ = UndoSwap.renameToAVisibleName(stagedURL, place: target.placeURL, isAPage: false, tellingFirst: { _ in })
+            }
+            return false
+        }
+
         /// Puts back every swap already made, newest first. False when any
         /// could not be put back (the result was ignored until the Windows
         /// W3 review: the step was then closed `failed` with a page left new
@@ -1301,17 +1338,18 @@ nonisolated enum UndoSwap {
                     } else {
                         followTheMove(from: target.placeURL, to: from)
                     }
-                case .makeTree:
+                case .makeTree(let listing, _):
                     // Back under its staged name, removed with the rest.
                     let stagedURL: URL = UndoSwap.besideURL(for: target.placeURL, label: label, role: "new")
-                    if !failsHere && UndoSwap.renameExclusively(target.placeURL, onto: stagedURL) {
+                    let rule: UndoTreeListing.Rule = UndoTreeListing.Rule.forPlace(target.relativePath)
+                    if !failsHere && takeBackAFolderMade(target, to: stagedURL, listingSha: listing.sha, rule: rule) {
                         staged[index] = stagedURL
                     } else {
                         everyOnePutBack = false
                     }
-                case .takeInTree(let stagedFolder, _, _):
+                case .takeInTree(let stagedFolder, let listingSha, let rule):
                     // Back under the caller's own staged name, untouched.
-                    if failsHere || !UndoSwap.renameExclusively(target.placeURL, onto: stagedFolder) {
+                    if failsHere || !takeBackAFolderMade(target, to: stagedFolder, listingSha: listingSha, rule: rule) {
                         everyOnePutBack = false
                     }
                 case .takeTree:
@@ -1833,11 +1871,26 @@ nonisolated enum UndoSwap {
         var wentIn: Bool = true
         var failure: Int32 = 0
         if let stagedURL = staged[index] {
-            wentIn = UndoPlacePath.rename(stagedURL.path, onto: target.place)
+            if now == .absent {
+                // A new page never replaces one that appeared since it was
+                // looked for (#1049).
+                wentIn = UndoPlacePath.renameExclusively(stagedURL.path, onto: target.place)
+                failure = wentIn ? 0 : errno
+                if failure == EEXIST {
+                    return .changedSince(firstPath: target.relativePath, others: 0)
+                }
+                if failure == ENOTSUP {
+                    // exFAT has no such rename (measured 2026-12-23): there
+                    // a new page goes in as it always has.
+                    wentIn = UndoPlacePath.rename(stagedURL.path, onto: target.place)
+                    failure = wentIn ? 0 : errno
+                }
+            } else {
+                wentIn = UndoPlacePath.rename(stagedURL.path, onto: target.place)
+                failure = wentIn ? 0 : errno
+            }
             if wentIn {
                 staged[index] = nil
-            } else {
-                failure = errno
             }
         } else {
             // A delete reads its error number too, so a file locked in the
@@ -1872,8 +1925,10 @@ nonisolated enum UndoSwap {
 
     /// A kept original put back at its page: over the new content only while
     /// the page still holds what the swap wrote there, and exclusively when
-    /// nothing is there, so a change another program made since is never
-    /// replaced (#1049). False leaves both files for recovery.
+    /// nothing is there, so a change another program made since is not
+    /// replaced (#1049). The page is read just before the rename: a write in
+    /// the instant between the two is not seen. False leaves both files for
+    /// recovery.
     static func putBackAKeptOriginal(_ originalURL: URL, onto target: UndoSwapTarget) -> Bool {
         guard let replacement = target.replacement else {
             return UndoSwap.renameExclusively(originalURL, onto: target.placeURL)
@@ -1892,8 +1947,9 @@ nonisolated enum UndoSwap {
     }
 
     /// The new file a swap made, taken away again: only while it still holds
-    /// what the swap wrote (#1049). True when nothing is there. False leaves
-    /// what is there for recovery.
+    /// what the swap wrote (#1049), read just before it is removed: a write
+    /// in the instant between the two is not seen. True when nothing is
+    /// there. False leaves what is there for recovery.
     static func takeAwayTheFileMade(_ target: UndoSwapTarget) -> Bool {
         switch UndoItem.read(at: target.url) {
         case .absent:
