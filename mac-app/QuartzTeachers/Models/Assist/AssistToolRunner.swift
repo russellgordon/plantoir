@@ -2884,7 +2884,9 @@ final class AssistToolRunner {
             if window.isPreviewRunning() {
                 await window.stopPreview()
             }
-            window.startPreview()
+            if let refusal = window.startPreview() {
+                return refusal
+            }
             return AssistWording.previewIsRebuilding(
                 course: course.code, section: String(sectionNumber)
             )

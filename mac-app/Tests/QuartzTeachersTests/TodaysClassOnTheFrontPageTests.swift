@@ -412,7 +412,7 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
         XCTAssertEqual(view.components(separatedBy: "todaysClassOffer()").count - 1, 2,
                        "todaysClassOffer() is declared once and called only from pressPreview()")
 
-        let start: String = try TodaysClassOnTheFrontPageTests.body(of: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) {", in: view)
+        let start: String = try TodaysClassOnTheFrontPageTests.body(of: "    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> String? {", in: view)
         XCTAssertFalse(start.contains("todaysClass"), "startPreview() must never ask")
         XCTAssertFalse(start.contains("pressPreview"), "startPreview() must never ask")
 

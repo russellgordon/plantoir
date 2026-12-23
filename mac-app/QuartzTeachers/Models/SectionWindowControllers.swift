@@ -85,7 +85,10 @@ final class SectionWindowControllers {
         // MARK: - Stored properties
 
         let previewState: () -> PreviewState
-        let startPreview: () -> Void
+
+        /// Presses this window's Preview and answers with the sentence it
+        /// was refused with, or nil when it went ahead (#1033).
+        let pressPreview: () -> String?
 
         /// Asynchronous, and that is the whole point of it.
         ///
@@ -153,6 +156,15 @@ final class SectionWindowControllers {
         /// `previewState`.
         func isPreviewRunning() -> Bool {
             return previewState() != .notRunning
+        }
+
+        // MARK: - Functions
+
+        /// The caller that reports to the teacher reads the answer; one that
+        /// only wants the preview back need not.
+        @discardableResult
+        func startPreview() -> String? {
+            return pressPreview()
         }
     }
 

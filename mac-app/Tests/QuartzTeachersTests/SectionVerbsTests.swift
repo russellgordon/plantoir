@@ -180,6 +180,45 @@ final class SectionVerbsTests: XCTestCase {
         )
     }
 
+    /// #1033: a Rebuild Preview the window refuses is told as refused — the
+    /// answer is the sentence the window shows, never "rebuilding" — and the
+    /// trail says "not rebuilt".
+    func testARefusedRebuildIsToldAsRefused() async throws {
+        let made = try AssistFixture.makeRunner(surface: .menu)
+        let previousTrail: ProblemReportStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: made.root.appendingPathComponent("trail"))
+        defer {
+            ActivityTrail.store = previousTrail
+            FakePreview.shared.previewRefusal = nil
+            FakePreview.shared.forget()
+            SectionWindowControllers.shared.forgetAll()
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        FakePreview.shared.register(folderPath: made.root.path, courseCode: "ICS3U", sectionNumber: 1, running: true)
+        let sentence: String = "A refusal invented for this test."
+        FakePreview.shared.previewRefusal = sentence
+        let verbs: SectionVerbs = SectionVerbs(
+            folderPath: made.root.path, siteWork: StubSiteWork(),
+            today: { return CalendarDay(year: 2026, month: 9, day: 8)! }
+        )
+        let outcome: AssistToolOutcome = await verbs.perform(
+            SectionVerbs.rebuildPreview(course: "ICS3U", section: 1),
+            item: .rebuildPreview, courseCode: "ICS3U", sectionNumber: 1
+        )
+        XCTAssertEqual(outcome.summary, sentence)
+        XCTAssertTrue(
+            ActivityTrail.store.activityText(includingPrompts: false)
+                .contains(SectionVerbs.ranLine(.rebuildPreview, ending: "not rebuilt", counts: "", noun: .class)),
+            ActivityTrail.store.activityText(includingPrompts: false)
+        )
+        let source: String = try String(
+            contentsOf: ActivityTrailWiringTests.productSourceFolderURL()
+                .appendingPathComponent("Views/Section/SectionDetailView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains("pressPreview: { return startPreview() }"), "the window hands its answer over")
+    }
+
     // MARK: - The gate
 
     /// A course kept for reference: every writing call from the menu is

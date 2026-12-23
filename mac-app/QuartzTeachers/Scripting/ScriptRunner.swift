@@ -661,13 +661,15 @@ class ScriptRunner {
         wasStoppedByUser = true
         onCleanup?()
         send(rawText: "\u{03}")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
-            guard let self else {
+        // Two seconds for the script to end by itself, then this run and no
+        // other is ended: a new run may have begun on this runner (#1033).
+        let cancelledProcess: Process? = process
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard let self, let cancelledProcess, self.process === cancelledProcess else {
                 return
             }
-            if self.isRunning {
-                self.terminate()
-            }
+            self.terminate()
         }
     }
 

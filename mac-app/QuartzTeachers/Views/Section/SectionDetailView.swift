@@ -1033,7 +1033,7 @@ struct SectionDetailView: View {
                             }
                             return previewURL == nil ? .building : .showing
                         },
-                        startPreview: { startPreview() },
+                        pressPreview: { return startPreview() },
                         stopPreview: { await stopPreviewAndWait() },
                         deploy: { maker in await deployAndWait(pressedByTheAssistant: true, maker: maker) },
                         // #475: the in-app assistant's deploy asks HERE, before
@@ -2455,9 +2455,14 @@ struct SectionDetailView: View {
     /// the front page unless the TEACHER's press asked for the page last
     /// viewed. Every other way in — the assistant, Rebuild Preview, Course
     /// Settings, Start of the Year, a repair — takes the default.
-    func startPreview(at request: PreviewStartPage.Request = .frontPage) {
+    ///
+    /// Answers with the sentence it was refused with, or nil when the
+    /// preview is starting, this window's own earlier start included, so
+    /// that nobody is told "rebuilding" of a start that was refused (#1033).
+    @discardableResult
+    func startPreview(at request: PreviewStartPage.Request = .frontPage) -> String? {
         guard let workspaceURL = workspace.workspaceURL else {
-            return
+            return AssistWording.previewDidNotBuild(course: course.code, section: String(sectionNumber))
         }
         // A start of this window's own is still under way: waiting for a
         // stop to finish, or building. The button reads Preview, not Stop,
@@ -2474,17 +2479,20 @@ struct SectionDetailView: View {
                 course: course.code,
                 section: sectionNumber
             )
-            return
+            return nil
         }
         // Every way in, not only the button (#351): see its `.disabled`.
         // A Rename folder of the course too (#899 U4b).
-        if workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code) {
-            return
+        if workspace.isBeingCopied(course.code) {
+            return AssistWording.courseIsBeingCopied(course: course.code)
+        }
+        if workspace.longChangeIsUnderWay(course.code) {
+            return AssistWording.previewDidNotBuild(course: course.code, section: String(sectionNumber))
         }
         // Nor while an Undo or Redo is moving this section (#899 u7-12b);
         // the button is greyed meanwhile, as for a rename.
         if workspace.isBeingUndone(course.code, section: sectionNumber) {
-            return
+            return AssistWording.previewDidNotBuild(course: course.code, section: String(sectionNumber))
         }
         // A preview of this section cannot start while this same section is
         // being deployed by this copy of the app — from this window, another
@@ -2505,7 +2513,7 @@ struct SectionDetailView: View {
                 courseCode: course.code, sectionNumber: sectionNumber
             )
             showPreviewRefusal(title: "Cannot Preview Yet", sentence: refusal)
-            return
+            return refusal
         }
         // One of the moments the teacher ACTS on a reference course, so the
         // lock is re-asserted here: a folder that came back from a backup, or
@@ -2547,7 +2555,7 @@ struct SectionDetailView: View {
             lease = taken
         case .refused(let sentence):
             showPreviewRefusal(title: "Cannot Preview Yet", sentence: sentence)
-            return
+            return sentence
         }
         previewLease = lease
         let thisStart: UUID = UUID()
@@ -2581,7 +2589,7 @@ struct SectionDetailView: View {
                 inTheWay: holding, among: holdings, displayCode: course.displayCode, section: sectionNumber
             )
             showPreviewRefusal(title: "Cannot Preview Yet", sentence: sentence)
-            return
+            return sentence
         }
         // Every window's copy of this course, not only this window's: the
         // unsaved switches may be in another window's Course Settings.
@@ -2710,6 +2718,7 @@ struct SectionDetailView: View {
             showHealthFindings(from: previewRunner, buildHasFinished: true)
             settleHeldLinksFinding(from: previewRunner, buildHasFinished: true)
         }
+        return nil
     }
 
     /// Stop, and do not come back until the container-side processes have
