@@ -2861,7 +2861,8 @@ see the reason for.
   branch ran for them anyway, and once its question was guarded "not for
   --reset-token" it mirrored a preview's pages and said "Deployed." (on 1.9.3
   the same command refused or rebuilt, because the preview check there was
-  not guarded; on the mac today `deploy.sh` mirrors and clears nothing). The
+  not guarded; on the mac `deploy.sh` mirrored and cleared nothing, until
+  #914). The
   first fix sent them on to the token code instead, which cleared the PC's
   NETLIFY token for a folder course, even one whose web destination is
   Cloudflare, so a scheduled deploy of another course to Netlify would stop
@@ -2875,7 +2876,9 @@ see the reason for.
   exactly as before, and so does one whose folder is only an ADDITIONAL
   destination, because with either flag the launcher looks only at the main
   one (`savedDestinations.note`). The folder branch keeps `-not $RESET_TOKEN`
-  as a belt. `test_launcher_rules.ps1` has seven refusal rows (each red on
+  as a belt. **The mac matches since #914**: `deploy.sh` refuses the same
+  routes in the same words, and prints no "Deploying to ..." line before a
+  sign-out (`scripts/test_deploy_sh_destination.py`). `test_launcher_rules.ps1` has seven refusal rows (each red on
   the code before) and four sign-out rows that still clear a token.
   REJECTED: dropping the condition only (it still mirrors under a flag that
   deploys nothing), and clearing the token `--target` names (it clears one

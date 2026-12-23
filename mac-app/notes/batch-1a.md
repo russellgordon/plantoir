@@ -11,3 +11,13 @@ Details in documentation/02, "Re-run 2026-12-23 for #1119". Tests: `scripts/test
 `MovedPackagesTests` (seen red, 3 failures, before the change).
 Owed: a Mac gate (it builds the image with the new override), and on Windows a full
 `fetch-runtime.ps1` fetch, since a runtime fetched before keeps the old packages.
+
+## #914: DONE
+
+`deploy.sh` refuses `--logout`/`--reset-token` with a folder destination, typed or the course's main
+saved one, in the contract's words with the launcher's cross in front, exit 1, before the builder, any
+copy and any token code. The "Deploying to ..." line is no longer printed before a sign-out (Windows'
+#799 L1). Tests: `scripts/test_deploy_sh_destination.py`, two new (seen red, 14 sub-cases): 8 refused
+routes, 10 sign-out routes that go on. The token code itself was not run: it clears this Mac's Keychain.
+Contract: only the `why` of `deployExtras` "--logout" changed. Windows copies nothing.
+Known before and unchanged on both platforms: a folder course with NO folder chosen says that first.
