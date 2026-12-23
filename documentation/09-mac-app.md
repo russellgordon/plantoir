@@ -20485,9 +20485,11 @@ this is the app's half.
   (`PlanSharing.barStatus`, `barCases`).
 - **The banner (#1087)**: `PlanSharing.notice` gives `PlanShareNoticeView` its
   words: Stopping sharing… while a Stop Sharing runs, then, after a minute,
-  that the plans may still be open (Try Again stops again, without a second
-  question) or that they still open without the password (Try Again is Share
-  Again, for this school year only, because it sends what is in the plans now).
+  that the plans may still be open (saying the address still opens only when
+  one was seen open; Try Again stops again, without a second question) or that they still open without the password (Try Again is Share
+  Again, for this school year only, because it sends what is in the plans now;
+  an earlier year's banner names Stop Sharing instead). The older copy's line
+  and the waiting password's stay under a banner (`PlanSharing.furtherLines`).
 - **A password that cannot be used (#922)** is marked in the credential sheet
   as it is typed, with the reason, and Continue is greyed
   (`PlanPasswordCheck`, `credential.passwordCheck`). SwiftUI's secure field

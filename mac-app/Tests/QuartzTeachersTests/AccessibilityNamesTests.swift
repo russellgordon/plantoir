@@ -204,7 +204,10 @@ final class AccessibilityNamesTests: XCTestCase {
         let bar: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareBar.swift")
         XCTAssertNotNil(bar.range(of: "StatusColour.warning.sentence(PlanSharingWording.lastShareUnfinished)"))
         // The banner's triangle (#1087), hidden from VoiceOver, which hears the words.
-        XCTAssertNotNil(bar.range(of: "Image(systemName: StatusColour.warning.symbolName)"))
+        // Which banners are cautions is PlanSharingTests' to say.
+        XCTAssertNotNil(bar.range(
+            of: "if notice.isCaution {\n                Image(systemName: StatusColour.warning.symbolName)"
+        ))
         XCTAssertNotNil(bar.range(of: "StatusColour.warning.sentence(PlanSharingWording.newPasswordNotInUse)"))
         XCTAssertNil(bar.range(of: "StatusColour.warning.sentence(PlanSharingWording.openToAnyone)"))
     }

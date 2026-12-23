@@ -50,8 +50,11 @@ nonisolated enum PlanSharing {
         case notShared
         /// The last share did not finish: the plans may be open.
         case unfinished
-        /// A Stop Sharing that was not confirmed: the address may still work.
+        /// A Stop Sharing that gave up waiting: an address still opens.
         case stopping
+        /// A Stop Sharing that was not confirmed, and no address was seen
+        /// open: Plantoir does not know (#1087).
+        case stopNotChecked
         /// A minute after Cloudflare took a password, an address the plans
         /// had still opened without it (#1087).
         case stillOpen
@@ -67,8 +70,19 @@ nonisolated enum PlanSharing {
         var title: String
         var lines: [String]
 
-        /// What its Try Again does; nil while there is nothing to try.
+        /// What its Try Again does; nil when there is nothing to try, and
+        /// then no line names the button.
         var tryAgain: Choice?
+
+        /// Whether it wears the caution's triangle: every banner but the one
+        /// that says Plantoir is waiting.
+        var isCaution: Bool
+    }
+
+    /// A line shown under the status, a banner included.
+    enum FurtherLine: Hashable {
+        case newPasswordNotInUse
+        case oldCopyStillThere
     }
 
     /// One school year's marker, as `share_plan.py` wrote it.
@@ -101,8 +115,8 @@ nonisolated enum PlanSharing {
         /// (unitPlanning.share.changePasswordCases).
         var newPasswordWaiting: Bool = false
 
-        /// The addresses that still opened without the password a minute
-        /// after Cloudflare took it (#1087); empty when the password is on.
+        /// The addresses that last answered as open when a share or a Stop
+        /// Sharing gave up waiting (#1087); empty when none was seen open.
         var stillOpen: [String] = []
 
         // MARK: - Computed properties
@@ -221,7 +235,7 @@ nonisolated enum PlanSharing {
             return .notShared
         }
         if marker.state == "stopping" {
-            return .stopping
+            return marker.stillOpen.isEmpty ? .stopNotChecked : .stopping
         }
         if marker.askedForProtection && !marker.stillOpen.isEmpty {
             return .stillOpen
@@ -234,11 +248,13 @@ nonisolated enum PlanSharing {
 
     /// The banner a school year's plans show, or nil for none (#1087):
     /// while a Stop Sharing waits for the address to close, and when an
-    /// address was still open after a minute.
-    static func notice(for marker: Marker, isStoppingNow: Bool) -> Notice? {
+    /// address was not seen to close. An earlier school year is never shared
+    /// again, so its banner offers no Try Again that would, and names none.
+    static func notice(for marker: Marker, isStoppingNow: Bool, isEarlierYear: Bool) -> Notice? {
         if isStoppingNow {
             return Notice(
-                title: PlanSharingWording.stoppingTitle, lines: [PlanSharingWording.stoppingMessage], tryAgain: nil
+                title: PlanSharingWording.stoppingTitle, lines: [PlanSharingWording.stoppingMessage],
+                tryAgain: nil, isCaution: false
             )
         }
         switch barStatus(for: marker) {
@@ -246,17 +262,46 @@ nonisolated enum PlanSharing {
             return Notice(
                 title: PlanSharingWording.stopUnconfirmedTitle,
                 lines: [PlanSharingWording.stopUnconfirmedMessage, PlanSharingWording.stopUnconfirmedAdvice],
-                tryAgain: .stop
+                tryAgain: .stop, isCaution: true
+            )
+        case .stopNotChecked:
+            return Notice(
+                title: PlanSharingWording.stopUnconfirmedTitle,
+                lines: [PlanSharingWording.stopNotCheckedMessage, PlanSharingWording.stopUnconfirmedAdvice],
+                tryAgain: .stop, isCaution: true
             )
         case .stillOpen:
+            if isEarlierYear {
+                return Notice(
+                    title: PlanSharingWording.stillOpenTitle,
+                    lines: [PlanSharingWording.stillOpenMessage, PlanSharingWording.stillOpenAdviceEarlierYear],
+                    tryAgain: nil, isCaution: true
+                )
+            }
             return Notice(
                 title: PlanSharingWording.stillOpenTitle,
                 lines: [PlanSharingWording.stillOpenMessage, PlanSharingWording.stillOpenAdvice],
-                tryAgain: .shareAgain
+                tryAgain: .shareAgain, isCaution: true
             )
         case .notShared, .unfinished, .protected, .open:
             return nil
         }
+    }
+
+    /// The lines under the status, whether a banner says it or not; none
+    /// while a Stop Sharing runs.
+    static func furtherLines(for marker: Marker, isStoppingNow: Bool) -> [FurtherLine] {
+        if isStoppingNow {
+            return []
+        }
+        var lines: [FurtherLine] = []
+        if showsNewPasswordWaiting(marker) {
+            lines.append(.newPasswordNotInUse)
+        }
+        if showsOldCopies(marker) {
+            lines.append(.oldCopyStillThere)
+        }
+        return lines
     }
 
     /// Whether the bar says an older copy may still answer at its own
@@ -712,10 +757,14 @@ nonisolated enum PlanSharingWording {
     static let stoppingMessage: String = "Waiting for the address to close."
     static let stopUnconfirmedTitle: String = "These plans may still be open."
     static let stopUnconfirmedMessage: String = "Plantoir asked Cloudflare to stop sharing them, but the address still opens. Cloudflare may be slow right now."
+    /// Proposed, not yet ruled (unitPlanning.share.wordsProposed).
+    static let stopNotCheckedMessage: String = "Plantoir asked Cloudflare to stop sharing them, but could not check that the address has closed."
     static let stopUnconfirmedAdvice: String = "Wait a few minutes, then choose Try Again."
     static let stillOpenTitle: String = "These plans still open without the password."
     static let stillOpenMessage: String = "Cloudflare has the new password but may be slow to use it."
     static let stillOpenAdvice: String = "Wait a few minutes, then choose Try Again. To close them now, choose Stop Sharing."
+    /// Proposed, not yet ruled (unitPlanning.share.wordsProposed).
+    static let stillOpenAdviceEarlierYear: String = "To close them now, choose Stop Sharing."
     static let tryAgain: String = "Try Again"
     /// unitPlanning.share.refusals.oldCopyStillThere, shown on the bar while
     /// the marker's oldCopies is above 0 (review M2).
@@ -786,10 +835,12 @@ nonisolated enum PlanSharingWording {
             "stoppingMessage": stoppingMessage,
             "stopUnconfirmedTitle": stopUnconfirmedTitle,
             "stopUnconfirmedMessage": stopUnconfirmedMessage,
+            "stopNotCheckedMessage": stopNotCheckedMessage,
             "stopUnconfirmedAdvice": stopUnconfirmedAdvice,
             "stillOpenTitle": stillOpenTitle,
             "stillOpenMessage": stillOpenMessage,
             "stillOpenAdvice": stillOpenAdvice,
+            "stillOpenAdviceEarlierYear": stillOpenAdviceEarlierYear,
             "tryAgain": tryAgain,
             "newPasswordSavedTitle": newPasswordSavedTitle,
             "newPasswordSavedMessage": newPasswordSavedMessage,
