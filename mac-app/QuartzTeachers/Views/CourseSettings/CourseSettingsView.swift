@@ -76,8 +76,10 @@ struct CourseSettingsView: View {
                         .writtenWhenTheEditEnds("course_name")
 
                     if configuration.isClub {
-                        TextField("Short label beside emoji (clubs, ≤ 12 characters)", text: $configuration.customShortName)
-                            .borderedTextField()
+                        ClubShortLabelField(
+                            title: "Short label beside emoji (clubs, ≤ 12 characters)",
+                            label: $configuration.customShortName
+                        )
                             // Its title shows only as a placeholder, which
                             // assistive apps do not read as the field's
                             // name (#993, the second review).
