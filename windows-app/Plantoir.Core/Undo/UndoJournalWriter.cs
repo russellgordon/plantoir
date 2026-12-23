@@ -66,9 +66,11 @@ internal sealed class UndoJournalWriter : IDisposable
     /// (a gone process's step that keeps a file true, which this hold could
     /// settle but not re-derive after): pruning in the same hold never closes
     /// them unsettled (W3's review, LOW 2). The next re-deriving recovery
-    /// settles them: an Undo, a Redo, or the next launch's (W4).
+    /// settles them: an Undo, a Redo, or the next launch's (W4). So with a
+    /// step whose course another settle of this program was putting right
+    /// (#1082): any later recovery finds the course whole and settles it.
     /// </summary>
-    internal HashSet<long> LeftForARederivingRecovery { get; } = [];
+    internal HashSet<long> LeftForALaterRecovery { get; } = [];
 
     /// <summary>The list this writer holds the lock of.</summary>
     internal UndoJournal Journal => _journal;

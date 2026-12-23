@@ -416,6 +416,20 @@ internal static class UndoRecovery
             if (!record.Readable || !UndoHeldByZip.Holds(record.Step) || RootOf(record.Step, journal) is not { Length: > 0 } heldRoot) continue;
             UndoHeldByZip.TidyWhatNoLiveProcessIsUsing(record.Step, heldRoot, journal.IsAlive);
         }
+        // #949 S4a: a course whose contents a step replaces is settled by
+        // RestoreSettle first (a restore of the Undo's own, stopped part way),
+        // so its listing judges the op whole after or whole before. So is an
+        // arrival from Backups (S4b), whose one move a settle may put back.
+        // Every one before any step is judged (#1082, as the mac does), so no
+        // step is judged by a course a later one has yet to settle.
+        foreach (UndoFoldedStep record in inFlight)
+        {
+            if (!record.Readable || !(UndoReplaceContents.HoldsOne(record.Step) || UndoRestoreBackupStep.IsAnArrival(record.Step))) continue;
+            if (!MaySettle(record, journal) || RootOf(record.Step, journal) is not { } itsRoot) continue;
+            UndoReplaceContents.SettleTheCourses(record.Step, itsRoot, writer, trail);
+        }
+        // Asked again: a restore finished just now sets aside the steps in flight in its course.
+        inFlight = writer.Folded.Steps.Values.Where(step => step.IsInFlight).ToList();
         foreach (UndoFoldedStep record in inFlight)
         {
             if (!MaySettle(record, journal)) continue;
@@ -431,12 +445,17 @@ internal static class UndoRecovery
                            FindingTheWorkingFolder, record.Step.ActionKey, null, ChangeLeftAsItWas);
                 continue;
             }
-            // #949 S4a: a course whose contents the step replaces is settled by
-            // RestoreSettle first (a restore of the Undo's own, stopped part way),
-            // so its listing judges the op whole after or whole before. So is an
-            // arrival from Backups (S4b), whose one move a settle may put back.
-            if (UndoReplaceContents.HoldsOne(record.Step) || UndoRestoreBackupStep.IsAnArrival(record.Step))
-                UndoReplaceContents.SettleTheCourses(record.Step, root, writer, trail);
+            // A course another settle of this program is putting right now
+            // (#1082) may be half moved: the step is left in flight for the
+            // next recovery, which finds the course whole, never closed by
+            // this hold's pruning meanwhile. It is no refused swap, so the
+            // next try is not put off.
+            if (UndoReplaceContents.PlaceBeingSettledHere(record.Step, root) is { } place)
+            {
+                left[record.Seq] = new UndoRefusal(UndoRefusalKind.CannotTellNow, place);
+                writer.LeftForALaterRecovery.Add(record.Seq);
+                continue;
+            }
             bool keepsAFileTrue = KeepsAFileTrue(record.Step);
             // Never settled with its re-derivation skipped (the hard review of U2b, MEDIUM 5).
             if (keepsAFileTrue && !CanRederive(record.Step, maintainers)) continue;
@@ -446,7 +465,7 @@ internal static class UndoRecovery
             // next launch's), can settle it (W3's review, LOW 2).
             if (keepsAFileTrue && leavingStepsThatRederive)
             {
-                writer.LeftForARederivingRecovery.Add(record.Seq);
+                writer.LeftForALaterRecovery.Add(record.Seq);
                 continue;
             }
             string key = KeyOf(record, journal);
