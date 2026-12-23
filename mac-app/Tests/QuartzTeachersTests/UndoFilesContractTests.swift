@@ -130,7 +130,7 @@ final class UndoFilesContractTests: XCTestCase {
     func testEveryWebsiteGivenUpRowEndsAsTheContractSays() throws {
         let block: [String: Any] = try UndoFilesContractTests.websiteGivenUp()
         let rows: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(rows.count, 4, "websiteGivenUp rows have gone missing")
+        XCTAssertGreaterThanOrEqual(rows.count, 5, "websiteGivenUp rows have gone missing")
         for row in rows {
             let name: String = try XCTUnwrap(row["name"] as? String)
             let folder: URL = try makeFolder()
@@ -165,7 +165,7 @@ final class UndoFilesContractTests: XCTestCase {
                 XCTAssertTrue(result.theNewWebsiteIsOnline, name)
                 XCTAssertEqual(UndoNewWebsiteAfterRollOver.stillOnline, says, name)
             } else {
-                XCTAssertEqual(result.answer, .undid, name)
+                XCTAssertEqual(result.answer.rawValue, try XCTUnwrap(row["expectSentence"] as? String, name), name)
             }
         }
     }

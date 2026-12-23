@@ -6897,7 +6897,7 @@
       }
     ],
     "websiteGivenUp" : {
-      "note" : "#959, AUTHORED on the mac 2026-12-23 (Russell, Round 42 number 13). An outside assistant's undo_last_change of the change a rollover onto a new website recorded for the section's website records. Both platforms. files: one saved file per record, as undoFiles.files has them; each holds only the half that LEFT the record's place (after null), never the kept copy's half, so an undo never deletes last year's kept record. record website: the records stand apart together, so when any is leftAlone none is written; record noDeployReads: judged on its own. host is netlify unless given (it says which key names the site). A record left apart never holds the change on the list. expectSays is what the undo answers when it gave up on the website: the second and third sentences of shared-rules.json -> undo.wording.undoRollOverNewWebsiteMessage, letter for letter, and never undoIsStillAvailable; null: the ordinary sentence. The next undo_last_change takes back the change before it, the dates.",
+      "note" : "#959, AUTHORED on the mac 2026-12-23 (Russell, Round 42 number 13). An outside assistant's undo_last_change of the change a rollover onto a new website recorded for the section's website records. Both platforms. files: one saved file per record, as undoFiles.files has them; each holds only the half that LEFT the record's place (after null), never the kept copy's half, so an undo never deletes last year's kept record. record website: the records stand apart together, so when any is leftAlone none is written; record noDeployReads: judged on its own. host is netlify unless given (it says which key names the site). A record left apart never holds the change on the list. expectSays is what the undo answers when it gave up on the website: the second and third sentences of shared-rules.json -> undo.wording.undoRollOverNewWebsiteMessage, letter for letter, and never undoIsStillAvailable; null: the sentence expectSentence names by its AssistWording key. When the record now in the place names no website, or last year's, those words could be untrue, so couldNotUndo answers instead, still without undoIsStillAvailable, and the change comes off the list all the same. The next undo_last_change takes back the change before it, the dates.",
       "cases" : [
         {
           "name" : "a deploy since wrote the new website's record",
@@ -6931,7 +6931,26 @@
           "expectLeftApart" : 0,
           "expectEntriesLeft" : 0,
           "expectSays" : null,
+          "expectSentence" : "undid",
           "why" : "The place is as the rollover left it, so last year's record goes back and the ordinary sentence (undid) answers."
+        },
+        {
+          "name" : "the record rewritten since, naming no website",
+          "files" : [
+            {
+              "name" : "section1.json",
+              "record" : "website",
+              "before" : "{\"site_id\": \"last-year\"}",
+              "after" : null,
+              "current" : "not a record"
+            }
+          ],
+          "expectPutBack" : 0,
+          "expectLeftApart" : 1,
+          "expectEntriesLeft" : 0,
+          "expectSays" : null,
+          "expectSentence" : "couldNotUndo",
+          "why" : "Nothing says a new website is online, so the undo does not say so; it still gives up on the record and lets the next undo reach the dates."
         },
         {
           "name" : "two hosts, a deploy to one of them since",

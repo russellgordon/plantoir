@@ -3022,13 +3022,9 @@ final class AssistToolRunner {
         // The new website has been deployed since (#959, Round 42 number
         // 13): it is given up and said so, and the change came off the list,
         // so the next undo reaches the dates.
-        var saidOfTheWebsite: String = AssistWording.couldNotUndo(result.whatHappened, leftAlone: result.leftApart.count)
-        if result.theNewWebsiteIsOnline {
-            saidOfTheWebsite = UndoNewWebsiteAfterRollOver.stillOnline
-        }
         if answer == .gaveUpOnTheWebsite && result.restored.isEmpty {
             restartThePreviewNothingChanged(previewWasStopped, course: course, sectionNumber: pending.sectionNumber)
-            return AssistToolOutcome.refused(saidOfTheWebsite)
+            return AssistToolOutcome.refused(UndoNewWebsiteAfterRollOver.stillOnline)
         }
 
         // The change came off the list — every file is back, whether this
@@ -3039,7 +3035,7 @@ final class AssistToolRunner {
         if answer == .undid {
             summary = AssistWording.undid(result.whatHappened)
         } else if answer == .gaveUpOnTheWebsite {
-            summary = saidOfTheWebsite
+            summary = UndoNewWebsiteAfterRollOver.stillOnline
         } else {
             // Some files went back and the entry stayed, so the depth did not
             // move (#531): counted as a write. An old website record left as

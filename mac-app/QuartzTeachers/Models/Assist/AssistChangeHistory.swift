@@ -222,7 +222,8 @@ enum AssistUndoVerdict: String {
 /// Which of the assistant's sentences an undo is answered with — chosen in
 /// one place so the conversation, the Section menu and the contract rows
 /// (`undoFiles.presses`, by these names) agree. The raw values are the
-/// `AssistWording` keys.
+/// `AssistWording` keys, except `gaveUpOnTheWebsite`, whose words are
+/// `UndoNewWebsiteAfterRollOver.stillOnline`.
 enum AssistUndoAnswer: String {
 
     /// There was nothing to take back.
@@ -273,9 +274,6 @@ struct AssistUndoResult {
     /// changed since; they do not hold the change on the list (#959).
     var leftApart: [URL] = []
 
-    /// Whether the website itself was given up.
-    var gaveUpOnTheWebsite: Bool = false
-
     /// Whether a new website, named by a record now where last year's was,
     /// is what was given up on.
     var theNewWebsiteIsOnline: Bool = false
@@ -289,7 +287,9 @@ struct AssistUndoResult {
         if restored.isEmpty && skipped.isEmpty && alreadyBack.isEmpty && leftApart.isEmpty {
             return .nothingToUndo
         }
-        if skipped.isEmpty && gaveUpOnTheWebsite {
+        // Only when a new website really is online: a record rewritten since
+        // that names none is answered with the ordinary sentences below.
+        if skipped.isEmpty && theNewWebsiteIsOnline {
             return .gaveUpOnTheWebsite
         }
         if skipped.isEmpty && leftApart.isEmpty {
@@ -431,7 +431,6 @@ final class AssistChangeHistory {
             alreadyBack: alreadyBack,
             skipped: skipped,
             leftApart: leftApart,
-            gaveUpOnTheWebsite: givesUpOnTheWebsite,
             theNewWebsiteIsOnline: theNewWebsiteIsOnline,
             succeeded: !restored.isEmpty || entryCameOff
         )

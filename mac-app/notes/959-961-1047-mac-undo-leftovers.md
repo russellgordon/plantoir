@@ -18,7 +18,7 @@ Fixed here: the deletion. Its website entry (and the entry for old records no de
 
 **Ruled and built (Russell, Round 42 number 13).** The undo gives up on the website, says so and takes that entry off its list; the next one puts the dates back. A website record stands apart in that list as it does on the Undo list (`AssistStandsApart`: `website` for the section's records, all together, as `moveApart`; `noDeployReads` for an old record, on its own, as `setAside`).
 - **What it says** is the second and third sentences of the question Edit > Undo asks (`UndoNewWebsiteAfterRollOver.stillOnline`, now one constant for both): "The new website you deployed is still online, and this section still uses it. Last year's website was not changed." Nothing says the change is still on the list. When the record now there does not name a new website (rewritten by hand, unreadable), those words may be untrue, so the existing "I have not changed anything" sentence answers instead.
-- **Contract:** `assist-cases.json` → `undoFiles.websiteGivenUp`, 4 rows, for both platforms: Windows copies them.
+- **Contract:** `assist-cases.json` → `undoFiles.websiteGivenUp`, 5 rows (the fifth is the ordinary sentence, `couldNotUndo`, when the record names no new website), for both platforms: Windows copies them.
 - Red with the two new rules switched off: 3 of the 4 rows (the one with no deploy since never fails), and the walk through the assistant.
 
 ## #961: permissions

@@ -5443,7 +5443,9 @@ Every file now gets ONE verdict, `AssistUndoVerdict.of` in
 - **putBack** — the disk holds what the change left; the copy from before is
   written back, or a created page removed.
 - **leftAlone** — neither; the teacher's newer work. Nothing is written and
-  the change stays.
+  the change stays, unless the file is a rollover's website record (#959,
+  Russell, Round 42 number 13): that one is given up, the change comes off,
+  and the next undo reaches the dates (`undoFiles.websiteGivenUp`).
 
 Three details, each from the plan review, each a contract row:
 
@@ -5465,7 +5467,8 @@ Three details, each from the plan review, each a contract row:
 
 The runner's sentence is chosen in one place, `AssistUndoResult.answer`
 (raw values are the `AssistWording` keys the contract's `undoFiles.presses`
-rows name): every file back → `undid` (the change came off, whether this
+rows name, except `gaveUpOnTheWebsite`, a new website deployed since, whose
+words are `UndoNewWebsiteAfterRollOver.stillOnline`): every file back → `undid` (the change came off, whether this
 press wrote anything or not); something written and something left →
 `undidPartly`; nothing written and something left → `couldNotUndo`, which is
 also what a repeat press gets while a page is still edited (no new
