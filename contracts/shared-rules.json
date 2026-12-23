@@ -45602,22 +45602,122 @@
         "expect": {
           "unchanged": "<iframe src=\"https://player.vimeo.com/video/22439234\" width=\"640\" height=\"360\" allow=\"fullscreen; picture-in-picture\" allowfullscreen></iframe>"
         }
+      },
+      {
+        "name": "a YouTube live stream or premiere, as the Share button gives it (#940)",
+        "page": "![](https://www.youtube.com/live/WUvTyaaNkzM?si=abcDEF123)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "a YouTube player address with an end time (#940)",
+        "page": "![](https://www.youtube.com/embed/WUvTyaaNkzM?start=30&end=90)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM?start=30&end=90",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "a YouTube address typed without https:// still plays",
+        "page": "![](www.youtube.com/watch?v=WUvTyaaNkzM)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "a YouTube address on the phone's site",
+        "page": "![](https://m.youtube.com/watch?v=WUvTyaaNkzM)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "one Vimeo video inside a showcase (#940)",
+        "page": "![](https://vimeo.com/showcase/1234567/video/76979871)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/76979871?dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "the Vimeo address in the owner's own browser after an upload (#940)",
+        "page": "![](https://vimeo.com/manage/videos/123456789)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/123456789?dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "the owner's own address of an unlisted Vimeo video keeps its privacy part (#940)",
+        "page": "![](https://vimeo.com/manage/videos/123456789/abcdef1234)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/123456789?h=abcdef1234&dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "a picture in a folder whose name ends in v is a picture (#940)",
+        "page": "![A diagram](Media/Dev/diagram.png)",
+        "expect": {
+          "picture": true,
+          "note": false
+        }
+      },
+      {
+        "name": "the same picture in Obsidian's own form (#940)",
+        "page": "![[Media/Dev/diagram.png]]",
+        "expect": {
+          "picture": true,
+          "note": false
+        }
+      },
+      {
+        "name": "a picture on another website whose folder ends in v",
+        "page": "![](https://example.com/dev/diagram.png)",
+        "expect": {
+          "picture": true,
+          "note": false
+        }
       }
     ],
     "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whether notAVideo was printed); `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
     "knownLimits": [
       "A school network that allows youtube.com and blocks youtube-nocookie.com stops every YouTube video at school while the teacher's preview at home still plays (Google: network administrators must add youtube-nocookie.com to the allowlist, support.google.com/youtube/answer/171780).",
       "Obsidian shows the Vimeo picture form as a player only with a community add-on (Simple Vimeo); without it the line looks like a picture that does not load. The class site is unaffected.",
-      "A Vimeo showcase is not made a player: its embed address could not be verified (2026-11-13). It stays a picture, with the note.",
+      "A whole Vimeo showcase is not made a player (one video inside it is): its embed address could not be verified (2026-11-13). It stays a picture, with the note.",
       "A video its owner limited to specific domains plays only on the domains listed; the class site's address must be one of them.",
       "Videos need the internet and do not print.",
-      "The YouTube rule is Quartz's own ytLinkRegex, copied unchanged, and it is not limited to YouTube's addresses: a picture whose path has a folder ending in v and an 11-character file name (Media/Dev/diagram.png, as ![](...) or ![[...]]) becomes a player for a video that does not exist (measured 2026-11-13, #692 implementation review finding 3). OFM did the same before #692, to youtube.com, and its own step would still do it after PlantoirVideo, so it is a follow-up, not this piece.",
-      "Three Share-button or browser addresses still show a broken picture, as before #692: youtube.com/live/<id> (a live stream or premiere: no player and no note), vimeo.com/showcase/<sid>/video/<id> (one video in a showcase: the note), and vimeo.com/manage/videos/<id> (the address in the owner's own browser after an upload: the note). A YouTube player address's end= and a playlist's index= are dropped. Measured 2026-11-13; a follow-up."
+      "A playlist's index= is dropped: the player starts at the video named, or at the playlist's first."
     ],
     "rejected": [
       "A tap before a player loads (a card with the video's title and a Play button): offered on #692 and not chosen.",
       "Running after OFM and patching its player: the words in the brackets are already gone.",
-      "Turning OFM's enableYouTubeEmbed off: an edit to every section's settings that buys nothing over leaving it to find nothing.",
+      "Turning OFM's enableYouTubeEmbed off: an <img> typed as HTML with a YouTube address gets its player from that step. It is held to YouTube's own addresses instead (#940, build_site.patch_youtube_addresses), as PlantoirVideo is.",
       "A per-video width (![Title|400](address)): the size is ruled, and the width part is dropped from the title instead.",
       "Vimeo's title=0, byline=0 and portrait=0: the video's owner sets them in Vimeo's embed settings, which is Vimeo's default.",
       "Google Drive, Loom and Stream: each has its own sharing pitfalls, and #692 proposed Vimeo now and the rest later."

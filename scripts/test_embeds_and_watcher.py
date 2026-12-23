@@ -6,7 +6,10 @@ v4.5.0, on every build, so a section made by a released version gets them too:
 - #1058 a bulleted list or checklist shown from another page keeps the indent
   it has on its own page (`patch_embedded_list_indent`, styles/base.scss);
 - #1081 `![[clip.mp4|400]]` draws the video 400 px wide, as it does a picture
-  (`patch_video_embed_size`, plugins/transformers/ofm.ts);
+  (`patch_video_embed_size`, plugins/transformers/ofm.ts), and #1128 so does
+  `![words|400](Media/clip.mp4)`;
+- #940 a picture in a folder whose name ends in v is not a YouTube video
+  (`patch_youtube_addresses`, plugins/transformers/ofm.ts);
 - #703 the preview server's watcher reads Windows' paths and passes over a
   file that is gone again (`patch_quartz_watcher_paths`, build.ts).
 
@@ -58,6 +61,13 @@ STOCK_OFM = '''                  if ([".png", ".jpg", ".jpeg", ".gif", ".bmp", "
                       value: `<video src="${url}" controls></video>`,
                     }
                   } else if (
+              if (parent && index != undefined && videoExtensionRegex.test(node.url)) {
+                const newNode: Html = {
+                  type: "html",
+                  value: `<video controls src="${node.url}"></video>`,
+                }
+              if (node.tagName === "img" && typeof node.properties.src === "string") {
+                const match = node.properties.src.match(ytLinkRegex)
 '''
 
 
@@ -127,6 +137,15 @@ class VideoEmbedSizeTests(OneFilePatch):
         before_the_video = STOCK_OFM[:STOCK_OFM.index("                    return {")]
         self.assertTrue(text.startswith(before_the_video))
 
+    def test_the_picture_form_reads_a_size_by_the_same_expression(self):
+        # #1128: ![words|400](Media/clip.mp4), whose words Quartz hands over
+        # as the picture's alt.
+        text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
+        self.assertNotIn('<video controls src="${node.url}">', text)
+        read = re.findall(r"const size = /(.+)/\.exec\((alias|node\.alt) \?\? \"\"\)\?\.groups", text)
+        self.assertEqual([source for _, source in read], ["alias", "node.alt"])
+        self.assertEqual(read[0][0], read[1][0])
+
     def test_a_number_at_the_end_of_a_videos_words_is_not_a_size(self):
         text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
         written = re.search(r'const size = /(.+)/\.exec\(alias \?\? ""\)\?\.groups', text)
@@ -144,6 +163,23 @@ class VideoEmbedSizeTests(OneFilePatch):
 
     def test_made_once_and_only_where_it_fits(self):
         self.assert_made_once_and_only_where_it_fits(build_site.patch_video_embed_size, STOCK_OFM)
+
+
+class YouTubeAddressTests(OneFilePatch):
+
+    def test_quartzs_own_step_reads_a_youtube_address_only(self):
+        # #940: Media/Dev/diagram.png is a picture. What the site makes of it
+        # is in scripts/check_video_rules_against_the_site.py.
+        text, _, _ = self.patched(build_site.patch_youtube_addresses, STOCK_OFM)
+        written = re.search(r"&& /(\^.+)/i\.test\(node\.properties\.src\)\) \{", text)
+        self.assertIsNotNone(written, "Quartz's YouTube step is not limited to YouTube's addresses")
+        rules = (REPOSITORY / "support" / "quartz" / "plugins" / "transformers" / "videoRules.js").read_text(
+            encoding="utf-8")
+        self.assertIn(f"const YOUTUBE_ADDRESS = /{written.group(1)}/i\n", rules,
+                      "the site's two YouTube steps do not agree on what a YouTube address is")
+
+    def test_made_once_and_only_where_it_fits(self):
+        self.assert_made_once_and_only_where_it_fits(build_site.patch_youtube_addresses, STOCK_OFM)
 
 
 class WatcherPathTests(OneFilePatch):
@@ -184,13 +220,14 @@ class WatcherPathTests(OneFilePatch):
 
 class WiringTests(unittest.TestCase):
 
-    def test_every_build_makes_the_three_changes(self):
+    def test_every_build_makes_the_four_changes(self):
         # In the part of build_section that runs on EVERY build: after the
         # block that only a new or fully rebuilt section goes through.
         source = (REPOSITORY / "scripts" / "build_site.py").read_text(encoding="utf-8")
         always = source.index("    install_quartz_additions(output_dir)\n")
         for call in ('patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")',
                      'patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
+                     'patch_youtube_addresses(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
                      'patch_quartz_watcher_paths(output_dir / "quartz" / "build.ts")'):
             self.assertEqual(source.count("\n    " + call), 1, call)
             self.assertGreater(source.index("\n    " + call), always, call)
