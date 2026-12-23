@@ -57,7 +57,8 @@ public static class McpInstructions
         "needs dates. When they tell you when their class meets, call remember_timetable with the WHOLE list every " +
         "time (it replaces what was recorded), dates as YYYY-MM-DD separated by semicolons, commas or spaces. For " +
         "plan_re_date_classes, give `pages` and `meetings` as matching lists to choose which lesson lands on which " +
-        "meeting; leaving both empty spreads them evenly, which is a starting point rather than an answer. Pages can be " +
+        "meeting; leaving both empty gives the classes the dates on file, or a timetable given with the call, in order: the " +
+        "first class takes the first date. Pages can be " +
         "chosen by name, or by date with onOrAfter/before.\n\n" +
         "Reading pages. list_pages takes `matching` to narrow a long list (for example \"Unit 2\"). A page under " +
         "section1/ carries `publish:`; a course-level page carries `publishForSection1:`, `publishForSection2:` and so " +

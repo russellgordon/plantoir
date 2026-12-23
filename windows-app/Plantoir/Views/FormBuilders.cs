@@ -701,16 +701,15 @@ public static class FormBuilders
     /// FontFamily source in WinUI, so it would silently fall back to the
     /// default font and the preview would never change. For an unpackaged app,
     /// ms-appx:/// resolves next to the executable, where the Toolchain lives.
-    /// "Helvetica, Arial" previews as the system sans, and any font that isn't
-    /// bundled falls back to it too.
+    /// "Helvetica, Arial" previews as the system sans, and so does any name
+    /// that is not a font Plantoir offers (<see cref="FontCatalog.BundledFile"/>).
     /// </summary>
     public static FontFamily BundledFontFamily(string familyName)
     {
-        if (familyName == "Helvetica, Arial") return new FontFamily("Segoe UI");
-        string file = FontCatalog.FileBaseName(familyName) + ".ttf";
+        if (FontCatalog.BundledFile(familyName) is not { } file) return new FontFamily("Segoe UI");
         string path = BundledToolchain.SupportPath("fonts/" + file);
         return System.IO.File.Exists(path)
-            ? new FontFamily($"ms-appx:///Toolchain/support/fonts/{file}#{familyName}")
+            ? new FontFamily($"ms-appx:///Toolchain/support/fonts/{file}#{familyName.Trim()}")
             : new FontFamily("Segoe UI");
     }
 

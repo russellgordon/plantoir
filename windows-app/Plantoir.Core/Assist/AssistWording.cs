@@ -63,18 +63,25 @@ public static partial class AssistWording
     public static string EveryPageIsAlreadyOnItsDay(string course, string section) =>
         $"Every page in {course} Section {section} is already on the day it should be.";
 
-    /// <summary>Which of the three a re-date that wrote these counts says.</summary>
-    internal static string ReDatedSummary(string course, string section, int classes, int pages) =>
-        classes > 0 ? ReDated(classes, pages)
+    /// <summary>
+    /// Which of the three a re-date that wrote these counts says. Empty when no
+    /// date was written and a page was DECLINED: that page is not on its day,
+    /// so the sentence naming it is the whole reply (the mac's
+    /// <c>sayingWhatWasReDated</c>, <c>anyDeclined</c>; #1118).
+    /// </summary>
+    internal static string ReDatedSummary(string course, string section, int classes, int pages, bool anyDeclined = false) =>
+        classes == 0 && pages == 0 && anyDeclined ? ""
+        : classes > 0 ? ReDated(classes, pages)
         : pages > 0 ? ReDatedOnlyPagesTheyUse(pages)
         : EveryPageIsAlreadyOnItsDay(course, section);
 
     /// <summary>The same in the course's noun: what a club's teacher reads (#1027 review 3, M1).</summary>
-    internal static string ReDatedSummary(string course, string section, int classes, int pages, ClassNoun noun) =>
-        noun != ClassNoun.Meeting ? ReDatedSummary(course, section, classes, pages)
+    internal static string ReDatedSummary(string course, string section, int classes, int pages, ClassNoun noun,
+                                          bool anyDeclined = false) =>
+        noun != ClassNoun.Meeting || (classes == 0 && pages == 0)
+            ? ReDatedSummary(course, section, classes, pages, anyDeclined)
         : classes > 0 ? ReDatedForAMeeting(classes, pages)
-        : pages > 0 ? ReDatedOnlyPagesTheyUseForAMeeting(pages)
-        : EveryPageIsAlreadyOnItsDay(course, section);
+        : ReDatedOnlyPagesTheyUseForAMeeting(pages);
 
     public static string Deployed(string course, string section) =>
         $"{course} Section {section} is deployed. Students can reach it now.";

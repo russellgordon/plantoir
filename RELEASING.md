@@ -682,8 +682,8 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > the wait for Cloudflare's production address against a stub, so a real
    > run's Cloudflare lines can be trusted, and (since #740 on the mac, #743
    > on Windows) that a first-publish run retries a brand-new site's files
-   > for up to 60 s before failing one. Since #869 on the mac, the same goes
-   > for its pages: the page of runnable code, the page and front-page
+   > for up to 60 s before failing one. Since #869 on the mac (#877 on
+   > Windows), the same goes for its pages: the page of runnable code, the page and front-page
    > headers, and the page links. The run's Result block counts the
    > retries. Since #762 a plain run asks a just-uploaded file or page
    > again too (once after 10 s, then until 60 s), counted as answered on
@@ -698,8 +698,8 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > deployment, and the launchers' trail kept in the run's own folder
    > (#829's sweep). It reads 93 passed, 0 failed on
    > the mac (about 2 minutes; counted on `issue/800-deploy-freshness` with
-   > stack 12 and `dev` d75c36543 merged, 2026-11-14), and 13 passed, 0 failed on Windows until
-   > Windows has #869's, #762's, #597's and #892's cases.
+   > stack 12 and `dev` d75c36543 merged, 2026-11-14), and 25 passed, 0 failed on Windows (since #877, which brought #869's cases) until
+   > Windows has #762's, #597's and #892's.
 3. **Build the signed Windows bundle**, after re-running the runtime fetch
    (it is quick when nothing changed, and the build refuses a runtime made
    before its `vendor` folder — #503; when a BASE pin changed — Node, Python,

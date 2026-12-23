@@ -2240,7 +2240,24 @@ reply is the no-change sentence, `AssistWording.everyPageIsAlreadyOnItsDay`
 (the one a plan that changes nothing gets), or, when a page was declined, the
 declined sentence alone, since that page is not on its day (the
 implementation review's F4; "only the 0 pages" was the first fix's answer). Windows had the same subtraction in
-two places. Cases: `class-planning.json` → `reDatingASection.reportedCounts`.
+two places. Cases: `class-planning.json` → `reDatingASection.reportedCounts`,
+and since #1118 (2026-12-23) Windows runs all six through its re-date tool. Its
+PLAN had differed: it took classes by the dates they carried, so a section part
+way through being re-dated gave Day 1 the last meeting; it spread them over the
+dates on file where the mac gives the first class the first date; and it moved a
+page by its class's shift, so a page whose class was already right stayed on last
+year's date. It now plans as `SectionReDatePlanner` does (`PlanReDate`,
+`PagesTheClassesBring`). A timetable handed over with the call by an outside
+assistant goes by position too: the whole of it is written down as the dates on
+file, so any other arrangement would be undone by the teacher's next re-date. The
+section's front page is never planned and never counted, only dated by its own
+rule afterwards (the sixth case). An outside assistant on Windows can re-date
+some classes only, which the mac cannot: the numbered classes it leaves out still
+count at the dates they have, so an earlier class keeps the page it uses first and
+the year-round pages stay on the section's first day; one still dated before the
+timetable's first meeting is on an earlier year's dates and does not count. One
+difference stands and waits for Russell's ruling: Windows writes the first day of
+class into the curriculum pages' own files and counts them; the mac leaves them.
 
 **What the teacher is told.** The plan and the reply name the linked classes
 that were left alone (`AssistWording.linkedClassesWereLeftAlone`, said once via

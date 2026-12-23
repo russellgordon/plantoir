@@ -2950,7 +2950,7 @@ is new on every run, plain runs included. They are outside first-publish
 mode, so they were not changed. The local preview is never asked again.
 
 **Windows' two arguments.** `verify-deploy.ps1` reads `check_page_links`' program
-out of this file (`Get-PageLinksProgram`) and runs it with the base address
+out of this file (`Get-PageLinksProgram`) and, until #877, ran it with the base address
 and the host kind only. The four new arguments (first publish, poll, wait,
 retry log) are therefore optional, and without them the program asks once, as
 before. A self-test case extracts the program with the `.ps1`'s own regular
@@ -2980,8 +2980,21 @@ over `origin/dev`'s `fetch_headers`, `check_engine`, `check_page_links` and
 case and the plain run pass either way. Rejected: retrying in the caller with a loop of its own (a
 second rule to keep in step with #740's), and a single long wait before
 `check_engine` (a guessed duration; the two runs show the edges disagree
-request by request). **Windows owes the same** for `verify-deploy.ps1
--FirstPublish` (#743's counterpart): the windows issue says what.
+request by request).
+
+**Windows since #877 (2026-12-23).** `verify-deploy.ps1 -FirstPublish` asks the
+same pages and links again: `Get-CheckedResponse` has the three wants,
+`Check-Engine` and `Check-PageLinks` have the one deadline per call, and the
+page-links program is given its five optional arguments (`false` first on a
+plain run, which still asks once: #762 on Windows is #917). The front page's
+no-COEP check and the page's CSP check fail on any answer but 200, on every
+run. `-SelfTest` runs the real checks against a copy of `whole.py`. Its cases
+about `Check-Engine`'s deadlines run on time of their own (`Start-NsClock` and
+`Wait-NsPoll` are functions so that the self-test can replace them): only the
+wait between two asks passes any, so a slow machine cannot change which fetches
+are asked again, and the page that never comes must show all three of its
+fetches asked to the end. One case is Windows' alone so far: the front page
+answering 522 twice inside `Check-Engine`, then passing.
 
 **A plain run asks again too, counted (#762, 2026-11-13).** Seen at the
 v1.9.3 gate (2026-11-10, `dev` 1d32c3ef5, the scratch folder's ADA1O section
