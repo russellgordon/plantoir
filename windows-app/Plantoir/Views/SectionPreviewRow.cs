@@ -61,7 +61,13 @@ internal sealed class SectionPreviewRow
         AutomationProperties.SetAutomationId(_scroller, "sectionPreviews");
         // The page outlives the row, which is made anew whenever the form is.
         _scroller.Loaded += (_, _) => { _page.ViewChanged -= PageMoved; _page.ViewChanged += PageMoved; };
-        _scroller.Unloaded += (_, _) => { _page.ViewChanged -= PageMoved; _pageIsGoingTo = null; };
+        _scroller.Unloaded += (_, _) =>
+        {
+            // WinUI can raise a late Unloaded for a view still on screen.
+            if (_scroller.IsLoaded) return;
+            _page.ViewChanged -= PageMoved;
+            _pageIsGoingTo = null;
+        };
         _scroller.SizeChanged += (_, _) =>
         {
             if (_hasBeenLaidOut) return;
