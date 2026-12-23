@@ -588,23 +588,34 @@ public static class FormBuilders
     /// The box for a club's short label: it takes no 13th character
     /// (<see cref="ClubShortLabel"/>; TextBox.MaxLength counts UTF-16 units,
     /// so an emoji would be two). Text that Plantoir itself puts there is
-    /// <paramref name="setting"/>'s and is never cut.
+    /// <paramref name="setting"/>'s and is never cut, and neither is a text the
+    /// box has already held: the box's own Undo arrives here as typing does.
     /// </summary>
     public static TextBox ClubShortLabelBox(string text, Func<string>? setting = null)
     {
         var box = new TextBox { Text = text };
+        var held = new HashSet<string>(StringComparer.Ordinal) { text };
         // What the box is to hold instead of what was just put in it, and where the caret goes.
         (string Kept, int Caret)? instead = null;
         box.BeforeTextChanging += (_, args) =>
         {
             instead = null;
             string typed = args.NewText;
-            if (setting is not null && typed == setting()) return;
+            if (held.Contains(typed)) return;
+            if (setting is not null && typed == setting())
+            {
+                held.Add(typed);
+                return;
+            }
             // The box still has its text from before the edit, but its caret is
             // already where the edit puts it (measured, 2026-12-23).
             string afterTheCaret = typed[Math.Min(typed.Length, box.SelectionStart + box.SelectionLength)..];
             string kept = ClubShortLabel.Held(typed, box.Text, afterTheCaret);
-            if (kept == typed) return;
+            if (kept == typed)
+            {
+                held.Add(typed);
+                return;
+            }
             if (kept == box.Text) args.Cancel = true;   // the typing is not taken, and the caret stays
             else instead = (kept, kept.EndsWith(afterTheCaret, StringComparison.Ordinal) ? kept.Length - afterTheCaret.Length : kept.Length);
         };
