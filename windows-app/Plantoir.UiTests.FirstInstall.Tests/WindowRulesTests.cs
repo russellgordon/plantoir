@@ -76,6 +76,20 @@ public class WindowRulesTests
     }
 
     [Fact]
+    public void AWindowThatOutlastsItsGraceIsGivenThatCause()
+    {
+        // Titled, with no menu bar: what the message calls a missing menu bar (#996).
+        var titled = Window("Course Notes", "WinUIDesktopWin32WindowClass", "Plantoir", "words");
+        Assert.Equal("settling-window", WindowRules.UnexpectedCause(Stage.Preview, titled));
+        Assert.Equal("settling-window", WindowRules.UnexpectedCause(Stage.Preview, Window("", "", "Plantoir", "Minimize")));
+        // Never in a grace state: during the install, an error box, another program's.
+        Assert.Equal("unexpected-window", WindowRules.UnexpectedCause(Stage.Install, titled));
+        Assert.Equal("unexpected-window", WindowRules.UnexpectedCause(Stage.Preview, Window("Plantoir", "#32770", "Plantoir", "words")));
+        Assert.Equal("unexpected-window", WindowRules.UnexpectedCause(Stage.Preview, Window("Course Notes", "WinUIDesktopWin32WindowClass", "Notepad", "words")));
+        Assert.Equal("empty-window", WindowRules.UnexpectedCause(Stage.Preview, Window("", "Other", "Notepad")));
+    }
+
+    [Fact]
     public void AnyOtherTopLevelWindowOfPlantoirEndsTheRun()
     {
         var other = Window("Plantoir", "#32770", "Plantoir", "Plantoir | Something went wrong | OK");

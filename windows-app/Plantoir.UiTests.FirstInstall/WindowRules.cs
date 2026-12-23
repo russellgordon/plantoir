@@ -37,11 +37,14 @@ internal enum Verdict
     /// </summary>
     Empty,
     /// <summary>
-    /// A window of Plantoir's whose class or title UI Automation cannot read
+    /// A window of Plantoir's whose class or menu bar UI Automation cannot read
     /// yet (a window being created), or a dialog at the working-folder step
     /// that does not yet hold the folder picker's controls: judged again at
     /// the next look, and unexpected if it is still so after
-    /// <see cref="WindowRules.SettlingLimit"/>.
+    /// <see cref="WindowRules.SettlingLimit"/>. A Settings or assistant window
+    /// has no menu bar either, so one that opens and closes by itself inside
+    /// that limit is only written to the log; accepted (#996), since one still
+    /// open ends the run.
     /// </summary>
     Settling,
     /// <summary>Not on this stage's list: the run ends, naming it.</summary>
@@ -154,6 +157,23 @@ internal static class WindowRules
         ("prl_cc", "", false), ("prl_tools", "", false), ("prl_tools_service", "", false),
         ("ApplicationFrameHost", "Windows.UI.Core.CoreWindow", true),
     };
+
+    /// <summary>A window of Plantoir's that may be its main one, not yet readable as it.</summary>
+    private static bool MayBePlantoirBeingDrawn(Stage stage, WindowFacts window) =>
+        stage is Stage.InstallFinished or Stage.OpenPlantoir or Stage.WorkingFolder or Stage.ExampleCourse or Stage.Preview or Stage.FinalWatch
+        && Is(window.Process, "Plantoir")
+        && (window.Class.Length == 0 || window.Class == PlantoirWindowClass);
+
+    /// <summary>
+    /// The fixed word for an unexpected window, for result.txt: one that
+    /// outlasted the Empty grace (no title, no words) or Plantoir's Settling
+    /// grace (whatever its title, #996), or any other.
+    /// </summary>
+    public static string UnexpectedCause(Stage stage, WindowFacts window)
+    {
+        if (window.Title.Length == 0 && window.Words.Length == 0) return "empty-window";
+        return MayBePlantoirBeingDrawn(stage, window) ? "settling-window" : "unexpected-window";
+    }
 
     /// <summary>How long a <see cref="Verdict.Settling"/> window may stay unreadable before it is unexpected.</summary>
     public static readonly TimeSpan SettlingLimit = TimeSpan.FromSeconds(20);
@@ -496,9 +516,7 @@ internal static class WindowRules
         // 2026-11-18-102329 read its main window, a second after launch, with
         // no class and no title, showing only its caption buttons ("Minimize |
         // Maximize | Close"). Judged again until it reads as what it is.
-        if (stage is Stage.InstallFinished or Stage.OpenPlantoir or Stage.WorkingFolder or Stage.ExampleCourse or Stage.Preview or Stage.FinalWatch
-            && Is(window.Process, "Plantoir")
-            && (window.Class.Length == 0 || window.Class == PlantoirWindowClass))
+        if (MayBePlantoirBeingDrawn(stage, window))
             return seenFor < SettlingLimit ? Judgement.Of(Verdict.Settling)
                                            : Judgement.Of(Verdict.Unexpected, $"still without a readable class or Plantoir's menu bar after {SettlingLimit.TotalSeconds:0} s");
 

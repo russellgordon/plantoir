@@ -1417,9 +1417,15 @@ public sealed partial class MainWindow : Window
 
     // ---- State switching -------------------------------------------------
 
+    /// <summary>
+    /// Whether a working folder is open: a folder only chosen, not set up yet
+    /// or with a problem, is not, and the window asks for one instead.
+    /// </summary>
+    private bool HasAWorkingFolderOpen => Workspace.State == WorkspaceState.Ready && Workspace.WorkspaceProblem is null;
+
     public void ApplyState()
     {
-        bool ready = Workspace.State == WorkspaceState.Ready && Workspace.WorkspaceProblem is null;
+        bool ready = HasAWorkingFolderOpen;
         Picker.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
         SplitView.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
         PathBar.Visibility = Workspace.WorkspacePath is null ? Visibility.Collapsed : Visibility.Visible;

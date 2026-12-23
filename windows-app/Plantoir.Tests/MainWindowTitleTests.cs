@@ -85,6 +85,26 @@ public class MainWindowTitleTests
     }
 
     [Fact]
+    public void AnAnswerForAFolderNoLongerShownIsDropped()
+    {
+        var name = new TitleFolderName();
+        Assert.True(name.Show(@"C:\x\First"));
+        Assert.Equal("First", name.Shown);
+        Assert.True(name.Answer(@"C:\x\First", "First, as named"));
+        Assert.Equal("First, as named", name.Shown);
+        Assert.False(name.Show(@"C:\x\First"));   // the same folder: its answer stays
+        Assert.Equal("First, as named", name.Shown);
+
+        Assert.True(name.Show(@"C:\x\Second"));
+        Assert.False(name.Answer(@"C:\x\First", "First, late"));
+        Assert.Equal("Second", name.Shown);
+
+        name.Show(null);
+        Assert.False(name.Answer(@"C:\x\Second", "Second, late"));
+        Assert.Null(name.Shown);
+    }
+
+    [Fact]
     public void AnOrdinaryFolderIsNamedAsFileExplorerNamesIt()
     {
         string parent = Directory.CreateTempSubdirectory("main-window-title-tests").FullName;

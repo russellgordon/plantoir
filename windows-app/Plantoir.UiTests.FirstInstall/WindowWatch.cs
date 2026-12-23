@@ -319,7 +319,7 @@ internal sealed class WindowWatch
                                           "blocked", window.Process).Seen(firstSeen);
                 case Verdict.Unexpected:
                     throw Stopped.Product($"an unexpected window appeared at {Stage}: {window}{(judgement.Kind.Length > 0 ? " (" + judgement.Kind + ")" : "")}, saying \"{facts.Words}\" [screenshot {Program.Shot("unexpected")}]",
-                                          UnexpectedCause(facts), window.Process).Seen(firstSeen);
+                                          WindowRules.UnexpectedCause(Stage, facts), window.Process).Seen(firstSeen);
             }
             if (judgement.Kind == "plantoir content") contentWindows.Add(window.Element);
             if (_allowedSeen.Add($"{Stage}|{window.Handle}"))
@@ -347,19 +347,6 @@ internal sealed class WindowWatch
             _record.Succeeded(readAt);
         }
         Interlocked.Increment(ref _looks);
-    }
-
-    /// <summary>
-    /// The fixed word for an unexpected window, for result.txt: one that
-    /// outlasted the Empty grace (no title, no words) or Plantoir's Settling
-    /// grace, or any other.
-    /// </summary>
-    private static string UnexpectedCause(WindowFacts facts)
-    {
-        if (facts.Title.Length == 0 && facts.Words.Length == 0) return "empty-window";
-        if (string.Equals(facts.Process, "Plantoir", StringComparison.OrdinalIgnoreCase)
-            && (facts.Class.Length == 0 || facts.Class == "WinUIDesktopWin32WindowClass" && facts.Title.Length == 0)) return "settling-window";
-        return "unexpected-window";
     }
 
     /// <summary>What the rules see of a window; its menu bar, once found, is remembered (<see cref="_mainWindows"/>).</summary>

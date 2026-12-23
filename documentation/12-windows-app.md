@@ -7731,7 +7731,10 @@ follow the system.
 `MainWindowTitle.For` (Core) is the contract's rule
 (`publishedFreshness.windowTitle`): "ICS3U Section 1", then " — Edited"; a
 selected course's code as shown; the working folder's name when neither is
-selected or the course is gone; "Plantoir" with no folder open.
+selected or the course is gone; "Plantoir" with no folder open. A folder only
+chosen (not a working folder, not set up yet, or with a problem) is not open:
+the title goes by `ApplyState`'s own test (`HasAWorkingFolderOpen`), so it says
+"Plantoir" whenever the page asks for a working folder.
 `MainWindow.ShowTitle` (`MainWindow.Title.cs`) says it again when the folder,
 the courses, the selection or the section's marker changes. The marker left
 the section page's heading, which now always reads "ICS3U-S1".
