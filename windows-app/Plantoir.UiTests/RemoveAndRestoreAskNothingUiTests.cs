@@ -55,8 +55,8 @@ public class RemoveAndRestoreAskNothingUiTests
         Assert.True(Gone(app, "sidebar-ICS3U-section1"), "the course did not fold");
 
         var archived = app.Find("archivedGroup", "the Archived group");
-        app.ClickMiddleOf(archived);
-        Press(app, VirtualKeyShort.RIGHT);
+        if (archived.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
+            archived.Patterns.ExpandCollapse.Pattern.Expand();
         var row = Retry.WhileNull(() => app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.TreeItem))
                                               .FirstOrDefault(item => (item.Properties.AutomationId.ValueOrDefault ?? "").StartsWith("archived-", StringComparison.Ordinal)),
                                   Patience).Result;
