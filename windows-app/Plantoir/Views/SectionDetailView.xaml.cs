@@ -1768,7 +1768,12 @@ public sealed partial class SectionDetailView : UserControl
             // for a stop or building, is the build; this start does nothing.
             // It used to release that start's lease and overwrite its build
             // record, which nothing then ended, so quitting asked for ever.
-            if (SaidAStartIsAlreadyUnderWay()) return;
+            var meets = _stopsUnderWay > 0 ? PreviewStarts.PressMeets.AStopUnderWay : PreviewStarts.PressMeets.AStartUnderWay;
+            if (SaidAStartIsAlreadyUnderWay())
+            {
+                decided.TrySetResult(PreviewStarts.AnswerToARebuildThatMet(meets, _course.Code, _sectionNumber.ToString()));
+                return;
+            }
             // Never while this app saves a copy of the course (873-9d3, the mac's
             // AssistToolRunner 2794): the sentence handed back, no dialog, before
             // anything is stopped or started.

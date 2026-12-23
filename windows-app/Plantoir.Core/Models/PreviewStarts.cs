@@ -99,6 +99,12 @@ public static class PreviewStarts
         return PressMeets.Nothing;
     }
 
+    /// <summary>
+    /// What the assistant's rebuild is answered when its press met something
+    /// and so started nothing itself (#1125).
+    /// </summary>
+    public static string? AnswerToARebuildThatMet(PressMeets meets, string course, string section) => null;
+
     /// <summary>What a start took, or why it was refused.</summary>
     public sealed record Outcome(PreviewLeases.Lease? Lease, IDisposable? Record, string? Refusal);
 
