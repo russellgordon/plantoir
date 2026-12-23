@@ -1088,6 +1088,9 @@ def remake_pages_project_if_gone(token: str, account_id: str, name: str) -> dict
             "POST", f"/accounts/{account_id}/pages/projects", token,
             {"name": name, "production_branch": "main"},
         )
+    except CloudflareAccountFull:
+        # Whatever status it came with (#723).
+        raise
     except RuntimeError as e:
         # A 409 means the name is taken in this account — the project EXISTS
         # and the 404 was spurious (eventual consistency), so the upload can

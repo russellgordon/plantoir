@@ -89,8 +89,22 @@ STALE_SECONDS = 600
 CREDENTIAL_ROOT = Path("/tmp")
 
 PROOF_SECONDS = 60
-STOP_SECONDS = 60
 CLOSE_SECONDS = 60
+# The main address goes on giving the version before now and then for about
+# 36 s, with up to 24 s of good answers between (measured 2026-12-23,
+# watchedAddresses.mainAddress): so it is watched for at least
+# MAIN_WATCHED_SECONDS, the last MAIN_CLOSED_SECONDS of them all closed, and
+# given up on at MAIN_GIVE_UP_SECONDS.
+MAIN_WATCHED_SECONDS = 60
+MAIN_CLOSED_SECONDS = 30
+MAIN_GIVE_UP_SECONDS = 90
+# A new project's copies have no certificate of their own for its first 120
+# to 135 s (measured), so until it is this old no answer from one is waited
+# out rather than given up on.
+NEW_PROJECT_SETTLED_SECONDS = 150
+# How long a share without a password looks at the copies on the list, only
+# to take off it those that are closed.
+TIDY_SECONDS = 4
 PROOF_EVERY = 2
 # How many answers in a row must agree before an address is called closed
 # (#1087, each address counted by itself): while Cloudflare is slow, one of its servers can say an address is
@@ -332,6 +346,9 @@ def make_project(token: str, account: str, course: str, year: int) -> dict:
                 "production_branch": "main",
                 "deployment_configs": fail_closed_configs(),
             })
+        except deploy.CloudflareAccountFull:
+            # Whatever status it came with: another name would not help.
+            raise
         except RuntimeError as error:
             if "error 409" in str(error):
                 last_error = error
@@ -403,7 +420,23 @@ def network_is_up(token: str, account: str, name: str) -> bool:
         return False
 
 
-def what_the_address_says(address: str, token: str, account: str, name: str) -> str:
+class Turn:
+    """One round of looks. Whether the network is up is asked at most once in
+    it, however many names do not resolve."""
+
+    def __init__(self, token: str, account: str, name: str):
+        self.token = token
+        self.account = account
+        self.name = name
+        self.up = None
+
+    def network_is_up(self) -> bool:
+        if self.up is None:
+            self.up = network_is_up(self.token, self.account, self.name)
+        return self.up
+
+
+def what_the_address_says(address: str, turn: Turn) -> str:
     """What a visitor with no password meets, in one word: "opens" (a 200),
     "asks" (a 401), "noPage" (a 404), "gone" (522 or 530, or no such name
     while the network is up), and "unknown" for everything else: no answer, a
@@ -419,7 +452,7 @@ def what_the_address_says(address: str, token: str, account: str, name: str) -> 
         return "noPage"
     if status in GONE_STATUSES:
         return "gone"
-    if headers.get(GONE_KEY) and network_is_up(token, account, name):
+    if headers.get(GONE_KEY) and turn.network_is_up():
         return "gone"
     return "unknown"
 
@@ -427,8 +460,9 @@ def what_the_address_says(address: str, token: str, account: str, name: str) -> 
 # What counts as closed, and what as still open (watchedAddresses in the
 # contract). Every other word means Plantoir does not know.
 # A copy's own address answers 404 once Cloudflare has deleted the copy
-# (measured); a main address never does, so there a 404 proves nothing.
-PASSWORD_CLOSED = ("asks", "noPage", "gone")
+# (measured); a main address has not been seen to, so there it is unknown.
+PASSWORD_CLOSED_MAIN = ("asks", "gone")
+PASSWORD_CLOSED_COPY = ("asks", "noPage", "gone")
 PASSWORD_OPEN = ("opens",)
 STOP_CLOSED_COPY = ("noPage", "gone")
 STOP_CLOSED_MAIN = ("gone",)
@@ -436,60 +470,107 @@ STOP_OPEN = ("opens", "asks", "answers")
 
 
 class Watched:
-    """One address being watched until it is seen to be closed."""
+    """One address being watched until it is seen to be closed. `settles` is
+    for a main address whose earlier version may have been open: three closed
+    answers are not enough there (watchedAddresses.mainAddress)."""
 
-    def __init__(self, address: str, closed: tuple, opened: tuple):
+    def __init__(self, address: str, closed: tuple, opened: tuple, settles: bool = False):
         self.address = address
         self.closed = closed
         self.opened = opened
+        self.settles = settles
         self.agreeing = 0
+        self.closed_since = None
         self.seen_open = False
+        self.is_closed = False
 
-    def look(self, token: str, account: str, name: str) -> None:
-        word = what_the_address_says(self.address, token, account, name)
+    def look(self, turn: Turn, start: float) -> None:
+        looked_at = now()
+        word = what_the_address_says(self.address, turn)
         if word in self.closed:
+            if self.agreeing == 0:
+                self.closed_since = looked_at
             self.agreeing += 1
             self.seen_open = False
+            if self.agreeing >= AGREEING_ANSWERS and self.has_settled(start, looked_at):
+                self.is_closed = True
             return
         self.agreeing = 0
-        # An answer Plantoir cannot read leaves the last one it could.
+        # An answer Plantoir cannot read leaves the last one it could, but a
+        # main address is then no longer known to be closed.
         if word in self.opened:
             self.seen_open = True
+        if self.seen_open or self.settles:
+            self.is_closed = False
 
-    def is_closed(self) -> bool:
-        return self.agreeing >= AGREEING_ANSWERS
+    def has_settled(self, start: float, looked_at: float) -> bool:
+        if not self.settles:
+            return True
+        return looked_at - start >= MAIN_WATCHED_SECONDS and looked_at - self.closed_since >= MAIN_CLOSED_SECONDS
 
 
-def wait_until_closed(watched: list, seconds: float, token: str, account: str, name: str) -> list:
-    """Looks at every address every PROOF_EVERY seconds until each has given
-    AGREEING_ANSWERS closed answers in a row, for up to `seconds`. Returns the
-    ones not seen to be closed, empty when all were. "Could not check" is
-    never "closed": an answer that is neither starts that address's count
-    again (#1087)."""
+def not_closed(watched: list) -> list:
+    out = []
+    for item in watched:
+        if not item.is_closed:
+            out.append(item)
+    return out
+
+
+def wait_until_closed(watched: list, seconds: float, token: str, account: str, name: str,
+                      silent_until: float = 0) -> list:
+    """Looks at every address every PROOF_EVERY seconds until all are closed
+    together, for up to `seconds`; one already closed is looked at again, and
+    counts as open again if it opens. Returns the ones not seen to be closed,
+    empty when all were. "Could not check" is never "closed": an answer that
+    is neither starts that address's count again (#1087). `silent_until` lets
+    the wait run on, up to that many seconds, while all that is missing is
+    copies that give no answer Plantoir can read."""
     start = now()
     while True:
-        waiting = []
-        for item in watched:
-            if not item.is_closed():
-                waiting.append(item)
+        turn = Turn(token, account, name)
         failing = False
-        for item in waiting:
+        for item in watched:
             # Several slow addresses must not stretch the minute; a wait of
             # no seconds still looks at each of them once.
-            if failing and seconds > 0 and now() - start >= seconds:
+            if failing and seconds > 0 and now() - start >= max(seconds, silent_until):
                 break
-            item.look(token, account, name)
+            item.look(turn, start)
             if item.agreeing == 0:
                 failing = True
-        remaining = []
-        for item in waiting:
-            if not item.is_closed():
-                remaining.append(item)
+        remaining = not_closed(watched)
         if not remaining:
             return []
-        if failing and now() - start >= seconds:
-            return remaining
+        elapsed = now() - start
+        if elapsed >= seconds:
+            silent_copies_only = True
+            on_their_way = True
+            for item in remaining:
+                if item.settles or item.seen_open:
+                    silent_copies_only = False
+                if item.settles or item.agreeing == 0:
+                    on_their_way = False
+            # Copies part way through their three answers are let finish.
+            if not on_their_way and not (silent_copies_only and elapsed < silent_until):
+                return remaining
         sleep(PROOF_EVERY)
+
+
+def utc_now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def seconds_until_settled(project: dict | None) -> float:
+    """How long until a project is NEW_PROJECT_SETTLED_SECONDS old, by the
+    moment Cloudflare says it was made; 0 when it does not say."""
+    made = str((project or {}).get("created_on") or "")
+    try:
+        moment = dt.datetime.strptime(made[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return 0
+    left = NEW_PROJECT_SETTLED_SECONDS - (utc_now() - moment).total_seconds()
+    # Never more than a new project needs, whatever this computer's clock says.
+    return max(0, min(left, NEW_PROJECT_SETTLED_SECONDS))
 
 
 def merged(*lists) -> list:
@@ -894,14 +975,22 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
     old_copies = record["oldCopies"]
     shown_protected = False
     if protected:
-        watched = [Watched(address, PASSWORD_CLOSED, PASSWORD_OPEN)]
+        # Only a version before this one that may have been open can still be
+        # given by the main address: a first share has none, and one that
+        # asked for a password is no different to a visitor without it.
+        was_open = bool((marker or {}).get("address")) and (marker or {}).get("protected") is not True
+        watched = [Watched(address, PASSWORD_CLOSED_MAIN, PASSWORD_OPEN, settles=was_open)]
         for copy in record.get("notSeenClosed") or []:
             if copy != address:
-                watched.append(Watched(copy, PASSWORD_CLOSED, PASSWORD_OPEN))
+                watched.append(Watched(copy, PASSWORD_CLOSED_COPY, PASSWORD_OPEN))
         # A share the address did not prove is not waited for: it is not
         # called protected whatever the copies say, and a copy leaves the
         # list only on its three closed answers, as ever.
-        remaining = wait_until_closed(watched, CLOSE_SECONDS if proven else 0, token, account, name)
+        if proven:
+            remaining = wait_until_closed(watched, MAIN_GIVE_UP_SECONDS if was_open else CLOSE_SECONDS,
+                                          token, account, name, silent_until=seconds_until_settled(project))
+        else:
+            remaining = wait_until_closed(watched, 0, token, account, name)
         still_open = []
         for item in remaining:
             if item.seen_open:
@@ -923,6 +1012,17 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
             say_still_open(course)
             return 1
         proven = shown_protected
+    elif proven and record.get("notSeenClosed"):
+        # Open plans updated often would otherwise add an address each time.
+        watched = []
+        for copy in record["notSeenClosed"]:
+            watched.append(Watched(copy, STOP_CLOSED_COPY, STOP_OPEN))
+        del record["notSeenClosed"]
+        left = []
+        for item in wait_until_closed(watched, TIDY_SECONDS, token, account, name):
+            left.append(item.address)
+        if left:
+            record["notSeenClosed"] = left
     write_marker(path, record)
     if not proven:
         if protected:
@@ -979,6 +1079,10 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
     name = marker["name"]
     address = marker.get("address") or f"https://{marker.get('subdomain') or name + '.pages.dev'}/"
     # Asked for before anything is deleted: afterwards Cloudflare has no list.
+    try:
+        project = cloudflare_api("GET", project_path(account, name), token)
+    except Exception:
+        project = None
     listed = every_copys_address(token, account, name)
     if listed is None:
         say_stop_failed(course, year, address)
@@ -1020,10 +1124,11 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
         return 1
     # A stop that cannot tell keeps the marker, the row and the saved
     # password (fix review M2).
-    watched = [Watched(address, STOP_CLOSED_MAIN, STOP_OPEN)]
+    watched = [Watched(address, STOP_CLOSED_MAIN, STOP_OPEN, settles=True)]
     for copy in copies:
         watched.append(Watched(copy, STOP_CLOSED_COPY, STOP_OPEN))
-    remaining = wait_until_closed(watched, STOP_SECONDS, token, account, name)
+    remaining = wait_until_closed(watched, MAIN_GIVE_UP_SECONDS, token, account, name,
+                                  silent_until=seconds_until_settled(project))
     if remaining:
         still_open = []
         for item in remaining:

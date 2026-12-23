@@ -2458,13 +2458,13 @@ and nothing reads a name of that shape.
 stopped resolving after about 100 s, and never answered 200 again in 3
 minutes. So Stop Sharing says stopped only on an answer that PROVES the site is gone
 (`stopCases`): 522 or 530, or the name no longer resolving while Cloudflare's
-API still answers, fetched every 2 s for up to 60 s, and only on THREE such
-answers in a row from the main address and from every copy's own (#1087). A 404 from the delete proves nothing on its own, because the
+API still answers, fetched every 2 s: three such answers in a row from every
+copy's own address, and a longer watch of the main one (#1087, below). A 404 from the delete proves nothing on its own, because the
 token or `--account` may now reach another account while the site in the
 first is still up (review M5); and no answer at all, a school filter's 403, a
 5xx or a 404 from the address prove nothing either (fix review M2: the first
 fix read all of those as stopped, and deploy.sh then deleted the saved
-password). Not proven at 60 s:
+password). Not proven at 90 s:
 `words.stopUnconfirmedTitle` and the two sentences after it (the first of them
 `stopNotCheckedMessage` when no address was seen open), the marker kept as
 `stopping`, the bar's banner with Try Again (which stops again without asking a
@@ -2480,9 +2480,23 @@ deploy check saw two things said too soon: a password was on while the open
 copy's own address still answered 200 to a visitor with none, and Stop Sharing
 had stopped while the main address still answered (it closed within 30 s). One
 "gone" answer comes from one of Cloudflare's servers, and a delete it has
-accepted takes a while to reach the rest. So both now need three agreeing
-answers in a row, 2 s apart (about 4 s more on a good day), for up to a minute
-(Russell's ruling 103: a minute, not five).
+accepted takes a while to reach the rest. So a copy's own address needs three
+agreeing answers in a row, 2 s apart.
+
+**The main address needs longer, by a measurement** (2026-12-23, real service,
+#992): after a roll-back it gave the version before, already deleted, now and
+then for up to about 36 s, with up to 24 s of good answers between, in one run
+of four. So it is watched for at least 60 s, the last 30 s all closed (an
+unknown answer starts them again), and given up on at 90 s
+(`watchedAddresses.mainAddress`). A bare minute is not enough: a bad answer at
+58 s would be called closed 6 s later. Every Stop Sharing takes at least a
+minute for this, and so does a password added to plans that were open; a first
+share, and new plans behind a password that was already on, do not. A copy's
+own address closed within 2 s and stayed closed, so it keeps the shorter rule.
+
+A new project's copies fail the secure handshake for 120 to 135 s, which is
+unknown and never closed. While that is all that is missing, the wait runs on
+until the project is 150 s old, by the `created_on` Cloudflare gives.
 
 **The rule that decides every case: "could not check" is never "gone".** What
 each answer means is `watchedAddresses`: closed, open, or unknown, and unknown
@@ -2495,10 +2509,11 @@ A protected share looks, as a visitor with no password, at its main address and
 at every address in the marker's `notSeenClosed`: each older copy's own address
 (`url` in Cloudflare's list), written there BEFORE its delete, because
 Cloudflare then lists it no longer. Every share and every Stop Sharing carries
-that list on, a share without a password included, and only three closed
+that list on, a share without a password included (it looks for about 4 s, to
+take off the closed ones, so the list does not grow), and only three closed
 answers take an address off it, so neither a Cancel nor a silent network can
 lose a copy. Until all are closed the marker says `sending` and not protected.
-At the end of the minute: an address last seen open is named in `stillOpen`,
+At the end of the wait: an address last seen open is named in `stillOpen`,
 the refusal key is `stillOpenWithoutPassword`, and the bar shows the
 `words.stillOpen…` banner, whose Try Again is Share Again; with none seen open
 it is `notProtectedYet`, and the bar's "did not finish". A copy Cloudflare
@@ -2509,11 +2524,13 @@ again, so its banner names Stop Sharing and no Try Again.
 Stop Sharing asks for every copy's own address before it deletes anything; when
 Cloudflare will not list them it deletes nothing and says it failed.
 
-**Not measured:** what a copy's own address answers once its whole project is
-deleted, and for how long. A made-up name under a project that never existed
-does not resolve (2026-12-23). If such an address gives no answer at all for the
-first minute, an ordinary Stop Sharing ends in "could not check" and its Try
-Again closes it: the next real deploy check should look.
+**Not measured** (it needs a real account and Russell's leave; ten runs or more
+of each, the main address and the copy's own asked twice a second for three
+minutes, noting the last 200 without a password and the longest good gap before
+it): an open share, then a protected one, then the delete of the open copy; the
+delete of a whole project, and what the copy's own address answers then; the
+same delete within two minutes of a first share. A made-up name under a project
+that never existed does not resolve (2026-12-23).
 
 Not measured: a slow day itself. The rules were tested against a stand-in
 Cloudflare (`StillOpenTests`, `VerifiedStopTests`); the real deploy check runs

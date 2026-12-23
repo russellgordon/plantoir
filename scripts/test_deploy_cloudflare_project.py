@@ -120,6 +120,13 @@ class TheAccountIsFull(unittest.TestCase):
                 self.ask(refusal(400, code, words))
             self.assertNotIsInstance(caught.exception, deploy.CloudflareAccountFull)
 
+    def test_it_is_told_apart_from_a_name_taken(self):
+        with mock.patch.object(deploy, "cloudflare_api", side_effect=[
+                RuntimeError("Cloudflare API error 404: Project not found."),
+                deploy.CloudflareAccountFull("Cloudflare API error 409: (its own words)")]):
+            with self.assertRaises(deploy.CloudflareAccountFull):
+                deploy.remake_pages_project_if_gone("t", "a", "x")
+
     def test_a_deploy_says_the_contracts_lines(self):
         rules = json.loads((Path(__file__).resolve().parents[1] / "contracts" / "app-rules.json")
                            .read_text(encoding="utf-8"))

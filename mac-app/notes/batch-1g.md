@@ -16,3 +16,8 @@ Started 13:47; hard stop 16:47. Branch `batch/1g-web-hosts` from `dev` 7eb114a4c
 - **#723 built**: `deploy.CloudflareAccountFull` on code 8000027, the deploy's lines, `FailureExplainer.cloudflareAccountFullExplanation`. The code is unproven. Drawing 15's own title and its Open Cloudflare button are not here: the failure sheet's titles are being changed on `batch/1f-macos-floor-grove`.
 - **Words ruled that afternoon**: `stopNotCheckedMessage` (156), `stillOpenAdviceEarlierYear` (169); the trail's reason for `stillOpenWithoutPassword` is kept as written (167). None is left proposed.
 - **For the next real deploy check**: what a copy's own address answers after its whole project is deleted (documentation/07-deployment.md, "Not measured").
+
+## Fix round 2 (2026-12-23, started 16:00)
+
+- R1: the main address is watched for at least 60 s, the last 30 all closed, given up on at 90 s. R2: a new project is waited out to 150 s of age while its copies give no readable answer. R3 to R5 fixed.
+- Shared Python and the contract only; no Swift changed. Each fix was reverted alone and its test seen red. The tests run on a clock of their own.
