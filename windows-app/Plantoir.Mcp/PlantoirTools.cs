@@ -1432,6 +1432,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 pages ?? Array.Empty<string>(), meetings ?? Array.Empty<int>());
 
             bool isRollover = IsARollover(website, rollover);
+            if (isRollover) website = TheWebsiteAnswer(found, number, website);
             string already = $"Every page in {found.Code} Section {number} is already on the day it should be.";
 
             if (!apply)
@@ -1471,7 +1472,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                     // record lines; "new" as the other branch says it.
                     if (workspace.SpeaksFromTheMenu)
                         return Proposing(already + "\n\n" + MenuRolloverPlanLines(found, number, website));
-                    return Proposing(already + "\n\n" + WhatSettlingTheWebsiteWouldDo(website));
+                    return Proposing(already + "\n\n" + WhatSettlingTheWebsiteWouldDo(found, number, website));
                 }
                 // From the menu, a rollover's card says what happens to the
                 // website on EITHER answer, then what is set aside (#954, the
@@ -1520,7 +1521,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             }
 
             var newWebsite = TheWebsiteReleased(found, number, website, rollover);
-            var result = workspace.ApplyReDate(plan, isARollover: IsARollover(website, rollover), newWebsite: newWebsite);
+            var result = workspace.ApplyReDate(plan, isARollover: isRollover, newWebsite: newWebsite);
             // The counts ApplyReDate made from what it WROTE (#357 / mac #343):
             // its first paragraph. Never recomputed here from the plan.
             string summary = result.Message.Split("\n\n")[0];
@@ -1590,12 +1591,37 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         "Last year's details are kept, and any deploy set to happen on its own is turned off.";
 
     /// <summary>What a plan says the website half would do.</summary>
-    private static string WhatSettlingTheWebsiteWouldDo(string website) =>
-        WouldStartANewWebsite(website)
-            ? "Start a new website for this section, so deploying it no longer replaces last " +
-              "year's. Last year's details are kept, and any deploy set to happen on its own " +
-              "is turned off."
-            : "Keep deploying this section to the same website as last year.";
+    private string WhatSettlingTheWebsiteWouldDo(Course course, int sectionNumber, string website)
+    {
+        if (WouldStartANewWebsite(website))
+            return "Start a new website for this section, so deploying it no longer replaces last " +
+                   "year's. Last year's details are kept, and any deploy set to happen on its own " +
+                   "is turned off.";
+        return TheWebsiteRule(course, sectionNumber) switch
+        {
+            RollOverFromTheMenu.Website.NotDeployedYet => AssistWording.MenuRollOverNotDeployedYet,
+            RollOverFromTheMenu.Website.DeploysToAFolder => AssistWording.MenuRollOverDeploysToAFolder,
+            _ => "Keep deploying this section to the same website as last year.",
+        };
+    }
+
+    /// <summary>The Roll Over sheet's website rule, read now.</summary>
+    private RollOverFromTheMenu.Website TheWebsiteRule(Course course, int sectionNumber) =>
+        RollOverFromTheMenu.WebsiteFor(workspace.FolderPath, course, sectionNumber, DateTime.Now.Year);
+
+    /// <summary>
+    /// The website answer a rollover goes by (the mac's <c>websiteAnswer</c>):
+    /// what the call says, or "same" from the assistant's window or an outside
+    /// assistant when the section has no website to keep, since there is then
+    /// nothing to ask (#960; <c>rollOverSheet.theAssistantsWindow</c>).
+    /// </summary>
+    private string TheWebsiteAnswer(Course course, int sectionNumber, string website)
+    {
+        if (AnAnswerWasGiven(website) || workspace.SpeaksFromTheMenu) return website;
+        return TheWebsiteRule(course, sectionNumber) is RollOverFromTheMenu.Website.NotDeployedYet
+                                                     or RollOverFromTheMenu.Website.DeploysToAFolder
+            ? RollOverFromTheMenu.KeepTheSameWebsite : website;
+    }
 
     /// <summary>
     /// What a roll-over says about the records it could not release (#899
@@ -1637,23 +1663,21 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         + AssistWording.RolloverWebsiteNotDecided;
 
     /// <summary>
-    /// Whether this rollover cuts the section loose from its website, decided
-    /// BEFORE its one step (#949 S7b2a): a holder for the release when it
-    /// does, which the step fills, else null. The same choices
-    /// <see cref="SettleTheWebsiteAfterARollover"/> makes after, in the same
-    /// order: kept, kept because a new one would reuse its address (the
-    /// menu), asked, or new.
+    /// What this rollover does with the section's website records, decided
+    /// BEFORE its one step (#949 S7b2a), which changes what is on disk: a
+    /// holder for the release, which the step fills, or null while the question
+    /// is unanswered and for an ordinary re-date. Kept (or kept because a new
+    /// one would reuse its address, the menu): only the records of hosts no
+    /// longer used go (#960). <see cref="SettleTheWebsiteAfterARollover"/>
+    /// says it from this holder.
     /// </summary>
     private AssistWorkspace.WebsiteRelease? TheWebsiteReleased(Course course, int sectionNumber, string website, string rollover)
     {
-        if (!IsARollover(website, rollover)) return null;
-        if (string.Equals(website, "same", StringComparison.OrdinalIgnoreCase)) return null;
-        if (!WouldStartANewWebsite(website)) return null;
-        if (workspace.SpeaksFromTheMenu
-            && RollOverFromTheMenu.WebsiteFor(workspace.FolderPath, course, sectionNumber, DateTime.Now.Year)
-               == RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress)
-            return null;
-        return new AssistWorkspace.WebsiteRelease();
+        if (!IsARollover(website, rollover) || !AnAnswerWasGiven(website)) return null;
+        RollOverFromTheMenu.Website rule = TheWebsiteRule(course, sectionNumber);
+        bool keeps = !WouldStartANewWebsite(website)
+            || (workspace.SpeaksFromTheMenu && rule == RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress);
+        return new AssistWorkspace.WebsiteRelease { KeepsTheWebsite = keeps, Rule = rule };
     }
 
     /// <summary>What the step released, or nothing when none was planned.</summary>
@@ -1693,6 +1717,20 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
         if (string.Equals(website, "same", StringComparison.OrdinalIgnoreCase))
         {
+            // No website to keep: the menu's own sentences, true here too (#960).
+            if (newWebsite?.Rule == RollOverFromTheMenu.Website.NotDeployedYet)
+            {
+                ActivityTrail.Note(ActivityTrail.Event.SectionStartedANewWebsite,
+                    "rolled the section over onto a new website — it was not on a website at the moment",
+                    course.Code, sectionNumber);
+                return AssistWording.MenuRollOverNotDeployedYet;
+            }
+            if (newWebsite?.Rule == RollOverFromTheMenu.Website.DeploysToAFolder)
+            {
+                ActivityTrail.Note(ActivityTrail.Event.SectionKeptItsWebsite,
+                    "kept deploying the section to its folder when rolling it over", course.Code, sectionNumber);
+                return AssistWording.RolloverDeploysToAFolderFromTheMenu;
+            }
             ActivityTrail.Note(
                 ActivityTrail.Event.SectionKeptItsWebsite,
                 "kept last year's website when rolling the section over",
@@ -1786,8 +1824,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     private string SettleTheWebsiteFromTheMenu(Course course, int sectionNumber, string website,
                                                AssistWorkspace.WebsiteRelease? newWebsite)
     {
-        var rule = RollOverFromTheMenu.WebsiteFor(workspace.FolderPath, course, sectionNumber, DateTime.Now.Year);
-        bool wouldReuseItsAddress = rule == RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress;
+        // As the rule stood before the step moved anything (#960).
+        bool wouldReuseItsAddress = newWebsite?.Rule == RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress;
         if (string.Equals(website, "same", StringComparison.OrdinalIgnoreCase)
             || (WouldStartANewWebsite(website) && wouldReuseItsAddress))
         {

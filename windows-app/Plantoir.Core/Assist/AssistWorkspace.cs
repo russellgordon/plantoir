@@ -3089,15 +3089,33 @@ public sealed partial class AssistWorkspace
     /// (a folder in its place, a file shut to readers) is filed under
     /// could-not-read and not planned; one that cannot be moved is found when
     /// the step is made, which refuses the step whole.
+    /// <para><b>A record of a host the course no longer deploys to</b> (#960)
+    /// is set aside with the rest; one that cannot be read or brought in is
+    /// left where it is and never mentioned, since no deploy goes there. One
+    /// that can be read and cannot be moved still refuses the step whole. With
+    /// <paramref name="onlyHostsNotInUse"/>, which a rollover that keeps the
+    /// website passes, those are the ONLY records planned: left in its place,
+    /// one would send a deploy to last year's website, unasked, once a teacher
+    /// adds that host back (on Cloudflare, within the same calendar year, the
+    /// name alone still does: #915). Cases: <c>rollOverSheet.recordsThatCount</c>.</para>
     /// </summary>
-    internal SiteRelease PlanSiteRelease(UndoActionStep step, Course course, int sectionNumber)
+    internal SiteRelease PlanSiteRelease(UndoActionStep step, Course course, int sectionNumber, bool onlyHostsNotInUse = false)
     {
+        bool netlifyIsInUse = WebHostsInUse(course).Contains("netlify");
         var kept = new List<string>();
         var moved = new List<string>();
         var stillPinned = new List<string>();
         var couldNotRead = new List<string>();
-        LegacyRecordsBroughtIn? broughtIn = BringInTheLegacyRecords(course, sectionNumber, stillPinned, couldNotRead);
-        try { return PlanTheRecords(step, course, sectionNumber, kept, moved, stillPinned, couldNotRead) with { BroughtIn = broughtIn }; }
+        // The older record is Netlify's. In use: kept with the website, or
+        // brought in and what fails said. Not in use: what fails is left, unsaid.
+        LegacyRecordsBroughtIn? broughtIn = null;
+        if (!netlifyIsInUse) broughtIn = BringInTheLegacyRecords(course, sectionNumber, [], []);
+        else if (!onlyHostsNotInUse) broughtIn = BringInTheLegacyRecords(course, sectionNumber, stillPinned, couldNotRead);
+        try
+        {
+            return PlanTheRecords(step, course, sectionNumber, onlyHostsNotInUse, kept, moved, stillPinned, couldNotRead)
+                with { BroughtIn = broughtIn };
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Exception said = StoppedAfterTheBringIn(error, broughtIn);
@@ -3107,18 +3125,25 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>The records' ops of <see cref="PlanSiteRelease"/>, once the bring-in is made.</summary>
-    private SiteRelease PlanTheRecords(UndoActionStep step, Course course, int sectionNumber, List<string> kept,
+    private SiteRelease PlanTheRecords(UndoActionStep step, Course course, int sectionNumber, bool onlyHostsNotInUse, List<string> kept,
                                        List<string> moved, List<string> stillPinned, List<string> couldNotRead)
     {
+        HashSet<string> hostsInUse = WebHostsInUse(course);
         string current = Path.Combine(course.DirectoryPath, ".netlify_sites", $"section{sectionNumber}.json");
         string? netlifySite = NetlifyRecords.SiteADeployGoesOnWith(current, LegacyRecords(_folder, course, sectionNumber));
         string stamp = DateText.Invariant(MomentOfTheRollover ?? DateTime.Now, "yyyy-MM-dd_HHmmss");
         var names = new KeptNames();
         foreach (string marker in CurrentMarkers(course, sectionNumber))
         {
-            if (Directory.Exists(marker)) { couldNotRead.Add(NameForTeacher(marker)); continue; }
-            if (!File.Exists(marker)) continue;   // nothing pinning this destination
-            if (NetlifyRecords.BytesOf(marker) is null) { couldNotRead.Add(NameForTeacher(marker)); continue; }
+            bool isInUse = hostsInUse.Contains(marker == current ? "netlify" : "cloudflare_pages");
+            if (isInUse && onlyHostsNotInUse) continue;
+            if (!File.Exists(marker) && !Directory.Exists(marker)) continue;   // nothing pinning this destination
+            // A folder in its place, or bytes that cannot be read.
+            if (NetlifyRecords.BytesOf(marker) is null)
+            {
+                if (isInUse) couldNotRead.Add(NameForTeacher(marker));
+                continue;
+            }
             // Read, and no deploy goes on with a site from it: not the
             // section's website, never moved and never pinned (the mac's
             // round four).
@@ -3133,13 +3158,25 @@ public sealed partial class AssistWorkspace
         // with the records, never in the kept files.
         string sites = Path.Combine(course.DirectoryPath, ".netlify_sites");
         var setAside = new List<string>();
+        bool leftoversStay = onlyHostsNotInUse && hostsInUse.Contains("netlify");
         foreach (string leftover in NetlifyRecords.Leftovers(sites, NetlifyRecords.FromBuiltOutput, sectionNumber))
         {
-            if (NetlifyRecords.BytesOf(leftover) is null) continue;
+            if (leftoversStay || NetlifyRecords.BytesOf(leftover) is null) continue;
             step.MoveAFile(leftover, names.Choose(leftover, stamp), UndoOp.SetAside, todaysUndoKeepsIt: true);
             setAside.Add(leftover);
         }
         return new SiteRelease(kept, stillPinned, couldNotRead) { Moved = moved, SetAside = setAside };
+    }
+
+    /// <summary>The web hosts the course deploys to now, the primary and every additional destination; a folder is not one (#960).</summary>
+    private static HashSet<string> WebHostsInUse(Course course)
+    {
+        var hosts = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var destination in course.Configuration.AllDeployDestinations)
+        {
+            if (destination.Type != "local_folder") hosts.Add(destination.Type);
+        }
+        return hosts;
     }
 
     /// <summary>The section's current records, <c>.netlify_sites</c> then <c>.cloudflare_sites</c>.</summary>
@@ -3308,13 +3345,17 @@ public sealed partial class AssistWorkspace
     /// mac's <c>saidWhenTheRolloverStopped</c>): as any action's
     /// (<see cref="RefusalForAStepThatStopped"/>), after the bring-in is put
     /// back; when it could not wholly be, "Nothing else was changed:" and what
-    /// is still moved.
+    /// is still moved. When everything is back and what stopped it was the old
+    /// website's record of published pages, that sentence whole, with no
+    /// file's name (#958).
     /// </summary>
     internal AssistRefusal RefusalForARolloverThatStopped(Exception error, string what, int section, SiteRelease? released)
     {
         Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn);
         if (said is RolloverStoppedAfterARecordMovedException moved)
             return new AssistRefusal(RolloverStillMovedWording.NothingElseWasChanged(moved.Message));
+        if (LinksChecklist.TheRecordCouldNotBeUpdated(said, section))
+            return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord);
         return RefusalForAStepThatStopped(said, what, section);
     }
 
@@ -3404,14 +3445,19 @@ public sealed partial class AssistWorkspace
     /// <c>DeployCommand.sectionIsPinned</c>; <c>rollOverSheet.factKeys.sectionIsPinned</c>):
     /// a Cloudflare record there; a Netlify record, current or legacy, that
     /// cannot be read (what it names cannot be told); or a site a deploy goes
-    /// on with, by the same rule the release asks.
+    /// on with, by the same rule the release asks. Only a record of a host the
+    /// course deploys to NOW counts (#960): the next deploy does not go to the
+    /// website any other record names. Cases: <c>rollOverSheet.recordsThatCount</c>.
     /// </summary>
     public static bool SectionIsPinned(string workingFolder, Course course, int sectionNumber)
     {
+        HashSet<string> hostsInUse = WebHostsInUse(course);
         List<string> markers = CurrentMarkers(course, sectionNumber);
         string current = markers[0];
         string cloudflare = markers[1];
-        if (File.Exists(cloudflare) || Directory.Exists(cloudflare)) return true;
+        if (hostsInUse.Contains("cloudflare_pages") && (File.Exists(cloudflare) || Directory.Exists(cloudflare))) return true;
+        // What is left to ask is Netlify's: the current record and the older one.
+        if (!hostsInUse.Contains("netlify")) return false;
         List<string> legacies = LegacyRecords(workingFolder, course, sectionNumber);
         foreach (string record in (string[])[current, .. legacies])
         {
@@ -3553,6 +3599,16 @@ public sealed partial class AssistWorkspace
     /// </summary>
     public sealed class WebsiteRelease
     {
+        /// <summary>
+        /// The rollover KEEPS the website (#960): only the section's records of
+        /// hosts the course no longer deploys to are set aside, and a deploy set
+        /// for later stays on. False: every record is, onto a new website.
+        /// </summary>
+        public bool KeepsTheWebsite { get; init; }
+
+        /// <summary>What the website rule said before the step, which changes what is on disk: the reply goes by this, never by asking again.</summary>
+        public RollOverFromTheMenu.Website Rule { get; init; } = RollOverFromTheMenu.Website.Asked;
+
         /// <summary>What was planned and made; null until the step is made.</summary>
         public SiteRelease? Released { get; internal set; }
 
@@ -3744,10 +3800,13 @@ public sealed partial class AssistWorkspace
                     LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
                 // The website records after the fragments, as the contract's
                 // rollOverOntoANewWebsite orders them (#949 S7b2a).
-                if (isARollover && newWebsite is not null) released = PlanSiteRelease(step, course, section);
+                // Keeping the website, only those of hosts not in use (#960).
+                if (isARollover && newWebsite is not null)
+                    released = PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
                 // Its deploys set for later off in the same step, when the
                 // section is cut loose from a website (#949 S7b2b).
-                if (released is { ReleasedAnything: true }) PlanScheduledPublishesOff(step, course, section, newWebsite!);
+                if (released is { ReleasedAnything: true } && !newWebsite!.KeepsTheWebsite)
+                    PlanScheduledPublishesOff(step, course, section, newWebsite);
                 if (plan.AllMeetings.Count > 0)
                 {
                     try
@@ -3796,7 +3855,7 @@ public sealed partial class AssistWorkspace
         if (isARollover && SpeaksFromTheMenu)
             DoneAsTheMenusRollover(recording);
         else if (isARollover && newWebsite is not null)
-            recording.DoneInTwo(TheWebsitesEntry(released, section), TheRecordsMoved(step, released));
+            recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released));
         else
             recording.Done();
 
