@@ -8414,13 +8414,13 @@
     "marker" : {
       "cases" : [
         {
-          "base" : "ICS3U-S1",
-          "expectTitle" : "ICS3U-S1",
+          "base" : "ICS3U Section 1",
+          "expectTitle" : "ICS3U Section 1",
           "hasUnpublishedEdits" : false
         },
         {
-          "base" : "ICS3U-S1",
-          "expectTitle" : "ICS3U-S1 — Edited",
+          "base" : "ICS3U Section 1",
+          "expectTitle" : "ICS3U Section 1 — Edited",
           "hasUnpublishedEdits" : true
         },
         {
@@ -8578,7 +8578,91 @@
         "when" : "a page was restored from a backup that preserved its modification date and its size did not change",
         "why" : "A KNOWN, ACCEPTED false negative, written down so it is not discovered as a surprise. The fingerprint is of file metadata, never of file contents, which is what makes it cheap enough to run whenever a window comes to the front. `cp -p`, `rsync -a`, unzipping a backup and Time Machine all preserve modification dates, so restoring yesterday's version of a page can leave the marker off. The cure - hashing every byte of every page - costs more than the marker is worth. Publishing is never blocked by the marker, so the teacher can always publish anyway."
       }
-    ]
+    ],
+    "windowTitle" : {
+      "courseCases" : [
+        {
+          "courseFolder" : "EXC2O",
+          "courseShown" : "EXC2O",
+          "expectTitle" : "EXC2O",
+          "keptForReference" : false
+        },
+        {
+          "courseFolder" : "ICS3U-2025",
+          "courseShown" : "ICS3U",
+          "expectTitle" : "ICS3U",
+          "keptForReference" : true
+        }
+      ],
+      "note" : "What the main window's title says (#996, ruled on #975 and as D34). Authored, not a readout. The TITLE BAR only: every sentence and panel that says ICS3U-S1 goes on saying it.",
+      "rules" : {
+        "course" : "With a course selected, on any of its tabs, the title is the course's code as a teacher sees it (a reference course shows ICS3U, never ICS3U-2025), and nothing after it.",
+        "noFolderOpen" : "With no working folder open, the title is the app's own name, as it was.",
+        "noneSelected" : "With no course or section selected (nothing, an archive, a backup, All Backups, or a selection that is no longer there), the title is the working folder's name, as the Finder or File Explorer shows it.",
+        "section" : "With a section selected, the title is \"{course} Section {number}\", where {course} is the code a teacher sees (a reference course shows ICS3U, never ICS3U-2025), then marker.suffix when the section has unpublished edits."
+      },
+      "sectionCases" : [
+        {
+          "courseShown" : "EXC2O",
+          "expectTitle" : "EXC2O Section 1",
+          "hasUnpublishedEdits" : false,
+          "sectionNumber" : 1
+        },
+        {
+          "courseShown" : "ICS3U",
+          "expectTitle" : "ICS3U Section 2 — Edited",
+          "hasUnpublishedEdits" : true,
+          "sectionNumber" : 2
+        },
+        {
+          "courseFolder" : "ICS3U-2025",
+          "courseShown" : "ICS3U",
+          "expectTitle" : "ICS3U Section 1",
+          "hasUnpublishedEdits" : false,
+          "keptForReference" : true,
+          "sectionNumber" : 1
+        }
+      ],
+      "selectionCases" : [
+        {
+          "expectTitle" : "Teaching",
+          "selected" : "nothing",
+          "workingFolder" : "Teaching"
+        },
+        {
+          "expectTitle" : "Teaching 2027",
+          "selected" : "nothing",
+          "why" : "The folder was renamed from Teaching: the title says the name it has now.",
+          "workingFolder" : "Teaching 2027"
+        },
+        {
+          "expectTitle" : "Teaching",
+          "selected" : "archive",
+          "workingFolder" : "Teaching"
+        },
+        {
+          "expectTitle" : "Teaching",
+          "selected" : "backup",
+          "workingFolder" : "Teaching"
+        },
+        {
+          "expectTitle" : "Teaching",
+          "selected" : "allBackups",
+          "workingFolder" : "Teaching"
+        },
+        {
+          "expectTitle" : "Teaching",
+          "selected" : "courseNoLongerThere",
+          "why" : "The course that was selected is gone from the working folder.",
+          "workingFolder" : "Teaching"
+        },
+        {
+          "expectTitle" : "Plantoir",
+          "selected" : "nothing",
+          "workingFolder" : null
+        }
+      ]
+    }
   },
   "publishingDestinations" : {
     "deployWithoutAnAccountID" : {

@@ -37,11 +37,14 @@ internal enum Verdict
     /// </summary>
     Empty,
     /// <summary>
-    /// A window of Plantoir's whose class or title UI Automation cannot read
+    /// A window of Plantoir's whose class or menu bar UI Automation cannot read
     /// yet (a window being created), or a dialog at the working-folder step
     /// that does not yet hold the folder picker's controls: judged again at
     /// the next look, and unexpected if it is still so after
-    /// <see cref="WindowRules.SettlingLimit"/>.
+    /// <see cref="WindowRules.SettlingLimit"/>. A Settings or assistant window
+    /// has no menu bar either, so one that opens and closes by itself inside
+    /// that limit is only written to the log; accepted (#996), since one still
+    /// open ends the run.
     /// </summary>
     Settling,
     /// <summary>Not on this stage's list: the run ends, naming it.</summary>
@@ -155,6 +158,23 @@ internal static class WindowRules
         ("ApplicationFrameHost", "Windows.UI.Core.CoreWindow", true),
     };
 
+    /// <summary>A window of Plantoir's that may be its main one, not yet readable as it.</summary>
+    private static bool MayBePlantoirBeingDrawn(Stage stage, WindowFacts window) =>
+        stage is Stage.InstallFinished or Stage.OpenPlantoir or Stage.WorkingFolder or Stage.ExampleCourse or Stage.Preview or Stage.FinalWatch
+        && Is(window.Process, "Plantoir")
+        && (window.Class.Length == 0 || window.Class == PlantoirWindowClass);
+
+    /// <summary>
+    /// The fixed word for an unexpected window, for result.txt: one that
+    /// outlasted the Empty grace (no title, no words) or Plantoir's Settling
+    /// grace (whatever its title, #996), or any other.
+    /// </summary>
+    public static string UnexpectedCause(Stage stage, WindowFacts window)
+    {
+        if (window.Title.Length == 0 && window.Words.Length == 0) return "empty-window";
+        return MayBePlantoirBeingDrawn(stage, window) ? "settling-window" : "unexpected-window";
+    }
+
     /// <summary>How long a <see cref="Verdict.Settling"/> window may stay unreadable before it is unexpected.</summary>
     public static readonly TimeSpan SettlingLimit = TimeSpan.FromSeconds(20);
 
@@ -229,13 +249,20 @@ internal static class WindowRules
     private static bool IsInstaller(WindowFacts window) =>
         window.Process.StartsWith("PlantoirSetup", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The automation id of the main window's menu bar (MainWindow.xaml), which no other window of Plantoir has.</summary>
+    public const string MainWindowMenuBarId = "appMenuBar";
+
     /// <summary>
-    /// Plantoir's main window, by its fixed title (MainWindow.xaml, Title="Plantoir").
-    /// Its other windows (Settings, the assistant's "Revise …") share the class
-    /// and are not part of a first install, so they are not let through by it.
+    /// Plantoir's main window, by its process, its class and its menu bar. Not
+    /// by its title, which names the section, the course or the working folder
+    /// (#996). Its other windows (Settings, the assistant's "Revise …") share
+    /// the class and have no menu bar; they are not part of a first install,
+    /// so they are not let through by it.
     /// </summary>
-    private static bool IsPlantoirMain(WindowFacts window) =>
-        Is(window.Process, "Plantoir") && window.Class == "WinUIDesktopWin32WindowClass" && window.Title == "Plantoir";
+    public static bool IsPlantoirMain(WindowFacts window) =>
+        Is(window.Process, "Plantoir") && window.Class == PlantoirWindowClass && window.ControlName(MainWindowMenuBarId) is not null;
+
+    private const string PlantoirWindowClass = "WinUIDesktopWin32WindowClass";
 
     /// <summary>
     /// The input site of the main window's WinUI content (class
@@ -489,11 +516,9 @@ internal static class WindowRules
         // 2026-11-18-102329 read its main window, a second after launch, with
         // no class and no title, showing only its caption buttons ("Minimize |
         // Maximize | Close"). Judged again until it reads as what it is.
-        if (stage is Stage.InstallFinished or Stage.OpenPlantoir or Stage.WorkingFolder or Stage.ExampleCourse or Stage.Preview or Stage.FinalWatch
-            && Is(window.Process, "Plantoir")
-            && (window.Class.Length == 0 || window.Class == "WinUIDesktopWin32WindowClass" && window.Title.Length == 0))
+        if (MayBePlantoirBeingDrawn(stage, window))
             return seenFor < SettlingLimit ? Judgement.Of(Verdict.Settling)
-                                           : Judgement.Of(Verdict.Unexpected, $"still without a readable class or title after {SettlingLimit.TotalSeconds:0} s");
+                                           : Judgement.Of(Verdict.Unexpected, $"still without a readable class or Plantoir's menu bar after {SettlingLimit.TotalSeconds:0} s");
 
         // A window with no title and nothing in it is a frame being drawn;
         // it is judged again when it has something to show, for at most

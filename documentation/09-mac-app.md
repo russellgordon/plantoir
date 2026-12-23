@@ -24743,7 +24743,8 @@ repetitive animations".
   Circle", the emoji button "face.smiling", the unsaved-settings icon
   "Info". A segmented `Picker("")` with hidden labels gave its radio group
   no name although each segment had one, so `DetailTabs` takes a `name`:
-  the window's own title ("EXC2O-S1" on a section, "EXC2O" on a course),
+  the window's own title ("EXC2O Section 1" on a section, without
+  " — Edited", and "EXC2O" on a course; #996),
   words already on the screen. The first version invented "Section View"
   and "Course View", which appear nowhere a sighted teacher can see; a bar
   with no title of its own is named after the page whose views it

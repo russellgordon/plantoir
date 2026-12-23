@@ -7763,6 +7763,29 @@ a custom bar: a redesign of both windows' chrome for a colour fix, and nothing
 in the app uses it today. The mac inherits nothing: its title bars already
 follow the system.
 
+## What the title bar says (#996, v2.0.0)
+
+`MainWindowTitle.For` (Core) is the contract's rule
+(`publishedFreshness.windowTitle`): "ICS3U Section 1", then " — Edited"; a
+selected course's code as shown; the working folder's name when neither is
+selected or the course is gone; "Plantoir" with no folder open. A folder only
+chosen (not a working folder, not set up yet, or with a problem) is not open:
+the title goes by `ApplyState`'s own test (`HasAWorkingFolderOpen`), so it says
+"Plantoir" whenever the page asks for a working folder.
+`MainWindow.ShowTitle` (`MainWindow.Title.cs`) says it again when the folder,
+the courses, the selection or the section's marker changes. The marker left
+the section page's heading, which now always reads "ICS3U-S1".
+
+The folder's name is File Explorer's (`ExplorerName`, `SHGetFileInfo`: a drive
+reads "Local Disk (C:)"). The shell may read a disk or a network, so it is
+asked off the interface thread; the path's own last part shows until it
+answers. All Backups is a dialog here, not a selection, so the title keeps
+what is selected behind it.
+
+Nothing may find the main window by its title. The first-install driver knows
+it by process, class and menu bar (`appMenuBar`), which Settings and the
+assistant's window do not have (`WindowRules.IsPlantoirMain`).
+
 ## Getting a folder ready after an update (#473)
 
 **What was wrong.** Every working folder carries a copy of the app's tools in

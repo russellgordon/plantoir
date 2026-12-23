@@ -390,7 +390,7 @@ public sealed partial class MainWindow : Window
             if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)
                 && _verbs is not null && !WorkingFolder.IsTheSame(_verbsFolder, Workspace.WorkspacePath)) DropVerbs();
             if (args.PropertyName is nameof(WorkspaceViewModel.Selection)
-                or nameof(WorkspaceViewModel.Courses)) { ShowDetailForSelection(); ApplyMenuEnablement(); }
+                or nameof(WorkspaceViewModel.Courses)) { ShowDetailForSelection(); ShowTitle(); ApplyMenuEnablement(); }
             // #734: the folder's courses loaded (or changed): read their records.
             if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) ReadTheProblems(throttled: false);
             // The selection is part of the window's memory (row 99).
@@ -1423,9 +1423,15 @@ public sealed partial class MainWindow : Window
 
     // ---- State switching -------------------------------------------------
 
+    /// <summary>
+    /// Whether a working folder is open: a folder only chosen, not set up yet
+    /// or with a problem, is not, and the window asks for one instead.
+    /// </summary>
+    private bool HasAWorkingFolderOpen => Workspace.State == WorkspaceState.Ready && Workspace.WorkspaceProblem is null;
+
     public void ApplyState()
     {
-        bool ready = Workspace.State == WorkspaceState.Ready && Workspace.WorkspaceProblem is null;
+        bool ready = HasAWorkingFolderOpen;
         Picker.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
         SplitView.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
         PathBar.Visibility = Workspace.WorkspacePath is null ? Visibility.Collapsed : Visibility.Visible;
@@ -1435,6 +1441,7 @@ public sealed partial class MainWindow : Window
             Sidebar.Refresh();
             ShowDetailForSelection();
         }
+        ShowTitle();
         RefreshPathBar();
         RefreshTurnedOffDeployNotices();
         RefreshReadiness();   // and with it the menu bar's enablement

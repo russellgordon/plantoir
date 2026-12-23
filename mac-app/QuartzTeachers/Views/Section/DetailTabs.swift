@@ -30,9 +30,9 @@ struct DetailTabs<Tab: Hashable>: View {
 
     /// What VoiceOver calls the bar (#993, D16): the segments are named by
     /// their titles, but the group around them had no name of its own. The
-    /// bar has no visible title, so it takes the window's ("EXC2O-S1",
-    /// "EXC2O"): the page whose views it switches, in words already on
-    /// the screen, rather than an invented "Section View".
+    /// bar has no visible title, so it takes the window's ("EXC2O
+    /// Section 1", "EXC2O", never " — Edited"): the page whose views it
+    /// switches, in words already on the screen, rather than an invented "Section View".
     let name: String
 
     /// For UI tests.

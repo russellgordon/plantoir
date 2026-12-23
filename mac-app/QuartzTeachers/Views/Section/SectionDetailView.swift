@@ -313,17 +313,28 @@ struct SectionDetailView: View {
     /// part of the section's name, and "Deploying ICS3U-S1 — Edited" reads
     /// as though "Edited" were something being deployed.
     var sectionName: String {
-        // `displayCode`: a reference course's window says "ICS3U-S1", never
+        // `displayCode`: a reference course's section is "ICS3U-S1", never
         // "ICS3U-2025-S1". Identical to `code` for every course a teacher
         // teaches.
         return "\(course.displayCode)-S\(sectionNumber)"
     }
 
-    /// What the window's title bar says — the name, plus the marker when
-    /// there is something unpublished.
+    /// What VoiceOver calls the tab bar (#993, D16): the window's title,
+    /// without its marker, so the bar and the window have one name (#996).
+    var tabBarName: String {
+        return MainWindowTitle.plainSection(
+            courseShown: course.displayCode,
+            sectionNumber: sectionNumber
+        )
+    }
+
+    /// What the window's title bar says: "ICS3U Section 1", plus the marker
+    /// when there is something unpublished. Its own form of the name (#996),
+    /// never `sectionName`, which the sentences go on using.
     var titleText: String {
-        return SectionPublishState.windowTitle(
-            base: sectionName,
+        return MainWindowTitle.section(
+            courseShown: course.displayCode,
+            sectionNumber: sectionNumber,
             hasUnpublishedEdits: hasUnpublishedEdits
         )
     }
@@ -694,8 +705,9 @@ struct SectionDetailView: View {
                 DetailTabs(
                     tabs: tabsInTheBar,
                     selection: selectedTabBinding,
-                    // Named by the window's own title (#993, D16).
-                    name: sectionName,
+                    // Named by the window's own title (#993, D16), without
+                    // " — Edited".
+                    name: tabBarName,
                     identifier: "sectionTabs"
                 )
             }

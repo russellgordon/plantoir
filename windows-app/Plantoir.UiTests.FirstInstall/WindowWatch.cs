@@ -24,6 +24,12 @@ internal sealed class WindowWatch
     private readonly UIA3Automation _automation;
     private readonly HashSet<IntPtr> _baseline = new();
     private readonly HashSet<IntPtr> _reported = new();
+    /// <summary>
+    /// Windows whose menu bar has been found once (#996): a later look that UI
+    /// Automation cannot answer while Plantoir is busy does not unmake the
+    /// main window, and its tree is not walked again every second.
+    /// </summary>
+    private readonly HashSet<IntPtr> _mainWindows = new();
     private readonly HashSet<string> _allowedSeen = new();
     private readonly Dictionary<IntPtr, DateTime> _firstSeen = new();
     private readonly HashSet<string> _unreadableNoted = new();
@@ -292,8 +298,7 @@ internal sealed class WindowWatch
             if (_baseline.Contains(window.Handle)) continue;
             if (!_firstSeen.TryGetValue(window.Handle, out DateTime firstSeen))
                 _firstSeen[window.Handle] = firstSeen = DateTime.UtcNow;
-            var facts = new WindowFacts(window.Title, window.Class, window.Process, () => Words(window.Element),
-                                        id => ControlName(window.Element, id));
+            var facts = FactsOf(window);
             var judgement = WindowRules.Judge(Stage, facts, DateTime.UtcNow - firstSeen);
             switch (judgement.Verdict)
             {
@@ -314,7 +319,7 @@ internal sealed class WindowWatch
                                           "blocked", window.Process).Seen(firstSeen);
                 case Verdict.Unexpected:
                     throw Stopped.Product($"an unexpected window appeared at {Stage}: {window}{(judgement.Kind.Length > 0 ? " (" + judgement.Kind + ")" : "")}, saying \"{facts.Words}\" [screenshot {Program.Shot("unexpected")}]",
-                                          UnexpectedCause(facts), window.Process).Seen(firstSeen);
+                                          WindowRules.UnexpectedCause(Stage, facts), window.Process).Seen(firstSeen);
             }
             if (judgement.Kind == "plantoir content") contentWindows.Add(window.Element);
             if (_allowedSeen.Add($"{Stage}|{window.Handle}"))
@@ -344,18 +349,15 @@ internal sealed class WindowWatch
         Interlocked.Increment(ref _looks);
     }
 
-    /// <summary>
-    /// The fixed word for an unexpected window, for result.txt: one that
-    /// outlasted the Empty grace (no title, no words) or Plantoir's Settling
-    /// grace, or any other.
-    /// </summary>
-    private static string UnexpectedCause(WindowFacts facts)
-    {
-        if (facts.Title.Length == 0 && facts.Words.Length == 0) return "empty-window";
-        if (string.Equals(facts.Process, "Plantoir", StringComparison.OrdinalIgnoreCase)
-            && (facts.Class.Length == 0 || facts.Class == "WinUIDesktopWin32WindowClass" && facts.Title.Length == 0)) return "settling-window";
-        return "unexpected-window";
-    }
+    /// <summary>What the rules see of a window; its menu bar, once found, is remembered (<see cref="_mainWindows"/>).</summary>
+    public WindowFacts FactsOf(SeenWindow window) =>
+        new(window.Title, window.Class, window.Process, () => Words(window.Element), id =>
+        {
+            if (id == WindowRules.MainWindowMenuBarId && _mainWindows.Contains(window.Handle)) return "";
+            string? name = ControlName(window.Element, id);
+            if (id == WindowRules.MainWindowMenuBarId && name is not null) _mainWindows.Add(window.Handle);
+            return name;
+        });
 
     /// <summary>The name of the control with this automation id, or null when the window has none.</summary>
     private static string? ControlName(AutomationElement window, string automationId)

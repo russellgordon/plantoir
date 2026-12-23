@@ -112,7 +112,7 @@ struct QuartzTeachersApp: App {
         // entirely outside SwiftUI's own id-keyed mechanism, per the
         // comment above). ⌘N is File ▸ New Window, which `FileCommands`
         // draws in place of SwiftUI's automatic New submenu (#457).
-        WindowGroup("Plantoir", id: "main") {
+        WindowGroup(MainWindowTitle.withNoFolderOpen, id: "main") {
             WindowRootView()
                 // A bounded IDEAL size matters as much as the minimum:
                 // without it the window's content is sized by whatever

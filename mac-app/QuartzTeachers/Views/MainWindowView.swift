@@ -27,8 +27,10 @@ struct MainWindowView: View {
                 // yet — a beat of quiet, never the picker it is about to
                 // replace.
                 RestoringFolderPlaceholder()
+                    .navigationTitle(MainWindowTitle.withNoFolderOpen)
             } else if workspace.isShowingPicker {
                 WorkspacePickerView()
+                    .navigationTitle(MainWindowTitle.withNoFolderOpen)
             } else {
                 NavigationSplitView {
                     // At most 320 wide (#213): see `WindowChrome.sidebarMaximumWidth`.
@@ -150,6 +152,12 @@ struct MainWindowView: View {
         }
     }
 
+    /// The window's title while no course or section is on screen (#996).
+    /// A course and a section give the window their own.
+    var noneSelectedTitle: String {
+        return MainWindowTitle.noneSelected(workingFolder: workspace.workspaceURL)
+    }
+
     @ViewBuilder
     var detailView: some View {
         switch workspace.selection {
@@ -204,6 +212,7 @@ struct MainWindowView: View {
                     }
                     .accessibilityIdentifier("deleteArchivedButton")
                 }
+                .navigationTitle(noneSelectedTitle)
             } else {
                 missingSelectionView
             }
@@ -225,11 +234,13 @@ struct MainWindowView: View {
                     }
                     .accessibilityIdentifier("deleteBackupButton")
                 }
+                .navigationTitle(noneSelectedTitle)
             } else {
                 missingSelectionView
             }
         case .allBackups:
             AllBackupsView()
+                .navigationTitle(noneSelectedTitle)
         case nil:
             // Telling someone to choose from an empty list is a dead end.
             if workspace.courses.isEmpty {
@@ -246,12 +257,14 @@ struct MainWindowView: View {
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("emptyStateAddCourseButton")
                 }
+                .navigationTitle(noneSelectedTitle)
             } else {
                 ContentUnavailableView(
                     "Select a Course or Section",
                     systemImage: "sidebar.left",
                     description: Text("Choose a course to edit its settings, or a section to preview and deploy its website.")
                 )
+                .navigationTitle(noneSelectedTitle)
             }
         }
     }
@@ -262,6 +275,7 @@ struct MainWindowView: View {
             systemImage: "questionmark.folder",
             description: Text("Reload courses from the File menu, or choose a different working folder.")
         )
+        .navigationTitle(noneSelectedTitle)
     }
 
     // MARK: - Functions
