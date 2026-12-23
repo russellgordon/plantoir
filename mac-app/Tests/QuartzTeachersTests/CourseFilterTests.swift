@@ -31,6 +31,16 @@ final class CourseFilterTests: XCTestCase {
         return workspace
     }
 
+    /// A course with no name is found by the name that is shown for it.
+    @MainActor
+    func testACourseWithNoNameIsFoundByTheNameShown() throws {
+        let workspace: WorkspaceModel = try makeWorkspaceWithCourses()
+        workspace.courses[0].configuration.courseName = ""
+        workspace.filterText = "comp sci"
+        XCTAssertEqual(workspace.filteredCourses.count, 1)
+        XCTAssertEqual(workspace.filteredCourses.first?.code, "ICS3U")
+    }
+
     @MainActor
     func testEmptyFilterShowsEverything() throws {
         let workspace: WorkspaceModel = try makeWorkspaceWithCourses()

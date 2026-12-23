@@ -69,7 +69,7 @@ struct ReferenceCourseSummaryView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(course.displayCode)
                         .font(.largeTitle)
-                    Text(course.configuration.courseName)
+                    Text(course.configuration.shownCourseName)
                         .font(.title3)
                         .foregroundStyle(.secondary)
                 }

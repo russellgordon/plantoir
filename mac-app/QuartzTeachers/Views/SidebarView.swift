@@ -1670,7 +1670,7 @@ struct SidebarView: View {
         if ClaudeCodeLauncher.open(
             workspacePath: folder.path,
             courseCode: course.code,
-            courseName: course.configuration.courseName,
+            courseName: course.configuration.shownCourseName,
             referenceCourses: ClaudeCodeLauncher.referenceCoursesToMention(
                 for: course, among: workspace.courses
             ),
@@ -1713,7 +1713,7 @@ struct SidebarView: View {
         if CodexLauncher.open(
             workspacePath: folder.path,
             courseCode: course.code,
-            courseName: course.configuration.courseName,
+            courseName: course.configuration.shownCourseName,
             referenceCourses: ClaudeCodeLauncher.referenceCoursesToMention(
                 for: course, among: workspace.courses
             ),
@@ -1753,7 +1753,7 @@ struct SidebarView: View {
         if CopilotLauncher.open(
             workspacePath: folder.path,
             courseCode: course.code,
-            courseName: course.configuration.courseName,
+            courseName: course.configuration.shownCourseName,
             referenceCourses: ClaudeCodeLauncher.referenceCoursesToMention(
                 for: course, among: workspace.courses
             ),

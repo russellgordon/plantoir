@@ -199,13 +199,12 @@ final class CourseNameCharactersTests: XCTestCase {
     }
 
     /// The New Course window cleans the name before it trims it, so a name
-    /// that is only a line break gets the default.
+    /// that is only a line break is no name (Russell, 2026-12-23).
     func testTheNewCourseWindowCleansBeforeItTrims() {
-        let defaultName: String = WizardWording.panelWords(isClub: false).defaultSiteName
-        XCTAssertEqual(NewCourseWizardView.nameToWrite(typed: "\n", isClub: false), defaultName)
-        XCTAssertEqual(NewCourseWizardView.nameToWrite(typed: "\u{0}\u{202E}", isClub: false), defaultName)
+        XCTAssertEqual(NewCourseWizardView.nameToWrite(typed: "\n"), "")
+        XCTAssertEqual(NewCourseWizardView.nameToWrite(typed: "\u{0}\u{202E}"), "")
         XCTAssertEqual(
-            scalars(of: NewCourseWizardView.nameToWrite(typed: "Physics 11\u{0}", isClub: false)),
+            scalars(of: NewCourseWizardView.nameToWrite(typed: "Physics 11\u{0}")),
             scalars(of: "Physics 11")
         )
     }

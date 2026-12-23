@@ -464,14 +464,27 @@ struct ImportCoursesForReferenceSheet: View {
         }
     }
 
+    /// The name under a found course's code: its own, or for a course with no
+    /// name the one its code gives. Nil for a course that cannot come across
+    /// and gave no name.
+    static func nameShown(for course: ReferenceImportSource.FoundCourse) -> String? {
+        if !course.courseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return course.courseName
+        }
+        if course.problem != nil {
+            return nil
+        }
+        return CourseConfiguration.courseNameWhenEmpty(courseCode: course.courseCode)
+    }
+
     func courseRow(_ course: ReferenceImportSource.FoundCourse) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Toggle(isOn: tickBinding(for: course)) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(course.courseCode)
                         .font(.body.bold())
-                    if !course.courseName.isEmpty {
-                        Text(course.courseName)
+                    if let name = ImportCoursesForReferenceSheet.nameShown(for: course) {
+                        Text(name)
                             .foregroundStyle(.secondary)
                     }
                     // A class website row that cannot come across was never

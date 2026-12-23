@@ -40,6 +40,16 @@ class CourseConfiguration {
         set { values["course_name"] = CourseName.cleaned(newValue) }
     }
 
+    /// The course's name wherever it is SHOWN or searched. While the file
+    /// holds no name it is the one its code gives (`courseNameWhenEmpty`);
+    /// only the field a teacher types the name into reads `courseName`.
+    var shownCourseName: String {
+        if courseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return CourseConfiguration.courseNameWhenEmpty(courseCode: courseCode)
+        }
+        return courseName
+    }
+
     /// The settings a Put It Back alert can name one at a time, by their key
     /// in `course_config.json`, with the name the alert says (#899). Kept
     /// here, beside the course name's rule, so every read of the key goes
@@ -974,7 +984,7 @@ class CourseConfiguration {
     }
 
     /// The landing page's title as the build will compute it — the same
-    /// literal rule as `computed_landing_title` in `scripts/build_site.py`:
+    /// literal rule as `computed_landing_title` in `scripts/course_names.py`:
     /// the grade prefix when its switch is on and the code carries a grade
     /// digit, the course name, and ", Section N" when the marker switch is
     /// on. Used wherever the app previews the site's own headline.
@@ -1401,14 +1411,21 @@ class CourseConfiguration {
         return !domain.contains(" ") && domain.contains(".")
     }
 
-    /// The course name once an edit of it has ended with `typed` in the
-    /// field: an empty one becomes the name a new course with this code would
-    /// start with, else the code itself (`contracts/course-management.json` →
+    /// What the file holds once an edit of the course name has ended with
+    /// `typed` in the field: exactly that, or nothing when it is empty or
+    /// only spaces (`contracts/course-management.json` →
     /// `defaultCourseName.whenEmptied`).
-    static func courseNameAtTheEndOfAnEdit(typed: String, courseCode: String) -> String {
-        if !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return typed
+    static func courseNameAtTheEndOfAnEdit(typed: String) -> String {
+        if typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return ""
         }
+        return typed
+    }
+
+    /// What a course with no name is called wherever a name is shown: the
+    /// short title looked up for a known code, else the code itself. An
+    /// empty Course name box shows it as its placeholder.
+    static func courseNameWhenEmpty(courseCode: String) -> String {
         return CourseNameCatalog.defaultName(forCode: courseCode) ?? courseCode
     }
 
@@ -1417,7 +1434,7 @@ class CourseConfiguration {
     /// setting that takes whatever is typed is left alone.
     func putRightAtTheEndOfAnEdit(_ key: String, lastGood: [String: Any]) {
         if key == "course_name" {
-            let name: String = CourseConfiguration.courseNameAtTheEndOfAnEdit(typed: courseName, courseCode: courseCode)
+            let name: String = CourseConfiguration.courseNameAtTheEndOfAnEdit(typed: courseName)
             if name != courseName {
                 courseName = name
             }

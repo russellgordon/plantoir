@@ -58,7 +58,6 @@ final class ClubFillTests: XCTestCase {
             ("sectionMarkerCaption", clubWords.sectionMarkerCaption, courseWords.sectionMarkerCaption),
             ("gradeCaption", clubWords.gradeCaption, courseWords.gradeCaption),
             ("structureCaption", clubWords.structureCaption, courseWords.structureCaption),
-            ("defaultSiteName", clubWords.defaultSiteName, courseWords.defaultSiteName),
         ]
         for pair in pairs {
             XCTAssertEqual(pair.club, club[pair.key] as? String, "club " + pair.key)

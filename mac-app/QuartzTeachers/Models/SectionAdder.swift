@@ -979,7 +979,7 @@ enum SectionAdder {
             }
         }
         let gradeLabel: String = SectionAdder.gradeLabel(forCourseCode: course.code)
-        let courseName: String = course.configuration.courseName
+        let courseName: String = course.configuration.shownCourseName
         // Deliberately literal, matching the build: the switch alone
         // decides. The settings warn when the name already carries the
         // grade; resolving that is the teacher's call, never guessed.

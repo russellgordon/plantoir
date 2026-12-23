@@ -6593,7 +6593,7 @@ final class AssistToolRunner {
                 // teacher reads, what kind of course it is, and which year.
                 // Not a teacher surface, so all three can be shown at once.
                 lines.append(
-                    "\(course.code) — \(course.configuration.courseName)\n"
+                    "\(course.code) — \(course.configuration.shownCourseName)\n"
                     + "  course code: \(course.displayCode)\n"
                     + "  kept for reference — never deployed"
                     + "\n  school year: \(AssistToolRunner.schoolYearText(of: course, today: readToday()))"
@@ -6603,7 +6603,7 @@ final class AssistToolRunner {
                 continue
             }
             lines.append(
-                "\(course.code) — \(course.configuration.courseName)\n"
+                "\(course.code) — \(course.configuration.shownCourseName)\n"
                 + "  sections: \(sectionList)\n"
                 // EVERY place the course publishes to (#403), primary first then
                 // each additional destination in the order saved — the same list

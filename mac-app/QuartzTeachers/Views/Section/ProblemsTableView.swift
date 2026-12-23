@@ -275,7 +275,7 @@ struct ProblemsTableView: View {
         guard let greeting = FixWithAssistant.greeting(
             rows: handedOver.rows,
             courseCode: course.code,
-            courseName: course.configuration.courseName,
+            courseName: course.configuration.shownCourseName,
             sectionNumber: sectionNumber,
             occasion: record.occasion
         ) else {
@@ -287,21 +287,21 @@ struct ProblemsTableView: View {
             opened = ClaudeCodeLauncher.open(
                 workspacePath: folder.path,
                 courseCode: course.code,
-                courseName: course.configuration.courseName,
+                courseName: course.configuration.shownCourseName,
                 greeting: greeting.text
             )
         case .codex:
             opened = CodexLauncher.open(
                 workspacePath: folder.path,
                 courseCode: course.code,
-                courseName: course.configuration.courseName,
+                courseName: course.configuration.shownCourseName,
                 greeting: greeting.text
             )
         case .copilot:
             opened = CopilotLauncher.open(
                 workspacePath: folder.path,
                 courseCode: course.code,
-                courseName: course.configuration.courseName,
+                courseName: course.configuration.shownCourseName,
                 greeting: greeting.text
             )
         }

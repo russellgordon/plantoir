@@ -24,7 +24,7 @@ an emoji or an accented letter is never split:
     space, the soft hyphen, combining marks, every non-breaking space.
 
 Nothing is trimmed and nothing is collapsed here; a caller that wants the ends
-trimmed (`build_site.computed_landing_title`) trims after cleaning.
+trimmed (`computed_landing_title`, below) trims after cleaning.
 
 The ranges are written out in code rather than read from the contract at run
 time, the same as in Swift, and `scripts/test_course_names.py` pins them to
@@ -99,3 +99,75 @@ def short_title_for_code(code):
         if isinstance(short, str) and isinstance(entry.get("formal_name"), str):
             return short
     return None
+
+
+def name_shown(name, code):
+    """What a course is called wherever its name is shown: its name, or while
+    it has none the short title looked up for a known code, else the code
+    (`contracts/course-management.json` -> `defaultCourseName.whenEmptied`)."""
+    kept = cleaned(str(name or "")).strip()
+    if kept:
+        return kept
+    code_alone = str(code or "").strip()
+    return short_title_for_code(code_alone) or code_alone
+
+
+GRADE_LABELS = {"1": "Grade 9", "2": "Grade 10", "3": "Grade 11", "4": "Grade 12"}
+
+
+def get_grade_label(course_code: str) -> str:
+    """
+    Derive the grade label from a course code across jurisdictions.
+    Supports Ontario (4th char 1-4) and BC (trailing 09, 10, 11, 12).
+    """
+    trimmed = (course_code or "").strip()
+    if not trimmed:
+        return ""
+    if trimmed.endswith("09") or trimmed.endswith("-09"):
+        return "Grade 9"
+    if trimmed.endswith("10") or trimmed.endswith("-10"):
+        return "Grade 10"
+    if trimmed.endswith("11") or trimmed.endswith("-11"):
+        return "Grade 11"
+    if trimmed.endswith("12") or trimmed.endswith("-12"):
+        return "Grade 12"
+    if len(trimmed) >= 4 and trimmed[3].isdigit():
+        return GRADE_LABELS.get(trimmed[3], "Grade ?")
+    return ""
+
+
+def resolve_show_grade_in_title(cfg, section_number):
+    """Per-section, like the section marker; defaults on. An older config
+    that stored one course-wide boolean is honoured."""
+    raw = cfg.get("show_grade_in_title", True)
+    if isinstance(raw, dict):
+        return bool((raw.get("sections") or {}).get(f"section{section_number}", True))
+    return bool(raw)
+
+
+def computed_landing_title(cfg, section_number, show_marker):
+    """
+    The landing page's title, computed from the CURRENT settings at build
+    time — never baked in at scaffold time. This is what makes a course
+    rename reach the site, makes the grade a switch (show_grade_in_title,
+    default on), and keeps the grade from doubling when the course name
+    already carries one ("Computer Science, Grade 12, U").
+    """
+    # Cleaned before it is trimmed (#780): a NUL, a line break or a
+    # right-to-left override in the name never reaches the site title, the
+    # front page heading or a printed page's footer. A course with no name
+    # has the name `name_shown` gives, as Course Settings and its previews
+    # show (#986). The sharing card has this same title (social_card.py).
+    name = name_shown(cfg.get("course_name"), cfg.get("course_code"))
+    code = str(cfg.get("course_code") or "")
+    # Deliberately literal: the switch alone decides. The app warns when
+    # the name already carries the grade; what to do about it — edit the
+    # name or turn the switch off — is the teacher's call, never guessed.
+    prefix = ""
+    grade_label = get_grade_label(code)
+    if resolve_show_grade_in_title(cfg, section_number) and grade_label:
+        prefix = f"{grade_label} "
+    title = f"{prefix}{name}"
+    if show_marker:
+        title = f"{title}, Section {section_number}"
+    return title

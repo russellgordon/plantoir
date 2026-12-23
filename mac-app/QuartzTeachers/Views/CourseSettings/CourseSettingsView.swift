@@ -63,7 +63,11 @@ struct CourseSettingsView: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    TextField("Course name", text: $configuration.courseName)
+                    TextField(
+                        "Course name",
+                        text: $configuration.courseName,
+                        prompt: Text(CourseConfiguration.courseNameWhenEmpty(courseCode: configuration.courseCode))
+                    )
                         .borderedTextField()
                         // The visible title, said explicitly: in the grouped
                         // form VoiceOver read only the value (#993, D40).
@@ -468,7 +472,7 @@ struct CourseSettingsView: View {
         .navigationTitle(course.displayCode)
         // Open in Obsidian is in the course page's toolbar
         // (`CourseDetailView`), so it is there on both tabs (#708).
-        .navigationSubtitle(course.configuration.courseName)
+        .navigationSubtitle(course.configuration.shownCourseName)
         // The page going away (Settings left for Planning, the course
         // closed or switched, the window closed) halts a rename that only
         // plans (#899 U4b2-8, review 1's M1). Here, on the page, which is

@@ -247,6 +247,24 @@ final class AssistSettingsFreshnessTests: XCTestCase {
         XCTAssertTrue(outcome.detail.contains("ICS3U"), outcome.detail)
     }
 
+    /// A course with no name is listed by the name that is shown for it.
+    func testACourseWithNoNameIsListedByTheNameShown() async throws {
+        let world: World = try makeWorld(surface: .mcp)
+        let secondURL: URL = world.root.appendingPathComponent("courses/SPH4U")
+        try FileManager.default.createDirectory(
+            at: secondURL.appendingPathComponent("section1/All Classes"), withIntermediateDirectories: true
+        )
+        let second: [String: Any] = [
+            "course_code": "SPH4U", "course_name": "", "section_numbers": [1], "num_sections": 1,
+        ]
+        try JSONSerialization.data(withJSONObject: second)
+            .write(to: secondURL.appendingPathComponent("course_config.json"))
+
+        let outcome: AssistToolOutcome = await world.runner.run(call: call("list_courses", [:]))
+
+        XCTAssertTrue(outcome.detail.contains("SPH4U — Physics\n"), outcome.detail)
+    }
+
     // MARK: - What the reading must never do
 
     /// A window's model holds Course Settings' UNSAVED edits. Reading the

@@ -149,7 +149,8 @@ value other than the name is each reader's decision. No launcher prints a
 value read from `course_config.json`. A name that is nothing but control
 characters, or only spaces, is treated as an absent one: the front page shows
 the short title looked up for a known course code, else the code (#986, the
-same as Course Settings and its previews), and the sharing card shows the code.
+same as Course Settings and its previews), and the sharing card has that same
+title, from the same function, `computed_landing_title` (Russell, 2026-12-23).
 
 **What was measured.** The plan's 24 cases in Python and in Swift, all
 passing and idempotent; the plan review added French with U+202F (one code

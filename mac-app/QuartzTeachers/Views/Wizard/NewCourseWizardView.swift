@@ -93,7 +93,7 @@ struct NewCourseWizardView: View {
 
     /// The last name this view filled in automatically. Auto-fill only
     /// ever replaces its own suggestion, never a name the teacher typed.
-    @State var lastAutoFilledName: String = ""
+    @State var lastSuggestedName: String = ""
     @State var customShortName: String = ""
     @State var locale: String = "en-US"
     @State var sectionNumbersText: String = "1"
@@ -327,8 +327,13 @@ struct NewCourseWizardView: View {
         return NewCourseWizardView.sectionNumbersProblem(sectionNumbersText)
     }
 
+    /// The course code as the course will have it.
+    var normalizedCourseCode: String {
+        return courseCode.trimmingCharacters(in: .whitespaces).uppercased()
+    }
+
     /// Whether the form holds everything Create Course needs from the
-    /// teacher (#987, D32): a course code with no problem, a name typed,
+    /// teacher (#987, D32): a course code with no problem, a name typed or known from the code,
     /// section numbers, a class-page word and, for a club, a class folder,
     /// each of which `startCreation` would accept. Only then is Create
     /// Course the default button, so a Return typed in the course-code
@@ -340,7 +345,7 @@ struct NewCourseWizardView: View {
         if courseCode.trimmingCharacters(in: .whitespaces).isEmpty || courseCodeProblem != nil {
             return false
         }
-        if courseName.trimmingCharacters(in: .whitespaces).isEmpty {
+        if !NewCourseWizardView.nameIsSettled(typed: courseName, courseCode: courseCode) {
             return false
         }
         if NewCourseWizardView.sectionNumbersProblem(sectionNumbersText) != nil {
@@ -1166,7 +1171,7 @@ struct NewCourseWizardView: View {
                             onCommitHighlight: commitCourseCodeHighlight
                         )
                         .onChange(of: courseCode) {
-                            autoFillCourseName()
+                            takeOutASuggestedName()
                             adoptSkeletonStructure()
                         }
                     }
@@ -1228,7 +1233,11 @@ struct NewCourseWizardView: View {
                             // drawing a 24pt imitation of AppKit's bezel
                             // and all four fields became the same height
                             // by construction.
-                            TextField("", text: $courseName)
+                            TextField(
+                                "",
+                                text: $courseName,
+                                prompt: Text(CourseConfiguration.courseNameWhenEmpty(courseCode: normalizedCourseCode))
+                            )
                                 .accessibilityLabel(Text(WizardWording.panelWords(isClub: isClubCourse).nameLabel))
                                 .accessibilityIdentifier("wizardCourseNameField")
                                 .borderedTextField()
@@ -1238,7 +1247,7 @@ struct NewCourseWizardView: View {
 
                     // For known Ontario course codes, offer the same short and
                     // formal names the command-line wizard suggests — the short
-                    // one first, because it is the one already filled in.
+                    // one first, because it is the one the empty field shows.
                     if let knownNames = CourseNameCatalog.names(forCode: courseCode) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Suggested names for \(courseCode.trimmingCharacters(in: .whitespaces).uppercased()):")
@@ -1247,12 +1256,12 @@ struct NewCourseWizardView: View {
                             HStack {
                                 Button(knownNames.short) {
                                     courseName = knownNames.short
-                                    lastAutoFilledName = knownNames.short
+                                    lastSuggestedName = knownNames.short
                                 }
                                 .accessibilityIdentifier("suggestedShortNameButton")
                                 Button(knownNames.formal) {
                                     courseName = knownNames.formal
-                                    lastAutoFilledName = knownNames.formal
+                                    lastSuggestedName = knownNames.formal
                                 }
                                 .accessibilityIdentifier("suggestedFormalNameButton")
                             }
@@ -1444,11 +1453,13 @@ struct NewCourseWizardView: View {
                 // and the header previews "Grade 9 Drama, Section 1".
                 FontChoiceEditorView(
                     choice: $fontChoice,
-                    sampleHeadline: courseName.trimmingCharacters(in: .whitespaces).isEmpty
+                    sampleHeadline: normalizedCourseCode.isEmpty
                         ? ""
                         : CourseConfiguration.landingTitle(
-                            courseName: courseName,
-                            courseCode: courseCode.trimmingCharacters(in: .whitespaces).uppercased(),
+                            courseName: NewCourseWizardView.nameToWrite(typed: courseName).isEmpty
+                                ? CourseConfiguration.courseNameWhenEmpty(courseCode: normalizedCourseCode)
+                                : courseName,
+                            courseCode: normalizedCourseCode,
                             showsGrade: showsGradeInTitle,
                             showsSectionMarker: showsSectionMarker,
                             sectionNumber: parsedSectionNumbers.first ?? 1
@@ -1876,15 +1887,22 @@ struct NewCourseWizardView: View {
     /// (#152); this stays as the name the call sites and their tests already
     /// use.
     /// The course's name as the window writes it: cleaned before it is
-    /// trimmed (#780), so a pasted name that ends in a line break loses it,
-    /// and a name that is only a line break, or only spaces, gets the
-    /// default name.
-    static func nameToWrite(typed: String, isClub: Bool) -> String {
-        let name: String = CourseName.cleaned(typed).trimmingCharacters(in: .whitespaces)
-        if name.isEmpty {
-            return WizardWording.panelWords(isClub: isClub).defaultSiteName
+    /// trimmed (#780), so a pasted name that ends in a line break loses it.
+    /// A name left blank is no name: the course is then called what its code
+    /// gives (`contracts/course-management.json` →
+    /// `defaultCourseName.whenEmptied`).
+    static func nameToWrite(typed: String) -> String {
+        return CourseName.cleaned(typed).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Whether the course has something to be called without the teacher
+    /// typing more: a name, or a code whose title is known. A club's code is
+    /// in no list, so Return never makes a club with no name (#457's review).
+    static func nameIsSettled(typed: String, courseCode: String) -> Bool {
+        if !nameToWrite(typed: typed).isEmpty {
+            return true
         }
-        return name
+        return CourseNameCatalog.defaultName(forCode: courseCode) != nil
     }
 
     /// A club's short label as the window writes it: cleaned before it is
@@ -1975,20 +1993,14 @@ struct NewCourseWizardView: View {
         return .ordinary
     }
 
-    /// When a known course code is entered, pre-fill the name with the
-    /// SHORT name — but only if the name field is empty or still holds a
-    /// previous auto-fill, so a teacher's own typing is never replaced.
-    /// Why the short name rather than the formal one is explained on
-    /// `CourseNameCatalog.defaultName(forCode:)`.
-    func autoFillCourseName() {
-        guard let suggestedName = CourseNameCatalog.defaultName(forCode: courseCode) else {
-            return
+    /// A name one of the two suggested-name buttons filled in belongs to the
+    /// code it was suggested for: a new code takes it out again. A teacher's
+    /// own typing is never touched.
+    func takeOutASuggestedName() {
+        if !lastSuggestedName.isEmpty && courseName == lastSuggestedName {
+            courseName = ""
         }
-        let mayReplace: Bool = courseName.isEmpty || courseName == lastAutoFilledName
-        if mayReplace {
-            courseName = suggestedName
-            lastAutoFilledName = suggestedName
-        }
+        lastSuggestedName = ""
     }
 
     /// Adds the example course. Nothing else on this form is needed for it.
@@ -2065,10 +2077,7 @@ struct NewCourseWizardView: View {
         // A course kept for reference is never deployed and is not asked
         // where to (#572), so none of the Deploying checks apply to it.
         if makesAReferenceCourse {
-            var referenceName: String = courseName.trimmingCharacters(in: .whitespaces)
-            if referenceName.isEmpty {
-                referenceName = WizardWording.coursePanelWords.defaultSiteName
-            }
+            let referenceName: String = NewCourseWizardView.nameToWrite(typed: courseName)
             progressTitle = ReferenceCreationWording.creatingTitle
             hasStarted = true
             creator.createReferenceCourse(
@@ -2122,7 +2131,7 @@ struct NewCourseWizardView: View {
             }
         }
 
-        let name: String = NewCourseWizardView.nameToWrite(typed: courseName, isClub: isClubCourse)
+        let name: String = NewCourseWizardView.nameToWrite(typed: courseName)
 
         // What is being made, said while it is made (#368).
         progressTitle = WizardWording.panelWords(isClub: isClubCourse).creatingTitle

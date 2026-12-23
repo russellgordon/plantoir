@@ -852,7 +852,7 @@ class WorkspaceModel {
         var result: [Course] = []
         for course in courses {
             let codeMatches: Bool = course.code.localizedCaseInsensitiveContains(query)
-            let nameMatches: Bool = course.configuration.courseName.localizedCaseInsensitiveContains(query)
+            let nameMatches: Bool = course.configuration.shownCourseName.localizedCaseInsensitiveContains(query)
             if codeMatches || nameMatches {
                 result.append(course)
             }

@@ -3158,13 +3158,23 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
     # again, since a typed name can hold a tab, before it goes into
     # course_config.json, the page templates and each section's front page
     # title.
-    if saved_config.get("course_name"):
-        saved_name = course_names.cleaned(str(saved_config["course_name"]))
+    saved_name = course_names.cleaned(str(saved_config.get("course_name") or ""))
+    if saved_config.get("course_name") is not None and not saved_name.strip():
+        # A name left empty in either app stays empty (Russell, 2026-12-23):
+        # the prompt offers the name shown in its place, and taking it leaves
+        # the course with no name, so what is shown follows the code.
+        shown_instead = course_names.name_shown("", course_code)
+        course_name = prompt_with_default("Enter the course name you wish to use", shown_instead)
+        if course_name == shown_instead:
+            course_name = ""
+    elif saved_name:
         course_name = prompt_with_default("Enter the course name you wish to use", saved_name)
     else:
         looked_up_name = course_names.cleaned(get_course_name_from_json(course_code) or "Course Website")
         course_name = prompt_with_default("Enter the course name you wish to use", looked_up_name)
     course_name = course_names.cleaned(course_name)
+    # What the pages setup writes call the course.
+    shown_course_name = course_names.name_shown(course_name, course_code)
 
     
     # ---------- NEW: Optional custom short label for clubs (no grade) -------
@@ -3644,7 +3654,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                 per_section_folders, per_section_files,
                 reference=now_dt,
                 course_code=course_code,
-                course_name=course_name,
+                course_name=shown_course_name,
                 unit_word=chosen_unit_word
             )
             if files_written > 0:
@@ -3678,7 +3688,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                     section_numbers, now_str, skeleton_curriculum,
                     reference=now_dt,
                     course_code=course_code,
-                    course_name=course_name,
+                    course_name=shown_course_name,
                     unit_word=chosen_unit_word
                 )
                 if files_written > 0:
@@ -3723,7 +3733,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                 per_section_folders, per_section_files,
                 reference=now_dt,
                 course_code=course_code,
-                course_name=course_name,
+                course_name=shown_course_name,
                 unit_word=chosen_unit_word,
                 expectation_renames=expectation_renames
             )
@@ -3810,7 +3820,7 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
                 # catalogue's short names do — gave a front page the build
                 # could not read, so the site was removed. A name that needs
                 # no quoting writes the bytes it always did.
-                front_page_title = f"{title_prefix}{course_name}, Section {sec}"
+                front_page_title = f"{title_prefix}{shown_course_name}, Section {sec}"
                 f.write(f"title: {frontmatter_title(front_page_title)}\n")
                 f.write(f"created: {now_str}\n")
                 f.write("publish: true\n")

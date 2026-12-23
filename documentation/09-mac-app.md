@@ -5235,9 +5235,12 @@ the file at once:
   (#986, Round 42 items 29 and 42); Deploying says what is missing beside the
   control. Nothing is held back, so `settings save held back` is gone.
 - **Two typed values put themselves right as their edit ends** (#986, Round 42
-  items 38 and 42), before anything is written and with nothing said. An emptied
-  course name becomes the name its code gives, else the code
-  (`course-management.json` → `defaultCourseName.whenEmptied`). A custom domain
+  items 38 and 42), before anything is written and with nothing said. A course
+  name left empty stays empty, and so does the file (Round 43 ruling 84,
+  2026-12-23; `course-management.json` → `defaultCourseName.whenEmptied`): the
+  box's placeholder, and every other place that shows the name
+  (`CourseConfiguration.shownCourseName`), show the name its code gives, else
+  the code. New Course leaves the field empty in the same way. A custom domain
   with a space or no dot goes back to the last good one, which writes nothing,
   or is emptied when the one before it cannot be an address either (released
   versions saved one with only a warning)
@@ -10865,8 +10868,7 @@ caption ("Defaults are fine for most clubs") and — folded in from the
 implementation review — the caption under the marks tick list (a course keeps
 `gradedFolders.wording.caption`, which names the coverage map and says most
 courses keep Tasks; a club's, `clubToggle.gradedFolderCaption`, says a club
-starts without a coverage map) and the name a blank name field gives the site
-("Club Website", not "Course Website": `defaultSiteName`); the toggle caption
+starts without a coverage map); the toggle caption
 now ends "…once the club is made". Keys: the course's under `wizard` (`namingHeading`,
 `namingCaption`, `creatingTitle`, `codeLabel`, `nameLabel`, `sectionMarkerCaption`,
 `gradeCaption`, `structureCaption`, and the existing `createCourseButton`), the

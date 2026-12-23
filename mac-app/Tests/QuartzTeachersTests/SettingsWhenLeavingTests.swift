@@ -415,13 +415,13 @@ final class SettingsWhenLeavingTests: XCTestCase {
     // MARK: - Quitting
 
     /// The quit's own decision and its own wait, as `AppDelegate` runs them:
-    /// when the wait ends, the file has it. An emptied name is put right.
+    /// when the wait ends, the file has it. An emptied name stays empty.
     func testQuittingWritesWhatIsTypedBeforeItReplies() async throws {
         let course: Course = try makeCourse(with: ["course_name": "Robotics"])
         try await type("", over: "Robotics", key: "course_name", of: course, in: show(Shown(course: course)))
         XCTAssertTrue(AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans(), "the quit does not wait for the write")
         await AppDelegate.waitForWorkUnderWay()
-        XCTAssertEqual(try onDisk(course).courseName, "Intro to Comp Sci")
+        XCTAssertEqual(try onDisk(course).courseName, "")
         XCTAssertEqual(try stepCount(), 1)
         XCTAssertFalse(AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans(), "nothing is left to wait for")
     }
@@ -565,13 +565,13 @@ final class SettingsWhenLeavingTests: XCTestCase {
         let course: Course = try makeCourse(with: ["course_name": "Robotics"])
         let other: Course = try CourseSettingsGestureScript.makeCourse(in: root.appendingPathComponent("Other"))
         session.autosave(for: course).editBegan(field: UUID(), key: "course_name")
-        course.configuration.courseName = ""
+        course.configuration.courseName = "  "
         _ = session.autosave(for: other)
-        XCTAssertEqual(course.configuration.courseName, "", "a setting was changed while drawing")
+        XCTAssertEqual(course.configuration.courseName, "  ", "a setting was changed while drawing")
         XCTAssertFalse(SettingsAutosave.anyIsWriting, "a write was begun while drawing")
         SettingsAutosave.finishWhatIsBeingTypedEverywhere()
         await SettingsAutosave.untilEveryWriteHasEnded()
-        XCTAssertEqual(try onDisk(course).courseName, "Intro to Comp Sci")
+        XCTAssertEqual(try onDisk(course).courseName, "")
     }
 
     /// Only the address being typed is carried: another section's, changed in
