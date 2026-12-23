@@ -769,7 +769,7 @@ public sealed partial class SettingsAutosaveTests : IDisposable
         Assert.Contains("TryAgainButton.Content = RestoreWholeCourseWording.TryAgainButton;", View);
         Assert.Contains("PreviewAgainButton.Content = SavedSettings.PreviewButton;", View);
         Assert.Contains("stillWaits: SayAChangeStillWaits,", View);
-        Assert.Contains("everythingIsWritten: NothingToTryAgain);", View);
+        Assert.Contains("everythingIsWritten: NothingToTryAgain,", View);
         Assert.Contains("(PageOnScreen ?? this).XamlRoot", View);
         Assert.DoesNotContain("CourseSettings,", AppSource("MainWindow.Menus.cs"));
         Assert.DoesNotMatch(@"Add\(new MenuFlyoutSeparator\(\)\);\s*\w+\.Add\(new MenuFlyoutSeparator", AppSource("MainWindow.Menus.cs"));

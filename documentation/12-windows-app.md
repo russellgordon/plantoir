@@ -117,6 +117,10 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
     change an earlier page could not write is tried again.
   - Nothing on the page asks the disk on the window's thread for this: the
     deploys set for later and the Account ID are read beside the write.
+  - A typed value that cannot be kept puts itself right as its edit ends, with
+    nothing said (`CourseConfiguration.PutRightAtTheEndOfAnEdit`): an emptied
+    course name takes its code's title, else the code; a custom domain that
+    cannot be an address goes back to the last good one.
 - **The acts read the saved file (#357 / mac #335).** `SavedSettings.Read` at
   the Deploy press (and the assistant pressing it) and in the schedule sheet
   (on open and again at the press); unreadable refuses with
@@ -7048,9 +7052,10 @@ initialisers as often as calls, so a call list misses most labels).
 
 `FormBuilders.StringListEditor` is a single-selection `ListView` with +/− at
 its lower left; + opens a flyout with the old add rules; − and Delete share
-`RemoveSelected`, which asks the protection again at the moment of acting, and
-a blocked row explains itself (and records `removal blocked`) rather than
-having a disabled −. A disabled list ignores both keys, asked in the handler
+`RemoveSelected`, which asks nothing (Edit > Undo takes a removal back) and asks
+the protection again at the moment of acting. Since #986 − and a tick are
+greyed for what the course needs; the row's info button beside them says why
+and records `removal blocked`. A disabled list ignores both keys, asked in the handler
 (the mac found `.disabled` did not stop its keys). Hide and Expandable are
 `FormBuilders.SidebarVisibilityTable`, de-duplicated by exact name. Unproven on
 screen: `ListTablesUiTests`, `MarksPoolRemovalUiTests` (now select-then-−).
