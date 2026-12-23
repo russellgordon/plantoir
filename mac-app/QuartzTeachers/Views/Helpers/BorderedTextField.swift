@@ -82,6 +82,9 @@ final class UndoListener: NSObject {
         NotificationCenter.default.addObserver(
             self, selector: #selector(somethingWasUndoneOrRedone), name: .NSUndoManagerDidRedoChange, object: nil
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(anEditHasEnded), name: NSText.didEndEditingNotification, object: nil
+        )
     }
 
     func stop() {
@@ -98,6 +101,24 @@ final class UndoListener: NSObject {
         if editor.undoManager === undoManager {
             editor.didChangeText()
         }
+    }
+
+    /// A box of its own (the footer's `TextEditor`) is left: what was typed
+    /// in it can no longer be undone letter by letter, as AppKit has it for
+    /// a field. From here on it is one step on the working folder's list.
+    ///
+    /// AppKit says this as the box gives up the keyboard, before another box
+    /// has it. The typing is in the window's undo manager, by the box's text
+    /// storage; only that is taken out, never another's actions.
+    @objc private func anEditHasEnded(_ notification: Notification) {
+        guard let box = notification.object as? NSTextView, !box.isFieldEditor, box.window === window else {
+            return
+        }
+        guard let storage = box.textStorage else {
+            return
+        }
+        box.breakUndoCoalescing()
+        box.undoManager?.removeAllActions(withTarget: storage)
     }
 }
 
