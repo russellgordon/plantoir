@@ -36,7 +36,7 @@ Seen red first, then green: `testAFolderTakenOffTheListAgainIsNeverMade`, `testA
 - M2: both alerts are on the course page (`CourseDetailContent`), so they come up with Planning showing. `testAWriteThatFailsWithPlanningShowingIsSaid` takes the place of the deleted `testASaveOnPlanningThatFailsTakesTheTeacherToSettings`.
 - M3: the strip keeps a scheduled deploy's sentence only while the course still deploys there, and drops it at the Undo itself. `savingSettings.theStrip` says so since ec22c499f.
 - LOW 1: setting the control back to what the file holds clears the row. LOW 2: Not Now with a change behind the stopped write shows Try Again. LOW 3: the button has a window test.
-- `actsUseTheSavedSettings.why` and its rejected list were made true in ec22c499f. Left: "Open Course Settings, check them and save, then try again." waits for Russell.
+- `actsUseTheSavedSettings.why` and its rejected list were made true in ec22c499f. Left: "Open Course Settings, check them and save, then try again." lost its "and save" on 2026-12-23 (Round 43 ruling 48).
 - After the re-review: when Put It Back itself fails, its sentence stays until the next change is written (`testThePutBacksOwnFailureIsNotTakenAwayAtOnce`, red in `986b-rr-red`); `whenAChangeIsWritten` in the contract says when Try Again shows (46937ef65).
 - All seen red first by an assertion: `runs/986b-fix-red.mac-classes.log`, and the Try Again window test in `986b-fix-red2` (its first red was a wrong window title, not the missing button).
 

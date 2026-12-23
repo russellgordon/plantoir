@@ -160,7 +160,7 @@ enum SpecialNames {
     /// used in its place. `specialNames.settingsCouldNotBeReadToDeploy`.
     nonisolated static func settingsCouldNotBeReadToDeploy(course: String) -> String {
         return "\(course)’s settings could not be read just now, so there is no telling where to deploy it. "
-            + "Open Course Settings, check them and save, then try again."
+            + "Open Course Settings, check them, then try again."
     }
 
     nonisolated static func curriculumFolderBlockedByCurriculumPages(jurisdiction: String) -> String {
