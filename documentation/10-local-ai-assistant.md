@@ -3956,6 +3956,19 @@ run that changed it, and reaches you as a **diff in `contracts/`** in the same
 commit as the Swift. Verified by breaking a sentence on purpose: the suite
 failed naming the key and the command to regenerate.
 
+Under a file's "Wrote" line the command adds a line for each thing "Wrote"
+alone would hide (#947): the whole file written sorted, with the reason (not
+pretty-printed, a top-level key twice, or keeping its text would have changed
+its meaning); one hand-written key sorted, because a line inside it is indented
+like a top-level key; a generated key rewritten only in its form; or a
+committed file that is not JSON, from which nothing was kept. It names the file
+and the key, and a run that changed nothing prints the three "Wrote" lines
+alone. What is written is the same as before. The remarks are
+`ContractText.Written.remarks`. A key is generated or hand-written, never both:
+`ContractTextShapeTests.testNoKeyIsListedAsBothGeneratedAndHandWritten` (#948)
+fails when a name in `generated.keys` is also listed as hand-written in the
+note of `assist-cases.json` or in `contracts/README.md`.
+
 **The diff is how it travels; it is not how you FIND OUT.** Nobody reads a
 folder of JSON for changes, so what you actually meet is your own suite going
 red, days later and part-way through something else. The mac therefore opens a

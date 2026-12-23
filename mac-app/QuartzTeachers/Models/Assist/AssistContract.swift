@@ -1380,36 +1380,30 @@ enum AssistContract {
                           + "Do not hand-edit; see contracts/README.md."
         }
 
+        // A file with an authored half is written over its committed text:
+        // authors edit those keys as text, and their order is not sorted
+        // order (#866, `ContractText`).
+        var answer: String = "Wrote \(wordingURL.path)\nWrote \(casesURL.path)\n"
         do {
             try encode(wording()).write(to: wordingURL)
-            try encode(
-                cases, keepingTheTextOf: committedCases,
+            let written: ContractText.Written = try ContractText.write(
+                cases, over: committedCases, fileName: casesFileName,
                 generatedKeys: Set(generatedCaseKeys + ["generated"])
-            ).write(to: casesURL)
+            )
+            try written.data.write(to: casesURL)
+            for remark in written.remarks {
+                answer += remark + "\n"
+            }
         } catch {
             return "Could not write the contract: \(error.localizedDescription)"
         }
-        return "Wrote \(wordingURL.path)\nWrote \(casesURL.path)\n"
-             + AppRulesContract.write(into: directory)
+        return answer + AppRulesContract.write(into: directory)
     }
 
     /// Sorted keys and a trailing newline, so a regeneration that changed
     /// nothing produces no diff at all.
     static func encode(_ value: [String: Any]) throws -> Data {
         return try ContractText.sortedEncoding(value)
-    }
-
-    /// A file with an authored half, written over the committed text: every
-    /// top-level key whose value is unchanged keeps its committed text and
-    /// place, because authors edit those keys as text and their order is not
-    /// sorted order (#866, `ContractText`). Every key in `generatedKeys` is
-    /// written in the generator's own text whatever the committed text was.
-    static func encode(
-        _ value: [String: Any],
-        keepingTheTextOf existing: Data?,
-        generatedKeys: Set<String> = []
-    ) throws -> Data {
-        return try ContractText.encode(value, keepingTheTextOf: existing, generatedKeys: generatedKeys)
     }
 
     /// The folder asked for on the command line, if this run is a generation.

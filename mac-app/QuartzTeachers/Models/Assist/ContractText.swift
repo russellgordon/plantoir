@@ -41,6 +41,10 @@ import Foundation
 /// committed order. Before the sweep each of those
 /// sent the whole file to the sorted fallback without a word.
 ///
+/// Each thing it does that "Wrote" alone would hide (a file or a key sorted,
+/// a generated key rewritten only in its form) is a line in `Written.remarks`
+/// (#947), printed under the file's "Wrote" line.
+///
 /// Anything it cannot read in that shape, or a result that does not mean
 /// exactly what the generator meant, falls back to the plain sorted
 /// encoding: keeping text is never allowed to change what the file says.
@@ -77,6 +81,21 @@ nonisolated enum ContractText {
         let text: String
     }
 
+    /// A contract file ready to be saved, and what the person who ran the
+    /// writer should be told about it.
+    struct Written {
+
+        // MARK: - Stored properties
+
+        let data: Data
+
+        /// One line for each thing the writer did that "Wrote" alone would
+        /// hide (#947): the whole file sorted, one hand-written key sorted,
+        /// or a generated key rewritten only in its form. Empty for a run
+        /// that did none of them.
+        let remarks: [String]
+    }
+
     // MARK: - Functions
 
     /// `value` pretty-printed with sorted keys, as `AssistContract.encode`
@@ -98,13 +117,36 @@ nonisolated enum ContractText {
         keepingTheTextOf existing: Data?,
         generatedKeys: Set<String> = []
     ) throws -> Data {
+        return try write(value, over: existing, fileName: "the file", generatedKeys: generatedKeys).data
+    }
+
+    /// The same, with what to say about it (#947). `fileName` is the name the
+    /// remarks call the file by.
+    static func write(
+        _ value: [String: Any],
+        over existing: Data?,
+        fileName: String,
+        generatedKeys: Set<String>
+    ) throws -> Written {
         let fresh: Data = try sortedEncoding(value)
-        guard let existing,
-              let committedText = String(data: existing, encoding: .utf8),
+        guard let existing else {
+            // A new file: there was no order to lose.
+            return Written(data: fresh, remarks: [])
+        }
+        guard let committedValues = try? JSONSerialization.jsonObject(with: existing) as? [String: Any] else {
+            return Written(data: fresh, remarks: [
+                "  \(fileName): the committed file could not be read as JSON, so nothing in it was kept. "
+                    + "Put its hand-written keys back from git before committing.",
+            ])
+        }
+        guard let committedText = String(data: existing, encoding: .utf8),
               let newText = String(data: fresh, encoding: .utf8),
               let oldMembers = members(of: withoutStrayWhitespace(committedText)),
               let newMembers = members(of: newText) else {
-            return fresh
+            return sortedWhole(
+                fresh, fileName: fileName,
+                why: "the committed file is not laid out with each top-level key on a line of its own, indented two spaces"
+            )
         }
 
         var oldTextByKey: [String: String] = [:]
@@ -112,7 +154,7 @@ nonisolated enum ContractText {
         for member in oldMembers {
             if oldTextByKey[member.key] != nil {
                 // The same key twice: not a file to keep text from.
-                return fresh
+                return sortedWhole(fresh, fileName: fileName, why: "\"\(member.key)\" is in it twice")
             }
             oldTextByKey[member.key] = member.text
             oldOrder.append(member.key)
@@ -145,6 +187,7 @@ nonisolated enum ContractText {
         }
 
         var pieces: [String] = []
+        var remarks: [String] = []
         for key in order {
             var text: String = newTextByKey[key] ?? ""
             if !generatedKeys.contains(key),
@@ -152,6 +195,22 @@ nonisolated enum ContractText {
                let wanted = value[key],
                try means(committed, key: key, theSameAs: wanted) {
                 text = committed
+            } else if let committed = oldTextByKey[key], committed != text,
+                      let committedValue = committedValues[key],
+                      let wanted = value[key],
+                      try sameValue(committedValue, wanted) {
+                // The value is what it was, so only the diff would show this.
+                if generatedKeys.contains(key) {
+                    remarks.append(
+                        "  \(fileName): rewrote \"\(key)\", which the app generates. Its value is the same; "
+                            + "only its form (spacing, order or escaping) was different."
+                    )
+                } else {
+                    remarks.append(
+                        "  \(fileName): sorted the keys inside \"\(key)\", which is hand-written. A line inside it "
+                            + "is indented like a top-level key, so its own order could not be kept."
+                    )
+                }
             }
             pieces.append(text)
         }
@@ -161,9 +220,20 @@ nonisolated enum ContractText {
         // The whole file must mean exactly what the generator meant.
         guard let reread = try? JSONSerialization.jsonObject(with: writtenData),
               try sortedEncoding(reread) == fresh else {
-            return fresh
+            return sortedWhole(
+                fresh, fileName: fileName,
+                why: "keeping its committed text would have changed what the file means"
+            )
         }
-        return writtenData
+        return Written(data: writtenData, remarks: remarks)
+    }
+
+    /// The plain sorted encoding, with the line that says so and why.
+    private static func sortedWhole(_ fresh: Data, fileName: String, why: String) -> Written {
+        return Written(data: fresh, remarks: [
+            "  \(fileName): written with every key sorted, so its hand-written keys lost the order "
+                + "their authors gave them. The reason: \(why).",
+        ])
     }
 
     /// `rules` (a committed file, read) without the keys its own
@@ -291,7 +361,12 @@ nonisolated enum ContractText {
               let committedValue = parsed[key] else {
             return false
         }
-        return try sortedEncoding(["value": committedValue]) == sortedEncoding(["value": wanted])
+        return try sameValue(committedValue, wanted)
+    }
+
+    /// Whether two contract values are the same, whatever their key order.
+    private static func sameValue(_ first: Any, _ second: Any) throws -> Bool {
+        return try sortedEncoding(["value": first]) == sortedEncoding(["value": second])
     }
 
     /// One member's lines joined, without the blank lines after it and the
