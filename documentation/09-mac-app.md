@@ -5531,7 +5531,8 @@ section where `include_my_progress` is off - `false`, or a per-section map
 read as `include_curriculum_coverage` is; checked against #545 as merged),
 wikilinks versus Markdown links
 (`[words](Page Name.md)` is not a link), `![[page]]`, footnotes, tags,
-Media pictures and PDFs, YouTube and Vimeo (since #692 both in the picture
+Media pictures and PDFs, what size to capture a screenshot of software so its
+text reads at the 720 px a page draws (#1061), YouTube and Vimeo (since #692 both in the picture
 form, `![words](Share address)`, documentation/06 T), PhET (since #674 the
 ` ```phet ` fence, documentation/06 S), GeoGebra (since #578 the
 ` ```geogebra ` fence in all three ways — a `.ggb` beside the page, typed

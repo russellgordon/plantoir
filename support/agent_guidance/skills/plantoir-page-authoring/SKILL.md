@@ -307,6 +307,9 @@ In a sentence, `print()` in single backticks is code too.
   plain.
 - The site never joins characters into one symbol, so `!=`, `->` and `<=`
   show as typed, in blocks and in sentences alike.
+- A line of code fits about 85 characters before the block scrolls
+  sideways. Break longer lines when you write the code, before any
+  screenshot or sentence gives a line number that depends on it.
 - Never write `%%` in code (section 17): it is taken off the page.
 - Code that students RUN in the browser - "make this runnable", "try it
   yourself" - is the `plantoir-runnable-code` skill's ` ```python run `
@@ -332,7 +335,8 @@ by column.
 
 **Anything students copy goes in a text block.** A prompt for an AI
 assistant and a commit message are always given in a `text wrap` block,
-even when a screenshot on the page shows the same words. Students who can
+even when a screenshot on the page shows the same words (section 16 says how
+to take one). Students who can
 only see the words in a picture copy them from the picture, and the text
 comes out mangled.
 
@@ -557,6 +561,29 @@ gets every file in it; the sidebar never lists it. Then:
   on another website or on the teacher's own computer
   (`/Users/...`, `C:\...`) - copy it into `Media`. (A YouTube or Vimeo
   address in the picture form is a video, below, not a picture.)
+
+**Screenshots of software.** A page draws a picture about 720 pixels wide,
+so text captured from a wide or full-screen window is too small to read on
+the site, and on paper. Take them this way, or ask the teacher to when you
+cannot:
+
+- **Capture an editor or app window at about 1150 points wide** (2300 pixels
+  on a display at 2x, such as a Mac's Retina display), and only as tall as
+  the step needs. At 1400 points the code is drawn about 18% smaller; at
+  1880 it cannot be read.
+- **Hide every pane the step does not use** (side lists, inspectors,
+  preview and debug areas), so the part that matters gets the width.
+- **No line of code wraps in a screenshot.** Widen the window only as far as
+  a line needs so that it is not wrapped or cut off.
+- **Labels and boxes drawn on the picture** shrink with it: on a 2300-pixel
+  capture, make label text about 34 pixels high and box lines about 5
+  pixels thick.
+- **A small app window of fixed size** (about 500 points wide) is captured
+  as it is. Embed it at `|400` when students must read text in it, or
+  `|300` when only marks and labels matter.
+- **Check before use**: shrink a copy of each picture to 720 pixels wide
+  and look at it. What the step asks students to read must be comfortable
+  to read in that copy; if it is not, take the picture again.
 
 **Videos and applets** need the internet when a student opens the page,
 and do not print:
