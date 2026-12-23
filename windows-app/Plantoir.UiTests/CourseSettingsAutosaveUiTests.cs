@@ -399,6 +399,10 @@ public class CourseSettingsAutosaveUiTests
 
     private static readonly (string Box, string Stored, string[] InTheFile) CourseName = TypedBoxes[0], Footer = TypedBoxes[3];
 
+    /// <summary>Not among <see cref="TypedBoxes"/>: it keeps the first emoji it holds, so what is typed takes the place of what was there.</summary>
+    private static readonly (string Box, string Stored, string[] InTheFile) HeaderEmoji =
+        ("emojiField-section1", "📚", ["emojis", "sections", "section1"]);
+
     /// <summary>
     /// The boxes written only as they are left. The footer is also written after
     /// a pause, so how many steps a quick edit there makes depends on the machine:
@@ -411,7 +415,7 @@ public class CourseSettingsAutosaveUiTests
         CourseFixtures.WriteBothAndAClub(coursesDir);
         string path = Path.Combine(coursesDir, Code, "course_config.json");
         var config = JsonNode.Parse(File.ReadAllText(path))!;
-        foreach (var (_, stored, inTheFile) in TypedBoxes)
+        foreach (var (_, stored, inTheFile) in TypedBoxes.Append(HeaderEmoji))
         {
             JsonNode at = config;
             foreach (string key in inTheFile[..^1]) at = at[key] ??= new JsonObject();
@@ -716,21 +720,30 @@ public class CourseSettingsAutosaveUiTests
     /// Undo, as one step. Back in it, Ctrl+Z takes nothing of that typing back
     /// (as on the mac).
     /// </summary>
-    private static void ABoxLeftHasNoTypingToTakeBack((string Box, string Stored, string[] InTheFile) typed)
+    private static void ABoxLeftHasNoTypingToTakeBack((string Box, string Stored, string[] InTheFile) typed, string? inItsPlace = null)
     {
+        string text = inItsPlace ?? typed.Stored + "ab";
         using var app = new DrivenApp(WriteWithEveryBoxFilled);
         string path = ConfigPath(app);
         ShowTheCourse(app);
-        TypeAtTheEnd(app, typed.Box, "ab");
+        if (inItsPlace is null) TypeAtTheEnd(app, typed.Box, "ab");
+        else
+        {
+            // Typed over what was chosen: one step of the box's own Undo.
+            ClickInto(app, typed.Box);
+            Control(VirtualKeyShort.KEY_A);
+            Keyboard.Type(inItsPlace);
+            Reads(app, typed.Box, inItsPlace, $"with \"{inItsPlace}\" typed");
+        }
         Leave(app, typed.Box);
-        IsWritten(path, typed, typed.Stored + "ab", "once it is left");
+        IsWritten(path, typed, text, "once it is left");
         string written = Bytes(path);
         ClickInto(app, typed.Box);
         Control(VirtualKeyShort.KEY_Z);
         string shown = Shown(app, typed.Box);
         Leave(app, typed.Box);
         bool offered = Retry.WhileFalse(() => OffersAnUndo(app), Patience).Result;   // the menu opened: any write begun has been given its time
-        Assert.Equal($"after Ctrl+Z {typed.Box} shows \"{typed.Stored}ab\", left again \"{typed.Stored}ab\", the file holds \"{typed.Stored}ab\"; Edit > Undo is lit",
+        Assert.Equal($"after Ctrl+Z {typed.Box} shows \"{text}\", left again \"{text}\", the file holds \"{text}\"; Edit > Undo is lit",
                      $"after Ctrl+Z {typed.Box} shows \"{shown}\", left again \"{Shown(app, typed.Box)}\", the file holds \"{Written(path, typed.InTheFile)}\"; Edit > Undo is {(offered ? "lit" : "grey")}");
         Assert.Equal(written, Bytes(path));
         TakesBack(app, path, typed, typed.Stored);
@@ -744,6 +757,9 @@ public class CourseSettingsAutosaveUiTests
 
     [UiFact]
     public void AWebAddressOnceLeftHasNoTypingToTakeBack() => ABoxLeftHasNoTypingToTakeBack(TypedBoxes[2]);
+
+    [UiFact]
+    public void AnEmojiBoxOnceLeftHasNoTypingToTakeBack() => ABoxLeftHasNoTypingToTakeBack(HeaderEmoji, inItsPlace: "Q");
 
     /// <summary>#1131: the Edit menu opened over the box, and Plantoir left and come back to, are not the box left: its own Undo goes on.</summary>
     [UiFact]

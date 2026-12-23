@@ -21,10 +21,11 @@ Must-fail, on `WhatABoxShowsAfterItsOwnUndoIsWhatIsKept`:
 
 Before: back in a box that had been left, Ctrl+Z took the typing back although it was already a step of the working folder's Undo. Seen red for Course name, the footer and a section's web address (each box showed the stored text again, "Functions" for "Functionsab").
 
-Now `CourseSettingsView.FollowTheEdit` clears the box's own history (`ClearUndoRedoHistory`) when the keyboard goes from it to anything else on the page, and once more as it comes back from there (a box left by way of a menu, or given text by Plantoir meanwhile). A menu, anything else drawn over the page and another app in front are not the box left: `ABoxKeepsItsOwnUndoThroughTheEditMenuAndAnotherApp`.
+Now `CourseSettingsView.ForgetTheTypingOnceLeft` clears the box's own history (`ClearUndoRedoHistory`) when the keyboard goes from it to anything else on the page, and once more as it comes back from there (a box left by way of a menu, or given text by Plantoir meanwhile). A menu, anything else drawn over the page and another app in front are not the box left: `ABoxKeepsItsOwnUndoThroughTheEditMenuAndAnotherApp`.
 
 - Every box followed by `FollowTypedField` has it, the short label's included. New Course does not use it and is unchanged.
-- The emoji boxes (`FormBuilders.EmojiChoiceField`) do not use it either, and keep their history when left.
+- The emoji box of the section shown has it too (`AnEmojiBoxOnceLeftHasNoTypingToTakeBack`). New Course's emoji box, the same `FormBuilders.EmojiChoiceField`, is unchanged.
+- A box already off the page (no `XamlRoot`) is not asked where the keyboard is (review, W1).
 
 ## A failure not explained
 

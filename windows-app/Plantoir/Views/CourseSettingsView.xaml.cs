@@ -287,11 +287,8 @@ public sealed partial class CourseSettingsView : UserControl
             take();
             _autosave.FieldWasLeft(field);
             ShowWhatTheFieldsHold();
-            if (IsElsewhere(FocusManager.GetFocusedElement(box.XamlRoot) as DependencyObject, box)) box.ClearUndoRedoHistory();
         };
-        // Left by way of a menu, or given text by Plantoir while it was not the
-        // one being typed in: seen as the keyboard comes back.
-        box.GettingFocus += (_, args) => { if (IsElsewhere(args.OldFocusedElement, box)) box.ClearUndoRedoHistory(); };
+        ForgetTheTypingOnceLeft(box);
         if (!returnEndsIt) return;
         box.KeyDown += (_, args) =>
         {
@@ -301,6 +298,21 @@ public sealed partial class CourseSettingsView : UserControl
             // A pasted https:// address is kept without it, and the box says so at once.
             if (_typedFields.TryGetValue(field, out TypedField? now)) ShowWhatIsKept(now);
         };
+    }
+
+    /// <summary>
+    /// A box that was left has no typing of its own to take back. Called after
+    /// the box's own LostFocus is followed, so that its text is taken first.
+    /// </summary>
+    private static void ForgetTheTypingOnceLeft(TextBox box)
+    {
+        box.LostFocus += (_, _) =>
+        {
+            if (box.XamlRoot is { } root && IsElsewhere(FocusManager.GetFocusedElement(root) as DependencyObject, box)) box.ClearUndoRedoHistory();
+        };
+        // Left by way of a menu, or given text by Plantoir while it was not the
+        // one being typed in: seen as the keyboard comes back.
+        box.GettingFocus += (_, args) => { if (IsElsewhere(args.OldFocusedElement, box)) box.ClearUndoRedoHistory(); };
     }
 
     /// <summary>
@@ -1673,6 +1685,7 @@ public sealed partial class CourseSettingsView : UserControl
             {
                 AutomationProperties.SetAutomationId(box, $"emojiField-section{section}");
                 _emojiFields.Add((box, settle));
+                ForgetTheTypingOnceLeft(box);
             }));
 
         var marker = new ToggleSwitch { IsOn = Config.ShowsSectionMarker(section), OnContent = "", OffContent = "" };
