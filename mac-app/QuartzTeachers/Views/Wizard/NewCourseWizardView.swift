@@ -902,8 +902,10 @@ struct NewCourseWizardView: View {
                 // teacher never looked at.
                 highlightedCourseCode = nil
                 // The club choice follows the code until the teacher
-                // touches it (#267).
-                if !clubChoiceIsTheTeachers && isClubCourse != ClubCodeRule.isClub(courseCode) {
+                // touches it (#267). Not when the teacher came for a
+                // reference course: "chem", typed to find SCH3U, reads as a
+                // club's code, and a club is never kept for reference (#1144).
+                if !cameForReference && !clubChoiceIsTheTeachers && isClubCourse != ClubCodeRule.isClub(courseCode) {
                     isClubCourse = ClubCodeRule.isClub(courseCode)
                 }
             }
