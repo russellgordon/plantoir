@@ -855,6 +855,7 @@ public sealed partial class CourseSettingsView : UserControl
                 }
                 running = true;
                 DialogButtons.EnablePrimary(dialog, false);
+                DialogButtons.EnableClose(dialog, false);   // as on the mac; Closing above holds it against Escape
                 problem.Text = UnitWordRenameWording.LookingOver;
                 problem.Visibility = Visibility.Visible;
                 var outcome = await Task.Run(() =>
@@ -882,6 +883,7 @@ public sealed partial class CourseSettingsView : UserControl
             {
                 running = false;
                 DialogButtons.EnablePrimary(dialog, true);
+                DialogButtons.EnableClose(dialog, true);
             }
             if (renamed) dialog.Hide();
         };
