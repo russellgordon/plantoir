@@ -351,3 +351,6 @@ struct BackupItem: Identifiable, Hashable {
         )
     }
 }
+
+/// Its file and its stamp are what `BackupSpaceKeeper.heldPaths` asks about.
+extension BackupItem: StampedBackup {}

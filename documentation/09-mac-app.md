@@ -14462,12 +14462,24 @@ during the measuring is seen. What is held is `heldPaths`
 (`spaceLimit.neverRemoved`); when it cannot be told (an Undo list, a lease or
 a record that does not read) nothing is removed. The strict readings are
 `UndoHeldByZip.zipsTheListMayNeed` and `WorkLeaseFiles.whatOtherProgramsMayNeed`,
-beside the lenient ones the keep-five rule and Delete Backup use.
+beside the lenient ones Delete Backup uses.
 A backup being read is held by the reading itself (`BackupsInUse`), never by a
 window: the assistant's Restore Section goes on after its window is closed.
 **Only the app removes.** The process an outside assistant talks to cannot see
 what the app's windows hold, so it starts no pass; the app's next one makes the
-room. Until the teacher has answered the one alert nothing is removed (ruling
+room.
+**The keep-five rule asks the same question (#1145; `backups.pruneHolds`).**
+`CourseArchiver.pruneBackups` used to ask the Undo list only, so five newer
+copies deleted the one an open conversation, or a restore under way, still
+needed, outright. It now asks `heldPaths` about those past the five, in the
+turn it deletes in, and passes over a held one, which goes at a later pruning.
+A held one still counts among the five; one the Undo list names does not, as
+before. `backUpCourse` ends its own copy's record before it prunes, because a
+course being copied holds all of its backups and nothing would ever be pruned.
+In the process an outside assistant talks to it deletes nothing, like the
+pass, so a course only ever changed from there keeps more than five until the
+app next saves a backup of it.
+Until the teacher has answered the one alert nothing is removed (ruling
 181), judged when the backup is saved.
 A removed small backup's pictures are held as Delete Backup holds them
 (`SharedMediaStore.keepForUndo`, 61 days, `undo-space-<UUID>.json`), or it is

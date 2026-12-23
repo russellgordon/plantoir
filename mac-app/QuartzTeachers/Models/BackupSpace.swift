@@ -56,6 +56,15 @@ nonisolated enum BackupSpaceLimit: String, CaseIterable, Identifiable, Sendable 
     }
 }
 
+/// A backup by its file and its stamp: all that asking who holds one needs
+/// (`BackupSpaceKeeper.heldPaths`).
+nonisolated protocol StampedBackup {
+
+    var fileURL: URL { get }
+
+    var backedUpAt: Date { get }
+}
+
 /// What one working folder's backups use on the disk, and which of them the
 /// limit removes (#1063). Pure but for `entries(inCoursesDirectory:)`, which
 /// only reads. The contract's `backups.spaceLimit` is the rule.
@@ -64,7 +73,7 @@ nonisolated enum BackupSpace {
     // MARK: - Types
 
     /// One backup, as the rule sees it.
-    struct Entry: Equatable, Sendable {
+    struct Entry: Equatable, Sendable, StampedBackup {
 
         // MARK: - Stored properties
 

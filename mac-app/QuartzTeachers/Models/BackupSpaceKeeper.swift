@@ -203,11 +203,13 @@ enum BackupSpaceKeeper {
         return staying
     }
 
-    /// Those of `entries` something still needs, as comparable paths
-    /// (`backups.spaceLimit.neverRemoved`), or nil when that cannot be told:
-    /// then nothing is removed.
+    /// Every backup something still needs, those of `backups` included, as
+    /// comparable paths (`backups.spaceLimit.neverRemoved`), or nil when that
+    /// cannot be told: then nothing is removed. The one question for every
+    /// removal Plantoir makes by itself: this limit, and the five newest
+    /// (`CourseArchiver.pruneBackups`, #1145).
     static func heldPaths(
-        of entries: [BackupSpace.Entry], inCoursesDirectory coursesDirectoryURL: URL
+        of backups: [any StampedBackup], inCoursesDirectory coursesDirectoryURL: URL
     ) -> Set<String>? {
         let root: URL = coursesDirectoryURL.deletingLastPathComponent()
         guard let onTheUndoList = UndoHeldByZip.zipsTheListMayNeed(root: root),
@@ -235,14 +237,14 @@ enum BackupSpaceKeeper {
         for restore in CourseActivity.activeRestores where FolderIdentity.isSameFolder(restore.folderPath, root.path) {
             busyCourses.insert(restore.courseCode.lowercased())
         }
-        for entry in entries {
-            let course: String = entry.fileURL.deletingLastPathComponent().lastPathComponent.lowercased()
+        for backup in backups {
+            let course: String = backup.fileURL.deletingLastPathComponent().lastPathComponent.lowercased()
             var isHeld: Bool = busyCourses.contains(course)
-            if let sessionBegan = others.earliestSession, entry.backedUpAt >= sessionBegan {
+            if let sessionBegan = others.earliestSession, backup.backedUpAt >= sessionBegan {
                 isHeld = true
             }
             if isHeld {
-                held.insert(BackupSpace.comparablePath(entry.fileURL))
+                held.insert(BackupSpace.comparablePath(backup.fileURL))
             }
         }
         return held

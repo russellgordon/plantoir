@@ -222,7 +222,7 @@ final class AssistRestoreSectionStepTests: XCTestCase {
         XCTAssertTrue(UndoHeldByZip.isInTheHeldPlace(after), "after is held, never in Backups")
         XCTAssertEqual(zipsInBackupsAndArchived(made.fixture), backupsBefore, "nothing new in Backups or Archived")
         let workingRoot: URL = root(made.fixture)
-        let named: Set<String> = UndoHeldByZip.zipsNamedOnTheList(journal(), root: workingRoot)
+        let named: Set<String> = try XCTUnwrap(UndoHeldByZip.zipsTheListMayNeed(root: workingRoot, journal: journal()))
         XCTAssertTrue(named.contains(UndoPlacePath.url(root: workingRoot, relative: before).standardizedFileURL.path))
 
         UndoHeldByZip.releaseZipsInTheHeldPlace(of: step, root: workingRoot)

@@ -13,6 +13,8 @@ class BackupSpaceTestCase: XCTestCase {
 
     private var trailBefore: ProblemReportStore?
 
+    private var other: Process?
+
     // MARK: - Computed properties
 
     var courses: URL {
@@ -42,6 +44,11 @@ class BackupSpaceTestCase: XCTestCase {
     }
 
     override func tearDown() async throws {
+        if let other, other.isRunning {
+            other.terminate()
+            other.waitUntilExit()
+        }
+        other = nil
         await SharedMediaSweeping.lastStarted?.value
         BackupSpaceKeeper.onceMeasuredForTests = nil
         AssistMCPServer.isServing = false
@@ -112,7 +119,55 @@ class BackupSpaceTestCase: XCTestCase {
         return model
     }
 
+    /// A step on the working folder's Undo list that names `zip`.
+    func recordAStep(naming zip: URL) throws {
+        guard case .file(let identity) = UndoFileIdentity.read(atPath: zip.path) else {
+            return XCTFail("the zip's identity did not read")
+        }
+        let sha: String = UndoHash.sha256(of: Data("a listing".utf8))
+        var op: UndoOp = UndoOp(kind: UndoOpKind.removeTree.rawValue, path: "courses/ICS3U")
+        op.listingSha = sha
+        op.blobs = [sha]
+        op.heldBy = UndoHeldBy(
+            zip: "courses/_backups/ICS3U/" + zip.lastPathComponent, identity: identity, inZip: "ICS3U"
+        )
+        let journal: UndoJournal = try UndoJournalLocation.standardJournal(forWorkingFolderAt: rootURL)
+        let folderID: String = try FolderIdentityFile.identifier(forWorkingFolder: rootURL)
+        try journal.withLock { writer in
+            let step: UndoStep = UndoStep(
+                seq: 1, madeAt: "2026-12-16T00:00:00Z", action: UndoAction(key: "removeCourse", arguments: [:]),
+                madeBy: "menu", workingFolder: UndoWorkingFolder(id: folderID, pathAtTheTime: rootURL.path), course: "ICS3U",
+                section: nil, actionClass: "A", holds: "course", ops: [op]
+            )
+            try writer.append(UndoEventLine(seq: 1, event: .begin, step: step, process: journal.process))
+            try writer.append(UndoEventLine(seq: 1, event: .applied))
+            try writer.sync()
+        }
+    }
+
+    /// Another program, a real process the liveness reader can see.
+    func otherProgram() throws -> Int32 {
+        if let other {
+            return other.processIdentifier
+        }
+        let process: Process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["120"]
+        try process.run()
+        other = process
+        return process.processIdentifier
+    }
+
+    func writeOthers(_ name: String, _ text: String) throws {
+        try FileManager.default.createDirectory(at: activityFolder, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: activityFolder.appendingPathComponent(name))
+    }
+
     func spaceLimit() throws -> [String: Any] {
+        return try XCTUnwrap(try backupsContract()["spaceLimit"] as? [String: Any])
+    }
+
+    func backupsContract() throws -> [String: Any] {
         let url: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -120,7 +175,6 @@ class BackupSpaceTestCase: XCTestCase {
         let whole: [String: Any] = try XCTUnwrap(
             try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as? [String: Any]
         )
-        let backups: [String: Any] = try XCTUnwrap(whole["backups"] as? [String: Any])
-        return try XCTUnwrap(backups["spaceLimit"] as? [String: Any])
+        return try XCTUnwrap(whole["backups"] as? [String: Any])
     }
 }
