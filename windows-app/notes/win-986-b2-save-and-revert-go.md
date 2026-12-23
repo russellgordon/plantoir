@@ -35,6 +35,7 @@ Started 02:01 on 2026-12-23; hard stop 03:31. Branch `issue/986-b-save-and-rever
 - Red: `5345a68ce`, 11 of 52 failed, each by an assertion. Green: `8f31d1da0`, 483 passed, 1 skipped, over the piece's own classes.
 - Window tests: 10 different ones passed, over `8f31d1da0` and `432aa11d0` (only two window-test files differ between them). In the first run two rename ones failed: the name's field had the keyboard, so the page rightly held the change; they now press Return.
 - The must-fail rows (`vm-tools/guest/win-986-b2-mustfail.json`, 19) have not been run.
+- After the review: red at `c15d46e6c`, 4 of 57 failed, each by an assertion; green at `37a5ed71c`, 488 passed, 1 skipped; the three window tests of `CourseSettingsAutosaveUiTests` passed.
 ## Set aside
 - A write that fails after the teacher has gone to a section shows no alert; the trail has the line, and the course's page tries again when next opened.
 - Going back to a page after Not Now tries what waited again, as on the Mac.
