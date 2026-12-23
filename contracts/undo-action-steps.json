@@ -574,11 +574,37 @@
     {
       "action" : "addFolder",
       "files" : [
-
+        {
+          "after" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"curriculum_folder\" : \"Curriculum\",\n  \"expandable\" : [\n    \"Concepts\"\n  ],\n  \"hidden\" : [\n    \"Media\",\n    \"Tasks\"\n  ],\n  \"include_curriculum_coverage\" : true,\n  \"num_sections\" : 1,\n  \"per_section_files\" : [\n    \"index.md\",\n    \"Announcements.md\"\n  ],\n  \"per_section_folders\" : [\n    \"All Classes\",\n    \"Tasks\"\n  ],\n  \"section_numbers\" : [\n    1\n  ],\n  \"shared_files\" : [\n    \"Learning Goals.md\"\n  ],\n  \"shared_folders\" : [\"Concepts\",\"Curriculum\",\"Tasks\",\"Tests\",\"Labs\"]\n}",
+          "before" : "{\n  \"course_code\" : \"ICS3U\",\n  \"course_name\" : \"Introduction to Computer Science\",\n  \"curriculum_folder\" : \"Curriculum\",\n  \"expandable\" : [\n    \"Concepts\"\n  ],\n  \"hidden\" : [\n    \"Media\",\n    \"Tasks\"\n  ],\n  \"include_curriculum_coverage\" : true,\n  \"num_sections\" : 1,\n  \"per_section_files\" : [\n    \"index.md\",\n    \"Announcements.md\"\n  ],\n  \"per_section_folders\" : [\n    \"All Classes\",\n    \"Tasks\"\n  ],\n  \"section_numbers\" : [\n    1\n  ],\n  \"shared_files\" : [\n    \"Learning Goals.md\"\n  ],\n  \"shared_folders\" : [\n    \"Concepts\",\n    \"Curriculum\",\n    \"Tasks\",\n    \"Tests\"\n  ]\n}",
+          "path" : "courses/ICS3U/course_config.json"
+        }
       ],
       "madeBy" : "sheet",
+      "members" : [
+        {
+          "after" : [
+            "Concepts",
+            "Curriculum",
+            "Tasks",
+            "Tests",
+            "Labs"
+          ],
+          "before" : [
+            "Concepts",
+            "Curriculum",
+            "Tasks",
+            "Tests"
+          ],
+          "keyPath" : [
+            "shared_folders"
+          ],
+          "path" : "courses/ICS3U/course_config.json"
+        }
+      ],
       "name" : "addFolder",
       "ops" : [
+        "editJSON",
         "createTree"
       ],
       "recomputes" : [
