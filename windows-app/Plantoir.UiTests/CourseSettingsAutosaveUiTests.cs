@@ -182,6 +182,24 @@ public class CourseSettingsAutosaveUiTests
         Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") == "Mine", Patience).Result, "the field never showed the Undo");
     }
 
+    /// <summary>Minimises the window, and says how it stood just before and just after.</summary>
+    private static string Minimise(DrivenApp app)
+    {
+        var window = app.Window.Patterns.Window.Pattern;
+        string Stands() => $"{window.WindowVisualState.ValueOrDefault}, {(app.IsInFront ? "in front" : "NOT in front")}";
+        string before = Stands();
+        window.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
+        return $"the window before: {before}; just after: {Stands()}";
+    }
+
+    /// <summary>For a failure only: what tells a refused write, a window never in front and an event that never came apart.</summary>
+    private static string WhatWasSeen(DrivenApp app, string minimised)
+    {
+        string EndOf(params string[] file) => string.Join(" / ", Bytes(Path.Combine([app.StateDirectory, .. file])).Split('\n').TakeLast(8));
+        return $"{minimised}; now {app.Window.Patterns.Window.Pattern.WindowVisualState.ValueOrDefault}; a dialog is open: {app.OpenDialog() is not null}; "
+               + $"the trail ends {EndOf("Logs", "activity.txt")}; startup.log ends {EndOf("startup.log")}";
+    }
+
     /// <summary>A code in no lookup is its own placeholder; the box stays empty when Plantoir leaves the front, and Preview and Deploy are as they were.</summary>
     [UiFact]
     public void AnEmptiedNameStaysEmptyWhenPlantoirLeavesTheFrontAndGreysNothing()
@@ -194,9 +212,9 @@ public class CourseSettingsAutosaveUiTests
         app.SelectCourse(CourseFixtures.Club);
         TypeIn(app, "courseNameField", "");
         Assert.Equal("Coding Club", Name(path));
-        app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
-        Assert.True(Retry.WhileFalse(() => Name(path) == "", Patience).Result,
-                    $"leaving the front wrote \"{Name(path)}\"; a dialog is open: {app.OpenDialog() is not null}; the trail: {Bytes(Path.Combine(app.StateDirectory, "Logs", "activity.txt"))}");
+        string minimised = Minimise(app);
+        if (!Retry.WhileFalse(() => Name(path) == "", Patience).Result)
+            Assert.Fail($"leaving the front left \"{Name(path)}\" in the file; {WhatWasSeen(app, minimised)}");
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
         IsEmptyAndHints(app, "courseNameField", CourseFixtures.Club, "back in front");
 
@@ -286,13 +304,9 @@ public class CourseSettingsAutosaveUiTests
         string path = ConfigPath(app);
         app.SelectCourse(Code);
         Type(app, "Half");
-        app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
+        string minimised = Minimise(app);
         if (!Retry.WhileFalse(() => Name(path) == "Half", Patience).Result)
-        {
-            string trail = Directory.EnumerateFiles(Path.GetDirectoryName(app.StateDirectory)!, "activity.txt", SearchOption.AllDirectories).FirstOrDefault() is { } file
-                ? string.Join(" / ", Bytes(file).Split('\n').TakeLast(4)) : "no trail";
-            Assert.Fail($"switching app did not write the name: the file says \"{Name(path)}\"; the trail ends {trail}");
-        }
+            Assert.Fail($"switching app did not write the name: the file says \"{Name(path)}\"; {WhatWasSeen(app, minimised)}");
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
         app.BringToFront();
         Assert.True(Retry.WhileFalse(() => app.Find("courseNameField", "Course name").Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the field lost the keyboard");

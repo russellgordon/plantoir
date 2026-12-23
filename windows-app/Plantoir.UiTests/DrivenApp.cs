@@ -195,6 +195,9 @@ public sealed class DrivenApp : IDisposable
     /// app keeps its settings, trail and any test-run record (#191).</summary>
     public string StateDirectory { get; }
 
+    /// <summary>Whether Windows says Plantoir's main window is the one in front.</summary>
+    public bool IsInFront => GetForegroundWindow() == Window.Properties.NativeWindowHandle.Value;
+
     /// <summary>This run's temporary folder's own name (<c>plantoir-ui-&lt;run&gt;-&lt;id&gt;</c>):
     /// what a line about this run's folders carries, even after the trail redacts the path around it (#641).</summary>
     public string RunFolderName => Path.GetFileName(_root);
