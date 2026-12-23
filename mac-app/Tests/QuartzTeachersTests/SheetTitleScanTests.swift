@@ -56,10 +56,16 @@ final class SheetTitleScanTests: XCTestCase {
         ("PicturesMissingSheet", "Backups/PicturesMissingSheet.swift", false),
     ]
 
+    /// The one sheet titled another way: a question, laid out like a Mac
+    /// alert with a picture beside a 17-point bold title (#1000, Russell
+    /// 2026-12-22). `FactsQuestionTests` pins its shape.
+    static let questionSheet: String = "FactsQuestionSheet"
+
     // MARK: - Tests
 
     /// Twenty-three sheets (#785 pm-3's missing pictures, #855's set-up confirmation, and before it fifteen, batch B's, #454's, #709's two, #572's
-    /// New Group and Rename Group sheet, and #834's facts sheet), each titled through `SheetTitle`, in
+    /// New Group and Rename Group sheet, and #834's facts sheet), each titled through `SheetTitle`
+    /// (the facts sheet apart, `questionSheet`), in
     /// the shape it is listed with — and no title in those files at `.title2`
     /// or larger.
     func testEverySheetIsTitledByTheOneShape() throws {
@@ -70,6 +76,10 @@ final class SheetTitleScanTests: XCTestCase {
             let body: String = SheetTitleScanTests.body(of: sheet.view, in: source)
             if body.isEmpty {
                 problems.append(sheet.view + ": not found in " + sheet.file)
+                continue
+            }
+            if sheet.view == SheetTitleScanTests.questionSheet {
+                // Its own title shape, ruled for questions alone (#1000).
                 continue
             }
             let titled: Bool = SheetTitleScanTests.callsSheetTitle(body)
