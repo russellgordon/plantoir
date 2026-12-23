@@ -361,7 +361,7 @@ public static class WorkLease
             string kind = parts[^3];
 
             string body;
-            try { body = File.ReadAllText(file); }
+            try { body = LeaseFiles.Read(file); }
             catch { continue; }
             var (name, start) = ReadBody(body);
             string[] lines = body.Replace("\r", "").Split('\n');

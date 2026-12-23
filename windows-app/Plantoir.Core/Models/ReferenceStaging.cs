@@ -303,7 +303,7 @@ public static class ReferenceStaging
             if (!int.TryParse(name[prefix.Length..^".lease".Length], out int pid)) continue;
             if (ignoringMyself && pid == Environment.ProcessId) continue;
             string text;
-            try { text = File.ReadAllText(lease); } catch { someoneIsAlive = true; continue; }   // cannot tell: alive
+            try { text = LeaseFiles.Read(lease); } catch { someoneIsAlive = true; continue; }   // cannot tell: alive
             var (recordedName, recordedStart) = WorkLease.ReadBody(text);
             if (WorkLease.OwnerIsAlive(pid, recordedName, recordedStart, WorkLease.Importing)) { someoneIsAlive = true; continue; }
             try { File.Delete(lease); } catch { }
