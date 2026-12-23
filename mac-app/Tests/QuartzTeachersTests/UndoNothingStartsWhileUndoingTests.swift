@@ -133,18 +133,34 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
         XCTAssertTrue(text[..<waited.lowerBound].contains("waitUntilReady("), "the folder's tools are waited for first")
     }
 
-    /// Course Settings' Save (its buttons, Command-S and the Planning tab's)
-    /// and a reference course's Back Up Now grey while the course is undone.
-    func testSaveAndAReferenceCoursesBackUpGreyWhileUndoing() throws {
+    /// A finished change in Course Settings waits while the course, or a
+    /// section of it, is being undone (#986: `SettingsAutosave` waits on
+    /// `settingsWaitForAnotherAction`), and goes on once the Undo has ended.
+    func testAChangeInCourseSettingsWaitsWhileAnyPartOfTheCourseIsUndone() throws {
+        let fixture: URL = try FixtureWorkspace.materialize()
+        defer {
+            try? FileManager.default.removeItem(at: fixture)
+        }
+        let course: Course = try XCTUnwrap(
+            try WorkspaceModel.discoverCourses(in: fixture.appendingPathComponent("courses")).first
+        )
+        let sections: [Int?] = [nil, 1]
+        for section in sections {
+            let undoing: UndoStepLease = UndoStepLease(
+                folderPath: FolderIdentity.canonicalPath(course.workingFolderPath),
+                courseCode: course.code, section: section
+            )
+            XCTAssertFalse(course.settingsWaitForAnotherAction)
+            CourseActivity.beginUndoMove(undoing)
+            XCTAssertTrue(course.settingsWaitForAnotherAction)
+            CourseActivity.endUndoMove(undoing)
+            XCTAssertFalse(course.settingsWaitForAnotherAction)
+        }
+    }
+
+    /// A reference course's Back Up Now greys while the course is undone.
+    func testAReferenceCoursesBackUpGreysWhileUndoing() throws {
         let views: URL = TextFieldStyleScanTests.viewsURL()
-        let settings: String = try String(
-            contentsOf: views.appendingPathComponent("CourseSettings/CourseSettingsView.swift"), encoding: .utf8
-        )
-        XCTAssertTrue(settings.contains("if course.isBeingUndone {\n            return false"), "Save")
-        let detail: String = try String(
-            contentsOf: views.appendingPathComponent("CourseSettings/CourseDetailView.swift"), encoding: .utf8
-        )
-        XCTAssertEqual(detail.components(separatedBy: "|| course.isBeingUndone)").count - 1, 2, "the Planning tab's Save")
         let sidebar: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
         XCTAssertEqual(
             sidebar.components(

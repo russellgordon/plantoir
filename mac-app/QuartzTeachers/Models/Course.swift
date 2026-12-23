@@ -55,7 +55,7 @@ class Course: Identifiable {
     }
 
     /// Whether an Undo or Redo is moving this course, or a section of it, in
-    /// any window (#899 u7-12b): Save is greyed for the moment it lasts.
+    /// any window (#899 u7-12b): a change in Course Settings waits for it.
     var isBeingUndone: Bool {
         return CourseActivity.courseIsBeingUndone(folderPath: workingFolderPath, courseCode: code)
     }
