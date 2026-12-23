@@ -120,7 +120,7 @@ public class ClubSettingsUiTests
     }
 
     /// <summary>
-    /// The box's own Undo gives back what the box held (the review's W1): a
+    /// The box's own Undo and Redo give back what the box held (the review's W1): a
     /// longer label from a hand edit, whole.
     /// </summary>
     [UiFact]
@@ -153,6 +153,10 @@ public class ClubSettingsUiTests
         Reads("Robotics and Codin", "one letter deleted");
         Control(VirtualKeyShort.KEY_Z);
         Reads(longer, "one letter deleted, then Undo");
+        Control(VirtualKeyShort.KEY_Y);
+        Reads("Robotics and Codin", "one letter deleted, then Undo and Redo");
+        Control(VirtualKeyShort.KEY_Z);
+        Reads(longer, "one letter deleted, then Undo, Redo and Undo");
 
         Control(VirtualKeyShort.KEY_A);
         Keyboard.Type(VirtualKeyShort.DELETE);

@@ -699,7 +699,7 @@ public sealed partial class MainWindow
     /// popup to the menu, so the popup must count or the box is forgotten
     /// on the way in.
     /// </summary>
-    private static bool IsInTheMenus(DependencyObject? element)
+    internal static bool IsInTheMenus(DependencyObject? element)
     {
         for (DependencyObject? at = element; at is not null; at = VisualTreeHelper.GetParent(at))
         {
