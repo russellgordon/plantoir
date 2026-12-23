@@ -121,7 +121,7 @@ public sealed partial class SidebarPane
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath))));
         menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath))));
-        AddRemoval(menu, row, SubjectMenuRules.Item.RemoveCourse, "Remove Course…");
+        AddRemoval(menu, row, SubjectMenuRules.Item.RemoveCourse, "Remove Course");
         return menu;
     }
 

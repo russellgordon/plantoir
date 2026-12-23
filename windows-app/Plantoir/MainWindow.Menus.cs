@@ -80,7 +80,7 @@ public sealed partial class MainWindow
         file.Add(new MenuFlyoutSeparator());
         // #244: beside Open Working Folder's neighbours, as on the mac, because it begins by choosing a folder.
         Add(file, "Import Courses for Reference…", "fileImportForReference", Item.ImportCoursesForReference);
-        Add(file, "Restore from Archive…", "fileRestoreFromArchive", Item.RestoreFromArchive);
+        Add(file, "Restore from Archive", "fileRestoreFromArchive", Item.RestoreFromArchive);
         Add(file, "Reload Courses", "fileReloadCourses", Item.ReloadCourses, Key(VirtualKey.R, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, "Ctrl+Shift+R"));
         file.Add(new MenuFlyoutSeparator());
         // No Ctrl+, : it was LABELLED here with no key behind it, and measured,
@@ -127,7 +127,7 @@ public sealed partial class MainWindow
         course.Add(new MenuFlyoutSeparator());
         Add(course, "Delete Backup", "courseDeleteBackup", Item.DeleteBackup);
         Add(course, "Delete Archive", "courseDeleteArchive", Item.DeleteArchive);
-        Add(course, "Remove Course…", "courseRemoveCourse", Item.RemoveCourse);
+        Add(course, "Remove Course", "courseRemoveCourse", Item.RemoveCourse);
 
         // ---- Section and Classes (#990, Russell's ruling of 2026-11-20:
         // grouping A): both drawn from SubjectMenuLayout, the contract's

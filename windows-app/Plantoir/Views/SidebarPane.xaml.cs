@@ -1199,7 +1199,7 @@ public sealed partial class SidebarPane : UserControl
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath))));
         menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath))));
-        AddRemoval(menu, row, SubjectMenuRules.Item.RemoveCourse, "Remove Course…");
+        AddRemoval(menu, row, SubjectMenuRules.Item.RemoveCourse, "Remove Course");
         return menu;
     }
 
@@ -1340,7 +1340,7 @@ public sealed partial class SidebarPane : UserControl
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(sectionDir))));
         menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(sectionDir))));
-        AddRemoval(menu, row, SubjectMenuRules.Item.RemoveSection, "Remove Section");   // no ellipsis since #990: it only confirms
+        AddRemoval(menu, row, SubjectMenuRules.Item.RemoveSection, "Remove Section");
 
         // Read when the menu OPENS, never captured at render — the staleness
         // lesson from row 104, which cost a live debugging session; and again
@@ -1598,7 +1598,7 @@ public sealed partial class SidebarPane : UserControl
     {
         var row = new SidebarSelection.ArchivedEntry(item.Id);
         var menu = new MenuFlyout();
-        var restoreItem = MenuItem("Restore…", RestoreGlyph, Selecting(row, () => ConfirmRestore(item)));
+        var restoreItem = MenuItem("Restore", RestoreGlyph, Selecting(row, () => RestoreArchived(item)));
         menu.Items.Add(restoreItem);
         // Read as the menu opens: greyed while a Rename folder of the course
         // is under way (#899 W8b-19b1, the mac's restoreFromArchivedWaits).
@@ -1703,7 +1703,7 @@ public sealed partial class SidebarPane : UserControl
     private void Add_Click(object sender, RoutedEventArgs e) => _ = OpenNewCourseWizard();
 
     /// <summary>
-    /// The − button runs Remove Course… or Remove Section through the menu
+    /// The − button runs Remove Course or Remove Section through the menu
     /// bar's guard (#491 item 5): greyed where the item is, so on a section of
     /// a course kept for reference it does nothing — it used to remove the
     /// whole course there. A backup or an archive is never −'s to delete.
@@ -1714,21 +1714,22 @@ public sealed partial class SidebarPane : UserControl
         if (SidebarDeleteKey.MinusButtonItem(kind) is { } item) _window.RunFromTheSidebar(item);
     }
 
-    /// <summary>Remove Course… — from the menu bar, the row's menu, the − button and the Delete key alike.</summary>
-    internal Task ConfirmRemoveCourse(Course course) => ConfirmRemove(course, null);
+    /// <summary>Remove Course — from the menu bar, the row's menu, the − button and the Delete key alike.</summary>
+    internal Task RemoveCourse(Course course) => Remove(course, null);
 
     /// <summary>Remove Section — from the menu bar, the row's menu, the − button and the Delete key alike.</summary>
-    internal Task ConfirmRemoveSection(Course course, int section) => ConfirmRemove(course, section);
+    internal Task RemoveSection(Course course, int section) => Remove(course, section);
 
     /// <summary>
-    /// Remove a course, or one of its sections, after asking: the footer's
-    /// minus button, the Delete key, the rows' menus, Course > Remove Course…
-    /// and Section > Remove Section (#488, #491) all come here, so they ask
-    /// the same question.
+    /// Remove a course, or one of its sections, at once (#1002, Round 42
+    /// number 3): it goes to Archived and Edit ▸ Undo takes it back. The
+    /// footer's minus button, the Delete key, the rows' menus and the menu bar
+    /// (#488, #491) all come here. A whole course open in Obsidian is still
+    /// asked about first (#1092).
     /// </summary>
-    private async Task ConfirmRemove(Course course, int? sectionNumber)
+    private async Task Remove(Course course, int? sectionNumber)
     {
-        // Which folder this confirmation belongs to, taken BEFORE it goes up.
+        // Which folder this removal belongs to, taken BEFORE any question.
         string? askedIn = Workspace.WorkspacePath;
         if (askedIn is null) return;
 
@@ -1740,55 +1741,27 @@ public sealed partial class SidebarPane : UserControl
         if (sectionNumber is not null && ReferenceCourse.IsKeptForReference(course)) return;
 
         // Never while a Rename folder of the course is under way, in any
-        // window: refused at the click, before the question (#899 W8b-19a2).
+        // window: refused at the click (#899 W8b-19a2).
         if (CourseActivity.FolderRenameRefusal(askedIn, course.Code) is { } renaming)
         {
             await ShowError(BackupProblemTitle.Removing(course.Code), renaming);
             return;
         }
 
-        string title;
-        string message;
-        if (sectionNumber is int n && course.SectionNumbers.Count > 1)
-        {
-            title = $"Remove Section {n} of {course.Code}?";
-            message = "Nothing is deleted. This section moves to Archived, at the bottom of the sidebar, where you can get it back.";
-        }
-        else if (sectionNumber is int only && course.SectionNumbers.Count == 1)
-        {
-            title = $"Remove {course.Code}?";
-            message = $"Section {only} is the only section of {course.Code}, so the whole course moves to Archived. Nothing is deleted — you can get it back from the bottom of the sidebar.";
-            sectionNumber = null;   // removing the only section removes the course
-        }
-        else
-        {
-            title = $"Remove {course.Code}?";
-            message = $"Nothing is deleted. {course.Code} and all of its sections move to Archived, at the bottom of the sidebar, where you can get them back.";
-        }
-
-        // Said BEFORE anything happens (#239): removing turns this folder's
-        // scheduled deploys for it off, inside the removal's one step (#949
-        // S2), so Undo sets them again. Asked of the scheduler, so a
-        // section removed earlier that left one behind is named too.
-        var scheduled = ScheduledDeployRemoval.ScheduledSections(askedIn!, course.Code, sectionNumber);
-        string? scheduledSentence = null;
-        if (scheduled.Count > 0)
-        {
-            scheduledSentence = sectionNumber is int removing
-                ? ScheduledDeployRemoval.ConfirmationSectionRemoved(removing)
-                : ScheduledDeployRemoval.ConfirmationCourseRemoved(course.Code, scheduled);
-            message += "\n\n" + scheduledSentence;
-        }
+        var removal = CourseRemoval.Of(course, sectionNumber);
+        string coursesDirectory = Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn);
 
         // #949 E3f, #1092 (Round 37 number 10): a whole course open in
-        // Obsidian (sectionNumber is null: the only section's removal included,
-        // since it was made a whole-course removal above) is asked the Obsidian
-        // question IN PLACE of the one above, never after it; on yes Obsidian
-        // is quit and nothing is written, the archive included, until it has
-        // gone. A course not open there is asked nothing new.
+        // Obsidian (the only section's removal included) is asked about; on
+        // yes Obsidian is quit and nothing is written, the archive included,
+        // until it has gone. Its question names the deploys set for later
+        // (Round 38 number 2), asked of the scheduler, so a section removed
+        // earlier that left one behind is named too.
         IReadOnlyList<string> openVaults = ObsidianFigureAddOnsOffer.VaultsOpen(FolderActions.ObsidianIsRunning, FolderActions.ReadObsidianRegistry());
-        if (sectionNumber is null && RemoveCourseObsidianQuestion.Asks(course.DirectoryPath, openVaults))
+        if (removal.SectionNumber is null && RemoveCourseObsidianQuestion.Asks(course.DirectoryPath, openVaults))
         {
+            var scheduled = ScheduledDeployRemoval.ScheduledSections(askedIn, course.Code);
+            string? scheduledSentence = scheduled.Count > 0 ? ScheduledDeployRemoval.ConfirmationCourseRemoved(course.Code, scheduled) : null;
             var obsidianDialog = new ContentDialog
             {
                 Title = RemoveCourseObsidianQuestion.TitleText(course.Code),
@@ -1796,10 +1769,9 @@ public sealed partial class SidebarPane : UserControl
                 PrimaryButtonText = RemoveCourseObsidianQuestion.ButtonText,
                 CloseButtonText = "Cancel",
             };
-            // The same Remove alert (the mac keeps its role .destructive): no default, the focus on Cancel, Escape is Cancel (#979).
+            // The mac keeps its role .destructive: no default, the focus on Cancel, Escape is Cancel (#979).
             DialogButtons.AskWithNoDefault(obsidianDialog);
-            // The removal acts on the folder the question was asked in, read now.
-            string askedCourses = Plantoir.Core.Models.Workspace.CoursesDirectory(askedIn);
+            IReadOnlyList<int> stoppedWithIt = [];
             try
             {
                 RemoveCourseObsidianQuestion.Ended ended = await RemoveCourseObsidianQuestion.AskThenRemoveAsync(
@@ -1809,7 +1781,7 @@ public sealed partial class SidebarPane : UserControl
                     stillRunning: () => FolderActions.ObsidianIsRunning,
                     reopen: FolderActions.ReopenVaults,
                     stillHere: () => !TheFolderMovedUnderThisConfirmation(askedIn),
-                    remove: () => CourseArchiver.ArchiveAndRemoveCourse(course, askedCourses),
+                    remove: () => stoppedWithIt = removal.Run(course, coursesDirectory),
                     trail: line => ActivityTrail.Note(ActivityTrail.Event.RemovalBlocked, line));
                 if (ended == RemoveCourseObsidianQuestion.Ended.ObsidianDidNotClose)
                 {
@@ -1817,9 +1789,7 @@ public sealed partial class SidebarPane : UserControl
                     return;
                 }
                 if (ended != RemoveCourseObsidianQuestion.Ended.Removed || TheFolderMovedUnderThisConfirmation(askedIn)) return;
-                Workspace.Selection = null;
-                Workspace.Reload();
-                _window.ApplyState();
+                ShowRemoved(removal, course, stoppedWithIt);
             }
             catch (Exception error)
             {
@@ -1828,32 +1798,22 @@ public sealed partial class SidebarPane : UserControl
             return;
         }
 
-        var dialog = new ContentDialog
-        {
-            Title = title,
-            Content = message,
-            PrimaryButtonText = "Remove",
-            CloseButtonText = "Cancel",
-        };
-        // The mac's Remove alert (role .destructive): Return does nothing, Escape is Cancel.
-        // Here: no default, and the focus starts on Cancel (#979).
-        DialogButtons.AskWithNoDefault(dialog);
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-
         try
         {
-            string coursesDir = Workspace.CoursesDirectory();
-            if (sectionNumber is int number) CourseArchiver.ArchiveAndRemoveSection(course, number, coursesDir);
-            else CourseArchiver.ArchiveAndRemoveCourse(course, coursesDir);
-            Workspace.Selection = null;
-            Workspace.Reload();
-            _window.ApplyState();
+            ShowRemoved(removal, course, removal.Run(course, coursesDirectory));
         }
         catch (Exception error)
         {
             await ShowError(BackupProblemTitle.Removing(course.Code), error.Message);
         }
+    }
+
+    /// <summary>What the window shows once a removal has gone in: the row gone, and a band when it turned off a deploy set for later.</summary>
+    private void ShowRemoved(CourseRemoval removal, Course course, IReadOnlyList<int> deploysTurnedOff)
+    {
+        Workspace.NoteRemoved(removal, ReferenceCourse.ShownCode(course), deploysTurnedOff);
+        Workspace.Reload();
+        _window.ApplyState();
     }
 
     /// <summary>Copy a Page from This Course… (#247): the dialog does the rest.</summary>
@@ -2412,30 +2372,19 @@ public sealed partial class SidebarPane : UserControl
         finally { _aDeleteIsUnderWay = false; }
     }
 
-    public async void ConfirmRestore(ArchivedItem item)
+    /// <summary>
+    /// Restore from Archive, at once (#1002, Round 42 number 4): one Undo
+    /// step, and what came back is selected where it can be seen (number 24).
+    /// </summary>
+    public async void RestoreArchived(ArchivedItem item)
     {
-        // Which folder this confirmation belongs to, taken BEFORE it goes up.
-        string? askedIn = Workspace.WorkspacePath;
         // Never while a Rename folder of the course is under way, in any
-        // window: refused at the click, before the question (#899 W8b-19a2).
-        if (askedIn is not null && CourseActivity.FolderRenameRefusal(askedIn, item.CourseCode) is { } renaming)
+        // window: refused at the click (#899 W8b-19a2).
+        if (Workspace.WorkspacePath is { } folder && CourseActivity.FolderRenameRefusal(folder, item.CourseCode) is { } renaming)
         {
             await ShowError(BackupProblemTitle.Restoring(item.CourseCode), renaming);
             return;
         }
-        string message = item.SectionNumber is int n
-            ? $"Section {n} will be put back into {item.CourseCode}, and will no longer be listed as archived."
-            : $"{item.CourseCode} will be put back into Courses & Clubs, and will no longer be listed as archived.";
-        var dialog = new ContentDialog
-        {
-            Title = $"Restore {item.Title}?",
-            Content = message,
-            PrimaryButtonText = "Restore",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-        };
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
 
         try
         {
@@ -2451,6 +2400,7 @@ public sealed partial class SidebarPane : UserControl
                 ? new SidebarSelection.SectionItem(item.CourseCode, number)
                 : new SidebarSelection.CourseItem(item.CourseCode);
             _window.ApplyState();
+            RevealTheSelection();
         }
         catch (Exception error)
         {

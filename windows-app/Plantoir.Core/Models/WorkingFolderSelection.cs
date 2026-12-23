@@ -70,6 +70,15 @@ public sealed class WindowFolderState
     /// <summary>What the sidebar has selected — the thing a folder change lets go of.</summary>
     public SidebarSelection? Selection { get; set; }
 
+    /// <summary>
+    /// The bands saying which removals turned off a deploy set for later
+    /// (#1002), oldest first. About the working folder, not a row: choosing
+    /// another row leaves them, leaving the folder does not.
+    /// </summary>
+    public IReadOnlyList<TurnedOffDeployBanner> TurnedOffDeployBanners => _turnedOffDeployBanners;
+
+    private readonly List<TurnedOffDeployBanner> _turnedOffDeployBanners = [];
+
     // ---- Kept across a folder change --------------------------------------
     //
     // The filter is a way of LOOKING rather than a thing named: a teacher who
@@ -141,5 +150,20 @@ public sealed class WindowFolderState
     private void LetGoOfTheFolderBeingLeft()
     {
         Selection = null;
+        _turnedOffDeployBanners.Clear();
     }
+
+    /// <summary>
+    /// What the window holds once a removal has gone in (#1002): a band when
+    /// it turned off a deploy, and no selection when the selected row went.
+    /// </summary>
+    /// <param name="shownCode">The code the sidebar shows for the course.</param>
+    public void NoteRemoved(CourseRemoval removal, string shownCode, IReadOnlyList<int> deploysTurnedOff)
+    {
+        if (deploysTurnedOff.Count > 0) _turnedOffDeployBanners.Add(new TurnedOffDeployBanner(shownCode, removal.SectionNumber));
+        if (removal.TakesAway(Selection)) Selection = null;
+    }
+
+    /// <summary>One band's Dismiss: it goes, the others stay.</summary>
+    public void Dismiss(TurnedOffDeployBanner banner) => _turnedOffDeployBanners.Remove(banner);
 }

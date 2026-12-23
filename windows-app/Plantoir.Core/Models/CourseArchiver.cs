@@ -337,6 +337,10 @@ public static class CourseArchiver
     public static string ArchiveAndRemoveCourse(Course course, string coursesDirectory) =>
         ArchiveAndRemoveCourse(course, coursesDirectory, undo: null);
 
+    /// <summary>The same, naming in <paramref name="deploysTurnedOff"/> the sections whose deploy set for later went off with it (#1002's banner).</summary>
+    public static string ArchiveAndRemoveCourse(Course course, string coursesDirectory, ICollection<int> deploysTurnedOff) =>
+        ArchiveAndRemoveCourse(course, coursesDirectory, undo: null, deploysTurnedOff: deploysTurnedOff);
+
     /// <summary>
     /// Remove Course (#949 S2, the mac's u7-3; <c>shared-rules.json →
     /// scheduledDeployCancellation.order</c>): each deploy set for the course
@@ -348,7 +352,8 @@ public static class CourseArchiver
     /// and the archive stays. A reference course's locks are lifted by the
     /// door's take-out once the folder is out (U4c-4), never before.
     /// </summary>
-    internal static string ArchiveAndRemoveCourse(Course course, string coursesDirectory, UndoForThisProcess? undo, UndoDoor? door = null)
+    internal static string ArchiveAndRemoveCourse(Course course, string coursesDirectory, UndoForThisProcess? undo, UndoDoor? door = null,
+                                                  ICollection<int>? deploysTurnedOff = null)
     {
         string workingFolder = WorkingFolderOf(coursesDirectory);
         var deploys = DeploysReadFirst(workingFolder, course.Code, section: null);
@@ -370,8 +375,19 @@ public static class CourseArchiver
             throw new RemovalRefusedForAnotherChange(RefusedForAnotherChange.Said(RefusedForAnotherChange.RemoveCourse(course.Code, another.ListIsBusy)));
         }
         NoteTheDeploysTurnedOff(deploys, course.Code, "turned off: the course was removed");
+        NameTheSections(deploys, deploysTurnedOff);
         DiscardBuilds(coursesDirectory, course.Code);
         return archivePath;
+    }
+
+    /// <summary>The sections of <paramref name="deploys"/>, each once, for a caller that asked.</summary>
+    private static void NameTheSections(List<(string Target, UndoJson Value, int Section)> deploys, ICollection<int>? turnedOff)
+    {
+        if (turnedOff is null) return;
+        foreach ((_, _, int section) in deploys)
+        {
+            if (!turnedOff.Contains(section)) turnedOff.Add(section);
+        }
     }
 
     /// <summary>
@@ -685,6 +701,10 @@ public static class CourseArchiver
     public static string ArchiveAndRemoveSection(Course course, int sectionNumber, string coursesDirectory) =>
         ArchiveAndRemoveSection(course, sectionNumber, coursesDirectory, undo: null);
 
+    /// <summary>The same, naming in <paramref name="deploysTurnedOff"/> the section when its deploy set for later went off with it (#1002's banner).</summary>
+    public static string ArchiveAndRemoveSection(Course course, int sectionNumber, string coursesDirectory, ICollection<int> deploysTurnedOff) =>
+        ArchiveAndRemoveSection(course, sectionNumber, coursesDirectory, undo: null, deploysTurnedOff: deploysTurnedOff);
+
     /// <summary>
     /// Remove Section (#949 S2, the mac's u7-3): Remove Course's order for one
     /// section. Its deploy is read BEFORE the zip, the section archived, then
@@ -694,7 +714,8 @@ public static class CourseArchiver
     /// an edit of <c>course_config.json</c>, and its deploy turned off, all or
     /// none. A step not made puts this copy's settings back.
     /// </summary>
-    internal static string ArchiveAndRemoveSection(Course course, int sectionNumber, string coursesDirectory, UndoForThisProcess? undo, UndoDoor? door = null)
+    internal static string ArchiveAndRemoveSection(Course course, int sectionNumber, string coursesDirectory, UndoForThisProcess? undo, UndoDoor? door = null,
+                                                   ICollection<int>? deploysTurnedOff = null)
     {
         // A reference course stays as it is (#241): removing a section
         // changes the course. The sidebar does not offer it; this is what any
@@ -752,6 +773,7 @@ public static class CourseArchiver
         }
         config.FinishWrite(course.ConfigFilePath, planned);
         NoteTheDeploysTurnedOff(deploys, course.Code, "turned off: the section was removed");
+        NameTheSections(deploys, deploysTurnedOff);
         DiscardBuilds(coursesDirectory, course.Code, sectionNumber);
         return archivePath;
     }

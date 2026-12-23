@@ -61,9 +61,6 @@ public static class ScheduledDeployRemoval
     /// <summary>"Section 1", or "Sections 1 and 2" — the listing a rename uses.</summary>
     public static string Sections(IReadOnlyList<int> sections) => CourseRenamer.Listed(sections);
 
-    public static string ConfirmationSectionRemoved(int section) =>
-        $"Section {section} is set to deploy on its own. Removing it turns that off.";
-
     public static string ConfirmationCourseRemoved(string course, IReadOnlyList<int> sections) =>
         sections.Count == 1
             ? $"{Sections(sections)} of {course} is set to deploy on its own. Removing {course} turns that off."
