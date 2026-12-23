@@ -22,3 +22,12 @@ Started 02:01 on 2026-12-23; hard stop 03:31. Branch `issue/986-b-save-and-rever
 ## Left
 - `PublishingChoiceView` still looks at the deploy folder on the window's thread on this branch; `issue/986-e-deploy-folder-win` moves it off.
 - The Preview button greys at the press that finds no preview, not the moment the last one stops: Windows has no notice for a preview ending.
+
+## Proof (VM B, 2026-12-23)
+- Red: `5345a68ce`, 11 of 52 failed, each by an assertion. Green: `8f31d1da0`, 483 passed, 1 skipped, over the piece's own classes.
+- Window tests: 10 different ones passed, over `8f31d1da0` and `432aa11d0` (only two window-test files differ between them). In the first run two rename ones failed: the name's field had the keyboard, so the page rightly held the change; they now press Return.
+- The must-fail rows (`vm-tools/guest/win-986-b2-mustfail.json`, 14) have not been run.
+
+## Set aside
+- A write that fails after the teacher has gone to a section shows no alert; the trail has the line, and the course's page tries again when next opened.
+- Going back to a page after Not Now tries what waited again, as on the Mac.
