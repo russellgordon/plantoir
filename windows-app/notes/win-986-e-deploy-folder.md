@@ -35,3 +35,24 @@ Interface guidance read live on 2026-12-23:
   from closing, it should display a UI to indicate a cause."
 - Apple's File management page gave no text to the reader used here; its
   sentences are quoted, read live the same day, in the mac's notes.
+
+Merging with 986-a's Windows half (65ba52ad4), from `git merge-tree`:
+- `Views/PublishingChoiceView.cs` conflicts: take this branch's side throughout.
+  `FollowTypedFolders`, `_followTypedFolder` and `_additionalFolderBox` go.
+- With no conflict to warn of it: `CourseSettingsView.xaml.cs` calls
+  `_publishingChoice.FollowTypedFolders(…)`, which goes (it will not compile), and
+  `SettingsAutosaveTests` pins that call and its two lines in
+  `PublishingChoiceView.cs` (657 to 660): those assertions go too.
+- `Changed` is raised once, after folder and destination are both set, and
+  986-a's `MarkChanged` hears it: one written change, one Undo step. Read, not run
+  on a merged tree.
+- 986-a's `RefreshDirtyState` still calls `SettingsSaveState.Decide`, which asks
+  the disk on the window's thread while an edit moves the destination. Older than
+  this piece on both branches.
+
+Seen in a VM on 2026-12-23 through the real window: Cancel putting the menu back
+with nothing changed; the picker refusing an unwritable folder and staying open;
+a folder inside it chosen; the missing folder's sentence; Deploy greyed for it and
+back when the window came to the front. Not seen: a drive connected or
+disconnected, a network drive that stopped answering, and the question-marked
+folder looked at by eye.
