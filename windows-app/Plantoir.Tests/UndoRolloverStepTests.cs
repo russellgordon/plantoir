@@ -867,20 +867,21 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal("re-dated 1 class and what they use", Assert.Single(history.Entries).Description);
     }
 
+    public static IEnumerable<object[]> ReportedCountsCases() =>
+        ContractLoader.LoadJson("class-planning.json")["reDatingASection"]!["reportedCounts"]!["cases"]!
+            .AsArray().Select(each => new object[] { (string)each!["name"]! });
+
     /// <summary>
     /// The cases of <c>class-planning.json</c>, <c>reDatingASection.reportedCounts</c>,
-    /// RUN through the tool, the two whose PLAN is the mac's. The other three
-    /// move different pages on Windows, a difference in the plan and not in the
-    /// count (issue #1118; the three join these when it is fixed): Windows takes
-    /// the classes in order of their present dates (<c>ClassPages</c>), and
-    /// moves a page by its class's own shift (<c>ShiftMaterials</c>). The reply counts the dates written, so a class
-    /// whose date was already right and was only hidden is not said to be
-    /// re-dated (the mac's <c>testReDatingReportsWhatMovedAsTheContractSays</c>).
+    /// all five RUN through the tool, so the PLAN is judged and not only the
+    /// count (#1118): classes by unit and day, and a page a class brings on
+    /// that class's day. The reply counts the dates written, so a class whose
+    /// date was already right and was only hidden is not said to be re-dated
+    /// (the mac's <c>testReDatingReportsWhatMovedAsTheContractSays</c>).
     /// MUST FAIL with every changed class counted.
     /// </summary>
     [Theory]
-    [InlineData("every class moves and brings one page")]
-    [InlineData("no date written: an overflow class already on the last day is only hidden")]
+    [MemberData(nameof(ReportedCountsCases))]
     public void AReDatesReplyCountsTheDatesWrittenAsTheContractsCasesSay(string name)
     {
         JsonArray cases = ContractLoader.LoadJson("class-planning.json")["reDatingASection"]!["reportedCounts"]!["cases"]!.AsArray();
@@ -909,9 +910,13 @@ public sealed class UndoRolloverStepTests : IDisposable
 
         JsonNode expect = one["expect"]!;
         int classes = (int)expect["classesReDated"]!, pages = (int)expect["pagesTheyUseReDated"]!;
-        string wanted = (string)expect["sentence"]! == "reDated"
-            ? AssistWording.ReDated(classes, pages)
-            : AssistWording.EveryPageIsAlreadyOnItsDay("ICS3U", "1");
+        string wanted = (string)expect["sentence"]! switch
+        {
+            "reDated" => AssistWording.ReDated(classes, pages),
+            "reDatedOnlyPagesTheyUse" => AssistWording.ReDatedOnlyPagesTheyUse(pages),
+            "everyPageIsAlreadyOnItsDay" => AssistWording.EveryPageIsAlreadyOnItsDay("ICS3U", "1"),
+            string other => throw new InvalidOperationException($"no sentence “{other}”"),
+        };
         Assert.True(said.StartsWith(wanted, StringComparison.Ordinal), $"expected “{wanted}”, got: {said}");
         // The plan is not empty in this case: the class was hidden, so the reply is ApplyReDate's.
         if (name.Contains("only hidden"))
