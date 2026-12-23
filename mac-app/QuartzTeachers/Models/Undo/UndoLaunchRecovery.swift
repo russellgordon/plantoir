@@ -339,10 +339,7 @@ enum UndoRecoveryLeases {
             if !mayMove {
                 continue
             }
-            guard let lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot) else {
-                continue
-            }
-            if !leases.contains(lease) {
+            for lease in UndoStepLease.of(record.step, resolveRoot: resolveRoot) where !leases.contains(lease) {
                 leases.append(lease)
             }
         }

@@ -1824,8 +1824,70 @@ nonisolated enum UndoContractReplay {
         "changeTheKeptOriginal", "keptOriginalsBeside", "fileInUseAtTheUndo", "leftLines", "editRacesTheSwap",
         "keptOriginalUnreadable", "contentInTheList", "contentCannotBeStored", "keptNoLongerInTheList",
         "keptOriginalsAfterTheTidy", "keptContentGoneAndCannotBeStored", "withAMovedFolder", "movedFolder", "keptCopyLeftInsideTheFolder",
-        "withAPlainPageMove",
+        "withAPlainPageMove", "withTwoCoursesRemoved",
     ]
+
+    /// #1127: the two courses `withTwoCoursesRemoved` removes, in step order.
+    static let twoCourses: [String] = ["TST3O", "TST4O"]
+
+    /// A step with no course, no section and no holds.
+    static func draftWithNoCourse(ops: [UndoOp], blobs: [Data], root: URL) -> UndoOpsDraft {
+        return UndoOpsDraft(
+            action: UndoAction(key: "removeReferenceGroup", arguments: [:]), madeBy: "menu",
+            workingFolderURL: root, workingFolderPath: root.path,
+            course: nil, section: nil, actionClass: "A", holds: nil, ops: ops, blobs: blobs
+        )
+    }
+
+    /// Makes each course folder, with its settings and one page.
+    static func makeCourses(_ codes: [String], root: URL) throws {
+        for code in codes {
+            try write("{\"course_code\": \"" + code + "\"}\n", to: "courses/" + code + "/course_config.json", in: root)
+            try write("A page of " + code + ".\n", to: "courses/" + code + "/section1/A.md", in: root)
+        }
+    }
+
+    /// The step with no course that removes every course in `codes`, each
+    /// one `removeTree` whose content is in the list.
+    static func removal(of codes: [String], root: URL) -> UndoOpsDraft {
+        var ops: [UndoOp] = []
+        var blobs: [Data] = []
+        for code in codes {
+            let path: String = "courses/" + code
+            if case .tree(let listing, let contents) = UndoTreeReading.read(
+                at: root.appendingPathComponent(path), rule: UndoTreeListing.Rule.forPlace(path), keepingContents: true
+            ) {
+                ops.append(UndoOp.tree(.removeTree, path: path, listing: listing))
+                blobs.append(listing.data)
+                for (_, data) in contents {
+                    blobs.append(data)
+                }
+            }
+        }
+        return draftWithNoCourse(ops: ops, blobs: blobs, root: root)
+    }
+
+    /// `undo.holdCases`' step with `removes`, made whole.
+    static func removeCourses(_ codes: [String], root: URL, in journal: UndoJournal) throws -> JournaledWriteOutcome {
+        try makeCourses(codes, root: root)
+        return JournaledWrite.perform(ops: removal(of: codes, root: root), in: journal)
+    }
+
+    /// The two courses as they stand: `before`, `after`, or `one of each`.
+    static func twoCoursesNow(in root: URL, before: [String?]) -> String {
+        var now: [String?] = []
+        for code in twoCourses {
+            let path: String = "courses/" + code
+            now.append(UndoTreeReading.read(at: root.appendingPathComponent(path), rule: UndoTreeListing.Rule.forPlace(path)).listingSha)
+        }
+        if now == before {
+            return "before"
+        }
+        if now == [nil, nil] {
+            return "after"
+        }
+        return "one of each"
+    }
 
     static func runRecoveryCases(under parent: URL) async throws -> (cases: Int, failures: [String]) {
         registerTheFrontPageMaintainer()
@@ -1947,7 +2009,20 @@ nonisolated enum UndoContractReplay {
                     treeOp = UndoOp.tree(.removeTree, path: UndoContractKinds.extraFolder, listing: listing)
                 }
             }
+            let withTwoCoursesRemoved: Bool = testCase["withTwoCoursesRemoved"] as? Bool == true
+            var twoCoursesBefore: [String?] = []
+            if withTwoCoursesRemoved {
+                try makeCourses(twoCourses, root: root)
+                for code in twoCourses {
+                    let path: String = "courses/" + code
+                    let reading: UndoTreeReading = UndoTreeReading.read(at: root.appendingPathComponent(path), rule: UndoTreeListing.Rule.forPlace(path))
+                    twoCoursesBefore.append(reading.listingSha)
+                }
+            }
             func makeTheStep() -> JournaledWriteOutcome {
+                if withTwoCoursesRemoved {
+                    return JournaledWrite.perform(ops: removal(of: twoCourses, root: root), in: dying, places: places)
+                }
                 if let plainPageMoveCall {
                     // The call answers in a word: only "stopped by a test"
                     // is compared, so anything else is answered as
@@ -2404,7 +2479,7 @@ nonisolated enum UndoContractReplay {
                 if stillAside != wanted {
                     failures.append("recoveryCases '\(name)': a folder kept aside is \(stillAside) (\(leftovers))")
                 }
-            } else if withATree && !leftovers.isEmpty {
+            } else if (withATree || withTwoCoursesRemoved) && !leftovers.isEmpty {
                 failures.append("recoveryCases '\(name)': staged items left: \(leftovers)")
             }
             if let heldChange {
@@ -2431,6 +2506,13 @@ nonisolated enum UndoContractReplay {
                     failures.append("recoveryCases '\(name)': files '\(string(testCase["files"]) ?? "")' is not a value this replay knows with withAPlainPageMove")
                 }
             }
+            if withTwoCoursesRemoved {
+                // files: the two courses, both there or both gone.
+                let twoNow: String = twoCoursesNow(in: root, before: twoCoursesBefore)
+                if twoNow != string(testCase["files"]) {
+                    failures.append("recoveryCases '\(name)': the two courses are \(twoNow)")
+                }
+            }
             let now: [String?] = [hash(of: first, in: root), hash(of: second, in: root)]
             var wanted: [String?]? = nil
             switch string(testCase["files"]) ?? "" {
@@ -2449,7 +2531,7 @@ nonisolated enum UndoContractReplay {
             default:
                 failures.append("recoveryCases '\(name)': files '\(string(testCase["files"]) ?? "")' is not a value this replay knows")
             }
-            if plainPageMoveCall != nil {
+            if plainPageMoveCall != nil || withTwoCoursesRemoved {
                 wanted = nil
             }
             if let wanted, now != wanted {
