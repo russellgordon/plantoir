@@ -55,19 +55,23 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
 
     // MARK: - The fixture
 
-    func makeCourse(_ code: String = "ICS3U", sections: [Int] = [1, 2]) throws {
+    func makeCourse(_ code: String = "ICS3U", sections: [Int] = [1, 2], referenceYear: Int? = nil) throws {
         let courseURL: URL = coursesURL.appendingPathComponent(code, isDirectory: true)
         for section in sections {
             let folder: URL = courseURL.appendingPathComponent("section\(section)")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try Data("# Day \(section)\n".utf8).write(to: folder.appendingPathComponent("index.md"))
         }
-        let values: [String: Any] = [
+        var values: [String: Any] = [
             "course_name": "A Course",
             "course_code": code,
             "section_numbers": sections,
             "num_sections": sections.count,
         ]
+        if let referenceYear {
+            values["kept_for_reference"] = true
+            values["reference_school_year"] = referenceYear
+        }
         try JSONSerialization.data(withJSONObject: values)
             .write(to: courseURL.appendingPathComponent("course_config.json"))
     }
@@ -220,6 +224,21 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         XCTAssertEqual(workspace.selection, .course("ICS4U"))
     }
 
+    /// Course Settings typed in another course are still there afterwards.
+    func testUnsavedSettingsInAnotherCourseSurviveARemoval() async throws {
+        try makeCourse("ICS3U")
+        try makeCourse("ICS4U")
+        let workspace: WorkspaceModel = openWindow()
+        for course in workspace.courses {
+            if course.code == "ICS4U" {
+                course.configuration.courseName = "Typed, not saved"
+            }
+        }
+        try await remove(.course("ICS3U"), in: workspace)
+        XCTAssertEqual(courseCodes(in: workspace), ["ICS4U"])
+        XCTAssertEqual(workspace.courses.first?.configuration.courseName, "Typed, not saved")
+    }
+
     // MARK: - Tests: the banner
 
     func testTheBannersWordsAreTheContracts() throws {
@@ -307,6 +326,148 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
         XCTAssertNil(workspace.restoreProblem)
         XCTAssertEqual(workspace.selection, .course("ICS3U"))
+    }
+
+    /// Ruling 24: what was restored is selected, and its row can be seen. A
+    /// selected section in a folded course is a row nobody can see.
+    func testARestoredSectionUnfoldsItsCourse() async throws {
+        try makeCourse()
+        let workspace: WorkspaceModel = openWindow()
+        try await remove(.section("ICS3U", 2), in: workspace)
+        workspace.expandedCourseCodes = []
+        workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
+        XCTAssertNil(workspace.restoreProblem)
+        XCTAssertEqual(workspace.selection, .section("ICS3U", 2))
+        XCTAssertEqual(workspace.expandedCourseCodes, ["ICS3U"])
+    }
+
+    /// The same for a course kept for reference, whose row sits inside two
+    /// groups: Reference Courses, and its school year's.
+    func testARestoredReferenceCourseOpensItsGroups() async throws {
+        try makeCourse("ICS3U-2025", referenceYear: 2025)
+        let workspace: WorkspaceModel = openWindow()
+        try await remove(.course("ICS3U-2025"), in: workspace)
+        workspace.isShowingReferenceCourses = false
+        workspace.expandedReferenceYears = []
+        workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
+        XCTAssertNil(workspace.restoreProblem)
+        XCTAssertEqual(workspace.selection, .course("ICS3U-2025"))
+        XCTAssertTrue(workspace.isShowingReferenceCourses)
+        XCTAssertEqual(workspace.expandedReferenceYears, [2025])
+    }
+
+    /// File > Restore from Archive, pressed in the real menu bar with an
+    /// archived row selected in the app's own window. The menu bar reads
+    /// the front window only while this app is in front, so the test skips
+    /// when it is not (as `MenuKeysBehindASheetTests`).
+    func testRestoreFromArchiveInTheFileMenuActs() async throws {
+        let fixtureURL: URL = try FixtureWorkspace.materialize()
+        removeWhenTestEndsAfterTheWindowLetsGo(fixtureURL)
+        let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first)
+        let window: NSWindow = try XCTUnwrap(workspace.window)
+        workspace.chooseWorkspace(at: fixtureURL)
+        let code: String = try XCTUnwrap(workspace.teachingCourses.first).code
+        try await remove(.course(code), in: workspace)
+        XCTAssertFalse(courseCodes(in: workspace).contains(code))
+        workspace.selection = .archived(try XCTUnwrap(workspace.archivedItems.first).id)
+        defer {
+            workspace.selection = nil
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        var pressed: Bool = false
+        let end: Date = Date(timeIntervalSinceNow: 5)
+        while !pressed && Date() < end {
+            if let menu = MenuBarTreeTests.topMenu(named: "File") {
+                for item in MenuBarTreeTests.visibleItems(of: menu) {
+                    if item.title == "Restore from Archive" && item.isEnabled {
+                        menu.performActionForItem(at: menu.index(of: item))
+                        pressed = true
+                    }
+                }
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        if !pressed && !(NSApp.isActive && window.isKeyWindow) {
+            throw XCTSkip("Another app is in front, so the menu bar could not be read for this window (#846).")
+        }
+        XCTAssertTrue(pressed, "File > Restore from Archive stayed grey with an archived row selected")
+        XCTAssertNil(workspace.restoreProblem)
+        XCTAssertTrue(courseCodes(in: workspace).contains(code))
+        XCTAssertEqual(workspace.selection, .course(code))
+    }
+
+    // MARK: - Tests: the banner in a window
+
+    /// The whole window, with another row chosen: the banner is there, with
+    /// its sentence and its Dismiss button.
+    func testTheBannerIsOnScreenInTheWindow() async throws {
+        try makeCourse("ICS3U")
+        try makeCourse("ICS4U")
+        try scheduleADeploy(section: 1)
+        let workspace: WorkspaceModel = openWindow()
+        try await remove(.course("ICS3U"), in: workspace)
+        let host: TableHost = TableHost(
+            MainWindowView().environment(workspace), size: NSSize(width: 1000, height: 650)
+        )
+        defer {
+            host.close()
+        }
+        let title: String = "turned-off-deploy-\(UUID().uuidString)"
+        host.window.title = title
+        host.pump(0.4)
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
+        let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: title)
+        XCTAssertTrue(tree.foundTheWindow)
+        var sentencesShown: Int = 0
+        var dismissButtons: Int = 0
+        for element in tree.elements {
+            if element.value == sentence("ICS3U") || element.names.contains(sentence("ICS3U")) {
+                sentencesShown += 1
+            }
+            if element.identifier == "dismissTurnedOffDeploy" && element.role == "AXButton" {
+                dismissButtons += 1
+            }
+        }
+        XCTAssertEqual(sentencesShown, 1, "the banner's sentence is not in the window")
+        XCTAssertEqual(dismissButtons, 1, "the banner's Dismiss button is not in the window")
+    }
+
+    /// The approved drawing: a notice, not a warning. Nothing in the band
+    /// has a colour of its own, in Light or in Dark.
+    func testTheBannerHasNoWarningColour() throws {
+        for name in [NSAppearance.Name.aqua, NSAppearance.Name.darkAqua] {
+            let host: TableHost = TableHost(
+                TurnedOffDeployNoticeView(sentence: sentence("ICS3U"), dismiss: {}),
+                size: NSSize(width: 700, height: 80)
+            )
+            defer {
+                host.close()
+            }
+            host.window.appearance = NSAppearance(named: name)
+            host.pump(0.3)
+            let content: NSView = try XCTUnwrap(host.window.contentView)
+            let picture: NSBitmapImageRep = try XCTUnwrap(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+            content.cacheDisplay(in: content.bounds, to: picture)
+            var drawnPixels: Int = 0
+            var colouredPixels: Int = 0
+            for row in 0..<picture.pixelsHigh {
+                for column in 0..<picture.pixelsWide {
+                    guard let colour = picture.colorAt(x: column, y: row)?.usingColorSpace(.sRGB),
+                          colour.alphaComponent > 0.3 else {
+                        continue
+                    }
+                    drawnPixels += 1
+                    let parts: [CGFloat] = [colour.redComponent, colour.greenComponent, colour.blueComponent]
+                    if (parts.max() ?? 0) - (parts.min() ?? 0) > 0.25 {
+                        colouredPixels += 1
+                    }
+                }
+            }
+            XCTAssertGreaterThan(drawnPixels, 0, "nothing was drawn")
+            XCTAssertEqual(colouredPixels, 0, "the banner wears a colour in \(name.rawValue)")
+        }
     }
 
     // MARK: - Tests: the banner's size
