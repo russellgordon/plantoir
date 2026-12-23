@@ -124,6 +124,52 @@ final class UndoFilesContractTests: XCTestCase {
         }
     }
 
+    /// Every `websiteGivenUp` row (#959, Round 42 number 13): a rollover's
+    /// website records, undone once by an outside assistant. MUST FAIL with
+    /// a record changed since holding the change on the list.
+    func testEveryWebsiteGivenUpRowEndsAsTheContractSays() throws {
+        let block: [String: Any] = try UndoFilesContractTests.websiteGivenUp()
+        let rows: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(rows.count, 4, "websiteGivenUp rows have gone missing")
+        for row in rows {
+            let name: String = try XCTUnwrap(row["name"] as? String)
+            let folder: URL = try makeFolder()
+            var saved: [AssistSavedFile] = []
+            for fileRow in try XCTUnwrap(row["files"] as? [[String: Any]], name) {
+                var hostFolder: String = ".netlify_sites"
+                if fileRow["host"] as? String == "cloudflare_pages" {
+                    hostFolder = ".cloudflare_sites"
+                }
+                let place: URL = folder.appendingPathComponent(hostFolder, isDirectory: true)
+                try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+                let fileURL: URL = place.appendingPathComponent(try XCTUnwrap(fileRow["name"] as? String, name))
+                try UndoFilesContractTests.lay(fileRow, at: fileURL)
+                var standsApart: AssistStandsApart = .website
+                if fileRow["record"] as? String == "noDeployReads" {
+                    standsApart = .noDeployReads
+                }
+                saved.append(AssistSavedFile(
+                    fileURL: fileURL, before: fileRow["before"] as? String, after: fileRow["after"] as? String,
+                    standsApart: standsApart
+                ))
+            }
+            let history: AssistChangeHistory = AssistChangeHistory()
+            history.record(UndoFilesContractTests.change(of: saved))
+            let result: AssistUndoResult = history.undo()
+            XCTAssertEqual(result.restored.count, row["expectPutBack"] as? Int, "\(name): put back")
+            XCTAssertEqual(result.leftApart.count, row["expectLeftApart"] as? Int, "\(name): left apart")
+            XCTAssertEqual(result.skipped.count, 0, "\(name): nothing holds the change")
+            XCTAssertEqual(history.changes.count, row["expectEntriesLeft"] as? Int, "\(name): changes left")
+            if let says = row["expectSays"] as? String {
+                XCTAssertEqual(result.answer, .gaveUpOnTheWebsite, name)
+                XCTAssertTrue(result.theNewWebsiteIsOnline, name)
+                XCTAssertEqual(UndoNewWebsiteAfterRollOver.stillOnline, says, name)
+            } else {
+                XCTAssertEqual(result.answer, .undid, name)
+            }
+        }
+    }
+
     /// Each sentence a press can be answered with is a real `AssistWording`
     /// key in the generated contract, so a row cannot name one that does not
     /// exist on either platform.
@@ -136,6 +182,12 @@ final class UndoFilesContractTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    private static func websiteGivenUp() throws -> [String: Any] {
+        let cases: [String: Any] = try UndoFilesContractTests.contractFile(named: "assist-cases.json")
+        let undoFiles: [String: Any] = try XCTUnwrap(cases["undoFiles"] as? [String: Any])
+        return try XCTUnwrap(undoFiles["websiteGivenUp"] as? [String: Any])
+    }
 
     private func makeFolder() throws -> URL {
         let folder: URL = FileManager.default.temporaryDirectory

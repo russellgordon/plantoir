@@ -3010,11 +3010,25 @@ final class AssistToolRunner {
         if answer == .couldNotUndo {
             restartThePreviewNothingChanged(previewWasStopped, course: course, sectionNumber: pending.sectionNumber)
             var refusal: String = AssistWording.couldNotUndo(
-                result.whatHappened, leftAlone: result.skipped.count
+                result.whatHappened, leftAlone: result.skipped.count + result.leftApart.count
             )
-            refusal += "\n\n" + listing(result.skipped)
-            refusal += "\n\n" + stillAvailable
+            refusal += "\n\n" + listing(result.skipped + result.leftApart)
+            if !result.skipped.isEmpty {
+                refusal += "\n\n" + stillAvailable
+            }
             return AssistToolOutcome.refused(refusal)
+        }
+
+        // The new website has been deployed since (#959, Round 42 number
+        // 13): it is given up and said so, and the change came off the list,
+        // so the next undo reaches the dates.
+        var saidOfTheWebsite: String = AssistWording.couldNotUndo(result.whatHappened, leftAlone: result.leftApart.count)
+        if result.theNewWebsiteIsOnline {
+            saidOfTheWebsite = UndoNewWebsiteAfterRollOver.stillOnline
+        }
+        if answer == .gaveUpOnTheWebsite && result.restored.isEmpty {
+            restartThePreviewNothingChanged(previewWasStopped, course: course, sectionNumber: pending.sectionNumber)
+            return AssistToolOutcome.refused(saidOfTheWebsite)
         }
 
         // The change came off the list — every file is back, whether this
@@ -3024,18 +3038,25 @@ final class AssistToolRunner {
         var summary: String
         if answer == .undid {
             summary = AssistWording.undid(result.whatHappened)
+        } else if answer == .gaveUpOnTheWebsite {
+            summary = saidOfTheWebsite
         } else {
             // Some files went back and the entry stayed, so the depth did not
-            // move (#531): counted as a write.
-            writesWithNoNewUndoEntry += 1
+            // move (#531): counted as a write. An old website record left as
+            // it is does not hold the entry (#959).
+            if !result.skipped.isEmpty {
+                writesWithNoNewUndoEntry += 1
+            }
             summary = AssistWording.undidPartly(
-                result.whatHappened, leftAlone: result.skipped.count
+                result.whatHappened, leftAlone: result.skipped.count + result.leftApart.count
             )
         }
 
         var detail: String = summary
+        if answer == .undidPartly {
+            detail += "\n\nThe ones I left alone:\n" + listing(result.skipped + result.leftApart)
+        }
         if !result.skipped.isEmpty {
-            detail += "\n\nThe ones I left alone:\n" + listing(result.skipped)
             detail += "\n\n" + stillAvailable
         }
 

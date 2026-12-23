@@ -36,6 +36,25 @@ struct AssistSavedFile: Equatable {
     /// marker readable by the teacher alone, and an undo puts it back so.
     /// Nil for the plain ones.
     var permissions: String? = nil
+
+    /// Set on a rollover's website record (#959), which never holds its
+    /// change on the list.
+    var standsApart: AssistStandsApart? = nil
+}
+
+/// How a rollover's website record stands apart from the rest of its change,
+/// as the Undo list's `moveApart` and `setAside` do (#959, Round 42 number
+/// 13): changed since, it is left where it is and the change still comes off
+/// the list. The rows are `contracts/assist-cases.json` →
+/// `undoFiles.websiteGivenUp`.
+nonisolated enum AssistStandsApart: Equatable {
+
+    /// The record of the website the section deploys to. When one is changed
+    /// since, every one of the change is left: the website is given up.
+    case website
+
+    /// An old record no deploy reads: judged on its own.
+    case noDeployReads
 }
 
 /// What kind of change an `AssistChange` was, so an undo from either surface
@@ -220,6 +239,10 @@ enum AssistUndoAnswer: String {
     /// Some files went back and an edited one was left alone, so the change
     /// stays on the list and Undo can be pressed again.
     case undidPartly
+
+    /// The section's new website has been deployed since, so its records
+    /// were left as they are and the change came off the list (#959).
+    case gaveUpOnTheWebsite
 }
 
 /// How an undo went.
@@ -246,16 +269,30 @@ struct AssistUndoResult {
     /// back would throw away newer work.
     let skipped: [URL]
 
+    /// A rollover's website records left as they are because they have
+    /// changed since; they do not hold the change on the list (#959).
+    var leftApart: [URL] = []
+
+    /// Whether the website itself was given up.
+    var gaveUpOnTheWebsite: Bool = false
+
+    /// Whether a new website, named by a record now where last year's was,
+    /// is what was given up on.
+    var theNewWebsiteIsOnline: Bool = false
+
     let succeeded: Bool
 
     // MARK: - Computed properties
 
     /// Which sentence answers this undo.
     var answer: AssistUndoAnswer {
-        if restored.isEmpty && skipped.isEmpty && alreadyBack.isEmpty {
+        if restored.isEmpty && skipped.isEmpty && alreadyBack.isEmpty && leftApart.isEmpty {
             return .nothingToUndo
         }
-        if skipped.isEmpty {
+        if skipped.isEmpty && gaveUpOnTheWebsite {
+            return .gaveUpOnTheWebsite
+        }
+        if skipped.isEmpty && leftApart.isEmpty {
             return .undid
         }
         if restored.isEmpty {
@@ -326,7 +363,17 @@ final class AssistChangeHistory {
         var restored: [URL] = []
         var alreadyBack: [URL] = []
         var skipped: [URL] = []
+        var leftApart: [URL] = []
+        let givesUpOnTheWebsite: Bool = AssistChangeHistory.aWebsiteRecordIsChangedSince(change.files)
+        var theNewWebsiteIsOnline: Bool = false
         for file in change.files {
+            if givesUpOnTheWebsite && file.standsApart == .website {
+                leftApart.append(file.fileURL)
+                if AssistChangeHistory.namesANewWebsite(file) {
+                    theNewWebsiteIsOnline = true
+                }
+                continue
+            }
             // Covers the created page too: one the teacher has since deleted
             // themselves is GONE, which is what "before" says, so it is
             // already back — nothing is deleted and nothing holds the change
@@ -337,6 +384,10 @@ final class AssistChangeHistory {
             let verdict: AssistUndoVerdict = AssistUndoVerdict.of(file)
             if verdict == .alreadyBack {
                 alreadyBack.append(file.fileURL)
+                continue
+            }
+            if verdict == .leftAlone && file.standsApart != nil {
+                leftApart.append(file.fileURL)
                 continue
             }
             if verdict == .leftAlone {
@@ -379,7 +430,32 @@ final class AssistChangeHistory {
             restored: restored,
             alreadyBack: alreadyBack,
             skipped: skipped,
+            leftApart: leftApart,
+            gaveUpOnTheWebsite: givesUpOnTheWebsite,
+            theNewWebsiteIsOnline: theNewWebsiteIsOnline,
             succeeded: !restored.isEmpty || entryCameOff
         )
+    }
+    /// Whether any website record of a change is changed since: the one test
+    /// that leaves them all where they are.
+    private static func aWebsiteRecordIsChangedSince(_ files: [AssistSavedFile]) -> Bool {
+        for file in files where file.standsApart == .website {
+            if AssistUndoVerdict.of(file) == .leftAlone {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Whether the record now in the file's place names a website other than
+    /// the one it named before the change.
+    private static func namesANewWebsite(_ file: AssistSavedFile) -> Bool {
+        guard let before = file.before,
+              let destination = UndoNewWebsiteAfterRollOver.destination(ofRecordAt: file.fileURL.path),
+              let lastYears = UndoNewWebsiteAfterRollOver.site(inRecord: Data(before.utf8), destination: destination),
+              let now = UndoNewWebsiteAfterRollOver.site(inRecordAt: file.fileURL, destination: destination) else {
+            return false
+        }
+        return now != lastYears
     }
 }

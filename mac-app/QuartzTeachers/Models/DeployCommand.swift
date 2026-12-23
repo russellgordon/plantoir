@@ -491,7 +491,8 @@ enum DeployCommand {
             }
             keptFiles.append(nameForTeacher(keptURL))
             savedFiles.append(AssistSavedFile(
-                fileURL: markerURL, before: contents, after: nil, permissions: UndoFilePermissions.read(at: markerURL)
+                fileURL: markerURL, before: contents, after: nil, permissions: UndoFilePermissions.read(at: markerURL),
+                standsApart: .website
             ))
             savedFiles.append(AssistSavedFile(fileURL: keptURL, before: nil, after: contents))
         }
@@ -508,7 +509,8 @@ enum DeployCommand {
             // Undo Last Change puts a leftover back where the step found it.
             let contents: String = String(decoding: data, as: UTF8.self)
             savedFiles.append(AssistSavedFile(
-                fileURL: leftover, before: contents, after: nil, permissions: UndoFilePermissions.read(at: leftover)
+                fileURL: leftover, before: contents, after: nil, permissions: UndoFilePermissions.read(at: leftover),
+                standsApart: .noDeployReads
             ))
             savedFiles.append(AssistSavedFile(fileURL: keptURL, before: nil, after: contents))
         }
