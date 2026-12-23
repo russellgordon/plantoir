@@ -40,7 +40,8 @@ nonisolated struct RemovalRequest: Identifiable {
 /// The band across the top of the window after a removal turned off a deploy
 /// set for later (`contracts/shared-rules.json` →
 /// `scheduledDeployCancellation.wording.turnedOffBanner`). It stays until
-/// the teacher dismisses it (Round 42 number 22).
+/// the teacher dismisses it (Round 42 number 22) or Edit ▸ Undo takes the
+/// removal back, and a Redo shows it again (Round 43 number 67).
 nonisolated struct TurnedOffDeployBanner: Identifiable {
 
     // MARK: - Stored properties
@@ -49,7 +50,11 @@ nonisolated struct TurnedOffDeployBanner: Identifiable {
 
     let id: UUID = UUID()
 
+    /// The course as the teacher reads it.
     let course: String
+
+    /// The course's folder name: what a step of the undo list calls it.
+    let courseCode: String
 
     /// nil when the whole course was removed.
     let sectionNumber: Int?
@@ -67,8 +72,9 @@ nonisolated struct TurnedOffDeployBanner: Identifiable {
 
     // MARK: - Initializer
 
-    init(course: String, sectionNumber: Int?) {
+    init(course: String, courseCode: String? = nil, sectionNumber: Int?) {
         self.course = course
+        self.courseCode = courseCode ?? course
         self.sectionNumber = sectionNumber
     }
 }
@@ -171,6 +177,115 @@ extension WorkspaceModel {
         turnedOffDeployBanners = stillShown
     }
 
+    /// After an Undo or a Redo of a removal that turned a deploy off, every
+    /// window on its working folder follows: Undo takes the banner away, a
+    /// Redo shows it again, one dismissed before included (Round 43 number
+    /// 67). Any other step or outcome changes no banner.
+    static func moveTheRemovalBanners(
+        after outcome: UndoOutcome, of step: UndoStep, folderPath: String,
+        in models: [WorkspaceModel] = windowModels
+    ) {
+        let isShown: Bool
+        let leftApart: [String]
+        switch outcome {
+        case .undone:
+            isShown = false
+            leftApart = []
+        case .redone(_, let left, _):
+            isShown = true
+            leftApart = left
+        default:
+            return
+        }
+        let removals: [CourseRemoval] = removalsThatTurnedADeployOff(in: step, leavingOut: leftApart)
+        if removals.isEmpty {
+            return
+        }
+        for model in models {
+            guard let shownPath = model.undoMenuFolderPath, FolderIdentity.isSameFolder(shownPath, folderPath) else {
+                continue
+            }
+            for removal in removals {
+                if isShown {
+                    model.showTheBanner(of: removal)
+                } else {
+                    model.takeAwayTheBanner(of: removal)
+                }
+            }
+        }
+    }
+
+    /// What a step removed whose scheduled deploy it turned off: the section
+    /// or the course, one for each course of a group. Empty for a step that
+    /// is no removal. `leavingOut` are targets the move left as they were.
+    static func removalsThatTurnedADeployOff(in step: UndoStep, leavingOut leftApart: [String] = []) -> [CourseRemoval] {
+        let isASection: Bool = step.action?.key == CourseArchiver.removeSectionAction
+        let isWholeCourses: Bool = step.action?.key == CourseArchiver.removeCourseAction
+            || step.action?.key == ReferenceShelfStore.removeGroupAction
+        if !isASection && !isWholeCourses {
+            return []
+        }
+        var removals: [CourseRemoval] = []
+        for op in step.ops {
+            guard let target = op.target, op.valueBefore != nil, op.valueAfter == nil, !leftApart.contains(target),
+                  let label = UndoScheduledDeploys.label(of: target),
+                  let named = ScheduledDeploy.codeAndSection(fromLabel: label) else {
+                continue
+            }
+            guard let folderName = courseFolder(labelled: named.courseCode, in: step) else {
+                continue
+            }
+            let removal: CourseRemoval = CourseRemoval(
+                courseCode: folderName, sectionNumber: isASection ? named.sectionNumber : nil
+            )
+            if !removals.contains(removal) {
+                removals.append(removal)
+            }
+        }
+        return removals
+    }
+
+    /// The folder of the course a deploy's label names. The label holds the
+    /// code in capitals with a dash for each space, so the name is taken from
+    /// the step: its own course, or for a group the folder it took out.
+    private static func courseFolder(labelled labelledCode: String, in step: UndoStep) -> String? {
+        if let course = step.course {
+            return course
+        }
+        for folderName in UndoStepLease.coursesRemoved(byAStepWithNoCourse: step) {
+            if ScheduledDeploy.sanitizedCode(folderName) == labelledCode {
+                return folderName
+            }
+        }
+        return nil
+    }
+
+    private func showTheBanner(of removal: CourseRemoval) {
+        var name: String = removal.courseCode
+        for course in courses {
+            if course.code == removal.courseCode {
+                name = course.displayCode
+            }
+        }
+        turnedOffDeployBanners.append(
+            TurnedOffDeployBanner(course: name, courseCode: removal.courseCode, sectionNumber: removal.sectionNumber)
+        )
+    }
+
+    /// The newest banner of that removal: an earlier removal of the same
+    /// course, since restored, keeps its own.
+    private func takeAwayTheBanner(of removal: CourseRemoval) {
+        var newest: TurnedOffDeployBanner? = nil
+        for banner in turnedOffDeployBanners {
+            if banner.courseCode == removal.courseCode && banner.sectionNumber == removal.sectionNumber {
+                newest = banner
+            }
+        }
+        if let newest {
+            dismiss(newest)
+        }
+    }
+
     /// The course as the window holds it now, or nil when it is gone or a
     /// copy of it is being made (#351: one archive at a time; the button is
     /// greyed then too).
@@ -200,7 +315,9 @@ extension WorkspaceModel {
         }
         if !result.stoppedSections.isEmpty {
             turnedOffDeployBanners.append(
-                TurnedOffDeployBanner(course: course.displayCode, sectionNumber: removal.sectionNumber)
+                TurnedOffDeployBanner(
+                    course: course.displayCode, courseCode: course.code, sectionNumber: removal.sectionNumber
+                )
             )
         }
         // A row chosen while the archive was being made stays chosen.

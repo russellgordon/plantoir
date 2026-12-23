@@ -1493,10 +1493,11 @@ def recover(ops, pages, started_from_before):
 
 
 def visible_name(place, number, is_a_page=False):
-    """UndoSwap.visibleName: `<name> (kept by Undo)`, then `(kept by Undo
-    2)` and on; a page's words go before its extension (U4b3
-    kept-original-named, Russell's ruling of 2026-11-26)."""
-    words = " (kept by Undo)" if number <= 1 else " (kept by Undo %d)" % number
+    """UndoSwap.visibleName: `<name> (kept by Undo)`, then `<name> (kept by
+    Undo) 2` and on, as the Finder names a second copy (Round 43 number 58);
+    a page's words go before its extension (U4b3 kept-original-named,
+    Russell's ruling of 2026-11-26)."""
+    words = " (kept by Undo)" if number <= 1 else " (kept by Undo) %d" % number
     folder, _, name = place.rpartition("/")
     stem, dot, extension = name.rpartition(".")
     if is_a_page and dot and stem:

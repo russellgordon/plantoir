@@ -1522,7 +1522,7 @@ nonisolated enum UndoSwap {
                 } else {
                     makeTheFolder(for: target.place)
                     if !UndoPlacePath.renameExclusively(from.path, onto: target.place) {
-                        refusal = UndoSwap.refusal(forAFailedChangeOf: namedAs, failure: errno)
+                        refusal = UndoSwap.refusal(forAFailedPlacingOf: namedAs, failure: errno)
                     } else {
                         followTheMove(from: from, to: target.placeURL)
                         for inside in fromReading.foldersLeftOut {
@@ -1537,10 +1537,14 @@ nonisolated enum UndoSwap {
                     refusal = .cannotTellNow(path: target.relativePath)
                 } else if there != .absent {
                     refusal = .changedSince(firstPath: target.relativePath, others: 0)
-                } else if let stagedURL = staged[index], UndoPlacePath.renameExclusively(stagedURL.path, onto: target.place) {
-                    staged[index] = nil
+                } else if let stagedURL = staged[index] {
+                    if UndoPlacePath.renameExclusively(stagedURL.path, onto: target.place) {
+                        staged[index] = nil
+                    } else {
+                        refusal = UndoSwap.refusal(forAFailedPlacingOf: target.relativePath, failure: errno)
+                    }
                 } else {
-                    refusal = UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: errno)
+                    refusal = .couldNotWrite(path: target.relativePath)
                 }
             case .takeInTree(let stagedFolder, let listingSha, let rule):
                 // The pair once more (#899 U4c-1): nothing at the place, then
@@ -1555,7 +1559,7 @@ nonisolated enum UndoSwap {
                 } else {
                     makeTheFolder(for: target.place)
                     if !UndoPlacePath.renameExclusively(stagedFolder.path, onto: target.place) {
-                        refusal = UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: errno)
+                        refusal = UndoSwap.refusal(forAFailedPlacingOf: target.relativePath, failure: errno)
                     } else {
                         // Read once where it now is (row 1's review, LOW 2):
                         // a folder that cannot be read just now cannot be
@@ -1697,7 +1701,7 @@ nonisolated enum UndoSwap {
                         makeTheFolder(for: target.place)
                     }
                     if !UndoPlacePath.renameExclusively(from, onto: target.place) {
-                        refusal = UndoSwap.refusal(forAFailedChangeOf: target.relativePath, failure: errno)
+                        refusal = UndoSwap.refusal(forAFailedPlacingOf: target.relativePath, failure: errno)
                     }
                 }
             }
@@ -2207,6 +2211,18 @@ nonisolated enum UndoSwap {
         return .fileIsInUse(path: path)
     }
 
+    /// The refusal when something could not be put at `path` by the rename
+    /// that never replaces. `EEXIST` there is another program's file or
+    /// folder, put at the place after the last look: a change since (Round
+    /// 43 number 54), never in use. Not for a rename onto one of Plantoir's
+    /// own hidden names, where a taken name says nothing about the teacher's.
+    static func refusal(forAFailedPlacingOf path: String, failure: Int32) -> UndoRefusal {
+        if failure == EEXIST {
+            return .changedSince(firstPath: path, others: 0)
+        }
+        return refusal(forAFailedChangeOf: path, failure: failure)
+    }
+
     /// Keeps the original under a second name: a hard link where the volume
     /// has them, a copy (data, mode, extended attributes) where it does not.
     /// Nil when it was kept, otherwise the error number of the last try.
@@ -2308,14 +2324,14 @@ nonisolated enum UndoSwap {
 
     /// The visible name a folder set aside, or a page kept only in its
     /// hidden original, is kept under when something else holds its place:
-    /// `<name> (kept by Undo)`, then `(kept by Undo 2)`, `(kept by Undo 3)`
-    /// and on, the first that nothing holds. A page's words go before its
+    /// `<name> (kept by Undo)`, then `(kept by Undo) 2`, `(kept by Undo) 3`
+    /// and on, as the Finder names a second copy (Round 43 number 58), the first that nothing holds. A page's words go before its
     /// extension (`Unit 1, Day 3 (kept by Undo).md`, Russell's ruling of
     /// 2026-11-26); a folder's after its whole name.
     static func visibleName(for place: String, number: Int, isAPage: Bool = false) -> String {
         var words: String = " (kept by Undo)"
         if number > 1 {
-            words = " (kept by Undo \(number))"
+            words = " (kept by Undo) \(number)"
         }
         let pageExtension: String = (place as NSString).pathExtension
         if isAPage && !pageExtension.isEmpty {
@@ -2385,7 +2401,7 @@ nonisolated enum UndoSwap {
     /// of the step, not where the folder goes (the director's rule after
     /// U2b's third review). When something else holds its place it is
     /// renamed to a visible name beside it, `<name> (kept by Undo)`, or
-    /// `(kept by Undo 2)` and on when that is taken too, so nothing of the
+    /// `(kept by Undo) 2` and on when that is taken too, so nothing of the
     /// teacher's stays hidden and nothing is merged or overwritten
     /// (Russell's ruling of 2026-11-19). Both renames never replace, so
     /// either happened or did not, and a death after one leaves nothing to

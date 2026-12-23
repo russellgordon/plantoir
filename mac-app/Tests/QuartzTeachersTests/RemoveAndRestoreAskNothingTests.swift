@@ -117,14 +117,11 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         return await workspace.remove(removal, openVaultPaths: openVaultPaths, runner: FakeLaunchControl())
     }
 
-    func moveTheList(_ direction: UndoDirection) -> UndoOutcome {
+    func moveTheList(_ direction: UndoDirection) async -> UndoOutcome {
         let workingRoot: URL = root
         let journal: UndoJournal = UndoJournal(folderURL: listFolder)
         let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: FakeLaunchControl()))
-        if direction == .backward {
-            return journal.undoNewest(resolveRoot: { _ in workingRoot }, places: places)
-        }
-        return journal.redoNewest(resolveRoot: { _ in workingRoot }, places: places)
+        return await UndoLeaseTaking.move(direction, in: journal, resolveRoot: { _ in workingRoot }, places: places)
     }
 
     func courseCodes(in workspace: WorkspaceModel) -> [String] {
@@ -263,7 +260,7 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         XCTAssertEqual(TurnedOffDeployBanner.dismissButton, wording["turnedOffBannerDismiss"] as? String)
     }
 
-    func testEachRemovalAddsItsBannerAndOnlyDismissTakesItAway() async throws {
+    func testEachRemovalAddsItsBannerAndDismissTakesItsOwnAway() async throws {
         try makeCourse("ICS3U")
         try makeCourse("ICS4U")
         try scheduleADeploy(course: "ICS3U", section: 2)
@@ -281,26 +278,31 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
     }
 
     /// The course the window reads again after Edit ▸ Undo, and after Redo,
-    /// is removed and restored as the first one was. The banner stays
-    /// through both (Round 42 number 22).
+    /// is removed and restored as the first one was. Undo takes the banner
+    /// away and Redo shows it again (Round 43 number 67).
     func testACourseReadAgainAfterUndoAndRedo() async throws {
         try makeCourse()
         try scheduleADeploy(section: 1)
         let workspace: WorkspaceModel = openWindow()
+        WorkspaceModel.registerWindowModel(workspace)
+        defer {
+            WorkspaceModel.unregisterWindowModel(workspace)
+        }
         try await remove(.course("ICS3U"), in: workspace)
 
-        guard case .undone = moveTheList(.backward) else {
+        guard case .undone = await moveTheList(.backward) else {
             return XCTFail("the removal was not undone")
         }
         workspace.reloadCourses(keepingUnsavedEdits: true)
         XCTAssertEqual(courseCodes(in: workspace), ["ICS3U"])
-        XCTAssertEqual(sentences(in: workspace), [sentence("ICS3U")], "the banner stays until dismissed")
+        XCTAssertEqual(sentences(in: workspace), [], "Undo takes the banner away")
 
-        guard case .redone = moveTheList(.forward) else {
+        guard case .redone = await moveTheList(.forward) else {
             return XCTFail("the removal was not redone")
         }
         workspace.reloadCourses(keepingUnsavedEdits: true)
         XCTAssertEqual(courseCodes(in: workspace), [])
+        XCTAssertEqual(sentences(in: workspace), [sentence("ICS3U")], "Redo shows the banner again")
 
         workspace.restore(try XCTUnwrap(workspace.archivedItems.first))
         XCTAssertNil(workspace.restoreProblem)
@@ -309,6 +311,106 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         try await remove(.section("ICS3U", 2), in: workspace)
         XCTAssertEqual(workspace.courses.first?.sectionNumbers, [1])
         XCTAssertEqual(sentences(in: workspace), [sentence("ICS3U")], "no deploy was set this time")
+    }
+
+    /// Every window on the folder follows the Undo and the Redo, a banner
+    /// dismissed before included; a window on another folder, and the
+    /// banner of another removal, do not (Round 43 number 67).
+    func testUndoAndRedoOfARemovalMoveItsBannerInEveryWindowOnTheFolder() async throws {
+        try makeCourse("ICS3U")
+        try makeCourse("ICS4U")
+        try scheduleADeploy(course: "ICS3U", section: 1)
+        try scheduleADeploy(course: "ICS4U", section: 2)
+        let first: WorkspaceModel = openWindow()
+        let second: WorkspaceModel = openWindow()
+        let elsewhere: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        elsewhere.workspaceURL = listFolder
+        for window in [first, second, elsewhere] {
+            WorkspaceModel.registerWindowModel(window)
+        }
+        defer {
+            for window in [first, second, elsewhere] {
+                WorkspaceModel.unregisterWindowModel(window)
+            }
+        }
+        try await remove(.course("ICS3U"), in: first)
+        try await remove(.section("ICS4U", 2), in: first)
+        XCTAssertEqual(sentences(in: first), [sentence("ICS3U"), sentence("ICS4U Section 2")])
+
+        guard case .undone = await moveTheList(.backward) else {
+            return XCTFail("the removal was not undone")
+        }
+        XCTAssertEqual(sentences(in: first), [sentence("ICS3U")], "only the undone removal's banner goes")
+
+        guard case .redone = await moveTheList(.forward) else {
+            return XCTFail("the removal was not redone")
+        }
+        XCTAssertEqual(sentences(in: first), [sentence("ICS3U"), sentence("ICS4U Section 2")])
+        XCTAssertEqual(sentences(in: second), [sentence("ICS4U Section 2")])
+        XCTAssertEqual(sentences(in: elsewhere), [])
+
+        first.dismiss(try XCTUnwrap(first.turnedOffDeployBanners.last))
+        guard case .undone = await moveTheList(.backward) else {
+            return XCTFail("the removal was not undone again")
+        }
+        XCTAssertEqual(sentences(in: second), [], "gone from the window that did not remove it")
+        guard case .redone = await moveTheList(.forward) else {
+            return XCTFail("the removal was not redone again")
+        }
+        XCTAssertEqual(sentences(in: first), [sentence("ICS3U"), sentence("ICS4U Section 2")], "the deploy is off again")
+    }
+
+    /// A course code may hold a space, which the deploy's label writes as a
+    /// dash. The banner still goes with Undo, and Redo's one says the course
+    /// as the teacher does, for a whole course and for a section.
+    func testUndoAndRedoMoveTheBannerOfACourseWithASpaceInItsCode() async throws {
+        try makeCourse("CS CLUB")
+        try scheduleADeploy(course: "CS CLUB", section: 1)
+        try scheduleADeploy(course: "CS CLUB", section: 2)
+        let window: WorkspaceModel = openWindow()
+        WorkspaceModel.registerWindowModel(window)
+        defer {
+            WorkspaceModel.unregisterWindowModel(window)
+        }
+        let removals: [(selection: SidebarSelection, named: String)] = [
+            (selection: .section("CS CLUB", 2), named: "CS CLUB Section 2"),
+            (selection: .course("CS CLUB"), named: "CS CLUB"),
+        ]
+        for removal in removals {
+            try await remove(removal.selection, in: window)
+            XCTAssertEqual(sentences(in: window), [sentence(removal.named)])
+
+            guard case .undone = await moveTheList(.backward) else {
+                return XCTFail("the removal of \(removal.named) was not undone")
+            }
+            XCTAssertEqual(sentences(in: window), [], "Undo takes the banner of \(removal.named) away")
+
+            guard case .redone = await moveTheList(.forward) else {
+                return XCTFail("the removal of \(removal.named) was not redone")
+            }
+            XCTAssertEqual(sentences(in: window), [sentence(removal.named)])
+
+            guard case .undone = await moveTheList(.backward) else {
+                return XCTFail("the removal of \(removal.named) was not undone again")
+            }
+            XCTAssertEqual(sentences(in: window), [])
+            window.reloadCourses(keepingUnsavedEdits: true)
+        }
+    }
+
+    /// A removal that turned no deploy off has no banner to show again.
+    func testARedoneRemovalThatTurnedNothingOffShowsNoBanner() async throws {
+        try makeCourse()
+        let window: WorkspaceModel = openWindow()
+        WorkspaceModel.registerWindowModel(window)
+        defer {
+            WorkspaceModel.unregisterWindowModel(window)
+        }
+        try await remove(.course("ICS3U"), in: window)
+        guard case .undone = await moveTheList(.backward), case .redone = await moveTheList(.forward) else {
+            return XCTFail("the removal was not undone and redone")
+        }
+        XCTAssertEqual(sentences(in: window), [])
     }
 
     // MARK: - Tests: restoring

@@ -256,8 +256,10 @@ extension WorkspaceModel {
         if self.coursesDirectoryURL != coursesDirectoryURL {
             return
         }
-        for courseName in result.stoppedCourses {
-            turnedOffDeployBanners.append(TurnedOffDeployBanner(course: courseName, sectionNumber: nil))
+        for stopped in result.stoppedCourses {
+            turnedOffDeployBanners.append(
+                TurnedOffDeployBanner(course: stopped.displayCode, courseCode: stopped.code, sectionNumber: nil)
+            )
         }
         expandedReferenceGroups.remove(id)
         for course in leaving {

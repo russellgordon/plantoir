@@ -625,7 +625,7 @@ final class UndoOpKindsTests: XCTestCase {
 
         XCTAssertTrue(UndoSwap.tidyLeftovers(label: "5-undo", beside: [folder]))
 
-        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("made (kept by Undo 2)/a.md")), Data("kept\n".utf8))
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("made (kept by Undo) 2/a.md")), Data("kept\n".utf8))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: taken.path), ["e.md"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: aside.path))
     }

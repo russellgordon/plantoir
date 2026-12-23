@@ -305,6 +305,11 @@ enum UndoLeaseTaking {
         if case .undone = outcome, case .step(let record) = answer {
             await ReferenceCourseUpkeep.lockCoursesBroughtBack(byAnUndoOf: record.step, resolveRoot: resolveRoot)
         }
+        // 5. A removal's banner goes with an Undo and comes back with a
+        // Redo, in every window on the folder (Round 43 number 67).
+        if case .step(let record) = answer, let folder = record.step.workingFolder, let root = resolveRoot(folder) {
+            WorkspaceModel.moveTheRemovalBanners(after: outcome, of: record.step, folderPath: root.path)
+        }
         for lease in leases {
             CourseActivity.endUndoMove(lease)
         }
