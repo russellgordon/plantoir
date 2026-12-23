@@ -710,6 +710,11 @@ final class UndoInTheBoxTests: XCTestCase {
     /// Create Course, by Return with the keyboard still in the name box after
     /// an Undo, makes the course with the name the box shows. The folder's
     /// setup script is a stand-in that keeps what it was given.
+    ///
+    /// The code is there from the start, never typed: typing one opens the
+    /// list of codes, which has Return while it is open. A test can leave the
+    /// code box before SwiftUI has heard that it was entered; the list then
+    /// stayed open, and Return with it, about one time in four.
     func testNewCourseIsCreatedWithWhatTheBoxShows() throws {
         let given: URL = root.appendingPathComponent("given.json")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("courses"), withIntermediateDirectories: true)
@@ -721,19 +726,15 @@ final class UndoInTheBoxTests: XCTestCase {
         let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
         workspace.workspaceURL = root
         let window: NSWindow = shown(
-            NewCourseWizardView().environment(workspace), size: NSSize(width: 800, height: 1600)
+            NewCourseWizardView(courseCode: "ROBOT").environment(workspace), size: NSSize(width: 800, height: 1600)
         )
         defer {
             window.orderOut(nil)
             window.contentView = nil
             window.close()
         }
-        try wait("the window is drawn", until: { return boxes(in: window.contentView).count > 1 })
-        XCTAssertTrue(window.makeFirstResponder(boxes(in: window.contentView)[0]))
-        let codeEditor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
-        codeEditor.insertText("ROBOT", replacementRange: codeEditor.selectedRange())
         var nameBox: NSTextField? = nil
-        try wait("the window takes the code", until: {
+        try wait("the name box is drawn", until: {
             for box in boxes(in: window.contentView) {
                 if let field = box as? NSTextField, field.placeholderString == "ROBOT" {
                     nameBox = field
