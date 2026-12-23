@@ -204,8 +204,8 @@ class TheReaders(unittest.TestCase):
         self.assertEqual(len(shown), 1)
         self.assertIn("[Default: Mod [2Jule]", shown[0])
 
-    @unittest.skipUnless(HAS_PILLOW, "the sharing card needs Pillow")
-    def test_a_card_whose_name_is_only_controls_shows_the_code(self):
+    def card_title(self, config: dict) -> str:
+        """The title the sharing card lays out for section 1 of `config`."""
         import social_card
         seen = []
 
@@ -219,18 +219,44 @@ class TheReaders(unittest.TestCase):
         original = social_card._title_layout
         social_card._title_layout = record
         try:
-            for raw in ("\u0000", "\n\u202e", "   "):
-                with tempfile.TemporaryDirectory() as folder:
-                    with contextlib.redirect_stdout(io.StringIO()):
-                        try:
-                            social_card.generate_card(
-                                {"course_code": "SPH3U", "course_name": raw}, 1,
-                                Path(folder) / "card.png")
-                        except Stop:
-                            pass
+            with tempfile.TemporaryDirectory() as folder:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    try:
+                        social_card.generate_card(config, 1, Path(folder) / "card.png")
+                    except Stop:
+                        pass
         finally:
             social_card._title_layout = original
-        self.assertEqual(seen, ["SPH3U", "SPH3U", "SPH3U"])
+        self.assertEqual(len(seen), 1, "the card never laid out its title")
+        return seen[0]
+
+    @unittest.skipUnless(HAS_PILLOW, "the sharing card needs Pillow")
+    def test_an_unnamed_courses_card_has_the_sites_own_title(self):
+        """Russell, 2026-12-23 (Round 43 ruling 55): "Yes, the same title".
+        The section is not in it: the card shows that beneath."""
+        import build_site
+        for raw in ("", "\u0000", "\n\u202e", "   ", None):
+            for code, expected in (("ICS3U", "Grade 11 Intro to Comp Sci"), ("CODING", "CODING")):
+                config = {"course_code": code, "course_name": raw}
+                self.assertEqual(self.card_title(config), expected, repr(raw))
+                self.assertEqual(self.card_title(config), build_site.computed_landing_title(config, 1, False))
+        without_grade = {"course_code": "ICS3U", "course_name": "", "show_grade_in_title": False}
+        self.assertEqual(self.card_title(without_grade), "Intro to Comp Sci")
+
+    @unittest.skipUnless(HAS_PILLOW, "the sharing card needs Pillow")
+    def test_an_unnamed_courses_card_is_what_the_contract_says(self):
+        emptied = contracts.load("course-management.json")["defaultCourseName"]["whenEmptied"]
+        for case in emptied["cases"]:
+            config = {"course_code": case["code"], "course_name": case["typed"], "show_grade_in_title": False}
+            self.assertEqual(self.card_title(config), case["expect"], case)
+
+    @unittest.skipUnless(HAS_PILLOW, "the sharing card needs Pillow")
+    def test_a_named_courses_card_shows_its_name_alone(self):
+        self.assertEqual(self.card_title({"course_code": "ICS3U", "course_name": "Computer Science"}), "Computer Science")
+
+    @unittest.skipUnless(HAS_PILLOW, "the sharing card needs Pillow")
+    def test_a_card_with_no_name_and_no_code_still_has_a_title(self):
+        self.assertEqual(self.card_title({}), "My Course")
 
     @unittest.skipUnless(HAS_PILLOW, "the sharing card needs Pillow")
     def test_the_sharing_cards_title_is_cleaned(self):

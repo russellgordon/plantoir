@@ -247,12 +247,13 @@ def generate_card(course_config, section_number, output_path):
     """Draws the card for one section and writes it as a PNG."""
     section_key = f"section{section_number}"
 
-    # Cleaned where it is read (#780), so the card's title is one line; a
-    # name that is nothing but control characters or spaces falls back to
-    # the code, as an absent one does.
+    # Cleaned where it is read (#780), so the card's title is one line. A
+    # course with no name (nothing but control characters or spaces is none)
+    # has the site's own title, worked out by the same function (Russell,
+    # 2026-12-23); the section is shown beneath, so it is left out here.
     course_name = course_names.cleaned(str(course_config.get("course_name") or "")).strip()
     if not course_name:
-        course_name = str(course_config.get("course_code") or "My Course")
+        course_name = course_names.computed_landing_title(course_config, section_number, False) or "My Course"
     course_code = course_config.get("course_code") or ""
 
     marker_map = (course_config.get("show_section_marker") or {}).get("sections") or {}

@@ -974,7 +974,7 @@ class CourseConfiguration {
     }
 
     /// The landing page's title as the build will compute it — the same
-    /// literal rule as `computed_landing_title` in `scripts/build_site.py`:
+    /// literal rule as `computed_landing_title` in `scripts/course_names.py`:
     /// the grade prefix when its switch is on and the code carries a grade
     /// digit, the course name, and ", Section N" when the marker switch is
     /// on. Used wherever the app previews the site's own headline.

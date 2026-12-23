@@ -27,6 +27,9 @@ import contracts
 import machine_line
 import class_pages
 import course_names
+# The site's own title: worked out in course_names.py, where the sharing card
+# (social_card.py) calls the same function.
+from course_names import computed_landing_title, get_grade_label
 import custom_domains
 import markdown_code
 import how_i_teach
@@ -1030,71 +1033,6 @@ def resolve_show_section_marker(config: dict, section_number: int) -> bool:
 # --- END ADD -----------------------------------------------------------------
 
 # --- ADD: Remove section marker from a full course title ---------------------
-
-GRADE_LABELS = {"1": "Grade 9", "2": "Grade 10", "3": "Grade 11", "4": "Grade 12"}
-
-
-def get_grade_label(course_code: str) -> str:
-    """
-    Derive the grade label from a course code across jurisdictions.
-    Supports Ontario (4th char 1-4) and BC (trailing 09, 10, 11, 12).
-    """
-    trimmed = (course_code or "").strip()
-    if not trimmed:
-        return ""
-    if trimmed.endswith("09") or trimmed.endswith("-09"):
-        return "Grade 9"
-    if trimmed.endswith("10") or trimmed.endswith("-10"):
-        return "Grade 10"
-    if trimmed.endswith("11") or trimmed.endswith("-11"):
-        return "Grade 11"
-    if trimmed.endswith("12") or trimmed.endswith("-12"):
-        return "Grade 12"
-    if len(trimmed) >= 4 and trimmed[3].isdigit():
-        return GRADE_LABELS.get(trimmed[3], "Grade ?")
-    return ""
-
-
-def resolve_show_grade_in_title(cfg, section_number):
-    """Per-section, like the section marker; defaults on. An older config
-    that stored one course-wide boolean is honoured."""
-    raw = cfg.get("show_grade_in_title", True)
-    if isinstance(raw, dict):
-        return bool((raw.get("sections") or {}).get(f"section{section_number}", True))
-    return bool(raw)
-
-
-def computed_landing_title(cfg, section_number, show_marker):
-    """
-    The landing page's title, computed from the CURRENT settings at build
-    time — never baked in at scaffold time. This is what makes a course
-    rename reach the site, makes the grade a switch (show_grade_in_title,
-    default on), and keeps the grade from doubling when the course name
-    already carries one ("Computer Science, Grade 12, U").
-    """
-    # Cleaned before it is trimmed (#780): a NUL, a line break or a
-    # right-to-left override in the name never reaches the site title, the
-    # front page heading or a printed page's footer. A name that is nothing
-    # but such characters, or only spaces, is the short title looked up for a
-    # known code, else the course code: what Course Settings makes of an
-    # emptied name and what its previews show (#986, Russell 2026-12-23).
-    name = course_names.cleaned(str(cfg.get("course_name") or "")).strip()
-    if not name:
-        code_alone = str(cfg.get("course_code") or "").strip()
-        name = course_names.short_title_for_code(code_alone) or code_alone
-    code = str(cfg.get("course_code") or "")
-    # Deliberately literal: the switch alone decides. The app warns when
-    # the name already carries the grade; what to do about it — edit the
-    # name or turn the switch off — is the teacher's call, never guessed.
-    prefix = ""
-    grade_label = get_grade_label(code)
-    if resolve_show_grade_in_title(cfg, section_number) and grade_label:
-        prefix = f"{grade_label} "
-    title = f"{prefix}{name}"
-    if show_marker:
-        title = f"{title}, Section {section_number}"
-    return title
-
 
 def set_landing_title(index_md_path: Path, cfg, section_number, show_marker):
     """Writes the computed title into the MERGED copy of the section's
