@@ -7,23 +7,19 @@ namespace Plantoir.Core.Models;
 /// <summary>How freely a row in a list editor may be removed.</summary>
 public enum ProtectionKind
 {
-    /// <summary>Nothing depends on it: the minus button removes it.</summary>
+    /// <summary>It may go: − removes it at once, asking nothing. Edit > Undo brings it back.</summary>
     Ordinary,
-    /// <summary>Something depends on it: ask first, then do as asked.</summary>
-    Consequential,
-    /// <summary>A feature would break: the minus becomes an ⓘ that explains.</summary>
+    /// <summary>A feature would break: − and the tick are greyed, and the row's ⓘ explains.</summary>
     Blocked,
 }
 
 /// <summary>
 /// What happens when a teacher presses minus on one row, or unticks one box.
 ///
-/// <para><b>Removal is NEVER silently greyed out</b>, and pressing minus never
-/// auto-flips a related switch from inside a dialog. A blocked row swaps its
-/// minus for an ⓘ whose flyout says in plain words what depends on the folder
-/// and names the switch to turn off first; the teacher then decides. A
-/// disabled button with no explanation is the version of this that gets
-/// reported as "the app is broken".</para>
+/// <para>What the course needs is GREYED, never refused
+/// (<c>specialNames.neededItemsAreGreyed</c>, #986 f), and never silently: the
+/// row carries an ⓘ whose flyout says in plain words what depends on the
+/// folder and names the switch to turn off first.</para>
 ///
 /// <para>A class rather than a Swift-style enum with payloads, which C# has
 /// no equivalent of. The payload is the sentence, and there is exactly one
@@ -33,25 +29,15 @@ public sealed record ItemProtection
 {
     public ProtectionKind Kind { get; private init; }
 
-    /// <summary>The confirmation's title. Empty unless Consequential.</summary>
-    public string Title { get; private init; } = "";
-
-    /// <summary>The confirmation's body. Empty unless Consequential.</summary>
-    public string Message { get; private init; } = "";
-
     /// <summary>What the ⓘ explains. Empty unless Blocked.</summary>
     public string Reason { get; private init; } = "";
 
     public static readonly ItemProtection Ordinary = new() { Kind = ProtectionKind.Ordinary };
 
-    public static ItemProtection Consequential(string title, string message) =>
-        new() { Kind = ProtectionKind.Consequential, Title = title, Message = message };
-
     public static ItemProtection Blocked(string reason) =>
         new() { Kind = ProtectionKind.Blocked, Reason = reason };
 
     public bool IsBlocked => Kind == ProtectionKind.Blocked;
-    public bool AsksFirst => Kind == ProtectionKind.Consequential;
 }
 
 /// <summary>Which list a row belongs to — the rules differ per list.</summary>
@@ -228,18 +214,15 @@ public static class ItemProtectionRule
             return ItemProtection.Blocked(SpecialNames.LastPerSectionFolderBlocked);
 
         return MarksFloorProtection(name, ItemList.PerSectionFolders, context)
-               ?? GradedFolderConfirmation(name, ItemList.PerSectionFolders, context)
                ?? ItemProtection.Ordinary;
     }
 
     private static ItemProtection SharedFolderProtection(string name, ProtectionContext context)
     {
-        if (CurriculumFolderProtection(name, context) is { } curriculum) return curriculum;
-
-
-        return MarksFloorProtection(name, ItemList.SharedFolders, context)
-               ?? GradedFolderConfirmation(name, ItemList.SharedFolders, context)
-               ?? ItemProtection.Ordinary;
+        // A curriculum folder not blocked as one is still asked the marks
+        // floor, like any other folder (curriculumFolderProtection, 3).
+        if (CurriculumFolderProtection(name, context) is { IsBlocked: true } needed) return needed;
+        return MarksFloorProtection(name, ItemList.SharedFolders, context) ?? ItemProtection.Ordinary;
     }
 
     /// <summary>
@@ -279,30 +262,6 @@ public static class ItemProtectionRule
             : SpecialNames.LastGradedFolderBlocked);
     }
 
-    /// <summary>
-    /// The graded-removal confirmation. With a walk it follows the floor's own
-    /// comparison, so its sentence ("Removing it will take it out of your
-    /// course's marks pool") stays TRUE: asked when the removal changes the
-    /// pool or takes a pooled name from found to not found, and not otherwise
-    /// (F7, F16 — a top-level Tasks that Portfolios/Tasks keeps — are not).
-    /// </summary>
-    private static ItemProtection? GradedFolderConfirmation(string name, ItemList list, ProtectionContext context)
-    {
-        if (context.Walk is { } walk)
-        {
-            var (poolAfter, walkAfter) = MarksFloor.After(name, list, context, walk);
-            bool poolChanged = !context.GradedFolders.SequenceEqual(poolAfter, StringComparer.Ordinal);
-            bool aNameWasLost = context.GradedFolders.Any(pooled =>
-                MarksFloor.Found(pooled, walk) && !MarksFloor.Found(pooled, walkAfter));
-            if (!poolChanged && !aNameWasLost) return null;
-        }
-        else if (!IsGraded(name, context)) return null;
-
-        return ItemProtection.Consequential(
-            SpecialNames.RemoveGradedFolderTitle(name),
-            SpecialNames.RemoveGradedFolderMessage);
-    }
-
     private static bool IsGraded(string name, ProtectionContext context) =>
         context.GradedFolders.Contains(name, StringComparer.OrdinalIgnoreCase);
 
@@ -310,10 +269,9 @@ public static class ItemProtectionRule
     /// <c>specialNames.curriculumFolderProtection</c> (#345): for a shared
     /// folder among the resolved curriculum folders — (1) the ONLY one while
     /// the map is on is blocked; (2) in the wizard, the payload's declared
-    /// folder while its pages are being installed is blocked; (3) one of
-    /// several while the map is on asks, saying its own map goes; (4) with the
-    /// map off it asks. Null for a folder that is not a curriculum folder here,
-    /// whose removal the other rules (the marks pool) decide.
+    /// folder while its pages are being installed is blocked; (3) otherwise it
+    /// is ordinary as a curriculum folder, and the marks floor decides. Null
+    /// for a folder that is not a curriculum folder here.
     /// </summary>
     public static ItemProtection? CurriculumFolderProtection(string name, ProtectionContext context)
     {
@@ -329,14 +287,6 @@ public static class ItemProtectionRule
             && (context.DeclaredPayloadFolder is null
                 || string.Equals(context.DeclaredPayloadFolder, name, StringComparison.OrdinalIgnoreCase)))
             return ItemProtection.Blocked(SpecialNames.CurriculumFolderBlockedByCurriculumPages(context.Jurisdiction));
-        if (context.CurriculumCoverageEnabled)
-            return ItemProtection.Consequential(
-                SpecialNames.RemoveCurriculumFolderWithItsMapTitle(name),
-                SpecialNames.RemoveCurriculumFolderWithItsMapMessage);
-        // Coverage is off, so nothing breaks today — but the expectations will
-        // not be there if it is turned on later, which is worth saying first.
-        return ItemProtection.Consequential(
-            SpecialNames.RemoveCurriculumFolderTitle(name),
-            SpecialNames.RemoveCurriculumFolderMessage);
+        return ItemProtection.Ordinary;
     }
 }

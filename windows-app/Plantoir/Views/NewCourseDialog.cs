@@ -1146,6 +1146,9 @@ public sealed class NewCourseDialog : ContentDialog
         RebuildMarksList();
     }
 
+    /// <summary>Draws one folder list again: a folder taken off one list can make the last in the other needed.</summary>
+    private Action? _redrawSharedFolders, _redrawPerSectionFolders;
+
     /// <summary>
     /// Just the four list editors, for a change that altered which rows are
     /// BLOCKED without altering which folders exist — a coverage switch, or a
@@ -1159,17 +1162,19 @@ public sealed class NewCourseDialog : ContentDialog
         // exclude from. The protection closures ARE passed, because the floors
         // they enforce are about the course being built, not about a build.
         lists.Children.Add(FormBuilders.StringListEditor("Shared folders", false,
-            () => _sharedFolders, v => _sharedFolders = v, RebuildMarksList,
+            () => _sharedFolders, v => _sharedFolders = v, () => { RebuildMarksList(); _redrawPerSectionFolders?.Invoke(); },
             protectionFor: name => ItemProtectionRule.For(name, ItemList.SharedFolders, WizardProtection()),
-            onRemovalBlocked: (name, reason) => RecordWizardRemovalBlocked("the shared folders", name, reason)));
+            onRemovalBlocked: (name, reason) => RecordWizardRemovalBlocked("the shared folders", name, reason),
+            givesRedraw: redraw => _redrawSharedFolders = redraw));
         lists.Children.Add(FormBuilders.StringListEditor("Shared files", true,
             () => _sharedFiles, v => _sharedFiles = v, () => { },
             protectionFor: name => ItemProtectionRule.For(name, ItemList.SharedFiles, WizardProtection()),
             onRemovalBlocked: (name, reason) => RecordWizardRemovalBlocked("the shared files", name, reason)));
         lists.Children.Add(FormBuilders.StringListEditor("Per-section folders", false,
-            () => _perSectionFolders, v => _perSectionFolders = v, RebuildMarksList,
+            () => _perSectionFolders, v => _perSectionFolders = v, () => { RebuildMarksList(); _redrawSharedFolders?.Invoke(); },
             protectionFor: name => ItemProtectionRule.For(name, ItemList.PerSectionFolders, WizardProtection()),
-            onRemovalBlocked: (name, reason) => RecordWizardRemovalBlocked("the per-section folders", name, reason)));
+            onRemovalBlocked: (name, reason) => RecordWizardRemovalBlocked("the per-section folders", name, reason),
+            givesRedraw: redraw => _redrawPerSectionFolders = redraw));
         lists.Children.Add(FormBuilders.StringListEditor("Per-section files", true,
             () => _perSectionFiles, v => _perSectionFiles = v, () => { },
             protectionFor: name => ItemProtectionRule.For(name, ItemList.PerSectionFiles, WizardProtection()),

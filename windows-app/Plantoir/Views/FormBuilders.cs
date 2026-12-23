@@ -131,12 +131,11 @@ public static class FormBuilders
     public const double BlockedReasonFlyoutWidth = 300;
 
     /// <summary>
-    /// The ⓘ that REPLACES the minus on a blocked row, with the flyout saying
-    /// why and naming the switch to turn off first.
+    /// The ⓘ on a row the course needs, with the flyout saying why and naming
+    /// the switch to turn off first. It stands outside the greyed control,
+    /// which in WinUI shows no tooltip and takes no focus.
     ///
-    /// <para>Replaced rather than disabled: a greyed-out button with no
-    /// explanation is the version of this that gets reported as "the app is
-    /// broken". <paramref name="onShown"/> is how the refusal reaches the
+    /// <para><paramref name="onShown"/> is how the refusal reaches the
     /// activity trail — "I could not remove the folder" is a report support
     /// will receive, and the line says which rule refused.</para>
     /// </summary>
@@ -170,30 +169,6 @@ public static class FormBuilders
     }
 
     /// <summary>
-    /// The confirmation a consequential removal asks first; true means go
-    /// ahead.
-    ///
-    /// <para>No button is the default and the focus starts on Cancel
-    /// (#979; the mac's Remove alert, role .destructive): Enter on a dialog
-    /// that appeared under the pointer must not delete a folder, and a
-    /// Cancel is never the default (Apple's HIG, Alerts).</para>
-    /// </summary>
-    public static async Task<bool> ConfirmRemoval(XamlRoot? root, string title, string message)
-    {
-        if (root is null) return false;
-        var dialog = new ContentDialog
-        {
-            Title = title,
-            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
-            PrimaryButtonText = "Remove",
-            CloseButtonText = "Cancel",
-            XamlRoot = root,
-        };
-        DialogButtons.AskWithNoDefault(dialog);
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
-    }
-
-    /// <summary>
     /// A folder/file list editor: rows with remove buttons and an add field
     /// whose + is always enabled (empty input is simply ignored). ".md" is
     /// never shown, always stored; "Media" is reserved for the toolchain.
@@ -205,9 +180,9 @@ public static class FormBuilders
     /// because a course that does not exist yet has nothing to exclude
     /// from.</para>
     ///
-    /// <para><paramref name="protectionFor"/> says what happens when the
-    /// teacher presses minus on a given row: nothing special, ask first, or
-    /// refuse with an explanation. <b>It is not optional in spirit.</b> An
+    /// <para><paramref name="protectionFor"/> says which rows the course needs:
+    /// − is greyed for those, and any other goes at once, asking nothing
+    /// (<c>specialNames.neededItemsAreGreyed</c>). <b>It is not optional in spirit.</b> An
     /// editor wired to <paramref name="onRemoved"/> and given no protection
     /// makes every removal permanent — the name goes into
     /// <c>excluded_items</c>, which the build treats as authoritative — so
@@ -222,7 +197,8 @@ public static class FormBuilders
                                               Func<string, ItemProtection>? protectionFor = null,
                                               Action<string, string>? onRemovalBlocked = null,
                                               Action<string>? onRenameRequested = null,
-                                              Func<string, ItemProtection>? protectionWhenActedOn = null)
+                                              Func<string, ItemProtection>? protectionWhenActedOn = null,
+                                              Action<Action>? givesRedraw = null)
     {
         // The answer at the CLICK may need fresher facts than the drawing had
         // (Course Settings walks the disk again, #348); without one, the
@@ -249,12 +225,24 @@ public static class FormBuilders
         panel.Children.Add(list);
         var empty = new TextBlock { Text = "None", Opacity = 0.7, FontSize = 12, Margin = new Thickness(8, 4, 0, 4) };
 
+        var removeButton = new Button { Content = new FontIcon { Glyph = Glyphs.Remove, FontSize = 12 }, MinWidth = 28, MinHeight = 24, Padding = new Thickness(0) };
+        var neededAsDrawn = new HashSet<string>(StringComparer.Ordinal);
+
+        string? Selected() => (list.SelectedItem as ListViewItem)?.Content is Grid { Tag: string item } ? item : null;
+
+        // − is live for a selected row the course can do without, from the
+        // protection the table was drawn with.
+        void GreyRemove() => removeButton.IsEnabled = Selected() is { } item && !neededAsDrawn.Contains(item);
+        list.SelectionChanged += (_, _) => GreyRemove();
+
         string Display(string item) =>
             hidesMarkdownExtension && item.EndsWith(".md", StringComparison.Ordinal) ? item[..^3] : item;
 
         void Rebuild()
         {
+            string? selected = Selected();
             list.Items.Clear();
+            neededAsDrawn.Clear();
             var items = get();
             empty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             foreach (string item in items)
@@ -290,8 +278,11 @@ public static class FormBuilders
                     trailing.Children.Add(rename);
                 }
                 if (protection.IsBlocked)
+                {
+                    neededAsDrawn.Add(item);
                     trailing.Children.Add(BlockedReasonButton(protection.Reason, display,
                         () => onRemovalBlocked?.Invoke(item, protection.Reason)));
+                }
                 Grid.SetColumn(trailing, 1);
                 row.Children.Add(trailing);
 
@@ -299,33 +290,25 @@ public static class FormBuilders
                 AutomationProperties.SetAutomationId(entry, $"row:{title}:{display}");
                 AutomationProperties.SetName(entry, display);
                 list.Items.Add(entry);
+                if (item == selected) list.SelectedItem = entry;
             }
+            GreyRemove();
         }
-
-        string? Selected() => (list.SelectedItem as ListViewItem)?.Content is Grid { Tag: string item } ? item : null;
 
         // The one removal path, for − and Delete alike. Asked AGAIN at the
         // moment of acting: a row is drawn once and acted on much later, and
         // the answer moves underneath it (removing a graded folder from one
-        // list changes whether the last one in ANOTHER list may go). A blocked
-        // row is NOT disabled — a disabled − explains nothing — so the reason
-        // is shown and `removal blocked` recorded, as before.
-        async Task RemoveSelected(FrameworkElement anchor)
+        // list changes whether the last one in ANOTHER list may go). A row
+        // that became needed stays, nothing is said, and the table is drawn
+        // again, now greyed.
+        void RemoveSelected()
         {
             if (!list.IsEnabled || Selected() is not { } item) return;
-            var now = protectionWhenActedOn?.Invoke(item) ?? ItemProtection.Ordinary;
-            if (now.IsBlocked)
+            if (protectionWhenActedOn?.Invoke(item) is { IsBlocked: true })
             {
-                onRemovalBlocked?.Invoke(item, now.Reason);
-                var flyout = new Flyout
-                {
-                    Content = new TextBlock { Text = now.Reason, TextWrapping = TextWrapping.Wrap, MaxWidth = 320 },
-                };
-                flyout.ShowAt(anchor);
+                Rebuild();
                 return;
             }
-            if (now.AsksFirst && !await ConfirmRemoval(panel.XamlRoot, now.Title, now.Message)) return;
-
             var updated = get();
             if (!updated.Remove(item)) return;
             set(updated);
@@ -336,23 +319,22 @@ public static class FormBuilders
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         var addButton = new Button { Content = new FontIcon { Glyph = Glyphs.Add, FontSize = 12 }, MinWidth = 28, MinHeight = 24, Padding = new Thickness(0) };
-        var removeButton = new Button { Content = new FontIcon { Glyph = Glyphs.Remove, FontSize = 12 }, MinWidth = 28, MinHeight = 24, Padding = new Thickness(0) };
         ToolTipService.SetToolTip(addButton, hidesMarkdownExtension ? "Add new file…" : "Add new folder…");
         ToolTipService.SetToolTip(removeButton, "Remove the selected row");
         AutomationProperties.SetAutomationId(addButton, "add:" + title);
         AutomationProperties.SetName(addButton, hidesMarkdownExtension ? "Add new file" : "Add new folder");
         AutomationProperties.SetAutomationId(removeButton, "remove:" + title);
         AutomationProperties.SetName(removeButton, "Remove " + title);
-        removeButton.Click += async (_, _) => await RemoveSelected(removeButton);
+        removeButton.Click += (_, _) => RemoveSelected();
 
         // Delete removes the selected row through the same path as −. A
         // disabled list ignores it: the mac found `.disabled` did not stop its
         // keys, so the handler asks rather than assuming WinUI does.
-        list.KeyDown += async (_, args) =>
+        list.KeyDown += (_, args) =>
         {
             if (args.Key != Windows.System.VirtualKey.Delete || !list.IsEnabled) return;
             args.Handled = true;
-            await RemoveSelected(removeButton);
+            if (removeButton.IsEnabled) RemoveSelected();
         };
 
         // + asks for a name in a flyout anchored to it, with the rules the add
@@ -397,6 +379,7 @@ public static class FormBuilders
         panel.Children.Add(empty);
         panel.Children.Add(buttons);
         Rebuild();
+        givesRedraw?.Invoke(Rebuild);
         return panel;
     }
 
@@ -405,8 +388,8 @@ public static class FormBuilders
     /// longer exist are preserved untouched — never "cleaned" on save.
     ///
     /// <para><paramref name="protectionFor"/> guards an UNTICK the same way
-    /// the list editor guards a removal. A blocked box puts itself back and an
-    /// ⓘ beside it says why: the Marks list is where the last graded folder
+    /// the list editor guards a removal. A box that must stay ticked is greyed
+    /// and an ⓘ beside it says why: the Marks list is where the last graded folder
     /// would otherwise be un-ticked into an empty pool, which shows every
     /// expectation as never evaluated and reads as a bug in the coverage map
     /// rather than a choice the teacher made.</para>
@@ -427,6 +410,13 @@ public static class FormBuilders
             return panel;
         }
         var members = get();
+        // Each row's own answer moves with every other row's tick: a second
+        // folder ticked frees the first, one unticked greys the one left.
+        var redraws = new List<Action>();
+        void RedrawEveryRow()
+        {
+            foreach (Action redraw in redraws) redraw();
+        }
         foreach (string item in allItems)
         {
             string display = item.EndsWith(".md", StringComparison.Ordinal) ? item[..^3] : item;
@@ -451,6 +441,7 @@ public static class FormBuilders
             {
                 var protection = protectionFor?.Invoke(item) ?? ItemProtection.Ordinary;
                 bool wanted = protection.IsBlocked && check.IsChecked == true;
+                check.IsEnabled = !wanted;
                 if (wanted && reasonButton is null)
                 {
                     reasonButton = BlockedReasonButton(protection.Reason, display,
@@ -465,12 +456,9 @@ public static class FormBuilders
                 }
             }
 
-            // Putting a refused tick back re-enters Checked. Without this
-            // guard a REFUSED action would write the config and mark the form
-            // dirty -- and on a course whose marks pool had never been set, it
-            // would materialise one -- so the teacher's screen changes because
-            // they were told no. It would also queue a rebuild that destroys
-            // the very flyout meant to explain the refusal.
+            // Putting a tick back re-enters Checked. Without this guard that
+            // would write the config -- and on a course whose marks pool had
+            // never been set, it would materialise one.
             bool puttingItBack = false;
 
             check.Checked += (_, _) =>
@@ -480,7 +468,7 @@ public static class FormBuilders
                 if (!updated.Contains(item)) updated.Add(item);
                 set(updated);
                 changed();
-                RefreshReason();
+                RedrawEveryRow();
             };
             check.Unchecked += (_, _) =>
             {
@@ -490,22 +478,19 @@ public static class FormBuilders
                     puttingItBack = true;
                     check.IsChecked = true;
                     puttingItBack = false;
-                    onRemovalBlocked?.Invoke(item, protection.Reason);
-                    // The button exists already -- RefreshReason put it there
-                    // when the row was drawn, because the row was already
-                    // blocked -- so showing its flyout is what explains the
-                    // refusal without anything being rebuilt.
-                    if (reasonButton is not null) reasonButton.Flyout?.ShowAt(reasonButton);
+                    // Needed since it was drawn: drawn again, now greyed.
+                    RedrawEveryRow();
                     return;
                 }
                 var updated = get();
                 updated.Remove(item);
                 set(updated);
                 changed();
-                RefreshReason();
+                RedrawEveryRow();
             };
 
             RefreshReason();
+            redraws.Add(RefreshReason);
             panel.Children.Add(row);
         }
         return panel;
