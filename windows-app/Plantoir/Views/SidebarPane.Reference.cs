@@ -51,6 +51,7 @@ public sealed partial class SidebarPane
             FoldKey = ReferenceGroupFoldKey,
             AutomationId = "referenceGroup",
         };
+        _referenceGroup.Menu ??= ReferenceShelfMenu();
         if (!_roots.Contains(_referenceGroup)) _roots.Add(_referenceGroup);
 
         var byYear = kept.GroupBy(course => SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, Today))
@@ -98,6 +99,25 @@ public sealed partial class SidebarPane
         }
         ApplyDesiredOrder(_referenceGroup.Children, desiredYears);
     }
+
+    // ---- What the shelf's heading offers -----------------------------------
+
+    /// <summary>
+    /// New Reference Course… (#823): the New Course wizard with "Keep this
+    /// course for reference" already ticked. The wizard's own tick box is the
+    /// same door in plain sight. Greyed when Add a course is, and with it.
+    /// </summary>
+    private MenuFlyout ReferenceShelfMenu()
+    {
+        var menu = new MenuFlyout();
+        _newReferenceCourseItem = MenuItem(ReferenceCreation.Wording["newReferenceCourseMenuItem"], Glyphs.Add,
+            () => _ = OpenNewCourseWizard(forReference: true));
+        _newReferenceCourseItem.IsEnabled = AddCourseButton.IsEnabled;
+        menu.Items.Add(_newReferenceCourseItem);
+        return menu;
+    }
+
+    private MenuFlyoutItem? _newReferenceCourseItem;
 
     // ---- What a reference course's menus offer -----------------------------
 
@@ -262,7 +282,7 @@ public sealed partial class SidebarPane
     // ---- Picking a school year -------------------------------------------------
 
     /// <summary>The years offered today, newest first, then "no school year" — always last.</summary>
-    private static ComboBox YearPicker(int? selected)
+    internal static ComboBox YearPicker(int? selected)
     {
         var picker = new ComboBox { Header = "School year", MinWidth = 220 };
         foreach (int year in SchoolYear.Offered(Today))

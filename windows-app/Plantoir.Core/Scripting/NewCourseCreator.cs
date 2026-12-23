@@ -146,12 +146,66 @@ public sealed class NewCourseCreator
         }
     }
 
-    /// <summary>The folder a reference course landed in (#823).</summary>
+    /// <summary>The folder a reference course landed in, or null when none did: the course the wizard selects (#823).</summary>
     public string? MadeReferenceFolderName { get; private set; }
 
-    /// <summary>Not built yet: the tests come first (#823).</summary>
-    public Task CreateReferenceCourse(JObject configuration, int? schoolYear, string workspacePath,
-        IReadOnlyCollection<string> existingFolderNames, IReadOnlyCollection<ReferenceCourse.Shelved> shelved) => Task.CompletedTask;
+    /// <summary>
+    /// Makes a course straight onto the Reference Courses shelf (#823, the
+    /// mac's <c>createReferenceCourse</c>), even when a live course has its
+    /// code: <see cref="ReferenceCreation.Prepare"/>, the real setup inside
+    /// the hidden folder, <see cref="ReferenceCreation.Finish"/>. No
+    /// <c>course created</c> line: that one names the code alone, which beside
+    /// a live course of the same code would read as that course.
+    /// </summary>
+    public async Task CreateReferenceCourse(JObject configuration, int? schoolYear, string workspacePath,
+        IReadOnlyCollection<string> existingFolderNames, IReadOnlyCollection<ReferenceCourse.Shelved> shelved)
+    {
+        PreparationProblem = null;
+        MadeReferenceFolderName = null;
+        if (ToolchainReadiness.Refusal(workspacePath) is { } notReady)
+        {
+            PreparationProblem = notReady;
+            return;
+        }
+        ReferenceCreation.Prepared prepared;
+        try
+        {
+            prepared = ReferenceCreation.Prepare(configuration, schoolYear, Workspace.CoursesDirectory(workspacePath),
+                existingFolderNames, shelved);
+        }
+        catch (ReferenceCreation.NotMade notMade)
+        {
+            PreparationProblem = notMade.Message;
+            return;
+        }
+        _courseCode = prepared.ShownCode;
+        _respondedVersion = -1;
+        _responsesSent = 0;
+        IsCreating = true;
+        bool finishing = false;
+        try
+        {
+            Runner.Milestones = TaskMilestones.CourseCreation;
+            Runner.Run("setup.ps1", new[] { "--", "--reference-staging-folder", prepared.StagingName }, workspacePath);
+            await PumpAnswers();
+            await Runner.WaitUntilFinished();
+            bool succeeded = Runner.LastRunSucceeded;
+            bool stopped = Runner.WasStoppedByUser || Runner.WasCancelled;
+            string transcript = Runner.Transcript.DisplayText;
+            finishing = true;   // Finish takes the hidden folder away itself, however it ends
+            var made = await Task.Run(() => ReferenceCreation.Finish(prepared, succeeded, stopped, transcript, Undo, UndoDoorOfATest));
+            MadeReferenceFolderName = made.FolderName;
+        }
+        catch (ReferenceCreation.NotMade notMade)
+        {
+            PreparationProblem = notMade.Message;
+        }
+        finally
+        {
+            if (!finishing) ReferenceCreation.TakeAway(prepared);
+            IsCreating = false;
+        }
+    }
 
     private async Task MakeTheClaimedCourse(JObject configuration, string workspacePath,
         string coursesDirectory, string claimedName)
