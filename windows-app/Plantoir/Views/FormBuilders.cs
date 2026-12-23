@@ -600,12 +600,13 @@ public static class FormBuilders
             instead = null;
             string typed = args.NewText;
             if (setting is not null && typed == setting()) return;
-            // The box still has its text and selection from before the edit.
-            string afterTheCaret = box.Text[Math.Min(box.Text.Length, box.SelectionStart + box.SelectionLength)..];
+            // The box still has its text from before the edit, but its caret is
+            // already where the edit puts it (measured, 2026-12-23).
+            string afterTheCaret = typed[Math.Min(typed.Length, box.SelectionStart + box.SelectionLength)..];
             string kept = ClubShortLabel.Held(typed, box.Text, afterTheCaret);
             if (kept == typed) return;
             if (kept == box.Text) args.Cancel = true;   // the typing is not taken, and the caret stays
-            else instead = (kept, Math.Max(0, kept.Length - afterTheCaret.Length));
+            else instead = (kept, kept.EndsWith(afterTheCaret, StringComparison.Ordinal) ? kept.Length - afterTheCaret.Length : kept.Length);
         };
         // Raised before the text is drawn: a longer paste shows only what fits.
         box.TextChanging += (_, _) =>

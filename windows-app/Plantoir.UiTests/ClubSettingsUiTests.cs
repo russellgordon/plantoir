@@ -100,6 +100,17 @@ public class ClubSettingsUiTests
         Keyboard.Type("Z");
         Reads("aCobotics Zb", "the caret after the paste");
 
+        // What was not taken never comes back through the box's own Undo and Redo.
+        Empty();
+        Keyboard.Type("Robotics Club");
+        Reads("Robotics Clu", "a full box");
+        foreach (VirtualKeyShort key in new[] { VirtualKeyShort.KEY_Z, VirtualKeyShort.KEY_Z, VirtualKeyShort.KEY_Y, VirtualKeyShort.KEY_Y })
+        {
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, key);
+            Wait.UntilInputIsProcessed();
+            Assert.True(Box().Text.Length <= 12, $"after {key} the box reads \"{Box().Text}\"");
+        }
+
         Empty();
         Keyboard.Type("Robotics Cl🤖u");
         Keyboard.Type(VirtualKeyShort.HOME);

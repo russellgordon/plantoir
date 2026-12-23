@@ -49,7 +49,8 @@ public class ClubShortLabelTests
     public void TypingOverPartOfALongerLabelLosesNothing()
     {
         Assert.Equal("robotics and Coding", ClubShortLabel.Held("robotics and Coding", "Robotics and Coding", "obotics and Coding"));
-        Assert.Equal("Robotics and Coding", ClubShortLabel.Held("My Robotics and Coding", "Robotics and Coding", "obotics and Coding"));
+        Assert.Equal("Robotics and Coding", ClubShortLabel.Held("Aeobotics and Coding", "Robotics and Coding", "obotics and Coding"));
+        Assert.Equal("Robotics and Coding", ClubShortLabel.Held("Aerobotics and Coding", "Robotics and Coding"));
     }
 
     /// <summary>Both windows' boxes are the one that follows the rule.</summary>
