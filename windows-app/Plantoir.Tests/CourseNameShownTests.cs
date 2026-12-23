@@ -127,14 +127,15 @@ public sealed class CourseNameShownTests : IDisposable
             CourseNameCatalog.Load(ContractLoader.GetSupportPath("ontario_secondary_courses.json")).DefaultName));
 
     /// <summary>
-    /// Every read of the name itself, by file and count: the settings model,
-    /// the box a teacher types it into and what a new course is made with.
+    /// Every read of the name itself, by file or by line: the settings model,
+    /// the box a teacher types it into, and the import's list, which shows the
+    /// name shown beside the one it keeps.
     /// Anything else that reads it shows it, and must read the name shown.
     /// </summary>
     [Fact]
     public void OnlyTheBoxAndTheFileReadTheNameItself()
     {
-        var allowed = new HashSet<string> { "CourseConfiguration.cs", "OneLineText.cs", "NewCourseDialog.cs", "ReferenceImport.cs" };
+        var allowed = new HashSet<string> { "CourseConfiguration.cs", "OneLineText.cs" };
         var found = new List<string>();
         foreach (string project in new[] { "Plantoir", "Plantoir.Core", "Plantoir.Mcp" })
         {
@@ -146,6 +147,7 @@ public sealed class CourseNameShownTests : IDisposable
                 foreach (string line in File.ReadAllLines(file))
                 {
                     if (Regex.IsMatch(line, @"\.CourseName\b") && !line.Contains("string NameInItsBox()")
+                        && !line.Contains("new FoundCourse(folderName, code, configuration.CourseName,")
                         && !line.Contains("v => Config.CourseName = v") && !line.Contains("OneLineText.CourseName(")) found.Add(relative + ": " + line.Trim());
                 }
             }
