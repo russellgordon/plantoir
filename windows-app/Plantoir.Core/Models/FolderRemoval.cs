@@ -39,7 +39,7 @@ public static class FolderRemoval
     /// see a folder they had just removed.</para>
     ///
     /// <para><b>Why the pool is not simply told to drop the name.</b> The
-    /// confirmation promises "Removing it will take it out of your course's
+    /// question asked until #986 f promised "Removing it will take it out of your course's
     /// marks pool", and leaving a removed folder in the pool would leave
     /// <c>graded_folders</c> naming a folder <c>excluded_items</c> tells the
     /// build to skip. But a removal is not an ANSWER to the marks question, and
