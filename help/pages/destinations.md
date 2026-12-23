@@ -40,7 +40,7 @@ A course's sections can deploy to Cloudflare Pages, to Netlify, or to a folder o
 3. Choose {{control:deployToCloudflarePages}}, {{control:deployToNetlify}} or {{control:deployToAFolderOnThisMac}}. What the choice needs appears under it:
    - For Cloudflare Pages, your {{control:plantoirSettingsCloudflareAccountID}}, or the words {{control:deployingPartAccountIDNotSetYet}}. An {{control:openSettings}} button is beside it either way.
    - For Netlify, a note about its free plan.
-   - For a folder, a {{control:deployingPartFolderField}} field and a {{control:deployingPartChooseFolderButton}} button.
+   - For a folder, a window for choosing it, the first time. The folder's location then shows beside {{control:deployingPartFolderField}}, with a {{control:deployingPartChooseFolderButton}} button.
 
 {{picture:destinations-1}}
 alt: The Deploying part of a course's settings with Deploy to open, showing the three places and the Also deploy to switches under it.
@@ -75,9 +75,9 @@ After the section's next deploy, the link to the live website uses your domain. 
 ## If it does not work
 
 - **Deploying says something is missing after you chose Cloudflare Pages.** No Cloudflare Account ID is saved in Plantoir's settings, or the one saved is not a valid one. The choice is kept, and a deploy is stopped until the ID is there. See [Put your site online with Cloudflare Pages](page:cloudflare).
-- **Orange text under the domain says it does not look like a domain.** It has a space in it, or no dot. Plantoir still accepts what you typed, so correct it before you save.
+- **Orange text under the domain says it does not look like a domain.** It has a space in it, or no dot. Plantoir still accepts what you typed. Correct it in the same field.
 - **A course says Netlify and you never chose it.** A course made before these choices existed, and the example course, deploy to Netlify until you choose another place.
 - **The website does not open at your domain.** Plantoir only uses the domain in its links. The domain must be set up in Cloudflare or Netlify.
-- **A change here did not take effect.** A deploy uses the settings as they were last saved.
+- **A change here did not take effect.** A deploy uses the settings as they are when it starts. Deploy again.
 
 [Your site's address](page:site-address) says how the address that Cloudflare or Netlify gives is made.
