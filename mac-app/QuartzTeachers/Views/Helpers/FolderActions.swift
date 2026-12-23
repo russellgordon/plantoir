@@ -206,6 +206,9 @@ enum FolderActions {
     /// between its check and this call. It answers `.mustCloseFirst` then, and the
     /// route asks the question instead of doing nothing.
     private static func open(target: URL, vaultURL: URL) -> ObsidianHandOver {
+        if obsidianIsOutOfReach {
+            return .refused
+        }
         guard let obsidianLink = FolderActions.obsidianURL(forFolder: target) else {
             return .refused
         }
@@ -289,8 +292,37 @@ enum FolderActions {
         FolderActions.registerVault(at: vaultURL)
     }
 
+    /// The flag a run with its own state folder gives to use the real
+    /// Obsidian after all (#817).
+    nonisolated static let reachObsidianFlag: String = "--reach-obsidian"
+
+    /// Whether this process leaves Obsidian alone (#817): it neither looks
+    /// for it nor opens or closes it.
+    ///
+    /// A process that keeps its state away from the real home reads and
+    /// writes its OWN copy of Obsidian's list, which the real Obsidian never
+    /// sees. Until #817 it still drove the real one, so a press could close
+    /// the teacher's Obsidian and hand it a course it had no vault for. Such
+    /// a run treats Obsidian as not installed and not running.
+    static var obsidianIsOutOfReach: Bool {
+        return obsidianIsOutOfReach(
+            isRedirected: RealHome.isRedirected, arguments: ProcessInfo.processInfo.arguments
+        )
+    }
+
+    /// The rule behind `obsidianIsOutOfReach`, as a pure function.
+    nonisolated static func obsidianIsOutOfReach(isRedirected: Bool, arguments: [String]) -> Bool {
+        if !isRedirected {
+            return false
+        }
+        return !arguments.contains(reachObsidianFlag)
+    }
+
     /// Whether Obsidian is running right now.
     static var obsidianIsRunning: Bool {
+        if obsidianIsOutOfReach {
+            return false
+        }
         return !NSRunningApplication.runningApplications(withBundleIdentifier: "md.obsidian").isEmpty
     }
 
@@ -494,6 +526,9 @@ enum FolderActions {
     /// Opens each of these vaults again, in order — so the LAST one named
     /// is the one left in front.
     static func reopenVaults(_ vaultPaths: [String]) {
+        if obsidianIsOutOfReach {
+            return
+        }
         for vaultPath in vaultPaths {
             guard let link = FolderActions.obsidianURL(forFolder: URL(fileURLWithPath: vaultPath)) else {
                 continue
@@ -639,6 +674,9 @@ enum FolderActions {
     /// Quits Obsidian and waits for it to be gone, so the registry write
     /// that follows cannot be overwritten and the relaunch reads it fresh.
     static func quitObsidianAndWait() async {
+        if obsidianIsOutOfReach {
+            return
+        }
         let obsidianBundleID: String = "md.obsidian"
         let running: [NSRunningApplication] = NSRunningApplication.runningApplications(withBundleIdentifier: obsidianBundleID)
         if running.isEmpty {
@@ -698,6 +736,9 @@ enum FolderActions {
     /// menu item and button stay visible either way, but a click can only
     /// do something when Obsidian is installed.
     static var obsidianIsInstalled: Bool {
+        if obsidianIsOutOfReach {
+            return false
+        }
         guard let probe = URL(string: "obsidian://open") else {
             return false
         }
