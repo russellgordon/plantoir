@@ -14829,9 +14829,12 @@ question's button is "Close and Reopen Obsidian" (Russell's ruling 1 on #995,
   the disk and moved over it. The rename and Edit ▸ Undo go on when the course
   cannot be added (the mac's do): the list is as it was, `startup.log` says why.
 - *The wait* is on each Obsidian process's own handle (`ProgramsGone.WaitAsync`),
-  which stays signalled, so an end between the look and the wait is not missed.
+  all of them taken at the look, so no end is missed and no number Windows has
+  given to another program is waited on.
   All the processes, not only the windows: a list written before the last has
   gone could be written over (#581). There is no limit and nothing is forced.
+  A dialog in the way of the waiting dialog is waited out, and with no window
+  to show it in the wait ends as Cancel does: it is never without an end.
   `ObsidianProcesses.AskToQuit` asks once. The add-ons', rename's, Undo's and
   Remove Course's closes still use `QuitAndWaitAsync` and its bounded looks.
 - *One wait in a window:* `SidebarPane` keeps one `ObsidianOpenRoute`, which

@@ -106,6 +106,46 @@ public sealed class ObsidianVaultListTests : IDisposable
         Assert.False(File.GetAttributes(List).HasFlag(FileAttributes.Hidden));
     }
 
+    /// <summary>What a Plantoir ended part way left beside the list goes with the next write; nothing else beside it does.</summary>
+    [Fact]
+    public void AnEarlierWritesLeftoverIsRemovedAndNothingElse()
+    {
+        Write(TwoCourses);
+        string folder = Path.GetDirectoryName(List)!;
+        string leftover = Path.Combine(folder, ".obsidian.json.plantoir-0a1b2c3d.tmp");
+        string[] others =
+        {
+            "obsidian.log", ".obsidian.json.tmp", ".obsidian.json.plantoir-0a1b2c3.tmp", ".obsidian.json.plantoir-0a1b2c3d.tmp.keep",
+            ".other.json.plantoir-0a1b2c3d.tmp", "x.obsidian.json.plantoir-0a1b2c3d.tmp",
+        };
+        File.WriteAllText(leftover, "{");
+        foreach (string other in others) File.WriteAllText(Path.Combine(folder, other), "kept");
+        // The name is the one Plantoir gives, so this test follows it.
+        Assert.Matches(@"^\.obsidian\.json\.plantoir-[0-9a-f]{8}\.tmp$", Path.GetFileName(HeldFiles.TemporaryBeside(List)));
+
+        Assert.True(ObsidianVaultList.Add(List, Course));
+        Assert.Equal(others.Append("obsidian.json").OrderBy(n => n, StringComparer.Ordinal),
+            Directory.GetFiles(folder).Select(f => Path.GetFileName(f)!).OrderBy(n => n, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The list is swapped, never written in place, where a full disk or a
+    /// crash would cut it short (source text: neither can be made here).
+    /// </summary>
+    [Fact]
+    public void TheListIsSwappedInWholeAndNeverWrittenInPlace()
+    {
+        string code = string.Join("\n", File.ReadAllLines(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Models", "ObsidianVaultList.cs"))
+            .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+        int written = code.IndexOf("new FileStream(temporary, FileMode.CreateNew,", StringComparison.Ordinal);
+        int flushed = code.IndexOf("stream.Flush(flushToDisk: true);", StringComparison.Ordinal);
+        int swapped = code.IndexOf("File.Move(temporary, listPath, overwrite: true);", StringComparison.Ordinal);
+        Assert.True(written > 0 && flushed > written && swapped > flushed, $"written {written}, flushed {flushed}, swapped {swapped}");
+        Assert.DoesNotMatch(@"File\.(?:Write|Append|Create|Open|Copy|Replace)\w*\(", code);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(code, @"FileMode\.(?!Open\b)\w+"));
+        Assert.DoesNotContain("new StreamWriter(", code);
+    }
+
     /// <summary>No list at all: Obsidian has never made one, so there is nothing to lose.</summary>
     [Fact]
     public void WithNoListAtAllOneIsMade()

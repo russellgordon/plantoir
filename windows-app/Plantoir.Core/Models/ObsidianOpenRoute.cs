@@ -93,12 +93,11 @@ public interface IObsidianWorld
     /// <summary>The pause before adding the course is tried again.</summary>
     Task BetweenTriesAsync();
 
-    /// <summary>
-    /// Shows "Waiting for Obsidian to close" until Cancel (Escape too), which
-    /// is true, or until <paramref name="goesByItself"/>, which is false; false
-    /// too when it could not be shown, since nobody cancelled.
-    /// </summary>
-    Task<bool> ShowWaitingAsync(ObsidianClosingRequest request, CancellationToken goesByItself);
+    /// <summary>Completes once no other dialog is up in the window, at once when none is; <paramref name="stop"/> ends the wait (as cancelled).</summary>
+    Task UntilNoDialogIsUpAsync(CancellationToken stop);
+
+    /// <summary>Shows "Waiting for Obsidian to close" until Cancel (Escape too), or until <paramref name="goesByItself"/>.</summary>
+    Task<ObsidianWaitingAnswer> ShowWaitingAsync(ObsidianClosingRequest request, CancellationToken goesByItself);
 
     /// <summary>Shows "Close Obsidian to open {course}?": true is Close Obsidian and Open, false is Cancel (Escape too).</summary>
     Task<bool> AskClosingAsync(ObsidianClosingRequest request);
@@ -282,7 +281,7 @@ public sealed class ObsidianOpenRoute
     /// handing Obsidian the file means closing a running Obsidian first - a
     /// course it has never seen - nothing is opened or closed, and the closing
     /// question is asked instead. Obsidian starting between this check and
-    /// the open is caught too: the open hands nothing over and answers false,
+    /// the open is caught too: the open hands nothing over and answers MustCloseFirst,
     /// and the question is asked rather than the press doing nothing.
     /// </summary>
     /// <remarks>
@@ -383,14 +382,17 @@ public sealed class ObsidianOpenRoute
         await AddAndOpenAsync(press, request, wait.VaultsToOpenAgain, triesAlreadyMade: 0, ObsidianClosingTrail.Outcome.Opened);
     }
 
-    /// <summary>Brings the waiting dialog up after its five seconds, if this wait still goes on, and takes its Cancel.</summary>
+    /// <summary>
+    /// Brings the waiting dialog up after its five seconds, if this wait still
+    /// goes on, and takes its Cancel. Another dialog in the way is waited out:
+    /// a wait with no dialog would have no Cancel and no end.
+    /// </summary>
     private async Task ShowTheSheetIfItTakesAWhileAsync(ObsidianWait wait, ObsidianClosingRequest request)
     {
         try { await _world.BeforeTheWaitingSheetAsync(wait.Over); }
         catch (OperationCanceledException) { return; }
         if (wait.Now != ObsidianWait.State.Waiting) return;
-        bool cancelled = await _world.ShowWaitingAsync(request, wait.Over);
-        if (!cancelled || wait.Now != ObsidianWait.State.Waiting) return;
+        if (await _world.ShowWaitingAsync(request, wait.Over) != ObsidianWaitingAnswer.Cancelled || wait.Now != ObsidianWait.State.Waiting) return;
         ObsidianClosingTrail.Note(ObsidianClosingTrail.Outcome.DidNotClose, request.Course.Code);
         wait.Cancel();
     }

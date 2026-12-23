@@ -114,7 +114,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/DeployCommand.cs"] = (1, "notAStep: names deploy.ps1; the deploy is not counted (rulings 17 and 18)"),
         ["Plantoir.Core/Models/FolderContainers.cs"] = (1, "notAStep: names powershell.exe to stop a folder's previews; writes no course file"),
         ["Plantoir.Core/Models/HeldFiles.cs"] = (3, "notAStep: opens a file for delete access with full sharing only to ask whether another program holds it (#953, #874), and sets the Hidden attribute of a caller's own temporary and clears it from the file that temporary became; writes no content"),
-        ["Plantoir.Core/Models/ObsidianVaultList.cs"] = (4, "notAStep: Obsidian's own list of its vaults, outside every course (#1008)"),
+        ["Plantoir.Core/Models/ObsidianVaultList.cs"] = (5, "notAStep: Obsidian's own list of its vaults, outside every course (#1008)"),
         ["Plantoir.Core/Models/LastViewedPages.cs"] = (1, "notAStep: the app's own record of the pages last viewed, in its state folder"),
         ["Plantoir.Core/Models/ObsidianFigureAddOns.cs"] = (4, "notAStep: PutBack (#949 S2) makes an add-on named in heldBy.addOns inside the unzip folder beside the place, before the listing is checked, never in a course; Remove, the one helper that takes out a leftover <id>.plantoir-partial or Plantoir's own unfinished copy (the marker, no manifest) before the pass's one addFigureAddOns step, as the mac's U4d-Q removes both outside its step; every add-on and the list are written by that step since #899 Win-21"),
         ["Plantoir.Core/Models/OutsideTerminal.cs"] = (1, "notAStep: names powershell.exe to open a terminal for the teacher; what is typed there is not the app's"),

@@ -25,13 +25,16 @@ public sealed class ObsidianWorld : IObsidianWorld
 {
     private readonly Func<ContentDialog, Task<ContentDialogResult?>>? _show;
     private readonly Func<ContentDialog, Task<ContentDialogResult?>>? _showWhenFree;
+    private readonly Func<Task>? _slotIsFree;
 
     /// <param name="show">Shows a dialog over the caller's window; null where no question can be asked (the preview trigger asks none).</param>
     /// <param name="showWhenFree">The same, once no other dialog is up: for the alert that must reach the teacher (#1008).</param>
-    public ObsidianWorld(Func<ContentDialog, Task<ContentDialogResult?>>? show, Func<ContentDialog, Task<ContentDialogResult?>>? showWhenFree = null)
+    /// <param name="slotIsFree">Completes once no other dialog is up in the window, on that dialog's own closing.</param>
+    public ObsidianWorld(Func<ContentDialog, Task<ContentDialogResult?>>? show, Func<ContentDialog, Task<ContentDialogResult?>>? showWhenFree = null, Func<Task>? slotIsFree = null)
     {
         _show = show;
         _showWhenFree = showWhenFree ?? show;
+        _slotIsFree = slotIsFree;
     }
 
     public bool IsInstalled() => FolderActions.ObsidianIsInstalled;
@@ -41,10 +44,7 @@ public sealed class ObsidianWorld : IObsidianWorld
     /// <summary>
     /// Null only when there is no registry file at all; a file that is there
     /// and cannot be read is the empty text, which reads as cannot tell
-    /// (#815, the mac's <c>ObsidianOpening.readRegistry</c>). Done here rather
-    /// than in <see cref="FolderActions.ReadObsidianRegistry"/>, whose null for
-    /// an unreadable file is what stops <c>RegisterVault</c> writing a list of
-    /// one vault over a list it could not read.
+    /// (#815, the mac's <c>ObsidianOpening.readRegistry</c>).
     /// </summary>
     public string? RegistryText() =>
         FolderActions.ReadObsidianRegistry() ?? (File.Exists(FolderActions.ObsidianRegistryPath) ? "" : null);
@@ -73,6 +73,9 @@ public sealed class ObsidianWorld : IObsidianWorld
         Task.Delay(TimeSpan.FromSeconds(ObsidianWaitingWording.SecondsBeforeTheSheet), stop);
 
     public Task AfterCancelAsync(double seconds, CancellationToken stop) => Task.Delay(TimeSpan.FromSeconds(seconds), stop);
+
+    public Task UntilNoDialogIsUpAsync(CancellationToken stop) =>
+        _slotIsFree is null ? Task.CompletedTask : _slotIsFree().WaitAsync(stop);
 
     public Task BetweenTriesAsync() => Task.Delay(TimeSpan.FromSeconds(ObsidianWaitingWording.SecondsBetweenTries));
 
@@ -174,9 +177,9 @@ public sealed class ObsidianWorld : IObsidianWorld
     /// the sentence beside it, and Cancel. It goes by itself when Obsidian
     /// closes. Escape is Cancel.
     /// </summary>
-    public async Task<bool> ShowWaitingAsync(ObsidianClosingRequest request, CancellationToken goesByItself)
+    public async Task<ObsidianWaitingAnswer> ShowWaitingAsync(ObsidianClosingRequest request, CancellationToken goesByItself)
     {
-        if (_show is null) return false;
+        if (_show is null) return ObsidianWaitingAnswer.NotShown;
         var ring = new ProgressRing { IsActive = true, Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center };
         // Decorative: the sentence beside it says what is being waited for.
         AutomationProperties.SetAccessibilityView(ring, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
@@ -199,7 +202,8 @@ public sealed class ObsidianWorld : IObsidianWorld
         dialog.Opened += (_, _) => { if (goesByItself.IsCancellationRequested) dialog.Hide(); };
         using var goes = goesByItself.Register(() => { try { dialog.Hide(); } catch { /* its window has closed, and the dialog with it */ } });
         var result = await _show(dialog);
-        return result is not null && !goesByItself.IsCancellationRequested;
+        if (goesByItself.IsCancellationRequested) return ObsidianWaitingAnswer.WentByItself;
+        return result is null ? ObsidianWaitingAnswer.NotShown : ObsidianWaitingAnswer.Cancelled;
     }
 
     /// <summary>

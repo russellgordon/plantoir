@@ -99,6 +99,19 @@ public enum ObsidianHandOver
     NotAdded,
 }
 
+/// <summary>How "Waiting for Obsidian to close" ended (#1008).</summary>
+public enum ObsidianWaitingAnswer
+{
+    /// <summary>Cancel, or Escape.</summary>
+    Cancelled,
+
+    /// <summary>The wait ended first, and the dialog with it.</summary>
+    WentByItself,
+
+    /// <summary>It never came up: another dialog was up, or there is no window to show it in.</summary>
+    NotShown,
+}
+
 /// <summary>
 /// The words of "Waiting for Obsidian to close" and of "Could not open
 /// {course} in Obsidian" (#1008, <c>obsidianNeverClosedUnasked.waiting</c> and
@@ -204,9 +217,11 @@ public static class ProgramsGone
 {
     /// <summary>
     /// Returns once <paramref name="look"/> finds none, however long that
-    /// takes. Each one found is waited on by its own handle, which stays
-    /// signalled once it has ended, so an end between the look and the wait is
-    /// not missed; then it looks again, for one started meanwhile. One that
+    /// takes. Every one found is waited on by its own handle, all of them taken
+    /// at once, before any is awaited: until its handle is held a program is
+    /// only a number, which Windows gives to another program once it has
+    /// ended. A handle stays signalled, so no end is missed. Then it looks
+    /// again, for one started meanwhile. One that
     /// Windows does not let Plantoir wait on (run as an administrator) is
     /// waited for until <paramref name="stop"/>, never asked about in a loop.
     /// </summary>
@@ -219,16 +234,18 @@ public static class ProgramsGone
             if (found.Count == 0) return;
             try
             {
-                foreach (var program in found)
-                {
-                    try { await program.WaitForExitAsync(stop); }
-                    catch (System.ComponentModel.Win32Exception) { await Task.Delay(Timeout.Infinite, stop); }
-                }
+                foreach (var program in found) await EndOfAsync(program, stop);
             }
             finally
             {
                 foreach (var program in found) program.Dispose();
             }
         }
+    }
+    /// <summary>Its handle is taken before this returns.</summary>
+    private static async Task EndOfAsync(System.Diagnostics.Process program, CancellationToken stop)
+    {
+        try { await program.WaitForExitAsync(stop); }
+        catch (System.ComponentModel.Win32Exception) { await Task.Delay(Timeout.Infinite, stop); }
     }
 }

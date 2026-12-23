@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -107,6 +108,23 @@ public static class ObsidianVaultList
         finally
         {
             try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+        }
+    }
+
+    /// <summary>
+    /// Removes what an earlier <see cref="Add"/> left beside the list when
+    /// Plantoir was ended part way: files of exactly the name
+    /// <see cref="HeldFiles.TemporaryBeside"/> gives this list, never anything
+    /// else. One still being written by another Plantoir is held, and stays.
+    /// </summary>
+    private static void RemoveOwnLeftovers(string listPath)
+    {
+        var ownName = new Regex("^\\." + Regex.Escape(Path.GetFileName(listPath)) + "\\.plantoir-[0-9a-f]{8}\\.tmp\\z", RegexOptions.CultureInvariant);
+        foreach (string file in Directory.GetFiles(Path.GetDirectoryName(listPath)!))
+        {
+            if (!ownName.IsMatch(Path.GetFileName(file))) continue;
+            try { File.Delete(file); }
+            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { }
         }
     }
 

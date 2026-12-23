@@ -151,9 +151,36 @@ public sealed class ObsidianOpenRouteTests : IDisposable
 
         public Task BetweenTriesAsync() { BetweenTries?.Invoke(); return Task.CompletedTask; }
 
-        public async Task<bool> ShowWaitingAsync(ObsidianClosingRequest request, CancellationToken goesByItself)
+        /// <summary>Another dialog that holds the window's one place, until <see cref="TheOtherDialogCloses"/>.</summary>
+        public TaskCompletionSource? OtherDialog;
+        /// <summary>There is no window to show anything in.</summary>
+        public bool NoWindow;
+        /// <summary>Runs once as the place comes free (another dialog taking it first).</summary>
+        public Action? AsThePlaceComesFree;
+        /// <summary>Let go once each time the route begins to wait for the place.</summary>
+        public readonly SemaphoreSlim WaitingForThePlace = new(0);
+        public static TaskCompletionSource ADialog() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public void TheOtherDialogCloses()
+        {
+            var closing = OtherDialog!;
+            OtherDialog = null;
+            closing.SetResult();
+        }
+        public async Task UntilNoDialogIsUpAsync(CancellationToken stop)
+        {
+            if (OtherDialog is not { } other) return;
+            WaitingForThePlace.Release();
+            await other.Task.WaitAsync(stop);
+            var then = AsThePlaceComesFree;
+            AsThePlaceComesFree = null;
+            then?.Invoke();
+        }
+
+        public async Task<ObsidianWaitingAnswer> ShowWaitingAsync(ObsidianClosingRequest request, CancellationToken goesByItself)
         {
             Assert.False(goesByItself.IsCancellationRequested, "a wait that is over showed its dialog");
+            if (NoWindow || OtherDialog is not null)
+                return ObsidianWaitingAnswer.NotShown;
             Shows.Add("waiting");
             SheetsUp++;
             var gone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -161,7 +188,7 @@ public sealed class ObsidianOpenRouteTests : IDisposable
             _sheetShown.TrySetResult();
             await Task.WhenAny(gone.Task, CancelIsPressed ?? gone.Task);
             SheetsUp--;
-            return !goesByItself.IsCancellationRequested;
+            return goesByItself.IsCancellationRequested ? ObsidianWaitingAnswer.WentByItself : ObsidianWaitingAnswer.Cancelled;
         }
 
         public Task<bool> ShowCouldNotOpenAsync(ObsidianClosingRequest request)
@@ -1123,6 +1150,82 @@ public sealed class ObsidianOpenRouteTests : IDisposable
         Assert.Equal(new[] { "waiting" }, world.Shows);
         Assert.Equal(1, world.Asked.Count(a => a == "reopen ICS3U"));
         Assert.DoesNotContain(world.Asked, a => a.StartsWith("open ", StringComparison.Ordinal));
+    }
+
+    /// <summary>The route begins to wait for the window's one place; a press that ends, or never does, fails rather than hangs.</summary>
+    private static async Task Reaches(SemaphoreSlim waiting, Task pressed)
+    {
+        Task reached = waiting.WaitAsync();
+        await Task.WhenAny(reached, pressed, Task.Delay(TimeSpan.FromSeconds(20)));
+        Assert.True(reached.IsCompleted, "the route never waited for the other dialog to close");
+    }
+
+    /// <summary>Another dialog is up at the five seconds: the waiting dialog comes after it, and after one that gets there first, and its Cancel works.</summary>
+    [Fact]
+    public async Task ADialogInTheWayIsWaitedOutAndTheWaitCanStillBeCancelled()
+    {
+        var (world, course, route) = MakeUnseen();
+        world.StaysRunningAfterQuit = true;
+        world.TheSheetIsDue = true;
+        world.OtherDialog = FakeWorld.ADialog();
+        world.CancelIsPressed = Task.CompletedTask;
+        world.ClosesAfterCancel = 300;
+        Task pressed = route.OpenAsync(course, course.DirectoryPath);
+        await Reaches(world.WaitingForThePlace, pressed);
+        Assert.Empty(world.Shows);
+        Assert.False(pressed.IsCompleted);
+
+        // The place goes to another dialog first, which is still up when the
+        // waiting dialog is turned away, and closes after that.
+        var another = FakeWorld.ADialog();
+        world.AsThePlaceComesFree = () => world.OtherDialog = another;
+        world.TheOtherDialogCloses();
+        await Reaches(world.WaitingForThePlace, pressed);
+        Assert.Empty(world.Shows);
+        world.TheOtherDialogCloses();
+
+        await pressed;
+        Assert.Equal(new[] { "waiting" }, world.Shows);
+        await route.WorkAfterCancel;
+        world.ObsidianCloses();   // hours later, by the teacher
+        Assert.DoesNotContain("reopen ICS3U", world.Asked);
+        Assert.DoesNotContain("open MPM2D", world.Asked);
+    }
+
+    /// <summary>Obsidian closes while another dialog is up: the course opens, and no waiting dialog comes after it.</summary>
+    [Fact]
+    public async Task ObsidianClosingBehindAnotherDialogShowsNothing()
+    {
+        var (world, course, route) = MakeUnseen();
+        world.StaysRunningAfterQuit = true;
+        world.TheSheetIsDue = true;
+        world.OtherDialog = FakeWorld.ADialog();
+        Task pressed = route.OpenAsync(course, course.DirectoryPath);
+        await Reaches(world.WaitingForThePlace, pressed);
+        world.ObsidianCloses();
+        await pressed;
+        world.TheOtherDialogCloses();
+        Assert.Empty(world.Shows);
+        Assert.Contains("open MPM2D", world.Asked);
+    }
+
+    /// <summary>With no window to show it in nobody could cancel, so the wait ends as Cancel does: ruling 157's minute bounds it.</summary>
+    [Fact]
+    public async Task AWaitThatCannotBeShownEndsAsCancelDoes()
+    {
+        var (world, course, route) = MakeUnseen();
+        world.StaysRunningAfterQuit = true;
+        world.TheSheetIsDue = true;
+        world.NoWindow = true;
+        world.ClosesAfterCancel = 300;
+        Task pressed = route.OpenAsync(course, course.DirectoryPath);
+        await Task.WhenAny(pressed, Task.Delay(TimeSpan.FromSeconds(20)));
+        Assert.True(pressed.IsCompleted, "the wait has no dialog, no Cancel and no end");
+        await route.WorkAfterCancel;
+        world.ObsidianCloses();
+        Assert.Equal(new[] { 60.0 }, world.LimitsAsked);
+        Assert.Contains(ObsidianClosingTrail.Line(ObsidianClosingTrail.Outcome.DidNotClose, "MPM2D"), TrailText);
+        Assert.Equal(new[] { "ask closing", "ask to quit" }, world.Asked);
     }
 
     /// <summary>After Cancel the course can be pressed again at once, and another close agreed to opens again what is open for itself.</summary>

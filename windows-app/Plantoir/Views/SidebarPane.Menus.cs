@@ -301,7 +301,7 @@ public sealed partial class SidebarPane
     /// </summary>
     /// <remarks>One for the window, since it holds the window's one wait for Obsidian to close (#1008).</remarks>
     private ObsidianOpenRoute ObsidianRoute() =>
-        _obsidianRoute ??= new ObsidianOpenRoute(new ObsidianWorld(ShowDialogSafelyAsync, ShowWhenTheSlotIsFree));
+        _obsidianRoute ??= new ObsidianOpenRoute(new ObsidianWorld(ShowDialogSafelyAsync, ShowWhenTheSlotIsFree, TheSlotIsFree));
 
     private ObsidianOpenRoute? _obsidianRoute;
 

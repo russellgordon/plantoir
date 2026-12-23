@@ -187,8 +187,6 @@ public sealed class ObsidianNeverClosedUnaskedTests
     [Fact]
     public async Task TheWaitEndsOnlyWhenEveryProgramHasEnded()
     {
-        static System.Diagnostics.Process Start() => System.Diagnostics.Process.Start(
-            new System.Diagnostics.ProcessStartInfo("findstr.exe", "x") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
         using var one = Start();
         using var other = Start();
         int looks = 0;
@@ -207,6 +205,33 @@ public sealed class ObsidianNeverClosedUnaskedTests
         other.StandardInput.Close();
         await waiting;
         Assert.True(other.HasExited);
+    }
+
+    /// <summary>A program of this test's own, which ends when its input is closed.</summary>
+    private static System.Diagnostics.Process Start() => System.Diagnostics.Process.Start(
+        new System.Diagnostics.ProcessStartInfo("findstr.exe", "x") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+
+    /// <summary>
+    /// Two in ONE look, as Obsidian's are: both are held before either is
+    /// awaited, or the second's number could be another program's by its turn.
+    /// </summary>
+    [Fact]
+    public async Task EveryProgramOfOneLookIsHeldFromTheLookOn()
+    {
+        using var one = Start();
+        using var other = Start();
+        System.Diagnostics.Process[] seen = [System.Diagnostics.Process.GetProcessById(one.Id), System.Diagnostics.Process.GetProcessById(other.Id)];
+        int looks = 0;
+        Task waiting = ProgramsGone.WaitAsync(() => looks++ == 0 ? seen : [], CancellationToken.None);
+        // Set by the wait on that program, which takes its handle.
+        Assert.True(seen[0].EnableRaisingEvents, "the first is not waited on");
+        Assert.True(seen[1].EnableRaisingEvents, "the second is not waited on until the first has ended");
+        other.StandardInput.Close();
+        await other.WaitForExitAsync();
+        Assert.False(waiting.IsCompleted);
+        one.StandardInput.Close();
+        await waiting;
+        Assert.True(one.HasExited);
     }
 
     /// <summary>Stopping the wait ends it, with the program left running.</summary>
