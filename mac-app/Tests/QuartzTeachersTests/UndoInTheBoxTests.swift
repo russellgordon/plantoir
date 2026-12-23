@@ -394,16 +394,19 @@ final class UndoInTheBoxTests: XCTestCase {
         }
         let firstView: NSView = try drawn(first, in: window)
         let secondView: NSView = try drawn(second, in: window)
-        try type("a", into: try startTyping(in: first, of: course, in: window))
+        let firstEditor: NSTextView = try startTyping(in: first, of: course, in: window)
+        try type("a", into: firstEditor)
         try wait("the form has the typing", until: {
             return value(of: first, in: course.configuration) == first.holds + "a"
         })
-        let editor: NSTextView = try startTyping(in: second, of: course, in: window)
-        try wait("the typing is written", until: { return try valueInTheFile(of: first, for: course) == first.holds + "a" })
-        try waitForEveryWrite()
+        let firstManager: UndoManager = try XCTUnwrap(firstEditor.undoManager)
+        XCTAssertTrue(firstManager.canUndo, "the typing can be undone before the box is left", line: line)
+        // At once, before the form hears that the keyboard has moved.
+        XCTAssertTrue(window.makeFirstResponder(secondView))
+        let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+        XCTAssertTrue(editor.undoManager === firstManager, "the two boxes share one undo manager", line: line)
         for action in ["undo", "redo"] {
-            let undoManager: UndoManager = try XCTUnwrap(editor.undoManager)
-            let canDoIt: Bool = action == "undo" ? undoManager.canUndo : undoManager.canRedo
+            let canDoIt: Bool = action == "undo" ? firstManager.canUndo : firstManager.canRedo
             print("UNDO-FROM-ANOTHER-BOX \(first.key) \(second.key) \(action) possible=\(canDoIt)")
             if canDoIt {
                 choose(action, in: editor)
