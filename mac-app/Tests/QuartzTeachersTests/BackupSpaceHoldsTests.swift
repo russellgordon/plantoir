@@ -66,6 +66,8 @@ final class BackupSpaceHoldsTests: BackupSpaceTestCase {
         }
 
         let restore: Task<Void, Never> = try XCTUnwrap(session.restoreSection(from: copy))
+        // Still the turn of the press: the restore's own task has not begun.
+        XCTAssertTrue(BackupsInUse.paths.contains(BackupSpace.comparablePath(copy)), "not held from the press")
         await restore.value
 
         XCTAssertEqual(wasThereAfterThePass, true, "moved to the Trash while it was being read")
