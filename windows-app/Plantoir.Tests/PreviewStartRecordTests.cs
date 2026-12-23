@@ -80,6 +80,14 @@ public class PreviewStartRecordTests : IDisposable
         window.Lease = null;
     }
 
+    /// <summary>The page answered: ReleaseBuildClaim, then OpenTheSiteAsync ends the wait. The lease is kept.</summary>
+    private static void PageAnswers(Window window)
+    {
+        window.IsWaiting = false;
+        window.Record?.Dispose();
+        window.Record = null;
+    }
+
     /// <summary>The wait meets a run that returned without starting.</summary>
     private static void CouldNotStart(Window window, Counted counted)
     {
@@ -126,6 +134,8 @@ public class PreviewStartRecordTests : IDisposable
                     case "B.start": Start(b, counted); break;
                     case "A.runEnds": RunEnds(a); break;
                     case "B.runEnds": RunEnds(b); break;
+                    case "A.pageAnswers": PageAnswers(a); break;
+                    case "A.servedRunEnds": RunEnds(a); break;
                     case "A.couldNotStart": CouldNotStart(a, counted); break;
                     case "assistant.begins": assistant = CourseActivity.BeginPreviewBuild(Folder, Course, Section); break;
                     case "assistant.ends": assistant?.Dispose(); assistant = null; break;

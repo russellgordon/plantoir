@@ -650,7 +650,7 @@ public static class ScheduledRun
     }
 
     /// <summary>Run the wrapper with PowerShell, non-interactively, and answer its exit code.</summary>
-    private static int RunWrapperForReal(string script)
+    internal static int RunWrapperForReal(string script)
     {
         var info = WrapperStartInfo(script);
         try

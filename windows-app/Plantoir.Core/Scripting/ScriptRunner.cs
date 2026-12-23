@@ -115,6 +115,15 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     public bool HasBeenServing { get; set; }
 
     /// <summary>
+    /// Told once, as a run that had been serving ends and the teacher did not
+    /// stop it (#929, the mac's <c>whenAServedRunEndsByItself</c>): another
+    /// program's deploy closed the preview, or its server ended. Set by the
+    /// section's view when its page first answers, to hand back what the
+    /// preview held. Let go of at the run's end, and by <see cref="Run"/>.
+    /// </summary>
+    public Action? WhenAServedRunEndsByItself { get; set; }
+
+    /// <summary>
     /// Asked once as the run ends: does another program hold a build lease on
     /// this course right now? Set by the section's view; null means never.
     /// </summary>
