@@ -50,7 +50,9 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { Write-Host "NO CSC at $csc; the harness cannot run."; exit 2 }
 
 # ---- Where everything goes ----------------------------------------------------
-$work = Join-Path $env:TEMP ('plantoir-installer-harness-build-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+# Never $env:TEMP, which is the 8.3 form (RUSSEL~1) for a long account name: a file's path
+# cut by that form's length no longer matches the installed tree's.
+$work = Join-Path "$env:LOCALAPPDATA\Temp" ('plantoir-installer-harness-build-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
 $appDir = Join-Path $env:LOCALAPPDATA 'Temp\plantoir-installer-harness\app'
 $record = Join-Path $env:TEMP 'plantoir-installer-harness\started.txt'
