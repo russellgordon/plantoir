@@ -441,6 +441,7 @@ struct CourseSettingsView: View {
             }
         }
         .environment(\.settingsAutosave, settingsSession.autosave(for: course))
+        .finishesTheEditAsItsWindowCloses(settingsSession.autosave(for: course))
         // The ONE place a change is noticed (#986): every control's binding
         // ends in these values. One action changes them in one go, however
         // many settings it touches. It looks once as it appears, too: the

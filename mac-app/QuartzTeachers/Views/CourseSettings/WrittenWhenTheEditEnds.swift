@@ -57,9 +57,41 @@ struct WrittenWhenTheEditEnds: ViewModifier {
     }
 }
 
+/// Closing the window the form is in finishes what is being typed in it
+/// (#986): the window's own close is the event, since a closed window's
+/// fields may keep the keyboard and never disappear.
+struct FinishesTheEditAsItsWindowCloses: ViewModifier {
+
+    // MARK: - Stored properties
+
+    let autosave: SettingsAutosave
+
+    @State var formWindow: NSWindow? = nil
+
+    // MARK: - Body
+
+    func body(content: Content) -> some View {
+        content
+            .background(WindowAccessor { window in
+                formWindow = window
+            })
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
+                let closingWindow: NSWindow? = notification.object as? NSWindow
+                if let closingWindow, closingWindow === formWindow {
+                    autosave.finishWhatIsBeingTyped()
+                }
+            }
+    }
+}
+
 extension View {
 
     // MARK: - Functions
+
+    /// What is typed in this form is finished as its window closes.
+    func finishesTheEditAsItsWindowCloses(_ autosave: SettingsAutosave) -> some View {
+        return modifier(FinishesTheEditAsItsWindowCloses(autosave: autosave))
+    }
 
     /// Course Settings writes this field's setting when the edit ends.
     func writtenWhenTheEditEnds(_ key: String, orAfterAPauseIn text: String? = nil) -> some View {

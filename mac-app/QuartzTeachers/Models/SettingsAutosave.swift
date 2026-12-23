@@ -15,6 +15,9 @@ import Observation
 ///   written when that write ends, in the order made: one Undo step each;
 /// - several settings changed by one action are seen together, once, and are
 ///   one step.
+///
+/// Closing the window, another app coming to the front and quitting finish
+/// what is being typed too (`finishWhatIsBeingTyped`), by the same rules.
 @MainActor
 final class SettingsAutosave {
 
@@ -126,6 +129,11 @@ final class SettingsAutosave {
     /// (`savingSettings.whenAChangeIsWritten.footerPauseSeconds`).
     nonisolated static let footerPauseSeconds: Int = 2
 
+    /// Every autosave there is, for the moments that concern them all: another
+    /// app coming to the front, and a quit. Held weakly; one that is writing
+    /// is kept by its writing, so a page already closed is still here.
+    private static let everyAutosave: NSHashTable<SettingsAutosave> = NSHashTable<SettingsAutosave>.weakObjects()
+
     private let course: Course
 
     /// Writes one change as one step.
@@ -156,10 +164,25 @@ final class SettingsAutosave {
     /// The setting each field with the keyboard is typing into.
     private(set) var fieldsBeingEdited: [UUID: String] = [:]
 
+    /// What was half typed when the course was read again, by setting: put
+    /// into this copy the first time it is looked at.
+    private var typedBeforeTheCourseWasReadAgain: [String: Any] = [:]
+
     /// The writing under way, if any.
     private var writing: Task<Void, Never>? = nil
 
     // MARK: - Computed properties
+
+    /// Whether any write is under way or waiting, in any window or for a
+    /// page already closed: a quit waits for it.
+    static var anyIsWriting: Bool {
+        for autosave in everyAutosave.allObjects {
+            if autosave.writing != nil {
+                return true
+            }
+        }
+        return false
+    }
 
     /// The settings being typed now, which wait for their edit to end.
     var keysBeingTyped: Set<String> {
@@ -184,7 +207,9 @@ final class SettingsAutosave {
     // MARK: - Initializer
 
     /// `earlier` wrote for the same page before the course was read again: a
-    /// field that still has the keyboard goes on being typed into here.
+    /// field that still has the keyboard goes on being typed into here, with
+    /// what is half typed in it. A course in another working folder is not
+    /// the same course: what was typed is written to the earlier one.
     init(
         course: Course,
         takingOverFrom earlier: SettingsAutosave? = nil,
@@ -201,13 +226,43 @@ final class SettingsAutosave {
         self.everythingIsKept = everythingIsKept
         self.pause = pause
         self.lastSeen = course.configuration.savedValues
+        SettingsAutosave.everyAutosave.add(self)
         if let earlier {
+            if earlier.writesToTheSameFile(as: course) {
+                self.typedBeforeTheCourseWasReadAgain = earlier.whatIsHalfTyped()
+            } else {
+                earlier.finishWhatIsBeingTyped()
+            }
             self.fieldsBeingEdited = earlier.fieldsBeingEdited
             earlier.fieldsBeingEdited = [:]
         }
     }
 
     // MARK: - Functions
+
+    /// Another app comes to the front, or Plantoir is quitting: what is being
+    /// typed in any window is finished.
+    static func finishWhatIsBeingTypedEverywhere() {
+        for autosave in everyAutosave.allObjects {
+            autosave.finishWhatIsBeingTyped()
+        }
+    }
+
+    /// Returns once no write is under way or waiting anywhere: the quit's
+    /// wait, each an event, never a time.
+    static func untilEveryWriteHasEnded() async {
+        for autosave in everyAutosave.allObjects {
+            await autosave.untilEverythingIsWritten()
+        }
+    }
+
+    /// The teacher is leaving: every field being typed into is finished as
+    /// Return finishes it, and one that keeps the keyboard goes on.
+    func finishWhatIsBeingTyped() {
+        for key in keysBeingTyped {
+            takeWhatChanged(evenWhileEdited: key)
+        }
+    }
 
     /// The form's values changed: whatever is finished is written.
     func valuesChanged() {
@@ -304,6 +359,22 @@ final class SettingsAutosave {
 
     // MARK: - Private helpers
 
+    private func writesToTheSameFile(as other: Course) -> Bool {
+        return FolderIdentity.canonicalPath(course.configFileURL.standardizedFileURL.path)
+            == FolderIdentity.canonicalPath(other.configFileURL.standardizedFileURL.path)
+    }
+
+    /// What the fields being typed into hold that no write has taken yet.
+    private func whatIsHalfTyped() -> [String: Any] {
+        var typed: [String: Any] = typedBeforeTheCourseWasReadAgain
+        for key in keysBeingTyped {
+            if let value = course.configuration.values[key], !CourseConfiguration.sameValue(value, lastSeen[key]) {
+                typed[key] = value
+            }
+        }
+        return typed
+    }
+
     /// An edit of this setting has ended: an emptied course name and a custom
     /// domain that cannot be an address put themselves right before anything
     /// is written, so neither ever reaches the file.
@@ -314,6 +385,12 @@ final class SettingsAutosave {
     /// Lines up what changed since the last look as ONE change, leaving out
     /// every setting still being typed except `finished`.
     private func takeWhatChanged(evenWhileEdited finished: String?) {
+        let typedEarlier: [String: Any] = typedBeforeTheCourseWasReadAgain
+        typedBeforeTheCourseWasReadAgain = [:]
+        for (key, value) in typedEarlier where CourseConfiguration.sameValue(course.configuration.values[key], lastSeen[key]) {
+            // Nothing newer has been typed into this copy.
+            course.configuration.values[key] = value
+        }
         if let finished {
             putRight(finished)
         }
