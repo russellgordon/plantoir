@@ -1,11 +1,12 @@
 import SwiftUI
 
 /// The band that says a removal turned off a deploy set for later (#1002,
-/// Round 42 numbers 3 and 22), in the look of `ScheduledPublishNoticeView`.
+/// Round 42 numbers 3 and 22), in the look of `UnsavedSettingsNoticeView`:
+/// a notice, not a warning, since the teacher chose the removal herself.
 ///
 /// Nothing is read from the environment and Dismiss is handed in, so a test
-/// can measure it. No `fixedSize` on the sentence, and the background stops
-/// at the band's own edges, both for the reasons that view gives.
+/// can measure it. No `fixedSize` on the sentence, for the reason that view
+/// gives.
 struct TurnedOffDeployNoticeView: View {
 
     // MARK: - Stored properties
@@ -18,19 +19,23 @@ struct TurnedOffDeployNoticeView: View {
     // MARK: - Body
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(StatusColour.warning.color)
-                .accessibilityHidden(true)
-            Text(sentence)
-            Spacer(minLength: 8)
-            Button(TurnedOffDeployBanner.dismissButton) {
-                dismiss()
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Text(sentence)
+                    .font(.callout)
+                Spacer()
+                Button(TurnedOffDeployBanner.dismissButton) {
+                    dismiss()
+                }
+                .accessibilityIdentifier("dismissTurnedOffDeploy")
             }
-            .accessibilityIdentifier("dismissTurnedOffDeploy")
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            Divider()
         }
-        .padding(12)
-        .background(StatusColour.warning.color.opacity(0.12), ignoresSafeAreaEdges: [])
         // `.contain` before the identifier (#366, the rule of #353).
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("turnedOffDeployNotice")

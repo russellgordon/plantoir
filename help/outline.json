@@ -6,7 +6,7 @@
  "anchorRule": "One anchor a page, written <a name=\"<anchor>\"></a> before the title; the file is <anchor>.html; a Help button opens a PAGE, never a place inside one (measured 2026-11-13: every anchor on a page resolves to its first).",
  "pageCount": 102,
  "sceneCount": 194,
- "pictureFilesMac": 390,
+ "pictureFilesMac": 388,
  "readingTimeTotalMinutes": 272,
  "landingPage": {
   "indexed": false,

@@ -811,7 +811,7 @@ final class ReferenceShelfTests: XCTestCase {
         )
         let archiveURL: URL = try await CourseArchiver.archiveAndRemoveCourse(course, coursesDirectoryURL: coursesDirectoryURL)
         let afterRemoval: ReferenceShelf.Arrangement = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL).arrangement
-        XCTAssertNil(afterRemoval.placements["ICS3U-2025"], "Remove Course… left the course's group behind for its folder name.")
+        XCTAssertNil(afterRemoval.placements["ICS3U-2025"], "Remove Course left the course's group behind for its folder name.")
 
         // A stale placement the removal could not clear (made by an older
         // app, or by hand) is cleared by the arrival.

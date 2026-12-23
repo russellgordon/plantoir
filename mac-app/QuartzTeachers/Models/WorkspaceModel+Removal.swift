@@ -207,7 +207,8 @@ extension WorkspaceModel {
         if selectionIsGone(with: removal) {
             selection = nil
         }
-        reloadCourses()
+        // Course Settings typed in another course stay as they were typed.
+        reloadCourses(keepingUnsavedEdits: true)
     }
 
     /// Whether the selected row is what was removed, or inside it.

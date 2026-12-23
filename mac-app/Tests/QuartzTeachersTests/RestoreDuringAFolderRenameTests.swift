@@ -93,7 +93,7 @@ final class RestoreDuringAFolderRenameTests: XCTestCase {
         XCTAssertEqual(RestoreDuringAFolderRenameTests.archives(fixture), [])
     }
 
-    /// Restore from Archive… (File menu, the sidebar's row, the detail's
+    /// Restore from Archive (File menu, the sidebar's row, the detail's
     /// button: all call `restore(_:)`): refused, the archive untouched.
     func testARestoreFromArchivedIsRefusedWhileAFolderIsRenamed() async throws {
         let fixture: WholeCourseFixture = try WholeCourseFixture()

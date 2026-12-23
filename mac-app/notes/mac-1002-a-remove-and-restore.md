@@ -10,6 +10,6 @@ HIG, read live 2026-12-23:
 
 Contract: `confirmationSectionRemoved` left the file, since a section's removal is never asked about Obsidian. Windows still names it in `ScheduledDeployCancellationTests.cs` until its half.
 
-Writer's own choices: the banner is the orange (caution) one of `ScheduledPublishNoticeView`'s two looks; it sits at the top of the detail column, beside the sidebar.
+The banner has the approved drawing's look, `UnsavedSettingsNoticeView`'s neutral one with the information circle (the review's M1; the brief had named `ScheduledPublishNoticeView`). Writer's own choice: it sits at the top of the detail column, beside the sidebar.
 
 Stopgaps from the brief: H9 ("ICS3U Section 2") and H10 (the banner stays after Undo).

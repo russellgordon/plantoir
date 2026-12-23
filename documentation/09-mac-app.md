@@ -7869,7 +7869,7 @@ anything was written. What it found, and what is true now:
 | | Before (dev, 2026-10-08) | Since #457 |
 |---|---|---|
 | Menus | Plantoir · File · Edit · View (empty) · **Preview** · Window · Help | Plantoir · File · Edit · View · **Course** · **Section** · Window · Help (and **Classes** after Section since #990) |
-| File | **New ▸** New Plantoir Window ⌘N / New Assistant Window; Open Working Folder… ⌘O, Import…, Restore from Archive…, Reload Courses ⇧⌘R — all greyed with no window | New Window ⌘N, New Course… ⇧⌘N · Open Working Folder… ⌘O, Open Recent ▸ · Import…, Restore from Archive…, Reload Courses ⇧⌘R · Close ⌘W |
+| File | **New ▸** New Plantoir Window ⌘N / New Assistant Window; Open Working Folder… ⌘O, Import…, Restore from Archive, Reload Courses ⇧⌘R — all greyed with no window | New Window ⌘N, New Course… ⇧⌘N · Open Working Folder… ⌘O, Open Recent ▸ · Import…, Restore from Archive, Reload Courses ⇧⌘R · Close ⌘W |
 | Edit | the system's, plus **Rename Course** | the system's only |
 | View | nothing of Plantoir's | Back ⌘[, Forward ⌘], Reload Page ⌘R, before the system's items |
 | Window | listed **About Plantoir** a second time | windows only (`.commandsRemoved()` on the About scene) |
@@ -24922,11 +24922,15 @@ common, undoable actions, even when they're destructive").
   the top of the detail column above whatever is selected. It belongs to the
   working folder, not a row: it stays through a change of selection and
   through Undo, until Dismiss, and goes when the window opens another folder.
-  The words are `scheduledDeployCancellation.wording.turnedOffBanner`.
+  The words are `scheduledDeployCancellation.wording.turnedOffBanner`. Its
+  look is `UnsavedSettingsNoticeView`'s, an information circle on the plain
+  band: the teacher removed the course on purpose, so it is no warning.
 - **A row chosen while the archive is being made stays chosen.** Until #1002
   the selection was always cleared at the end; it is now cleared only when it
   was the thing removed.
 - **Restoring** goes straight to `WorkspaceModel.restore`, which already
-  selected what it restored. Restoring a backup still asks.
+  selected what it restored; it now also unfolds the section's course, or a
+  reference course's groups, so the selected row can be seen. Restoring a
+  backup still asks.
 - The three dots went from Remove Course, Restore from Archive and an archived
   row's Restore.

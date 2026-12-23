@@ -2726,7 +2726,11 @@ class WorkspaceModel {
         }
         selection = nil
         reloadCourses()
+        // Unfolded first: a selected row inside a shut course or a shut
+        // reference group is a row nobody can see (Round 42 number 24).
+        revealReferenceCourse(folderName: item.courseCode)
         if let sectionNumber = item.sectionNumber {
+            expandedCourseCodes.insert(item.courseCode)
             selection = SidebarSelection.section(item.courseCode, sectionNumber)
         } else {
             selection = SidebarSelection.course(item.courseCode)

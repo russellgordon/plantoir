@@ -109,7 +109,7 @@ final class UndoRestoreFromArchivedStepTests: XCTestCase {
         UndoJournalLocation.folderOverride = listFolder
     }
 
-    /// The course archived and removed, as Remove Course… leaves it; the
+    /// The course archived and removed, as Remove Course leaves it; the
     /// list emptied. Gives the archived item the Archived list shows.
     func archiveTheCourse() async throws -> ArchivedItem {
         let course: Course = try makeCourse()

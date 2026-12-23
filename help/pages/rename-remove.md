@@ -48,7 +48,7 @@ The course and all of its sections move to {{control:sidebarArchived}}, at the b
 
 If a deploy was scheduled for the course, it is turned off. A banner across the top of the window says so, and stays until you dismiss it.
 
-To take the removal back straight away, choose Undo from the Edit menu. The scheduled deploy comes back with the course. To bring the course back later, choose {{menu:restoreFromArchive}}. [Bring back a removed course](page:archive) has the steps.
+To take the removal back straight away, choose Undo from the Edit menu. The scheduled deploy comes back with the course if its time has not passed. To bring the course back later, choose {{menu:restoreFromArchive}}. [Bring back a removed course](page:archive) has the steps.
 
 ## Remove a section
 
