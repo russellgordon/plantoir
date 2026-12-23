@@ -1074,6 +1074,34 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.True(File.Exists(Netlify));
     }
 
+    /// <summary>
+    /// Keeping the website sets aside the record of a host no longer used
+    /// (#960) and nothing else of the website's: the record in use stays, and
+    /// so does the deploy set for later, which has a website to go to. MUST
+    /// FAIL with the schedule turned off whenever a record is set aside.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void KeepingTheWebsiteLeavesTheScheduleOnWhenAnOldHostsRecordGoes(bool datesAlreadyRight)
+    {
+        LastYearsRecords(onTwoHosts: true);   // the course deploys to Netlify only
+        string name = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        if (datesAlreadyRight) new PlantoirTools(Workspace(places: TaskSchedulerPlaces)).ReDateClasses("ICS3U", 1).GetAwaiter().GetResult();
+
+        string said = RollOver(Workspace(places: TaskSchedulerPlaces), website: "same");
+
+        Assert.Contains(AssistWording.RolloverKeptTheSameWebsite, said);
+        Assert.DoesNotContain(AssistWording.RolloverTurnedOffTheScheduledPublish, said);
+        JsonObject step = Steps()[^1];
+        Assert.Equal("rollOver", (string?)step["action"]!["key"]);
+        Assert.Empty(ExternalOps(step));
+        Assert.StartsWith("moveApart courses/ICS3U/.cloudflare_sites/section1.json",
+                          Assert.Single(OpsOf(step), op => op.StartsWith(UndoOp.MoveApart + " ")));
+        Assert.True(Scheduler.Tasks.ContainsKey(name));
+        Assert.True(File.Exists(Netlify) && !File.Exists(Cloudflare) && File.Exists(KeptCloudflare));
+    }
+
     /// <summary>The mac's testADeployForLaterWhoseMomentHasGoneByStaysOffAndIsNamed; MUST FAIL with Undo refused for it.</summary>
     [Fact]
     public void AScheduleWhoseMomentHasGoneByStaysOffAndIsNamed()

@@ -81,7 +81,16 @@ public static partial class AssistWording
         "whether the section is still tied to last year's website. Nothing about its website was changed.\n\n" +
         "Wait for the working folder to finish syncing, then roll the section over again and choose Start a new website.";
 
-    /// <summary>The finished line for a section that deploys only to a folder.</summary>
+    /// <summary>
+    /// The whole reply when the old website's record of published pages cannot
+    /// be changed, so the rollover stopped (#958; Russell's words of
+    /// 2026-12-23), from the menu and from the assistant.
+    /// </summary>
+    public const string RolloverCouldNotUpdateThePublishedPagesRecord =
+        "Nothing was changed, because Plantoir could not update the old website's record of published pages. " +
+        "Try again in a moment.";
+
+    /// <summary>The finished line for a section that deploys only to a folder; the assistant says it too (#960).</summary>
     public const string RolloverDeploysToAFolderFromTheMenu =
         "This section deploys to a folder, so where it deploys is unchanged. Nothing goes out until you deploy.";
 

@@ -441,6 +441,7 @@ public class ContractTests
         Assert.Equal(wording["rolloverCouldNotStartANewWebsiteFromTheMenu"]!.ToString(),
                      AssistWording.RolloverCouldNotStartANewWebsiteFromTheMenu(".netlify_sites/section1.json"));
         Assert.Equal(wording["rolloverCouldNotTellFromTheMenu"]!.ToString(), AssistWording.RolloverCouldNotTellFromTheMenu);
+        Assert.Equal(wording["rolloverCouldNotUpdateThePublishedPagesRecord"]!.ToString(), AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord);
         Assert.Equal(wording["rolloverStartedANewWebsiteFromTheMenu"]!.ToString(),
                      AssistWording.RolloverStartedANewWebsiteFromTheMenu(".netlify_sites/section1.previous-2026-09-08_071500.json"));
         Assert.Equal(wording["rolloverStartedANewWebsiteFromTheMenuDeployingToAFolder"]!.ToString(),
