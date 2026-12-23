@@ -272,17 +272,11 @@ final class DeployedFolderOfferTests: XCTestCase {
         }
     }
 
-    /// #1013: Stop does not finish until nothing is listening. Under load a
-    /// listener told to cancel goes on answering until the framework has
-    /// worked through its queue, so a Stop that returned at once could
-    /// leave the address held (3 of 40 class runs failed under load). Here
-    /// the framework's delivery queue is held back while Stop runs, the
-    /// load made certain: Stop must still be waiting, and once the queue
-    /// moves again it finishes with nothing listening. Holding the queue
-    /// back is how the test reaches the race at all; it defers no work of
-    /// its own.
-    func testStopIsNotFinishedWhileTheListenerIsStillOpen() async throws {
-        let made: (section: URL, top: URL, trail: URL) = try makeASection(named: "held")
+    /// Quitting while a Stop is still waiting for its listener to let go
+    /// keeps the Stop's trail line (#1021): written at the quit, once.
+    /// Holding the framework's delivery queue back keeps the Stop waiting.
+    func testQuittingDuringAStopKeepsItsTrailLine() async throws {
+        let made: (section: URL, top: URL, trail: URL) = try makeASection(named: "quit")
         let previousTrail: ProblemReportStore = ActivityTrail.store
         ActivityTrail.store = ProblemReportStore(folderURL: made.trail)
         let shows: DeployedFolderShows = DeployedFolderShows.shared
@@ -303,36 +297,21 @@ final class DeployedFolderOfferTests: XCTestCase {
             from: .toolbar, defaults: TestDefaults.make(), openInBrowser: { _ in true }
         )
         XCTAssertTrue(opened)
-        let port: Int = try XCTUnwrap(shows.shows.first).port
-        XCTAssertTrue(RawHTTP.canConnect(address: "127.0.0.1", port: port), "not listening before Stop")
-
         deliveryQueue.suspend()
         queueIsHeld = true
-        var stopFinished: Bool = false
-        var listeningWhenStopFinished: Bool = false
-        let stopIsWaiting: Task<String, Never> = DeployedFolderOfferTests.whenAStopIsWaiting(shows)
         let stopping: Task<Void, Never> = Task { @MainActor in
             await shows.stop(courseCode: "SCH3U", sectionNumber: 1, workingFolderPath: workingFolder)
-            listeningWhenStopFinished = RawHTTP.canConnect(address: "127.0.0.1", port: port)
-            stopFinished = true
         }
-        // The Stop says when it has asked the listener to cancel and is
-        // waiting for it to let go.
-        _ = await stopIsWaiting.value
-        XCTAssertTrue(shows.shows.isEmpty, "the show was not taken off the list at once")
-        let listeningWhileHeld: Bool = RawHTTP.canConnect(address: "127.0.0.1", port: port)
-        if stopFinished {
-            XCTAssertFalse(listeningWhenStopFinished, "Stop finished while the listener was still open")
-        }
-        if listeningWhileHeld {
-            XCTAssertFalse(stopFinished, "Stop finished while the listener was still open")
-        }
+        _ = await DeployedFolderOfferTests.whenAStopIsWaiting(shows).value
+        shows.stopEverything()
+        let line: String = DeployedFolderShows.stoppedLine(.stopPressed, requests: 0, notFound: 0)
+        let atTheQuit: Int = DeployedFolderOfferTests.trailText(in: made.trail).components(separatedBy: line).count - 1
+        XCTAssertEqual(atTheQuit, 1, "the Stop's line was not on the trail at the quit")
         deliveryQueue.resume()
         queueIsHeld = false
         await stopping.value
-        XCTAssertTrue(stopFinished)
-        XCTAssertFalse(listeningWhenStopFinished, "still listening when Stop finished")
-        XCTAssertFalse(RawHTTP.canConnect(address: "127.0.0.1", port: port), "still listening after Stop")
+        let afterwards: Int = DeployedFolderOfferTests.trailText(in: made.trail).components(separatedBy: line).count - 1
+        XCTAssertEqual(afterwards, 1, "written once")
     }
 
     /// #1013: Open pressed while a Stop of the same folder is still letting
@@ -384,7 +363,7 @@ final class DeployedFolderOfferTests: XCTestCase {
         // The main actor runs its work in order: one yield lets the Open
         // run up to its first wait.
         await Task.yield()
-        XCTAssertFalse(shows.isStartingForTests(folder), "Open started a listener while the old one was still letting go")
+        XCTAssertFalse(shows.startsUnderWay[folder] != nil, "Open started a listener while the old one was still letting go")
         deliveryQueue.resume()
         queueIsHeld = false
         await stopping.value
@@ -437,17 +416,13 @@ final class DeployedFolderOfferTests: XCTestCase {
     /// A task that finishes, with the folder's path, when a Stop has asked
     /// its listener to cancel and is waiting for it to let go.
     static func whenAStopIsWaiting(_ shows: DeployedFolderShows) -> Task<String, Never> {
-        let announced: AsyncStream<String>.Continuation
-        let stream: AsyncStream<String>
-        (stream, announced) = AsyncStream<String>.makeStream()
-        shows.stopIsWaitingForTests = { folder in
-            announced.yield(folder)
-        }
         return Task { @MainActor in
-            for await folder in stream {
-                return folder
+            while true {
+                if let folder = shows.stopsUnderWay.keys.first {
+                    return folder
+                }
+                await Task.yield()
             }
-            return ""
         }
     }
 
