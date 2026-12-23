@@ -5192,7 +5192,9 @@ the file at once:
   items 38 and 42), before anything is written and with nothing said. An emptied
   course name becomes the name its code gives, else the code
   (`course-management.json` → `defaultCourseName.whenEmptied`). A custom domain
-  with a space or no dot goes back to the last good one, which writes nothing
+  with a space or no dot goes back to the last good one, which writes nothing,
+  or is emptied when the one before it cannot be an address either (released
+  versions saved one with only a warning)
   (`savingSettings.customDomainAtTheEndOfAnEdit`). The rules are in
   `CourseConfiguration.putRightAtTheEndOfAnEdit`, called by `SettingsAutosave`.
 

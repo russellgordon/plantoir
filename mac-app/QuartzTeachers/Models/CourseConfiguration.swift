@@ -1369,7 +1369,7 @@ class CourseConfiguration {
     static func normalizedCustomDomain(_ raw: String) -> String {
         var domain: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         for scheme in ["https://", "http://"] {
-            if domain.hasPrefix(scheme) {
+            if domain.prefix(scheme.count).lowercased() == scheme {
                 domain = String(domain.dropFirst(scheme.count))
             }
         }
@@ -1417,7 +1417,9 @@ class CourseConfiguration {
     }
 
     /// Every custom domain that cannot be an address goes back to the last
-    /// good one. When that leaves each domain as it was, the setting is given
+    /// good one, or is emptied when the one before it cannot be an address
+    /// either (released versions saved one with only a warning). One that was
+    /// not changed is left as it was stored. When that leaves each domain as it was, the setting is given
     /// back exactly as it was stored, so nothing is written.
     private func putCustomDomainsRight(lastGood: CourseConfiguration) {
         var isAsItWas: Bool = true
@@ -1433,6 +1435,9 @@ class CourseConfiguration {
                     continue
                 }
                 if CourseConfiguration.canBeAnAddress(typed) {
+                    isAsItWas = false
+                } else if !CourseConfiguration.canBeAnAddress(earlier) {
+                    setCustomDomain("", forSection: sectionNumber, destinationType: destinationType)
                     isAsItWas = false
                 } else {
                     setCustomDomain(earlier, forSection: sectionNumber, destinationType: destinationType)

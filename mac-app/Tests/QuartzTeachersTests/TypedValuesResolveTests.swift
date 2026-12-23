@@ -401,4 +401,44 @@ final class TypedValuesResolveTests: XCTestCase {
             XCTAssertEqual(try stepCount(), 0)
         }
     }
+
+    /// A domain that cannot be an address, saved by a released version: the
+    /// real field shows it and opening the page, or going through the field,
+    /// writes nothing. Something impossible typed over it leaves the field
+    /// empty, never with the stored one back.
+    func testAStoredImpossibleDomainIsNeverTheLastGoodOne() async throws {
+        let course: Course = try makeCourse(with: [
+            "deploy_target": "netlify",
+            "custom_domains": ["sections": ["section1": ["netlify": "ics3u"]]],
+        ])
+        let bytesBefore: Data = try Data(contentsOf: course.configFileURL)
+        let window: NSWindow = shown(CourseSettingsView(course: course, session: session))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        try await wait("the field shows it", until: { return textField(holding: "ics3u", in: window) != nil })
+        let field: NSTextField = try XCTUnwrap(textField(holding: "ics3u", in: window))
+        XCTAssertTrue(window.makeFirstResponder(field))
+        try await wait("the field has the keyboard", until: { return autosave.keysBeingTyped == ["custom_domains"] })
+        window.makeFirstResponder(nil)
+        try await wait("the field was left", until: { return autosave.keysBeingTyped.isEmpty })
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try Data(contentsOf: course.configFileURL), bytesBefore, "nothing was typed")
+        XCTAssertEqual(course.configuration.customDomain(forSection: 1, destinationType: "netlify"), "ics3u")
+
+        _ = try await type("my site", over: "ics3u", key: "custom_domains", in: window, autosave: autosave)
+        try await wait("the form has it", until: {
+            return course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "my site"
+        })
+        window.makeFirstResponder(nil)
+        try await wait("the field was left", until: { return autosave.keysBeingTyped.isEmpty })
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(course.configuration.customDomain(forSection: 1, destinationType: "netlify"), "")
+        try await wait("the field is empty", until: {
+            return textField(holding: "my site", in: window) == nil && textField(holding: "ics3u", in: window) == nil
+        })
+        XCTAssertEqual(try stepCount(), 1)
+    }
 }
