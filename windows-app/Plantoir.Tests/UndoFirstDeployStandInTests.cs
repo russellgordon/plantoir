@@ -338,6 +338,14 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
             UndoFoldedStep step = scribe.Fold().Steps[1];
             Assert.True(Enum.Parse<UndoStepState>(row.GetProperty("phase").GetString()!, ignoreCase: true) == step.State, "phase: " + name);
             Assert.True(JsonNode.Parse(row.GetProperty("stoodIn").GetRawText())!.ToJsonString() == JsonSerializerOf(step.StoodIn), "stoodIn: " + name);
+            // The one page stands in on a website the step deployed to: a row whose op names another host is a wrong row.
+            var deployedTargets = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UndoOp op in step.Step.Ops)
+            {
+                if (op.Target is { } target) deployedTargets.Add(target);
+            }
+            foreach (string standInTarget in step.StoodIn.Keys)
+                Assert.True(deployedTargets.Contains(standInTarget), $"{name}: {standInTarget} is no op's target");
         }
     }
 
