@@ -2650,8 +2650,10 @@ now greys that section until it is closed, and "Deploy was grey all
 afternoon" needs a line to start from (CLAUDE.md rule 5, the review's I2). A
 deploy the app started writes neither line, so nothing is written twice: the
 app sets `PLANTOIR_LEASES_HELD_BY` to its own id on every launcher it starts
-(`HelperPrograms.environment`), and the lines are left out while that process
-is running; `kill -9` writes no second line, and its lease reads as gone
+(`HelperPrograms.environment`), and each line is left out while that process
+is running. When it has ended by the time the leases are given back, the second
+line is written alone (#962): that run was greying the section, and the app's
+own "started deploy.sh" line will never have a finish. `kill -9` writes no second line, and its lease reads as gone
 at once.
 
 **When it takes none.** For `--reset-token` and `--logout` (nothing is
@@ -2673,7 +2675,10 @@ child a holder is, at the moment it reads the leases
 this program started, directly or through a script it started, is its own. When
 the app is ended, macOS hands its launcher to launchd at once, so the launcher
 is nobody's child, and its leases grey Deploy with nothing for the script or
-the next Plantoir to do. A parent that started after its child is not its
+the next Plantoir to do. That holds once `deploy.sh` is running. A scheduled
+run builds first (`preview.sh --build-only`), which takes no lease, so when the
+app is ended during that build Deploy can be pressed until `deploy.sh` starts,
+and the press is refused in words, as before. A parent that started after its child is not its
 parent (the id was handed on); macOS cannot show one, Windows can. The rule
 sits in `WorkLeaseFiles.everyLeaseHeldElsewhere`, the one reader, so the Deploy
 button, the declines, a scheduled deploy's wait and the update gate all follow

@@ -2405,7 +2405,8 @@ fi
 # process table says it started this run (ProcessLiveness.descends). When the
 # app is ended and this run carries on (#439, a deploy set for later), the
 # system hands this run to launchd, so it is nobody's child any more and its
-# leases grey Deploy at once, with nothing for this script to notice or do.
+# leases grey Deploy at once. A run whose app is ended before this script
+# starts (while preview.sh --build-only builds) greys it from here on.
 # Until #962 it took none while the app was running, so such a run usually
 # held none for the rest of its life. The rule and its cases are
 # contracts/shared-rules.json -> workLeases.launcherLeases and .ownDescendants.
@@ -2428,10 +2429,13 @@ fi
 # writes neither, because the app's own "started deploy.sh" line is that
 # deploy's record: the app sets PLANTOIR_LEASES_HELD_BY to its own process id
 # on every launcher it starts (HelperPrograms.environment), and the lines are
-# left out while that process is running.
+# left out while that process is running. When that process has ended by the
+# time the leases are given back, the second line is written after all: this
+# run was greying the section, and nothing else says it has stopped.
 WORK_LEASES_TAKEN=()
 WORK_LEASE_FOLDERS_MADE=()
 WORK_LEASE_PLACE=""
+WORK_LEASE_APP=""
 
 # plantoir_started_this_run HELD_BY: 0 (yes) when HELD_BY is a process id that
 # is running now.
@@ -2497,8 +2501,12 @@ take_the_work_leases() {
       rm -f "${made}.writing" 2>/dev/null || true
     fi
   done
-  if [[ ${#WORK_LEASES_TAKEN[@]} -gt 0 ]] && ! plantoir_started_this_run "$held_by"; then
+  if [[ ${#WORK_LEASES_TAKEN[@]} -gt 0 ]]; then
     WORK_LEASE_PLACE="${course}/${section}"
+    WORK_LEASE_APP="$held_by"
+  fi
+  if [[ -n "$WORK_LEASE_PLACE" ]] && ! plantoir_started_this_run "$held_by"; then
+    WORK_LEASE_APP=""
     # contracts/shared-rules.json -> activityTrail.mustRecord."task started".launcherLineWhenADeployRunningOutsidePlantoirHoldsItsSection
     note_on_the_trail "${WORK_LEASE_PLACE} · a deploy running outside Plantoir is holding this section while it works"
   fi
@@ -2524,12 +2532,13 @@ give_back_the_work_leases() {
     rmdir "$folder" 2>/dev/null || true
   done
   WORK_LEASE_FOLDERS_MADE=()
-  # Once, only for a run that wrote the first line (the place is cleared after).
-  if [[ -n "$WORK_LEASE_PLACE" ]]; then
+  # Once (the place is cleared after), for a run that wrote the first line or
+  # one whose Plantoir has ended since.
+  if [[ -n "$WORK_LEASE_PLACE" ]] && ! plantoir_started_this_run "$WORK_LEASE_APP"; then
     # contracts/shared-rules.json -> activityTrail.mustRecord."task finished".launcherLineWhenItLetsItsSectionGo
     note_on_the_trail "${WORK_LEASE_PLACE} · the deploy running outside Plantoir has ended, and this section is free again" || true
-    WORK_LEASE_PLACE=""
   fi
+  WORK_LEASE_PLACE=""
   return 0
 }
 # <<< WORK LEASE BLOCK <<<

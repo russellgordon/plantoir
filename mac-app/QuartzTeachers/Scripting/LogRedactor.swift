@@ -81,7 +81,9 @@ nonisolated enum LogRedactor {
     /// before the length rule, which runs last, so that a value with a
     /// label round it is removed WITH its label kept.
     ///
-    /// Every rule is linear in the length of the line (#853 round 2): a
+    /// Every rule is linear in the length of the line (#853 round 2), but
+    /// for `basicAuthHeader` on `Authorization:` and thousands of spaces,
+    /// which no line of the product's holds: a
     /// trail line of 100,000 characters took more than 90 seconds in the
     /// email rule alone before, and the app's write waits for it.
     /// `ProblemReportTests.testNoRuleTakesLongerThanLinearTime`.
@@ -189,6 +191,11 @@ nonisolated enum LogRedactor {
         // as the value. The refusals look past opening brackets and
         // quotes as well: `"secret": {"token": "abc…"}` leaves the inner
         // label to take its own value.
+        //
+        // The value stops before the next field of a JSON line written with
+        // no spaces, `,"note":`. Without that, `{"token":null,"note":
+        // "password: abc…"}` (one line) lost `"note":"password:` with the
+        // `null` and kept the password.
         RedactionRule(
             name: "basicAuthHeader",
             pattern: #"(?i)(\bAuthorization["']?\s*[:=]\s*["']?\s*Basic\s+)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Basic\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
@@ -201,7 +208,7 @@ nonisolated enum LogRedactor {
         ),
         RedactionRule(
             name: "labelledSecret",
-            pattern: #"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s*)(?>(?:["'][ \t]*)?(?:Basic\s+)*)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
+            pattern: #"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s*)(?>(?:["'][ \t]*)?(?:Basic\s+)*)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))(?:(?!,["'][\w.\-]+["']:)\S)+"#,
             replacement: "$1" + removedToken
         ),
         RedactionRule(

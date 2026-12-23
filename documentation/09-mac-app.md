@@ -16899,7 +16899,10 @@ beside it, so read the orders of magnitude rather than the digits):
 | `https://a:b ` then `c ` repeated, no `@` | `urlUserinfo` | 0.001 s | 0.007 s | 0.011 s |
 
 Every rule, on 26 such lines at 10,000 and at 100,000 characters (the best
-of three), now grows by at most 10.7 times, which is linear.
+of three), now grows by at most 10.7 times, which is linear. One shape is not,
+and is older than this work: `Authorization:` followed by spaces and nothing
+else, in `basicAuthHeader` (2,000 spaces 0.08 s, 8,000 1.6 to 2.0 s, measured
+by the review of #942's batch). No product line has it, so it is left.
 
 The email rule could start a match at every character of a long run of
 address characters and read the rest of the run again from each; it now
@@ -17066,25 +17069,33 @@ atomic group as `Basic`, so a second pass over `"token": "[removed: token]"`
 cannot give the quote up and take it as the value. With a quoted label read,
 `"secret": {"token": "…"}` would have lost `{"token":` and kept the secret, so
 the refusals of all three label rules look past opening brackets and quotes
-(`[{\[("']*`) for another rule's label.
+(`[{\[("']*`) for another rule's label. And the value stops before the next
+field of a JSON line written with no spaces (`,"note":`). The batch's review
+found that without it `{"token":null,"note":"password: …"}` on one line lost
+`"note":"password:` with the `null` and kept the password, which the old
+patterns removed.
 
 Measured with the old and the new file compiled alone side by side, every
-value invented: the six new cases that remove something and one of the four new redacted-again
-cases are red on the old patterns; every other case comes out as before. A
-corpus of 6,776 lines (22 shapes, nested and side by side, in 14 frames with
-and without quotes and brackets): 3,320 kept a piece of a secret before and
-392 do now, no line changes on a second pass, and every line that is worse
-than before (156) has a command line's `-u name:password` or `--user` as a
+value invented: the first six new cases that remove something and one of the four new redacted-again
+cases are red on the old patterns; every other case comes out as before (the
+seventh, the compact line, is red on the patterns the review read). Two
+corpora, 25 shapes put two at a time into frames with and without quotes and
+brackets. Of 8,750 lines with spaces between the fields, 3,848 kept a piece of
+a secret before and 446 do now. Of 5,000 compact JSON lines, 2,508 did before,
+2,062 with the patterns the review read, and 880 do now. No line changes on a
+second pass, and every line in them that is worse than before (186 and 172)
+has a command line's `-u name:password` or `--user` as a
 quoted label's own value, where the label takes the flag and leaves the pair,
-as a bare `password: -u …` always has. No product line has that shape. Seven
-lines of quotes and labels repeated grew at most 9.2 times from 10,000 to
-100,000 characters. The cost is reach: a compact JSON line
-(`"token":"…","unit":1`) loses everything up to the next space.
+as a bare `password: -u …` always has. No product line has that shape. Lines of
+quotes, commas and labels repeated grew at most 9.1 times from 10,000 to
+100,000 characters.
 
 Still missed, named: a value in quotes with a space in it keeps its later
 words (`password: "two words"`), as before; a label whose quotes are escaped
 (`\"password\": \"…\"`); a JSON `"account_id"`, which `accountIdentifier` does
-not read (an identifier, not a credential).
+not read (an identifier, not a credential); and a compact JSON line whose
+`Bearer …` value is followed by a labelled one, because the two header rules
+still read to the next space, as before.
 
 `ruleOrder.cases` has a third line, `password: teacher@school.example`: the
 pinned order says a password was removed, and an order with `emailAddress`

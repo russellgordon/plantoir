@@ -42,6 +42,9 @@ final class DoorCourseHoldTests: XCTestCase {
         stopTheOtherProgram()
         ActivityTrail.store = previousTrail
         AssistMCPServer.isServing = false
+        // Leaving (`stopOwnWorkBeforeLeaving`) turns new runs away for good,
+        // which would fail any later class that starts one.
+        ScriptRunner.refusesNewRuns = false
         AssistActivity.store.active = nil
         AssistActivity.store.heldBackups = nil
         WorkLeaseRegistry.removalsSeenByTests = nil
