@@ -3771,10 +3771,11 @@ folder branch cut out of `deploy.sh` and run under bash, the list beside
 eight mutations run red. `verify-deploy.sh` is owed for this change (the
 publishing path moved) and does not yet read the record back.
 
-**Windows owes** `deploy.ps1`'s folder half (it copies with PowerShell and
-never enters `deploy.py` either) and the rollover release in its own rollover
-(`AssistWorkspace.ReleaseSite` is the wrong hook on both platforms: it runs
-only for a NEW website, finding 12).
+On Windows, `deploy.ps1` writes the folder half itself (`Record-PublishedPages`;
+it copies with PowerShell and never enters `deploy.py`), and the rollover moves
+the section's records inside its one Undo step (#949 S7b, `documentation/12`).
+`AssistWorkspace.ReleaseSite` was the wrong hook on both platforms: it runs
+only for a NEW website (finding 12).
 
 ## What a deploy replaced: the machine line (#1071 D1)
 
