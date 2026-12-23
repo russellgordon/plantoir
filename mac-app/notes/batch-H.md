@@ -1,6 +1,6 @@
 # Batch H: first deploy (#1072, #918)
 
-`scripts/deploy.py` only, so both platforms get it. No contract, no wording and no interface changed. No test contacts a host.
+`scripts/deploy.py` and, for the last item, `scripts/share_plan.py`, so both platforms get it. No contract, no wording and no interface changed. No test contacts a host.
 
 ## #1072: the first Cloudflare upload waits for its new project
 
@@ -15,6 +15,10 @@
 - Measured offline, after #799: a site made with a capital no longer rebuilds on every deploy by itself, but any build made outside a deploy bakes the record's capital, and the next deploy then rebuilt. So `ensure_base_url_and_rebuild` compares the host without case (the path still with it).
 - Not built: showing the tidied name in the new-site dialog, which belongs with the address sheet ruled on #1019.
 
-## Not covered
+## After the review (its lows L1 to L4, and unit plans)
 
-- Sharing unit plans (`scripts/share_plan.py`) waits only for the project's record (`wait_for_project`), not the upload token, so its first share can still meet #1072's failure. `deploy.wait_until_new_project_takes_uploads` would serve there.
+- L1: the wait is above the `before` read, so a new project's late record no longer makes `before` "unknown" and Undo of a first deploy refused.
+- L2: accents are folded in a typed Netlify name (`fold_accents`, shared with `sanitize_last_name`).
+- L3: each question has 10 s of its own (`cloudflare_api(timeout=)`; every other call is as before), so the wait ends within about 40 s.
+- L4: any failed answer is asked again; a Cancel still stops the wait.
+- `share_plan.py` waits with the same function before uploading to a project it has just made or made again.

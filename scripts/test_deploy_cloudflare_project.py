@@ -28,6 +28,7 @@ Pure stdlib, no Docker, no network, no credentials. Run with:
 
     python3 scripts/test_deploy_cloudflare_project.py
 """
+import http.client
 import io
 import json
 import subprocess
@@ -44,21 +45,25 @@ class FakeCloudflare:
     """Stands in for cloudflare_api: a set of projects that exist, and a log."""
 
     def __init__(self, existing: set, get_failure: str | None = None,
-                 post_failure: str | None = None, upload_refusals: int = 0):
+                 post_failure: str | None = None, upload_refusals: int = 0,
+                 upload_refusal: Exception | None = None):
         self.existing = set(existing)
         self.get_failure = get_failure
         self.post_failure = post_failure
         # How many times the upload's own question is answered "Project not
         # found" before Cloudflare knows a project it has just made (#1072).
         self.upload_refusals = upload_refusals
+        self.upload_refusal = upload_refusal or RuntimeError("Cloudflare API error 404: Project not found.")
+        self.upload_time_limits: list = []
         self.calls: list = []
 
-    def __call__(self, method, path, token, payload=None):
+    def __call__(self, method, path, token, payload=None, timeout=None):
         self.calls.append((method, path, payload))
         if method == "GET" and path.endswith("/upload-token"):
+            self.upload_time_limits.append(timeout)
             if self.upload_refusals > 0:
                 self.upload_refusals -= 1
-                raise RuntimeError("Cloudflare API error 404: Project not found.")
+                raise self.upload_refusal
             return {"jwt": "not-a-token"}
         if method == "GET":
             if self.get_failure is not None:
@@ -276,7 +281,7 @@ class TheUploadWaitsUntilCloudflareKnowsANewProject(unittest.TestCase):
              mock.patch.object(deploy, "deploy_to_cloudflare", fake_upload), \
              mock.patch.object(deploy, "ensure_base_url_and_rebuild", lambda *arguments: None), \
              redirect_stdout(io.StringIO()):
-            deploy.publish_to_cloudflare(self.public_dir, self.course_dir, "ADA1O", "1", "Testing")
+            return deploy.publish_to_cloudflare(self.public_dir, self.course_dir, "ADA1O", "1", "Testing")
 
     def test_a_first_publish_uploads_only_once_cloudflare_knows_the_project(self):
         fake = FakeCloudflare(existing=set(), upload_refusals=3)
@@ -297,6 +302,48 @@ class TheUploadWaitsUntilCloudflareKnowsANewProject(unittest.TestCase):
         self.assertEqual(len(self.refusals_left_at_upload), 1, "the upload must still be tried")
         self.assertLessEqual(self.clock.seconds, 31)
         self.assertGreaterEqual(self.clock.seconds, 29)
+
+    def test_what_was_live_before_is_read_only_once_the_project_is_known(self):
+        """The project's own record can answer 404 for a moment too. Read
+        then, what was live before is "unknown", and Undo of this first
+        deploy is refused."""
+        name = self.NAME
+
+        class SlowRecord(FakeCloudflare):
+            def __call__(self, method, path, token, payload=None, timeout=None):
+                if method == "GET" and path.endswith(f"/{name}") and self.posted() and self.upload_refusals > 0:
+                    raise RuntimeError("Cloudflare API error 404: Project not found.")
+                return super().__call__(method, path, token, payload, timeout)
+
+        done = self.publish(SlowRecord(existing=set(), upload_refusals=3))
+        self.assertIsNone(done["before"], "nothing was live before a first deploy")
+
+    def test_each_question_has_a_time_limit_of_its_own(self):
+        # The 30 s are counted between questions, so one Cloudflare accepts
+        # and never answers would hold the publish for good.
+        fake = FakeCloudflare(existing=set(), upload_refusals=1)
+        self.publish(fake)
+        self.assertEqual(len(fake.upload_time_limits), 2)
+        for limit in fake.upload_time_limits:
+            self.assertIsNotNone(limit)
+            self.assertLessEqual(limit, 30)
+
+    def test_the_time_limit_reaches_the_connection(self):
+        given: list = []
+
+        def fake_open(request, data=None, timeout=None):
+            given.append(timeout)
+            return io.BytesIO(b'{"success": true, "result": {}}')
+
+        with mock.patch.object(deploy.urllib.request, "urlopen", fake_open):
+            deploy.cloudflare_api("GET", "/accounts", "a-token", timeout=7)
+        self.assertEqual(given, [7])
+
+    def test_an_answer_cut_off_halfway_is_asked_for_again(self):
+        fake = FakeCloudflare(existing=set(), upload_refusals=2,
+                              upload_refusal=http.client.IncompleteRead(b"{"))
+        self.publish(fake)
+        self.assertEqual(self.refusals_left_at_upload, [0])
 
     def test_a_section_that_has_published_before_asks_nothing_more(self):
         self.save_marker()

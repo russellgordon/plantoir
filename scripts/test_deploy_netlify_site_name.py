@@ -57,6 +57,9 @@ class TheTypedNameIsTidied(unittest.TestCase):
         for typed, expected in (("ADA1O-Testing", "ada1o-testing"),
                                 ("my drama_site", "my-drama-site"),
                                 ("  Drama!  ", "drama"),
+                                ("Théâtre-10", "theatre-10"),
+                                ("École", "ecole"),
+                                ("É", "e"),
                                 (self.SUGGESTED, self.SUGGESTED)):
             with self.subTest(typed=typed):
                 self.assertEqual(self.names_sent([typed]), [expected])

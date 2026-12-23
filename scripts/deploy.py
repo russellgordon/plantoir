@@ -142,15 +142,23 @@ def sanitize_netlify_name(name: str) -> str:
     name = re.sub(r"-{2,}", "-", name).strip("-")
     return name or "site"
 
+def fold_accents(text: str) -> str:
+    """Accented letters as their plain form: 'Théâtre' becomes 'Theatre'."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
 def tidy_typed_site_name(typed: str, suggestion: str) -> str:
     """
     The site name to send for what a teacher typed, or the suggestion when
     nothing in it can be used (#918). Asked before sanitize_netlify_name,
     which answers "site" for an empty name and so never lets a caller see one.
+    Accents are folded as they are in a surname, so 'Théâtre-10' becomes
+    'theatre-10' and not 'th-tre-10'.
     """
-    if not re.search(r"[a-z0-9]", typed.lower()):
+    plain = fold_accents(typed)
+    if not re.search(r"[a-z0-9]", plain.lower()):
         return suggestion
-    return sanitize_netlify_name(typed)
+    return sanitize_netlify_name(plain)
 
 def clean_base_url(val: str | None) -> str:
     """Normalize a domain/baseUrl: strip http(s):// scheme, whitespace, and trailing slashes."""
@@ -461,9 +469,7 @@ def sanitize_last_name(name: str) -> str:
     names that the dropping version turned into two or three letters, which
     a teacher would not recognise as their own site.
     """
-    folded = unicodedata.normalize("NFKD", name.strip().lower())
-    folded = "".join(ch for ch in folded if not unicodedata.combining(ch))
-    return re.sub(r"[^a-z]", "", folded)
+    return re.sub(r"[^a-z]", "", fold_accents(name.strip().lower()))
 
 def load_teacher_last_name() -> str | None:
     path = _profile_path()
@@ -725,12 +731,16 @@ CF_API = "https://api.cloudflare.com/client/v4"
 # and how often it asks (#1072).
 CF_NEW_PROJECT_SECONDS = 30
 CF_NEW_PROJECT_ASK_EVERY = 1
+# How long one of those questions may take to be answered.
+CF_NEW_PROJECT_ANSWER_SECONDS = 10
 
-def cloudflare_api(method: str, path: str, token: str, payload: dict | None = None):
+def cloudflare_api(method: str, path: str, token: str, payload: dict | None = None,
+                   timeout: float | None = None):
     """
     Cloudflare wraps every response in {success, errors, result} and can
     report failure inside a 200, so both the HTTP status and that envelope
     are checked. Returns the unwrapped `result` (a dict or a list).
+    `timeout` is in seconds; without one the call waits as long as it takes.
     """
     req = urllib.request.Request(f"{CF_API}{path}", method=method)
     req.add_header("Accept", "application/json")
@@ -740,7 +750,7 @@ def cloudflare_api(method: str, path: str, token: str, payload: dict | None = No
         body = json.dumps(payload).encode("utf-8")
         req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, data=body) as resp:
+        with urllib.request.urlopen(req, data=body, timeout=timeout) as resp:
             raw = resp.read()
     except urllib.error.HTTPError as e:
         raw = e.read()
@@ -856,10 +866,13 @@ def wait_until_new_project_takes_uploads(token: str, account_id: str, name: str)
     give_up_at = time.monotonic() + CF_NEW_PROJECT_SECONDS
     while True:
         try:
-            cloudflare_api("GET", f"/accounts/{account_id}/pages/projects/{name}/upload-token", token)
+            cloudflare_api("GET", f"/accounts/{account_id}/pages/projects/{name}/upload-token", token,
+                           timeout=CF_NEW_PROJECT_ANSWER_SECONDS)
             return True
-        except (RuntimeError, OSError, ValueError):
-            # Not yet, a dropped connection, or an answer that is not JSON.
+        except Exception:
+            # Not yet, or no usable answer (a dropped connection, one cut off
+            # halfway): asked again. A Cancel is not an Exception, so it stops
+            # the wait.
             pass
         if time.monotonic() >= give_up_at:
             return False
@@ -1150,7 +1163,15 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
     # 100-rule limit (codeRunnerBlocks.isolation.hosts).
     isolation_headers.publish_headers(public_dir, "cloudflare")
 
-    # What the website shows just before this upload (#1071 D1). A project
+    if made_now or remade_now:
+        # Here and not where the project is made: its record is saved by now,
+        # so a Cancel during the wait loses nothing, and any rebuild above has
+        # already used up some of the time Cloudflare needs.
+        wait_until_new_project_takes_uploads(token, account_id, project_name)
+
+    # What the website shows just before this upload (#1071 D1), asked after
+    # the wait above: a new project's record can answer 404 for a moment too,
+    # and "unknown" here has Undo of a first deploy refused. A project
     # this deploy has just made again shows nothing.
     if remade_now:
         before = None
@@ -1158,11 +1179,6 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
         before = cloudflare_live_deployment(token, account_id, project_name)
 
     print(" Uploading the built site to Cloudflare…")
-    if made_now or remade_now:
-        # Here and not where the project is made: its record is saved by now,
-        # so a Cancel during the wait loses nothing, and any rebuild above has
-        # already used up some of the time Cloudflare needs.
-        wait_until_new_project_takes_uploads(token, account_id, project_name)
     after = deploy_to_cloudflare(public_dir, project_name, token, account_id)
     if not after:
         # No entry in wrangler's output: the project's own record of what it

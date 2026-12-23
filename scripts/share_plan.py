@@ -616,9 +616,11 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
                                       include_answer_keys, settled=settled)
         keys_in = staged.answer_keys_shared > 0
 
+        project_is_new = True
         if marker and marker.get("name"):
             name = marker["name"]
             remade = deploy.remake_pages_project_if_gone(token, account, name)
+            project_is_new = remade is not None
             project = remade or wait_for_project(token, account, name)
         else:
             project = make_project(token, account, course, year)
@@ -678,6 +680,10 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         # not from the one it is handed, so it runs beside the staged folder.
         os.chdir(staging_root)
         print(f" Sending {staged.units} unit plan(s) to Cloudflare Pages…", flush=True)
+        if project_is_new:
+            # wait_for_project saw the project's record; the upload is
+            # answered by another part of Cloudflare, later still (#1072).
+            deploy.wait_until_new_project_takes_uploads(token, account, name)
         deploy_to_cloudflare(public, name, token, account)
     finally:
         os.chdir(old_cwd)
