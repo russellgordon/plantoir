@@ -206,7 +206,7 @@ public static class SpecialNames
     /// leaving the next reader to conclude that Windows drifted.</para>
     /// </summary>
     public const string RenameExplanation =
-        "This renames the folder on this PC — in every section that has one — and points your pages’ links at the new name. It happens straight away, so Cancel in Settings will not undo it.";
+        "This renames the folder on this PC — in every section that has one — and points your pages’ links at the new name. It happens straight away.";
 
     /// <summary>Carries {old} and {new}.</summary>
     public const string RenameDone =

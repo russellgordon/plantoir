@@ -119,9 +119,6 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         catch (System.Runtime.InteropServices.COMException) { return false; }
     }
 
-    private static string StatusOf(AutomationElement window) =>
-        FirstIn(window, cf => cf.ByAutomationId("savedConfirmation")) is { } status ? NameOf(status) : "";
-
     private void ClickIn(AutomationElement window, string automationId, string describedAs)
     {
         string why = "";
@@ -210,6 +207,26 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         Assert.True(stillRunning, "Plantoir ended " + when);
     }
 
+    /// <summary>
+    /// Changes the name and finishes the edit: a field that has the keyboard
+    /// is still being typed in until Return (#986), one that has not is
+    /// finished as it changes.
+    /// </summary>
+    private static bool ChangeTheName(AutomationElement field, string name)
+    {
+        field.AsTextBox().Text = name;
+        bool hasTheKeyboard = field.Properties.HasKeyboardFocus.ValueOrDefault;
+        if (hasTheKeyboard) Keyboard.Type(VirtualKeyShort.RETURN);
+        return hasTheKeyboard;
+    }
+
+    /// <summary>The course's name in its settings file, or null while a write holds it.</summary>
+    private static string? NameOnDisk(DrivenApp app)
+    {
+        try { return (string?)JsonNode.Parse(File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json")))?["course_name"]; }
+        catch (IOException) { return null; }
+    }
+
     [UiFact]
     public void ARenameUnderWayShowsOnTheSheetAndTheRowAndGreysWhatItHolds_AndAllComesBackAfter()
     {
@@ -291,12 +308,10 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
             return preview is not null && !EnabledOrFalse(preview) && HelpTextOf(preview).Contains(reason);
         }, Patience).Result, "the section's Preview is not disabled with the rename reason as its help text");
 
-        // 19b2: after a change, Save is disabled and its line reads the reason.
+        // A change made now waits for the rename (#986).
         ClickIn(second!, "sidebar-" + Code, "the course's sidebar row");
         In(second!, "courseNameField", "Course name").AsTextBox().Text = "Held Rename Course";
-        Assert.True(Retry.WhileFalse(() => StatusOf(second!) == reason, Patience).Result,
-                    $"Save's line reads \"{StatusOf(second!)}\", not the rename reason");
-        Assert.False(EnabledOrFalse(In(second!, "saveButton", "Save")), "Save is enabled while a rename runs");
+        Assert.NotEqual("Held Rename Course", NameOnDisk(app));
 
         // Let the rename go: the sheet closes, and the app is still running.
         File.WriteAllText(ReleaseFile, "");
@@ -317,10 +332,11 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         Assert.True(Retry.WhileFalse(() => PreviewIn(secondAfter!) == previewBefore, Patience).Result,
                     "the section's Preview is not as it was before the rename");
         ClickIn(secondAfter!, "sidebar-" + Code, "the course's sidebar row");
-        In(secondAfter!, "courseNameField", "Course name").AsTextBox().Text = "After Rename Course";
-        Assert.True(Retry.WhileFalse(() => EnabledOrFalse(In(secondAfter!, "saveButton", "Save")), Patience).Result,
-                    "Save never came back after the rename");
-        Assert.NotEqual(reason, StatusOf(secondAfter!));
+        Assert.True(Retry.WhileFalse(() => NameOnDisk(app) == "Held Rename Course", Patience).Result,
+                    "the change made during the rename was never written");
+        bool hadTheKeyboard = ChangeTheName(In(secondAfter!, "courseNameField", "Course name"), "After Rename Course");
+        Assert.True(Retry.WhileFalse(() => NameOnDisk(app) == "After Rename Course", Patience).Result,
+                    $"a change made after the rename was not written (the field had the keyboard: {hadTheKeyboard})");
         AssertStillRunning(app, "at the end of the test");
     }
 }

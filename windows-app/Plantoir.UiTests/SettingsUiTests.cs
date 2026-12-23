@@ -152,36 +152,28 @@ public class SettingsUiTests
     }
 
     /// <summary>
-    /// Course Settings follows the ID LIVE and re-reads Save only (3A's
-    /// implementation review, L3): a course moved to Cloudflare Pages with no
-    /// ID holds Save back; a valid ID typed in Settings frees it with the course
-    /// window still open; and the ID is NOT an edit to the course — moving the
-    /// course back to where it was leaves nothing to save or revert, which it
-    /// would not if the Settings change had marked the course changed.
+    /// Course Settings shows an ID typed in Settings with the course's page
+    /// still open, and the ID is NOT a change to the course: nothing is
+    /// written for it (3A's implementation review, L3).
     /// </summary>
     [UiFact]
-    public void CourseSettingsSaveFollowsTheIdTypedInSettings()
+    public void CourseSettingsShowsTheIdTypedInSettingsAndWritesNothingForIt()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        string path = Path.Combine(app.WorkspacePath, "courses", CourseFixtures.NeverAsked, "course_config.json");
         app.SelectCourse(CourseFixtures.NeverAsked);
-
-        DeployPicker.Choose(app, "cloudflare_pages");   // no ID on this PC
-        Assert.True(Retry.WhileFalse(() => app.Find("revertButton", "Revert").IsEnabled, TimeSpan.FromSeconds(3)).Result,
-                    "moving to Cloudflare Pages left nothing to revert");
-        Assert.False(app.Find("saveButton", "Save").IsEnabled, "Save was offered for Cloudflare Pages with no Account ID");
+        DeployPicker.Choose(app, "cloudflare_pages");   // no ID on this PC: written all the same
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains("changed: deploy_target"), TimeSpan.FromSeconds(10)).Result,
+                    "moving to Cloudflare Pages was not written");
+        string written = File.ReadAllText(path);
 
         app.Find("cloudflareAccountOpenSettings", "Open Settings…").AsButton().Invoke();
         var settings = app.FindTopLevel("settingsWindow", "the Settings window");
         Field(settings).Patterns.Value.Pattern.SetValue(AnId);
-        Assert.True(Retry.WhileFalse(() => app.Find("saveButton", "Save").IsEnabled, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
-                    "a valid ID typed in Settings never freed the course's Save");
-        Assert.Equal(AnId, app.Find("cloudflareAccountValue", "the course's Account ID").Name);
+        Assert.True(Retry.WhileFalse(() => app.Find("cloudflareAccountValue", "the course's Account ID").Name == AnId, TimeSpan.FromSeconds(10)).Result,
+                    "the course's page never showed the ID");
         settings.AsWindow().Close();
-
-        DeployPicker.Choose(app, "netlify");   // back to Netlify
-        Assert.True(Retry.WhileFalse(() => !app.Find("revertButton", "Revert").IsEnabled, TimeSpan.FromSeconds(3)).Result,
-                    "the ID typed in Settings was counted as an unsaved edit to the course");
-        Assert.False(app.Find("saveButton", "Save").IsEnabled, "Save stayed enabled with nothing changed in the course");
+        Assert.Equal(written, File.ReadAllText(path));
     }
 }
 

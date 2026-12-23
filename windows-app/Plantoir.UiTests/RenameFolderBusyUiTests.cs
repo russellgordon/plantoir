@@ -53,10 +53,6 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         try { Directory.Delete(_releaseFolder, recursive: true); } catch { }
     }
 
-    private static string UnderWay() =>
-        JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "shared-rules.json")))!
-            ["undo"]!["wording"]!["renameFolderUnderWay"]!.ToString().Replace("{course}", Code);
-
     /// <summary>The app's top-level window other than the main one: File ▸ New Window's.</summary>
     private static AutomationElement? SecondWindow(DrivenApp app)
     {
@@ -82,13 +78,6 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         }
         catch (System.Runtime.InteropServices.COMException) { }
         return null;
-    }
-
-    private static string StatusOf(AutomationElement window)
-    {
-        try { return window.FindFirstDescendant(cf => cf.ByAutomationId("savedConfirmation"))?.Properties.Name.ValueOrDefault ?? ""; }
-        catch (FlaUI.Core.Exceptions.PropertyNotSupportedException) { return ""; }
-        catch (System.Runtime.InteropServices.COMException) { return ""; }
     }
 
     /// <summary>
@@ -122,12 +111,11 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Assert.True(clicked, $"{describedAs} in window 2 could not be clicked: {why}");
     }
 
-    /// <summary>Changes the course's name in a window's Course Settings and presses Save.</summary>
-    private static void ChangeANameAndSave(AutomationElement window, string newName)
+    /// <summary>The course's name in its settings file, or null while a write holds it.</summary>
+    private static string? NameOnDisk(DrivenApp app)
     {
-        In(window, "courseNameField", "Course name").AsTextBox().Text = newName;
-        Assert.True(Retry.WhileFalse(() => In(window, "saveButton", "Save").IsEnabled, Patience).Result, "Save never became enabled");
-        In(window, "saveButton", "Save").AsButton().Invoke();
+        try { return (string?)JsonNode.Parse(File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json")))?["course_name"]; }
+        catch (IOException) { return null; }
     }
 
     /// <summary>Selects the backup in window 2's sidebar and presses its pane's Restore… (Restore from Backup…).</summary>
@@ -152,7 +140,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Retry.WhileNull(() => FirstIn(window, cf => cf.ByName("Restore…").And(cf.ByControlType(ControlType.Button))), Patience).Result;
 
     [UiFact]
-    public void ASecondWindowRefusesSaveAndRestoreWhileARenameIsHeld_AndBothGoAheadAfter()
+    public void InASecondWindowAChangeAndRestoreWaitWhileARenameIsHeld_AndBothGoAheadAfter()
     {
         string backupName = "";
         _app = new DrivenApp(courses =>
@@ -162,7 +150,6 @@ public sealed class RenameFolderBusyUiTests : IDisposable
             backupName = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.TeacherPressedBackUp()));
         }, extraArguments: new[] { HoldArgument, ReleaseFile });
         var app = _app;
-        string underWay = UnderWay();
 
         // Window 2 first: once window 1's sheet is up, its window-level keys wait for it.
         app.BringToFront();
@@ -187,14 +174,8 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Assert.True(renameButton is not null, "the sheet's Rename never became enabled");
         renameButton!.AsButton().Invoke();
 
-        // Save waits for the rename: disabled before the click, its line
-        // reading the menu reason (#899 W8b-19b2, which this class predates).
-        string menuReason = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "contracts", "shared-rules.json")))!
-            ["undo"]!["wording"]!["renameFolderUnderWayMenuReason"]!.ToString();
+        // A change made in window 2 waits for the rename (#986).
         In(second!, "courseNameField", "Course name").AsTextBox().Text = "Held Rename Course";
-        Assert.True(Retry.WhileFalse(() => StatusOf(second!) == menuReason, Patience).Result,
-                    $"Save's line reads \"{StatusOf(second!)}\", not the rename reason");
-        Assert.False(In(second!, "saveButton", "Save").IsEnabled, "Save is enabled while the rename is held");
 
         // The backup pane's Restore… is disabled before the click (#899
         // W8b-19b2b, which this class predates); its click refusal with the
@@ -211,6 +192,7 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         Assert.True(Retry.WhileFalse(() => RestoreButtonIn(second!) is { } shown && !shown.IsEnabled, Patience).Result,
                     "the backup pane's Restore… is enabled while the rename is held");
         Assert.Null(DialogIn(second!));
+        Assert.Equal("Rename Busy Course", NameOnDisk(app));
 
         // Let the rename go: window 1's sheet closes once it has ended, and the
         // app is still running (an absent sheet alone is what a crashed app
@@ -242,10 +224,8 @@ public sealed class RenameFolderBusyUiTests : IDisposable
         In(question!, "CloseButton", "the question's Cancel").AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => DialogIn(secondAfter!) is null, Patience).Result, "Cancel left the question up");
 
-        // Save goes ahead: the claim is the course's, in every window. Window 2
-        // shows the backup now, so Save is pressed in window 1's settings.
-        ChangeANameAndSave(app.Window, "After Rename Course");
-        Assert.True(Retry.WhileFalse(() => StatusOf(app.Window) is { Length: > 0 } line && line != underWay, Patience).Result,
-                    $"Save's line still reads \"{StatusOf(app.Window)}\"");
+        // What waited was written once the rename ended.
+        Assert.True(Retry.WhileFalse(() => NameOnDisk(app) == "Held Rename Course", Patience).Result,
+                    $"the change made during the rename was never written: the file says \"{NameOnDisk(app)}\"");
     }
 }

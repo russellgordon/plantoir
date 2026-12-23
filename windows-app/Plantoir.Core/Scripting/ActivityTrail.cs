@@ -26,13 +26,6 @@ public static class ActivityTrail
         WorkingFolderOpened,
         SettingsSaved,
 
-        /// <summary>
-        /// Course Settings held Save back because the unsaved edit moves where
-        /// the course publishes to a destination with a problem (#387, mac
-        /// #373). Carries the course and which check; once per visit.
-        /// </summary>
-        SettingsSaveHeldBack,
-
         /// <summary>Show on Front Page rewrote the section's class line (#406, mac #397). File names only.</summary>
         PutTodaysClassOnTheFrontPage,
 
@@ -216,15 +209,6 @@ public static class ActivityTrail
         /// permission granted, so they cannot be looked for afterwards.
         /// </summary>
         WorkingFolderNotReopened,
-        /// <summary>
-        /// Course Settings' Revert took back unsaved exclusion changes. Carries
-        /// the course and HOW MANY — never the names, which the click lines
-        /// beside it already carry. Russell, 2026-09-06: <c>item excluded</c>
-        /// is written on the click, so a Revert that takes the removal back
-        /// needs its own line or the trail says a folder was excluded when it
-        /// never was. Written only when the count is at least one.
-        /// </summary>
-        ExclusionsReverted,
         /// <summary>
         /// A working folder was recognised as kept in sync by a cloud service.
         /// Carries the service's name — never the folder's path, which is a
@@ -571,15 +555,6 @@ public static class ActivityTrail
         /// logging off: nothing is asked then.
         /// </summary>
         QuitAskedAboutWorkUnderWay,
-        /// <summary>
-        /// A deploy, or setting one, read the SAVED settings while some window
-        /// held unsaved Course Settings edits (#357 / mac #335). Carries the
-        /// act, the destination KINDS used and whether the unsaved edits named
-        /// a different kind — never a path or a site name.
-        /// </summary>
-        DeployUsedTheSavedSettings,
-        /// <summary>A preview started while Course Settings held unsaved edits in any window (#272 / mac #265).</summary>
-        PreviewStartedWithUnsavedSettings,
         /// <summary>
         /// Course Settings' Preview Again rebuilt the open previews of the
         /// course (#272): which sections, or that none was still open.
@@ -1044,7 +1019,6 @@ public static class ActivityTrail
         Event.Helpers => "helpers described",
         Event.WorkingFolderOpened => "working folder opened",
         Event.SettingsSaved => "settings saved",
-        Event.SettingsSaveHeldBack => "settings save held back",
         Event.PutTodaysClassOnTheFrontPage => "put today's class on the front page",
         Event.LeftTheFrontPageAsItWas => "left the front page as it was",
         Event.SettingsCouldNotBeSaved => "settings could not be saved",
@@ -1089,7 +1063,6 @@ public static class ActivityTrail
         Event.StartOfYearNotDone => "start of the year not done",
         Event.WorkingFolderReopened => "working folder reopened",
         Event.WorkingFolderNotReopened => "working folder not reopened",
-        Event.ExclusionsReverted => "exclusions reverted",
         Event.SyncedFolderNoticed => "synced folder noticed",
         Event.SyncedFolderAccepted => "synced folder accepted",
         Event.FolderProblemFound => "folder problem found",
@@ -1133,8 +1106,6 @@ public static class ActivityTrail
         Event.ScheduledDeployCouldNotBeSet => "scheduled deploy could not be set",
         Event.ScheduledPublishReadTheCoursesSettings => "scheduled publish read the course's settings",
         Event.QuitAskedAboutWorkUnderWay => "quit asked about work under way",
-        Event.DeployUsedTheSavedSettings => "deploy used the saved settings",
-        Event.PreviewStartedWithUnsavedSettings => "preview started with unsaved settings",
         Event.PreviewAgainAfterSettingsSaved => "preview again after settings saved",
         Event.RememberedTimetableSetAside => "remembered timetable set aside",
         Event.SectionAdded => "section added",

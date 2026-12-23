@@ -64,6 +64,24 @@ public sealed class PublishingChoiceView
     private readonly StackPanel _cloudflareArea;
     private readonly StackPanel _additionalArea;
     private readonly TextBox _pathBox;
+
+    /// <summary>The additional folder's field, while there is one (#986).</summary>
+    private TextBox? _additionalFolderBox;
+
+    /// <summary>Course Settings' follower of the typed folders (#986); null in the new-course dialog.</summary>
+    private Action<TextBox, string>? _followTypedFolder;
+
+    /// <summary>
+    /// Calls <paramref name="follow"/> with each typed folder's field and the
+    /// setting it is kept in, now and whenever the additional one is drawn
+    /// again (#986): what is typed is written when the edit ends.
+    /// </summary>
+    internal void FollowTypedFolders(Action<TextBox, string> follow)
+    {
+        _followTypedFolder = follow;
+        follow(_pathBox, "deploy_folder_path");
+        if (_additionalFolderBox is { } additional) follow(additional, "additional_deploy_targets");
+    }
     private readonly TextBlock _accountValue;
     private readonly TextBlock _problemText;
     private readonly TextBlock _caption;
@@ -94,7 +112,7 @@ public sealed class PublishingChoiceView
     /// always null in Netlify mode, which needs no settings here. Checks
     /// every ADDITIONAL destination too, for the same reason the primary's
     /// own check exists: a bad folder or missing Cloudflare Account ID
-    /// blocks Save, rather than failing silently the first time a
+    /// is said here, rather than failing silently the first time a
     /// deploy actually reaches it. Mirrors the mac's PublishingChoiceView.
     /// In the new-course dialog a MISSING Account ID is not a problem here
     /// (#739; <see cref="PublishingDestinations.WizardCreateRefusal"/>): it is
@@ -437,6 +455,8 @@ public sealed class PublishingChoiceView
                 };
                 RefreshAdditionalProblem(folderProblemText, type);
                 _additionalArea.Children.Add(detailArea);
+                _additionalFolderBox = folderBox;
+                _followTypedFolder?.Invoke(folderBox, "additional_deploy_targets");
             }
             else if (type == "cloudflare_pages")
             {

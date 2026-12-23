@@ -29,7 +29,6 @@ public sealed class FolderRenameRefusalTests : IDisposable
     /// </summary>
     private static readonly (string File, string Method, string Call, string Before)[] EntryPoints =
     [
-        ("Plantoir/Views/CourseSettingsView.xaml.cs", "private async void Save_Click(", One, "SaveCourseSettings("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog(", One, "IsPreviewingOrPublishing("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "public async Task OpenAddSectionDialog(", One, "IsPreviewingOrPublishing("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "private async Task ConfirmRemove(", One, "new ContentDialog"),
@@ -93,6 +92,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("SectionDetailView.xaml.cs", "RaiseTheProblemsAlertIfDueAsync", "decides whether Preview Again is offered; the press refuses"),
         ("SectionDetailView.xaml.cs", "RepairFromTheProblemsTabAsync", "decides whether Preview Again is offered; the press refuses"),
         ("AssistWindow.xaml.cs", "Begin", "the assistant's (19a3)"),
+        ("CourseSettingsView.xaml.cs", "SayWhatThereIsToDo", "says what a write already made has to say (#986); a change waits for a rename in SettingsAutosave"),
         ("StartOfYearDialog.cs", "OfferAsync", "Restore Course's press refuses in StartOfYearRestoreOffer"),
     ];
 

@@ -193,6 +193,31 @@ public static partial class CourseActivity
     public static bool CourseIsBeingUndone(string folderPath, string courseCode) =>
         SectionIsBeingUndone(folderPath, courseCode, null);
 
+    /// <summary>
+    /// Null when no rename, restore or Undo is changing the course; else a
+    /// task that ends when none is (#986, the mac's
+    /// <c>settingsWaitForAnotherAction</c>: a finished change in Course
+    /// Settings waits for it). It follows the two notices those raise, never
+    /// a timed look, and lets go of them when it ends.
+    /// </summary>
+    public static Task? UntilNothingElseChangesTheCourse(string folderPath, string courseCode)
+    {
+        bool isBeingChanged() => LongChangeIsUnderWay(folderPath, courseCode) || CourseIsBeingUndone(folderPath, courseCode);
+        if (!isBeingChanged()) return null;
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void look()
+        {
+            if (isBeingChanged()) return;
+            ended.TrySetResult();
+            FolderRenameChanged -= look;
+            UndoHoldsChanged -= look;
+        }
+        FolderRenameChanged += look;
+        UndoHoldsChanged += look;
+        look();   // it may have ended before the notices were followed
+        return ended.Task;
+    }
+
     /// <summary>Every Undo hold forgotten and its lease file let go, for tests.</summary>
     private static void ResetTheUndoHolds()
     {

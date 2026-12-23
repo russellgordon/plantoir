@@ -10,7 +10,8 @@ namespace Plantoir.Tests;
 /// and <c>FolderScaffold.planPages</c>): Add folder is ONE step, made by
 /// <c>sheet</c>, held by the course: one <c>createTree</c> per folder made
 /// (the folder and its two scaffold pages), the highest missing folder of its
-/// path the tree's root, all or none. The folder list's own change is Save's.
+/// path the tree's root, all or none. From Course Settings' + the same step
+/// also holds the folder list's change (#986, SettingsAutosaveTests).
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public sealed class UndoAddFolderStepTests : IDisposable

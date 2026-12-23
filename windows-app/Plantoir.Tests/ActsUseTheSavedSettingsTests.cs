@@ -24,7 +24,7 @@ public class ActsUseTheSavedSettingsTests : IDisposable
     public void EveryCaseActsOnTheSavedSettings()
     {
         var cases = ContractLoader.LoadJson("shared-rules.json")["actsUseTheSavedSettings"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 7);
+        Assert.True(cases.Count >= 6);
         foreach (var c in cases)
         {
             string name = c!["name"]!.ToString();
@@ -64,9 +64,6 @@ public class ActsUseTheSavedSettingsTests : IDisposable
             if (expect["schedulable"] is { } schedulable)
                 Assert.True((ScheduledDeploy.Problem(readAtTheAct!, 1, DateTime.Now.AddDays(1), DateTime.Now) is null) ==
                             schedulable.GetValue<bool>(), name);
-            // A notice exactly when the window holds something unsaved.
-            bool noticeExpected = expect["notice"] is not null;
-            Assert.True(window.Configuration.HasUnsavedChanges == noticeExpected, name);
         }
     }
 
@@ -76,27 +73,25 @@ public class ActsUseTheSavedSettingsTests : IDisposable
         var names = ContractLoader.LoadJson("shared-rules.json")["specialNames"]!;
         string Message(string key) => names[key]!["message"]!.ToString();
         Assert.Equal(Message("settingsCouldNotBeReadToDeploy").Replace("{course}", "ICS3U"), SavedSettings.CouldNotBeReadToDeploy("ICS3U"));
-        Assert.Equal(Message("deployUsesSavedSettings"), SavedSettings.DeployUsesSavedSettings);
-        Assert.Equal(Message("schedulingUsesSavedSettings"), SavedSettings.SchedulingUsesSavedSettings);
-        Assert.Equal(Message("previewUsesSavedSettings"), SavedSettings.PreviewUsesSavedSettings);
         Assert.Equal(Message("settingsSavedWhilePreviewing"), SavedSettings.SavedWhilePreviewing);
         Assert.Equal(Message("settingsSavedWhilePublishing"), SavedSettings.SavedWhilePublishing);
         Assert.Equal(Message("settingsPreviewAgainNothingOpen"), SavedSettings.PreviewAgainNothingOpen);
     }
 
+    /// <summary>#986: no act speaks of settings not saved, and none of the retired trail lines is left.</summary>
     [Fact]
-    public void TheTrailLineNamesKindsNeverPaths()
+    public void NoActSpeaksOfUnsavedSettings()
     {
-        string dir = Path.Combine(_root, "ICS3U"); Directory.CreateDirectory(dir);
-        string path = Path.Combine(dir, "course_config.json");
-        File.WriteAllText(path, """{"deploy_target":"netlify"}""");
-        var saved = new Course("ICS3U", dir, CourseConfiguration.Load(path));
-        var window = new Course("ICS3U", dir, CourseConfiguration.Load(path));
-        window.Configuration.Values["deploy_target"] = "local_folder";
-        window.Configuration.Values["deploy_folder_path"] = @"C:\Users\pat\secret site";
-        string line = SavedSettings.DeployUsedTheSavedSettingsLine("deployed from the section window", saved, window);
-        Assert.Contains("netlify", line);
-        Assert.Contains("different kind", line);
-        Assert.DoesNotContain("secret", line);
+        foreach (string project in new[] { "Plantoir", "Plantoir.Core" })
+        {
+            foreach (string file in Directory.GetFiles(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", project), "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)) continue;
+                string source = File.ReadAllText(file);
+                foreach (string gone in new[] { "Course Settings has changes you have not saved", "settings save held back", "exclusions reverted",
+                                                "preview started with unsaved settings", "deploy used the saved settings", "AnyCopyHasUnsavedChanges" })
+                    Assert.False(source.Contains(gone, StringComparison.Ordinal), $"{Path.GetFileName(file)}: {gone}");
+            }
+        }
     }
 }

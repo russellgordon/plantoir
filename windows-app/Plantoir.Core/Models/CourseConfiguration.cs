@@ -116,13 +116,20 @@ public sealed class CourseConfiguration
         "likely in another Plantoir window. This save replaced that change with the switches shown here.";
 
     /// <summary>What a Save kept from elsewhere and what it replaced (<c>savingSettings.cases</c>).</summary>
-    public sealed record SaveReport(IReadOnlyList<string> KeptFromElsewhere, IReadOnlyList<string> ReplacedChangesFromElsewhere);
+    public sealed record SaveReport(IReadOnlyList<string> KeptFromElsewhere, IReadOnlyList<string> ReplacedChangesFromElsewhere)
+    {
+        /// <summary>The settings the write changed in the file, by top-level key, sorted (#986). Filled by <see cref="WriteOneChangeAsync(Course, SettingsAutosave.Change)"/>.</summary>
+        public IReadOnlyList<string> SettingsWritten { get; init; } = [];
+
+        /// <summary>The folders the same step made on disk, each with what was made for it (#986).</summary>
+        public IReadOnlyList<(SettingsAutosave.FolderToMake Folder, FolderScaffold.Outcome Made)> FoldersMade { get; init; } = [];
+    }
 
     /// <summary>
     /// Every writer of course_config.json that is not yet one step on the
     /// undo list writes through here (Add Section, archive, restore, rename,
     /// Rename folder's settings write); Course Settings' Save
-    /// (<see cref="SaveCourseSettings(Course)"/>) and Set School Year
+    /// (<see cref="SaveCourseSettings"/>) and Set School Year
     /// (<see cref="WriteMemberAsOneStep"/>) plan the same merge
     /// (<see cref="WholeOver"/>) into one step instead (#899 W8-11, W8-12).
     /// The rule lives in ONE place (#272 / mac #265,
@@ -167,17 +174,22 @@ public sealed class CourseConfiguration
     /// this copy's changes merged per key over the file (<see cref="Merged"/>),
     /// or this copy alone when the file is not there or not valid JSON.
     /// </summary>
-    private (JObject Written, byte[] Data, List<string> Kept, List<string> Replaced) WholeOver(HeldFiles.FileBytes read)
+    private (JObject Written, byte[] Data, List<string> Kept, List<string> Replaced) WholeOver(HeldFiles.FileBytes read) =>
+        WholeOver(read, _values, _lastSavedData);
+
+    /// <summary>The same, for <paramref name="mine"/> asked to be written over a file last read as <paramref name="lastSaved"/>. It reads no copy's own state, so it may run off the window's thread (#986).</summary>
+    private static (JObject Written, byte[] Data, List<string> Kept, List<string> Replaced) WholeOver(
+        HeldFiles.FileBytes read, JObject mine, byte[] lastSaved)
     {
         JObject? onDisk = null;
         try { if (read.Outcome == HeldFiles.ReadOutcome.Read) onDisk = ParseObject(read.Data!); }
         catch { onDisk = null; }   // not valid JSON: this copy is the only truth left
         JObject? lastRead = null;
-        try { if (_lastSavedData.Length > 0) lastRead = ParseObject(_lastSavedData); } catch { lastRead = null; }
+        try { if (lastSaved.Length > 0) lastRead = ParseObject(lastSaved); } catch { lastRead = null; }
 
         var (written, kept, replaced) = onDisk is null || lastRead is null
-            ? ((JObject)_values.DeepClone(), new List<string>(), new List<string>())
-            : Merged(lastRead, onDisk, _values);
+            ? ((JObject)mine.DeepClone(), new List<string>(), new List<string>())
+            : Merged(lastRead, onDisk, mine);
         // Every Save writes the name cleaned, whatever was edited (#821, the
         // mac's write(to:)): the per-key merge above keeps the FILE's value
         // for a key this copy did not change, which would keep a raw name.
@@ -295,15 +307,145 @@ public sealed class CourseConfiguration
                 // Stopped part way and not finished at once: left in flight,
                 // offered to be put back (#899 W8c-1b), this copy's edits left
                 // unsaved. Never a sentence naming the file.
-                SettingPutBackOffer offer = PutBackOffer(couldNotFinish.Seq, planned.Before, planned.Values);
-                ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved,
-                    "could not save the settings for " + course.Code + " — stopped part way, offered to put back");
-                throw new SettingCouldNotFinishException(offer);
+                throw StoppedPartWay(couldNotFinish, planned, course.Code);
             }
             configuration.TakeTheFile(course.ConfigFilePath, planned);
             return planned.Report;
         }
     }
+
+    private static SettingCouldNotFinishException StoppedPartWay(UndoStepCouldNotFinishException couldNotFinish, PlannedSave planned, string courseCode)
+    {
+        SettingPutBackOffer offer = PutBackOffer(couldNotFinish.Seq, planned.Before, planned.Values);
+        ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved,
+            "could not save the settings for " + courseCode + " — stopped part way, offered to put back");
+        return new SettingCouldNotFinishException(offer);
+    }
+
+    /// <summary>
+    /// Writes ONE finished change in Course Settings, and nothing else this
+    /// copy holds, as ONE step (#986, <c>savingSettings.whenAChangeIsWritten</c>;
+    /// the mac's <c>writeAsOneStepOffTheMainActor(only:)</c>). A folder the
+    /// change added is made by the same step, which is then an Add folder, so
+    /// one Undo takes both back. The file is read, planned and written off the
+    /// caller's thread; this copy is changed only on it, once the step is made:
+    /// a setting typed or changed meanwhile stays, not written yet. Planned
+    /// again as <see cref="SaveCourseSettings"/> is. A change that
+    /// changes nothing makes no step.
+    /// <para>It never makes a settings file that is not there: the course was
+    /// removed or renamed meanwhile, and writing would bring a nearly empty one
+    /// back.</para>
+    /// </summary>
+    public static Task<SaveReport> WriteOneChangeAsync(Course course, SettingsAutosave.Change change) =>
+        WriteOneChangeAsync(course, change, null, null);
+
+    internal static async Task<SaveReport> WriteOneChangeAsync(Course course, SettingsAutosave.Change change,
+                                                               UndoForThisProcess? undo, UndoDoor? door)
+    {
+        CourseConfiguration configuration = course.Configuration;
+        int attempts = 0;
+        while (true)
+        {
+            byte[] lastSaved = configuration._lastSavedData;
+            JObject saved = configuration.LastReadOrWritten() ?? (JObject)configuration._values.DeepClone();
+            JObject asked = change.AppliedTo(saved);
+            if (JToken.DeepEquals(asked, saved)) return new SaveReport([], []);
+            PlannedSave planned;
+            HeldFiles.FileBytes now;
+            try
+            {
+                (planned, now) = await Task.Run(() => MakeOneChange(course, change, asked, lastSaved, undo, door));
+            }
+            catch (UndoStepRefusedException refused) when (refused.Refusal.Kind == UndoRefusalKind.ChangedSince && attempts < 3)
+            {
+                attempts++;
+                continue;
+            }
+            configuration.TakeTheFileKeepingWhatChangedMeanwhile(asked, planned, now);
+            return planned.Report;
+        }
+    }
+
+    /// <summary>Plans and makes the step of one change, then reads the file as it left it. Runs off the window's thread: it touches no copy of the settings.</summary>
+    private static (PlannedSave Planned, HeldFiles.FileBytes Now) MakeOneChange(
+        Course course, SettingsAutosave.Change change, JObject asked, byte[] lastSaved, UndoForThisProcess? undo, UndoDoor? door)
+    {
+        string path = course.ConfigFilePath;
+        if (ReadBytes(path).Outcome == HeldFiles.ReadOutcome.NotThere)
+            throw new FileNotFoundException("the course's settings file is not there any more");
+
+        List<int> sections = new CourseConfiguration((JObject)asked.DeepClone(), []).SectionNumbers;
+        var toMake = new List<SettingsAutosave.FolderToMake>();
+        bool wasAdded = false;   // one already on disk too: the step is Add folder's all the same
+        foreach (SettingsAutosave.FolderToMake folder in change.Folders)
+        {
+            // Added, then taken off the list again before it was written.
+            if (!folder.IsListedIn(asked)) continue;
+            wasAdded = true;
+            if (SpecialFolderRenamer.FoldersNotThereYet(folder.Name, folder.Scope, course.DirectoryPath, sections).Count > 0) toMake.Add(folder);
+        }
+        var step = new UndoActionStep(
+            new UndoStepMaker("sheet", wasAdded ? SpecialFolderRenamer.AddFolderActionKey : SaveCourseSettingsActionKey),
+            HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath), course.Code, section: null, holds: "course", undo: undo, door: door);
+        var made = new List<(SettingsAutosave.FolderToMake, FolderScaffold.Outcome)>();
+        foreach (SettingsAutosave.FolderToMake folder in toMake)
+        {
+            made.Add((folder, SpecialFolderRenamer.PlanFolders(folder.Name, folder.Scope, course.DirectoryPath, sections,
+                                                               folder.Template, folder.CurriculumPageNames, folder.Created, step)));
+        }
+        PlannedSave planned = PlanWrite(path, step, asked, lastSaved);
+        var written = SettingsThatDiffer(planned.Before, planned.Values);
+        planned = planned with { Report = planned.Report with { SettingsWritten = written, FoldersMade = made } };
+        if (written.Count > 0 || made.Count > 0)
+        {
+            try { step.Make(); }
+            catch (UndoStepCouldNotFinishException couldNotFinish) { throw StoppedPartWay(couldNotFinish, planned, course.Code); }
+        }
+        return (planned, ReadBytes(path));
+    }
+
+    private static List<string> SettingsThatDiffer(byte[]? before, JObject after)
+    {
+        JObject was;
+        try { was = before is null ? new JObject() : ParseObject(before); }
+        catch { was = new JObject(); }
+        var keys = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var property in was.Properties().Concat(after.Properties()))
+        {
+            if (!JToken.DeepEquals(was[property.Name], after[property.Name])) keys.Add(property.Name);
+        }
+        return keys.ToList();
+    }
+
+    /// <summary>
+    /// This copy follows the file as the write left it (<paramref name="now"/>),
+    /// keeping every setting that is no longer what was handed over
+    /// (<paramref name="handedOver"/>): it was typed or changed meanwhile, or
+    /// is not written yet.
+    /// </summary>
+    private void TakeTheFileKeepingWhatChangedMeanwhile(JObject handedOver, PlannedSave planned, HeldFiles.FileBytes now)
+    {
+        JObject onDisk = planned.Values;
+        byte[] bytes = planned.Bytes;
+        if (now.Outcome == HeldFiles.ReadOutcome.Read)
+        {
+            try
+            {
+                onDisk = ParseObject(now.Data!);
+                bytes = now.Data!;
+            }
+            catch { }
+        }
+        _values = Merged(handedOver, onDisk, _values).Written;
+        _lastSavedData = bytes;
+    }
+
+    /// <summary>A copy of these settings as they are now, unsaved edits included, that no later edit changes (#986: read off the window's thread).</summary>
+    public CourseConfiguration ACopy() => new((JObject)_values.DeepClone(), _lastSavedData);
+
+    /// <summary>These settings as this copy last read or wrote them, a copy with nothing unsaved in it (#986: what a write reports, never what is being typed); this copy itself when that is unknown.</summary>
+    public CourseConfiguration AsLastSaved() =>
+        LastReadOrWritten() is { } saved ? new CourseConfiguration(saved, _lastSavedData) : this;
 
     /// <summary>
     /// The settings a Put It Back alert can name one at a time, by their key
@@ -370,8 +512,8 @@ public sealed class CourseConfiguration
             ? RefusedForAnotherChange.Said(RefusedForAnotherChange.SaveCourseSettings(courseCode, another.ListIsBusy))
             : SaveFailureLine(error);
 
-    /// <summary>The Course Settings sheet's Save, as Plantoir's window calls it: <see cref="SaveCourseSettings(Course, UndoForThisProcess?, UndoDoor?)"/> on this process's list.</summary>
-    public static SaveReport SaveCourseSettings(Course course) => SaveCourseSettings(course, null, null);
+    /// <summary>Whether a write was refused because another change is still being made: it has its own words (#986).</summary>
+    public static bool IsRefusedForAnotherChange(Exception error) => error is UndoStepAnotherChangeException;
 
     /// <summary><c>undo-action-steps.json</c> → <c>saveCourseSettings</c>'s action key.</summary>
     internal const string SaveCourseSettingsActionKey = "saveCourseSettings";
@@ -393,12 +535,15 @@ public sealed class CourseConfiguration
     /// that is a link is planned at the file it leads to
     /// (<see cref="FileALinkLeadsTo"/>), and the link stays a link.
     /// </summary>
-    internal PlannedSave PlanWrite(string path, UndoActionStep step)
+    internal PlannedSave PlanWrite(string path, UndoActionStep step) => PlanWrite(path, step, _values, _lastSavedData);
+
+    /// <summary>The same plan for <paramref name="mine"/>, over a file last read as <paramref name="lastSaved"/> (#986); it reads no copy's own state.</summary>
+    private static PlannedSave PlanWrite(string path, UndoActionStep step, JObject mine, byte[] lastSaved)
     {
         string place = FileALinkLeadsTo(path);
         var read = ReadBytes(place);
         if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) throw HeldFiles.Refusal(place, read);
-        var (written, whole, kept, replaced) = WholeOver(read);
+        var (written, whole, kept, replaced) = WholeOver(read, mine, lastSaved);
         var report = new SaveReport(kept, replaced);
         JObject? onDisk = null;
         try { if (read.Outcome == HeldFiles.ReadOutcome.Read) onDisk = ParseObject(read.Data!); }
@@ -502,7 +647,7 @@ public sealed class CourseConfiguration
     /// Once the step <see cref="PlanRecordOnDisk"/> planned into is made, the
     /// change is applied to this copy too, and the file as it is now becomes
     /// its last-saved state (the plan's bytes when it cannot be read back), so
-    /// Revert keeps the change and drops only what was never saved, as after
+    /// <see cref="RevertToFile"/> keeps the change and drops only what was never written, as after
     /// <see cref="RecordOnDisk"/>.
     /// </summary>
     internal void FinishRecord(PlannedRecord planned, Func<JObject, JObject> change, string path)
@@ -659,8 +804,8 @@ public sealed class CourseConfiguration
     }
 
     /// <summary>
-    /// Revert reads the FILE (#272 / mac #265, 3a), not this copy's
-    /// remembered last save: with two windows, B reverting to its own old copy
+    /// Reads the FILE again (#272 / mac #265, 3a), as after a Put It Back, not
+    /// this copy's remembered last save: with two windows, B going back to its own old copy
     /// showed A's saved hides as gone and "nothing unsaved", and B's next hide
     /// then wrote them away. Falls back to the remembered copy when the file
     /// is not there or is not valid JSON. When it could not be read JUST NOW
@@ -668,22 +813,10 @@ public sealed class CourseConfiguration
     /// edits included, and the answer is false: the teacher's edits are never
     /// thrown away because a build was swapping the file.
     /// </summary>
-    public bool RevertToFile(string path) => RevertToFile(path, out _);
-
-    /// <summary>
-    /// <see cref="RevertToFile(string)"/>, saying why nothing was reverted:
-    /// <paramref name="notReverted"/> is the sentence a teacher reads (the
-    /// file's name, why, and that nothing was reverted), null when it reverted.
-    /// </summary>
-    public bool RevertToFile(string path, out string? notReverted)
+    public bool RevertToFile(string path)
     {
-        notReverted = null;
         var read = ReadBytes(path);
-        if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow)
-        {
-            notReverted = NotRevertedSentence(Path.GetFileName(path), read.SystemWords);
-            return false;
-        }
+        if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) return false;
         try
         {
             if (read.Outcome != HeldFiles.ReadOutcome.Read) throw new FileNotFoundException();
@@ -696,21 +829,34 @@ public sealed class CourseConfiguration
 
     /// <summary>
     /// After ANOTHER copy saved this course: read the file again, unless this
-    /// copy holds unsaved changes — those are left alone, and its own Save
+    /// copy holds unsaved changes — those are left alone, and its own write
     /// follows the merge rule. True when it re-read; false, with this copy
     /// left as it is, when the file is not there, not valid JSON, or could
     /// not be read just now (#874: a held file is not a file that has gone).
     /// </summary>
-    public bool RereadIfNothingUnsaved(string path)
+    public bool RereadIfNothingUnsaved(string path) =>
+        !HasUnsavedChanges && TakeWhatWasRead(ReadBytes(path));
+
+    /// <summary>
+    /// <see cref="RereadIfNothingUnsaved"/> with the file read off the
+    /// window's thread (#986). A copy changed, read or written meanwhile is
+    /// left as it is: it holds something newer.
+    /// </summary>
+    public async Task<bool> RereadIfNothingUnsavedAsync(string path)
     {
         if (HasUnsavedChanges) return false;
+        byte[] lastSaved = _lastSavedData;
+        var read = await Task.Run(() => ReadBytes(path));
+        return ReferenceEquals(lastSaved, _lastSavedData) && !HasUnsavedChanges && TakeWhatWasRead(read);
+    }
+
+    private bool TakeWhatWasRead(HeldFiles.FileBytes read)
+    {
+        if (read.Outcome != HeldFiles.ReadOutcome.Read) return false;
         try
         {
-            var read = ReadBytes(path);
-            if (read.Outcome != HeldFiles.ReadOutcome.Read) return false;
-            byte[] data = read.Data!;
-            _values = ParseObject(data);
-            _lastSavedData = data;
+            _values = ParseObject(read.Data!);
+            _lastSavedData = read.Data!;
             return true;
         }
         catch { return false; }
@@ -734,8 +880,8 @@ public sealed class CourseConfiguration
     /// bytes, never the computation the compare just proved stale.</para>
     ///
     /// <para>Afterwards the change is applied to this object too, and the
-    /// bytes written become its last-saved state, so Revert keeps the rename
-    /// (it is on disk) and drops only what was never saved.</para>
+    /// bytes written become its last-saved state, so <see cref="RevertToFile"/>
+    /// keeps the rename (it is on disk) and drops only what was never written.</para>
     /// </summary>
     public void RecordOnDisk(Func<JObject, JObject> change, string path)
     {
@@ -786,12 +932,6 @@ public sealed class CourseConfiguration
         }
     }
 
-    /// <summary>The words a teacher reads when Revert could not read the file: why, and that nothing was reverted.</summary>
-    public static string NotRevertedSentence(string fileName, string? systemWords) =>
-        systemWords is null
-            ? fileName + " is in use by another program, so nothing was reverted."
-            : fileName + " could not be read, so nothing was reverted. Windows said: " + systemWords;
-
     private static JObject ParseObject(byte[] data) =>
         JToken.Parse(Encoding.UTF8.GetString(data)) as JObject
         ?? throw new InvalidDataException("course_config.json does not hold a JSON object.");
@@ -799,33 +939,7 @@ public sealed class CourseConfiguration
     private static byte[] Serialize(JObject values) =>
         new CourseConfiguration(values, Array.Empty<byte>()).SerializedBytes();
 
-    /// <summary>
-    /// How many unsaved exclusion changes this copy holds: names that differ,
-    /// in either direction and in both scopes, between the in-memory
-    /// <c>excluded_items</c> and what THIS copy last read or wrote — never the
-    /// file, because an exclusion another window saved meanwhile is not one of
-    /// this copy's changes (<c>excludedItems.recordedOnClick</c>; the mac
-    /// counted against the file first and reported a revert of a removal the
-    /// window never made). The count the <c>exclusions reverted</c> line carries.
-    /// </summary>
-    public int ExclusionChangesSinceLastRead()
-    {
-        if (_lastSavedData.Length == 0) return 0;
-        CourseConfiguration baseline;
-        try { baseline = new CourseConfiguration(ParseObject(_lastSavedData), _lastSavedData); }
-        catch { return 0; }
-        int changes = 0;
-        foreach (string scope in new[] { SharedScope, PerSectionScope })
-        {
-            var now = ExcludedItems(scope);
-            var then = baseline.ExcludedItems(scope);
-            changes += now.Except(then, StringComparer.Ordinal).Count();
-            changes += then.Except(now, StringComparer.Ordinal).Count();
-        }
-        return changes;
-    }
-
-    /// <summary>The Revert button: put the values back the way the last save left them.</summary>
+    /// <summary>Puts the values back as this copy last read or wrote them.</summary>
     public void DiscardChanges()
     {
         if (_lastSavedData.Length == 0) return;
@@ -942,10 +1056,9 @@ public sealed class CourseConfiguration
         {
             // Choosing again what the SAVED settings already meant leaves the
             // key as it was saved — absent stays absent — so a teacher who
-            // picks a folder and then Netlify again has nothing to save.
-            // Writing "netlify" over an absent key read as an unsaved change
-            // (Revert stayed on); found by CourseSettingsSaveUiTests on its
-            // first unlocked run, bundle 11.
+            // picks a folder and then Netlify again has nothing to write.
+            // Writing "netlify" over an absent key read as a change (found
+            // through the real window, bundle 11).
             var saved = LastReadOrWritten();
             var savedRaw = saved?["deploy_target"];
             string savedMeant = savedRaw?.Type == JTokenType.String && ((string)savedRaw!).Length > 0 ? (string)savedRaw! : "netlify";

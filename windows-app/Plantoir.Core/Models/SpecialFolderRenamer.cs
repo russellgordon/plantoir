@@ -1033,29 +1033,47 @@ public static class SpecialFolderRenamer
         IReadOnlyList<int> sectionNumbers, string? template, Func<IReadOnlyList<string>?>? curriculumPageNames,
         string? created, UndoForThisProcess? undo, UndoDoor? door)
     {
-        // Re-adding a name whose folder is already there is the common case
-        // and is not worth a word.
+        if (FoldersNotThereYet(name, scope, courseDirectory, sectionNumbers).Count == 0) return new FolderScaffold.Outcome();
+        // ONE step (#899 W8-13; the mac's U4a): each folder made whole with
+        // its two pages, as one createTree, all of them or none. A failure
+        // makes nothing, and the outcome says no folder was made. Course
+        // Settings' Add makes them with the list's own change, in one step
+        // (#986, CourseConfiguration.WriteOneChangeAsync).
+        var step = new UndoActionStep(new UndoStepMaker("sheet", AddFolderActionKey),
+            HowITeachSettingsRow.WorkingFolderOf(courseDirectory),
+            Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(courseDirectory))),
+            section: null, holds: "course", undo: undo, door: door);
+        var outcome = PlanFolders(name, scope, courseDirectory, sectionNumbers, template, curriculumPageNames, created, step);
+        try { step.Make(); }
+        catch (Exception) { return new FolderScaffold.Outcome(); }
+        return outcome;
+    }
+
+    /// <summary>
+    /// The places of an added folder that are not on disk. Re-adding a name
+    /// whose folder is already there is the common case and is not worth a word.
+    /// </summary>
+    internal static List<string> FoldersNotThereYet(string name, FolderScope scope, string courseDirectory, IReadOnlyList<int> sectionNumbers)
+    {
         var newFolders = new List<string>();
         foreach (var (place, _) in FolderLocations(name, scope, courseDirectory, sectionNumbers))
         {
             if (Directory.Exists(place) || File.Exists(place)) continue;
             newFolders.Add(place);
         }
+        return newFolders;
+    }
+
+    /// <summary>Plans an added folder and its two pages into <paramref name="step"/>, in every place it is not on disk (the mac's <c>planFoldersOnDisk</c>).</summary>
+    internal static FolderScaffold.Outcome PlanFolders(string name, FolderScope scope, string courseDirectory,
+        IReadOnlyList<int> sectionNumbers, string? template, Func<IReadOnlyList<string>?>? curriculumPageNames,
+        string? created, UndoActionStep step)
+    {
+        var newFolders = FoldersNotThereYet(name, scope, courseDirectory, sectionNumbers);
         if (newFolders.Count == 0) return new FolderScaffold.Outcome();
         var pages = FolderScaffold.Pages(name, scope, sectionNumbers, curriculumPageNames?.Invoke(),
             created ?? SectionAdder.Timestamp(DateTimeOffset.Now), template);
-        // ONE step (#899 W8-13; the mac's U4a): each folder made whole with
-        // its two pages, as one createTree, all of them or none. The folder
-        // list's own change is Save's, in Save's step. A failure makes
-        // nothing, and the outcome says no folder was made.
-        var step = new UndoActionStep(new UndoStepMaker("sheet", AddFolderActionKey),
-            HowITeachSettingsRow.WorkingFolderOf(courseDirectory),
-            Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(courseDirectory))),
-            section: null, holds: "course", undo: undo, door: door);
-        var outcome = FolderScaffold.PlanPages(pages, newFolders, courseDirectory, step);
-        try { step.Make(); }
-        catch (Exception) { return new FolderScaffold.Outcome(); }
-        return outcome;
+        return FolderScaffold.PlanPages(pages, newFolders, courseDirectory, step);
     }
 
     /// <summary><c>undo-action-steps.json</c> → <c>addFolder</c>'s action key.</summary>

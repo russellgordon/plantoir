@@ -211,7 +211,7 @@ public sealed class CourseRestoreGreysTests : IDisposable
     // 3. The places that are not menu items.
 
     [Fact]
-    public void TheSectionButtonsAndSaveSayTheRestoresReason()
+    public void TheSectionButtonsSayTheRestoresReason()
     {
         string? held;
         using (CourseActivity.BeginRestore(Folder, Code))
@@ -223,12 +223,6 @@ public sealed class CourseRestoreGreysTests : IDisposable
         var preview = SectionButtons.Preview(running: false, busy: false, building: false, notReady: null, renamingAFolder: true, copying: false, courseCode: Code, heldReason: held);
         Assert.False(preview.Enabled);
         Assert.Equal(Restoring, preview.HelpText);
-
-        var config = CourseConfiguration.FromDictionary(new JObject { ["course_code"] = Code, ["course_name"] = "Intro", ["deploy_target"] = "netlify" });
-        config.CourseName = "Intro to Computer Science";
-        var state = SettingsSaveState.Decide(config, "", renamingAFolder: true, heldReason: held);
-        Assert.False(state.SaveEnabled);
-        Assert.Equal(Restoring, state.Sentence);
     }
 
     [Fact]
@@ -238,8 +232,6 @@ public sealed class CourseRestoreGreysTests : IDisposable
         Assert.Contains("CourseActivity.LongChangeMenuReason(renamingIn, _course.Code)", section);
         Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held)", section);
         Assert.Contains("SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held)", section);
-        string settings = WindowsSource("Plantoir", "Views", "CourseSettingsView.xaml.cs");
-        Assert.Contains("SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? \"\", held is not null, held)", settings);
     }
 
     [Fact]
@@ -322,9 +314,6 @@ public sealed class CourseRestoreGreysTests : IDisposable
             string? held = CourseActivity.LongChangeMenuReason(Folder, Code);
             Assert.Equal(courseReason, held);
             Assert.Equal(courseReason, SectionButtons.GreyedReason(null, renamingAFolder: true, held));
-            var config = CourseConfiguration.FromDictionary(new JObject { ["course_code"] = Code, ["deploy_target"] = "netlify" });
-            config.CourseName = "Renamed";
-            Assert.Equal(courseReason, SettingsSaveState.Decide(config, "", renamingAFolder: true, heldReason: held).Sentence);
             Assert.Equal(courseRefusal, CourseRestorer.RefusalSentence(CourseRestorer.WholeCourseRefusal.FolderRenameUnderWay, Folder, Code));
             var refused = Assert.Throws<SpecialFolderRenamer.RenameException>(() =>
                 SpecialFolderRenamer.RenameHoldingTheCourse(Folder, Code, _ => Task.FromResult<RenameOutcome>(null!)).GetAwaiter().GetResult());

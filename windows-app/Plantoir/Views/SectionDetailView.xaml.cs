@@ -1821,7 +1821,6 @@ public sealed partial class SectionDetailView : UserControl
             // The section's last preview start, for a view that comes back with
             // none of its own: a later preview wins over a finished deploy (#728).
             _deployRun.NotePreviewStarted(_previewRunner.StartedAt ?? DateTime.UtcNow);
-            SayIfThePreviewUsesSavedSettings();
             RefreshChrome();
             await WaitForPreviewServer();
         }
@@ -2020,27 +2019,6 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>
-    /// The sentence that says an act used the SAVED settings (#272, #357),
-    /// shown where the section's notices appear. It stays until closed: a
-    /// preview's end must not clear a deploy's sentence (the mac's review F3).
-    /// </summary>
-    private void ShowSettingsNotice(string sentence)
-    {
-        SettingsNotice.Message = sentence;
-        SettingsNotice.IsOpen = true;
-    }
-
-    /// <summary>previewUsesSavedSettings, when ANY window on the folder holds unsaved edits (#272).</summary>
-    private void SayIfThePreviewUsesSavedSettings()
-    {
-        if (!Plantoir.ViewModels.WorkspaceViewModel.AnyCopyHasUnsavedChanges(_course.ConfigFilePath)) return;
-        ShowSettingsNotice(SavedSettings.PreviewUsesSavedSettings);
-        ActivityTrail.Note(ActivityTrail.Event.PreviewStartedWithUnsavedSettings,
-            "preview started while Course Settings held unsaved changes; it uses the saved settings",
-            _course.Code, _sectionNumber);
-    }
-
-    /// <summary>
     /// The toolbar button. Where the press opens is read HERE, at the click
     /// and before any question (#514: the setting, or the other while Alt —
     /// and not Ctrl+Alt, which is AltGr — is held); the menu's two items pass
@@ -2154,7 +2132,6 @@ public sealed partial class SectionDetailView : UserControl
             // The section's last preview start, for a view that comes back with
             // none of its own: a later preview wins over a finished deploy (#728).
             _deployRun.NotePreviewStarted(_previewRunner.StartedAt ?? DateTime.UtcNow);
-            SayIfThePreviewUsesSavedSettings();
             RefreshChrome();
             await WaitForPreviewServer(new StartPageRequest(atLastViewed, frontPageWasJustChanged));
         }
@@ -3195,19 +3172,6 @@ public sealed partial class SectionDetailView : UserControl
                 if (SectionDeployRun.UnderWay(run, workspacePath, _course.Code, _sectionNumber)) return outcomeMessage;
             }
 
-            // After the question, never before it (M4): a deploy cancelled
-            // there must not leave "deployed using the saved settings" on the
-            // trail, or the notice on screen.
-            string? savedNotice = null;
-            if (Plantoir.ViewModels.WorkspaceViewModel.AnyCopyHasUnsavedChanges(_course.ConfigFilePath))
-            {
-                savedNotice = SavedSettings.DeployUsesSavedSettings;
-                ShowSettingsNotice(savedNotice);
-                ActivityTrail.Note(ActivityTrail.Event.DeployUsedTheSavedSettings,
-                    SavedSettings.DeployUsedTheSavedSettingsLine("deployed from the section window", saved, _course),
-                    _course.Code, _sectionNumber);
-            }
-
             // Claim the console for the deploy panel BEFORE touching the
             // preview runner below. Stopping a running preview sets its own
             // WasStoppedByUser and flips IsRunning false without touching the
@@ -3324,8 +3288,6 @@ public sealed partial class SectionDetailView : UserControl
                                   _course.Code, _sectionNumber.ToString(), run.Runner.Legs.FirstOrDefault())
                               ?? MultiDestinationDeployRunner.Result(
                                   _course.Code, _sectionNumber.ToString(), destinations.Count, run.Runner.CurrentOutcome)).Message;
-            // Added to what the assistant says, too (#357): it pressed this button.
-            if (savedNotice is not null) outcomeMessage += " " + savedNotice;
             run.EndPublish();
 
             // What the build said about this course's folders, taken from the

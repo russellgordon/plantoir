@@ -30,7 +30,7 @@ public class TwoWindowSettingsTests : IDisposable
 
     /// <summary>
     /// The window's Save, as Course Settings makes it since #899 W8-12
-    /// (<see cref="CourseConfiguration.SaveCourseSettings(Course)"/>, one
+    /// (<see cref="CourseConfiguration.SaveCourseSettings"/>, one
     /// step), on this test's own list.
     /// </summary>
     private CourseConfiguration.SaveReport Save(CourseConfiguration window)
@@ -119,9 +119,36 @@ public class TwoWindowSettingsTests : IDisposable
         Assert.True(windowC.RereadIfNothingUnsaved(ConfigPath));
         Assert.Equal(3, ((JArray)windowC.Values["hidden"]!).Count);
 
+        // Put It Back reads the file again this way.
         windowB.RevertToFile(ConfigPath);
         Assert.Equal(3, ((JArray)windowB.Values["hidden"]!).Count);   // A's hides, not B's remembered one
         Assert.False(windowB.HasUnsavedChanges);
+    }
+
+    /// <summary>
+    /// #986: the other window's copy is read off its thread, and one changed
+    /// or read again meanwhile holds something newer and is left alone.
+    /// </summary>
+    [Fact]
+    public async Task AnotherWindowsCopyIsReadAgainOffTheThreadUnlessItMovedOnMeanwhile()
+    {
+        File.WriteAllText(ConfigPath, """{"hidden":["Media"]}""");
+        var idle = CourseConfiguration.Load(ConfigPath);
+        var changedMeanwhile = CourseConfiguration.Load(ConfigPath);
+        File.WriteAllText(ConfigPath, """{"hidden":["Media","Tasks"]}""");
+        Assert.True(await idle.RereadIfNothingUnsavedAsync(ConfigPath));
+        Assert.Equal(2, ((JArray)idle.Values["hidden"]!).Count);
+
+        using var window = new OneThreadContext();
+        bool taken = await window.Start(async () =>
+        {
+            Task<bool> reading = changedMeanwhile.RereadIfNothingUnsavedAsync(ConfigPath);
+            changedMeanwhile.Values["footer_html"] = "typed meanwhile";
+            return await reading;
+        }).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.False(taken);
+        Assert.Equal("typed meanwhile", (string?)changedMeanwhile.Values["footer_html"]);
+        Assert.Single((JArray)changedMeanwhile.Values["hidden"]!);
     }
 
     [Fact]

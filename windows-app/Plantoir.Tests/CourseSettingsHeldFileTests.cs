@@ -220,7 +220,7 @@ public sealed class CourseSettingsHeldFileTests : IDisposable
 
     /// <summary>
     /// W8-11 to 13 review 1, LOW 3: the Save Course Settings makes since
-    /// W8-12 (<see cref="CourseConfiguration.SaveCourseSettings(Course)"/>, one
+    /// W8-12 (<see cref="CourseConfiguration.SaveCourseSettings"/>, one
     /// step through the door), with the file held by a reader that lets it be
     /// read but not replaced: the door's rename is refused as in use, said
     /// with its in-use words naming the file, the file is as it was, nothing
@@ -364,8 +364,7 @@ public sealed class CourseSettingsHeldFileTests : IDisposable
                 var refused = Assert.Throws<FileRefusedException>(() => window.Write(ConfigPath));
                 Assert.Equal("course_config.json could not be read, so it was not changed. Windows said: Access is denied.", refused.Message);
                 Assert.Equal(HeldFiles.Pauses, pauses);
-                Assert.False(window.RevertToFile(ConfigPath, out string? notReverted));
-                Assert.Equal("course_config.json could not be read, so nothing was reverted. Windows said: Access is denied.", notReverted);
+                Assert.False(window.RevertToFile(ConfigPath));
                 Assert.True(window.HasUnsavedChanges);
                 Assert.Throws<FileRefusedException>(() =>
                     window.RecordOnDisk(values => { values["unit_word"] = "Topic"; return values; }, ConfigPath));
@@ -407,21 +406,6 @@ public sealed class CourseSettingsHeldFileTests : IDisposable
         Assert.Equal(HeldFiles.Pauses.Count, pauses);
         Assert.Equal(before, File.ReadAllBytes(ConfigPath));
         Assert.Empty(Temporaries());
-    }
-
-    /// <summary>Revert on a held file: the sentence the Settings window shows, and the edits kept.</summary>
-    [Fact]
-    public void ARevertOnAHeldFileSaysNothingWasRevertedAndWhy()
-    {
-        var window = CourseConfiguration.Load(ConfigPath);
-        window.Values["show_reading_time"] = true;
-        using (HeldFiles.PausingWith(_ => { }))
-        using (new SecondProcessHold(ConfigPath, FileShare.None))
-        {
-            Assert.False(CourseSettingsExclusions.Revert(window, "ICS3U", ConfigPath, out string? notReverted));
-            Assert.Equal("course_config.json is in use by another program, so nothing was reverted.", notReverted);
-        }
-        Assert.True(window.Values["show_reading_time"]!.Value<bool>());
     }
 
     /// <summary>

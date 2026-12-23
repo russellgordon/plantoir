@@ -9,6 +9,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0" Padding="16,10" ColumnSpacing="8"
@@ -41,31 +42,35 @@
             <StackPanel x:Name="Form" Spacing="8" MaxWidth="720" HorizontalAlignment="Left" />
         </ScrollViewer>
 
-        <Grid Grid.Row="3" Padding="12" ColumnSpacing="10"
+        <!-- savingSettings.theStrip: there only when there is something to do
+             (#986). No Save and no Revert: each finished change is written. -->
+        <Grid x:Name="Strip" Grid.Row="3" Padding="12" ColumnSpacing="10" Visibility="Collapsed"
               BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="StripText" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       AutomationProperties.AutomationId="settingsStrip" />
+            <!-- #272: builds every open preview of this course afresh. Beside
+                 settingsSavedWhilePreviewing; greyed once those have stopped. -->
+            <Button x:Name="PreviewAgainButton" Grid.Column="1" VerticalAlignment="Center"
+                    Click="PreviewAgain_Click" AutomationProperties.AutomationId="previewAgainButton" />
+        </Grid>
+
+        <!-- A change that is not written, until it is, or why a Put It Back failed. -->
+        <Grid x:Name="NotWritten" Grid.Row="4" Padding="12" ColumnSpacing="10" Visibility="Collapsed"
+              BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <!-- Revert, not Cancel: a settings form is not a dialog — the
-                 values simply go back to the last save. -->
-            <Button x:Name="RevertButton" Content="Revert" IsEnabled="False" Click="Revert_Click"
-                    AutomationProperties.AutomationId="revertButton" />
-            <TextBlock x:Name="SaveStatus" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
-                       AutomationProperties.AutomationId="savedConfirmation" />
-            <!-- #272: rebuilds every open preview of this course after a Save.
-                 Shown beside settingsSavedWhilePreviewing; disabled with
-                 settingsPreviewAgainNothingOpen once those previews stopped. -->
-            <Button x:Name="PreviewAgainButton" Grid.Column="2" Content="Preview Again" Visibility="Collapsed"
-                    Click="PreviewAgain_Click" AutomationProperties.AutomationId="previewAgainButton" />
-            <Button x:Name="SaveButton" Grid.Column="3" Content="Save" IsEnabled="False" Click="Save_Click"
-                    Style="{StaticResource AccentButtonStyle}"
-                    AutomationProperties.AutomationId="saveButton" />
-            <!-- No Ctrl+S here since #488: the key is Course > Save Course
-                 Settings' in the menu bar, which calls this button's own
-                 handler on its own predicate (shortcuts on menu items only). -->
+            <TextBlock x:Name="NotWrittenText" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                       AutomationProperties.AutomationId="settingsNotWritten" />
+            <Button x:Name="TryAgainButton" Grid.Column="1" VerticalAlignment="Center"
+                    Click="TryAgain_Click" AutomationProperties.AutomationId="settingsTryAgainButton" />
         </Grid>
     </Grid>
 </UserControl>

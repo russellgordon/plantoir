@@ -52,58 +52,6 @@ public sealed class FolderRenameButtonsTests : IDisposable
             ["deploy_target"] = "netlify",
         });
 
-    // 1. Save (CourseDetailView maySave; CourseSettingsView's reason beside Save).
-
-    [Fact]
-    public void SaveIsDisabledWithTheMenuReasonWhileAClaimHoldsAndComesBackAfter()
-    {
-        var config = Saved();
-        config.CourseName = "Intro to Computer Science";
-        bool renaming = true;
-
-        var held = SettingsSaveState.Decide(config, "", renaming);
-        Assert.False(held.SaveEnabled);
-        Assert.True(held.RevertEnabled);
-        Assert.Equal(MenuReason, held.Sentence);
-        Assert.Null(held.Check);
-
-        var after = SettingsSaveState.Decide(config, "", renamingAFolder: false);
-        Assert.True(after.SaveEnabled);
-        Assert.Null(after.Sentence);
-    }
-
-    [Fact]
-    public void WithNoUnsavedChangeSaveSaysNoReasonDuringARename()
-    {
-        var held = SettingsSaveState.Decide(Saved(), "", renamingAFolder: true);
-        Assert.False(held.SaveEnabled);
-        Assert.Null(held.Sentence);
-    }
-
-    /// <summary>
-    /// #899 W8b-19b2b (19b2's parked question; Windows copies the mac): the
-    /// mac's <c>CourseSettingsView</c> says the rename BEFORE a destination
-    /// problem's "held back" sentence, so a teacher reads the rename first.
-    /// The held-back check is still found, for the trail.
-    /// </summary>
-    [Fact]
-    public void TheRenameReasonComesBeforeADestinationProblemsSentence()
-    {
-        var config = Saved();
-        config.DeployTarget = "local_folder";
-        config.DeployFolderPath = Path.Combine(_folder, "missing-folder");
-        var alone = SettingsSaveState.Decide(config, "", renamingAFolder: false);
-        Assert.NotNull(alone.Sentence);
-
-        var held = SettingsSaveState.Decide(config, "", renamingAFolder: true);
-        Assert.False(held.SaveEnabled);
-        Assert.Equal(MenuReason, held.Sentence);
-        Assert.Equal(alone.Check, held.Check);
-
-        var after = SettingsSaveState.Decide(config, "", renamingAFolder: false);
-        Assert.Equal(alone.Sentence, after.Sentence);
-    }
-
     // 2. Preview and Deploy (SectionDetailView greyedReason, previewButtonIsEnabled, deployButtonIsEnabled).
 
     [Fact]
@@ -333,7 +281,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
 
     /// <summary>
     /// 19b review 1, MEDIUM 1: Course Settings lets go of the change notice
-    /// (and the Account ID's, which shares its lifetime) through ONE function,
+    /// through ONE function,
     /// safe to call twice, from its Unloaded and from the window's close.
     /// </summary>
     [Fact]
@@ -341,14 +289,14 @@ public sealed class FolderRenameButtonsTests : IDisposable
     {
         string settings = ViewSource("Views", "CourseSettingsView.xaml.cs");
         string letGo = LetGoBody(settings);
-        Assert.Contains("ListenForTheAccount(false);", letGo);
+        Assert.Contains("ListenForOtherActions(false);", letGo);
         Assert.Contains("StopFollowingTheQuit();", letGo);
         Assert.Contains("if (!IsLoaded) LetGo();", settings);
         // Safe twice: a second let-go finds nothing to undo.
-        Assert.Contains("if (listen == _listeningForTheAccount) return;", settings);
+        Assert.Contains("if (listen == _listeningForOtherActions) return;", settings);
         Assert.Contains("if (_followTheQuit is null) return;", settings);
         Assert.Equal(1, Count(settings, "CourseActivity.FolderRenameChanged -="));
-        Assert.Equal(1, Count(settings, "ListenForTheAccount(false)"));
+        Assert.Equal(1, Count(settings, "ListenForOtherActions(false)"));
         // 20b review 1, LOW 1: the quit's notice is dropped in ONE place, the
         // function LetGo and the sheet's closing both call.
         Assert.Equal(1, Count(settings, "HasGoneAheadChanged -="));

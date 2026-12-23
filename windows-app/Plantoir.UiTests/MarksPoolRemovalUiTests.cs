@@ -120,13 +120,7 @@ public class MarksPoolRemovalUiTests
         Assert.True(confirm is not null, "the removal confirmation never appeared");
         confirm!.AsButton().Invoke();
 
-        var save = Retry.WhileFalse(
-            () => app.Find("saveButton", "the Save button").AsButton().IsEnabled,
-            TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200));
-        Assert.True(save.Result, "Save never became available after the removal");
-        app.Find("saveButton", "the Save button").AsButton().Invoke();
-
-        // Read back what was WRITTEN, waiting for it: Save is asynchronous and
+        // Read back what was WRITTEN, waiting for it: the write is asynchronous and
         // an immediate read would test the fixture rather than the gesture.
         var written = Retry.WhileNull(() =>
         {

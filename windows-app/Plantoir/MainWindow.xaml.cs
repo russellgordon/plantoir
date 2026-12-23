@@ -635,6 +635,9 @@ public sealed partial class MainWindow : Window
         using var pass = Plantoir.Core.Models.QuitGoingAhead.Shared.BeginPass(whenTakenBack: LetHeldCopiesGo, window: this);
         try
         {
+            // What is still being typed in this window's Course Settings is
+            // finished (#986): its write begins here, and a quit waits for it.
+            (DetailHost.Content as CourseSettingsView)?.WriteWhatIsBeingTyped();
             // A second close while this one waits does nothing new.
             // A second close while this one waits (another close, a sign-out)
             // asks nothing and refuses nothing: this close finishes as it
@@ -712,7 +715,7 @@ public sealed partial class MainWindow : Window
             // quit waits for one in hand as it waited for the step itself. An
             // Account ID typed and not committed is committed first.
             Views.SettingsWindow.NoteBeforeQuit();
-            bool waitsForSettings = App.Settings.AChangeIsInHand;
+            bool waitsForSettings = App.Settings.AChangeIsInHand || SettingsAutosave.AnyIsWriting;
             bool waitsForCopies = ToolchainReadiness.ClosingWaitsForTheCopy(closingQuits: true, ToolchainReadiness.AnyCopyIsWriting,
                                                                             Services.SessionEnding.IsEnding, _copiesWaitedFor);
             if (!waitsForCopies && !waitsForSwaps && !waitsForGo && !waitsForSettings)
@@ -761,6 +764,7 @@ public sealed partial class MainWindow : Window
                 _waitingForSettings = true;
                 App.LogDiagnostic("closing waits for a Settings change to be made");
                 await App.Settings.WhenTheChangesInHandEnd();
+                await SettingsAutosave.WhenEveryWriteEnds();
                 _waitingForSettings = false;   // before Close(), as the swap's flag
                 App.LogDiagnostic("closing: the Settings change has been made");
             }
@@ -1488,6 +1492,15 @@ public sealed partial class MainWindow : Window
 
     // ---- Detail routing --------------------------------------------------
 
+    /// <summary>
+    /// The settings page now showing the course <paramref name="course"/> was
+    /// read from, or null (#986): an Undo may have read the course again and
+    /// made its page anew since.
+    /// </summary>
+    internal CourseSettingsView? CourseSettingsOnScreen(Course course) =>
+        !IsClosed && DetailHost.Content is CourseSettingsView page
+        && string.Equals(page.Course.DirectoryPath, course.DirectoryPath, StringComparison.OrdinalIgnoreCase) ? page : null;
+
     public void ShowDetailForSelection()
     {
         if (Workspace.Selection is not (SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry)) ForgetRestoreFocus();
@@ -2148,21 +2161,16 @@ public sealed partial class MainWindow : Window
     // ---- Following what the detail pane shows (#488) -----------------------
 
     private SectionDetailView? _trackedDetail;
-    private CourseSettingsView? _trackedSettings;
 
     /// <summary>
-    /// The menu bar's Preview, Deploy, View and Save items follow the section
-    /// window or Course Settings on screen: one subscription to whichever is
-    /// shown, let go of when it is replaced.
+    /// The menu bar's Preview, Deploy and View items follow the section window
+    /// on screen: one subscription, let go of when it is replaced.
     /// </summary>
     private void TrackDetailForMenus()
     {
         if (_trackedDetail is { } previous) previous.PreviewChromeChanged -= DetailChanged;
-        if (_trackedSettings is { } previousSettings) previousSettings.SaveStateChanged -= DetailChanged;
         _trackedDetail = DetailHost.Content as SectionDetailView;
-        _trackedSettings = DetailHost.Content as CourseSettingsView;
         if (_trackedDetail is { } current) current.PreviewChromeChanged += DetailChanged;
-        if (_trackedSettings is { } settings) settings.SaveStateChanged += DetailChanged;
         ApplyMenuEnablement();
     }
 

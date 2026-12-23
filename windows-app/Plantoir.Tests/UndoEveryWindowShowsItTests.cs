@@ -384,7 +384,7 @@ public sealed class UndoEveryWindowShowsItTests : IDisposable
         string edit = AppFile("MainWindow.EditMenu.cs").Replace("\r\n", "\n", StringComparison.Ordinal);
         Assert.Contains("Workspace.UndoResultShownHere += ShowTheUndoResultHere;", edit);
         string told = TheWindowsToldHandler();
-        Assert.Contains("settings.ShowTheUndoResult();", told);
+        Assert.Contains("settings.ShowTheSettingsReadAgain();", told);
         Assert.Contains("section.ShowTheUndoResult(course);", told);
         int closed = edit.IndexOf("        if (IsClosed)\n        {", edit.IndexOf("private async void ChooseEditItem(", StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.True(closed >= 0, "the closed window's path is there");

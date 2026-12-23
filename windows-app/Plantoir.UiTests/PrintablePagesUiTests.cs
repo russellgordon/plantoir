@@ -41,35 +41,27 @@ public class CourseSettingsPrintingUiTests
         using var app = new DrivenApp(Fixtures);
         app.SelectCourse(CourseFixtures.NeverAsked);
         Thread.Sleep(1500);
-        Assert.False(app.Find("saveButton", "Save").IsEnabled, "Save is enabled on a fresh open");
-
         app.Find("printBlank_class_number", "the Class # switch").AsToggleButton().Toggle();
-        Assert.True(Retry.WhileFalse(() => app.Find("saveButton", "Save").IsEnabled, TimeSpan.FromSeconds(3)).Result,
-                    "turning a blank on did not enable Save");
         // The sketch's four corners are TextBlocks with ids of their own: the
         // box around them is a Border, which UI Automation never sees.
         string Corners() => string.Join(" | ", new[] { "topLeft", "topRight", "bottomLeft", "bottomRight" }
             .Select(corner => app.Find("printCornersSketch_" + corner, "the corner sketch's " + corner).Properties.Name.ValueOrDefault ?? ""));
         Assert.True(Retry.WhileFalse(() => Corners().Contains("Class #"), TimeSpan.FromSeconds(3)).Result,
                     "the corner sketch never showed Class #: " + Corners());
-        app.Find("saveButton", "Save").AsButton().Invoke();
-        Assert.True(Retry.WhileFalse(() => app.Find("savedConfirmation", "the note beside Save").Name.StartsWith("Saved"),
-                                     TimeSpan.FromSeconds(3)).Result);
+        string line = $"saved the settings for {CourseFixtures.NeverAsked}; printing: blanks Name, Date → Name, Date, Class #";
+        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(10)).Result,
+                    "the trail never said: " + line + " | It said: " + MenuBar.Trail(app));
 
         var saved = JsonNode.Parse(File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", CourseFixtures.NeverAsked, "course_config.json")))!;
         Assert.Equal("[\"name\",\"date\",\"class_number\"]", saved["print_blanks"]!.ToJsonString());
-        string line = $"saved the settings for {CourseFixtures.NeverAsked}; printing: blanks Name, Date → Name, Date, Class #";
-        Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Contains(line), TimeSpan.FromSeconds(5)).Result,
-                    "the trail never said: " + line + " | It said: " + MenuBar.Trail(app));
     }
 
     [UiFact]
-    public void ACourseWithAnUnknownBlankAndPlaceOpensWithNothingToSave()
+    public void OpeningACourseWithAnUnknownBlankAndPlaceWritesNothing()
     {
         using var app = new DrivenApp(Fixtures);
         app.SelectCourse(Odd);
         Thread.Sleep(2000);   // TextChanged arrives late in WinUI (plan review L9)
-        Assert.False(app.Find("saveButton", "Save").IsEnabled, "Save is enabled on a fresh open of unknown printing values");
         var saved = JsonNode.Parse(File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", Odd, "course_config.json")))!;
         Assert.Equal("[\"seat\",\"class_number\",\"name\"]", saved["print_blanks"]!.ToJsonString());
     }

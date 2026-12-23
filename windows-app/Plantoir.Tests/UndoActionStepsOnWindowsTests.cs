@@ -184,7 +184,7 @@ internal static class WindowsActionsOnTheMacFixture
         }
         if (recorded.GetProperty("name").GetString() == "addFolder")
         {
-            LayTheSettingsCourse(workingFolder);
+            LayTheSettingsCourse(workingFolder, recorded);
             return;
         }
         if (recorded.GetProperty("name").GetString() == "copyAPage")
@@ -380,12 +380,11 @@ internal static class WindowsActionsOnTheMacFixture
             Directory.CreateDirectory(Path.Combine(course, folder.Replace('/', Path.DirectorySeparatorChar)));
     }
 
-    private static void LayTheSettingsCourse(string workingFolder)
+    private static void LayTheSettingsCourse(string workingFolder, JsonElement recorded)
     {
-        string course = Path.Combine(workingFolder, "courses", Course);
-        LaySettingsCourseFolders(course);
-        File.WriteAllText(Path.Combine(course, "course_config.json"),
-            "{\"course_code\":\"ICS3U\",\"course_name\":\"Introduction to Computer Science\",\"curriculum_folder\":\"Curriculum\",\"expandable\":[\"Concepts\"],\"hidden\":[\"Media\",\"Tasks\"],\"include_curriculum_coverage\":true,\"num_sections\":1,\"per_section_files\":[\"index.md\",\"Announcements.md\"],\"per_section_folders\":[\"All Classes\",\"Tasks\"],\"section_numbers\":[1],\"shared_files\":[\"Learning Goals.md\"],\"shared_folders\":[\"Concepts\",\"Curriculum\",\"Tasks\",\"Tests\"]}");
+        LaySettingsCourseFolders(Path.Combine(workingFolder, "courses", Course));
+        foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
+            WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
         File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
     }
 
@@ -965,19 +964,27 @@ internal static class WindowsActionsOnTheMacFixture
         // Save of Course Settings is the sheet's Save, given the edits the
         // mac's recording made (the first Marks tick, Tests, and the sidebar
         // hiding Media alone), on the workspace's list and door (#899 W8-12).
-        // Add folder is the sheet's add, given the name, scope and moment the
-        // mac's createFoldersOnDisk(named: "Labs", scope: .shared, created:)
-        // was given, the bundled template and the course's curriculum pages,
-        // on the workspace's list and door (#899 W8-13).
+        // Add folder is Course Settings' + as it writes it (#986): the name in
+        // the shared folders and the folder made, in one step, at the mac's
+        // moment, with the bundled template and the course's curriculum pages,
+        // on the workspace's list and door.
         if (stepName == "addFolder")
         {
             string courseDirectory = Path.Combine(workspace.FolderPath, "courses", Course);
             var configuration = CourseConfiguration.Load(Path.Combine(courseDirectory, "course_config.json"));
             string templatePath = Path.Combine(ContractLoader.RepositoryRoot, "support", Path.Combine(FolderScaffold.TemplatePathInSupport));
-            var outcome = SpecialFolderRenamer.CreateFoldersOnDisk("Labs", FolderScope.Shared, courseDirectory, configuration.SectionNumbers,
-                FolderScaffold.ReadTemplate(templatePath), () => FolderScaffold.CurriculumPageNames(configuration, courseDirectory),
-                "2026-09-08T07:00:00.000-0400", workspace.UndoList, workspace.UndoDoorOfATest);
-            return "folders created " + outcome.FoldersCreated;
+            var course = new Plantoir.Core.Models.Course(Course, courseDirectory, configuration);
+            CourseConfiguration asOpened = configuration.ACopy();
+            SettingsAutosave.Change? added = null;
+            var page = new SettingsAutosave(() => configuration.Values, () => configuration.LastReadOrWritten(),
+                change => { added = change; return Task.FromResult(new SettingsAutosave.Attempt(SettingsAutosave.Outcome.Done)); }, _ => { });
+            configuration.SharedFolders = configuration.SharedFolders.Append("Labs").ToList();
+            page.AlsoMakes(new SettingsAutosave.FolderToMake("Labs", FolderScope.Shared, FolderScaffold.ReadTemplate(templatePath),
+                () => FolderScaffold.CurriculumPageNames(asOpened, courseDirectory), "2026-09-08T07:00:00.000-0400"));
+            page.ValuesChanged();
+            var report = Task.Run(() => CourseConfiguration.WriteOneChangeAsync(course, added!, workspace.UndoList, workspace.UndoDoorOfATest))
+                .GetAwaiter().GetResult();
+            return "folders created " + report.FoldersMade.Single().Made.FoldersCreated;
         }
         // Rename folder is the sheet's Rename, given the folder, the new name
         // and the scope the mac's CourseSettingsView.renameFolder was given,

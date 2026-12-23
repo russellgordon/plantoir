@@ -111,19 +111,6 @@ public sealed class PlanningTabTests : IDisposable
     }
 
     [Fact]
-    public void EverySaveOnPlanningCaseHolds()
-    {
-        var saveCases = Cases("saveOnPlanning");
-        Assert.True(saveCases.Count >= 4);
-        foreach (var testCase in saveCases)
-        {
-            var after = PlanningTab.AfterASave(testCase!["problem"]!.GetValue<bool>(), testCase["notice"]!.GetValue<bool>());
-            string written = after == PlanningTab.AfterSave.StaysOnPlanning ? "staysOnPlanning" : "showsSettings";
-            Assert.True(written == testCase["expect"]!.ToString(), testCase["name"]!.ToString());
-        }
-    }
-
-    [Fact]
     public void TheWordsAreTheContracts()
     {
         var words = Tab()["words"]!.AsObject();
