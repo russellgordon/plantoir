@@ -259,8 +259,8 @@ final class SectionPreviewTests: XCTestCase {
         let pairs: [(String, String)] = [
             ("sectionPreviewWelcome", CourseSettingsWording.sectionPreviewWelcome),
             ("sectionPreviewWelcomeLink", CourseSettingsWording.sectionPreviewWelcomeLink),
-            ("sectionPreviewStart", CourseSettingsWording.sectionPreviewStart),
-            ("sectionPreviewStartLink", CourseSettingsWording.sectionPreviewStartLink),
+            ("sectionPreviewStart", CourseSettingsWording.sectionPreviewStart(unitWord: "{unitWord}")),
+            ("sectionPreviewStartLink", CourseSettingsWording.sectionPreviewStartLink(unitWord: "{unitWord}")),
             ("sectionPreviewSearch", CourseSettingsWording.sectionPreviewSearch),
         ]
         for (key, said) in pairs {
@@ -268,7 +268,25 @@ final class SectionPreviewTests: XCTestCase {
         }
         XCTAssertEqual(CourseSettingsWording.sectionPreviewSidebar, block["sectionPreviewSidebar"] as? [String])
         XCTAssertTrue(CourseSettingsWording.sectionPreviewWelcome.contains(CourseSettingsWording.sectionPreviewWelcomeLink))
-        XCTAssertTrue(CourseSettingsWording.sectionPreviewStart.contains(CourseSettingsWording.sectionPreviewStartLink))
+    }
+
+    /// The sample line uses the course's own word for a unit (Round 43 ruling 76).
+    func testTheStartLineUsesTheCoursesOwnUnitWord() throws {
+        let block: [String: Any] = try SharedRulesContractTests.section("sectionPreviewLook")
+        let cases: [[String: Any]] = try XCTUnwrap(block["startLineCases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 2)
+        for one in cases {
+            let name: String = try XCTUnwrap(one["name"] as? String)
+            let look: SectionPreviewLook = SectionPreviewLook(
+                configuration: CourseConfiguration(
+                    values: try XCTUnwrap(one["config"] as? [String: Any], name), lastSavedData: Data()
+                ),
+                sectionNumber: 1
+            )
+            XCTAssertEqual(look.startLine, one["line"] as? String, name)
+            XCTAssertEqual(look.startLink, one["link"] as? String, name)
+            XCTAssertTrue(look.startLine.contains(look.startLink), name)
+        }
     }
 
     // MARK: - Tests: the window
@@ -330,6 +348,19 @@ final class SectionPreviewTests: XCTestCase {
         host.pump(0.2)
         XCTAssertNotEqual(try likeness(2, host).tiffRepresentation, second, "Section 2's preview follows its switch")
         XCTAssertEqual(try likeness(1, host).tiffRepresentation, first, "Section 1's does not change")
+    }
+
+    /// The word is in the picture as it is drawn, not only in the value.
+    func testTheDrawnPreviewFollowsTheUnitWord() throws {
+        let course: Course = try makeCourse(sections: [1])
+        let host: TableHost = try host(course, CourseSettingsSession())
+        defer {
+            host.close()
+        }
+        let withUnit: Data? = try likeness(1, host).tiffRepresentation
+        course.configuration.unitWord = "Module"
+        host.pump(0.3)
+        XCTAssertNotEqual(try likeness(1, host).tiffRepresentation, withUnit, "the drawn line still says Unit")
     }
 
     /// The preview is a picture of a website, so it keeps the scheme's light

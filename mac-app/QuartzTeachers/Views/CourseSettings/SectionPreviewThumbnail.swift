@@ -57,7 +57,7 @@ struct SectionPreviewThumbnail: View {
             Text(look.pageTitle)
                 .font(FontChoiceEditorView.previewFont(family: look.headerFont, size: 17).weight(.bold))
             Text(line(CourseSettingsWording.sectionPreviewWelcome, link: CourseSettingsWording.sectionPreviewWelcomeLink))
-            Text(line(CourseSettingsWording.sectionPreviewStart, link: CourseSettingsWording.sectionPreviewStartLink))
+            Text(line(look.startLine, link: look.startLink))
         }
         .font(FontChoiceEditorView.previewFont(family: look.bodyFont, size: 11))
         .fixedSize(horizontal: false, vertical: true)
