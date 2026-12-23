@@ -753,4 +753,17 @@ final class UndoInTheBoxTests: XCTestCase {
         try wait("its settings are whole", until: { return (try? CourseConfiguration(contentsOf: given)) != nil })
         XCTAssertEqual(try CourseConfiguration(contentsOf: given).courseName, "Robotics")
     }
+
+    /// PROBE only.
+    func testProbeNewCourseSixtyTimes() throws {
+        let first: URL = root
+        defer {
+            root = first
+        }
+        for round in 1...60 {
+            root = first.appendingPathComponent("round-\(round)")
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try testNewCourseIsCreatedWithWhatTheBoxShows()
+        }
+    }
 }
