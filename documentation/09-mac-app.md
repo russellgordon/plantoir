@@ -23042,7 +23042,9 @@ stays off.
   the tree's root. All of them or none: a place taken by the time the step is
   made refuses the step and nothing is made or said, as a folder that could
   not be made said nothing before. Since #986 the same step
-  also puts the folder's name in its list, so one Undo takes both back.
+  also puts the folder's name in its list, so one Undo takes both back. Undo takes a
+  folder out only while its listing is what the step made; a page the teacher
+  put in it refuses the Undo and names the folder (#986 ruling 7).
 - **Set School Year** (`SetSchoolYearSheet.write`, key `setSchoolYear`): one
   step, its one `editJSON` `reference_school_year`.
 - **`StringListEditorView`** writes no file; `removeItem(named:)`, which the
