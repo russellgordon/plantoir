@@ -1283,8 +1283,8 @@ nonisolated enum UndoSwap {
                         // and that file is never replaced. The page stays
                         // kept beside it for recovery (`notPutBack`), as a
                         // move's reversal leaves both (review A of U4b3,
-                        // MEDIUM 1). A replacement puts back over the
-                        // content this swap itself put there.
+                        // MEDIUM 1). A replacement is put back only over
+                        // the content this swap itself put there (#1049).
                         if !failsHere && UndoSwap.putBackAKeptOriginal(original, onto: target) {
                             originals[index] = nil
                         } else {
@@ -1292,10 +1292,8 @@ nonisolated enum UndoSwap {
                         }
                     } else if failsHere {
                         everyOnePutBack = false
-                    } else if UndoItem.read(at: target.url) != .absent {
-                        if (try? FileManager.default.removeItem(at: target.url)) == nil {
-                            everyOnePutBack = false
-                        }
+                    } else if !UndoSwap.takeAwayTheFileMade(target) {
+                        everyOnePutBack = false
                     }
                 case .moveHere(let from, _, _):
                     if failsHere || !UndoSwap.renameExclusively(target.placeURL, onto: from) {
@@ -1872,14 +1870,42 @@ nonisolated enum UndoSwap {
         return refusal
     }
 
-    /// A kept original put back at its page: over the new content when the
-    /// swap wrote some there, exclusively when the swap removed the page,
-    /// so a file written at an emptied place since is never replaced.
+    /// A kept original put back at its page: over the new content only while
+    /// the page still holds what the swap wrote there, and exclusively when
+    /// nothing is there, so a change another program made since is never
+    /// replaced (#1049). False leaves both files for recovery.
     static func putBackAKeptOriginal(_ originalURL: URL, onto target: UndoSwapTarget) -> Bool {
-        if target.replacement == nil {
+        guard let replacement = target.replacement else {
             return UndoSwap.renameExclusively(originalURL, onto: target.placeURL)
         }
-        return UndoSwap.rename(originalURL, onto: target.placeURL)
+        switch UndoItem.read(at: target.url) {
+        case .absent:
+            return UndoSwap.renameExclusively(originalURL, onto: target.placeURL)
+        case .file(let now):
+            if now != replacement {
+                return false
+            }
+            return UndoSwap.rename(originalURL, onto: target.placeURL)
+        case .notAFile, .unreadable:
+            return false
+        }
+    }
+
+    /// The new file a swap made, taken away again: only while it still holds
+    /// what the swap wrote (#1049). True when nothing is there. False leaves
+    /// what is there for recovery.
+    static func takeAwayTheFileMade(_ target: UndoSwapTarget) -> Bool {
+        switch UndoItem.read(at: target.url) {
+        case .absent:
+            return true
+        case .file(let now):
+            if now != target.replacement {
+                return false
+            }
+            return (try? FileManager.default.removeItem(at: target.url)) != nil
+        case .notAFile, .unreadable:
+            return false
+        }
     }
 
     /// A rename that never replaces what is at the destination
