@@ -1886,8 +1886,7 @@ nonisolated enum UndoPlaces {
             existing = existing.deletingLastPathComponent()
         }
         guard let real = resolved(existing.path) else {
-            // A link that leads nowhere: refused rather than guessed at.
-            return false
+            return true
         }
         return real == rootReal || real.hasPrefix(rootReal + "/")
     }
@@ -2109,7 +2108,7 @@ nonisolated enum UndoMaintainers {
         for op in ops where op.knownKind == .recompute {
             // Never through a link that leaves the working folder (the third
             // hard review of U2b, LOW 3).
-            if let path = op.path, !UndoPlaces.staysInside(root, path) {
+            if let path = op.path, !UndoPlaces.staysInside(root, path, namedBy: op) {
                 continue
             }
             if let maintainer = op.maintainer, let run = runner(for: maintainer) {
