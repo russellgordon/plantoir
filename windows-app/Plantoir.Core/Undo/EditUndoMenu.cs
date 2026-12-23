@@ -337,7 +337,7 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                     () => Task.Run(() =>
                     {
                         if (!StillTheNamedStep(folder, seq, direction)) return false;
-                        heldAfterTheYes = judged.Lease is { } lease && UndoLeaseCheck.IsHeld(lease, UndoHoldsInThisCopy.Now());
+                        heldAfterTheYes = UndoLeaseCheck.IsAnyHeld(judged.Leases, UndoHoldsInThisCopy.Now());
                         return !heldAfterTheYes;
                     }),
                     () => Move(backward, folder, seq),

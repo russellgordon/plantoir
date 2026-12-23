@@ -18828,3 +18828,5 @@ never typed"). What differs here:
   Undo. Never on a timer.
 
 **Pinned** by `DeployFolderTests` and, in a real window, `DeployFolderUiTests`.
+
+**A step with no course (#1127)** that removes course folders (`removeTree` of `courses/<name>`) holds every one of them as a whole course, all or none: `UndoStepLease.Of` answers a list, and `UndoHeldLeases` takes it in one fixed order and lets each go once, in the move and in recovery alike. Its Undo locks every reference course it brings back before the leases go (`ReferenceCourseUpkeep.LockCoursesBroughtBack`).

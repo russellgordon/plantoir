@@ -80,7 +80,7 @@ public sealed class UndoReachTests : IDisposable
         string? root = UndoRecovery.RootOf(step, folder.List.Journal);
 
         Assert.Equal(moved, root);
-        Assert.Equal(moved, UndoStepLease.Of(step, root)!.FolderPath);
+        Assert.Equal(moved, Assert.Single(UndoStepLease.Of(step, root)).FolderPath);
     }
 
     /// <summary>The step's own path wins over a recent carrying the id. MUST FAIL with the recents looked at first.</summary>

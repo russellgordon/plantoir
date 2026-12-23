@@ -36,6 +36,35 @@ public static class ReferenceCourseUpkeep
     }
 
     /// <summary>
+    /// After an Undo of a step with no course (#1127, the mac's
+    /// <c>lockCoursesBroughtBack</c>): every course it brought back whose
+    /// settings on the disk say it is kept for reference, locked again. Its
+    /// caller still holds each of them, off the UI thread. A lock that fails
+    /// is a trail line, never a failed Undo; the next read of the folder
+    /// tries again (<see cref="BringUpToDate"/>).
+    /// </summary>
+    internal static void LockCoursesBroughtBack(string workingFolder, IReadOnlyList<string> courseNames, Action<UndoTrailLine>? trail)
+    {
+        foreach (string courseName in courseNames)
+        {
+            string courseDirectory = Path.Combine(Workspace.CoursesDirectory(workingFolder), courseName);
+            if (CourseRestorer.ReadsAsKeptForReference(courseDirectory) is not { } shownCode) continue;
+            string line;
+            try
+            {
+                ReferenceLock.Outcome outcome = ReferenceLock.Lock(courseDirectory);
+                if (outcome.IsQuiet) continue;
+                line = TrailLine(outcome, shownCode);
+            }
+            catch (Exception error)
+            {
+                line = $"could not lock the pages of {shownCode} again: {error.GetType().Name}";
+            }
+            trail?.Invoke(new UndoTrailLine(ActivityTrail.Event.ReferenceCoursePagesLockedAgain, null, null, line));
+        }
+    }
+
+    /// <summary>
     /// Turns off every deploy a reference course still has set, each section on
     /// its own, so one that will not go does not keep the next one set. One
     /// that will not go is said on the trail, once per launch for each working
