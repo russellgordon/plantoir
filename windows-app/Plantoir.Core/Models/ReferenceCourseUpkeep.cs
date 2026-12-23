@@ -35,33 +35,72 @@ public static class ReferenceCourseUpkeep
         }
     }
 
-    /// <summary>For a test: nothing has been said yet, as after a launch.</summary>
-    internal static void ForgetWhatWasSaid() { }
-
     /// <summary>
-    /// Turns off every deploy a reference course still has set. One that will
-    /// not go is said on the trail, a line for each section still set (#890),
-    /// and nowhere else: the launcher refuses it on its own when it fires, and
-    /// the next read tries again.
+    /// Turns off every deploy a reference course still has set, each section on
+    /// its own, so one that will not go does not keep the next one set. One
+    /// that will not go is said on the trail, once per launch for each working
+    /// folder, course and section (#890; <c>activityTrail.mustRecord</c> →
+    /// <c>oncePerLaunch</c>), and nowhere else: the launcher refuses it on its
+    /// own when it fires, and the next read tries again.
     /// </summary>
     private static void TurnOffItsDeploys(string workingFolder, string courseCode)
     {
-        IReadOnlyList<int> stillSet = [];
-        try
+        IReadOnlyList<int> stillSet;
+        try { stillSet = ScheduledDeployRemoval.ScheduledSections(workingFolder, courseCode); }
+        catch (Exception) { return; }   // nothing was learned, so nothing is said or forgotten
+
+        if (stillSet.Count > 0)
         {
-            stillSet = ScheduledDeployRemoval.ScheduledSections(workingFolder, courseCode);
-            if (stillSet.Count > 0)
-                ScheduledDeployRemoval.TurnOffFirst(workingFolder, courseCode, section: null, TurnedOffBecause);
-        }
-        catch (Exception)
-        {
-            // Asked again: a section turned off before the refusal has its own line already.
-            try { stillSet = ScheduledDeployRemoval.ScheduledSections(workingFolder, courseCode); }
-            catch (Exception) { /* the sections found above are the best there is */ }
+            var refused = new List<int>();
             foreach (int section in stillSet)
-                ActivityTrail.Note(ActivityTrail.Event.ScheduledDeployCouldNotBeTurnedOff,
-                    $"could not turn off: {TurnedOffBecause}", courseCode, section);
+            {
+                try { ScheduledDeployRemoval.TurnOffFirst(workingFolder, courseCode, section, TurnedOffBecause); }
+                catch (Exception) { refused.Add(section); }
+            }
+            stillSet = refused;
         }
+
+        // After every reading, one with nothing set included: that is what forgets.
+        foreach (int section in SectionsToSay(workingFolder, courseCode, stillSet))
+            ActivityTrail.Note(ActivityTrail.Event.ScheduledDeployCouldNotBeTurnedOff,
+                $"could not turn off: {TurnedOffBecause}", courseCode, section);
+    }
+
+    private static readonly object SaidGate = new();
+
+    /// <summary>
+    /// The sections said not to have turned off and still set when last read,
+    /// for each working folder and course. One for the whole app, whichever
+    /// window read the folder; gone when Plantoir closes. Only under <see cref="SaidGate"/>.
+    /// </summary>
+    private static readonly Dictionary<(string Folder, string Course), HashSet<int>> SaidNotTurnedOff = new();
+
+    /// <summary>
+    /// The sections, of those still set after a reading, that have no line yet;
+    /// they are remembered, and every other section of this folder's course is
+    /// forgotten. Both in one step, because two windows can read one folder at once.
+    /// </summary>
+    private static List<int> SectionsToSay(string workingFolder, string courseCode, IReadOnlyList<int> stillSet)
+    {
+        var place = (FolderContainers.FolderIdentifier(workingFolder), courseCode.ToUpperInvariant());
+        var toSay = new List<int>();
+        lock (SaidGate)
+        {
+            SaidNotTurnedOff.TryGetValue(place, out var alreadySaid);
+            foreach (int section in stillSet)
+            {
+                if (alreadySaid is null || !alreadySaid.Contains(section)) toSay.Add(section);
+            }
+            if (stillSet.Count == 0) SaidNotTurnedOff.Remove(place);
+            else SaidNotTurnedOff[place] = [.. stillSet];
+        }
+        return toSay;
+    }
+
+    /// <summary>For a test: nothing has been said yet, as after a launch.</summary>
+    internal static void ForgetWhatWasSaid()
+    {
+        lock (SaidGate) { SaidNotTurnedOff.Clear(); }
     }
 
     /// <summary>

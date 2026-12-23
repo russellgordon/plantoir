@@ -1748,7 +1748,8 @@ this computer.
      what you get back if you skip this does not mention accounts at all.
   6. Under "TTL", set the end date to after the end of your school year -
      next July is a safe choice - or leave it with no end date. An expired
-     token stops your deploys working, with nothing to say why.
+     token stops your deploys working. The next deploy then says the saved
+     token no longer works, and clears it.
   7. Choose "Continue to summary", then "Create Token".
   8. Copy the long code Cloudflare shows you - it is only shown once - and
      paste it below. Nothing appears as you paste; that is normal.

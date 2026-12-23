@@ -4,7 +4,7 @@ Toolchain (#808; the counterpart of the mac's release/check-no-bytecode.sh).
 
     .\check-no-bytecode.ps1 <publish folder>
 
-Plantoir.csproj leaves __pycache__ and .pyc out of the four recipe folders, so
+Plantoir.csproj leaves __pycache__, .pyc and .pyo out of the four recipe folders, so
 this should never fire; it is the release's own proof, read from the PUBLISHED
 tree. publish.ps1 runs it before anything is signed or packaged.
 #>
@@ -21,7 +21,7 @@ foreach ($folder in 'patches', 'scripts', 'support', 'contracts') {
 
 # An unreadable folder stops the check (ErrorActionPreference): nobody has looked in it.
 $found = @(Get-ChildItem -LiteralPath $toolchain -Recurse -Force |
-    Where-Object { $_.Name -eq '__pycache__' -or $_.Extension -eq '.pyc' })
+    Where-Object { $_.Name -eq '__pycache__' -or $_.Extension -in '.pyc', '.pyo' })
 if ($found.Count -gt 0) {
     foreach ($item in $found) { Write-Host "  $($item.FullName)" }
     Write-Host "The published folder's Toolchain carries compiled Python. Delete those from the checkout and from the publish folder, then publish again." -ForegroundColor Red

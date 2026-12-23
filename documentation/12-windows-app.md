@@ -1714,9 +1714,10 @@ destination (#668)", and the rules are `contracts/app-rules.json` →
   documentation/09-mac-app.md, the problem report's redaction). On the window's side the console is the teacher's own; what
   it writes to disk already went through `LogRedactor` (the run transcripts,
   `ProblemReportStore.SaveRunTranscript`, and the trail), so the new rule
-  covers them too. A scheduled Cloudflare leg's output goes to a temporary
-  file in `scheduledolder-problems` that the wrapper deletes after reading
-  one marker from it; it is not redacted, and does not outlive the run.
+  covers them too. A scheduled run's output is captured in a
+  temporary file in `scheduled\folder-problems`, added to the schedule's own
+  log, `Logs\<task name>.log`, and then deleted. That log is kept and is not
+  redacted (Russell's ruling on #786); it is not part of a problem report.
   **Two more rules since step 0 of v2.0.0** (2026-11-13, the mac's #709,
   owed under #824 item 4 and taken early because the difference was live):
   `urlUserinfo`, before `emailAddress`, which until then took the password
