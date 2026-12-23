@@ -18864,7 +18864,8 @@ carry no such check.
 XCTest only while a process that is Plantoir AND names that test's own
 folders is running, and what is waited for is that process's exit, not the
 proxy's state: a proxy whose copy has gone may report one somebody else
-opened from the same build. A leftover process is signalled only while its
+opened from the same build. If the kernel's process list cannot be read, the
+folders are left and the console says so. A leftover process is signalled only while its
 start time is the one it was found with, and is still given its ten seconds
 when the kernel has no `kqueue` to spare. A running copy that gives no bundle
 path is refused before a launch, like one from the build folder. One gap is

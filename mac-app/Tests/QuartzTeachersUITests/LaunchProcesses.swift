@@ -145,6 +145,23 @@ enum LaunchProcesses {
         return copies
     }
 
+    /// True when the kernel's answers can be trusted to say that a process is
+    /// NOT running: a read that failed gives an empty list, which looks the
+    /// same as "none" (#985). This runner is always running, so a list
+    /// without it, or no arguments for it, is a failed read.
+    static func canBeRead() -> Bool {
+        return showThisRunner(
+            processIdentifiers: processIdentifiersOfThisAccount(),
+            ownArguments: arguments(ofProcess: getpid())
+        )
+    }
+
+    /// `canBeRead`'s rule, apart from the reads, so a test can give it a
+    /// failed one.
+    static func showThisRunner(processIdentifiers: [Int32], ownArguments: [String]) -> Bool {
+        return processIdentifiers.contains(getpid()) && ownArguments.isEmpty == false
+    }
+
     /// True when the arguments are those of Plantoir itself: the program,
     /// which comes first, is the app's own executable.
     static func isPlantoir(_ arguments: [String]) -> Bool {

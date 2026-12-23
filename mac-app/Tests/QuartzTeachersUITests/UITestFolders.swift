@@ -264,23 +264,29 @@ final class UITestFolders: NSObject, XCTestObservation, Sendable {
         // running. If it has already gone, XCTest's proxy may be reporting a
         // copy somebody else opened from the same build, and `terminate()`
         // would end that one (#985).
+        // Asked again before each proxy, because the one before it may have
+        // been this test's last copy.
         let ownCopies: [Int32] = LaunchProcesses.copiesOfPlantoir(naming: launchFolderPaths)
-        if ownCopies.isEmpty == false {
-            for application in applications {
-                if application.state != .notRunning {
-                    application.terminate()
-                }
+        for application in applications {
+            if LaunchProcesses.copiesOfPlantoir(naming: launchFolderPaths).isEmpty {
+                break
+            }
+            if application.state != .notRunning {
+                application.terminate()
             }
         }
         // The process's own exit, not the proxy's state, for the same reason.
         let deadline: Date = Date().addingTimeInterval(UITestFolders.quitTimeout)
-        let everyAppHasGone: Bool = LaunchProcesses.waitForExit(of: ownCopies, until: deadline).isEmpty
+        let ownCopiesHaveExited: Bool = LaunchProcesses.waitForExit(of: ownCopies, until: deadline).isEmpty
+        // Processes that could not be read are not an app that has gone: the
+        // folders are left. A test that launched nothing has no app to wait for.
+        let everyAppHasGone: Bool = ownCopiesHaveExited && (applications.isEmpty || LaunchProcesses.canBeRead())
         if everyAppHasGone == false {
             var paths: [String] = []
             for folderURL in folders {
                 paths.append(folderURL.path)
             }
-            print("UITestFolders left \(folders.count) folder(s) because the app under test did not quit: \(paths)")
+            print("UITestFolders left \(folders.count) folder(s) because the app under test did not quit, or whether it had could not be read: \(paths)")
             return
         }
         // Then what the app started and a terminate() left running (a model

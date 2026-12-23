@@ -170,6 +170,14 @@ final class UITestFoldersTests: XCTestCase {
         XCTAssertEqual(LaunchProcesses.copiesOfPlantoir(naming: [stateURL.path]), [])
     }
 
+    /// A list that could not be read is never taken for "the app has gone"
+    /// (#985).
+    func testAFailedReadIsNotAnAppThatHasGone() {
+        XCTAssertTrue(LaunchProcesses.canBeRead())
+        XCTAssertFalse(LaunchProcesses.showThisRunner(processIdentifiers: [], ownArguments: ["runner"]))
+        XCTAssertFalse(LaunchProcesses.showThisRunner(processIdentifiers: [getpid()], ownArguments: []))
+    }
+
     /// A process is signalled only while it is the one that was found: the
     /// same id with another start time is another process (#985).
     func testALaterProcessWithTheSameIdIsNotTheOneFound() throws {
