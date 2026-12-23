@@ -7,8 +7,10 @@ course; `verify.sh` was not run.
 - #938: `test_geogebra.py` red 2 of 43 on the old scans, then green;
   `check_geogebra_rules_against_the_site.py` passes in the image with the two
   new cases (19). The figures' scan keeps all four spaced openers: no gap.
-- #1058: `task_boxes.mjs` red (342.6 against 318.6 px), then level, on a
-  section first built by `dev` and rebuilt without `--full-rebuild`. The
+- #1058: `task_boxes.mjs` red (342.6 against 318.6 px), then level. Each
+  build here was a new section (the work copy lives in the container, which
+  was removed each time), so a section made by a released version is covered
+  by the wiring test alone, for #1058, #1081 and #703 alike. The
   made-up course has no verify fixture, so that check's storage step fails on
   both sites alike; the gate runs it on the real fixture.
 - #1081: `check_video_rules_against_the_site.py` red on 3 of 5 forms, then

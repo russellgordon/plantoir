@@ -686,12 +686,12 @@ as a cursor jump, so it has nothing to do here.
 ### A running preview does not follow edits (#671)
 
 On either platform an edit reaches the preview on the next Preview: nothing
-re-merges `courses/` while a preview serves. Windows ALSO carries a Quartz
+re-merges `courses/` while a preview serves. Windows ALSO carried a Quartz
 v4.5.0 fault the mac cannot meet — its watcher reports backslash paths, so
-an edit to the merged copy is seen but no page is re-emitted, and a file
-that vanishes before Quartz copies it kills the serve. Not reachable by a
-teacher today, not patched in 1.9.0 (#703 is the follow-up); the
-measurements and the exact patch are in [05 → A running preview does not
+an edit to the merged copy was seen but no page was re-emitted — and a file
+that vanished before Quartz read it killed the serve. Neither is reachable
+by a teacher today; both are patched in v2.0.0 (#703), not yet run again on
+Windows as built. The measurements and the patch are in [05 → A running preview does not
 follow edits](05-build-pipeline.md#a-running-preview-does-not-follow-edits-671).
 
 ---
