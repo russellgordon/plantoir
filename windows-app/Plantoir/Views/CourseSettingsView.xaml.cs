@@ -124,7 +124,7 @@ public sealed partial class CourseSettingsView : UserControl
 
     /// <summary>
     /// Lets go of the static notices this view listens to (a Rename folder's
-    /// and an Undo's). Called from Unloaded and from
+    /// and the quit's). Called from Unloaded and from
     /// <c>MainWindow.Closed</c>, which does not rely on WinUI raising Unloaded
     /// when a window closes (#899 W8b-19b review 1, MEDIUM 1). Safe twice: a
     /// second call finds nothing to let go of.
@@ -159,9 +159,6 @@ public sealed partial class CourseSettingsView : UserControl
         // window, greys or frees the Unit word's Rename….
         if (listen) CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
         else CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
-        // #949 E2b: and an Undo or Redo of this copy moving the course.
-        if (listen) CourseActivity.UndoHoldsChanged += OnFolderRenameChanged;
-        else CourseActivity.UndoHoldsChanged -= OnFolderRenameChanged;
     }
 
     private void OnFolderRenameChanged() => DispatcherQueue?.TryEnqueue(() =>
@@ -1057,7 +1054,7 @@ public sealed partial class CourseSettingsView : UserControl
     /// every list — a disk walk per row, on the UI thread, for an answer that
     /// cannot change between two rows of the same pass. Everything that DOES
     /// change it goes through <see cref="BuildForm"/> anyway: the constructor,
-    /// <see cref="RebuildProtectedRows"/> and after any list edit or
+    /// and <see cref="RebuildProtectedRows"/> after any list edit or
     /// tick. The one thing it cannot see is the disk changing underneath —
     /// a folder made in Obsidian while this page is open — which the next tick
     /// picks up.</para>

@@ -92,7 +92,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("SectionDetailView.xaml.cs", "RaiseTheProblemsAlertIfDueAsync", "decides whether Preview Again is offered; the press refuses"),
         ("SectionDetailView.xaml.cs", "RepairFromTheProblemsTabAsync", "decides whether Preview Again is offered; the press refuses"),
         ("AssistWindow.xaml.cs", "Begin", "the assistant's (19a3)"),
-        ("CourseSettingsView.xaml.cs", "AfterAWrite", "says what a write already made has to say (#986); a change waits for a rename in SettingsAutosave"),
+        ("CourseSettingsView.xaml.cs", "SayWhatThereIsToDo", "says what a write already made has to say (#986); a change waits for a rename in SettingsAutosave"),
         ("StartOfYearDialog.cs", "OfferAsync", "Restore Course's press refuses in StartOfYearRestoreOffer"),
     ];
 

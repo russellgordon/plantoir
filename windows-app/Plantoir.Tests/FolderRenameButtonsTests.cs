@@ -281,7 +281,7 @@ public sealed class FolderRenameButtonsTests : IDisposable
 
     /// <summary>
     /// 19b review 1, MEDIUM 1: Course Settings lets go of the change notice
-    /// (and the Account ID's, which shares its lifetime) through ONE function,
+    /// through ONE function,
     /// safe to call twice, from its Unloaded and from the window's close.
     /// </summary>
     [Fact]
@@ -289,14 +289,14 @@ public sealed class FolderRenameButtonsTests : IDisposable
     {
         string settings = ViewSource("Views", "CourseSettingsView.xaml.cs");
         string letGo = LetGoBody(settings);
-        Assert.Contains("ListenForTheAccount(false);", letGo);
+        Assert.Contains("ListenForOtherActions(false);", letGo);
         Assert.Contains("StopFollowingTheQuit();", letGo);
         Assert.Contains("if (!IsLoaded) LetGo();", settings);
         // Safe twice: a second let-go finds nothing to undo.
-        Assert.Contains("if (listen == _listeningForTheAccount) return;", settings);
+        Assert.Contains("if (listen == _listeningForOtherActions) return;", settings);
         Assert.Contains("if (_followTheQuit is null) return;", settings);
         Assert.Equal(1, Count(settings, "CourseActivity.FolderRenameChanged -="));
-        Assert.Equal(1, Count(settings, "ListenForTheAccount(false)"));
+        Assert.Equal(1, Count(settings, "ListenForOtherActions(false)"));
         // 20b review 1, LOW 1: the quit's notice is dropped in ONE place, the
         // function LetGo and the sheet's closing both call.
         Assert.Equal(1, Count(settings, "HasGoneAheadChanged -="));

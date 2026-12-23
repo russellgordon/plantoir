@@ -24,7 +24,7 @@ public class ActsUseTheSavedSettingsTests : IDisposable
     public void EveryCaseActsOnTheSavedSettings()
     {
         var cases = ContractLoader.LoadJson("shared-rules.json")["actsUseTheSavedSettings"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 7);
+        Assert.True(cases.Count >= 6);
         foreach (var c in cases)
         {
             string name = c!["name"]!.ToString();

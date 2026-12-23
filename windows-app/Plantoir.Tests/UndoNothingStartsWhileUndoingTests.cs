@@ -229,13 +229,22 @@ public sealed class UndoNothingStartsWhileUndoingTests : IDisposable
         Assert.Contains("CourseActivity.SectionIsBeingUndone(", view);
     }
 
+    /// <summary>A change made in Course Settings waits for the Undo (#986), and is written once it ends.</summary>
     [Fact]
-    public void CourseSettingsSaveWaitsWhileAnyPartOfTheCourseIsUndone()
+    public async Task AChangeInCourseSettingsWaitsWhileAnyPartOfTheCourseIsUndone()
     {
-        string view = WindowsSource("Plantoir", "Views", "CourseSettingsView.xaml.cs");
-        Assert.Contains("CourseActivity.CourseIsBeingUndone(", view);
-        Assert.Contains("CourseActivity.UndoHoldsChanged += OnFolderRenameChanged;", view);
-        Assert.Contains("CourseActivity.UndoHoldsChanged -= OnFolderRenameChanged;", view);
+        Assert.Null(CourseActivity.UntilNothingElseChangesTheCourse(_folder, Code));
+        var lease = new UndoStepLease(_folder, Code, 1);
+        CourseActivity.BeginUndoMove(lease);
+        Task? waits;
+        try
+        {
+            waits = CourseActivity.UntilNothingElseChangesTheCourse(_folder, Code);
+            Assert.NotNull(waits);
+            Assert.False(waits!.IsCompleted);
+        }
+        finally { CourseActivity.EndUndoMove(lease); }
+        await waits.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
     /// <summary>

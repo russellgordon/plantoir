@@ -567,6 +567,7 @@ public sealed class SettingsAutosaveTests : IDisposable
             _autosave.EditEnded("name");   // Return: the field keeps the keyboard
         });
         Assert.Single(_alerts);
+        _tryAgain.Clear();   // said as the field was typed in, before anything failed
 
         await InTheWindow(() => Set("show_reading_time", true));
         Assert.True((bool)OnDisk()["show_reading_time"]!);
