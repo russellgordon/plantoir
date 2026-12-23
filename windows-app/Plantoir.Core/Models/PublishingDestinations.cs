@@ -83,7 +83,10 @@ public static class PublishingDestinations
     public static IReadOnlyList<NoticePart> CloudflareNotice(string? cloudflareAccountId, bool accountIdMayWait)
     {
         var parts = new List<NoticePart>();
-        if (CourseConfiguration.CloudflareAccountProblem(cloudflareAccountId ?? "") is { } problem)
+        // Course Settings says nothing about a MISSING one: "Not set yet" and
+        // Open Settings… stand alone (#986, courseSettingsWording.missingAccountID).
+        bool saysIt = true;
+        if (saysIt && CourseConfiguration.CloudflareAccountProblem(cloudflareAccountId ?? "") is { } problem)
         {
             parts.Add(new NoticePart(problem + " ", Caution: true));
             if (accountIdMayWait && AccountIdIsMissing(cloudflareAccountId))

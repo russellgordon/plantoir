@@ -236,7 +236,7 @@ public sealed class CourseRestoreGreysTests : IDisposable
     {
         string section = WindowsSource("Plantoir", "Views", "SectionDetailView.xaml.cs");
         Assert.Contains("CourseActivity.LongChangeMenuReason(renamingIn, _course.Code)", section);
-        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held)", section);
+        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held,", section);
         Assert.Contains("SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held)", section);
         string settings = WindowsSource("Plantoir", "Views", "CourseSettingsView.xaml.cs");
         Assert.Contains("SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? \"\", held is not null, held)", settings);

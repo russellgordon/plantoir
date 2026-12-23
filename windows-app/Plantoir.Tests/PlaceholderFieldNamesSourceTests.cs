@@ -92,11 +92,10 @@ public class PlaceholderFieldNamesSourceTests
         Assert.Contains("AutomationProperties.SetName(footerBox, \"Footer\");", View("NewCourseDialog.cs"));
     }
 
+    /// <summary>Not a box since #986, and still named: the trail both deploy folders are drawn by.</summary>
     [Fact]
-    public void BothDeployFolderBoxesAreFolder()
+    public void BothDeployFolderTrailsAreFolder()
     {
-        string source = View("PublishingChoiceView.cs");
-        Assert.Contains("AutomationProperties.SetName(_pathBox, \"Folder\");", source);
-        Assert.Contains("AutomationProperties.SetName(folderBox, \"Folder\");", source);
+        Assert.Contains("new FolderTrail { Identifier = trailId, SpokenName = \"Folder\",", View("PublishingChoiceView.cs"));
     }
 }
