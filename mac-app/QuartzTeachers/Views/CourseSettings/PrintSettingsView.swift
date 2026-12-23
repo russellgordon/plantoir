@@ -52,6 +52,7 @@ struct PrintSettingsView: View {
         TextField(CourseSettingsWording.printingSchoolName, text: $configuration.printSchoolName)
             .borderedTextField()
             .accessibilityIdentifier("printSchoolNameField")
+            .writtenWhenTheEditEnds("print_school_name")
 
         VStack(alignment: .leading, spacing: 4) {
             Text(CourseSettingsWording.printingBlanks)

@@ -60,6 +60,12 @@ class Course: Identifiable {
         return CourseActivity.courseIsBeingUndone(folderPath: workingFolderPath, courseCode: code)
     }
 
+    /// Whether a finished change in Course Settings waits (#986): a rename,
+    /// a restore or an Undo is changing the same course.
+    var settingsWaitForAnotherAction: Bool {
+        return isRenamingAFolder || isBeingRestored || isRenamingItsUnitWord || isBeingUndone
+    }
+
     var id: String {
         return code
     }

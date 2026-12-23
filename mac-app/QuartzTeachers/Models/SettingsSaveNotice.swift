@@ -420,6 +420,11 @@ struct SettingsSaveNotice: Equatable {
             }
         }
 
+        if !result.settingsWritten.isEmpty {
+            // Which settings, by key, never what they hold (#986).
+            line += "; changed: " + result.settingsWritten.joined(separator: ", ")
+        }
+
         if !result.keptFromElsewhere.isEmpty {
             line += "; kept what another window or a build had changed ("
                 + result.keptFromElsewhere.joined(separator: ", ") + ")"

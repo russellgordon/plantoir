@@ -150,6 +150,7 @@ struct SectionSettingsView: View {
                             .borderedTextField()
                             .autocorrectionDisabled()
                             .accessibilityIdentifier("customDomainField-section\(sectionNumber)-\(destination.type)")
+                            .writtenWhenTheEditEnds("custom_domains")
                             if let problem = customDomainProblem(forDestinationType: destination.type) {
                                 StatusColour.warning.sentence(problem)
                                     .font(.caption)

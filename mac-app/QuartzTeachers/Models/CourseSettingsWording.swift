@@ -51,7 +51,17 @@ enum CourseSettingsWording {
     /// printablePages.footer).
     nonisolated static let printingSampleTitle: String = "Page title"
 
+    /// The alert's text when a change could not be written, after a second
+    /// try (#986; savingSettings.whenAChangeIsWritten).
+    nonisolated static let couldNotBeSavedMessage: String =
+        "Make sure your working folder is available and has free space, then try again."
+
     // MARK: - Functions
+
+    /// That alert's title; `course` is the code as the teacher sees it.
+    nonisolated static func couldNotBeSavedTitle(course: String) -> String {
+        return "The settings for " + course + " couldn’t be saved."
+    }
 
     /// The words for one print place (`CourseConfiguration.printPlaces`).
     nonisolated static func printingPlace(_ place: String) -> String {

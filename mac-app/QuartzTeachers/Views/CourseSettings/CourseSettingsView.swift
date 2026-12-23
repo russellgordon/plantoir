@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The settings editor for one course: the same choices the setup wizard
-/// offers, presented as a form. Save writes `course_config.json` — the file
-/// the command-line scripts read — and Cancel reverts to the last save.
+/// offers, presented as a form. Each finished change is written to
+/// `course_config.json`, the file the command-line scripts read, at once
+/// (#986, `SettingsAutosave`).
 struct CourseSettingsView: View {
 
     // MARK: - Stored properties
@@ -28,10 +29,6 @@ struct CourseSettingsView: View {
     /// Create and Open while the Undo list is busy (#899 mac-c): greyed
     /// with a small spinner until the page is made.
     @State var howITeachWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
-
-    /// A Save that stopped part way and could not be finished at once: the
-    /// alert offering to put it back (#899, fix round one).
-    @State var putBackOffer: SettingPutBackOffer?
 
     /// The renames this page owns, one per folder list that renames
     /// (#899 U4b2-8): halted while they only plan when the page goes away.
@@ -76,6 +73,7 @@ struct CourseSettingsView: View {
                         // form VoiceOver read only the value (#993, D40).
                         .accessibilityLabel(Text("Course name"))
                         .accessibilityIdentifier("courseNameField")
+                        .writtenWhenTheEditEnds("course_name")
 
                     if configuration.isClub {
                         TextField("Short label beside emoji (clubs, ≤ 12 characters)", text: $configuration.customShortName)
@@ -85,6 +83,7 @@ struct CourseSettingsView: View {
                             // name (#993, the second review).
                             .accessibilityLabel(Text("Short label beside emoji"))
                             .accessibilityIdentifier("customShortNameField")
+                            .writtenWhenTheEditEnds("custom_short_name")
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
@@ -490,11 +489,27 @@ struct CourseSettingsView: View {
             }
             .padding(12)
         }
-        .settingPutBackAlert(offer: $putBackOffer) { answer, shown in
+        .environment(\.settingsAutosave, settingsSession.autosave(for: course))
+        // The ONE place a change is noticed (#986): every control's binding
+        // ends in these values. One action changes them in one go, however
+        // many settings it touches. It looks once as it appears, too: the
+        // settings may have changed while Planning was shown.
+        .onChange(of: NSDictionary(dictionary: course.configuration.values), initial: true) {
+            settingsSession.autosave(for: course).valuesChanged()
+        }
+        .alert(
+            CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode),
+            isPresented: Bindable(settingsSession).couldNotBeSaved
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(CourseSettingsWording.couldNotBeSavedMessage)
+        }
+        .settingPutBackAlert(offer: Bindable(settingsSession).putBackOffer) { answer, shown in
             if answer == .notNow {
                 ActivityTrail.note(.settingsCouldNotBeSaved, SettingStopTrail.notNow(setting: shown.setting, course: course.code))
             }
-            if answer == .putItBack, let refused = CourseSettingsView.putBack(shown, course: course) {
+            if answer == .putItBack, let refused = putBackKeepingWhatIsTyped(shown) {
                 saveProblem = refused
             }
         }
@@ -585,6 +600,12 @@ struct CourseSettingsView: View {
         nonmutating set { settingsSession.saveNotice = newValue }
     }
 
+    /// The offer to put back a write that stopped part way; see the session.
+    var putBackOffer: SettingPutBackOffer? {
+        get { return settingsSession.putBackOffer }
+        nonmutating set { settingsSession.putBackOffer = newValue }
+    }
+
     /// Whether `settings save held back` has been written on this visit to
     /// the course; see the session.
     var heldBackWasNoted: Bool {
@@ -657,25 +678,11 @@ struct CourseSettingsView: View {
         }
     }
 
-    /// The first problem with where this course publishes, as this window
-    /// has it set now — shown under Deploying whatever else is happening.
-    var destinationProblem: SaveEnablement.DestinationProblem? {
-        return SaveEnablement.destinationProblem(
-            for: course.configuration, cloudflareAccountID: AppSettings.shared.cloudflareAccountID
-        )
-    }
-
-    /// The problem that holds Save back, or nil. A destination that cannot
-    /// be reached must not reach disk — but only an edit that CHANGES where
-    /// the course publishes can put it there. A destination already broken
-    /// on disk (a folder from another Mac, a Cloudflare course on a Mac
-    /// with no account ID) no longer blocks saving a section's colour
-    /// scheme: that block was the likeliest real cause of #373.
+    /// Nothing holds a change back any more (#986): a destination with
+    /// something missing is written like any other choice, and Deploying says
+    /// what is missing beside the control.
     var holdingProblem: SaveEnablement.DestinationProblem? {
-        return SaveEnablement.holdingProblem(
-            destinationProblem: destinationProblem,
-            destinationsChanged: course.configuration.deployDestinationsDifferFromSaved
-        )
+        return nil
     }
 
     var saveIsEnabled: Bool {
@@ -894,6 +901,7 @@ struct CourseSettingsView: View {
     /// `afterwards` runs once the Save has ended, saved or not.
     func save(afterwards: @escaping @MainActor () -> Void = {}) {
         saveWait.start {
+            await settingsSession.autosave(for: course).untilEverythingIsWritten()
             await saveNow()
             afterwards()
         }
@@ -907,11 +915,39 @@ struct CourseSettingsView: View {
             saveProblem = CourseActivity.folderRenameIsUnderWay(course: course.displayCode)
             return
         }
-        saveProblem = nil
-        if let holdingProblem {
-            saveProblem = holdingProblem.sentence
-            return
+        if case .failed(let error) = await writeSettings(only: nil) {
+            if case .refused? = error as? JournaledStepError {
+                saveProblem = "Could not save: " + JournaledStepError.notMade.localizedDescription
+            } else {
+                saveProblem = "Could not save: \(error.localizedDescription)"
+            }
+            ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — " + error.localizedDescription)
         }
+    }
+
+    /// Writes one finished change as one step (#986), for the autosave,
+    /// which decides when, tries a failure again and says so if it must.
+    func writeAFinishedChange(_ change: SettingsAutosave.Change) async -> SettingsAutosave.Outcome {
+        let saved: [String: Any] = course.configuration.savedValues
+        if change.folders.isEmpty && NSDictionary(dictionary: change.applied(to: saved)).isEqual(to: saved) {
+            // The file was read again, or a change was taken back before it
+            // was written: nothing to write, no step, no trail line.
+            return .done
+        }
+        let outcome: SettingsAutosave.Outcome = await writeSettings(only: change)
+        if case .failed(let error) = outcome {
+            for folder in change.folders {
+                folder.problem = error
+            }
+        }
+        return outcome
+    }
+
+    /// Writes this copy's settings, or only one change to them, as ONE step,
+    /// with the notice and the trail line for what was written. What it
+    /// could not do and has not said itself is `.failed`.
+    func writeSettings(only change: SettingsAutosave.Change?) async -> SettingsAutosave.Outcome {
+        saveProblem = nil
         // The file's bytes before this Save: which settings a Save that
         // cannot finish would put back, and what they held (#899).
         let bytesBefore: Data? = try? Data(contentsOf: course.configFileURL)
@@ -932,8 +968,22 @@ struct CourseSettingsView: View {
             var hiddenAfter: [String] = []
             var printingAfter: SettingsSaveNotice.PrintingSnapshot? = nil
             var scheduledDeploysAtSave: [SettingsSaveNotice.ScheduledDeployAtSave] = []
+            // A folder added is made in the same step as its name reaches
+            // the list, and the step is Add Folder's (#986).
+            let addedFolders: [SettingsAutosave.AddedFolder] = change?.folders ?? []
+            var foldersMade: [FolderScaffold.Outcome] = []
             let result: CourseConfiguration.WriteResult = try await course.configuration.writeAsOneStepOffTheMainActor(
-                to: course.configFileURL, madeBy: UndoStepMaker.sheet("saveCourseSettings"),
+                to: course.configFileURL,
+                madeBy: UndoStepMaker.sheet(addedFolders.isEmpty ? "saveCourseSettings" : "addFolder"),
+                only: change,
+                planningAlso: { (step: JournaledStep) in
+                    foldersMade = []
+                    for folder in addedFolders {
+                        foldersMade.append(planFoldersOnDisk(
+                            named: folder.name, scope: folder.scope, created: SectionAdder.timestamp(), into: step
+                        ))
+                    }
+                },
                 whileTheFileIsShown: {
                     hiddenAfter = course.configuration.hiddenItems
                     printingAfter = SettingsSaveNotice.PrintingSnapshot(course.configuration)
@@ -947,6 +997,13 @@ struct CourseSettingsView: View {
                     )
                 }
             )
+            for (index, folder) in addedFolders.enumerated() {
+                folder.made = foldersMade[index]
+                noteFoldersMade(folder.name, scope: folder.scope, outcome: foldersMade[index])
+            }
+            if change != nil && result.settingsWritten.isEmpty {
+                return .done
+            }
             let notice: SettingsSaveNotice? = SettingsSaveNotice.afterSave(
                 folderPath: workingFolderPath,
                 courseCode: course.code,
@@ -969,18 +1026,25 @@ struct CourseSettingsView: View {
                 printingBefore: printingBefore,
                 printingAfter: printingAfter
             ))
-            didJustSave = true
-            Task {
-                try? await Task.sleep(for: .seconds(3))
-                didJustSave = false
+            if change == nil {
+                didJustSave = true
+                Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    didJustSave = false
+                }
             }
+            return .done
         } catch JournaledStepError.couldNotFinish(let seq, _) {
             // Stopped part way and could not be finished at once: offered
             // to be put back, never a sentence naming the file (#899).
+            // Only what this write asked for: what is half typed, or waits
+            // its turn, is no part of the offer (#986).
             putBackOffer = CourseSettingsView.putBackOffer(
-                seq: seq, before: bytesBefore ?? Data(), wanted: course.configuration.values
+                seq: seq, before: bytesBefore ?? Data(),
+                wanted: change?.applied(to: course.configuration.savedValues) ?? course.configuration.values
             )
             ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — stopped part way, offered to put back")
+            return .stoppedPartWay
         } catch {
             // A refusal never names the file to a teacher (#899, the
             // settings sweep's LOW A2): it is the course's settings file
@@ -991,12 +1055,10 @@ struct CourseSettingsView: View {
                 saveProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.saveCourseSettings(
                     course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
                 ))
-            } else if case .refused? = error as? JournaledStepError {
-                saveProblem = "Could not save: " + JournaledStepError.notMade.localizedDescription
-            } else {
-                saveProblem = "Could not save: \(error.localizedDescription)"
+                ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — " + error.localizedDescription)
+                return .refused
             }
-            ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — " + error.localizedDescription)
+            return .failed(error)
         }
     }
 
@@ -1065,6 +1127,17 @@ struct CourseSettingsView: View {
             return nil
         }
         return "Could not save: " + JournaledStepError.notMade.localizedDescription
+    }
+
+    /// Put It Back, with what is being typed left in its field (#986).
+    func putBackKeepingWhatIsTyped(_ offer: SettingPutBackOffer) -> String? {
+        let keysBeingTyped: Set<String> = settingsSession.autosave(for: course).keysBeingTyped
+        let onScreen: [String: Any] = course.configuration.values
+        let refused: String? = CourseSettingsView.putBack(offer, course: course)
+        for key in keysBeingTyped {
+            course.configuration.values[key] = onScreen[key]
+        }
+        return refused
     }
 
     /// The answer to a rename's alert (#899, the settings sweep's MEDIUM),
@@ -1221,8 +1294,10 @@ struct CourseSettingsView: View {
         ActivityTrail.note(.itemExcluded, "excluded " + trailWord(for: scope) + " folder " + name + " in " + course.code)
     }
 
-    /// A folder name added back to a list is taken out of `excluded_items`.
+    /// A folder name added back to a list is taken out of `excluded_items`,
+    /// and its folder is made in the step that writes the name (#986).
     func folderWasAdded(_ name: String, scope: FolderScope) {
+        settingsSession.autosave(for: course).folderWasAdded(name, scope: scope)
         if course.configuration.reinclude(name, inScope: scope.exclusionKey) {
             ActivityTrail.note(.itemReincluded, "re-included " + trailWord(for: scope) + " folder " + name + " in " + course.code)
         }
@@ -1632,15 +1707,31 @@ struct CourseSettingsView: View {
     }
 
     /// `noticeAfterFolderChange(_, change: .added, ...)` from Add's press
-    /// (#899 u7-11b-3): the folders made in a step that waits for the Undo
-    /// list off the main actor, the add popover open meanwhile.
+    /// (#899 u7-11b-3): the folders made, with the name in its list, in the
+    /// one step of the autosave's write (#986), the add popover open
+    /// meanwhile.
     func noticeAfterAddingAFolder(_ name: String, scope: FolderScope) async -> String? {
-        let outcome: FolderScaffold.Outcome = await createFoldersOnDiskOffTheMainActor(named: name, scope: scope)
-        return noticeAfterFoldersMade(name, scope: scope, outcome: outcome)
+        let added: SettingsAutosave.AddedFolder = await settingsSession.autosave(for: course)
+            .untilTheFolderIsMade(name, scope: scope)
+        if let made = added.made {
+            return noticeOfFoldersMade(name, outcome: made)
+        }
+        if let problem = added.problem {
+            ActivityTrail.note(.actionMetAnError, CourseSettingsView.foldersNotMadeTrailLine(
+                name: name, courseCode: course.code, scope: scope, error: problem
+            ))
+        }
+        return nil
     }
 
     /// The trail line and the notice once a folder's folders are made.
     func noticeAfterFoldersMade(_ name: String, scope: FolderScope, outcome: FolderScaffold.Outcome) -> String? {
+        noteFoldersMade(name, scope: scope, outcome: outcome)
+        return noticeOfFoldersMade(name, outcome: outcome)
+    }
+
+    /// The trail line once a folder's folders are made.
+    func noteFoldersMade(_ name: String, scope: FolderScope, outcome: FolderScaffold.Outcome) {
         if outcome.foldersCreated > 0 {
             ActivityTrail.note(
                 .folderCreated,
@@ -1648,6 +1739,12 @@ struct CourseSettingsView: View {
                     name: name, courseCode: course.code, scope: scope, outcome: outcome
                 )
             )
+        }
+    }
+
+    /// What the teacher is told once a folder's folders are made.
+    func noticeOfFoldersMade(_ name: String, outcome: FolderScaffold.Outcome) -> String? {
+        if outcome.foldersCreated > 0 {
             return SpecialNames.addCreatesTheFolderMessage(name: name)
         }
         return nil
@@ -1708,25 +1805,6 @@ struct CourseSettingsView: View {
         return planned.outcome
     }
 
-    /// `createFoldersOnDisk` from Add's press (#899 u7-11b-3): the same
-    /// plan, its step made off the main actor (`makeOffTheMainActor()`).
-    func createFoldersOnDiskOffTheMainActor(
-        named name: String, scope: FolderScope, created: String = SectionAdder.timestamp()
-    ) async -> FolderScaffold.Outcome {
-        guard let planned = planFoldersOnDisk(named: name, scope: scope, created: created) else {
-            return FolderScaffold.Outcome()
-        }
-        do {
-            try await planned.step.makeOffTheMainActor()
-        } catch {
-            ActivityTrail.note(.actionMetAnError, CourseSettingsView.foldersNotMadeTrailLine(
-                name: name, courseCode: course.code, scope: scope, error: error
-            ))
-            return FolderScaffold.Outcome()
-        }
-        return planned.outcome
-    }
-
     /// The trail's line when Add Folder's step is refused or fails (the
     /// u7-11b-3 review, LOW 1): the list busy past its wait, or a write
     /// that failed. The name stays in the list and nothing is made; the
@@ -1744,11 +1822,29 @@ struct CourseSettingsView: View {
         )
     }
 
-    /// The folders a new name needs, planned into one step with their
-    /// pages; nil when every folder is already there.
+    /// The folders a new name needs, planned into a step of their own; nil
+    /// when every folder is already there.
     func planFoldersOnDisk(
         named name: String, scope: FolderScope, created: String
     ) -> (step: JournaledStep, outcome: FolderScaffold.Outcome)? {
+        let step: JournaledStep = JournaledStep(
+            course: course, section: nil, maker: UndoStepMaker.sheet("addFolder"), holds: "course"
+        )
+        let outcome: FolderScaffold.Outcome = planFoldersOnDisk(named: name, scope: scope, created: created, into: step)
+        if outcome.foldersCreated == 0 {
+            return nil
+        }
+        return (step: step, outcome: outcome)
+    }
+
+    /// The folders a new name needs, planned into `step` with their pages:
+    /// each folder made whole with its two pages, as one `createTree`, all
+    /// of them or none (#899 U4a). From Add's press the step also holds the
+    /// list's own change (#986). Nothing is planned for a folder already
+    /// there.
+    func planFoldersOnDisk(
+        named name: String, scope: FolderScope, created: String, into step: JournaledStep
+    ) -> FolderScaffold.Outcome {
         let sectionNumbers: [Int] = course.configuration.sectionNumbers
         let locations: [URL] = SpecialFolderRenamer.folderLocations(
             named: name, scope: scope,
@@ -1765,7 +1861,7 @@ struct CourseSettingsView: View {
             newFolders.append(location)
         }
         if newFolders.isEmpty {
-            return nil
+            return FolderScaffold.Outcome()
         }
         let pages: [FolderScaffold.Page] = FolderScaffold.pages(
             forFolderNamed: name,
@@ -1775,18 +1871,9 @@ struct CourseSettingsView: View {
             created: created,
             template: FolderScaffold.bundledTemplate()
         )
-        // ONE step on the list (#899 U4a): each folder made whole with its
-        // two pages, as one `createTree`, all of them or none. The list's own
-        // change is Save's, in Save's step. A genuine failure makes nothing,
-        // and shows up as the folder simply not being there, which the
-        // build's own checks already report in the teacher's own terms.
-        let step: JournaledStep = JournaledStep(
-            course: course, section: nil, maker: UndoStepMaker.sheet("addFolder"), holds: "course"
-        )
-        let outcome: FolderScaffold.Outcome = FolderScaffold.planPages(
+        return FolderScaffold.planPages(
             pages, intoNewFolders: newFolders, courseDirectory: course.directoryURL, into: step
         )
-        return (step: step, outcome: outcome)
     }
 
     // MARK: - What a removal or an untick may do

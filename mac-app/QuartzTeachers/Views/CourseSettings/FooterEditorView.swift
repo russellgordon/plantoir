@@ -28,6 +28,7 @@ struct FooterEditorView: View {
                     // drawn over the empty box is not a name.
                     .accessibilityLabel(Text("Footer"))
                     .accessibilityIdentifier("footerEditor")
+                    .writtenWhenTheEditEnds("footer_html", orAfterAPauseIn: footerHTML)
 
                 if footerHTML.isEmpty {
                     Text("For example: This site is licensed under <a href=\"…\">CC BY 4.0</a>.")

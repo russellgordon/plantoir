@@ -8,8 +8,8 @@ extension UndoActionStepsTests {
     // MARK: - Functions
 
     /// `saveCourseSettings` (several members, `graded_folders` absent
-    /// before: the first Marks tick), `addFolder` (one `createTree`, its
-    /// pages' moment fixed) and `setSchoolYear` (one `editJSON`).
+    /// before: the first Marks tick), `addFolder` (one `editJSON` and one
+    /// `createTree`, its pages' moment fixed) and `setSchoolYear` (one `editJSON`).
     func recordTheCourseSettingsActions() async throws -> [Recorded] {
         var recorded: [Recorded] = []
 
@@ -24,10 +24,21 @@ extension UndoActionStepsTests {
         let folderRoot: URL = try UndoActionStepsTests.settingsRoot()
         let added: Course = try CourseSettingsGestureScript.makeCourse(in: folderRoot)
         recorded.append(try await record("addFolder", root: folderRoot) {
-            let outcome: FolderScaffold.Outcome = CourseSettingsView(course: added).createFoldersOnDisk(
-                named: "Labs", scope: .shared, created: "2026-09-08T07:00:00.000-0400"
+            // Add's press (#986): the name in its list and the folder on
+            // disk, planned into one step as the form's write plans them.
+            added.configuration.sharedFolders.append("Labs")
+            var change: SettingsAutosave.Change = SettingsAutosave.Change()
+            change.take("shared_folders", from: added.configuration.values)
+            var foldersCreated: Int = 0
+            try await added.configuration.writeAsOneStepOffTheMainActor(
+                to: added.configFileURL, madeBy: UndoStepMaker.sheet("addFolder"), only: change,
+                planningAlso: { (step: JournaledStep) in
+                    foldersCreated = CourseSettingsView(course: added).planFoldersOnDisk(
+                        named: "Labs", scope: .shared, created: "2026-09-08T07:00:00.000-0400", into: step
+                    ).foldersCreated
+                }
             )
-            XCTAssertEqual(outcome.foldersCreated, 1)
+            XCTAssertEqual(foldersCreated, 1)
         })
 
         let yearRoot: URL = try UndoActionStepsTests.settingsRoot()
