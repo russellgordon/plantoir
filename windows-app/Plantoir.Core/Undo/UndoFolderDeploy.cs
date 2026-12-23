@@ -27,13 +27,14 @@ internal static class UndoFolderDeploy
 
     // MARK: - Functions
 
-    /// <summary>What one place holds: nothing, a file by its SHA-256, a file another program will not let be read, or something else (a folder, a file that cannot be read).</summary>
+    /// <summary>What one place holds: nothing, a file by its SHA-256, a file another program will not let be read, a file that cannot be read for another reason (what it holds is not known, so it is never called changed), or something else (a folder).</summary>
     internal abstract record Holding
     {
         private Holding() { }
         internal sealed record Nothing : Holding;
         internal sealed record File(string Sha) : Holding;
         internal sealed record InUse : Holding;
+        internal sealed record NotRead : Holding;
         internal sealed record SomethingElse : Holding;
     }
 
@@ -128,7 +129,7 @@ internal static class UndoFolderDeploy
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return new Holding.SomethingElse();
+            return new Holding.NotRead();
         }
     }
 
@@ -174,6 +175,8 @@ internal static class UndoFolderDeploy
             // (#1071 D4a2, the mac's review of D4b, MEDIUM 1); nothing is written by a reading.
             (Holding atDestination, Holding atKept) = SettledHoldings(op, path, atDestinationPath, Under(kept, path));
             if (atDestination is Holding.InUse) return new Verdict(VerdictKind.InUse, atDestinationPath);
+            if (atKept is Holding.InUse) return new Verdict(VerdictKind.InUse, Under(kept, path));
+            if (atDestination is Holding.NotRead || atKept is Holding.NotRead) return new Verdict(VerdictKind.CannotTell);
             (Holding Destination, Holding Kept) leaving = Side(op, path, afterTheDeploy: leavingAfter);
             (Holding Destination, Holding Kept) wanted = Side(op, path, afterTheDeploy: !leavingAfter);
             if (atDestination == wanted.Destination && atKept == wanted.Kept) continue;
@@ -195,7 +198,8 @@ internal static class UndoFolderDeploy
     /// left it, before as before it, else neither, each named by its full
     /// place in the deploy folder, so two folder ops of one step never share
     /// an entry. A file the same on both sides is not judged. A destination
-    /// not there, or a file held, cannot be told: one entry.
+    /// not there cannot be told: one entry. A file another program holds is in
+    /// use, named by its own place, the held copy's included.
     /// </summary>
     internal static List<(string Place, UndoOpState State)> StatesOfEachFile(UndoOp op, string root)
     {
@@ -210,7 +214,13 @@ internal static class UndoFolderDeploy
         {
             string atDestinationPath = Under(destination, path);
             (Holding atDestination, Holding atKept) = SettledHoldings(op, path, atDestinationPath, Under(kept, path));
-            if (atDestination is Holding.InUse)
+            if (atDestination is Holding.InUse || atKept is Holding.InUse)
+            {
+                // The file held is the one named: the alert says where it is, and asks which program has it.
+                states.Add((atDestination is Holding.InUse ? atDestinationPath : Under(kept, path), UndoOpState.InUse));
+                continue;
+            }
+            if (atDestination is Holding.NotRead || atKept is Holding.NotRead)
             {
                 states.Add((atDestinationPath, UndoOpState.CannotTell));
                 continue;
@@ -226,6 +236,18 @@ internal static class UndoFolderDeploy
             states.Add((atDestinationPath, state));
         }
         return states;
+    }
+
+    /// <summary>The deploy folder of the step's folder op that <paramref name="place"/> belongs to (a file of its website, a copy it keeps, or the op itself), or null.</summary>
+    internal static string? DeployFolderOf(UndoStep step, string place, string root)
+    {
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Kind != UndoOp.FolderDeploy || op.Destination is not { } destination) continue;
+            if (string.Equals(place, op.PlaceName, StringComparison.Ordinal) || NamesThePlace(op, place, root)) return destination;
+            if (KeptPlace(op, root) is { } kept && place.StartsWith(kept + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return destination;
+        }
+        return null;
     }
 
     /// <summary>Whether <paramref name="place"/> is one of the places <see cref="StatesOfEachFile"/> names for the op.</summary>
@@ -320,7 +342,8 @@ internal static class UndoFolderDeploy
             {
                 if (repaired > 0) note?.Invoke(RepairedWords(repaired));
                 note?.Invoke(NotRepairedWords());
-                return new Failure(Under(destination, path), refusedWith) { LeftPartWay = true };
+                // The rename refused is the one INTO the held place: that file is the one to ask about.
+                return new Failure(Under(kept, path), refusedWith) { LeftPartWay = true };
             }
         }
         if (repaired > 0) note?.Invoke(RepairedWords(repaired));
@@ -609,7 +632,7 @@ internal static class UndoFolderDeploy
         }
     }
 
-    private static string RepairedWords(int files) =>
+    internal static string RepairedWords(int files) =>
         Scripting.ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, FinishingAMoveCutOff + " (" + files + " file" + (files == 1 ? "" : "s") + ")",
                                                       UndoDeployOffer.DeployActionKey, null, "The folder was set right; nothing was lost.");
 

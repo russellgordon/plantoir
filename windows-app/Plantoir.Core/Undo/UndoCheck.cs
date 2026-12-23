@@ -429,7 +429,8 @@ internal static class UndoCheck
         /// contract's refusal <c>cannotTellNow</c>, the list unchanged, to be
         /// tried again. Only content that was read and differs is changed since.
         /// </summary>
-        internal sealed record CannotTellNow(string Path) : PlanResult;
+        /// <param name="DeployFolder">The deploy's folder, when the place is a folder deploy's (the alert names it).</param>
+        internal sealed record CannotTellNow(string Path, string? DeployFolder = null) : PlanResult;
         /// <summary>A website step whose "before" was not known when it was made (Round 34 number 3): refused, the list cleared.</summary>
         internal sealed record WebsiteBeforeUnknown(string Target) : PlanResult;
 
@@ -536,6 +537,7 @@ internal static class UndoCheck
         string? beforeUnknown = null;
         var folders = new List<UndoSwapTarget>();
         PlanResult.DeployFolderFileInUse? folderInUse = null;
+        string? cannotTellInTheDeployFolder = null;
         foreach (UndoOp op in ordered)
         {
             if (op.Kind == UndoOp.Recompute) continue;   // re-derived after, never checked
@@ -601,6 +603,7 @@ internal static class UndoCheck
                         folderInUse ??= new PlanResult.DeployFolderFileInUse(folderVerdict.File!, destination);
                         break;
                     case UndoFolderDeploy.VerdictKind.CannotTell:
+                        if (cannotTell is null) cannotTellInTheDeployFolder = destination;
                         cannotTell ??= destination;
                         break;
                     default:
@@ -790,7 +793,7 @@ internal static class UndoCheck
         if (backward) websites.Reverse();
         if (backward) folders.Reverse();
         if (beforeUnknown is not null) return new PlanResult.WebsiteBeforeUnknown(beforeUnknown);
-        if (cannotTell is not null) return new PlanResult.CannotTellNow(cannotTell);
+        if (cannotTell is not null) return new PlanResult.CannotTellNow(cannotTell, cannotTellInTheDeployFolder);
         if (missing is not null) return new PlanResult.ContentMissing(missing);
         if (inUse is not null) return new PlanResult.FileIsInUse(inUse);
         if (folderInUse is not null) return folderInUse;

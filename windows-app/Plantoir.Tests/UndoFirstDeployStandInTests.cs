@@ -442,7 +442,7 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         UndoOutcome outcome = await Undo();
         Assert.Equal(UndoRefusalKind.ChangedSince, outcome.Refusal?.Kind);
         Assert.DoesNotContain(LinesWritten(), line => line["stoodIn"] is not null);
-        Assert.Contains("onePageLive cloudflare_pages p-1", _host.Calls());
+        Assert.Contains("readBack cloudflare_pages p-1", _host.Calls());
     }
 
     [Fact]
@@ -453,7 +453,7 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         _host.LoseTheAnswer = true;
         UndoOutcome outcome = await Undo();
         Assert.NotEqual(UndoOutcomeKind.Undone, outcome.Kind);
-        Assert.DoesNotContain(_host.Calls(), call => call.StartsWith("onePageLive", StringComparison.Ordinal));
+        Assert.DoesNotContain(_host.Calls(), call => call.StartsWith("readBack", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -501,7 +501,23 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         Assert.False(outcome.ClearedTheList);
         Assert.True(StepIsOnTheList());
         Assert.DoesNotContain(LinesWritten(), line => line["stoodIn"] is not null);
-        Assert.Contains("onePageLive cloudflare_pages p-1", _host.Calls());
+        Assert.Contains("readBack cloudflare_pages p-1", _host.Calls());
+    }
+
+    /// <summary>D4c3's LOW 1: one read, so a host that fails the read-back and answers a moment later is the host alert, never "changed since" over Plantoir's own page.</summary>
+    [Fact]
+    public async Task ALostAnswerAndAReadBackThatFailsOnceIsTheHostAlertNotChangedSince()
+    {
+        Deployed(FirstDeploy(Cloudflare, "project", "p-1", "cf-new"));
+        _host.LoseTheAnswer = true;
+        _host.ReadBacksNotAnswered = 1;
+        UndoOutcome outcome = await Undo();
+        Assert.Equal(UndoRefusalKind.CouldNotWrite, outcome.Refusal?.Kind);
+        Assert.True(StepIsOnTheList());
+        List<string> calls = _host.Calls();
+        Assert.Equal("readBack cloudflare_pages p-1", calls[calls.IndexOf("standIn cloudflare_pages p-1") + 1]);
+        Assert.Single(calls, call => call.StartsWith("readBack", StringComparison.Ordinal));
+        Assert.DoesNotContain(calls.Skip(calls.IndexOf("standIn cloudflare_pages p-1")), call => call.StartsWith("live", StringComparison.Ordinal));
     }
 
     [Fact]

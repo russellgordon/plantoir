@@ -571,6 +571,7 @@ public sealed class UndoDeployFolderTests : IDisposable
             again = await Choose(backward: false, PutBackRefused());
             Assert.Equal(UndoOutcomeKind.Refused, again.Kind);
             Assert.Equal(Whole(Said(refused, backward: false)), Whole(Said(again, backward: false)));
+            Assert.Equal(heldIndex, EditUndoWording.FileToAskAbout(again));
             Assert.Equal("old index\n", File.ReadAllText(UndoFolderDeploy.CopyPlace(heldIndex)));
             Assert.True(Menu(backward: false).IsEnabled, "still live after the same refusal");
         }
@@ -951,8 +952,13 @@ public sealed class UndoDeployFolderTests : IDisposable
     {
         await ARedoCutAt("one.html");
         Write(_site, "index.html", ByHand);
+        int linesBefore = TrailLineCount();
 
         TheNextStart();
+        // One line for the exchange cut off, one for the files then put back in the deploy folder.
+        int linesAfter = TrailLineCount();
+        Assert.Equal(linesBefore + 2, linesAfter);
+        Assert.True(TrailSays(UndoFolderDeploy.FinishingAMoveCutOff));
         Assert.Equal(With(SiteBefore(), "index.html", ByHand), Files(_site));
         Assert.Empty(CopiesLeft());
         Assert.Equal("old index\n", File.ReadAllText(Path.Combine(KeptPlace, "index.html")));
@@ -963,6 +969,83 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.Equal(With(SiteBefore(), "index.html", ByHand), Files(_site));
         Assert.Equal("old index\n", File.ReadAllText(Path.Combine(KeptPlace, "index.html")));
         Assert.Null(_scribe.Fold().LastClearing);
+        Assert.Equal(linesAfter, TrailLineCount());
+
+        // Chosen again: refused as changed since, the deploy folder named, the list and the old page kept.
+        UndoOutcome chosen = await Choose(backward: false);
+        Assert.Equal(UndoRefusalKind.ChangedSince, chosen.Refusal?.Kind);
+        Assert.Equal(_site, chosen.Refusal!.Path);
+        Assert.False(chosen.ClearedTheList);
+        Assert.Equal("old index\n", File.ReadAllText(Path.Combine(KeptPlace, "index.html")));
+    }
+
+    /// <summary>D4a1's L2: a file of the held place another program has open is in use, never "changed since"; nothing is cleared.</summary>
+    [Fact]
+    public async Task AHeldPlaceFileInUseIsInUseNotChangedSince()
+    {
+        Deployed();
+        string heldIndex = Path.Combine(KeptPlace, "index.html");
+        UndoOutcome undo;
+        using (new FileStream(heldIndex, FileMode.Open, FileAccess.Read, FileShare.None))
+            undo = await Choose(backward: true);
+        Assert.Equal(UndoRefusalKind.FileIsInUse, undo.Refusal?.Kind);
+        Assert.Equal(heldIndex, EditUndoWording.FileToAskAbout(undo));
+        // Round 42 number 16: a copy Plantoir keeps is one of the course's files, never the website's.
+        Assert.Equal("Plantoir could not undo Deploy, because OneDrive is using one of this course's files. Close OneDrive, then choose Edit > Undo again.",
+                     Whole(Said(undo, true, new FileHolders(FileHoldersKind.OneName, "OneDrive"))));
+        Assert.Equal("Plantoir could not undo Deploy, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again.",
+                     Whole(Said(undo, true, FileHolders.NoneOrCannotTell)));
+        Assert.DoesNotContain("folder deploy's folder", EditUndoWording.Reason(undo));
+        Assert.False(undo.ClearedTheList);
+        Assert.Equal(_deployed, Files(_site));
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+    }
+
+    /// <summary>A Redo left part way, chosen again while ANOTHER of its files is in use: the alert has its sentence, by where that file is; nothing cleared.</summary>
+    [Theory]
+    [InlineData(false, "Plantoir could not redo Deploy, because another program is using one of the website's files. Close any program that has the website's folder open, then choose Edit > Redo again.")]
+    [InlineData(true, "Plantoir could not redo Deploy, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.")]
+    public async Task AStepLeftPartWayWithAnotherFileInUseSaysSo(bool theKeptCopy, string expected)
+    {
+        Deployed();
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
+        using (new FileStream(Path.Combine(KeptPlace, "index.html"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Equal(UndoOutcomeKind.Refused, (await Choose(backward: false, PutBackRefused())).Kind);
+        string locked = Path.Combine(theKeptCopy ? KeptPlace : _site, "lessons", "one.html");
+        UndoOutcome again;
+        using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None)) again = await Choose(backward: false);
+        Assert.Equal(UndoRefusalKind.FileIsInUse, again.Refusal?.Kind);
+        Assert.Equal(locked, EditUndoWording.FileToAskAbout(again));
+        Assert.Equal(expected, Whole(Said(again, false, FileHolders.NoneOrCannotTell)));
+        Assert.False(again.ClearedTheList);
+        Assert.Equal(UndoOutcomeKind.Redone, (await Choose(backward: false)).Kind);
+        Assert.Equal(_deployed, Files(_site));
+    }
+
+    /// <summary>D4a1's L2: a website file Plantoir may not read cannot be told, never "changed since"; nothing is cleared.</summary>
+    [Fact]
+    public async Task AWebsiteFileThatMayNotBeReadCannotBeTold()
+    {
+        Deployed();
+        var file = new FileInfo(At("index.html"));
+        var rule = new System.Security.AccessControl.FileSystemAccessRule(System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+            System.Security.AccessControl.FileSystemRights.ReadData, System.Security.AccessControl.AccessControlType.Deny);
+        System.Security.AccessControl.FileSecurity security = file.GetAccessControl();
+        security.AddAccessRule(rule);
+        file.SetAccessControl(security);
+        UndoOutcome undo;
+        try { undo = await Choose(backward: true); }
+        finally
+        {
+            security.RemoveAccessRule(rule);
+            file.SetAccessControl(security);
+        }
+        Assert.NotEqual(UndoRefusalKind.ChangedSince, undo.Refusal?.Kind);
+        Assert.NotEqual(UndoOutcomeKind.Undone, undo.Kind);
+        Assert.Equal(_site, undo.Refusal?.DeployFolder);
+        Assert.False(undo.ClearedTheList);
+        Assert.Equal(_deployed, Files(_site));
+        Assert.Equal(UndoOutcomeKind.Undone, (await Choose(backward: true)).Kind);
     }
 
     /// <summary>An Undo cut part way, then a page it had not reached changed: the deploy's pages go forward again, the changed one left, interrupted, cleared, one line.</summary>

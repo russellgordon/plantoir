@@ -150,6 +150,12 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
     /// <summary>#1071 D5b: returns once every asking has answered and the menu with it (for a test).</summary>
     internal Task HostAnswered() => _redoAsking.Answered();
 
+    /// <summary>#1071 D5b: the askings not answered yet, oldest first (for a test that awaits one of them).</summary>
+    internal IReadOnlyList<Task> AskingsOpen() => _redoAsking.Open();
+
+    /// <summary>#1071 D5b: the Redos an answer of the host is kept for: one at most for each list.</summary>
+    internal IReadOnlyList<UndoRedoAsked> RedosAnswered() => _redoAsking.Answers();
+
     /// <summary>#1071 D5a: the facts a deploy's greying reads (the app's: <see cref="UndoDeployFacts.Live"/>); none given, it knows nothing and never greys.</summary>
     internal UndoDeployFacts DeployFacts => deployFacts ?? UndoDeployFacts.KnowsNothing;
 
@@ -186,8 +192,9 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
             _last = _redoAsking.WithTheAnswer(answers, redoNow?.Asked);
             _judgedFolder = folder;
             _judgedRedo = redoNow?.Asked;
+            // Inside the lock, so an older refresh never forgets what a newer one keeps.
+            _redoAsking.RefreshKept(redoNow?.Asked);
         }
-        _redoAsking.RefreshKept();
         if (redoNow is { } offered) _redoAsking.AskIfNotAsked(offered.Asked, offered.Journal, WebsiteHost, Landed);
     }
 
@@ -426,7 +433,16 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                 // The app's menu passes the real host (#1071 D3a2), a new
                 // one for this move alone: its tokens are read once here and
                 // dropped with it.
-                var places = new UndoMovePlaces(null, WebsiteHost);
+                IUndoWebsiteHost host = WebsiteHost;
+                var places = new UndoMovePlaces(null, host);
+                // The move's own recovery, inside the lock, judges any other
+                // website step a stopped process left: read ahead as the
+                // settling reads it, with the one page its lines name or its
+                // message tells. The named step last, so what is known of it stands.
+                List<UndoFoldedStep> cutOff = UndoWebsiteRecovery.CutOffWebsiteRecords(list.Journal);
+                foreach (UndoFoldedStep record in cutOff) places.NoteRecorded(record.StoodIn);
+                places.NoteRecorded(await UndoWebsiteRecovery.OnePagesLiveByTheirMessageAsync(cutOff, host, places).ConfigureAwait(false));
+                foreach (UndoFoldedStep record in cutOff) await places.ReadAheadAsync(record.Step).ConfigureAwait(false);
                 if (HeadStep(list, seq, backward) is { } step) await places.ReadAheadAsync(step, standingIn: backward).ConfigureAwait(false);
                 // #949 E6 (the mac's readBefore): the step's pages just before
                 // it moves, on every path here, inside Obsidian's close too.

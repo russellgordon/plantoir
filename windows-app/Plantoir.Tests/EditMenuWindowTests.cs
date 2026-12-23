@@ -171,6 +171,15 @@ public sealed class EditMenuWindowTests : IDisposable
         Assert.DoesNotContain("Thread.Sleep", edit);
     }
 
+    /// <summary>#1071 D5b, LOW 1: leaving the window raises Activated too; only a real activation counts as coming to the front.</summary>
+    [Fact]
+    public void LeavingTheWindowIsNotComingToTheFront()
+    {
+        string edit = AppFile("MainWindow.EditMenu.cs");
+        Assert.Contains("if (args.WindowActivationState != WindowActivationState.Deactivated) _editUndo.NoteCameToTheFront();", edit);
+        Assert.Equal(2, edit.Split("NoteCameToTheFront()").Length);
+    }
+
     /// <summary>
     /// #949 E1c, seen in the look (VM A): a step the menu's own server makes
     /// (Hide Pages…, Publish Pages…, in plantoir-mcp, another process) gives

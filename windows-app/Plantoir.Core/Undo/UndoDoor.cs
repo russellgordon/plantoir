@@ -1343,7 +1343,7 @@ internal sealed partial class UndoDoor
         // The check says in use only for a sharing or lock violation (UndoCheck.StateOf).
         UndoCheck.PlanResult.FileIsInUse inUse => new UndoRefusal(UndoRefusalKind.FileIsInUse, inUse.Path) { SharingViolation = true },
         UndoCheck.PlanResult.DeployFolderFileInUse folderInUse => new UndoRefusal(UndoRefusalKind.FileIsInUse, folderInUse.File) { SharingViolation = true, DeployFolder = folderInUse.DeployFolder },
-        UndoCheck.PlanResult.CannotTellNow cannotTell => new UndoRefusal(UndoRefusalKind.CannotTellNow, cannotTell.Path),
+        UndoCheck.PlanResult.CannotTellNow cannotTell => new UndoRefusal(UndoRefusalKind.CannotTellNow, cannotTell.Path) { DeployFolder = cannotTell.DeployFolder },
         UndoCheck.PlanResult.WebsiteBeforeUnknown unknown => new UndoRefusal(UndoRefusalKind.ChangedSince, unknown.Target) { WebsiteBeforeUnknown = true },
         UndoCheck.PlanResult.FolderCannotBeReached gone => new UndoRefusal(UndoRefusalKind.CannotTellNow, gone.Path),
         _ => new UndoRefusal(UndoRefusalKind.NotReadable),

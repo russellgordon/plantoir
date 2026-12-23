@@ -106,15 +106,25 @@ internal sealed class FakeWebsiteHost : IUndoWebsiteHost
     /// <summary>A version that carries the one page's message.</summary>
     internal void Mark(string version) { lock (_guard) _onePages.Add(version); }
 
-    public string? OnePageLive(string destination, string site)
+    /// <summary>How many read-backs in a row, from the next one, meet a host that does not answer (it answers after them).</summary>
+    internal int ReadBacksNotAnswered { get; set; }
+
+    public UndoWebsiteReadBack ReadBack(string destination, string site)
     {
-        Note("onePageLive " + destination + " " + site);
+        Note("readBack " + destination + " " + site);
         lock (_guard)
         {
-            if (destination == "netlify") return null;
-            return _shows.GetValueOrDefault(destination + "/" + site) is UndoWebsiteLive.Version live && _onePages.Contains(live.Id) ? live.Id : null;
+            if (ReadBacksNotAnswered > 0)
+            {
+                ReadBacksNotAnswered--;
+                return new(new UndoWebsiteLive.NotAnswered(), false);
+            }
+            UndoWebsiteLive live = _shows.GetValueOrDefault(destination + "/" + site) ?? new UndoWebsiteLive.Nothing();
+            return new(live, destination != "netlify" && live is UndoWebsiteLive.Version version && _onePages.Contains(version.Id));
         }
     }
+
+    public Task<UndoWebsiteReadBack> ReadBackAsync(string destination, string site) => Task.FromResult(ReadBack(destination, site));
 }
 
 /// <summary>

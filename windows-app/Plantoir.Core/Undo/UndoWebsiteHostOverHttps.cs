@@ -222,16 +222,16 @@ internal sealed class UndoWebsiteHostOverHttps : IUndoWebsiteHost
         return Reading(answer, destination);
     }
 
-    public string? OnePageLive(string destination, string site) =>
-        OnePageLiveAsync(destination, site).GetAwaiter().GetResult();
+    public UndoWebsiteReadBack ReadBack(string destination, string site) =>
+        ReadBackAsync(destination, site).GetAwaiter().GetResult();
 
-    /// <summary>#1071 D4c3 (the mac's <c>onePageLive</c>): Cloudflare's project read, and its live deployment taken only when its message is the one page's.</summary>
-    public async Task<string?> OnePageLiveAsync(string destination, string site)
+    /// <summary>#1071 D4c3 (the mac's <c>onePageLive</c>): Cloudflare's project read once, its live deployment and whether its message is the one page's.</summary>
+    public async Task<UndoWebsiteReadBack> ReadBackAsync(string destination, string site)
     {
-        if (destination == "netlify" || TokenFor(destination) is not { } token || LiveAddress(destination, site) is not { } address) return null;
+        if (TokenFor(destination) is not { } token || LiveAddress(destination, site) is not { } address) return new(new UndoWebsiteLive.NotAnswered(), false);
         (HttpStatusCode Status, string Body)? answer = await SendAsync(HttpMethod.Get, address, token).ConfigureAwait(false);
-        if (answer is not { } given || (int)given.Status < 200 || (int)given.Status > 299) return null;
-        return OnePageVersion(given.Body);
+        UndoWebsiteLive live = Reading(answer, destination);
+        return new(live, destination != "netlify" && live is UndoWebsiteLive.Version && OnePageVersion(answer!.Value.Body) is not null);
     }
 
     /// <summary>

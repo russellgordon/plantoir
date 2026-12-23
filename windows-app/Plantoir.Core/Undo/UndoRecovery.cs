@@ -1280,7 +1280,7 @@ internal static class UndoRecovery
                 // D4a2 fix C); one with no error known: cannot tell now, as before.
                 if (notSettled.Error != 0 && op.Destination is { } deployFolder)
                     return SettleAnswer.AgainFor(UndoSwap.RefusalOfAFolderFailure(notSettled, deployFolder));
-                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, notSettled.File));
+                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, notSettled.File) { DeployFolder = op.Destination });
             }
         }
 
@@ -1346,9 +1346,13 @@ internal static class UndoRecovery
         foreach ((string path, UndoOpState state) in files)
         {
             if (state is UndoOpState.InUse)
-                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.FileIsInUse, path));
+            {
+                // A folder deploy's file carries its deploy folder, so the alert has its sentence.
+                string? deployFolder = UndoFolderDeploy.DeployFolderOf(step, path, root);
+                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.FileIsInUse, path) { DeployFolder = deployFolder, SharingViolation = deployFolder is not null });
+            }
             if (state is UndoOpState.CannotTell or UndoOpState.NotReadable)
-                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, path));
+                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, path) { DeployFolder = UndoFolderDeploy.DeployFolderOf(step, path, root) });
         }
 
         int atStart = 0, atEnd = 0;
@@ -1408,12 +1412,18 @@ internal static class UndoRecovery
                         // Left part way, in flight: the next recovery judges it again.
                         if (failed.Error != 0 && op.Destination is { } deployFolder)
                             return SettleAnswer.AgainFor(UndoSwap.RefusalOfAFolderFailure(failed, deployFolder));
-                        return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, failed.File));
+                        return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, failed.File) { DeployFolder = op.Destination });
                     }
                 }
                 opsToPutBack = opsToPutBack.Where(op => op.Kind != UndoOp.FolderDeploy).ToList();
             }
             putBack = folderFilesPutBack;
+            // A step left in flight for its old page has still had its other
+            // files put back in the deploy folder: said once, when it is done.
+            void NoteTheFilesPutBack()
+            {
+                if (folderFilesPutBack > 0) notes.Words.Add(UndoFolderDeploy.RepairedWords(folderFilesPutBack));
+            }
             if (opsToPutBack.Count > 0)
             {
                 UndoCheck.PlanResult plan;
@@ -1507,7 +1517,11 @@ internal static class UndoRecovery
                         {
                             if (!leftPartWay.Contains(path)) leftPartWay.Add(path);
                         }
-                        if (OldPageOnlyHeld(inTheWay) is { } keptHeld) return SettleAnswer.AgainFor(keptHeld);
+                        if (OldPageOnlyHeld(inTheWay) is { } keptHeld)
+                        {
+                            NoteTheFilesPutBack();
+                            return SettleAnswer.AgainFor(keptHeld);
+                        }
                         events.Add(Interrupted(step.Seq, phaseWord, "couldNotPutBack", PathsOnly(leftPartWay)));
                         events.Add(new JsonObject { ["event"] = "cleared", ["reason"] = "interrupted" });
                         if (seams?.Stops("recoveryBeforeWriting") == true) return SettleAnswer.Halted;
@@ -1545,7 +1559,11 @@ internal static class UndoRecovery
             }
             else
             {
-                if (OldPageOnlyHeld(inTheWay) is { } keptHeld) return SettleAnswer.AgainFor(keptHeld);
+                if (OldPageOnlyHeld(inTheWay) is { } keptHeld)
+                {
+                    NoteTheFilesPutBack();
+                    return SettleAnswer.AgainFor(keptHeld);
+                }
                 outcome = UndoRecoveryOutcome.Interrupted;
                 events.Add(Interrupted(step.Seq, phaseWord, "changedByHand", PathsOnly(inTheWay)));
                 events.Add(new JsonObject { ["event"] = "cleared", ["reason"] = "interrupted" });

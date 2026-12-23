@@ -102,10 +102,11 @@ public sealed partial class MainWindow
         _editUndo = new EditMenuUndo(TheWindowsOwnFolder, TheEditMenusObsidian());
         EditMenuUndo.ListGivenBack += EditListGivenBack;
         // #1071 D5b: coming to the front asks the host again about a Redo
-        // Deploy offered; its answer, when it lands, is drawn here.
-        Activated += (_, _) =>
+        // Deploy offered; its answer, when it lands, is drawn here. Leaving
+        // the window raises Activated too, and is not coming to the front.
+        Activated += (_, args) =>
         {
-            _editUndo.NoteCameToTheFront();
+            if (args.WindowActivationState != WindowActivationState.Deactivated) _editUndo.NoteCameToTheFront();
             JudgeTheEditMenuAgain();
         };
         _editUndo.JudgedAgainByTheHost += EditJudgedAgainByTheHost;

@@ -79,6 +79,10 @@ internal static class UndoHeldByZip
         IsAPlainRelativePath(zip) && zip.StartsWith(HeldPlace + "/", StringComparison.Ordinal)
         && !zip.Substring(HeldPlace.Length + 1).Contains('/');
 
+    /// <summary>Whether the full path <paramref name="file"/> is inside a working folder's held place, at any depth.</summary>
+    internal static bool IsAFileOfTheHeldPlace(string file) =>
+        file.Replace('\\', '/').Contains("/" + HeldPlace + "/", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Whether going this way puts the folder in place from its zip (Undo of a removeTree, Redo of a createTree).</summary>
     internal static bool MakesFromTheZip(UndoOp op, bool backward)
     {

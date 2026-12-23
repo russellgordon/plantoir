@@ -100,9 +100,12 @@ internal static class UndoWebsiteRecovery
         }
         // Plantoir stopped mid-upload: a Cloudflare one page no line names is
         // known by its message (#1071 D4c3, the mac's onePagesLiveByTheirMessage).
-        places.NoteRecorded(await OnePagesLiveByTheirMessageAsync(records, watching).ConfigureAwait(false));
+        places.NoteRecorded(await OnePagesLiveByTheirMessageAsync(records, watching, places).ConfigureAwait(false));
         UndoRecoveryRun run = await UndoRecoveryLeases.RecoverHoldingAsync(journal, places, steps, doorWith).ConfigureAwait(false);
-        if (watching.MetAHostThatDidNotAnswer) journal.Memory.NoteARefusedSwap(key, journal.Now);
+        // A step the host answered for, left for another reason (a file of it in
+        // use), waits its turn on the same schedule: never read again at every action.
+        bool leftForLater = run.Left is { } left && steps.Any(step => left.ContainsKey(step.Seq));
+        if (watching.MetAHostThatDidNotAnswer || leftForLater) journal.Memory.NoteARefusedSwap(key, journal.Now);
         else journal.Memory.ForgetTheRefusedSwap(key);
         return run.Settled.Count;
     }
@@ -111,9 +114,12 @@ internal static class UndoWebsiteRecovery
     /// The one pages live on Cloudflare Pages for cut-off Undos of a first
     /// deploy whose lines name none, known by their message, by target (the
     /// mac's <c>onePagesLiveByTheirMessage</c>). Netlify's draft is always named
-    /// before its swap, so Netlify is never asked. Read before the list's lock.
+    /// before its swap, so Netlify is never asked. Read before the list's lock,
+    /// once: what the site shows is kept in <paramref name="places"/>, so a host
+    /// that did not answer leaves the step for the next try, never judged by a
+    /// second read that knows no message.
     /// </summary>
-    internal static async Task<Dictionary<string, UndoJson>> OnePagesLiveByTheirMessageAsync(List<UndoFoldedStep> records, IUndoWebsiteHost host)
+    internal static async Task<Dictionary<string, UndoJson>> OnePagesLiveByTheirMessageAsync(List<UndoFoldedStep> records, IUndoWebsiteHost host, UndoMovePlaces places)
     {
         var known = new Dictionary<string, UndoJson>(StringComparer.Ordinal);
         foreach (UndoFoldedStep record in records)
@@ -128,7 +134,9 @@ internal static class UndoWebsiteRecovery
                 if (op.Kind != UndoOp.External || op.ValueBefore is not UndoJson.Null || op.Target is not { } target || !UndoDeployStep.IsWebsiteTarget(target)) continue;
                 if (known.ContainsKey(target) || UndoDeployStep.DestinationOf(target) is not { } destination || destination == "netlify") continue;
                 if (UndoWebsitePlace.PartsOf(op.ValueAfter, destination) is not { } named) continue;
-                if (await host.OnePageLiveAsync(destination, named.Site).ConfigureAwait(false) is { Length: > 0 } version)
+                UndoWebsiteReadBack read = await host.ReadBackAsync(destination, named.Site).ConfigureAwait(false);
+                places.NoteTheReadBack(destination, named.Site, read.Live);
+                if (read.OnePage is { } version)
                     found[target] = UndoWebsitePlace.VersionOf(version, named.Site, destination);
             }
         }
@@ -169,6 +177,8 @@ internal static class UndoWebsiteRecovery
         }
         catch (Exception error)
         {
+            // On the schedule too, so a fault that stays is not met, and said, at every action.
+            journal.Memory.NoteARefusedSwap(ScheduleKey(journal), journal.Now);
             diagnostic?.Invoke($"undo website settling did not finish: {error.GetType().Name}");
         }
         finally
@@ -212,15 +222,22 @@ internal sealed class UndoWebsiteAnswerWatcher(IUndoWebsiteHost host) : IUndoWeb
     public async Task<UndoWebsiteLive> LiveAheadAsync(string destination, string site) =>
         Noted(await host.LiveAheadAsync(destination, site).ConfigureAwait(false));
 
-    public string? OnePageLive(string destination, string site) => host.OnePageLive(destination, site);
+    public UndoWebsiteReadBack ReadBack(string destination, string site) => Noted(host.ReadBack(destination, site));
 
-    public Task<string?> OnePageLiveAsync(string destination, string site) => host.OnePageLiveAsync(destination, site);
+    public async Task<UndoWebsiteReadBack> ReadBackAsync(string destination, string site) =>
+        Noted(await host.ReadBackAsync(destination, site).ConfigureAwait(false));
 
     public bool MakeLive(string destination, string site, string version)
     {
         bool made = host.MakeLive(destination, site, version);
         if (!made) NoteItDidNotAnswer();
         return made;
+    }
+
+    private UndoWebsiteReadBack Noted(UndoWebsiteReadBack read)
+    {
+        Noted(read.Live);
+        return read;
     }
 
     private UndoWebsiteLive Noted(UndoWebsiteLive live)
