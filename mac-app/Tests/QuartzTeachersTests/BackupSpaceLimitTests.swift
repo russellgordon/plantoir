@@ -189,14 +189,14 @@ final class BackupSpaceLimitTests: BackupSpaceTestCase {
     /// never comes back.
     func testTheAlertComesFirstAndNothingGoesUntilTheNextBackup() async throws {
         let oldest: URL = try makeAssistants(day: 1, megabytes: 700)
-        let second: URL = try makeAssistants(day: 2, megabytes: 700)
+        let second: URL = try makeAssistants(day: 2, megabytes: 900)
         let model: WorkspaceModel = openAWindow()
         let settings: AppSettings = makeSettings(told: false)
 
         let first: BackupSpaceKeeper.Outcome = await startPass(after: second, settings: settings).value
         XCTAssertEqual(first.moved, [])
         XCTAssertTrue(isThere(oldest))
-        XCTAssertEqual(model.backupSpaceNotice, BackupSpaceNotice(inUse: 1_400_000_000, limit: .gigabytes1))
+        XCTAssertEqual(model.backupSpaceNotice, BackupSpaceNotice(inUse: 1_600_000_000, limit: .gigabytes1))
 
         model.backupSpaceNotice = nil
         settings.hasBeenToldAboutBackupSpace = true
