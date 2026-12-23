@@ -8106,6 +8106,42 @@ def patch_embedded_list_indent(base_scss_path: Path) -> bool:
           "    padding-left: revert;\n  }\n}\n"),),
         "a list shown from another page keeps a smaller indent")
 
+
+VIDEO_EMBED_SIZE_MARKER = "PLANTOIR-VIDEO-SIZE"
+
+
+def patch_video_embed_size(ofm_ts_path: Path) -> bool:
+    """
+    #1081: `![[clip.mp4|400]]` draws the video 400 px wide, its height from
+    its own shape, and `|400x300` sets both, read by the expression Quartz
+    reads a picture's size with. The width is a style as well as an
+    attribute because Quartz's `video { width: 100% }` beats the attribute,
+    and it never passes the column's own width. A video with no size after
+    the bar keeps the full width, exactly as before.
+    """
+    return _replace_in_quartz_file(
+        ofm_ts_path, VIDEO_EMBED_SIZE_MARKER,
+        (('''                  } else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {
+                    return {
+                      type: "html",
+                      value: `<video src="${url}" controls></video>`,
+                    }
+''',
+          f'''                  }} else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {{
+                    // {VIDEO_EMBED_SIZE_MARKER} (#1081): |400 or |400x300, as for a picture.
+'''
+          '''                    const size = wikilinkImageEmbedRegex.exec(alias ?? "")?.groups
+                    const height = size?.height ? ` height="${size.height}"` : ""
+                    const sized = size?.width
+                      ? ` width="${size.width}"${height} style="width: ${size.width}px; max-width: 100%"`
+                      : ""
+                    return {
+                      type: "html",
+                      value: `<video src="${url}"${sized} controls></video>`,
+                    }
+'''),),
+        "a video shown with ![[...]] keeps the full width whatever size is typed")
+
 # The line that tells a preview its site is whole (#901, siteFiles.doneMarker):
 # patches/build.ts carries it, and a section's quartz/build.ts copied before
 # it existed gets it here (ALWAYS section, idempotent).
@@ -11707,6 +11743,8 @@ def build_section_site(
     emit_done_wired = patch_quartz_build_done_marker(output_dir / "quartz" / "build.ts")
     # #1058, ALWAYS: a list shown from another page keeps its own indent.
     patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")
+    # #1081, ALWAYS: a video's size after the bar, as a picture's.
+    patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
 
     content_root = output_dir / "content"
     if content_root.exists():

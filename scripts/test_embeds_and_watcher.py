@@ -4,10 +4,13 @@ Small changes build_site.py makes to a section's own copy of Quartz
 v4.5.0, on every build, so a section made by a released version gets them too:
 
 - #1058 a bulleted list or checklist shown from another page keeps the indent
-  it has on its own page (`patch_embedded_list_indent`, styles/base.scss).
+  it has on its own page (`patch_embedded_list_indent`, styles/base.scss);
+- #1081 `![[clip.mp4|400]]` draws the video 400 px wide, as it does a picture
+  (`patch_video_embed_size`, plugins/transformers/ofm.ts).
 
-What the site makes of them is checked where Quartz is: the list's place on
-the page in browser-checks/task_boxes.mjs.
+What the site makes of them is checked where Quartz is: the video's HTML in
+scripts/check_video_rules_against_the_site.py, the list's place on the page
+in browser-checks/task_boxes.mjs.
 
 Stdlib only, so Windows' PythonToolchainTests discovers and runs it too.
 
@@ -42,6 +45,18 @@ ol.overflow {
   overflow-x: auto;
 }
 '''
+
+STOCK_OFM = '''                  if ([".png", ".jpg", ".jpeg", ".gif", ".bmp", ".svg", ".webp"].includes(ext)) {
+                    const match = wikilinkImageEmbedRegex.exec(alias ?? "")
+                    const alt = match?.groups?.alt ?? ""
+                  } else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {
+                    return {
+                      type: "html",
+                      value: `<video src="${url}" controls></video>`,
+                    }
+                  } else if (
+'''
+
 
 class OneFilePatch(unittest.TestCase):
 
@@ -91,6 +106,18 @@ class EmbeddedListIndentTests(OneFilePatch):
         self.assert_made_once_and_only_where_it_fits(build_site.patch_embedded_list_indent, STOCK_BASE_SCSS)
 
 
+class VideoEmbedSizeTests(OneFilePatch):
+
+    def test_the_videos_tag_carries_the_size_typed_after_the_bar(self):
+        text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
+        self.assertNotIn('<video src="${url}" controls>', text)
+        self.assertIn("wikilinkImageEmbedRegex.exec(alias ?? \"\")?.groups", text)
+        self.assertIn("max-width: 100%", text)
+
+    def test_made_once_and_only_where_it_fits(self):
+        self.assert_made_once_and_only_where_it_fits(build_site.patch_video_embed_size, STOCK_OFM)
+
+
 class WiringTests(unittest.TestCase):
 
     def test_every_build_makes_the_changes(self):
@@ -98,7 +125,8 @@ class WiringTests(unittest.TestCase):
         # block that only a new or fully rebuilt section goes through.
         source = (REPOSITORY / "scripts" / "build_site.py").read_text(encoding="utf-8")
         always = source.index("    install_quartz_additions(output_dir)\n")
-        for call in ('patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")',):
+        for call in ('patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")',
+                     'patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")'):
             self.assertEqual(source.count("\n    " + call), 1, call)
             self.assertGreater(source.index("\n    " + call), always, call)
 
