@@ -99,6 +99,7 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
             ["restoreCourse"] = RefusedForAnotherChange.RestoreCourse("{CODE}", false),
             ["renameCourse"] = RefusedForAnotherChange.RenameCourse("{CODE}", false),
             ["removeCourse"] = RefusedForAnotherChange.RemoveCourse("{CODE}", false),
+            ["removeGroup"] = RefusedForAnotherChange.RemoveGroup("{group}", false),
             ["removeSection"] = N(RefusedForAnotherChange.RemoveSection(0, "{CODE}", false)),
             ["copyPage"] = RefusedForAnotherChange.CopyPage("{page}", "{CODE}", false),
             ["newCourse"] = RefusedForAnotherChange.NewCourse("{CODE}"),
@@ -116,7 +117,7 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
             ["endingForTheCourse"] = RefusedForAnotherChange.Ending("{CODE}", false),
             ["endingWhenTheListIsBusy"] = RefusedForAnotherChange.Ending("{CODE}", true),
         };
-        // Held by name until its feature is built: Remove Group (#827).
+        // Held by name until its feature is built; none is today.
         foreach (string held in NamedGapLedger.GapsIn(NamedGapLedger.RefusedForAnotherChangeWording, contract.Keys, ours.Keys)) contract.Remove(held);
         Assert.Equal(contract.OrderBy(pair => pair.Key), ours.OrderBy(pair => pair.Key));
     }

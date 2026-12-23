@@ -241,8 +241,23 @@ public static class CourseRestorer
         step.TakeInTree(payload, place, heldBy);
         if (course is null || section is not int number)
         {
-            CourseArchiver.DiscardBuilds(Path.Combine(workingFolder, "courses"), item.CourseCode);
-            step.Make();
+            string courses = Path.Combine(workingFolder, "courses");
+            CourseArchiver.DiscardBuilds(courses, item.CourseCode);
+            if (section is not null)
+            {
+                step.Make();
+                return;
+            }
+            // A whole course comes back to its school year, and Archived's
+            // note of the group it was removed with goes (#827, #1002).
+            bool shelfWillChange;
+            using (ReferenceShelfStore.HeldLock shelf = ReferenceShelfStore.HeldLock.Take(courses))
+            {
+                shelfWillChange = ReferenceShelfStore.PlanArrival(step, shelf, item.CourseCode, madeGroupId: null, courses,
+                    restoredFromArchive: Path.GetFileName(item.FilePath));
+                step.Make();
+            }
+            if (shelfWillChange) ReferenceShelfStore.SayItChanged(courses);
             return;
         }
         // Archiving took the number out; the step puts it back (the settings' section list as editJSON).

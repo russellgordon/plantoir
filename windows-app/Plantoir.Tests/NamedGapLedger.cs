@@ -576,7 +576,7 @@ internal static class NamedGapLedger
     private const string Reason823 = "making a course straight onto the reference shelf and importing a backup or archive zip are #823's piece of v2.0.0; until it lands Windows cannot import a zip, so its own import sentence is the true one";
     private const string Reason824 = "sharing a course's unit plans (with #848's look before a share) is #824's piece of v2.0.0, not built here yet";
     private const string Reason826 = "replacing a reference course is #826's piece of v2.0.0, not built here yet";
-    private const string Reason827 = "the groups a teacher makes on the reference shelf are #827's piece of v2.0.0, not built here yet";
+    private const string Reason827 = "what a teacher sees of the groups on the reference shelf (#827) is not built here yet; the file, its rules and its Undo steps are (ReferenceShelf, ReferenceShelfStore)";
     private const string Reason884 = "GitHub Copilot as a third outside assistant (the mac's #783) is #884's piece of v2.0.0; Windows has no Copilot door yet";
 
     // #884's first part (2026-11-13): the mac's #783 and #850 merged into dev.
@@ -639,9 +639,6 @@ internal static class NamedGapLedger
              "course created for reference", "course could not be created for reference", "zip could not be read for reference"),
         Owed(ActivityTrailEvents, 826, V200, Reason826,
              "reference course replaced", "reference course could not be replaced", "unfinished replace of a reference course put right"),
-        Owed(ActivityTrailEvents, 827, V200, Reason827,
-             "reference group made", "reference group renamed", "reference group removed", "reference course moved to a group",
-             "reference groups not changed", "reference groups started again"),
         Owed(ActivityTrailEvents, 801, V200, Reason801, "looked at a course's unit plans", "asked an assistant to plan a unit"),
         Owed(ActivityTrailEvents, 820, V200, Reason820, "opened a unit plan in the browser"),
         // 790a (2026-11-13): Plan a Unit's third button arrived with the mac's #783.
@@ -675,11 +672,6 @@ internal static class NamedGapLedger
         // "later" trail line all landed with 828a (2026-11-13).
 
         // ---- step 0: the reference shelf (#823, #827)
-        Owed(ShelfCodeCases, 827, V200, Reason827,
-             "the same code in one made group", "the same code in a made group and in a year group",
-             "the same code in two made groups"),
-        Owed(ShelfWording, 827, V200, Reason827, "codeAlreadyInThatGroup"),
-        Owed(RefusedForAnotherChangeWording, 827, V200, Reason827, "removeGroup"),
         Owed(SubjectMenuItems, 827, V200, Reason827, "moveToGroup"),
         // #912 night-5w rider (pm round 6 Q1): the mac's second-Replace
         // sentence; Windows has no Replace It… yet.
@@ -779,12 +771,11 @@ internal static class NamedGapLedger
         // shelf's file) was held under Reason899U4c until W-U4c-2 taught this
         // replay changeTheShelfWithNoCourse, theShelfAfterEachCall and
         // theShelfStepCarries (2026-12-13).
-        // U4c-3: the shelf's five group changes, each one step with no course;
-        // Windows has no action that makes them through the door yet, and the
-        // Start the Groups Again traces hold a `moves` step this replay does
-        // not make yet (the rollover's guard above).
+        // U4c-3's five group changes landed with #827's core (ReferenceShelfStore).
+        // The four below: Keep a Copy and Import record their steps since the
+        // same piece (ReferenceShelfTests), and the mac's recorded ones are
+        // not replayed yet.
         Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4c,
-             "newReferenceGroup", "renameReferenceGroup", "moveToReferenceGroup", "removeReferenceGroup", "startReferenceGroupsAgain",
              // U4c-9: a reference course made in the New Course wizard, one
              // course step holding the shelf's arrival and the take-in.
              "newCourseForReference",
@@ -852,11 +843,6 @@ internal static class NamedGapLedger
         // (action-217 to action-228, U4c-11); positional, re-checked after
         // each make_undo_traces.py (U4c-10).
         Owed(UndoActionTraces, 899, V200, Reason899U4c,
-             "action-175", "action-176", "action-177", "action-178", "action-179", "action-180",
-             "action-181", "action-182", "action-183", "action-184", "action-185", "action-186",
-             "action-187", "action-188", "action-189", "action-190", "action-191", "action-192",
-             "action-193", "action-194", "action-195", "action-196", "action-197", "action-198",
-             "action-199", "action-200", "action-201", "action-202", "action-203", "action-204",
              "action-205", "action-206", "action-207", "action-208", "action-209", "action-210",
              "action-211", "action-212", "action-213", "action-214", "action-215", "action-216",
              "action-217", "action-218", "action-219", "action-220", "action-221", "action-222",

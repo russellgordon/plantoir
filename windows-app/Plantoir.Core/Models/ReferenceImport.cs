@@ -1,5 +1,6 @@
 using Newtonsoft.Json.Linq;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -290,7 +291,13 @@ public static class ReferenceImport
     /// </summary>
     public static List<Outcome> ImportCourses(IReadOnlyList<Request> requests, string coursesDirectory,
         IEnumerable<string> existingFolderNames, IEnumerable<ReferenceCourse.Shelved> alreadyShelved,
-        string sourceFolderName, IProgress<Progress>? progress, CancellationToken stop)
+        string sourceFolderName, IProgress<Progress>? progress, CancellationToken stop) =>
+        ImportCourses(requests, coursesDirectory, existingFolderNames, alreadyShelved, sourceFolderName, progress, stop, undo: null);
+
+    /// <summary>The same on a given Undo list and door: a test's.</summary>
+    internal static List<Outcome> ImportCourses(IReadOnlyList<Request> requests, string coursesDirectory,
+        IEnumerable<string> existingFolderNames, IEnumerable<ReferenceCourse.Shelved> alreadyShelved,
+        string sourceFolderName, IProgress<Progress>? progress, CancellationToken stop, UndoForThisProcess? undo, UndoDoor? door = null)
     {
         var folderNames = existingFolderNames.ToList();
         var shelf = alreadyShelved.ToList();
@@ -326,7 +333,7 @@ public static class ReferenceImport
             {
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 // The byte count ImportOne returns is not written: no line names a size (785b-7).
-                var (made, _) = ImportOne(request, folderName, staging, destination, index + 1, requests.Count, progress, stop);
+                var (made, _) = ImportOne(request, folderName, staging, coursesDirectory, index + 1, requests.Count, progress, stop, undo, door);
                 ActivityTrail.Note(ActivityTrail.Event.CourseImportedForReference,
                     TrailLine(made, sourceFolderName, request.Course.AddOns)
                     + $" ({clock.Elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s)");
@@ -359,10 +366,11 @@ public static class ReferenceImport
     /// The order, per course: copy into staging (by stream, never writing the
     /// source) → CLEAR any lock or read-only bit → remove copied leases →
     /// release the site markers aside → write the settings → lock LAST →
-    /// reading view → rename into place, atomic within <c>courses/</c>.
+    /// reading view → one Undo step: the shelf's record, then the folder
+    /// taken in at its place by one rename within <c>courses/</c>.
     /// </summary>
-    private static (ReferenceCopier.Made Made, long Bytes) ImportOne(Request request, string folderName, string staging, string destination,
-        int courseNumber, int courseCount, IProgress<Progress>? progress, CancellationToken stop)
+    private static (ReferenceCopier.Made Made, long Bytes) ImportOne(Request request, string folderName, string staging, string coursesDirectory,
+        int courseNumber, int courseCount, IProgress<Progress>? progress, CancellationToken stop, UndoForThisProcess? undo, UndoDoor? door)
     {
         string shown = CourseCodeValidator.Normalize(request.Course.CourseCode);
         var survey = ReferenceTreeCopier.Walk(request.Course.DirectoryPath, LeftBehindNames, ObsidianAddOns.LeftBehindFromTheCourse);
@@ -374,7 +382,9 @@ public static class ReferenceImport
         stop.ThrowIfCancellationRequested();
         ReferenceCopier.FinishTheCopy(staging);
         var staged = ReferenceCopier.MakeIntoAReferenceCourse(staging, request.SchoolYear);
-        Directory.Move(staging, destination);
+        // Filed by its school year, in the same step as the course (#827).
+        ReferenceShelfStore.LandAsOneStep(staging, folderName, madeGroupId: null, coursesDirectory,
+            new UndoStepMaker("sheet", "importForReference"), undo, door);
         return (staged with { FolderName = folderName }, survey.Bytes);
     }
 

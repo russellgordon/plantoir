@@ -646,6 +646,18 @@ public static class ActivityTrail
         /// edit a page".
         /// </summary>
         ReferenceCoursePagesLockedAgain,
+        /// <summary>A group made on the Reference Courses shelf (#827), by name.</summary>
+        ReferenceGroupMade,
+        /// <summary>A group on the shelf renamed: the old name and the new.</summary>
+        ReferenceGroupRenamed,
+        /// <summary>A group removed, and how many courses went to Archived with it (#1002).</summary>
+        ReferenceGroupRemoved,
+        /// <summary>A reference course moved to another group: the code, the folder, from and to.</summary>
+        ReferenceCourseMovedToAGroup,
+        /// <summary>A change to the shelf's groups that was refused, with the sentence shown.</summary>
+        ReferenceGroupsNotChanged,
+        /// <summary>An arrangement that could not be read was moved aside, and under what name.</summary>
+        ReferenceGroupsStartedAgain,
         /// <summary>Import Courses for Reference… brought a course in (#244): the folder it was read from, the folder it was given, code, year, sections.</summary>
         CourseImportedForReference,
         /// <summary>A course the import summary lists as not imported, with the sentence it showed — written before every early way out.</summary>
@@ -1136,6 +1148,12 @@ public static class ActivityTrail
         Event.CourseCouldNotBeKeptForReference => "course could not be kept for reference",
         Event.ReferenceCourseSchoolYearChanged => "reference course school year changed",
         Event.ReferenceCoursePagesLockedAgain => "reference course pages locked again",
+        Event.ReferenceGroupMade => "reference group made",
+        Event.ReferenceGroupRenamed => "reference group renamed",
+        Event.ReferenceGroupRemoved => "reference group removed",
+        Event.ReferenceCourseMovedToAGroup => "reference course moved to a group",
+        Event.ReferenceGroupsNotChanged => "reference groups not changed",
+        Event.ReferenceGroupsStartedAgain => "reference groups started again",
         Event.CourseImportedForReference => "course imported for reference",
         Event.CourseCouldNotBeImportedForReference => "course could not be imported for reference",
         Event.UnfinishedImportForReferenceTidiedAway => "unfinished import for reference tidied away",
