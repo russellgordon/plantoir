@@ -51,7 +51,7 @@ public static class HeldKeys
         VirtualKeyShort.DELETE, VirtualKeyShort.BACK,
         VirtualKeyShort.UP, VirtualKeyShort.DOWN, VirtualKeyShort.LEFT, VirtualKeyShort.RIGHT,
         VirtualKeyShort.F2, VirtualKeyShort.F4,
-        VirtualKeyShort.KEY_D, VirtualKeyShort.KEY_K, VirtualKeyShort.KEY_N, VirtualKeyShort.KEY_O, VirtualKeyShort.KEY_R,
+        VirtualKeyShort.KEY_A, VirtualKeyShort.KEY_D, VirtualKeyShort.KEY_K, VirtualKeyShort.KEY_N, VirtualKeyShort.KEY_O, VirtualKeyShort.KEY_R,
     };
 
     /// <summary>The watched keys that read DOWN right now.</summary>
