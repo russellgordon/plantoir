@@ -555,7 +555,7 @@ enum SectionAdder {
         }
         while let entry = enumerator.nextObject() as? URL {
             if sectionFolderNames.contains(entry.lastPathComponent) {
-                enumerator.skipDescendants()
+                RestoreSwap.skipIfAFolder(enumerator, entry)
                 continue
             }
             if entry.pathExtension != "md" {

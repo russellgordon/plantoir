@@ -939,7 +939,7 @@ final class AssistToolRunner {
     /// landing page reaches nothing on the site, so it must be marked, not
     /// dropped as though it were a picture (the implementation review's R2).
     /// Compared without regard to case, as the site resolves a link.
-    private static func fileNames(under folder: URL) -> Set<String> {
+    static func fileNames(under folder: URL) -> Set<String> {
         var names: Set<String> = []
         guard let enumerator = FileManager.default.enumerator(
             at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
@@ -949,7 +949,7 @@ final class AssistToolRunner {
         while let entry = enumerator.nextObject() as? URL {
             let name: String = entry.lastPathComponent
             if name == "node_modules" {
-                enumerator.skipDescendants()
+                RestoreSwap.skipIfAFolder(enumerator, entry)
                 continue
             }
             let values: URLResourceValues? = try? entry.resourceValues(forKeys: [.isDirectoryKey])

@@ -1206,7 +1206,7 @@ enum SpecialFolderRenamer {
         var pages: [URL] = []
         for case let url as URL in walker {
             if foldersNeverWalked.contains(url.lastPathComponent) {
-                walker.skipDescendants()
+                RestoreSwap.skipIfAFolder(walker, url)
                 continue
             }
             if url.pathExtension.lowercased() == "md" {

@@ -1609,7 +1609,9 @@ nonisolated enum RestoreSwap {
     /// walk meets: measured on an exFAT image on 2026-11-14, a link at the
     /// top (`.merged_output`) made the walk skip all of `.obsidian`, and an
     /// edited `workspace.json` there was removed with the copy. A walk never
-    /// descends into a link, so a link needs no skip.
+    /// descends into a link, so a link needs no skip. APFS does the same
+    /// (measured 2026-12-23), so a `.DS_Store` file is enough: every walk
+    /// that passes over names by name asks through this (#1044).
     static func skipIfAFolder(_ walker: FileManager.DirectoryEnumerator, _ entry: URL) {
         var status: stat = stat()
         if lstat(entry.path, &status) == 0 && (status.st_mode & S_IFMT) == S_IFDIR {
