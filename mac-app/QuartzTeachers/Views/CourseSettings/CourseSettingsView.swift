@@ -807,6 +807,10 @@ struct CourseSettingsView: View {
             if result.settingsWritten.isEmpty {
                 return .done
             }
+            if !settingsSession.canTryAgain {
+                // A Put It Back that failed was said; the file has moved on.
+                saveProblem = nil
+            }
             let notice: SettingsSaveNotice? = SettingsSaveNotice.afterSave(
                 folderPath: workingFolderPath,
                 courseCode: course.code,

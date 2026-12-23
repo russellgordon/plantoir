@@ -96,7 +96,12 @@ final class CourseSettingsSession {
                 )
             },
             everythingIsKept: { [weak self] in
-                self?.nothingToTryAgain()
+                // Only a sentence with Try Again beside it is about what was
+                // waiting. A Put It Back that failed has its own, which the
+                // next change really written takes away (`writeSettings`).
+                if self?.canTryAgain == true {
+                    self?.nothingToTryAgain()
+                }
             }
         )
         madeAutosave = made
