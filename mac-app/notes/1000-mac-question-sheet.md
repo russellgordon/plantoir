@@ -11,13 +11,18 @@ as needed to emphasize important information"; "macOS doesn't support Dynamic
 Type"), Layout ("Align elements to make them easier to scan"), Sheets.
 
 - Symbol: the page drew a backup's picture for a backup and named none for the
-  other questions, so every question shows the app icon.
+  other questions, so every question shows the app icon. Ruled by Russell
+  (Round 42 item 44, 2026-12-22): Plantoir's icon on every question sheet, no
+  symbol per question.
 - Text styles give the sizes: title2 17, body 13, callout 12 (measured).
 - Every height is its text's own (`fixedSize` vertically), no fixed heights but
   the icon, so larger text grows the sheet instead of clipping it.
 - Contrast of the words on the tint: computed in `FactsQuestionTests` for each
-  background. Under the Increase Contrast appearances AppKit answered with the
-  ordinary values in this process, so those variants are not proven by it.
+  background, in Light and Dark. The two Increase Contrast rows were removed
+  after review: `NSAppearance(named: .accessibilityHighContrastAqua)` comes
+  back as plain Aqua with the same values, so they tested the ordinary colours
+  twice. Both colours are the system's own and follow the setting; not seen on
+  screen with it on.
 - Seen red: 70 failures against the old layout (first commit).
 - Pictures: `vm-tools/runs/1000-sheet/built/`, drawn by a throwaway test with
   the suite's in-app capture, not `plantoir-shot.sh`: the suite keeps its

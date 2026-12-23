@@ -13,8 +13,8 @@ import XCTest
 ///   the destructive role leaves the go-ahead with no key. So an alert cannot
 ///   have both "not red" and "no default button", which is why the alerts
 ///   for deliberately chosen actions (Remove, Delete, Remove for a
-///   scheduled deploy, Stop Sharing) keep their red, an open point until the
-///   question sheet is redesigned (#1000), while `FactsQuestionSheet`, a
+///   scheduled deploy, Stop Sharing) keep their red until
+///   #1002 settles which of them remain, while `FactsQuestionSheet`, a
 ///   sheet, has both.
 ///
 /// Whether a picker field's open list still gets the first Escape once its

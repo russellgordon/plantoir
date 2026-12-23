@@ -271,14 +271,14 @@ final class FactsQuestionTests: XCTestCase {
         XCTAssertFalse(code.contains(".secondary)"), "nothing in the sheet is pale grey")
     }
 
-    /// The words on the tinted block: 4.5:1 or more in Light and Dark, with
-    /// and without Increase Contrast, on every background a sheet has.
+    /// The words on the tinted block: 4.5:1 or more in Light and Dark, on
+    /// every background a sheet has. Increase Contrast is not tested: both
+    /// colours are the system's own and follow it, but an appearance made by
+    /// name for it reports itself as the plain one in a test.
     func testTheFactsAreReadableOnTheirTint() {
         let cases: [(NSAppearance.Name, [String])] = [
             (.aqua, ["FFFFFF", "ECECEC", "E0E0E0"]),
-            (.accessibilityHighContrastAqua, ["FFFFFF", "ECECEC", "E0E0E0"]),
             (.darkAqua, ["1E1E1E", "2D2D2D", "3C3C3C"]),
-            (.accessibilityHighContrastDarkAqua, ["1E1E1E", "2D2D2D", "3C3C3C"]),
         ]
         for (name, backgrounds) in cases {
             let appearance: NSAppearance = NSAppearance(named: name)!

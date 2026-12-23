@@ -1512,7 +1512,7 @@ colour, on the system's `secondarySystemFill` 10.46:1 or more in Light and
 on the drawn sheet. **Rejected:** the grouped `Form` it was (a long value
 dropped under its label, still trailing-aligned); type alone, and the facts in a
 ruled box (his choice among three drawings); a picture chosen for each question
-(only a backup's was drawn, so the icon serves for all).
+(Russell, 2026-12-22: Plantoir's icon on every one, as a macOS alert shows).
 
 #### Return does nothing on risky questions (#973)
 
@@ -1641,13 +1641,13 @@ The one-paragraph keys (`body`, `bodyWithoutADate`, `removeGroupMessageNone`,
 `…One`, `…Many`, `startAgainMessage`) are retired, not kept beside the new
 ones.
 
-**The form's height is its rows'**, by `.fixedSize(horizontal: false,
-vertical: true)`, which is allowed here because a sheet is hosted at the width
-it sets itself (460 points), unlike the detail column ("A blank window"). The
-first version gave the form a height of 30 points a row plus 40; measured in
-`FactsQuestionTests` (the form's scroll view against what it holds), it cut
-off the last row of every question, by 20 to 61 points, most where a
-value wrapped. The test fails on that version and passes on this one.
+**The sheet's height is what its text needs**, by `.fixedSize(horizontal:
+false, vertical: true)` on each text, which is allowed here because a sheet is
+hosted at the width it sets itself (480 points), unlike the detail column ("A
+blank window"). No height is given for a row: the first version did that and cut
+off the last row of every question, by 20 to 61 points, most where a value
+wrapped. `FactsQuestionTests` checks that a long value makes the facts taller
+and the sheet taller by the same amount.
 
 **The Obsidian add-ons offer** (#742, Russell 2026-11-13) takes the same
 shape inside its dialog. When Obsidian is running, Add Them closes the whole of
@@ -2144,9 +2144,9 @@ presses Escape, Command-Period and Return on the real alert shown as a sheet.
 Group, Start the Groups Again, Share Without a Password) is a plain button
 now, still with no key. Alerts: "Use the destructive style to identify a
 button that performs a destructive action people didn't deliberately
-choose." **The SwiftUI alerts were left red, a known open point: Russell
-wants the question sheet itself redesigned first (#1000), and until then the
-alerts stay exactly as they are here, none moved to a sheet.** Measured (`AlertKeysTests`), in a SwiftUI `.alert` a plain
+choose." **The SwiftUI alerts were left red, a known open point: the question
+sheet is redesigned (#1000), and which of these questions remain to move to it
+is settled with #1002; until then the alerts stay exactly as they are here.** Measured (`AlertKeysTests`), in a SwiftUI `.alert` a plain
 button beside a Cancel takes Return whatever is written on it
 (`.keyboardShortcut(nil)` does not take it away, nor a `.cancelAction` on the
 Cancel); only the destructive role leaves the go-ahead with no key. So an alert
