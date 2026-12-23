@@ -39,4 +39,8 @@ public static class ClubCodeRule
         if (trimmed.Length < 4) return false;
         return !char.IsDigit(trimmed[3]);
     }
+
+    /// <summary>What "This is a club" holds once the code box holds <paramref name="code"/>.</summary>
+    public static bool ClubBoxAfterTyping(string code, CourseNameCatalog catalog, bool isTicked, bool teacherTouchedTheBox, bool cameForReference) =>
+        teacherTouchedTheBox ? isTicked : IsClub(code, catalog);
 }

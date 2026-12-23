@@ -63,6 +63,22 @@ public class NewReferenceCourseUiTests
             "the new reference course never appeared on the shelf");
     }
 
+    /// <summary>#1144: "chem", typed to find SCH3U, reads as a club's code; from New Reference Course… neither box moves for it.</summary>
+    [UiFact]
+    public void TypingToFindACourseMovesNeitherBox()
+    {
+        using var app = new DrivenApp(WriteCourses);
+        app.PressRowMenuItem("referenceGroup", ReferenceCreation.Wording["newReferenceCourseMenuItem"]);
+        NewCourseWizardUiTests.PutCodeIn(app, "chem");
+        Assert.False(app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked);
+        NewCourseWizardUiTests.PutCodeIn(app, "SCH3U");
+
+        Assert.True(Becomes(() => app.FindOrNull("referenceToggle", TimeSpan.FromMilliseconds(400))?.AsCheckBox().IsChecked == true),
+            "keeping the course for reference was turned off by typing");
+        Assert.False(app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked);
+        Assert.Equal(ReferenceCreation.Wording["createButton"], app.Find("PrimaryButton", "the wizard's Create button").Name);
+    }
+
     [UiFact]
     public void TheShelfsHeadingOpensTheWizardWithTheChoiceAlreadyMade()
     {
