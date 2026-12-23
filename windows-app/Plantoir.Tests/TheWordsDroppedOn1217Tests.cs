@@ -63,7 +63,9 @@ public sealed class TheWordsDroppedOn1217Tests
     [InlineData("undoInstallExampleCourseObsidianDidNotClose", "UndoInstallExampleCourse")]
     [InlineData("undoImportForReferenceObsidianDidNotClose", "UndoImportForReference")]
     [InlineData("undoKeepACopyForReferenceObsidianDidNotClose", "UndoKeepACopyForReference")]
-    public void TheFourObsidianSentencesAreTheContracts(string key, string question)
+    [InlineData("undoRestoreFromArchiveObsidianDidNotClose", "UndoRestoreFromArchive")]
+    [InlineData("undoRestoreFromBackupObsidianDidNotClose", "UndoRestoreFromBackup")]
+    public void TheObsidianSentencesOfAFolderTakenAwayAreTheContracts(string key, string question)
     {
         Assert.Equal(UndoWording[key]!.GetValue<string>(), UndoObsidianHold.DidNotCloseText(Enum.Parse<UndoObsidianHold.Question>(question)));
     }

@@ -41,6 +41,12 @@ internal static class UndoObsidianHold
         UndoImportForReference,
         UndoKeepACopyForReference,
 
+        /// <summary>Undo Restore from Archive: the restored course's folder is taken away (Round 41 number 2).</summary>
+        UndoRestoreFromArchive,
+
+        /// <summary>Undo Restore from Backup of a course that was no longer there: its folder is taken away (Round 42 number 14).</summary>
+        UndoRestoreFromBackup,
+
         /// <summary>Remove Course itself, from the sidebar or the menu bar (#1092): asked in place of its own question.</summary>
         RemoveCourse,
 

@@ -171,6 +171,8 @@ public sealed class UndoObsidianHoldTests : IDisposable
             ("installExampleCourse", UndoObsidianHold.Question.UndoInstallExampleCourse),
             ("importForReference", UndoObsidianHold.Question.UndoImportForReference),
             ("keepACopyForReference", UndoObsidianHold.Question.UndoKeepACopyForReference),
+            ("restoreFromArchive", UndoObsidianHold.Question.UndoRestoreFromArchive),
+            ("restoreFromBackup", UndoObsidianHold.Question.UndoRestoreFromBackup),
         };
         foreach ((string action, UndoObsidianHold.Question question) in kinds)
         {
@@ -179,6 +181,31 @@ public sealed class UndoObsidianHoldTests : IDisposable
             Assert.Equal(question, request!.Question);
             Assert.True(request.TakenOut, action);
         }
+    }
+
+    /// <summary>
+    /// Round 41 number 2 and Round 42 number 14: an Undo of a restore that
+    /// takes the course's folder away says its own menu name in both
+    /// sentences, from the step to the words; its Redo asks nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("restoreFromArchive", "Restore from Archive", "undoRestoreFromArchive")]
+    [InlineData("restoreFromBackup", "Restore from Backup", "undoRestoreFromBackup")]
+    public void UndoOfARestoreSaysItsOwnNameInBothSentences(string action, string menuName, string keyStart)
+    {
+        UndoObsidianHold.Request? request = Answer(LandingStep(action), UndoObsidianHold.Direction.Undo, Landed);
+        Assert.NotNull(request);
+        Assert.True(request!.TakenOut);
+        string asked = UndoObsidianHold.QuestionText(request);
+        string stillOpen = UndoObsidianHold.DidNotCloseText(request.Question);
+        Assert.Equal("Undo " + menuName + " removes this course’s folder, which is currently open in Obsidian.\n\n"
+                     + "To ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. "
+                     + "Proceed, closing Obsidian for you?", asked);
+        Assert.Equal("Plantoir did not undo " + menuName + ", because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.", stillOpen);
+        var wording = ContractLoader.LoadJson("shared-rules.json")["undo"]!["wording"]!;
+        Assert.Equal(wording[keyStart + "ObsidianQuestion"]!.GetValue<string>(), asked);
+        Assert.Equal(wording[keyStart + "ObsidianDidNotClose"]!.GetValue<string>(), stillOpen);
+        Assert.Null(Answer(LandingStep(action), UndoObsidianHold.Direction.Redo, Landed));
     }
 
     [Fact]
