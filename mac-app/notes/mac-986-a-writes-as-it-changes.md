@@ -33,5 +33,5 @@ Started 23:45 on 2026-12-22; hard stop 01:45. Base `origin/dev` 14e36f706. Contr
 - M2: a finished change never creates a missing settings file (`planWrite(onlyIfItIsThere:)`); it counts as a failed write.
 - LOW 1: one window test types into all six fields of the real form. LOW 2: the offer names only the change that stopped, and Put It Back keeps what is being typed. LOW 3: nothing is written behind that offer. LOW 7, LOW 8 done.
 - Left: LOW 4 and LOW 5 (986-b), LOW 6 (986-e).
-- The contract is unchanged. `undo-action-steps.json` and `undo-traces.json` still record `addFolder` as its `createTree` alone; the step from Add's press now also holds `editJSON` members.
+- `undo-action-steps.json` and `undo-traces.json` record `addFolder` as one `editJSON` and one `createTree`, in a contract commit of its own.
 - Seen red: every new test, each before its fix or with the fix taken out.
