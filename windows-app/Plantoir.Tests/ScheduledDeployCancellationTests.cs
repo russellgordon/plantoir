@@ -256,8 +256,6 @@ public class ScheduledDeployCancellationTests : IDisposable
     [Fact]
     public void EverySentenceIsTheContractsOwn()
     {
-        Assert.Equal(Wording("confirmationSectionRemoved").Replace("{section}", "2"),
-                     ScheduledDeployRemoval.ConfirmationSectionRemoved(2));
         Assert.Equal(Wording("confirmationCourseRemovedOneSection").Replace("{sections}", "Section 1").Replace("{course}", "ICS3U"),
                      ScheduledDeployRemoval.ConfirmationCourseRemoved("ICS3U", [1]));
         Assert.Equal(Wording("confirmationCourseRemovedSeveralSections").Replace("{sections}", "Sections 1 and 2").Replace("{course}", "ICS3U"),

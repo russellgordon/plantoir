@@ -180,7 +180,7 @@ public class ReferenceCourseUiTests
         foreach (string withheld in new[] { "Rename", "Revise With", "Add Section…", "Keep a Copy for Reference…" })
             Assert.Null(desktop.FindFirstDescendant(cf => cf.ByName(withheld).And(cf.ByControlType(ControlType.MenuItem))));
         // Removing the whole course stays, last (#491 item 6).
-        Assert.NotNull(desktop.FindFirstDescendant(cf => cf.ByName("Remove Course…").And(cf.ByControlType(ControlType.MenuItem))));
+        Assert.NotNull(desktop.FindFirstDescendant(cf => cf.ByName("Remove Course").And(cf.ByControlType(ControlType.MenuItem))));
         if (!item!.IsEnabled)
         {
             Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
@@ -263,7 +263,7 @@ public class ReferenceCourseUiTests
 
         var reference = MenuOf($"sidebar-{Folder}-section1");
         Assert.Null(reference("Remove Section"));
-        Assert.Null(reference("Remove Course…"));
+        Assert.Null(reference("Remove Course"));
         Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
     }
 

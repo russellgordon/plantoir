@@ -183,6 +183,25 @@ public sealed class UndoRemoveCourseStepTests : IDisposable
         Assert.True(File.Exists(archive), "the archive is listed again after Redo");
     }
 
+    /// <summary>#1002: removed, undone, and removed again from the course as read again: each removal names the deploy it turned off.</summary>
+    [Fact]
+    public void ARemovalAfterUndoNamesItsDeployAgain()
+    {
+        Scheduled(1);
+        UndoForThisProcess list = List();
+        var first = new List<int>();
+        CourseArchiver.ArchiveAndRemoveCourse(TheCourse(), Courses, list, deploysTurnedOff: first);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+
+        var second = new List<int>();
+        CourseArchiver.ArchiveAndRemoveCourse(TheCourse(), Courses, list, deploysTurnedOff: second);
+
+        Assert.Equal([1], first);
+        Assert.Equal([1], second);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.True(CourseIsBackExactly());
+    }
+
     /// <summary>3. The deploy is read before the zip and turned off only inside the step: one the scheduler will not let go refuses everything.</summary>
     [Fact]
     public void ADeployTheSchedulerWillNotLetGoRefusesTheWholeStep()
