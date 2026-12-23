@@ -400,7 +400,7 @@ internal static class EditUndoWording
                         return path + " changed since";
                     case UndoRefusalKind.FileIsInUse when refusal.DeployFolder is not null && !UndoHeldByZip.IsAFileOfTheHeldPlace(path):
                         return path + " in a folder deploy's folder is in use by another program";
-                    case UndoRefusalKind.CouldNotWrite when refusal.DeployFolder is not null:
+                    case UndoRefusalKind.CouldNotWrite when refusal.DeployFolder is not null && !UndoHeldByZip.IsAFileOfTheHeldPlace(path):
                         return "could not write " + path + " in a folder deploy's folder";
                     case UndoRefusalKind.FileIsInUse:
                         return path + " is in use by another program";
