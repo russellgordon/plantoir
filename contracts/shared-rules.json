@@ -28966,7 +28966,7 @@
         ]
       },
       {
-        "why": "A live section previewing, with a deploy scheduled, a start-of-the-year undo held and a links checklist waiting; the local assistant is open on another section of the course. Its preview is running, so Rebuild Preview is live; a preview or a scheduled deploy holds none of the assistant's functions back.",
+        "why": "A live section previewing, with a deploy scheduled, a start-of-the-year undo held and a links checklist waiting; the local assistant is open on another section of the course, so every Revise item is greyed, for the whole course (doorCourseHold.reviseCases; Russell 2026-12-23, #526, Round 43 ruling 102). Its preview is running, so Rebuild Preview is live; a preview or a scheduled deploy holds none of the assistant's functions back.",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -28980,6 +28980,9 @@
           "structuralHold": true,
           "busy": true,
           "reviseBlocked": [
+            "claude",
+            "codex",
+            "copilot",
             "localAssistant"
           ],
           "previewIsRunning": true
@@ -29012,9 +29015,6 @@
           "rollOverToANewYear",
           "sectionNewTerminalAtFolder",
           "sectionOpenInObsidian",
-          "sectionReviseWithClaude",
-          "sectionReviseWithCodex",
-          "sectionReviseWithCopilot",
           "sectionShowInFinder"
         ]
       },
