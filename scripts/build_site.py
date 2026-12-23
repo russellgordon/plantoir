@@ -8057,6 +8057,55 @@ def patch_quartz_build_clean(build_ts_path: Path):
     except Exception as e:
         print(f"⚠️ Could not patch quartz/build.ts: {e}")
 
+
+# Changes to a section's own copy of Quartz, each made on EVERY build so
+# a section made by a released version gets it too (scripts/test_embeds_and_watcher.py).
+
+def _replace_in_quartz_file(path: Path, marker: str, replacements, what: str) -> bool:
+    """
+    Make every (before, after) of `replacements` in one of Quartz's files,
+    all or none. True when the file carries them (`marker` says so on a later
+    build); False, with a line saying `what` is unchanged, when the file is
+    missing or is not the shape this build knows: it is then left untouched.
+    """
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        print(f"⚠️ Could not read {path}: {what}")
+        return False
+    if marker in text:
+        return True
+    for before, after in replacements:
+        if text.count(before) != 1:
+            print(f"⚠️ {path.name} is not the shape this build knows: {what}")
+            return False
+        text = text.replace(before, after)
+    result = toolchain_paths.write_file(str(path), text.encode("utf-8"))
+    if result.returncode != 0:
+        print(f"❌ Could not write {path}: {result.stderr.decode()}")
+        return False
+    return True
+
+
+EMBEDDED_LIST_INDENT_MARKER = "PLANTOIR-EMBEDDED-LIST-INDENT"
+
+
+def patch_embedded_list_indent(base_scss_path: Path) -> bool:
+    """
+    #1058: a bulleted list or checklist shown from another page keeps the
+    indent it has on its own page. Quartz gives every such list 1rem instead
+    of the browser's 40 px, unnoticed there because its embeds have a border
+    and padding of their own; append_transclusion_styles takes those away, so
+    the list alone sat 24 px too far left, once for each level.
+    """
+    return _replace_in_quartz_file(
+        base_scss_path, EMBEDDED_LIST_INDENT_MARKER,
+        ((".transclude {\n  ul {\n    padding-left: 1rem;\n  }\n}\n",
+          ".transclude {\n  ul {\n"
+          f"    /* {EMBEDDED_LIST_INDENT_MARKER} (#1058): as on the list's own page */\n"
+          "    padding-left: revert;\n  }\n}\n"),),
+        "a list shown from another page keeps a smaller indent")
+
 # The line that tells a preview its site is whole (#901, siteFiles.doneMarker):
 # patches/build.ts carries it, and a section's quartz/build.ts copied before
 # it existed gets it here (ALWAYS section, idempotent).
@@ -11656,6 +11705,8 @@ def build_section_site(
     patch_quartz_build_clean(output_dir / "quartz" / "build.ts")
     # #901, ALWAYS: the line that tells a preview its site is whole.
     emit_done_wired = patch_quartz_build_done_marker(output_dir / "quartz" / "build.ts")
+    # #1058, ALWAYS: a list shown from another page keeps its own indent.
+    patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")
 
     content_root = output_dir / "content"
     if content_root.exists():
