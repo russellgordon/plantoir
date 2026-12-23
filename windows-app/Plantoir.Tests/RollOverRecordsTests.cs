@@ -351,17 +351,21 @@ public sealed class RollOverRecordsTests : IDisposable
         foreach (string record in records)
             Assert.True(File.Exists(Place(record, inTheBuildRoot)) != goes.Contains(record), $"{why} {record}: {said}");
         Assert.NotEqual(day2, File.ReadAllText(Day2));
-        Assert.Equal(1L, _scribe.Offer().Head?.Step.Seq);
-        if (surface == AssistSurface.Outside && goes.Count > 0)
+        if (surface != AssistSurface.Menu)
         {
-            // An outside assistant's undo is its own list (#959): the records are the rollover's second change.
-            Assert.Equal(2, _history.Entries.Count);
-            Assert.Equal("set aside old website records no deploy reads for Section 1", _history.Entries[1].Description);
+            // The records are the rollover's second change, and only where one went.
+            Assert.Equal(goes.Count > 0 ? 2 : 1, _history.Entries.Count);
+            if (goes.Count > 0) Assert.Equal("set aside old website records no deploy reads for Section 1", _history.Entries[1].Description);
+        }
+        if (surface == AssistSurface.Outside)
+        {
+            // An outside assistant's undo is its own list (#959), never Edit > Undo's.
+            Assert.Null(_scribe.Offer().Head);
             new PlantoirTools(Workspace(surface)).UndoLastChange();
         }
         else
         {
-            Assert.Equal(surface == AssistSurface.LocalWindow && goes.Count > 0 ? 2 : 1, _history.Entries.Count);
+            Assert.Equal(1L, _scribe.Offer().Head?.Step.Seq);
             Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
             Assert.Equal(day2, File.ReadAllText(Day2));
         }
