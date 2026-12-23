@@ -485,6 +485,9 @@ final class MyProgressSettingsTests: XCTestCase {
         try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
         try type("Z", into: try XCTUnwrap(box(in: host.window.contentView)))
         try await wait("the model has it", until: { return list.edit?.text == "Z" })
+        // The table has drawn the last key before the click, as it has by the
+        // time a hand reaches the mouse.
+        host.pump()
         host.select(row: 1, in: try XCTUnwrap(host.tables().first))
         try await wait("the edit has ended", until: { return list.edit == nil })
         host.pump()
@@ -671,6 +674,10 @@ final class MyProgressSettingsTests: XCTestCase {
             return nil
         }
         menu.update()
+        // As AppKit does when a menu closes. Without it the table goes on
+        // drawing the menu's outline round the row, and stops the test run
+        // when the menu's own Remove has taken that row away.
+        table.didCloseMenu(menu, with: click)
         return menu
     }
 
