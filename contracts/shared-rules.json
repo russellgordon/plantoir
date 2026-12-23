@@ -1711,11 +1711,22 @@
       "theCurrentlyChosenOneMayBeRemoved": true,
       "asksFirst": true,
       "asksFirstWhy": "#987 (finding D22; Apple's HIG, Alerts: when people take an uncommon destructive action that they can't undo, it's important to display an alert in case they initiated the action accidentally). Remove… beside a download asks words.question, with words.message under it; Cancel answers Escape and Command-Period, and Remove takes no Return.",
+      "questionRowsWhy": "Asked in the question sheet, its facts as rows (Russell, R43-86, 2026-12-23: rows everywhere). In this order; a label is written here without the colon each app draws after it, and VoiceOver or Narrator reads label, value with no colon. No button is red and none is the default: Return answers nothing, Escape is Cancel.",
+      "questionRows": [
+        {
+          "label": "Size",
+          "value": "{size}"
+        },
+        {
+          "label": "To use it again",
+          "value": "Download it again here"
+        }
+      ],
       "words": {
         "question": "Remove {assistant}?",
-        "message": "Its {size} download is deleted from this {machine}. To use it again, download it again here.",
+        "message": "Its download is deleted from this {machine}.",
         "removeButton": "Remove",
-        "fill": "{assistant} is the assistant's name in a sentence (the small assistant, the larger assistant); {size} is its download's size as the platform writes a file size; the computer's name in message is specialNames.platformWording.machine's placeholder (Mac, PC)."
+        "fill": "{assistant} is the assistant's name in a sentence (the small assistant, the larger assistant); {size}, in questionRows, is its download's size as the platform writes a file size; the computer's name in message is specialNames.platformWording.machine's placeholder (Mac, PC)."
       },
       "why": "The refusal is about ANY open assistant, not about whether that window happens to use that rung: working out which file is genuinely mapped means tracking state neither app keeps, and getting it wrong deletes weights out from under a running engine. Removing the CHOSEN one is allowed on purpose - it is not a broken state, it is the state every machine is in before its first download, and refusing would trap a teacher who wants their disk space back behind a choice they did not want to change."
     },
@@ -13436,6 +13447,7 @@
           "shared-rules.json:appUpdates.wording.elsewhereWork",
           "shared-rules.json:assistantModelChoice.removal.words.message",
           "shared-rules.json:coverageTab.tab.words.cannotShowDescription",
+          "shared-rules.json:unitPlanning.share.stopSharing.questionRows[2].value",
           "shared-rules.json:deployTokens.words.problemCouldNotSave",
           "shared-rules.json:coverageTab.tab.words.noObsidian",
           "shared-rules.json:unitPlanning.tab.words.cannotShowDescription",
@@ -44014,6 +44026,21 @@
         "passwordRule": "8 to 64 printable ASCII characters (space to ~)"
       },
       "stopSharing": {
+        "questionRowsWhy": "Asked in the question sheet, its facts as rows (Russell, R43-86, 2026-12-23: rows everywhere). In this order; a label is written here without the colon each app draws after it, and VoiceOver or Narrator reads label, value with no colon. No button is red and none is the default: Return answers nothing, Escape is Cancel. The sentence is words.stopMessage; {address} is the year's own address.",
+        "questionRows": [
+          {
+            "label": "Address",
+            "value": "{address}"
+          },
+          {
+            "label": "Stops working",
+            "value": "Within a minute"
+          },
+          {
+            "label": "Your plans",
+            "value": "Stay on this {machine}"
+          }
+        ],
         "rule": "--plans --stop-sharing [--year YYYY] marks the year's marker stopping, then deletes the year's project (DELETE .../pages/projects/{name}); if the delete is refused, the deployments are deleted one by one and it is tried once more, and a refusal puts the marker back (words.stopFailed). After a delete, or a 404, the address is fetched every 2 s for up to 30 s, and stopped is said only once it no longer answers with the plans (200, 401, or any answer carrying X-Plantoir-Share): a 404 from the delete alone proves nothing, since the token may now reach another account (review M5). Still answering at 30 s: words.stopUnconfirmed, the marker kept as stopping, the outcome unconfirmed, and the bar keeps the row with Stop Sharing.",
         "measured": "2026-11-12: a project holding 2 deployments deleted with 200 and nothing deleted first; the address answered 530 or 522 within 5 s, stopped resolving after about 100 s, and never answered 200 again in 3 minutes. A deleted project's *.pages.dev name could later be taken by another account; the suffix makes that a matter of chance, not of guessing (not measured: it needs a second account)."
       },
@@ -44054,7 +44081,7 @@
         "floodClosed": "If someone floods this address with requests, Cloudflare closes the plans until midnight UTC rather than opening them.",
         "floodOpen": "Cloudflare did not accept the setting that keeps the plans closed if this address is flooded with requests. If that happened, anyone with the address could open the plans until midnight UTC. The address ends in random letters, so it is hard to guess.",
         "stopTitle": "Stop sharing the {year} unit plans?",
-        "stopMessage": "The address {address} stops working within a minute, and anyone you gave it to can no longer open the plans. Your plans stay on this Mac.",
+        "stopMessage": "Anyone you gave the address to can no longer open the plans.",
         "stopFailed": "Plantoir could not stop sharing these plans, so the address still works. Try Stop Sharing again in a few minutes.",
         "notSharedHere": "This page is not shared at this address.",
         "earlierYear": "{year}: {address}",
