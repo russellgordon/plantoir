@@ -24994,7 +24994,9 @@ common, undoable actions, even when they're destructive").
   until Dismiss, and goes when the window opens another folder. Undo of the
   removal takes it away and Redo shows it again, in every window on the folder
   (`WorkspaceModel.moveTheRemovalBanners`, called by `UndoLeaseTaking.move`;
-  Round 43 number 67).
+  Round 43 number 67). The course is the step's own (for a group, the folder it
+  took out), never read back from the deploy's label, which writes the space of
+  "CS CLUB" as a dash.
   The words are `scheduledDeployCancellation.wording.turnedOffBanner`. Its
   look is an information circle on the plain
   band: the teacher removed the course on purpose, so it is no warning.

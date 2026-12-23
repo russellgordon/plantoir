@@ -22,7 +22,7 @@ final class RemoveGroupTests: XCTestCase {
 
     static let firstFolder: String = "ICS3U-2025"
 
-    static let secondFolder: String = "ADA1O-REF"
+    static let secondFolder: String = "ADA1O REF"
 
     static let keptFolder: String = "ICS4U-2024"
 
@@ -475,7 +475,7 @@ final class RemoveGroupTests: XCTestCase {
 
     func testAFailureOnTheSecondArchiveLeavesEverythingAsItWas() async throws {
         let workspace: WorkspaceModel = freshWorkspace()
-        // ADA1O-REF comes first in the list, so ICS3U-2025 is the second.
+        // ADA1O REF comes first in the list, so ICS3U-2025 is the second.
         XCTAssertEqual(try group(in: workspace).courses.first?.code, RemoveGroupTests.secondFolder)
         let pageURL: URL = folder(of: RemoveGroupTests.firstFolder).appendingPathComponent("section1/index.md")
         let before: [String: Data] = try snapshot()

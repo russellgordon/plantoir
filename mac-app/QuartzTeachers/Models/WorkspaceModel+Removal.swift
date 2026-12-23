@@ -232,14 +232,32 @@ extension WorkspaceModel {
                   let named = ScheduledDeploy.codeAndSection(fromLabel: label) else {
                 continue
             }
+            guard let folderName = courseFolder(labelled: named.courseCode, in: step) else {
+                continue
+            }
             let removal: CourseRemoval = CourseRemoval(
-                courseCode: named.courseCode, sectionNumber: isASection ? named.sectionNumber : nil
+                courseCode: folderName, sectionNumber: isASection ? named.sectionNumber : nil
             )
             if !removals.contains(removal) {
                 removals.append(removal)
             }
         }
         return removals
+    }
+
+    /// The folder of the course a deploy's label names. The label holds the
+    /// code in capitals with a dash for each space, so the name is taken from
+    /// the step: its own course, or for a group the folder it took out.
+    private static func courseFolder(labelled labelledCode: String, in step: UndoStep) -> String? {
+        if let course = step.course {
+            return course
+        }
+        for folderName in UndoStepLease.coursesRemoved(byAStepWithNoCourse: step) {
+            if ScheduledDeploy.sanitizedCode(folderName) == labelledCode {
+                return folderName
+            }
+        }
+        return nil
     }
 
     private func showTheBanner(of removal: CourseRemoval) {

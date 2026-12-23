@@ -360,6 +360,44 @@ final class RemoveAndRestoreAskNothingTests: XCTestCase {
         XCTAssertEqual(sentences(in: first), [sentence("ICS3U"), sentence("ICS4U Section 2")], "the deploy is off again")
     }
 
+    /// A course code may hold a space, which the deploy's label writes as a
+    /// dash. The banner still goes with Undo, and Redo's one says the course
+    /// as the teacher does, for a whole course and for a section.
+    func testUndoAndRedoMoveTheBannerOfACourseWithASpaceInItsCode() async throws {
+        try makeCourse("CS CLUB")
+        try scheduleADeploy(course: "CS CLUB", section: 1)
+        try scheduleADeploy(course: "CS CLUB", section: 2)
+        let window: WorkspaceModel = openWindow()
+        WorkspaceModel.registerWindowModel(window)
+        defer {
+            WorkspaceModel.unregisterWindowModel(window)
+        }
+        let removals: [(selection: SidebarSelection, named: String)] = [
+            (selection: .section("CS CLUB", 2), named: "CS CLUB Section 2"),
+            (selection: .course("CS CLUB"), named: "CS CLUB"),
+        ]
+        for removal in removals {
+            try await remove(removal.selection, in: window)
+            XCTAssertEqual(sentences(in: window), [sentence(removal.named)])
+
+            guard case .undone = await moveTheList(.backward) else {
+                return XCTFail("the removal of \(removal.named) was not undone")
+            }
+            XCTAssertEqual(sentences(in: window), [], "Undo takes the banner of \(removal.named) away")
+
+            guard case .redone = await moveTheList(.forward) else {
+                return XCTFail("the removal of \(removal.named) was not redone")
+            }
+            XCTAssertEqual(sentences(in: window), [sentence(removal.named)])
+
+            guard case .undone = await moveTheList(.backward) else {
+                return XCTFail("the removal of \(removal.named) was not undone again")
+            }
+            XCTAssertEqual(sentences(in: window), [])
+            window.reloadCourses(keepingUnsavedEdits: true)
+        }
+    }
+
     /// A removal that turned no deploy off has no banner to show again.
     func testARedoneRemovalThatTurnedNothingOffShowsNoBanner() async throws {
         try makeCourse()
