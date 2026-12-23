@@ -210,6 +210,81 @@ final class WorkLeaseLivenessTests: XCTestCase {
         XCTAssertFalse(ProcessLiveness.ownerIsAlive(pid: pid, recordedName: "sleep", recordedStart: start))
     }
 
+    // MARK: - A launcher this app started (#962)
+
+    /// `workLeases.ownDescendants.cases`: the walk from a lease's holder up
+    /// to this program, over the process table each case gives.
+    func testOwnDescendantsAreTheContracts() throws {
+        let block: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["workLeases", "ownDescendants"])
+        let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 8, "Cases went missing from the contract.")
+        for item in cases {
+            let name: String = try XCTUnwrap(item["name"] as? String)
+            var table: [Int32: ProcessLiveness.Parentage] = [:]
+            for process in try XCTUnwrap(item["processes"] as? [[String: Int]], name) {
+                let id: Int = try XCTUnwrap(process["id"], name)
+                table[Int32(id)] = ProcessLiveness.Parentage(
+                    parent: Int32(try XCTUnwrap(process["parent"], name)),
+                    seconds: try XCTUnwrap(process["started"], name),
+                    microseconds: 0
+                )
+            }
+            let own: Bool = ProcessLiveness.descends(
+                Int32(try XCTUnwrap(item["holder"] as? Int, name)),
+                from: Int32(try XCTUnwrap(item["me"] as? Int, name)),
+                parentageOf: { pid in return table[pid] }
+            )
+            XCTAssertEqual(own, try XCTUnwrap(item["own"] as? Bool, name), name)
+        }
+    }
+
+    /// The real thing, with real processes and a real lease file: a deploy
+    /// this app started through a script holds nothing against it, and the
+    /// moment the process between them is ended, as a Plantoir running a
+    /// scheduled deploy can be, the same lease is a stranger's.
+    func testALeftBehindLaunchersLeaseBecomesAStrangers() throws {
+        let script: Process = Process()
+        let output: Pipe = Pipe()
+        script.executableURL = URL(fileURLWithPath: "/bin/sh")
+        script.arguments = ["-c", "/bin/sleep 60 >/dev/null 2>&1 & echo $!; wait"]
+        script.standardOutput = output
+        try script.run()
+        let printed: String = String(decoding: output.fileHandleForReading.availableData, as: UTF8.self)
+        let launcher: Int32 = try XCTUnwrap(Int32(printed.trimmingCharacters(in: .whitespacesAndNewlines)), printed)
+        addTeardownBlock {
+            kill(launcher, SIGKILL)
+            if script.isRunning {
+                script.terminate()
+                script.waitUntilExit()
+            }
+        }
+        let directory: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: coursesDirectoryURL)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let start: String = try XCTUnwrap(ProcessLiveness.startTime(ofProcess: launcher))
+        // The shell's child may not have become `sleep` yet, so the lease is
+        // judged by its start alone, which does not change when it does.
+        let moment: String = ProcessLiveness.leaseMomentText(Date())
+        try Data("\(launcher)\nsleep\n\(moment)\n\(start)\n\nsections 1=\(moment)\n".utf8).write(
+            to: directory.appendingPathComponent(WorkLeaseFiles.fileName(courseCode: "ICS3U", kind: "publish", pid: launcher))
+        )
+        let aliveByStart: (Int32, String?, String?) -> Bool = { pid, _, recordedStart in
+            return ProcessLiveness.ownerIsAlive(pid: pid, recordedName: nil, recordedStart: recordedStart)
+        }
+        XCTAssertTrue(
+            WorkLeaseFiles.heldElsewhere(courseCode: "ICS3U", coursesDirectory: coursesDirectoryURL, ownerIsAlive: aliveByStart).isEmpty,
+            "A launcher this app started is not somebody else."
+        )
+        XCTAssertTrue(ProcessLiveness.ownerIsAlive(pid: launcher, recordedName: nil, recordedStart: start))
+
+        kill(script.processIdentifier, SIGKILL)
+        script.waitUntilExit()
+        let held: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(
+            courseCode: "ICS3U", coursesDirectory: coursesDirectoryURL, ownerIsAlive: aliveByStart
+        )
+        XCTAssertEqual(held.count, 1, "Left behind, it is nobody's child, and its lease greys Deploy.")
+        XCTAssertEqual(held.first?.pid, launcher)
+    }
+
     func testTheStartTimeIsSpelledOneWay() {
         XCTAssertEqual(ProcessLiveness.startTimeText(seconds: 1790345209, microseconds: 42), "1790345209.000042")
         XCTAssertEqual(ProcessLiveness.startTimeText(seconds: 5, microseconds: 999999), "5.999999")

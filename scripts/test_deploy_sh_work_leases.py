@@ -9,8 +9,8 @@ cases; contracts/file-formats.json -> workLease the shape. This file:
   * runs the REAL deploy.sh, copied into a scratch working folder, deploying
     to a folder with a stand-in preview.sh that copies out the activity
     folder at the moment the deploy's own build runs, for every case that
-    deploys (what PLANTOIR_LEASES_HELD_BY says decides whether it holds a
-    lease);
+    deploys (it holds its leases whoever started it, #962; what
+    PLANTOIR_LEASES_HELD_BY says decides only the two trail lines);
   * checks the six lines against what the process table says of the bash
     that wrote them (its name, its start in whole seconds);
   * checks the leases are given back on the ways out a trap can see (a
@@ -243,7 +243,7 @@ class ADeployTypedInTerminalHoldsItsLeases(unittest.TestCase):
                 for line in self._trail():
                     if "outside Plantoir" in line:
                         ours.append(line)
-                if case["expect"]:
+                if case["expect"] and case.get("linesOnTheTrail", True):
                     self.assertEqual(ours, [held_line, let_go_line], "once each, in order")
                 else:
                     self.assertEqual(ours, [], "a deploy the app started writes neither line")
@@ -459,8 +459,7 @@ class TheRunsThatMustNotHoldOne(unittest.TestCase):
     def test_the_call_is_guarded_and_after_the_guard(self):
         text = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
         outer = 'if [[ "$RESET_TOKEN" != "true" && "$PLANS_MODE" != "true" ]]; then\n'
-        call = ('  if this_run_takes_work_leases "${PLANTOIR_LEASES_HELD_BY:-}"; then\n'
-                '    take_the_work_leases "$COURSE_CODE" "$SECTION_NUM"\n')
+        call = '  take_the_work_leases "$COURSE_CODE" "$SECTION_NUM" "${PLANTOIR_LEASES_HELD_BY:-}"\n'
         self.assertEqual(text.count(call), 1)
         self.assertEqual(text.count('take_the_work_leases "'), 1)
         # The call sits inside the outer condition, with only the refusal of
@@ -470,6 +469,9 @@ class TheRunsThatMustNotHoldOne(unittest.TestCase):
         self.assertNotIn("\nfi\n", between)
         self.assertIn("refuse_a_course_folder_not_found\n", between)
         self.assertNotIn("take_", between)
+        # Whatever the variable says (#962): nothing but the refusal's own
+        # condition stands before the call.
+        self.assertTrue(between.endswith("    refuse_a_course_folder_not_found\n  fi\n"), between[-200:])
         guard = 'refuse_while_this_section_deploys "$COURSE_CODE" "$SECTION_NUM" deploy\n'
         self.assertLess(text.index(guard), text.index(call))
         self.assertIn('    --reset-token|--logout)\n      RESET_TOKEN="true" ;;\n', text)
@@ -485,7 +487,7 @@ class TheRunsThatMustNotHoldOne(unittest.TestCase):
             if case.get("course") == "notFound":
                 empty[-1] = "course not found"
         self.assertEqual(sorted(empty), ["--logout", "--plans", "--reset-token", "course not found",
-                                         "running", "unreadable start"])
+                                         "unreadable start"])
 
     def test_every_later_exit_trap_gives_them_back(self):
         """A later `trap … EXIT` replaces an earlier one, so every EXIT trap

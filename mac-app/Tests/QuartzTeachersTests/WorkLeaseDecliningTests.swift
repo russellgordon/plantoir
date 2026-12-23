@@ -30,7 +30,7 @@ final class WorkLeaseDecliningTests: XCTestCase {
     var siteWork: StubSiteWork = StubSiteWork()
 
     /// The "other program": a real process, so `ProcessLiveness` reads it.
-    var other: Process?
+    var other: StrangerProcess?
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
@@ -111,10 +111,7 @@ final class WorkLeaseDecliningTests: XCTestCase {
 
     /// Starts the "other program" and returns its process id.
     func startTheOtherProgram() throws -> Int32 {
-        let process: Process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        process.arguments = ["60"]
-        try process.run()
+        let process: StrangerProcess = try StrangerProcess(seconds: 60)
         other = process
         return process.processIdentifier
     }
@@ -557,13 +554,11 @@ final class WorkLeaseDecliningTests: XCTestCase {
             PreviewLeases.reset()
             try? FileManager.default.removeItem(at: directory)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            var holders: [Process] = []
+            var holders: [StrangerProcess] = []
             for entry in try XCTUnwrap(item["others"] as? [[String: Any]], name) {
-                let process: Process = Process()
-                process.executableURL = URL(fileURLWithPath: entry["alive"] as? Bool == true ? "/bin/sleep" : "/usr/bin/true")
-                process.arguments = entry["alive"] as? Bool == true ? ["60"] : []
-                try process.run()
+                let process: StrangerProcess = try StrangerProcess(seconds: 60)
                 if entry["alive"] as? Bool != true {
+                    process.terminate()
                     process.waitUntilExit()
                 } else {
                     holders.append(process)

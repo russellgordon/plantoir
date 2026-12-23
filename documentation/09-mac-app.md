@@ -924,16 +924,11 @@ in reserve was not built.
   deployed cannot be deployed again (#439)"). Since #829 a deploy typed in
   Terminal takes a build and a publish lease from `deploy.sh` itself, naming
   its section, so the button greys for it like any other program's ([03](03-launcher-scripts.md) → "A
-  deploy typed in Terminal takes a work lease (#829)"). The app's own children
-  take none: `HelperPrograms.environment` hands every launcher
-  `PLANTOIR_LEASES_HELD_BY`, the app's own id.
-- A leftover run of a deploy set for later (#439) whose `deploy.sh` was
-  already running when its app was ended. That `deploy.sh` read a live app
-  in the variable at its start and holds no lease (measured by the #829
-  implementation review: leases held `[]`); only a leg that starts after the
-  app has gone takes its own. The press meets the guard, in words. A
-  follow-up would have the app count a lease whose holder descends from it as
-  its own.
+  deploy typed in Terminal takes a work lease (#829)"). Since #962 every
+  `deploy.sh` takes them, the app's own children included, and the app reads
+  the leases of a launcher it started as its own, so a run left behind by a
+  Plantoir that was ended greys the button too ([03](03-launcher-scripts.md) →
+  "Whoever starts it, and whose lease it is (#962)").
 - The help sentence does not name
   a Terminal deploy among the programs it lists (a question for Russell on
   #829).
