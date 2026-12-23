@@ -39,6 +39,12 @@ enum CourseSettingsWording {
     /// Beside the pop-up button that chooses whose settings are shown (#986).
     nonisolated static let settingsForLabel: String = "Settings for"
 
+    // MARK: My progress (#595)
+
+    nonisolated static let myProgressHeader: String = "My progress"
+    nonisolated static let myProgressInclude: String = "Include the My progress page"
+    nonisolated static let myProgressHeadingsLabel: String = "Success criteria headings"
+
     // MARK: Printing (#454) - Course Settings' Printing section
 
     nonisolated static let printingHeader: String = "Printing"

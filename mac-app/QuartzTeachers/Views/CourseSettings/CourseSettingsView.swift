@@ -371,6 +371,8 @@ struct CourseSettingsView: View {
                     FormSectionHeader("Marks")
                 }
 
+                MyProgressSettingsView(configuration: configuration)
+
                 Section {
                     SidebarVisibilityTableView(
                         allItems: configuration.allSidebarItems,
