@@ -1442,8 +1442,9 @@ nonisolated enum EditUndoWording {
     }
 
     /// `undoRenameCourseObsidianDidNotClose` or its Redo; for the steps
-    /// that take a folder away, the same sentence with the action's own name
-    /// (no ruled words of their own: parked, #899 u7-25).
+    /// that take a folder away, the same sentence with the action's own name,
+    /// each a row of `undo.wording` (`undo…ObsidianDidNotClose`,
+    /// `redoRemoveCourseObsidianDidNotClose`).
     static func obsidianDidNotClose(_ direction: UndoDirection, action: String) -> String {
         let item: String = UndoMenuTitles.word(direction)
         return "Plantoir did not \(verb(direction)) \(action), because Obsidian is still open. Close Obsidian, then choose Edit > \(item) again."
