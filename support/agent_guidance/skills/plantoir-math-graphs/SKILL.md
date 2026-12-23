@@ -379,7 +379,7 @@ test or practice test page.
 ## 5. Where a fence can go
 
 At the top level, inside a callout (folded or not - every line starting
-`> `, e.g. a worked solution in `> [!success]- Answer 2`), or in a list
+`> `, e.g. a worked solution in `> [!answer]- Answers`), or in a list
 item, indented under it or opened on the item's own line (`1. ```tikz`)
 with the following lines indented to match. The language word is exactly
 `tikz`, `functionplot` or `geogebra`, lowercase.

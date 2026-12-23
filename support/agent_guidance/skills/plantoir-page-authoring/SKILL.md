@@ -161,8 +161,8 @@ folded callout titled Answers, of the kind `answer`:
   above, so both show as a `note`-coloured box; `answer` is the kind the
   quiz and printing skills use as well.
 - On a page with `printable: true`, write the answers as `plantoir-printing`
-  says instead: one box for each question, with no title, because the
-  answer key adds the question's number itself.
+  says instead: one box under each question, or under each of its parts,
+  with no title, because the answer key adds the question's number itself.
 
 A callout inside a callout adds a `>` per level (`> > [!hint]- Hint`).
 Inside a `[!quiz]`, `[!answer]` and `[!explain]` are the quiz skill's, and
@@ -871,7 +871,8 @@ of these pages, whether or not anything is printed.
   folded hint prints opened where it is (`plantoir-printing`); if students
   should get the hints separately on paper, make the exercise as a PDF
   handout with its hints sheet. When the page gives the answers, they go in
-  a folded callout titled Answers (section 5).
+  a folded callout titled Answers (section 5) or, on a page that prints, as
+  `plantoir-printing` says.
 - **Wording** is plain English (the handouts skill's section 14): short
   sentences, the thing named, no idioms, and say what the student sees,
   then what to do.
