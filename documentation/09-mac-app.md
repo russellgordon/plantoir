@@ -10711,9 +10711,12 @@ says the folder and its contents stay on the teacher's Mac — removal has never
 deleted anything and nobody could tell.
 
 `hidden` is the entry in that carry-across list worth remembering: it holds what
-is kept OUT of the built site, so a rename that missed it silently un-hid the
-folder and the next publish put pages the teacher had hidden in front of
-students.
+is kept out of the built site's SIDEBAR, so a rename that missed it silently
+un-hid the folder and the next publish put it back in the sidebar. It is not
+privacy: this page and the contract used to say `hidden` kept a folder out of
+the built site, and a real build (2026-12-22, #888) shows its pages built, in
+the search, the sitemap and the feed, and open at their own addresses, as
+Help says. Keeping a page from students is `publish:`.
 
 ## Renaming a course in the sidebar: two claims on the keyboard (#293)
 

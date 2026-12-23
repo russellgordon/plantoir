@@ -3839,13 +3839,17 @@ on geogebra.org (`material_id:`, fetched once and kept — item 9).
 1. **When.** ALWAYS section, straight after the figures pass and BEFORE the
    folder checks (`_prepare_geogebra`), so a sketch that cannot be shown is
    said where every folder problem is said. It never stops a build.
-2. **Which pages — TWO scans.** `geogebra.pages_students_see` runs
-   `figures.pages_students_see` once with `must_contain="```geogebra"` and
-   once with `"~~~geogebra"`, merged by path. `must_contain` is a plain
-   substring test, so one scan alone never reads a page whose only sketch is
-   in tildes (plan review finding 9; `test_geogebra.py`
-   `test_a_tilde_fence_is_found_by_the_page_scan` is its must-fail, measured
-   red with the second scan taken out).
+2. **Which pages.** One scan for the word `geogebra` anywhere in the page's
+   text (`geogebra.pages_students_see`), as PhET's pass makes. `must_contain`
+   is a plain substring test, and CommonMark lets spaces stand between a
+   fence and its language, so the two scans this replaced (one for each
+   fence character with the word straight after it) skipped a page whose
+   only sketch was ` ``` geogebra `: it deployed as a code block and nothing
+   said so (#938). `sketches_on_page` then reads each kept page exactly.
+   `test_geogebra.py`
+   `test_every_page_with_a_sketch_is_one_the_scan_keeps` holds every
+   `fences` case to the scan; the figures' own scan (#548) looks for a fence
+   of any kind and never had the gap.
 3. **Reading a fence** (`read_fence`, ruling Q1): leading `key: value` lines
    whose key is one of the Obsidian GeoGebra plugin's (`file`,
    `material_id`, `app`, `height`, `width`, `alt`, `caption`, `toolbar`,
@@ -4975,17 +4979,24 @@ this, for a stronger reason than its POSIX paths: its watcher never sees a
 write made on the Mac at all, because file events do not cross the Colima
 mount (FINDINGS, "But live reload is dead even where the port matches").
 
-**Not patched in 1.9.0** (decided for #671 on 2026-10-28; the follow-up is
-#703). The patch is small — an ALWAYS-section, idempotent
-`patch_quartz_watcher_posix_paths` beside `patch_quartz_build_clean`, with
-a marker comment and a `scripts/test_*.py` fixture — but it changes every
-folder's recipe hash, so every mac rebuilds its image and `verify.sh` has to
-gate it, for a path no teacher reaches: by the rule above, the watched
-folder changes only when a build rewrites it. **Whoever adds live
-re-merging — the only thing that would make the fault reachable — must
-apply the patch first**, and handle the vanished-file crash. Live re-merging
-as a feature would be its own issue, for both platforms and Russell to
-decide.
+**Patched in v2.0.0 (#703), on Quartz 4.5.0.** `patches/build.ts` carries it
+for the image and the Windows runtime, and `patch_quartz_watcher_paths`
+(ALWAYS section) gives it to a section made by a released version: the three
+handlers read the path through `toPosixPath`, and a rebuild passes over an
+added or changed file that is gone again. Not patched in 1.9.0 (decided on
+2026-10-28), because it changes every folder's recipe hash for a path no
+teacher reaches: by the rule above, the watched folder changes only when a
+build rewrites it. That is still so; the patch only makes live re-merging
+possible, and live re-merging would be its own issue, for both platforms and
+Russell to decide.
+
+Measured in the image on 2026-12-22, a real preview with 60 temporary pages
+added and removed inside its work copy: without the patch the first one ended
+the server (`Failed to process markdown content/Open/tmp1.md: ENOENT`), with
+it the server kept rebuilding, and an edited page was shown both ways (a
+Mac's paths have forward slashes). The backslash half was measured on Windows
+by #671 with the same three lines, and has not been run there again as built.
+`scripts/test_embeds_and_watcher.py` holds the patch to `patches/build.ts`.
 
 ## Quartz serves the OLD site before it builds the new one
 

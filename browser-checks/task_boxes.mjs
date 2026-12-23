@@ -15,7 +15,8 @@
 //     navigates and ticks nothing; Tab then Space ticks it, with a visible
 //     focus ring;
 //  4. a transcluded box shows and sets its SOURCE page's tick, and two copies
-//     on one page stay in step (transclusion);
+//     on one page stay in step (transclusion); it starts at the same left
+//     edge as the host's own box (#1058);
 //  5. five round trips by the site's own navigation leave the right state and
 //     one change listener; a page reached by the router shows ITS OWN state,
 //     not the last page's - proved on the twins, where the router is first
@@ -387,6 +388,11 @@ async function connect(chunk) {
       })()`)
       expect("the host's own box carries its page and the transcluded ones their source's",
         JSON.stringify(transcluded.pages) === JSON.stringify(["Task-Host", "Task-Fixture", "Task-Fixture", "Task-Fixture", "Task-Fixture", "Task-Fixture", "Task-Fixture"]), transcluded)
+      // #1058: Quartz gave a list in an embed 16px of indent where the page's
+      // own has 40px, so the same checklist sat 24px further left.
+      const lefts = await evaluate("window.__task.boxes().map((box) => box.getBoundingClientRect().left)")
+      expect("a transcluded box starts where the host's own box does (#1058)",
+        lefts.length === 7 && lefts.every((left) => Math.abs(left - lefts[0]) < 0.5), lefts)
       const sharpen = await evaluate("window.__task.boxes()[1].dataset.taskItem")
       await click("window.__task.boxes()[1]")
       const inStep = await evaluate(`({ copies: Array.from(document.querySelectorAll('input.plantoir-task[data-task-item="${sharpen}"]')).map((box) => box.checked), stored: localStorage.getItem(${JSON.stringify(keyOf("Task-Fixture", ""))} + ${JSON.stringify(sharpen)}) })`)

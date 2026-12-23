@@ -2552,8 +2552,8 @@ final class SharedRulesContractTests: XCTestCase {
                 XCTAssertEqual(afterShared[key] as? [String], ["Assessments"])
             case "hidden":
                 // The dangerous one: left naming the old folder, a rename
-                // un-hides it and the next publish shows students pages the
-                // teacher hid.
+                // un-hides it and the next publish puts the folder back in
+                // the site's sidebar (#888).
                 XCTAssertEqual(afterShared[key] as? [String], ["Assessments", "Private Notes.md"])
                 XCTAssertEqual(afterPerSection[key] as? [String], ["Assessments", "Private Notes.md"])
             case "expandable":

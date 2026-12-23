@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""
+Small changes build_site.py makes to a section's own copy of Quartz
+v4.5.0, on every build, so a section made by a released version gets them too:
+
+- #1058 a bulleted list or checklist shown from another page keeps the indent
+  it has on its own page (`patch_embedded_list_indent`, styles/base.scss);
+- #1081 `![[clip.mp4|400]]` draws the video 400 px wide, as it does a picture
+  (`patch_video_embed_size`, plugins/transformers/ofm.ts);
+- #703 the preview server's watcher reads Windows' paths and passes over a
+  file that is gone again (`patch_quartz_watcher_paths`, build.ts).
+
+What the site makes of them is checked where Quartz is: the video's HTML in
+scripts/check_video_rules_against_the_site.py, the list's place on the page
+in browser-checks/task_boxes.mjs.
+
+Stdlib only, so Windows' PythonToolchainTests discovers and runs it too.
+
+Run with:
+
+    python3 scripts/test_embeds_and_watcher.py
+"""
+import contextlib
+import io
+import re
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+import build_site
+
+REPOSITORY = Path(__file__).resolve().parent.parent
+
+# Read from the image's own Quartz v4.5.0, 2026-12-22.
+STOCK_BASE_SCSS = '''ul.overflow,
+ol.overflow {
+  max-height: 400px;
+}
+
+.transclude {
+  ul {
+    padding-left: 1rem;
+  }
+}
+
+.katex-display {
+  overflow-x: auto;
+}
+'''
+
+STOCK_OFM = '''                  if ([".png", ".jpg", ".jpeg", ".gif", ".bmp", ".svg", ".webp"].includes(ext)) {
+                    const match = wikilinkImageEmbedRegex.exec(alias ?? "")
+                    const alt = match?.groups?.alt ?? ""
+                  } else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {
+                    return {
+                      type: "html",
+                      value: `<video src="${url}" controls></video>`,
+                    }
+                  } else if (
+'''
+
+
+class OneFilePatch(unittest.TestCase):
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="embeds-and-watcher-"))
+        self.file = self.folder / "quartz-file"
+
+    def tearDown(self):
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def patched(self, patch, text):
+        """What `patch` leaves of `text`, its answer, and what it printed."""
+        self.file.write_bytes(text.encode("utf-8"))
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            answer = patch(self.file)
+        return self.file.read_bytes().decode("utf-8"), answer, printed.getvalue()
+
+    def assert_made_once_and_only_where_it_fits(self, patch, stock):
+        once, answer, _ = self.patched(patch, stock)
+        self.assertTrue(answer)
+        self.assertNotEqual(once, stock)
+        twice, answer, _ = self.patched(patch, once)
+        self.assertTrue(answer)
+        self.assertEqual(twice, once)
+        # Windows: an earlier step of the same build rewrites the file with
+        # CR LF, and Quartz itself may have been cloned with it.
+        windows, answer, said = self.patched(patch, stock.replace("\n", "\r\n"))
+        self.assertTrue(answer, said)
+        self.assertEqual(windows, once.replace("\n", "\r\n"))
+        twice, answer, _ = self.patched(patch, windows)
+        self.assertTrue(answer)
+        self.assertEqual(twice, windows)
+        other, answer, said = self.patched(patch, "/* another shape */\n")
+        self.assertFalse(answer)
+        self.assertEqual(other, "/* another shape */\n")
+        self.assertIn("⚠️", said)
+        self.file.unlink()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(patch(self.file))
+
+
+class EmbeddedListIndentTests(OneFilePatch):
+
+    def test_a_list_in_an_embed_no_longer_has_quartzs_smaller_indent(self):
+        text, _, _ = self.patched(build_site.patch_embedded_list_indent, STOCK_BASE_SCSS)
+        rule = text[text.index(".transclude {"):text.index(".katex-display")]
+        self.assertNotIn("padding-left: 1rem", rule)
+        self.assertIn("padding-left: revert;", rule)
+        # Nothing else in the file is touched.
+        self.assertTrue(text.startswith(STOCK_BASE_SCSS[:STOCK_BASE_SCSS.index(".transclude {")]))
+        self.assertTrue(text.endswith(STOCK_BASE_SCSS[STOCK_BASE_SCSS.index("\n.katex-display"):]))
+
+    def test_made_once_and_only_where_it_fits(self):
+        self.assert_made_once_and_only_where_it_fits(build_site.patch_embedded_list_indent, STOCK_BASE_SCSS)
+
+
+class VideoEmbedSizeTests(OneFilePatch):
+
+    def test_the_videos_tag_carries_the_size_typed_after_the_bar(self):
+        text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
+        self.assertNotIn('<video src="${url}" controls>', text)
+        self.assertIn("max-width: 100%", text)
+        # The picture's branch, and all else before the video's, is Quartz's own.
+        before_the_video = STOCK_OFM[:STOCK_OFM.index("                    return {")]
+        self.assertTrue(text.startswith(before_the_video))
+
+    def test_a_number_at_the_end_of_a_videos_words_is_not_a_size(self):
+        text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
+        written = re.search(r'const size = /(.+)/\.exec\(alias \?\? ""\)\?\.groups', text)
+        self.assertIsNotNone(written, "the video's size is not read by an expression of its own")
+        size = re.compile(written.group(1).replace("(?<", "(?P<"))
+        # What follows the first bar, as Quartz hands it over.
+        for typed, expected in (("400", ("400", None)), ("400x300", ("400", "300")),
+                                ("the finished game|400", ("400", None)),
+                                ("the finished game | 400x300 ", ("400", "300")),
+                                ("Lesson 3", None), ("Unit 1, Day 4", None),
+                                ("Demo 2026-12-22", None), ("Lesson3", None),
+                                ("the finished game", None), ("", None)):
+            found = size.search(typed)
+            self.assertEqual((found["width"], found["height"]) if found else None, expected, typed)
+
+    def test_made_once_and_only_where_it_fits(self):
+        self.assert_made_once_and_only_where_it_fits(build_site.patch_video_embed_size, STOCK_OFM)
+
+
+class WatcherPathTests(OneFilePatch):
+
+    def stock_build_ts(self):
+        """patches/build.ts as it was before #703, which is what a section
+        made by a released version carries."""
+        text = (REPOSITORY / "patches" / "build.ts").read_text(encoding="utf-8")
+        for before, after in build_site.WATCHER_PATHS_REPLACEMENTS:
+            self.assertEqual(text.count(after), 1, after)
+            text = text.replace(after, before)
+        self.assertNotIn(build_site.WATCHER_PATHS_MARKER, text)
+        return text
+
+    def test_a_released_sections_copy_becomes_the_images_own(self):
+        text, answer, _ = self.patched(build_site.patch_quartz_watcher_paths, self.stock_build_ts())
+        self.assertTrue(answer)
+        self.assertEqual(text, (REPOSITORY / "patches" / "build.ts").read_text(encoding="utf-8"))
+
+    def test_every_event_of_the_watcher_is_read_with_forward_slashes(self):
+        text = (REPOSITORY / "patches" / "build.ts").read_text(encoding="utf-8")
+        for event in ("add", "change", "unlink"):
+            start = text.index(f'.on("{event}", (')
+            handler = text[start:text.index("changes.push", start)]
+            self.assertIn("const fp = toPosixPath(rawFp)", handler, event)
+            self.assertLess(handler.index("toPosixPath"), handler.index("buildData.ignored(fp)"), event)
+
+    def test_a_file_that_is_gone_again_is_passed_over_before_any_page_is_read(self):
+        text = (REPOSITORY / "patches" / "build.ts").read_text(encoding="utf-8")
+        gone = text.index('if (type !== "delete" && !existsSync(')
+        self.assertLess(text.index("changesSinceLastBuild[change.path] = change.type"), gone)
+        self.assertLess(gone, text.index("await parseMarkdown(ctx, pathsToParse)"))
+
+    def test_made_once_and_only_where_it_fits(self):
+        self.assert_made_once_and_only_where_it_fits(
+            build_site.patch_quartz_watcher_paths, self.stock_build_ts())
+
+
+class WiringTests(unittest.TestCase):
+
+    def test_every_build_makes_the_three_changes(self):
+        # In the part of build_section that runs on EVERY build: after the
+        # block that only a new or fully rebuilt section goes through.
+        source = (REPOSITORY / "scripts" / "build_site.py").read_text(encoding="utf-8")
+        always = source.index("    install_quartz_additions(output_dir)\n")
+        for call in ('patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")',
+                     'patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
+                     'patch_quartz_watcher_paths(output_dir / "quartz" / "build.ts")'):
+            self.assertEqual(source.count("\n    " + call), 1, call)
+            self.assertGreater(source.index("\n    " + call), always, call)
+
+
+if __name__ == "__main__":
+    unittest.main()

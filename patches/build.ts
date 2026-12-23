@@ -1,6 +1,7 @@
 import sourceMapSupport from "source-map-support"
 sourceMapSupport.install(options)
 import path from "path"
+import { existsSync } from "fs"
 import { PerfTimer } from "./util/perf"
 import { rimraf } from "rimraf"
 import { GlobbyFilterFunction, isGitIgnored } from "globby"
@@ -162,17 +163,23 @@ async function startWatching(
 
   const changes: ChangeEvent[] = []
   watcher
-    .on("add", (fp) => {
+    // PLANTOIR-WATCHER-PATHS (#703): on Windows the watcher names a file with
+    // backslashes and contentMap with forward slashes, so an edited page was
+    // never found and never written again.
+    .on("add", (rawFp) => {
+      const fp = toPosixPath(rawFp)
       if (buildData.ignored(fp)) return
       changes.push({ path: fp as FilePath, type: "add" })
       void rebuild(changes, clientRefresh, buildData)
     })
-    .on("change", (fp) => {
+    .on("change", (rawFp) => {
+      const fp = toPosixPath(rawFp)
       if (buildData.ignored(fp)) return
       changes.push({ path: fp as FilePath, type: "change" })
       void rebuild(changes, clientRefresh, buildData)
     })
-    .on("unlink", (fp) => {
+    .on("unlink", (rawFp) => {
+      const fp = toPosixPath(rawFp)
       if (buildData.ignored(fp)) return
       changes.push({ path: fp as FilePath, type: "delete" })
       void rebuild(changes, clientRefresh, buildData)
@@ -206,6 +213,14 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
   // update changesSinceLastBuild
   for (const change of changes) {
     changesSinceLastBuild[change.path] = change.type
+  }
+
+  // A file that is gone again (an editor's temporary one) is passed over:
+  // reading or copying it would end the server (#703).
+  for (const [fp, type] of Object.entries(changesSinceLastBuild)) {
+    if (type !== "delete" && !existsSync(joinSegments(argv.directory, fp))) {
+      delete changesSinceLastBuild[fp as FilePath]
+    }
   }
 
   const staticResources = getStaticResourcesFromPlugins(ctx)

@@ -576,7 +576,9 @@ and do not print:
 - **GeoGebra and PhET are never an `<iframe>`**: write a ` ```geogebra `
   or a ` ```phet ` block (below).
 - A video file of the teacher's own goes in `Media` and is shown with
-  `![[clip.mp4]]`.
+  `![[clip.mp4]]`. `![[clip.mp4|400]]` sets its width in pixels, as for a
+  picture, and the height follows; without a number it fills the page's
+  width.
 - For a graph students read rather than an applet they play with, prefer
   the figures in `plantoir-math-graphs`: they work offline and print.
 - A page that also has runnable code that reads input: read

@@ -640,17 +640,17 @@ class SavedCopies:
 
 def pages_students_see(content_root, is_hidden, place_of, source_of, skip=None) -> list:
     """
-    The pages students can see that could hold a sketch. TWO scans, one per
-    fence character, merged by path (geogebraFences.fences: `must_contain`
-    is a plain substring test, so one scan misses every ~~~geogebra fence -
-    plan review finding 9).
+    The pages students can see that could hold a sketch: every page whose
+    text holds the language's word at all (geogebraFences.fences.rule). The
+    scan is a plain substring test, so it looks for the word alone rather
+    than for a fence opener: CommonMark lets spaces stand between the fence
+    and its language (``` geogebra, ~~~ geogebra), and an opener-shaped scan
+    skipped those pages, so a sketch was published as a code block and
+    nothing said so (#938). sketches_on_page then reads each page exactly; a
+    page that only mentions the word costs one more read.
     """
-    merged = {}
-    for opener in ("```" + LANGUAGE, "~~~" + LANGUAGE):
-        for page in figures.pages_students_see(content_root, is_hidden, place_of, source_of,
-                                               skip=skip, must_contain=opener):
-            merged.setdefault(page["path"], page)
-    return [merged[path] for path in sorted(merged)]
+    return figures.pages_students_see(content_root, is_hidden, place_of, source_of,
+                                      skip=skip, must_contain=LANGUAGE)
 
 
 # ---- The words ---------------------------------------------------------------------

@@ -242,6 +242,22 @@ class ContractCaseTests(unittest.TestCase):
                      for sketch in geogebra.sketches_on_page(case["page"])]
             self.assertEqual(found, case["found"], case["name"])
 
+    def test_every_page_with_a_sketch_is_one_the_scan_keeps(self):
+        # The build reads only the pages its scan keeps (pages_students_see's
+        # must_contain), so a fence the reader finds and the scan skips is a
+        # page that shows a code block for its sketch and says nothing:
+        # ``` geogebra (#938, as #674 found for PhET).
+        for case in rules("fences", "cases"):
+            if not case["found"]:
+                continue
+            with self.subTest(case["name"]):
+                space = Space()
+                try:
+                    space.page("Page.md", case["page"])
+                    self.assertEqual([page["path"] for page in space.scan()], ["Page.md"])
+                finally:
+                    space.close()
+
     def test_every_settings_case(self):
         cases = rules("settings", "cases")
         self.assertGreaterEqual(len(cases), 16)
@@ -438,8 +454,8 @@ class PassTests(unittest.TestCase):
         self.assertEqual(entry["size"], f"about {round(megabytes, 1)} MB")
 
     def test_a_tilde_fence_is_found_by_the_page_scan(self):
-        # Must-fail for plan review finding 9: one scan for ```geogebra
-        # alone never reads this page.
+        # Must-fail for plan review finding 9: a scan for ```geogebra never
+        # reads this page; the scan is for the word alone (#938).
         self.space.page("Only Tildes.md", "~~~geogebra\nf(x) = x\n~~~\n")
         self.space.page("Only Backticks.md", "```geogebra\nf(x) = x\n```\n")
         self.space.page("Hidden.md", "---\npublish: false\n---\n~~~geogebra\nf(x) = x\n~~~\n")

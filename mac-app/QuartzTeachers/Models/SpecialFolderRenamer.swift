@@ -1303,12 +1303,11 @@ enum SpecialFolderRenamer {
         //
         // **`hidden` is the one that matters, and it was missed until the real
         // app was driven on 2026-09-04.** It holds the folders and files kept
-        // OUT of the built site. Leave it naming the old folder and a rename
-        // silently UN-HIDES it: the very next publish puts pages the teacher
-        // deliberately hid in front of students. The course this was found on
-        // had "Curriculum" in that list. Publishing what a teacher hid is a
-        // failure this project has already had once, from a different cause,
-        // and it is the worst thing in this file's reach.
+        // out of the built site's SIDEBAR (their pages are still on the site,
+        // #888). Leave it naming the old folder and a rename silently UN-HIDES
+        // it: the very next publish puts the folder back in the sidebar the
+        // teacher took it out of. The course this was found on had
+        // "Curriculum" in that list.
         for key in ["graded_folders", "hidden", "expandable"] {
             if let names = values[key] as? [String] {
                 updated[key] = renaming(oldName, to: newName, inList: names)

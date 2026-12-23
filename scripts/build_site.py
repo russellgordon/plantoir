@@ -7426,9 +7426,9 @@ def ensure_quartz_layout_anchor(quartz_layout_path: Path) -> bool:
 
     It used to warn and inject a bare `const omit = new Set([])` "to unblock
     the build". That is worse than failing, and it shipped: the Set was then
-    populated, NOTHING consumed it, the build succeeded, and every page the
-    teacher had hidden — Private Notes, Curriculum, Learning Goals — went up
-    on the class site. The build printed two lines about it and carried on.
+    populated, NOTHING consumed it, the build succeeded, and everything the
+    teacher had hidden from the sidebar — Curriculum, Learning Goals — was
+    listed in it on the class site. The build printed two lines about it and carried on.
 
     The block belongs to `setup_course.py`, which is also where the identical
     patch runs at course-creation time; it is imported rather than copied so
@@ -8056,6 +8056,137 @@ def patch_quartz_build_clean(build_ts_path: Path):
             print("✅ Patched quartz/build.ts output directory cleaner")
     except Exception as e:
         print(f"⚠️ Could not patch quartz/build.ts: {e}")
+
+
+# Changes to a section's own copy of Quartz, each made on EVERY build so
+# a section made by a released version gets it too (scripts/test_embeds_and_watcher.py).
+
+def _replace_in_quartz_file(path: Path, marker: str, replacements, what: str) -> bool:
+    """
+    Make every (before, after) of `replacements` in one of Quartz's files,
+    all or none. True when the file carries them (`marker` says so on a later
+    build); False, with a line saying `what` is unchanged, when the file is
+    missing or is not the shape this build knows: it is then left untouched.
+    `before` is written with "\\n" and matches either line ending: on Windows an
+    earlier step of the same build has often rewritten the file with CR LF,
+    which it then keeps.
+    """
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        print(f"⚠️ Could not read {path}: {what}")
+        return False
+    if marker in text:
+        return True
+    line_ending = "\r\n" if "\r\n" in text else "\n"
+    text = text.replace("\r\n", "\n")
+    for before, after in replacements:
+        if text.count(before) != 1:
+            print(f"⚠️ {path.name} is not the shape this build knows: {what}")
+            return False
+        text = text.replace(before, after)
+    result = toolchain_paths.write_file(str(path), text.replace("\n", line_ending).encode("utf-8"))
+    if result.returncode != 0:
+        print(f"❌ Could not write {path}: {result.stderr.decode()}")
+        return False
+    return True
+
+
+EMBEDDED_LIST_INDENT_MARKER = "PLANTOIR-EMBEDDED-LIST-INDENT"
+
+
+def patch_embedded_list_indent(base_scss_path: Path) -> bool:
+    """
+    #1058: a bulleted list or checklist shown from another page keeps the
+    indent it has on its own page. Quartz gives every such list 1rem instead
+    of the browser's 40 px, unnoticed there because its embeds have a border
+    and padding of their own; append_transclusion_styles takes those away, so
+    the list alone sat 24 px too far left, once for each level.
+    """
+    return _replace_in_quartz_file(
+        base_scss_path, EMBEDDED_LIST_INDENT_MARKER,
+        ((".transclude {\n  ul {\n    padding-left: 1rem;\n  }\n}\n",
+          ".transclude {\n  ul {\n"
+          f"    /* {EMBEDDED_LIST_INDENT_MARKER} (#1058): as on the list's own page */\n"
+          "    padding-left: revert;\n  }\n}\n"),),
+        "a list shown from another page keeps a smaller indent")
+
+
+VIDEO_EMBED_SIZE_MARKER = "PLANTOIR-VIDEO-SIZE"
+
+
+def patch_video_embed_size(ofm_ts_path: Path) -> bool:
+    """
+    #1081: `![[clip.mp4|400]]` draws the video 400 px wide, its height from
+    its own shape, and `|400x300` sets both. A size counts only when it
+    is all that follows a bar: Quartz's own expression for a picture takes any
+    number at the end, and would draw `|Lesson 3` 3 px wide. The width is a
+    style as well as an attribute because Quartz's `video { width: 100% }`
+    beats the attribute, and it never passes the column's own width. A video with no size after
+    the bar keeps the full width, exactly as before.
+    """
+    return _replace_in_quartz_file(
+        ofm_ts_path, VIDEO_EMBED_SIZE_MARKER,
+        (('''                  } else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {
+                    return {
+                      type: "html",
+                      value: `<video src="${url}" controls></video>`,
+                    }
+''',
+          f'''                  }} else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {{
+                    // {VIDEO_EMBED_SIZE_MARKER} (#1081): |400 or |400x300, as for a picture.
+'''
+          r'''                    const size = /(?:^|\|)\s*(?<width>\d+)(?:x(?<height>\d+))?\s*$/.exec(alias ?? "")?.groups
+                    const height = size?.height ? ` height="${size.height}"` : ""
+                    const sized = size?.width
+                      ? ` width="${size.width}"${height} style="width: ${size.width}px; max-width: 100%"`
+                      : ""
+                    return {
+                      type: "html",
+                      value: `<video src="${url}"${sized} controls></video>`,
+                    }
+'''),),
+        "a video shown with ![[...]] keeps the full width whatever size is typed")
+
+
+WATCHER_PATHS_MARKER = "PLANTOIR-WATCHER-PATHS"
+# What patches/build.ts carries, for a section whose quartz/build.ts was
+# copied before it did: (Quartz v4.5.0's own lines, the lines now).
+WATCHER_PATHS_REPLACEMENTS = (
+    ('import path from "path"\nimport { PerfTimer } from "./util/perf"\n',
+     'import path from "path"\nimport { existsSync } from "fs"\nimport { PerfTimer } from "./util/perf"\n'),
+    ('    .on("add", (fp) => {\n',
+     f"    // {WATCHER_PATHS_MARKER} (#703): on Windows the watcher names a file with\n"
+     "    // backslashes and contentMap with forward slashes, so an edited page was\n"
+     "    // never found and never written again.\n"
+     '    .on("add", (rawFp) => {\n      const fp = toPosixPath(rawFp)\n'),
+    ('    .on("change", (fp) => {\n',
+     '    .on("change", (rawFp) => {\n      const fp = toPosixPath(rawFp)\n'),
+    ('    .on("unlink", (fp) => {\n',
+     '    .on("unlink", (rawFp) => {\n      const fp = toPosixPath(rawFp)\n'),
+    ("    changesSinceLastBuild[change.path] = change.type\n  }\n",
+     "    changesSinceLastBuild[change.path] = change.type\n  }\n\n"
+     "  // A file that is gone again (an editor's temporary one) is passed over:\n"
+     "  // reading or copying it would end the server (#703).\n"
+     "  for (const [fp, type] of Object.entries(changesSinceLastBuild)) {\n"
+     '    if (type !== "delete" && !existsSync(joinSegments(argv.directory, fp))) {\n'
+     "      delete changesSinceLastBuild[fp as FilePath]\n"
+     "    }\n"
+     "  }\n"),
+)
+
+
+def patch_quartz_watcher_paths(build_ts_path: Path) -> bool:
+    """
+    #703: Quartz's serve watcher reads Windows' paths, and passes over a file
+    that is gone before it is read. No teacher reaches either today: nothing
+    changes the section's work copy while a preview runs
+    (documentation/05-build-pipeline.md, "A running preview does not follow
+    edits"). On a Mac toPosixPath changes nothing.
+    """
+    return _replace_in_quartz_file(
+        build_ts_path, WATCHER_PATHS_MARKER, WATCHER_PATHS_REPLACEMENTS,
+        "a page edited inside a running preview's own copy may not be shown")
 
 # The line that tells a preview its site is whole (#901, siteFiles.doneMarker):
 # patches/build.ts carries it, and a section's quartz/build.ts copied before
@@ -11656,6 +11787,12 @@ def build_section_site(
     patch_quartz_build_clean(output_dir / "quartz" / "build.ts")
     # #901, ALWAYS: the line that tells a preview its site is whole.
     emit_done_wired = patch_quartz_build_done_marker(output_dir / "quartz" / "build.ts")
+    # #1058, ALWAYS: a list shown from another page keeps its own indent.
+    patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")
+    # #1081, ALWAYS: a video's size after the bar, as a picture's.
+    patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
+    # #703, ALWAYS: the preview server's watcher reads Windows' paths.
+    patch_quartz_watcher_paths(output_dir / "quartz" / "build.ts")
 
     content_root = output_dir / "content"
     if content_root.exists():
