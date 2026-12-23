@@ -2064,6 +2064,16 @@ class CourseConfiguration {
         return CourseConfiguration.decodedDictionary(lastSavedData) ?? values
     }
 
+    /// Where the course publishes as this copy last read or wrote the file,
+    /// or nil when there is no such file content (a copy made in memory).
+    var savedDeployDestinations: [DeployDestination]? {
+        guard let saved = CourseConfiguration.decodedDictionary(lastSavedData) else {
+            return nil
+        }
+        let savedCopy: CourseConfiguration = CourseConfiguration(values: saved, lastSavedData: lastSavedData)
+        return savedCopy.allDeployDestinations
+    }
+
     /// True when the in-memory values differ from what was last saved.
     ///
     /// Compared over EVERY top-level key, course-wide and per-section alike
