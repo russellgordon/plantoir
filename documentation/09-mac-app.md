@@ -1488,14 +1488,31 @@ until #973 took Return away from it.
 
 **Ruled by Russell, 2026-11-13**, of the Replace It… warning: "This dialog
 reads as a wall of text. Separate pertinent information from the message the
-app is trying to convey." The shape, `FactsQuestionSheet` with a
-`FactsQuestion`: a title that asks; ONE short sentence, the message, under it
-in `SheetTitle`'s two-line shape; the facts as labelled rows in a grouped
-`Form` (`LabeledContent`, the system's own form styling, scrolling off); then
-the action and Cancel. A fact that is missing is no row, never a blank one
-(Replace It…'s "Kept on" when the folder's day cannot be read). Each row is one
-accessibility element, so VoiceOver reads the title, the message, then
-"label, value". The buttons and their keys are the next paragraphs.
+app is trying to convey." `FactsQuestionSheet` with a `FactsQuestion`: a title
+that asks; ONE short sentence, the message; the facts as labelled rows; then
+Cancel and the action. A fact that is missing is no row, never a blank one
+(Replace It…'s "Kept on" when the folder's day cannot be read). VoiceOver
+reads the title, the message, then each fact as "label, value". The buttons
+and their keys are the next paragraphs.
+
+**The layout (#1000, ruled by Russell, 2026-12-22).** Of the first version he
+said "The leading and trailing alignment overlapping and no padding above the
+buttons looks awful", and of a plain two-column one, "It's all a lot of text the
+same size and type in a single window." So the sheet has three levels:
+Plantoir's icon (52 points, as a system alert shows it) beside a 17-point bold
+title (`.title2`, bold); the message under it at 13 (`.body`); and the facts at
+12 (`.callout`) in a tinted block, `FactsQuestionFacts`, labels semibold and
+right-aligned against left-aligned values, each value wrapping inside its own
+column. 26 points of clear space, then two equal buttons, Cancel leading. Every
+question sheet is 480 points wide and as tall as its text needs. The facts are
+quieter by size and place, never by grey: every word is the primary label
+colour, on the system's `secondarySystemFill` 10.46:1 or more in Light and
+6.80:1 or more in Dark. This is the one sheet not titled through `SheetTitle`
+(`SheetTitleScanTests.questionSheet`); `FactsQuestionTests` measures the columns
+on the drawn sheet. **Rejected:** the grouped `Form` it was (a long value
+dropped under its label, still trailing-aligned); type alone, and the facts in a
+ruled box (his choice among three drawings); a picture chosen for each question
+(only a backup's was drawn, so the icon serves for all).
 
 #### Return does nothing on risky questions (#973)
 

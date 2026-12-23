@@ -59,8 +59,8 @@ nonisolated struct FactsQuestion: Equatable, Sendable {
 ///   a button that performs a destructive action people didn't deliberately
 ///   choose." In a sheet a plain button takes no key of its own, so the
 ///   action is plain; in a SwiftUI `.alert` it would take Return (measured,
-///   `AlertKeysTests`), which is why the alerts stay red until the question
-///   sheet is redesigned (#1000).
+///   `AlertKeysTests`), which is why the alerts stay red until they
+///   move to this sheet.
 /// - Where going ahead is the default (`goAheadIsTheDefault` true), the
 ///   action is the default button (Return) and the cancelling button
 ///   carries Escape. Buttons,
@@ -86,11 +86,16 @@ nonisolated struct FactsQuestion: Equatable, Sendable {
 /// away by any route before one of its buttons answered, its `cancel` runs,
 /// exactly once. See `FactsQuestionPresentation`.
 ///
-/// The facts are a grouped `Form`, the system's own form styling, with
-/// scrolling off and its height its rows': `FactsQuestionTests` measures
-/// that the form shows all of what it holds (a fixed height per row cut the
-/// last row off whenever a value wrapped). VoiceOver reads the title, the message,
-/// then each row as "label, value".
+/// **The layout (#1000, Russell 2026-12-22).** Three levels, so the sheet is
+/// not a wall of one size: Plantoir's icon beside a 17-point bold title
+/// (`.title2`, bold), the sentence under it at 13 (`.body`), and the facts at
+/// 12 (`.callout`) in a tinted block (`FactsQuestionFacts`). Typography: "Adjust
+/// font weight, size, and color as needed to emphasize important information
+/// and help people visualize hierarchy." The icon is the one a system alert
+/// shows (Alerts: "macOS automatically displays your app icon in an alert").
+/// Every height is what its text needs, so nothing is cut off; the width is
+/// the same for every question. VoiceOver reads the title, the message, then
+/// each fact as "label, value"; it skips the icon.
 struct FactsQuestionSheet: View {
 
     // MARK: - Stored properties
@@ -111,27 +116,61 @@ struct FactsQuestionSheet: View {
     let goAhead: () -> Void
     let cancel: () -> Void
 
-    /// Wide enough for a backup's name on one line.
-    static let width: CGFloat = 460
+    /// The one width of every question sheet (#1000).
+    static let width: CGFloat = 480
+
+    /// The margin on every side.
+    static let margin: CGFloat = 20
+
+    /// The clear space above the buttons, as in the system's own alerts.
+    static let spaceAboveButtons: CGFloat = 26
+
+    /// The picture's side: Plantoir's icon, as a system alert shows it.
+    static let pictureSide: CGFloat = 52
 
     // MARK: - Body
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 14) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: FactsQuestionSheet.pictureSide, height: FactsQuestionSheet.pictureSide)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(question.title)
+                        .font(.title2.bold())
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("\(identifier)Title")
+                    Text(question.message)
+                        .font(.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("\(identifier)Message")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
             FactsQuestionFacts(rows: question.rows, identifier: identifier)
-            HStack {
-                Spacer()
-                // Cancel leads and the action trails, as the Alerts page
-                // places them (#973). Cancel carries Escape and nothing else.
-                Button(question.cancel, role: .cancel) {
+                .padding(.top, 18)
+            // Two equal buttons. Cancel leads and the action trails, as the
+            // Alerts page places them (#973).
+            HStack(spacing: 9) {
+                // Cancel carries Escape and nothing else.
+                Button(role: .cancel) {
                     cancel()
+                } label: {
+                    Text(question.cancel)
+                        .frame(maxWidth: .infinity)
                 }
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("\(identifier)Cancel")
                 if goAheadIsTheDefault {
                     // The default button: Return, and nothing else.
-                    Button(question.action) {
+                    Button {
                         goAhead()
+                    } label: {
+                        Text(question.action)
+                            .frame(maxWidth: .infinity)
                     }
                     .defaultButton(isEnabled: true)
                     .accessibilityIdentifier("\(identifier)GoAhead")
@@ -142,18 +181,19 @@ struct FactsQuestionSheet: View {
                     // on purpose. Alerts: "Use the destructive style to
                     // identify a button that performs a destructive action
                     // people didn't deliberately choose."
-                    Button(question.action) {
+                    Button {
                         goAhead()
+                    } label: {
+                        Text(question.action)
+                            .frame(maxWidth: .infinity)
                     }
                     .accessibilityIdentifier("\(identifier)GoAhead")
                 }
             }
-            .padding([.horizontal, .bottom], 20)
+            .controlSize(.large)
+            .padding(.top, FactsQuestionSheet.spaceAboveButtons)
         }
-        .sheetTitle(question.title, identifier: "\(identifier)Title", explanation: {
-            Text(question.message)
-                .accessibilityIdentifier("\(identifier)Message")
-        })
+        .padding(FactsQuestionSheet.margin)
         .frame(width: FactsQuestionSheet.width)
         .onExitCommand {
             cancel()
@@ -161,7 +201,12 @@ struct FactsQuestionSheet: View {
     }
 }
 
-/// A question's facts, in two columns (#1000).
+/// A question's facts, in two columns on a tinted block (#1000): labels
+/// right-aligned against left-aligned values, each value wrapping inside its
+/// own column. Quieter than the question by size and place, never by pale
+/// grey: every word is in the primary label colour (10.46:1 or more on the
+/// tint in Light and 6.80:1 in Dark; the secondary one is under the 4.5:1
+/// minimum in Light).
 struct FactsQuestionFacts: View {
 
     // MARK: - Stored properties
@@ -171,31 +216,37 @@ struct FactsQuestionFacts: View {
     /// Prefixes the rows' accessibility identifiers.
     let identifier: String
 
-    /// The tint behind the facts.
-    static let tint: NSColor = NSColor.clear
+    /// The tint behind the facts: the system's own fill, which follows Light
+    /// and Dark.
+    static let tint: NSColor = NSColor.secondarySystemFill
 
     // MARK: - Body
 
     var body: some View {
-        Form {
-            Section {
-                ForEach(rows) { (row: FactsQuestionRow) in
-                    LabeledContent(row.label) {
-                        Text(row.value)
-                            .multilineTextAlignment(.trailing)
-                            .textSelection(.enabled)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("\(identifier)Row")
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 7) {
+            ForEach(rows) { (row: FactsQuestionRow) in
+                GridRow {
+                    // VoiceOver hears the label with its value, as one.
+                    Text(row.label)
+                        .fontWeight(.semibold)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .gridColumnAlignment(.trailing)
+                        .accessibilityHidden(true)
+                    Text(row.value)
+                        .multilineTextAlignment(.leading)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityLabel(Text("\(row.label), \(row.value)"))
+                        .accessibilityIdentifier("\(identifier)Row")
                 }
             }
         }
-        .formStyle(.grouped)
-        .scrollDisabled(true)
-        // As tall as its rows: a sheet is hosted at the width it sets
-        // itself, so this is not the detail column's rigid sentence
-        // (`documentation/09-mac-app.md` → "A blank window").
-        .fixedSize(horizontal: false, vertical: true)
+        .font(.callout)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Color(nsColor: FactsQuestionFacts.tint), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 
