@@ -167,8 +167,7 @@ final class TickTableTests: XCTestCase {
         XCTAssertEqual(members.names, ["Tests"])
     }
 
-    /// A protected member stays ticked when clicked, and the trail says the
-    /// teacher was told why.
+    /// A protected member stays ticked when its greyed box is clicked.
     func testClickingABlockedMemberChangesNothing() throws {
         let members: ListBox = ListBox(["Tasks"])
         let host: TableHost = makeMarksTable(members: members, blocked: "Tasks")
@@ -177,12 +176,7 @@ final class TickTableTests: XCTestCase {
 
         host.clickCell(of: table, column: 0, row: 1)
         XCTAssertEqual(members.names, ["Tasks"])
-        XCTAssertTrue(
-            trailText().contains(
-                "SNC4M: could not remove “Tasks” from the marks list — " + SpecialNames.lastGradedFolderBlocked
-            ),
-            trailText()
-        )
+        XCTAssertFalse(trailText().contains("could not remove"), "a greyed box says nothing by itself")
     }
 
     /// A protection that a tick BRINGS ABOUT holds at once. Since issue #266's
@@ -215,13 +209,8 @@ final class TickTableTests: XCTestCase {
         XCTAssertEqual(members.names, ["Tasks"], "Concepts was ordinary and comes out")
         host.pump()
         host.clickCell(of: table, column: 0, row: 1)
-        XCTAssertEqual(members.names, ["Tasks"], "Tasks is now the last member, and the click is refused")
-        XCTAssertTrue(
-            trailText().contains(
-                "SNC4M: could not remove “Tasks” from the marks list — " + SpecialNames.lastGradedFolderBlocked
-            ),
-            trailText()
-        )
+        XCTAssertEqual(members.names, ["Tasks"], "Tasks is now the last member, and its box is greyed")
+        XCTAssertFalse(trailText().contains("could not remove"), "a greyed box says nothing by itself")
     }
 
     /// Every box draws exactly what the list holds.

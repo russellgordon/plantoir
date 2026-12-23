@@ -2325,14 +2325,6 @@ final class SharedRulesContractTests: XCTestCase {
         let secIndex: [String: Any] = try XCTUnwrap(section["sectionIndexFileBlocked"] as? [String: Any])
         XCTAssertEqual(SpecialNames.sectionIndexFileBlocked, secIndex["reason"] as? String)
 
-        let remGraded: [String: Any] = try XCTUnwrap(section["removeGradedFolderConfirmation"] as? [String: Any])
-        XCTAssertEqual(SpecialNames.removeGradedFolderMessage, remGraded["message"] as? String)
-        XCTAssertEqual(SpecialNames.removeGradedFolderTitle(for: "Tasks"), (remGraded["title"] as? String)?.replacingOccurrences(of: "{name}", with: "Tasks"))
-
-        let remCurriculum: [String: Any] = try XCTUnwrap(section["removeCurriculumFolderConfirmation"] as? [String: Any])
-        XCTAssertEqual(SpecialNames.removeCurriculumFolderMessage, remCurriculum["message"] as? String)
-        XCTAssertEqual(SpecialNames.removeCurriculumFolderTitle(for: "Curriculum"), (remCurriculum["title"] as? String)?.replacingOccurrences(of: "{name}", with: "Curriculum"))
-
         let rename: [String: Any] = try XCTUnwrap(section["renameFolder"] as? [String: Any])
         XCTAssertEqual(SpecialNames.renameFolderExplanation, rename["explanation"] as? String)
         XCTAssertEqual(
@@ -2848,29 +2840,12 @@ final class SharedRulesContractTests: XCTestCase {
                 expected = .blocked(reason: SpecialNames.curriculumFolderBlockedByCoverageMap)
             case "curriculumFolderBlockedByCurriculumPages":
                 expected = .blocked(reason: SpecialNames.curriculumFolderBlockedByCurriculumPages(jurisdiction: "Ontario"))
-            case "removeCurriculumFolderWithItsMapConfirmation":
-                expected = .consequential(
-                    title: SpecialNames.removeCurriculumFolderTitle(for: folder),
-                    message: SpecialNames.removeCurriculumFolderWithItsMapMessage
-                )
-            case "removeCurriculumFolderConfirmation":
-                expected = .consequential(
-                    title: SpecialNames.removeCurriculumFolderTitle(for: folder),
-                    message: SpecialNames.removeCurriculumFolderMessage
-                )
             default:
-                expected = nil
+                expected = (testCase["kind"] as? String) == "ordinary" ? .ordinary : nil
             }
             XCTAssertEqual(decided, expected, name)
             XCTAssertEqual(decided == nil, (testCase["kind"] as? String) == "notACurriculumFolder", name)
         }
-
-        let sentence: [String: Any] = try XCTUnwrap(section["removeCurriculumFolderWithItsMapConfirmation"] as? [String: Any])
-        XCTAssertEqual(SpecialNames.removeCurriculumFolderWithItsMapMessage, sentence["message"] as? String)
-        XCTAssertEqual(
-            SpecialNames.removeCurriculumFolderTitle(for: "Ontario Curriculum"),
-            (sentence["title"] as? String)?.replacingOccurrences(of: "{name}", with: "Ontario Curriculum")
-        )
     }
 
     /// `specialNames.curriculumFoldersOffer` (#128): the checkboxes, what is

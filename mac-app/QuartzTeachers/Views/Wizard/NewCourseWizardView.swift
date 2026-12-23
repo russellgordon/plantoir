@@ -1927,11 +1927,6 @@ struct NewCourseWizardView: View {
         if gradedFolders.contains(folder) {
             if effectiveCurriculumCoverageEnabled && gradedFolders.count <= 1 {
                 return .blocked(reason: SpecialNames.lastGradedFolderBlockedWizard)
-            } else {
-                return .consequential(
-                    title: SpecialNames.removeGradedFolderTitle(for: folder),
-                    message: SpecialNames.removeGradedFolderMessage
-                )
             }
         }
         return .ordinary
@@ -1956,12 +1951,6 @@ struct NewCourseWizardView: View {
         // (#267): the literal alone left "All Meetings" deletable.
         if isClubCourse && folder == classFolderName {
             return .blocked(reason: SpecialNames.classFolderBlocked)
-        }
-        if gradedFolders.contains(folder) {
-            return .consequential(
-                title: SpecialNames.removeGradedFolderTitle(for: folder),
-                message: SpecialNames.removeGradedFolderMessage
-            )
         }
         return .ordinary
     }

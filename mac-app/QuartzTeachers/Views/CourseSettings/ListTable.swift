@@ -147,19 +147,15 @@ struct ListAddRemoveFooter<AddContent: View>: View {
     /// The list's title, for the identifiers.
     let title: String
 
-    /// False while nothing is selected. NOT false for a selection that
-    /// cannot be removed: − on such a row says why, and a disabled button
-    /// explains nothing.
+    /// False while nothing is selected, and for an entry the course needs,
+    /// whose own ⓘ says why (#986).
     let canRemove: Bool
 
     let onAdd: () -> Void
     let onRemove: () -> Void
 
-    /// The add popover, anchored to +, and why a removal was refused,
-    /// anchored to − — each on its own button and its own state, so exactly
-    /// one presenter answers to each.
+    /// The add popover, anchored to +.
     @Binding var isAdding: Bool
-    @Binding var removalExplanation: ActiveExplanation?
     @ViewBuilder let addContent: () -> AddContent
 
     @ScaledMetric(relativeTo: .body) var glyphSize: CGFloat = SidebarView.footerGlyphSize
@@ -180,9 +176,6 @@ struct ListAddRemoveFooter<AddContent: View>: View {
             footerButton(removeLabel, systemImage: "minus", action: onRemove)
                 .disabled(!canRemove)
                 .accessibilityIdentifier("removeFrom-\(title)")
-                .popover(item: $removalExplanation, arrowEdge: .bottom) { explanation in
-                    ExplanationPopoverText(reason: explanation.reason)
-                }
             Divider()
                 .frame(height: buttonHeight - 8)
             Spacer(minLength: 0)

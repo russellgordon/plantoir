@@ -64,13 +64,11 @@ nonisolated enum MarksFloor {
         case remove(String, FolderScope)
     }
 
-    /// What Course Settings does about it — the contract's three outcomes.
+    /// What Course Settings does about it — the contract's two outcomes.
     enum Outcome: Equatable, Sendable {
         /// Blocked, with `SpecialNames.lastGradedFolderBlocked`.
         case refused
-        /// Asked first, with the graded removal confirmation.
-        case confirmed
-        /// Neither: it simply happens.
+        /// It simply happens.
         case ordinary
     }
 
@@ -154,20 +152,6 @@ nonisolated enum MarksFloor {
 
             if settings.includesCurriculumCoverage && !foundBefore.isEmpty && foundAfter.isEmpty {
                 return .refused
-            }
-            // Asked about when the marks change, and only then, so the
-            // confirmation's two sentences stay true: the pool loses a name
-            // ("take it out of your course's marks pool"), or a pooled folder
-            // stops being found — `Portfolios/Tasks`, when `Portfolios` goes
-            // (case F9). Removing a top-level `Tasks` that `Portfolios/Tasks`
-            // keeps changes neither, and is not asked about (F7, F16).
-            if poolAfter != poolBefore {
-                return .confirmed
-            }
-            for pooledName in foundBefore {
-                if !foundAfter.contains(pooledName) {
-                    return .confirmed
-                }
             }
             return .ordinary
         }

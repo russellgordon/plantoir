@@ -1,19 +1,5 @@
 import SwiftUI
 
-/// A removal waiting for confirmation from the teacher.
-struct PendingRemoval: Identifiable {
-
-    // MARK: - Stored properties
-
-    let item: String
-    let title: String
-    let message: String
-
-    // MARK: - Computed properties
-
-    var id: String { return item }
-}
-
 /// A rename the teacher is part way through typing.
 struct PendingRename: Identifiable {
 
@@ -77,8 +63,9 @@ struct ActiveExplanation: Identifiable {
 /// Edits a list of names (folders or files): a standard macOS table of the
 /// entries with + and − at its lower left (issue #266). + opens a small
 /// popover to type a new name into; − removes the selected entry, and so do
-/// the Delete key and the row's menu — all three through `requestRemoval(of:)`,
-/// the one place a removal asks the list's protection first.
+/// the Delete key and the row's menu — all three through `requestRemoval(of:)`.
+/// Nothing is asked, and all three are greyed on an entry the course needs
+/// (#986, `specialNames.neededItemsAreGreyed`).
 ///
 /// For FILE lists, the ".md" extension is a storage detail the scripts
 /// need but teachers should not have to think about: it is hidden in the
@@ -111,6 +98,10 @@ struct StringListEditorView: View {
     /// on disk and a folder deleted in Finder since the list was drawn must
     /// count as gone (issue #152, `gradedFolders.floor`).
     var protectionWhenActedOn: ((String) -> ItemProtection)? = nil
+
+    /// Draws the list again, when an act found its row needed though it was
+    /// drawn as one that may go.
+    var neededSinceDrawn: (() -> Void)? = nil
 
     /// Why a proposed new name cannot be used, or nil when it can. Pure and
     /// asked on every keystroke, so the Rename button can be disabled with the
@@ -159,7 +150,6 @@ struct StringListEditorView: View {
     @State var addWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
 
     @State var newItemName: String = ""
-    @State var pendingRemoval: PendingRemoval? = nil
     @State var activeExplanation: ActiveExplanation? = nil
     @State var pendingRename: PendingRename? = nil
     @State var proposedName: String = ""
@@ -175,12 +165,6 @@ struct StringListEditorView: View {
     @State var notice: String? = nil
     @State var selectedRowID: String? = nil
     @State var isAddingItem: Bool = false
-
-    /// Why the selected entry cannot be removed, shown from the − button.
-    /// Its OWN state, apart from `activeExplanation` (the row's info
-    /// button): two popovers presented from one state were measured to
-    /// open two popover windows, one of them silently unseen.
-    @State var removalExplanation: ActiveExplanation? = nil
 
     @FocusState var addFieldIsFocused: Bool
 
@@ -241,22 +225,12 @@ struct StringListEditorView: View {
         ) != nil
     }
 
-    var pendingRemovalIsPresented: Binding<Bool> {
-        return Binding(
-            get: {
-                return pendingRemoval != nil
-            },
-            set: { isPresented in
-                if !isPresented {
-                    pendingRemoval = nil
-                }
-            }
-        )
-    }
-
     // MARK: - Body
 
     var body: some View {
+        // Asked once per drawing, for the rows, − and the Delete key alike.
+        let protections: [String: ItemProtection] = protectionsAsDrawn()
+
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.headline)
@@ -265,12 +239,12 @@ struct StringListEditorView: View {
             // macOS list with add and remove buttons is drawn everywhere
             // else on the system.
             VStack(alignment: .leading, spacing: 0) {
-                nameTable
+                nameTable(protections: protections)
                 ListAddRemoveFooter(
                     addLabel: addLabel,
                     removeLabel: removeLabel,
                     title: title,
-                    canRemove: selectedItem != nil,
+                    canRemove: canRemove(selectedItem, protections: protections),
                     onAdd: {
                         newItemName = ""
                         isAddingItem = true
@@ -280,8 +254,7 @@ struct StringListEditorView: View {
                             requestRemoval(of: selectedItem)
                         }
                     },
-                    isAdding: $isAddingItem,
-                    removalExplanation: $removalExplanation
+                    isAdding: $isAddingItem
                 ) {
                     addPopover
                 }
@@ -310,21 +283,6 @@ struct StringListEditorView: View {
             }
         }
         .padding(.vertical, 4)
-        .alert(
-            pendingRemoval?.title ?? "",
-            isPresented: pendingRemovalIsPresented,
-            presenting: pendingRemoval
-        ) { removal in
-            Button("Remove", role: .destructive) {
-                takeOutOfTheList(named: removal.item)
-            }
-            Button("Cancel", role: .cancel) {
-                pendingRemoval = nil
-            }
-            .keyboardShortcut(.cancelAction)
-        } message: { removal in
-            Text(removal.message)
-        }
         .sheet(item: $pendingRename) { rename in
             renameSheet(for: rename.item, interruptedTarget: rename.interruptedRenameTarget)
                 // However the sheet goes, a rename still only planning goes
@@ -340,13 +298,12 @@ struct StringListEditorView: View {
 
     /// The names, one row each, in the order they are stored.
     ///
-    /// Each row's protection is asked for HERE and handed to its cell as a
-    /// value — never asked from inside the cell. See
+    /// Each row's protection is asked for in the BODY and handed to its cell
+    /// as a value — never asked from inside the cell. See
     /// `MembershipToggleListView.protectionsAsDrawn()` for the crash that
     /// rule prevents (issue #266); this table survived it only because of
     /// which question it happened to be given.
-    var nameTable: some View {
-        let protections: [String: ItemProtection] = protectionsAsDrawn()
+    func nameTable(protections: [String: ItemProtection]) -> some View {
         return Table(rows, selection: $selectedRowID) {
             TableColumn(title) { (row: ListTableRow) in
                 nameCell(for: row.name, protection: protections[row.name] ?? .ordinary)
@@ -376,6 +333,7 @@ struct StringListEditorView: View {
                 Button("Remove", role: .destructive) {
                     requestRemoval(of: item)
                 }
+                .disabled(!canRemove(item, protections: protections))
             }
         } primaryAction: { rowIDs in
             // A double-click renames, where renaming is offered.
@@ -391,7 +349,8 @@ struct StringListEditorView: View {
             guard isEnabled else {
                 return
             }
-            if let selectedItem {
+            // Delete does what − does: nothing, while − is greyed.
+            if let selectedItem, canRemove(selectedItem, protections: protections) {
                 requestRemoval(of: selectedItem)
             }
         }
@@ -575,6 +534,19 @@ struct StringListEditorView: View {
         return protections
     }
 
+    /// Whether −, Delete and the row's Remove can be pressed for `item`: an
+    /// entry is chosen, and the course can do without it, as the list was
+    /// drawn.
+    func canRemove(_ item: String?, protections: [String: ItemProtection]) -> Bool {
+        guard let item else {
+            return false
+        }
+        if case .blocked = protections[item] {
+            return false
+        }
+        return true
+    }
+
     /// How one stored item appears in the list.
     static func displayName(for item: String, hidingMarkdownExtension: Bool) -> String {
         if hidingMarkdownExtension && item.hasSuffix(".md") {
@@ -661,42 +633,32 @@ struct StringListEditorView: View {
         }
     }
 
-    /// What a blocked row's info button does: shows the reason, and leaves the
-    /// SAME trail line as a blocked `requestRemoval(of:)` — one sentence for
-    /// one refusal, however the teacher asked (#171 holds the two together).
+    /// What a blocked row's info button does: shows the reason, and leaves
+    /// the trail line that says the teacher was told (#171).
     func explainWhyBlocked(_ item: String, reason: String) {
         activeExplanation = ActiveExplanation(item: item, reason: reason)
         ActivityTrail.note(.removalBlocked, removalTrail.line(item: item, reason: reason))
     }
 
-    /// Asks to remove one entry — what −, the Delete key and the row's
-    /// Remove all do, and the ONLY way any of them removes anything, so no
-    /// path can skip the list's protection.
+    /// Removes one entry at once, and asks nothing: Edit > Undo takes it back
+    /// (#986). What −, the Delete key and the row's Remove all do, and the
+    /// ONLY way any of them removes anything, so no path can skip the list's
+    /// protection.
     ///
-    /// Ordinary: removed at once. Consequential: the question is asked, and
-    /// returned so a caller outside a window can answer it. Blocked: nothing
-    /// is removed, the reason is shown from the − button, and the trail
-    /// records that the teacher was told — the same sentence and the same
-    /// line as the row's info button.
-    @discardableResult
-    func requestRemoval(of item: String) -> PendingRemoval? {
+    /// A row the course needs is greyed, so this meets one only when it has
+    /// become needed since the list was drawn. Then nothing happens, and the
+    /// list is drawn again, now greyed.
+    func requestRemoval(of item: String) {
         var ask: ((String) -> ItemProtection)? = protection
         if let protectionWhenActedOn {
             ask = protectionWhenActedOn
         }
         let state: ItemProtection = ask?(item) ?? .ordinary
         switch state {
-        case .blocked(let reason):
-            removalExplanation = ActiveExplanation(item: item, reason: reason)
-            ActivityTrail.note(.removalBlocked, removalTrail.line(item: item, reason: reason))
-            return nil
-        case .consequential(let alertTitle, let message):
-            let removal: PendingRemoval = PendingRemoval(item: item, title: alertTitle, message: message)
-            pendingRemoval = removal
-            return removal
+        case .blocked:
+            neededSinceDrawn?()
         case .ordinary:
             takeOutOfTheList(named: item)
-            return nil
         }
     }
 
@@ -727,9 +689,10 @@ struct StringListEditorView: View {
         )
     }
 
-    /// Takes the name out of the list in memory; nothing is written until
-    /// Save (named so after #899 U4a, when the writer scan counted its old
-    /// name, `removeItem(named:)`, as a file removal).
+    /// Takes the name out of the list in memory; Course Settings then writes
+    /// it, with what `onRemove` changes, as one step (#986). (Named so after
+    /// #899 U4a, when the writer scan counted its old name,
+    /// `removeItem(named:)`, as a file removal.)
     func takeOutOfTheList(named name: String) {
         var result: [String] = []
         for item in items {

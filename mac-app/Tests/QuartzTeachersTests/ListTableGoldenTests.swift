@@ -62,11 +62,12 @@ final class ListTableGoldenTests: XCTestCase {
         XCTAssertEqual(try WizardGestureScript.createdFile(from: state), try golden(named: "266-wizard-gestures"))
     }
 
-    /// A blocked name stays whichever way removal is asked for, and the
-    /// teacher is told — the must-fail for a removal path that skips the
-    /// list's protection.
+    /// A needed name stays though its row was drawn as one that may go, and
+    /// the list is asked to be drawn again — the must-fail for a removal path
+    /// that skips the list's protection.
     func testABlockedRemovalRemovesNothing() {
         let box: ListBox = ListBox(["All Classes", "Tasks"])
+        var timesDrawnAgain: Int = 0
         let editor: StringListEditorView = StringListEditorView(
             title: "Per-section folders",
             removalTrail: RemovalTrail.inNewCourse(typedCode: "snc4m", list: .perSectionFolders),
@@ -76,27 +77,22 @@ final class ListTableGoldenTests: XCTestCase {
                     return .blocked(reason: SpecialNames.classFolderBlocked)
                 }
                 return .ordinary
-            }
+            },
+            neededSinceDrawn: { timesDrawnAgain += 1 }
         )
-        let question: PendingRemoval? = editor.requestRemoval(of: "All Classes")
-        XCTAssertNil(question)
+        editor.requestRemoval(of: "All Classes")
+        XCTAssertEqual(timesDrawnAgain, 1)
         XCTAssertEqual(box.names, ["All Classes", "Tasks"], "A blocked folder was removed")
-        XCTAssertTrue(
-            trailText().contains(
-                "new course SNC4M: could not remove “All Classes” from the per-section folders — "
-                    + SpecialNames.classFolderBlocked
-            ),
-            trailText()
-        )
+        XCTAssertFalse(trailText().contains("could not remove"), "nothing was shown, so nothing was told")
 
         editor.requestRemoval(of: "Tasks")
         XCTAssertEqual(box.names, ["All Classes"])
+        XCTAssertEqual(timesDrawnAgain, 1)
     }
 
-    /// The row's info button and a blocked −/Delete/Remove leave the SAME
-    /// trail line (#171) — `documentation/09-mac-app.md` promises it, and
-    /// until this test nothing held the two together.
-    func testTheInfoButtonWritesTheSameLineAsABlockedRemoval() throws {
+    /// The row's info button leaves the trail line that says the teacher was
+    /// told why (#171), and it is Course Settings' line, not the wizard's.
+    func testTheInfoButtonWritesTheTrailLine() {
         let box: ListBox = ListBox(["All Classes"])
         let editor: StringListEditorView = StringListEditorView(
             title: "Per-section folders (all sections)",
@@ -106,39 +102,15 @@ final class ListTableGoldenTests: XCTestCase {
                 return .blocked(reason: SpecialNames.classFolderBlocked)
             }
         )
-        editor.requestRemoval(of: "All Classes")
         editor.explainWhyBlocked("All Classes", reason: SpecialNames.classFolderBlocked)
-
-        var blockedLines: [String] = []
-        for line in trailText().components(separatedBy: "\n") {
-            if line.contains("could not remove") {
-                blockedLines.append(line)
-            }
-        }
-        XCTAssertEqual(blockedLines.count, 2, trailText())
-        let first: String = try XCTUnwrap(blockedLines.first)
-        let second: String = try XCTUnwrap(blockedLines.last)
-        let firstSentence: String = try XCTUnwrap(first.components(separatedBy: "SNC4M: ").last)
-        let secondSentence: String = try XCTUnwrap(second.components(separatedBy: "SNC4M: ").last)
-        XCTAssertEqual(firstSentence, secondSentence, "the info button and the − button wrote different lines")
-        XCTAssertFalse(first.contains("new course"), "a Course Settings refusal was written as the wizard's")
-    }
-
-    /// A consequential removal asks first and removes nothing until
-    /// answered.
-    func testAConsequentialRemovalAsksFirst() {
-        let box: ListBox = ListBox(["Tasks", "Tests"])
-        let editor: StringListEditorView = StringListEditorView(
-            title: "Shared folders",
-            removalTrail: RemovalTrail.inCourseSettings(courseCode: "SNC4M", list: .sharedFolders),
-            items: box.binding,
-            protection: { folder in
-                return .consequential(title: "Remove?", message: "Sure?")
-            }
+        XCTAssertTrue(
+            trailText().contains(
+                "SNC4M: could not remove “All Classes” from the per-section folders — "
+                    + SpecialNames.classFolderBlocked
+            ),
+            trailText()
         )
-        let question: PendingRemoval? = editor.requestRemoval(of: "Tests")
-        XCTAssertEqual(question?.item, "Tests")
-        XCTAssertEqual(box.names, ["Tasks", "Tests"], "Removed before the teacher answered")
+        XCTAssertFalse(trailText().contains("new course"), "a Course Settings line was written as the wizard's")
     }
 
     /// The + popover's Add is enabled exactly when the name would be added.
@@ -235,10 +207,7 @@ final class TableCourseSettingsGestures: ListGestureAdapter {
 
     func remove(_ item: String, from list: GestureList) {
         let editor: StringListEditorView = CourseSettingsGestureScript.editor(for: list, of: view)
-        if let question = editor.requestRemoval(of: item) {
-            // The alert's Remove.
-            editor.takeOutOfTheList(named: question.item)
-        }
+        editor.requestRemoval(of: item)
     }
 
     func add(typing typedName: String, to list: GestureList) {
@@ -283,9 +252,7 @@ final class TableWizardGestures: ListGestureAdapter {
 
     func remove(_ item: String, from list: GestureList) {
         let editor: StringListEditorView = state.editor(for: list)
-        if let question = editor.requestRemoval(of: item) {
-            editor.takeOutOfTheList(named: question.item)
-        }
+        editor.requestRemoval(of: item)
     }
 
     func add(typing typedName: String, to list: GestureList) {
