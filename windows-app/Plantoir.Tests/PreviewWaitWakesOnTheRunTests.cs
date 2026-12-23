@@ -364,19 +364,27 @@ public class PreviewWaitWakesOnTheRunTests : IDisposable
 
     /// <summary>
     /// How a run ends needs a real process (<see cref="ScriptRunnerLastLineTests"/>),
-    /// so this is pinned by the source: the reader alone posts the finish, with
-    /// its own run's number, and nothing joins it for a time (#1100).
+    /// so this is pinned by the source: the reader posts the finish, with its own
+    /// run's number, and nothing joins it for a time (#1100). The exit watcher
+    /// finishes a run only as the last resort, once the output has stayed open
+    /// with nothing in it.
     /// </summary>
     [Fact]
-    public void OnlyTheReaderPostsItsOwnRunsFinish()
+    public void TheReaderFinishesARunAndTheExitWatcherOnlyAsTheLastResort()
     {
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Scripting", "ScriptRunner.cs"));
         int start = source.IndexOf("private void ReadLoop(", StringComparison.Ordinal);
+        int watch = source.IndexOf("private void ExitWatch(", start, StringComparison.Ordinal);
         int end = source.IndexOf("private int BeginRunNumber()", start, StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start, "ReadLoop and ExitWatch were not found");
+        Assert.True(start >= 0 && watch > start && end > watch, "ReadLoop and ExitWatch were not found");
+        Assert.Equal(1, CountOf(source[start..watch], "Post(() => FinishRunNumber(runNumber, exitCode))"));
+        string watcher = source[watch..end];
+        Assert.Equal(1, CountOf(watcher, "FinishRunNumber(runNumber, exitCode);"));
+        Assert.True(watcher.IndexOf("if (!TheOutputStaysOpenWithNothingInIt(runNumber, reading)) return;", StringComparison.Ordinal)
+                    is var resort and >= 0 && resort < watcher.IndexOf("FinishRunNumber(", StringComparison.Ordinal),
+                    "the exit watcher finishes a run without looking whether its output has gone quiet");
         string body = source[start..end];
-        Assert.Equal(1, CountOf(body, "Post(() => FinishRunNumber(runNumber, exitCode))"));
-        Assert.DoesNotContain("Post(() => FinishRun(", body);
+        Assert.DoesNotContain("FinishRun(", body);
         Assert.DoesNotContain(".Join(", body);
     }
 

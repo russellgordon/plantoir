@@ -22,6 +22,10 @@ public sealed class ConPtyProcess : IDisposable
     private readonly nint _threadHandle;
     private readonly nint _attributeList;
     private bool _disposed;
+    private SafeFileHandle? _writingEndForTests;
+
+    /// <summary>What a test kept with <c>keepTheWritingEndForTests</c> is let go, and the reader comes to the end.</summary>
+    internal void LetGoOfTheWritingEndForTests() => _writingEndForTests?.Dispose();
 
     public int ProcessId { get; }
 
@@ -79,7 +83,17 @@ public sealed class ConPtyProcess : IDisposable
     // output at this width); the app's own runs pass LauncherColumns.
     public static ConPtyProcess Start(string commandLine, string workingDirectory,
                                       short columns = 400, short rows = 30,
-                                      IReadOnlyDictionary<string, string>? extraEnvironment = null)
+                                      IReadOnlyDictionary<string, string>? extraEnvironment = null) =>
+        Start(commandLine, workingDirectory, columns, rows, extraEnvironment, keepTheWritingEndForTests: false);
+
+    /// <summary>
+    /// The same, and a test can keep the output pipe's writing end open, as a
+    /// program that inherited it by accident does (#1100): the reader then
+    /// never comes to the end of the stream until
+    /// <see cref="LetGoOfTheWritingEndForTests"/>.
+    /// </summary>
+    internal static ConPtyProcess Start(string commandLine, string workingDirectory, short columns, short rows,
+                                        IReadOnlyDictionary<string, string>? extraEnvironment, bool keepTheWritingEndForTests)
     {
         // Everything opened below, given back if the launch is refused (#930):
         // nothing will ever read this terminal.
@@ -112,7 +126,7 @@ public sealed class ConPtyProcess : IDisposable
 
             // The pseudo console holds its own duplicates of the child-side ends.
             inputRead.Dispose();
-            outputWrite.Dispose();
+            if (!keepTheWritingEndForTests) outputWrite.Dispose();
 
             // Attribute list carrying the pseudo console handle.
             nint attributeListSize = nint.Zero;
@@ -171,7 +185,10 @@ public sealed class ConPtyProcess : IDisposable
 
             return new ConPtyProcess(inputWrite, outputRead, pseudoConsole,
                                      processInfo.hProcess, processInfo.hThread,
-                                     attributeList, processInfo.dwProcessId);
+                                     attributeList, processInfo.dwProcessId)
+            {
+                _writingEndForTests = keepTheWritingEndForTests ? outputWrite : null,
+            };
         }
         catch
         {

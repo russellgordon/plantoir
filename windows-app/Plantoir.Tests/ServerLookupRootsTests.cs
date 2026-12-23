@@ -154,4 +154,31 @@ public class ServerLookupRootsTests : IDisposable
 
         Assert.Equal(configuration == "Debug", DevelopmentBuild.IsThisOne);
     }
+
+    /// <summary>
+    /// This suite runs a Debug build, so the kind a Release build is cannot be
+    /// asked of the program: it is read from the source (#1036's review). Red
+    /// when a Release build would count as a development one, when either lookup
+    /// stops asking, or when what teachers install stops being Release.
+    /// </summary>
+    [Fact]
+    public void AReleaseBuildIsNeverADevelopmentBuildAndTeachersGetARelease()
+    {
+        string app = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+        string core = Path.Combine(app, "Plantoir.Core");
+        string Source(params string[] place) => File.ReadAllText(Path.Combine([core, .. place])).Replace("\r\n", "\n");
+
+        Assert.Contains("#if DEBUG\n    internal const bool IsThisOne = true;\n#else\n    internal const bool IsThisOne = false;\n#endif",
+                        Source("Assist", "DevelopmentBuild.cs"));
+        const string asks = "FindServer(Path.GetDirectoryName(Environment.ProcessPath), AppContext.BaseDirectory, DevelopmentBuild.IsThisOne);";
+        Assert.Contains("public static string? FindServer() =>\n        " + asks, Source("Assist", "ClaudeCodeLauncher.cs"));
+        Assert.Contains("public static string? FindServer() =>\n        " + asks, Source("Assist", "LocalModel.cs"));
+        // DEBUG comes from the Debug configuration alone.
+        Assert.DoesNotContain("DEBUG", Source("Plantoir.Core.csproj"));
+
+        string publish = InstallerRunningWorkTests.PowerShellWithoutComments(File.ReadAllText(Path.Combine(app, "publish.ps1")));
+        string[] builds = publish.Split('\n').Where(line => line.TrimStart().StartsWith("dotnet publish ", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, builds.Length);
+        Assert.All(builds, line => Assert.Contains(" -c Release ", line));
+    }
 }

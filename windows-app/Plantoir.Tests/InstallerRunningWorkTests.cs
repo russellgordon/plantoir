@@ -561,6 +561,14 @@ public sealed class InstallerRunningWorkTests
         Assert.Contains("$differentVendor = Get-AssistantEngineDifferences (Join-Path $PSScriptRoot 'Vendor\\llama')", publish);
         Assert.Contains("$differentPublished = Get-AssistantEngineDifferences (Join-Path $publishDir 'llama')", publish);
 
+        // A copy is filled and checked beside the engine's folder before the old
+        // one goes, so one that stops part way never leaves a partial engine.
+        int incomingChecked = fetch.IndexOf("Get-AssistantEngineDifferences $Incoming", StringComparison.Ordinal);
+        int oldRemoved = fetch.IndexOf("Remove-Item -LiteralPath $Destination -Recurse", StringComparison.Ordinal);
+        int putInPlace = fetch.IndexOf("Move-Item -LiteralPath $Incoming -Destination $Destination", StringComparison.Ordinal);
+        Assert.True(incomingChecked >= 0 && incomingChecked < oldRemoved && oldRemoved < putInPlace,
+                    "the engine's folder is replaced before what replaces it was checked");
+
         if (!OperatingSystem.IsWindows()) return;
         string folder = RunOwnedTempFolders.Create("plantoir-779-engine-");
         try
@@ -583,5 +591,23 @@ public sealed class InstallerRunningWorkTests
             Assert.Contains("stray.dll is not in the pinned archive", said);
         }
         finally { try { Directory.Delete(folder, recursive: true); } catch { } }
+    }
+
+    /// <summary>
+    /// #779's review: <c>-Sign</c> signs the engine in the published folder, and
+    /// a build leaves a file that is not older than its source, so the last
+    /// publish's engine is taken away before the next build. Otherwise a second
+    /// signed publish from one clone is refused once everything has been built.
+    /// </summary>
+    [Fact]
+    public void ThePublishedEngineOfTheLastPublishGoesBeforeTheBuild()
+    {
+        string publish = Publish;
+        int removed = publish.IndexOf("if (Test-Path -LiteralPath $publishedEngine) { Remove-Item -LiteralPath $publishedEngine -Recurse -Force }", StringComparison.Ordinal);
+        Assert.Contains("$publishedEngine = Join-Path $PSScriptRoot \"$publishDir\\llama\"", publish);
+        Assert.True(removed >= 0 && removed < publish.IndexOf("dotnet publish Plantoir\\Plantoir.csproj", StringComparison.Ordinal),
+                    "the last publish's engine is still there when the app is built");
+        Assert.True(BraceDepthAt(publish, removed) == 0, "the last publish's engine is only sometimes taken away");
+        Assert.Contains("$($AssistantEngineContents.Count) files checked", publish);
     }
 }

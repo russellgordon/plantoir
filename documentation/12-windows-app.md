@@ -222,8 +222,19 @@ tools' own runs) and `WaitUntilFinishedOrKill` looked at `IsRunning` every
 100 ms; they now end on `FinishRun`, which completes a task made at the start
 of each run. `WaitUntilFinishedOrKill`'s bound is the caller's and stays.
 
-Each run has a number. The reader (end of output) and the exit watcher (the
-process ended) both post a finish, and the first one wins; under the old
+Each run has a number. The reader finishes a run, at the end of its output;
+the exit watcher only closes the console once the script has ended, so the last
+line a script prints is always read first (#1100). The watcher has one last
+resort: if the output then stays open with nothing in it for 30 seconds (five
+once the teacher has pressed Cancel or Stop), it finishes the run with the
+script's own exit code, and the trail line says another program still held the
+output open. That can happen because `CreatePseudoConsole` makes an inheritable
+copy of the pipe's writing end for a moment, and a program Plantoir starts on
+another thread in that moment takes it along. Each thing read starts the count
+again, and a reader still busy is not counted at all. The accidental copy itself
+is not prevented: .NET starts every program with inheritance on and has no gate
+that Plantoir could share. A bounded wait can also finish a run, so two finishes
+can be posted and the first one wins; under the old
 100 ms look the second arrived long before anyone noticed the first, but a
 wait that resumes at once can start the next leg (a build's deploy, on the
 same runner) before it lands. So each posted finish carries its run's number
@@ -15465,6 +15476,9 @@ a developer and is refused with `-Sign`. `fetch-llama.ps1` now pins the zip:
 34,573,315 bytes, SHA-256 `8e03436c…391c14bc1`, GitHub's own digest for the
 b10435 asset (read with `gh release view`, 2026-11-12) and the zip the 1.9.3
 candidate was built from; a mismatch is refused before anything is unpacked.
+`-Sign` signs the published `llama-server.exe`, so `publish.ps1` takes the last
+publish's `llama\` away before it builds, or a second signed publish would be
+refused as not the pinned one (#779).
 Fetched on this PC with the pin: 52 files, 100,842,336 bytes. Both refusals
 were run (no `Vendor\llama`; `-Sign -WithoutAssistantEngine`) and stopped in
 seconds.

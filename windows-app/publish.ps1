@@ -225,11 +225,17 @@ Write-Host "Publishing Plantoir $version" -ForegroundColor Green
 # with NETSDK1004 "Assets file ...\Plantoir.Mcp\obj\project.assets.json not
 # found" (measured 2026-11-12, #700). A restore that is already done costs
 # a second or two.
+$publishDir = "Plantoir\bin\Release\net9.0-windows10.0.19041.0\win-x64\publish"
+# The last publish's engine goes first (#779's review): -Sign signs its
+# llama-server.exe in the published folder, and a build copies only what is
+# newer than what is there, so a second signed publish kept the signed one and
+# was refused, after the whole build, as not the pinned one.
+$publishedEngine = Join-Path $PSScriptRoot "$publishDir\llama"
+if (Test-Path -LiteralPath $publishedEngine) { Remove-Item -LiteralPath $publishedEngine -Recurse -Force }
 dotnet restore Plantoir.Mcp\Plantoir.Mcp.csproj -r win-x64
 if ($LASTEXITCODE -ne 0) { throw "dotnet restore (Plantoir.Mcp) failed" }
 dotnet publish Plantoir\Plantoir.csproj -c Release -r win-x64
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
-$publishDir = "Plantoir\bin\Release\net9.0-windows10.0.19041.0\win-x64\publish"
 $pri = "Plantoir\bin\Release\net9.0-windows10.0.19041.0\win-x64\Plantoir.pri"
 if (Test-Path $pri) {
     Copy-Item $pri "$publishDir\resources.pri" -Force
@@ -264,7 +270,7 @@ if (-not $WithoutAssistantEngine) {
     if ($differentPublished.Count -gt 0) {
         throw "The published folder's llama\ is not the pinned llama.cpp: $($differentPublished -join '; '). Delete $publishDir and publish again."
     }
-    Write-Host "The assistant's engine is in the published folder (llama\, $($AssistantEngineFiles.Count) files checked)." -ForegroundColor Green
+    Write-Host "The assistant's engine is in the published folder (llama\, $($AssistantEngineContents.Count) files checked)." -ForegroundColor Green
 }
 
 # No compiled Python in the recipe the app carries (#808).

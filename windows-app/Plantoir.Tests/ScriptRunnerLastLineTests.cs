@@ -36,7 +36,9 @@ public sealed class ScriptRunnerLastLineTests : IDisposable
     {
         WriteTheDeploy($"Write-Output 'Copying the pages.'\r\nWrite-Output '{MarkerLine}'\r\nexit 0\r\n");
         using var letGo = new ManualResetEventSlim();
-        var runner = new ScriptRunner { BeforeEachOutputReadForTests = letGo.Wait };
+        // The last resort at its shortest: a held reader is slow, not at an
+        // empty pipe, so it is never taken for one.
+        var runner = new ScriptRunner { BeforeEachOutputReadForTests = letGo.Wait, QuietSecondsBeforeTheLastResort = 3 };
         runner.Run("deploy.ps1", Array.Empty<string>(), _folder);
         Assert.Null(runner.LaunchProblem);
         Task<bool> finished = runner.WaitUntilFinished();
@@ -84,5 +86,52 @@ public sealed class ScriptRunnerLastLineTests : IDisposable
 
         Assert.Equal(7, runner.LastExitCode);
         Assert.Contains(MarkerLine, runner.DeployReplacedLines);
+    }
+
+    // ---- A stream whose end never comes ---------------------------------
+
+    /// <summary>
+    /// Another program holds the output pipe's writing end, so the reader never
+    /// comes to the end: the run finishes all the same, with the script's own
+    /// exit code and everything it said.
+    /// </summary>
+    [Fact]
+    public async Task ARunWhoseOutputAnotherProgramHoldsOpenStillFinishes()
+    {
+        WriteTheDeploy($"Write-Output 'Copying the pages.'\r\nWrite-Output '{MarkerLine}'\r\nexit 7\r\n");
+        var runner = new ScriptRunner { KeepsTheOutputPipeOpenForTests = true, QuietSecondsBeforeTheLastResort = 3 };
+        runner.Run("deploy.ps1", Array.Empty<string>(), _folder);
+        Assert.Null(runner.LaunchProblem);
+        ConPtyProcess process = runner.ProcessForTests!;
+        try
+        {
+            await Finishes(runner.WaitUntilFinished());
+            Assert.Equal(7, runner.LastExitCode);
+            Assert.Contains(MarkerLine, runner.DeployReplacedLines);
+        }
+        finally { process.LetGoOfTheWritingEndForTests(); }
+    }
+
+    /// <summary>
+    /// The same, and the teacher presses Cancel once the script has gone: the
+    /// press does not fail, and the run ends without the long quiet time.
+    /// </summary>
+    [Fact]
+    public async Task CancelEndsARunWhoseOutputAnotherProgramHoldsOpen()
+    {
+        WriteTheDeploy($"Write-Output '{MarkerLine}'\r\nexit 0\r\n");
+        var runner = new ScriptRunner { KeepsTheOutputPipeOpenForTests = true, QuietSecondsBeforeTheLastResort = 3600 };
+        runner.Run("deploy.ps1", Array.Empty<string>(), _folder);
+        Assert.Null(runner.LaunchProblem);
+        ConPtyProcess process = runner.ProcessForTests!;
+        try
+        {
+            Assert.True(await Task.Run(() => process.WaitForExit(60_000)), "the script never ended");
+            Assert.True(runner.IsRunning, "the run finished with its output still held open");
+            await runner.CancelByUser();
+            await Finishes(runner.WaitUntilFinished());
+            Assert.True(runner.WasStoppedByUser);
+        }
+        finally { process.LetGoOfTheWritingEndForTests(); }
     }
 }

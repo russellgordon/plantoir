@@ -315,7 +315,7 @@ public sealed class LinksChecklistDialog
             return LinksChecklistWording.Fill(LinksChecklistWording.DeployUnderWay,
                 new Dictionary<string, string> { ["course"] = course.Code });
 #if DEBUG
-        await Task.Run(HoldForTests);
+        await Task.Run(() => HoldForTestsUntil(CopyHoldsForTestsUntil));
 #endif
         // ONE step (#899 W7b2-8): a press that is refused changed nothing and
         // says so ("Nothing was changed: …"); one left part way says the
@@ -327,10 +327,12 @@ public sealed class LinksChecklistDialog
     }
 
 #if DEBUG
-    /// <summary>The UI test's hold: waits on the release file's creation, never a sleep or a poll.</summary>
-    private static void HoldForTests()
+    /// <summary>
+    /// The UI test's hold: waits on the release file's creation, never a sleep
+    /// or a poll. Copy a Page and Class Dates hold with it too (#1064).
+    /// </summary>
+    internal static void HoldForTestsUntil(string? release)
     {
-        string? release = CopyHoldsForTestsUntil;
         if (release is null) return;
         using var released = new ManualResetEventSlim(false);
         using var watcher = new System.IO.FileSystemWatcher(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(release))!,
