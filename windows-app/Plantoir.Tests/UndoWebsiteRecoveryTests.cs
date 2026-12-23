@@ -305,6 +305,93 @@ public sealed class UndoWebsiteRecoveryTests : IDisposable
         Assert.DoesNotContain(_host.Calls(), call => call.StartsWith("readBack", StringComparison.Ordinal));
     }
 
+    // ---- D3b's lows (#949, the D line) ------------------------------------------------
+
+    private bool ASettlingIsDue() => _scribe.Journal.Memory.RefusedSwapIsDue(UndoWebsiteRecovery.ScheduleKey(_scribe.Journal), _scribe.Journal.Now);
+
+    /// <summary>Low 5: a deploy made since, or the site gone, is changed by hand: the step closed, the list cleared, nothing rolled back.</summary>
+    [Theory]
+    [InlineData("d-third")]
+    [InlineData(null)]
+    public async Task AThirdDeployOrASiteGoneClosesTheCutOffStep(string? live)
+    {
+        CutOff("undoing");
+        _host.Show("netlify", "s-1", live is null ? new UndoWebsiteLive.Nothing() : new UndoWebsiteLive.Version(live));
+        UndoWebsiteRecovery.UseHost(() => _host);
+        await Settle();
+        Assert.NotNull(_scribe.Fold().LastClearing);
+        Assert.Empty(_host.RollBacks());
+    }
+
+    /// <summary>Low 4: a failure nothing foresaw waits on the schedule, so it is not met again at every action.</summary>
+    [Fact]
+    public async Task AnUnforeseenFailureOfTheSettlingWaitsItsTurn()
+    {
+        CutOff("undoing");
+        _host.LockIsFree = () => throw new InvalidOperationException("unforeseen");
+        UndoWebsiteRecovery.UseHost(() => _host);
+        await Settle();
+        Assert.True(_scribe.Fold().Steps[1].IsInFlight);
+        Assert.False(ASettlingIsDue());
+    }
+
+    /// <summary>Low 2: the host answered, but a page of the step is in use: the next settling waits its turn too.</summary>
+    [Fact]
+    public async Task AStepLeftForAFileInUseWaitsItsTurnThoughTheHostAnswered()
+    {
+        const string page = "courses/TST1O/Section 1/Classes/first.md";
+        byte[] before = "old\n"u8.ToArray();
+        byte[] after = "new\n"u8.ToArray();
+        _scribe.WritePage("A", page, after);
+        var ops = new JsonArray { new JsonObject { ["kind"] = "external", ["target"] = Netlify, ["before"] = Version("d-old"), ["after"] = Version("d-new") } };
+        foreach (JsonNode? op in _scribe.OpsFor(page, before, after)) ops.Add(op!.DeepClone());
+        _scribe.Append(_scribe.BeginLine(1, ops, "A", pid: UndoScribe.AProcessThatIsGone));
+        _scribe.Event(1, "applied");
+        _scribe.Event(1, "undoing", new JsonObject { ["process"] = _scribe.Process(UndoScribe.AProcessThatIsGone) });
+        _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-old"));
+        UndoWebsiteRecovery.UseHost(() => _host);
+        string full = Path.Combine((string)_scribe.WorkingFolder("A")["pathAtTheTime"]!, page.Replace('/', Path.DirectorySeparatorChar));
+        using (new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.None)) await Settle();
+        Assert.True(_scribe.Fold().Steps[1].IsInFlight);
+        Assert.False(ASettlingIsDue());
+    }
+
+    /// <summary>Low 1: an Undo from the menu reads every cut-off website step before the list's lock, not only the step it names.</summary>
+    [Fact]
+    public async Task TheMenusMoveReadsACutOffWebsiteStepBeforeTheLock()
+    {
+        // The app's own list judges by the real clock, so both steps are made now.
+        void MadeNow(JsonObject line)
+        {
+            line["step"]!["madeAt"] = UndoMoment.Format(DateTimeOffset.UtcNow);
+            _scribe.Append(line);
+        }
+        var website = new JsonArray { new JsonObject { ["kind"] = "external", ["target"] = Netlify, ["before"] = Version("d-old"), ["after"] = Version("d-new") } };
+        MadeNow(_scribe.BeginLine(1, website, "A", pid: UndoScribe.AProcessThatIsGone));
+        _scribe.Event(1, "applied");
+        _scribe.Event(1, "undoing", new JsonObject { ["process"] = _scribe.Process(UndoScribe.AProcessThatIsGone) });
+        const string page = "courses/TST1O/Section 1/Classes/first.md";
+        byte[] before = "old\n"u8.ToArray();
+        byte[] after = "new\n"u8.ToArray();
+        _scribe.WritePage("A", page, after);
+        var ops = new JsonArray();
+        foreach (JsonNode? op in _scribe.OpsFor(page, before, after)) ops.Add(op!.DeepClone());
+        MadeNow(_scribe.BeginLine(2, ops, "A"));
+        _scribe.Event(2, "applied");
+        _host.Show("netlify", "s-1", new UndoWebsiteLive.Version("d-old"));
+        _host.LockIsFree = TheLockIsFree;
+        UndoWebsiteRecovery.UseHost(null);
+        string folder = (string)_scribe.WorkingFolder("A")["pathAtTheTime"]!;
+        var list = new UndoForThisProcess(_scribe.JournalFolder, null);
+        var menu = new EditUndoMenu(() => folder, _ => list, website: () => _host);
+        await menu.Refresh();
+        UndoMenuItem undo = menu.Shown(new UndoMenuFront(folder, UndoScribe.ThisCourse)).Undo;
+        Assert.True(undo.IsEnabled);
+        await menu.Choose(true, undo, _ => { });
+        Assert.Contains("liveAhead netlify s-1", _host.Calls());
+        Assert.Equal(0, _host.CallsWhileTheLockWasHeld);
+    }
+
     // ---- #1071 D4c3: a cut-off Cloudflare Undo known by the one page's message ------
 
     private const string Cloudflare = "website:TST1O/section1/cloudflare_pages";
