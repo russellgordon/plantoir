@@ -82,6 +82,9 @@
         <InfoBar x:Name="GuidanceNotice" Margin="12,8,12,0"
                  IsOpen="False" Severity="Informational" IsClosable="True"
                  AutomationProperties.AutomationId="guidanceNotice" />
+        <!-- #1002: one band for each removal that turned off a deploy set for
+             later, until dismissed. MainWindow.RefreshTurnedOffDeployNotices. -->
+        <StackPanel x:Name="TurnedOffDeployNotices" />
         </StackPanel>
 
         <views:WorkspacePickerView x:Name="Picker" Grid.Row="2" Visibility="Collapsed" />

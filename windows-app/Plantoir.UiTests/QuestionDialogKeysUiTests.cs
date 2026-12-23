@@ -50,6 +50,26 @@ public class QuestionDialogKeysUiTests
         Assert.True(focused, $"{question} opened with the focus on \"{where}\", not on its Cancel");
     }
 
+    /// <summary>
+    /// The go-ahead is held out of the tab order only until the question is
+    /// open (<c>DialogButtons.AskWithNoDefault</c>); after that Tab, pressed
+    /// for real, reaches it. Leaves the focus there, so press no Enter next.
+    /// </summary>
+    private static void AssertTabReachesTheGoAhead(AutomationElement dialog, string question)
+    {
+        var goAhead = dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
+        Assert.True(goAhead is not null, $"{question} has no go-ahead button");
+        // At most one Tab for each of a question's three buttons. The question
+        // is in front already, and bringing the window forward could move the focus.
+        for (int press = 1; press <= 3; press++)
+        {
+            Keyboard.Type(VirtualKeyShort.TAB);
+            if (Retry.WhileFalse(() => goAhead!.Properties.HasKeyboardFocus.ValueOrDefault,
+                                 TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(100)).Result) return;
+        }
+        Assert.Fail($"Tab never reached the go-ahead of {question}");
+    }
+
     // ---- The quit question (quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking) ----
 
     private static AutomationElement? QuitQuestion(DrivenApp app)
@@ -87,7 +107,9 @@ public class QuestionDialogKeysUiTests
         Thread.Sleep(1500);
         Assert.True(app.Window.IsAvailable, "Enter on the quit question quit the app");
 
-        AskToQuit(app);
+        quit = AskToQuit(app);
+        AssertTheFocusStartsOnCancel(quit, "the quit question");
+        AssertTabReachesTheGoAhead(quit, "the quit question");
         Press(app, VirtualKeyShort.ESCAPE);
         Assert.True(Retry.WhileFalse(() => QuitQuestion(app) is null, Patience).Result,
                     "Escape left the quit question up");
@@ -97,61 +119,6 @@ public class QuestionDialogKeysUiTests
         string trail = MenuBar.Trail(app);
         int keptWorking = trail.Split("the teacher " + QuitConfirmation.ChoseToKeepWorking).Length - 1;
         Assert.True(keptWorking >= 2, $"the trail says the teacher kept working {keptWorking} times, not 2");
-    }
-
-    // ---- Remove a course (the mac's destructive alert: Return does nothing, Escape is Cancel) ----
-
-    [UiFact]
-    public void RemoveOpensOnCancel_AndNeitherEnterNorEscapeRemovesTheCourse()
-    {
-        using var app = new DrivenApp(ReferenceCourseUiTests.WriteCourses);
-        foreach (var key in new[] { VirtualKeyShort.RETURN, VirtualKeyShort.ESCAPE })
-        {
-            app.SelectCourse("ICS3U");
-            Press(app, VirtualKeyShort.DELETE);
-            var asked = Retry.WhileNull(() => app.OpenDialog(), Patience, TimeSpan.FromMilliseconds(200)).Result;
-            Assert.True(asked is not null, "Delete on a course row asked nothing");
-            Assert.Equal("Remove ICS3U?", asked!.Name);
-            AssertTheFocusStartsOnCancel(asked, "Remove ICS3U?");
-            // The go-ahead is held out of the tab order only until the dialog
-            // is open (DialogButtons.AskWithNoDefault): Tab still reaches it.
-            var remove = asked.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
-            Assert.True(remove is not null && Retry.WhileFalse(() => remove.Properties.IsKeyboardFocusable.ValueOrDefault,
-                                                               TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
-                        "Remove could not be reached with the keyboard once the question was open");
-
-            Press(app, key);
-            Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience, TimeSpan.FromMilliseconds(200)).Result,
-                        $"{key} left Remove ICS3U? up");
-            Thread.Sleep(1000);
-            Assert.True(app.FindOrNull("sidebar-ICS3U", TimeSpan.FromSeconds(3)) is not null, $"{key} removed ICS3U");
-        }
-    }
-
-    /// <summary>
-    /// An Enter typed straight after Delete, before the question has finished
-    /// opening, presses Cancel and never Remove: the go-ahead is no tab stop
-    /// until the dialog is open, so WinUI's own first focus is Cancel (the
-    /// #979 review's LOW on AskWithNoDefault). A race by nature: a pass on
-    /// the old code proves nothing, a failure here always means Enter removed.
-    /// </summary>
-    [UiFact]
-    public void AnEnterQueuedBehindDeleteNeverRemovesTheCourse()
-    {
-        using var app = new DrivenApp(ReferenceCourseUiTests.WriteCourses);
-        for (int attempt = 0; attempt < 3; attempt++)
-        {
-            app.SelectCourse("ICS3U");
-            CopyAPageEscapeUiTests.Front(app);
-            Keyboard.Type(VirtualKeyShort.DELETE);
-            Keyboard.Type(VirtualKeyShort.RETURN);
-            Thread.Sleep(1500);
-            if (app.OpenDialog() is not null) Press(app, VirtualKeyShort.ESCAPE);
-            Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience, TimeSpan.FromMilliseconds(200)).Result,
-                        "the question stayed up");
-            Assert.True(app.FindOrNull("sidebar-ICS3U", TimeSpan.FromSeconds(3)) is not null,
-                        $"an Enter queued behind Delete removed ICS3U (attempt {attempt + 1})");
-        }
     }
 
     // ---- The New Course wizard (the mac's D32, the #987 review, and Russell's 2026-11-18 ruling) ----

@@ -8,8 +8,8 @@ namespace Plantoir.Core.Models;
 /// and 6; <c>contracts/shared-rules.json</c> → <c>sidebarDeleteKey</c>, run by
 /// <c>SidebarDeleteKeyContractTests</c>; the mac's <c>SubjectMenuRules.deleteKeyItem</c>
 /// / <c>minusButtonItem</c>). Each RUNS a menu item, so its enablement is the
-/// menu's (<see cref="SubjectMenuRules.Enabled"/>) and its question is the
-/// menu's; where the item is greyed, nothing happens.
+/// menu's (<see cref="SubjectMenuRules.Enabled"/>) and what it does is
+/// the menu's; where the item is greyed, nothing happens.
 /// </summary>
 public static class SidebarDeleteKey
 {

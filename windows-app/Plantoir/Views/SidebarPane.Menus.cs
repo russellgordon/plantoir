@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Plantoir.Core.Models;
 using Plantoir.Services;
@@ -67,6 +68,91 @@ public sealed partial class SidebarPane
             try { Tree.SelectedItem = row; }
             catch (Exception ex) { App.LogDiagnostic($"SelectRow could not highlight the row: {ex.Message}"); }
         }
+    }
+
+    /// <summary>The way to the row <see cref="RevealTheSelection"/> is bringing on screen, outermost first; null when none is.</summary>
+    private IReadOnlyList<SidebarRow>? _toReveal;
+
+    /// <summary>
+    /// Unfold every group the selected row sits in, highlight the row and
+    /// scroll to it (#1002, Round 42 number 24): a restored section of a folded
+    /// course, or a course in a folded group, is selected where nobody can see
+    /// it otherwise. A row has no place in the tree until its group is open and
+    /// laid out, so each layout pass takes the next step; choosing another row
+    /// ends it.
+    /// </summary>
+    private void RevealTheSelection()
+    {
+        if (Workspace.Selection is not { } selection) return;
+        var path = SidebarTreePath.To(_roots, row => row.Children, row => Equals(row.Selection, selection));
+        if (path.Count == 0) return;   // kept out by the filter
+        foreach (var group in path)
+        {
+            if (ReferenceEquals(group, path[^1])) break;
+            group.IsExpanded = true;
+            RecordExpansion(group, expanded: true);
+        }
+        if (_toReveal is null) Tree.LayoutUpdated += RevealAfterALayout;
+        _toReveal = path;
+        RevealWhatIsLaidOut();
+    }
+
+    // Queued, never done inside the pass: opening a group there would ask for a layout within a layout.
+    private void RevealAfterALayout(object? sender, object e) =>
+        DispatcherQueue.TryEnqueue(() => RevealWhatIsLaidOut());
+
+    private void RevealWhatIsLaidOut()
+    {
+        if (_toReveal is not { } path) return;
+        var target = path[^1];
+        if (!Equals(Workspace.Selection, target.Selection) || FindRow(_roots, target.Selection!) != target || RevealNext(path))
+        {
+            _toReveal = null;
+            Tree.LayoutUpdated -= RevealAfterALayout;
+        }
+    }
+
+    /// <summary>Opens the first group on the way still folded, or highlights the row; true once the row is highlighted and on screen.</summary>
+    private bool RevealNext(IReadOnlyList<SidebarRow> path)
+    {
+        if (ListInside(Tree) is not { } list) return false;
+        foreach (var row in path)
+        {
+            object? listed = null;
+            foreach (object item in list.Items)
+            {
+                if (ReferenceEquals(item, row) || (item is TreeViewNode node && ReferenceEquals(node.Content, row))) listed = item;
+            }
+            if (listed is null) return false;   // its group is not open yet
+            if (Tree.ContainerFromItem(row) is not TreeViewItem container)
+            {
+                list.ScrollIntoView(listed);    // a row far down has no container until it is scrolled to
+                return false;
+            }
+            if (ReferenceEquals(row, path[^1]))
+            {
+                SelectRow(row.Selection!);
+                container.StartBringIntoView();
+                return true;
+            }
+            if (!container.IsExpanded)
+            {
+                container.IsExpanded = true;
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>The list a TreeView draws its rows in.</summary>
+    private static ListViewBase? ListInside(DependencyObject parent)
+    {
+        for (int index = 0; index < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, index);
+            if ((child as ListViewBase ?? ListInside(child)) is { } found) return found;
+        }
+        return null;
     }
 
     /// <summary>
@@ -316,7 +402,7 @@ public sealed partial class SidebarPane
             case Item.NewCourse: _ = OpenNewCourseWizard(); return true;
             case Item.ImportCoursesForReference: _ = OpenImportForReference(); return true;
             case Item.RestoreFromArchive:
-                if (Workspace.SelectedArchivedItem is { } archived) ConfirmRestore(archived);
+                if (Workspace.SelectedArchivedItem is { } archived) RestoreArchived(archived);
                 return true;
             case Item.RestoreFromBackup:
                 if (Workspace.SelectedBackupItem is { } backup) ConfirmRestoreBackup(backup);
@@ -367,9 +453,9 @@ public sealed partial class SidebarPane
             case Item.SectionNewTerminalAtFolder:
                 if (section is int terminalIn) FolderActions.OpenTerminal(course.SectionDirectory(terminalIn));
                 return true;
-            case Item.RemoveCourse: _ = ConfirmRemoveCourse(course); return true;
+            case Item.RemoveCourse: _ = RemoveCourse(course); return true;
             case Item.RemoveSection:
-                if (section is int removing) _ = ConfirmRemoveSection(course, removing);
+                if (section is int removing) _ = RemoveSection(course, removing);
                 return true;
             case Item.ScheduleDeploy:
                 if (section is int scheduling) AskWhenToDeploy(course, scheduling, existing: null);

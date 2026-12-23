@@ -104,6 +104,20 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
         set { _state.Selection = value; Notify(); Notify(nameof(SelectedCourse)); Notify(nameof(SelectedArchivedItem)); }
     }
 
+    /// <summary>The bands over the window's content (#1002): <see cref="WindowFolderState.TurnedOffDeployBanners"/>.</summary>
+    public IReadOnlyList<TurnedOffDeployBanner> TurnedOffDeployBanners => _state.TurnedOffDeployBanners;
+
+    /// <summary>A removal has gone in: <see cref="WindowFolderState.NoteRemoved"/>.</summary>
+    public void NoteRemoved(CourseRemoval removal, string shownCode, IReadOnlyList<int> deploysTurnedOff)
+    {
+        _state.NoteRemoved(removal, shownCode, deploysTurnedOff);
+        Notify(nameof(Selection));
+        Notify(nameof(SelectedCourse));
+        Notify(nameof(SelectedArchivedItem));
+    }
+
+    public void Dismiss(TurnedOffDeployBanner banner) => _state.Dismiss(banner);
+
     // ---- Per-window sidebar memory (row 99) -------------------------------
     // null means "every course open" — the Windows fallback for brand-new
     // windows and for entries remembered before this state existed (the mac

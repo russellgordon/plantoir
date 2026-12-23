@@ -6849,7 +6849,7 @@ refuses on its own), and the Course Settings form, replaced by
 `ReferenceSummaryView`. Remove Scheduled Deploy… (Cancel Scheduled Deploy… until #987) stays (gate by direction).
 On a reference course's SECTION, the − button, the Delete key and the
 section's menu offer no removal at all (− is greyed, Delete does nothing, the
-menu has no Remove Section…); the course row's Remove Course… removes it all.
+menu has no Remove Section); the course row's Remove Course removes it all.
 `ArchiveAndRemoveSection` still refuses with `staysAsItIs` for any caller that
 skips that rule. (Until batch 3B the footer's Remove there silently removed the
 whole course; see "Delete and the − button run the menu's removal (items 5–6)"
@@ -6929,7 +6929,7 @@ third piece lists the work.
   New Group…, Rename Group…, Remove Group (its courses go back to their
   years) and Move to Group ▸ on the row and in the Course menu; the Group
   picker in the wizard's reference mode only; the shelf rule by group; the
-  placement every arriving door writes and Remove Course… forgets
+  placement every arriving door writes and Remove Course forgets
   (`groups.arrivals`, plan review H2); the summary's group line; fold state
   for made groups; Start the Groups Again… for an arrangement that cannot
   be read (`referenceShelf.startingAgain`: moved aside, never deleted; a newer
@@ -8467,8 +8467,8 @@ when they land.
 
 | Menu | Items (Windows key) |
 |---|---|
-| File | Open Working Folder… (Ctrl+O), Open Recent ▸, New Window (Ctrl+N), New Course… (Ctrl+Shift+N) · Import Courses for Reference…, Restore from Archive…, Reload Courses (Ctrl+Shift+R) · Settings… (a window of its own since #491 — "The Settings window, Plantoir Help and the Account ID's refusals" below), Check for Updates… (only while the updater has a feed) |
-| Course | Add Section…, Copy a Page from This Course… (Ctrl+Shift+K since #990) · Rename (F2; its grey reason line under it went with #990), Set School Year…, Keep a Copy for Reference… · Back Up Now, Restore from Backup… · Revise With ▸, Open in Obsidian (Ctrl+Shift+O), Show in File Explorer, Open in Terminal · Delete Backup…, Delete Archive…, Remove Course… |
+| File | Open Working Folder… (Ctrl+O), Open Recent ▸, New Window (Ctrl+N), New Course… (Ctrl+Shift+N) · Import Courses for Reference…, Restore from Archive, Reload Courses (Ctrl+Shift+R) · Settings… (a window of its own since #491 — "The Settings window, Plantoir Help and the Account ID's refusals" below), Check for Updates… (only while the updater has a feed) |
+| Course | Add Section…, Copy a Page from This Course… (Ctrl+Shift+K since #990) · Rename (F2; its grey reason line under it went with #990), Set School Year…, Keep a Copy for Reference… · Back Up Now, Restore from Backup… · Revise With ▸, Open in Obsidian (Ctrl+Shift+O), Show in File Explorer, Open in Terminal · Delete Backup…, Delete Archive…, Remove Course |
 | Section | Since #990 (grouping A, drawn from `subjectMenus.layout`; "Section and Classes, drawn from the contract (#990)" below): Preview / Stop Preview (Ctrl+Shift+P), and since #514 its second item Preview at Last Viewed / Preview (no key; absent while a preview runs — "Preview at Last Viewed on Windows" below), Rebuild Preview (Ctrl+Shift+B), Open in Browser · Publish Class for a Date…, Publish Pages…, Hide Pages…, Publish Pages That Links Lead To… (Undo Last Change and Undo Getting Ready for the Start of the Year… gone in #949 E10/E10b: Edit ▸ Undo is the only Undo) · Deploy… (Ctrl+Shift+D), Schedule Deploy…, Remove Scheduled Deploy (Cancel Scheduled Deploy… until #987; no ellipsis since #990) · Revise With ▸ · Open in Obsidian (Ctrl+Shift+O when a section is selected), Show in File Explorer, Open in Terminal · Remove Section (no ellipsis since #990) |
 | Classes | Since #990: Add Class… (#927) · Class Dates…, Re-date Classes…, Make Room for Classes… · Roll Over to a New Year… (#954), Get Ready for the Start of the Year… |
 | View | Back (Alt+Left), Forward (Alt+Right) · Reload Page (Ctrl+R) |
@@ -8511,9 +8511,9 @@ claims ("The Section menu's functions", below). A `mac` issue records the first.
 context menus call (`OpenAddSectionDialog`, `KeepACopy`, `BackUpCourse`,
 `ConfirmRestoreBackup`, `AskWhenToDeploy`, …); Section ▸ Preview and Deploy…
 press the toolbar's own handlers on its own predicates (so today's-class
-question, #406, is asked from the menu too). Remove Course… and Remove Section… share the footer button's question
-(`SidebarPane.ConfirmRemove`, factored out of `Remove_Click`; since #491
-`ConfirmRemoveCourse` / `ConfirmRemoveSection`, which the − button, the Delete
+question, #406, is asked from the menu too). Remove Course and Remove Section share the footer button's route
+(`SidebarPane.Remove`, which asks nothing since #1002 unless the course is open
+in Obsidian; `RemoveCourse` / `RemoveSection`, which the − button, the Delete
 key and the rows' new Remove… items reach through `MainWindow.RunFromTheSidebar`).
 The selection
 is read when the item RUNS, never captured when the menu was drawn.
@@ -10324,9 +10324,9 @@ Since #681 a section press carries the page its preview shows through the note
 ### Delete and the − button run the menu's removal (items 5–6)
 
 **The Delete key** on a selected sidebar row runs the item
-`shared-rules.json` → `sidebarDeleteKey` names — Remove Course…, Remove
-Section…, Delete Backup…, Delete Archive… — through the menu bar's own guard
-(`MainWindow.RunFromTheSidebar` → `Invoke`), so it asks the menu's question,
+`shared-rules.json` → `sidebarDeleteKey` names — Remove Course, Remove
+Section, Delete Backup…, Delete Archive… — through the menu bar's own guard
+(`MainWindow.RunFromTheSidebar` → `Invoke`), so it does what the menu does,
 and where the item is greyed (a section of a course kept for reference, a
 course being copied) it does NOTHING. **Silently**: the mac beeps, Windows has
 no beep for a greyed command, and a dialog explaining why would be a door the
@@ -10352,7 +10352,7 @@ course" branch stays, as on the mac. `ConfirmRemoveCourse` /
 `ConfirmRemoveSection` are the entry points.
 
 **Every row menu's removal is last, behind a separator**: course, section and
-reference-course rows gained Remove Course… / Remove Section…, greyed by the
+reference-course rows gained Remove Course / Remove Section, greyed by the
 rule for THAT row read when the menu opens (`MainWindow.SituationFor(selection)`,
 the generalisation of `CurrentSituation`; the section window's and Course
 Settings' own buttons are read only for the selected row, and no removal
@@ -10365,7 +10365,7 @@ against every `subjectMenus` case whose row is a course or a section. **No
 `minusButtonCases` key was proposed** (decided on the plan review): those
 cases already pin it, and the mac implements and tests the same rule
 (`SidebarMinusButtonTests`). Through the window: `SidebarDeleteKeyUiTests`
-(Delete on ICS3U asks "Remove ICS3U?" and Cancel removes nothing; on a
+(Delete on ICS3U removes it at once, #1002; on a
 reference section nothing opens and − is greyed) and
 `ReferenceCourseUiTests.AReferenceSectionOffersNoRemoveSection`.
 
@@ -10556,15 +10556,13 @@ key, that Undo is greyed when nothing would go back, and that the scan sees
 dialogs built with a target-typed `new() { }` (it saw only
 `new ContentDialog { }`, and so missed UpdatePrompts' `Plain`).
 `QuestionDialogKeysUiTests` (real keys): the quit
-question opens on Cancel and Enter and Escape both keep working; Remove
-opens on Cancel, Tab can still reach Remove, and neither key removes; an
-Enter typed straight behind Delete never removes (a race by nature: a pass
-on the old code would prove nothing); Enter with the code list drawn makes
+question opens on Cancel, Tab can still reach Quit Anyway, and Enter and
+Escape both keep working (Remove's own two tests went with its question,
+#1002 a); Enter with the code list drawn makes
 nothing and on a complete form makes the course; Escape while the course is
 made does nothing, Cancel is the Secondary button then, and Escape closes
 the wizard afterwards; a click on Cancel while it is made stops it and
-closes the wizard. Three of the first four failed before the change; all six,
-and `UpdateOfferUiTests`, pass at 8e099e291 on the VM.
+closes the wizard.
 
 **Ruled by Russell** (#979, 2026-11-19): WinUI puts Close, the cancelling
 button, on the right and the go-ahead on the left, always (Microsoft: "The
@@ -18774,3 +18772,28 @@ Notes: `windows-app/notes/949-e1-*.md`, `949-e1b-*`, `949-e1c-*`, `949-e1e-*`, `
 - **The words of 2026-12-17 (E3d).** Get Ready's finished text ends "To take this back, choose Edit > Undo. After that, the backup “…” is the way back."; Make Room no longer says it cannot be taken back; the later classes note is its first sentence alone; the problem report's list names the computer's own record of the crash. Each is held in the ledger until the mac's half (`2026-12-17-mac-words-approved.md`).
 - **Not under a dialog (E3b).** `ChooseEditItem` does nothing while a dialog is open (`DialogGate.IsOpen`); its keys already met `DialogGate.Holds` in `MainWindow.Invoke`. A text box in a dialog keeps its own Ctrl+Z.
 - **Cut, Copy and Paste (E3b, E3c).** Below a separator, with Ctrl+X, Ctrl+C, Ctrl+V shown and no accelerator registered (the box's own keys do the work). They act on the same box Undo does, greyed by `EditClipboardItems.Enabled` (no box; nothing selected; read-only; nothing to paste).
+
+## Removing and restoring ask nothing (#1002 a, the mac's)
+
+Russell, 2026-12-22 (Round 42, numbers 3, 4, 22 and 24): Remove Course, Remove
+Section and Restore from Archive happen at once, because Edit ▸ Undo takes each
+back. The mac's account is `09-mac-app.md`, "Removing and restoring ask
+nothing"; this is what differs or is worth knowing here.
+
+- **One route.** The − button, the menus and the Delete key come to
+  `SidebarPane.Remove`; `CourseRemoval` (Core) says what is removed (the only
+  section is the whole course) and names the deploys that went off with it,
+  read from the removal's own step, never asked again of the scheduler.
+- **The one question left** is Remove Course with the course open in Obsidian
+  (#1092), scheduled-deploy sentence included.
+- **The band** is an InfoBar in the window's notice row, under the menu bar
+  with the synced-folder notice: `WindowFolderState.TurnedOffDeployBanners`,
+  drawn by `MainWindow.RefreshTurnedOffDeployNotices`. Informational, not
+  Warning: the teacher chose the removal. Dismiss is its one button (no X
+  beside it, which would be the same command twice). It stays through another
+  row and through Undo and Redo, as on the mac, and goes with the working folder.
+- **What was restored is selected and unfolded into view**
+  (`SidebarPane.RevealTheSelection`). A TreeView has no node for a row whose
+  group was never opened, so nothing under a folded group can be highlighted
+  straight away: each layout pass (`Tree.LayoutUpdated`) opens the next group,
+  and the last highlights the row and scrolls to it. Rejected: a timer.

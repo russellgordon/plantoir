@@ -1436,8 +1436,48 @@ public sealed partial class MainWindow : Window
             ShowDetailForSelection();
         }
         RefreshPathBar();
+        RefreshTurnedOffDeployNotices();
         RefreshReadiness();   // and with it the menu bar's enablement
         App.RememberOpenWindows();
+    }
+
+    /// <summary>
+    /// One band for each removal that turned off a deploy set for later
+    /// (#1002, <c>scheduledDeployCancellation.wording.turnedOffBanner</c>).
+    /// Informational, not a warning: the teacher chose the removal. Dismiss is
+    /// its one way to go (no X beside it). A band already up is left as it is,
+    /// so a screen reader is told of it once.
+    /// </summary>
+    private void RefreshTurnedOffDeployNotices()
+    {
+        var banners = Workspace.TurnedOffDeployBanners;
+        var shown = TurnedOffDeployNotices.Children;
+        for (int index = shown.Count - 1; index >= 0; index--)
+        {
+            if (((InfoBar)shown[index]).Tag is not TurnedOffDeployBanner banner || !banners.Contains(banner)) shown.RemoveAt(index);
+        }
+        foreach (var banner in banners.Skip(shown.Count))
+        {
+            var dismiss = new Button { Content = TurnedOffDeployBanner.DismissButton, HorizontalAlignment = HorizontalAlignment.Right };
+            AutomationProperties.SetAutomationId(dismiss, "dismissTurnedOffDeploy");
+            dismiss.Click += (_, _) =>
+            {
+                Workspace.Dismiss(banner);
+                RefreshTurnedOffDeployNotices();
+            };
+            var notice = new InfoBar
+            {
+                Tag = banner,
+                Margin = new Thickness(12, 8, 12, 0),
+                Severity = InfoBarSeverity.Informational,
+                IsClosable = false,
+                Message = banner.Sentence,
+                ActionButton = dismiss,
+            };
+            AutomationProperties.SetAutomationId(notice, "turnedOffDeployNotice");
+            shown.Add(notice);
+            notice.IsOpen = true;   // opened in the tree, so it is announced
+        }
     }
 
     private void RefreshPathBar()
@@ -1494,15 +1534,15 @@ public sealed partial class MainWindow : Window
                 break;
             case SidebarSelection.ArchivedEntry(var id)
                 when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) is { } item:
-                // Restore… is disabled while a Rename folder of the course
+                // Restore is disabled while a Rename folder of the course
                 // runs (#899 W8b-19b2b, the mac's MainWindowView 193,
                 // restoreFromArchivedWaits); no reason shown, as on the mac.
-                // Its Restore… carries the keyboard focus across a greying as
+                // Its Restore carries the keyboard focus across a greying as
                 // the backup pane's does (#899 W8b-19b3, 19b2b's parked LOW).
                 bool archivedEnabled = ArchivedRestoreEnabled(item);
                 ShowRestorePane("archived:" + item.Id, archivedEnabled, made => EmptyState(item.Title,
                     $"{item.Subtitle}. It is not part of your courses until you restore it.",
-                    "Restore…", () => Sidebar.ConfirmRestore(item),
+                    "Restore", () => Sidebar.RestoreArchived(item),
                     // The SAME delete the sidebar's menu makes: asks nothing,
                     // to the Recycle Bin as one Undo step (#899 W9e).
                     BackupDeleteWording.DeleteArchiveTitle, () => Sidebar.DeleteArchive(item),
