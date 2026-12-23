@@ -189,7 +189,10 @@ public sealed partial class CourseSettingsView : UserControl
     private readonly SettingsAutosave _autosave;
 
     /// <summary>One typed setting's field: the setting it is kept in, and how the form reads and sets it.</summary>
-    private sealed record TypedField(TextBox Box, string Key, Func<string> Get, Action Take);
+    private sealed record TypedField(TextBox Box, string Key, Func<string> Get, Action Take, TypedText Shown);
+
+    /// <summary>The emoji fields now on the form, each with what settles it on the emoji typed.</summary>
+    private readonly List<(TextBox Box, Action Settle)> _emojiFields = new();
 
     /// <summary>The typed settings' fields now on the form, by name.</summary>
     private readonly Dictionary<string, TypedField> _typedFields = new(StringComparer.Ordinal);
@@ -204,27 +207,29 @@ public sealed partial class CourseSettingsView : UserControl
     private void FollowTypedField(TextBox box, string field, string key, Func<string> get, Action<string> set,
                                   Action? afterwards = null, bool orAfterAPause = false)
     {
-        void Take()
+        var shown = new TypedText(box.Text);
+        // Only what was typed in THIS window: another window may have moved
+        // the setting under text nobody typed here.
+        bool Take()
         {
-            if (IsTheSameText(box.Text, get())) return;
+            if (!shown.IsNewlyTyped(box.Text, get())) return false;
             set(box.Text);
             afterwards?.Invoke();
             MarkChanged();
+            return true;
         }
         box.TextChanged += (_, _) =>
         {
             if (!IsTheFieldNow(field, box)) return;
-            bool typed = !IsTheSameText(box.Text, get());
-            Take();
-            if (typed && orAfterAPause) _autosave.TypedInto(field);
+            if (Take() && orAfterAPause) _autosave.TypedInto(field);
         };
-        FollowTheEdit(box, field, key, get, Take, returnEndsIt: !box.AcceptsReturn);
+        FollowTheEdit(box, field, key, get, () => Take(), shown, returnEndsIt: !box.AcceptsReturn);
     }
 
     /// <summary>The edit in one field, from the keyboard's arrival to its leaving.</summary>
-    private void FollowTheEdit(TextBox box, string field, string key, Func<string> get, Action take, bool returnEndsIt)
+    private void FollowTheEdit(TextBox box, string field, string key, Func<string> get, Action take, TypedText shown, bool returnEndsIt)
     {
-        _typedFields[field] = new TypedField(box, key, get, take);
+        _typedFields[field] = new TypedField(box, key, get, take, shown);
         box.GotFocus += (_, _) => { if (IsTheFieldNow(field, box)) _autosave.EditBegan(field, key); };
         box.LostFocus += (_, _) =>
         {
@@ -246,13 +251,6 @@ public sealed partial class CourseSettingsView : UserControl
     private bool IsTheFieldNow(string field, TextBox box) =>
         _typedFields.TryGetValue(field, out TypedField? now) && ReferenceEquals(now.Box, box);
 
-    /// <summary>The same text whatever a line's end is written as: a TextBox gives every one back as a carriage return.</summary>
-    private static bool IsTheSameText(string first, string second)
-    {
-        static string OneKindOfLineEnd(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
-        return OneKindOfLineEnd(first) == OneKindOfLineEnd(second);
-    }
-
     /// <summary>
     /// The edit under way has ended, its field keeping the keyboard: the
     /// window is closing, Plantoir is quitting, or another app came to the
@@ -273,6 +271,10 @@ public sealed partial class CourseSettingsView : UserControl
 
     private void TakeWhatTheEditedFieldHolds()
     {
+        foreach (var (box, settle) in _emojiFields.ToList())
+        {
+            if (box.FocusState != FocusState.Unfocused) settle();
+        }
         foreach (TypedField field in _typedFields.Values.ToList())
         {
             if (field.Box.FocusState != FocusState.Unfocused) field.Take();
@@ -289,7 +291,8 @@ public sealed partial class CourseSettingsView : UserControl
     {
         foreach (TypedField field in _typedFields.Values.ToList())
         {
-            if (field.Box.FocusState != FocusState.Unfocused || IsTheSameText(field.Box.Text, field.Get())) continue;
+            if (field.Box.FocusState != FocusState.Unfocused || TypedText.IsTheSame(field.Box.Text, field.Get())) continue;
+            field.Shown.Put(field.Get());
             field.Box.Text = field.Get();
         }
     }
@@ -297,12 +300,12 @@ public sealed partial class CourseSettingsView : UserControl
     /// <summary>Draws the form again and gives the keyboard back to the typed field that had it, its edit going on; one no longer there was left.</summary>
     private void BuildFormKeepingTheField()
     {
+        TakeWhatTheEditedFieldHolds();
         string? edited = null;
         int caret = 0;
         foreach (var (name, field) in _typedFields)
         {
             if (field.Box.FocusState == FocusState.Unfocused) continue;
-            field.Take();
             edited = name;
             caret = field.Box.SelectionStart;
             break;
@@ -363,7 +366,9 @@ public sealed partial class CourseSettingsView : UserControl
         }
         catch (SettingCouldNotFinishException couldNotFinish)
         {
-            _ = OfferToPutItBack(couldNotFinish);
+            // The write ends once the question is answered: nothing is
+            // written behind it.
+            await OfferToPutItBack(couldNotFinish, change);
             return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.StoppedPartWay);
         }
         catch (Exception another) when (CourseConfiguration.IsRefusedForAnotherChange(another))
@@ -666,7 +671,7 @@ public sealed partial class CourseSettingsView : UserControl
                     return UnitWordRenamer.Rename(plan, _course, coursesDirectory);
                 });
                 ShowFolderNotice(UnitWordRenameWording.Done(oldWord, newWord, outcome));
-                BuildForm();
+                BuildFormKeepingTheField();
             }
             catch (UnitWordRenameProblem failure)
             {
@@ -905,7 +910,7 @@ public sealed partial class CourseSettingsView : UserControl
             string? stillNot = SettingPutBack.AnswerForARename(answer, offer, _course);
             if (answer == SettingPutBackAnswer.PutItBack)
             {
-                BuildForm();
+                BuildFormKeepingTheField();
                 RefreshDirtyState();
             }
             if (stillNot is not null) ShowFolderNotice(stillNot);
@@ -1136,6 +1141,7 @@ public sealed partial class CourseSettingsView : UserControl
         _renameUnitWordWaits = null;
         _fontSampleHeaders.Clear();   // rebuilt below; Revert re-enters here
         _typedFields.Clear();
+        _emojiFields.Clear();
 
         // Walked once per pass, before anything asks what the Marks list
         // offers or what the pool currently holds.
@@ -1299,7 +1305,7 @@ public sealed partial class CourseSettingsView : UserControl
         _publishingChoice.Changed += MarkChanged;
         // Its fields write their own setting as they are typed in.
         _publishingChoice.FollowTypedFolders((box, key) =>
-            FollowTheEdit(box, key, key, () => box.Text, () => { }, returnEndsIt: true));
+            FollowTheEdit(box, key, key, () => box.Text, () => { }, new TypedText(box.Text), returnEndsIt: true));
         Form.Children.Add(_publishingChoice.Root);
 
         // -------- Footer --------
@@ -1462,7 +1468,8 @@ public sealed partial class CourseSettingsView : UserControl
         Form.Children.Add(FormBuilders.SectionHeaderWithCaption($"Section {section} Settings", null));
 
         Form.Children.Add(FormBuilders.EmojiChoiceField("Header emoji",
-            () => Config.Emoji(section), v => Config.SetEmoji(section, v), MarkChanged));
+            () => Config.Emoji(section), v => Config.SetEmoji(section, v), MarkChanged,
+            (box, settle) => _emojiFields.Add((box, settle))));
 
         var marker = new ToggleSwitch { IsOn = Config.ShowsSectionMarker(section), OnContent = "", OffContent = "" };
         marker.Toggled += (_, _) => { Config.SetShowsSectionMarker(section, marker.IsOn); MarkChanged(); };
@@ -1927,20 +1934,46 @@ public sealed partial class CourseSettingsView : UserControl
     /// (its offer line is already on the trail), the edits left unsaved; a
     /// failed Put It Back says Save's line, naming no file.
     /// </summary>
-    private async Task OfferToPutItBack(SettingCouldNotFinishException couldNotFinish)
+    /// <param name="change">The finished change that stopped (#986): only its settings go back. Null for Save's.</param>
+    private async Task OfferToPutItBack(SettingCouldNotFinishException couldNotFinish, SettingsAutosave.Change? change = null)
     {
-        SettingPutBackAnswer answer = await SettingPutBackAlert.AskAsync(couldNotFinish.Offer, ShowAlertSafelyAsync);
-        string? stillNot = SettingPutBack.AnswerForASave(answer, couldNotFinish.Offer, _course);
+        SettingPutBackAnswer answer = await AnswerOrTheWindowGone(couldNotFinish.Offer);
+        // What was typed as the alert came up is the setting's before the file is read again.
+        if (!_window.IsClosed) TakeWhatTheEditedFieldHolds();
+        string? stillNot = change is null
+            ? SettingPutBack.AnswerForASave(answer, couldNotFinish.Offer, _course)
+            : SettingPutBack.AnswerForAChange(answer, couldNotFinish.Offer, _course, change);
+        if (_window.IsClosed) return;
         if (answer == SettingPutBackAnswer.PutItBack)
         {
-            BuildForm();
+            BuildFormKeepingTheField();
             RefreshDirtyState();
+            HeaderName.Text = Config.CourseName;
         }
         if (stillNot is not null)
         {
             SaveStatus.Text = stillNot;
             SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
         }
+    }
+
+    /// <summary>
+    /// The alert's answer, or Not Now as soon as its window has closed: WinUI
+    /// need not end a dialog whose window went, and a quit waits for the
+    /// write that asked.
+    /// </summary>
+    private async Task<SettingPutBackAnswer> AnswerOrTheWindowGone(SettingPutBackOffer offer)
+    {
+        if (_window.IsClosed) return SettingPutBackAnswer.NotNow;
+        var gone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void WindowGone(object sender, WindowEventArgs args) => gone.TrySetResult();
+        _window.Closed += WindowGone;
+        try
+        {
+            Task<SettingPutBackAnswer> asked = SettingPutBackAlert.AskAsync(offer, ShowAlertSafelyAsync);
+            return await Task.WhenAny(asked, gone.Task) == asked ? await asked : SettingPutBackAnswer.NotNow;
+        }
+        finally { _window.Closed -= WindowGone; }
     }
 
     /// <summary>The Put It Back alert's show (#899 W8c-1b): on this view's root, an exception logged and answered as no answer (Not Now).</summary>

@@ -30,9 +30,17 @@ Started 00:02 on 2026-12-23; hard stop 02:02. Branch `issue/986-a-writes-as-it-c
 ## Undo's bytes
 Undo gives the file back byte for byte when the member it puts back was spelled as the member rule spells it (compact). A list spelled over several lines comes back on one line, as every settings step already does.
 
+## After the review (2026-12-23, started 00:38, hard stop 01:48)
+- H1: a value a write could not keep is forgotten as soon as the setting is changed, so the same choice made again is written; a folder being tried again is planned once, and not at all when its name has left the list.
+- M1: the write that stopped ends only when Put It Back or Not Now is chosen (or the window closes), so nothing is written behind the question. Put It Back takes back only what the stopped change held; what waited is written next. The Mac keeps only the setting being typed; here the alert itself ends the edit, so everything else changed meanwhile stays.
+- M2: a field is written on leaving only when something was typed in it in this window (`TypedText`), the emoji field too.
+- Lows done: 1, 2, 3 (Save's and Revert's own redraws go with 986-b), 5, 7, 8.
+- Lows left: 4 (an alert behind another open dialog: needs a real-window proof of WinUI's Closed order) and 6 (a rider, as the review says).
+- Left: the other window's page does not redraw when its copy is read again, as before this branch; it writes nothing stale.
+- As on the Mac, Enter on a value left with Not Now does not try it again; changing it does.
+
 ## Set aside
 - Right-clicking in a typed field may count as leaving it.
 - Undo chosen while a write is under way.
-- After a write that stopped part way, Put It Back drops text typed meanwhile in another field (the Mac keeps it).
 - Two fields of one setting (the website addresses) wait for each other.
 - A write that fails after the page is gone shows no alert, only a line in the support log.

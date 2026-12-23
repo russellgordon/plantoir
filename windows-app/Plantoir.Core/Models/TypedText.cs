@@ -25,6 +25,8 @@ public sealed class TypedText(string put)
     /// </summary>
     public bool IsNewlyTyped(string text, string setting)
     {
+        if (IsTheSame(text, _put)) return false;
+        _put = text;
         return !IsTheSame(text, setting);
     }
 

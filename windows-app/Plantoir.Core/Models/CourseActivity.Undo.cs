@@ -207,7 +207,8 @@ public static partial class CourseActivity
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void look()
         {
-            if (isBeingChanged() || !ended.TrySetResult()) return;
+            if (isBeingChanged()) return;
+            ended.TrySetResult();
             FolderRenameChanged -= look;
             UndoHoldsChanged -= look;
         }

@@ -1,4 +1,5 @@
 using Newtonsoft.Json.Linq;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Models;
 
@@ -29,7 +30,15 @@ public sealed class SettingsAutosave
     /// the list's change. <c>Created</c> is its pages' <c>created</c> stamp; null is now.
     /// </summary>
     public sealed record FolderToMake(string Name, FolderScope Scope, string? Template = null,
-                                      Func<IReadOnlyList<string>?>? CurriculumPageNames = null, string? Created = null);
+                                      Func<IReadOnlyList<string>?>? CurriculumPageNames = null, string? Created = null)
+    {
+        /// <summary>Whether the folder's name is in its list in <paramref name="settings"/>.</summary>
+        internal bool IsListedIn(JObject settings)
+        {
+            string list = Scope == FolderScope.Shared ? "shared_folders" : "per_section_folders";
+            return settings[list] is JArray names && names.Any(name => name.Type == JTokenType.String && (string)name! == Name);
+        }
+    }
 
     /// <summary>The settings one action changed, by top-level key, each with its new value; null is a setting now absent.</summary>
     public sealed class Change
@@ -42,7 +51,14 @@ public sealed class SettingsAutosave
 
         internal void Take(string key, JObject from) => _values[key] = from[key]?.DeepClone();
 
-        internal void AlsoMakes(IEnumerable<FolderToMake> folders) => _folders.AddRange(folders);
+        internal void AlsoMakes(IEnumerable<FolderToMake> folders)
+        {
+            foreach (FolderToMake folder in folders) KeepOnce(_folders, folder);
+        }
+
+        /// <summary>Whether this change holds <paramref name="key"/> with the very value <paramref name="settings"/> have now.</summary>
+        internal bool HoldsAsItIsIn(JObject settings, string key) =>
+            _values.TryGetValue(key, out JToken? value) && JToken.DeepEquals(value, settings[key]);
 
         /// <summary>A whole copy of the settings with this change made in it.</summary>
         internal JObject AppliedTo(JObject whole)
@@ -65,7 +81,7 @@ public sealed class SettingsAutosave
         Failed,
         /// <summary>Not written because another change is under way, and already said.</summary>
         Refused,
-        /// <summary>Stopped part way, and the offer to put it back is made.</summary>
+        /// <summary>Stopped part way, and the offer to put it back has been answered: the write ends only then, so nothing is written behind the question.</summary>
         StoppedPartWay,
     }
 
@@ -138,7 +154,7 @@ public sealed class SettingsAutosave
     public void ValuesChanged() => TakeWhatChanged(finished: null);
 
     /// <summary>A folder was added to a list: the write of that list's change makes it too. Said before <see cref="ValuesChanged"/>.</summary>
-    public void AlsoMakes(FolderToMake folder) => _foldersToMake.Add(folder);
+    public void AlsoMakes(FolderToMake folder) => KeepOnce(_foldersToMake, folder);
 
     /// <summary>A field took the keyboard: what is typed into it waits.</summary>
     public void EditBegan(string field, string key) => _fieldsBeingEdited[field] = key;
@@ -234,6 +250,7 @@ public sealed class SettingsAutosave
     private void TakeWhatChanged(string? finished)
     {
         JObject current = _current();
+        ForgetWhatIsNoLongerSo(current);
         JObject written = AsItWillBeWritten();
         var held = new HashSet<string>(StringComparer.Ordinal);
         foreach (string key in _fieldsBeingEdited.Values)
@@ -250,6 +267,7 @@ public sealed class SettingsAutosave
             if (key == finished || !IsAsItWas(_notKept, key, current)) somethingNew = true;
         }
         if (change.Keys.Count == 0 || !somethingNew) return;
+        // A folder being tried again is made once, as it was added last.
         change.AlsoMakes(_foldersNotMade);
         change.AlsoMakes(_foldersToMake);
         _foldersNotMade.Clear();
@@ -261,6 +279,33 @@ public sealed class SettingsAutosave
         _ended = ended;
         lock (_inHandLock) _inHand.Add(ended);
         _ = WriteWhatWaits(ended);
+    }
+
+    /// <summary>
+    /// A setting that has been changed since is no longer one a write could
+    /// not keep, nor one left to the teacher: the same choice made again is a
+    /// change like any other. A folder whose name has left its list is not made.
+    /// </summary>
+    private void ForgetWhatIsNoLongerSo(JObject current)
+    {
+        foreach (var kept in new[] { _notKept, _leftToTheTeacher })
+        {
+            foreach (string key in kept.Keys.ToList())
+            {
+                if (!IsAsItWas(kept, key, current)) kept.Remove(key);
+            }
+        }
+        foreach (FolderToMake folder in _foldersNotMade.ToList())
+        {
+            if (!folder.IsListedIn(current)) _foldersNotMade.Remove(folder);
+        }
+    }
+
+    /// <summary>One folder is made once, however often it was added.</summary>
+    private static void KeepOnce(List<FolderToMake> folders, FolderToMake folder)
+    {
+        folders.RemoveAll(kept => kept.Name == folder.Name && kept.Scope == folder.Scope);
+        folders.Add(folder);
     }
 
     /// <summary>The settings as last read or written, with what is being written and what waits made in them.</summary>
@@ -292,7 +337,8 @@ public sealed class SettingsAutosave
             {
                 if (_anotherAction() is { } untilItEnds)
                 {
-                    await untilItEnds;
+                    try { await untilItEnds; }
+                    catch (Exception error) { NoteWhatWentWrong(error); }
                     TakeTheWaitingChangesAsTheyAreNow();
                     continue;
                 }
@@ -310,15 +356,21 @@ public sealed class SettingsAutosave
                 switch (attempt.Outcome)
                 {
                     case Outcome.StoppedPartWay:
-                        foreach (string key in change.Keys) _leftToTheTeacher[key] = _current()[key]?.DeepClone();
-                        KeepForTheNextWrite(null);
+                        // Answered: what is still on screen as it stopped is
+                        // left to the teacher, and what waited goes on.
+                        JObject answered = _current();
+                        foreach (string key in change.Keys)
+                        {
+                            if (change.HoldsAsItIsIn(answered, key)) _leftToTheTeacher[key] = answered[key]?.DeepClone();
+                        }
                         break;
                     case Outcome.Refused:
                         KeepForTheNextWrite(change);
                         break;
                     case Outcome.Failed:
                         KeepForTheNextWrite(change);
-                        _couldNotBeWritten(attempt.Error ?? new IOException());
+                        try { _couldNotBeWritten(attempt.Error ?? new IOException()); }
+                        catch (Exception error) { NoteWhatWentWrong(error); }
                         break;
                 }
             }
@@ -333,6 +385,10 @@ public sealed class SettingsAutosave
         }
     }
 
+    /// <summary>Something beside the write itself went wrong: the support log says so, and what waits is still written.</summary>
+    private static void NoteWhatWentWrong(Exception error) =>
+        ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved, "writing Course Settings went on after: " + error.Message);
+
     private async Task<Attempt> Written(Change change)
     {
         try { return await _write(change); }
@@ -340,10 +396,9 @@ public sealed class SettingsAutosave
     }
 
     /// <summary>A change that was not written, and those behind it, go with the next write: the same trouble is said once, not once each.</summary>
-    private void KeepForTheNextWrite(Change? change)
+    private void KeepForTheNextWrite(Change change)
     {
-        var notWritten = new List<Change>();
-        if (change is not null) notWritten.Add(change);
+        var notWritten = new List<Change> { change };
         notWritten.AddRange(_waiting);
         _waiting.Clear();
         JObject current = _current();
@@ -353,7 +408,7 @@ public sealed class SettingsAutosave
             {
                 if (!_leftToTheTeacher.ContainsKey(key)) _notKept[key] = current[key]?.DeepClone();
             }
-            _foldersNotMade.AddRange(one.Folders);
+            foreach (FolderToMake folder in one.Folders) KeepOnce(_foldersNotMade, folder);
         }
     }
 

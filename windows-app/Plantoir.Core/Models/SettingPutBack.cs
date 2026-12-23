@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
@@ -171,7 +172,22 @@ public static class SettingPutBack
     internal static string? AnswerForAChange(SettingPutBackAnswer answer, SettingPutBackOffer offer, Course course,
                                              SettingsAutosave.Change stopped, UndoDoor? door)
     {
-        return AnswerForASave(answer, offer, course, door);
+        CourseConfiguration configuration = course.Configuration;
+        var onScreen = (JObject)configuration.Values.DeepClone();
+        JObject before = configuration.LastReadOrWritten() ?? new JObject();
+        string? stillNot = AnswerForASave(answer, offer, course, door);
+        if (answer != SettingPutBackAnswer.PutItBack) return stillNot;
+        var keys = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var property in onScreen.Properties()) keys.Add(property.Name);
+        foreach (var property in before.Properties()) keys.Add(property.Name);
+        foreach (string key in keys)
+        {
+            bool wasChangedHere = !JToken.DeepEquals(onScreen[key], before[key]);
+            if (!wasChangedHere || stopped.HoldsAsItIsIn(onScreen, key)) continue;
+            if (onScreen[key] is { } value) configuration.Values[key] = value.DeepClone();
+            else configuration.Values.Remove(key);
+        }
+        return stillNot;
     }
 
     /// <summary>

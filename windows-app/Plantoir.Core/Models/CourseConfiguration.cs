@@ -376,15 +376,16 @@ public sealed class CourseConfiguration
 
         List<int> sections = new CourseConfiguration((JObject)asked.DeepClone(), []).SectionNumbers;
         var toMake = new List<SettingsAutosave.FolderToMake>();
+        bool wasAdded = false;   // one already on disk too: the step is Add folder's all the same
         foreach (SettingsAutosave.FolderToMake folder in change.Folders)
         {
             // Added, then taken off the list again before it was written.
-            string list = folder.Scope == FolderScope.Shared ? "shared_folders" : "per_section_folders";
-            if (asked[list] is not JArray names || !names.Any(name => name.Type == JTokenType.String && (string)name! == folder.Name)) continue;
+            if (!folder.IsListedIn(asked)) continue;
+            wasAdded = true;
             if (SpecialFolderRenamer.FoldersNotThereYet(folder.Name, folder.Scope, course.DirectoryPath, sections).Count > 0) toMake.Add(folder);
         }
         var step = new UndoActionStep(
-            new UndoStepMaker("sheet", toMake.Count > 0 ? SpecialFolderRenamer.AddFolderActionKey : SaveCourseSettingsActionKey),
+            new UndoStepMaker("sheet", wasAdded ? SpecialFolderRenamer.AddFolderActionKey : SaveCourseSettingsActionKey),
             HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath), course.Code, section: null, holds: "course", undo: undo, door: door);
         var made = new List<(SettingsAutosave.FolderToMake, FolderScaffold.Outcome)>();
         foreach (SettingsAutosave.FolderToMake folder in toMake)

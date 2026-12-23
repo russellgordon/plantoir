@@ -600,7 +600,8 @@ public static class FormBuilders
     }
 
     /// <summary>Preset menu + one-emoji field + a hint at the system panel (Win+.).</summary>
-    public static StackPanel EmojiChoiceField(string label, Func<string> get, Action<string> set, Action changed)
+    public static StackPanel EmojiChoiceField(string label, Func<string> get, Action<string> set, Action changed,
+                                              Action<TextBox, Action>? follow = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         var field = new TextBox
@@ -610,6 +611,13 @@ public static class FormBuilders
             TextAlignment = TextAlignment.Center,
             MaxLength = 8,   // ZWJ sequences are long in UTF-16
         };
+        // Only an emoji chosen in THIS field is written (#986).
+        var shown = new TypedText(field.Text);
+        void Show(string text)
+        {
+            field.Text = text;
+            shown.Put(text);
+        }
         var presets = new DropDownButton { Content = "Presets" };
         var flyout = new MenuFlyout();
         foreach (string emoji in EmojiCatalog.Presets)
@@ -618,6 +626,7 @@ public static class FormBuilders
             item.Click += (_, _) =>
             {
                 field.Text = emoji;
+                shown.Put(emoji);
                 set(emoji);
                 changed();
             };
@@ -625,12 +634,13 @@ public static class FormBuilders
         }
         presets.Flyout = flyout;
 
-        field.LostFocus += (_, _) =>
+        void Settle()
         {
-            string entry = field.Text.Trim();
+            bool typed = shown.IsNewlyTyped(field.Text, get());
+            string entry = (typed ? field.Text : get()).Trim();
             // Settle on one emoji: an empty field restores the current
             // choice; anything with content keeps its first emoji cluster.
-            if (entry.Length == 0) { field.Text = get(); return; }
+            if (entry.Length == 0) { Show(get()); return; }
             var info = new System.Globalization.StringInfo(entry);
             string first = info.LengthInTextElements > 0 ? info.SubstringByTextElements(0, 1) : get();
             // Compared with the STORED value's first emoji, not the stored
@@ -639,9 +649,11 @@ public static class FormBuilders
             // freshOpenCases — the file keeps what it has until the teacher chooses).
             var stored = new System.Globalization.StringInfo(get());
             string storedFirst = stored.LengthInTextElements > 0 ? stored.SubstringByTextElements(0, 1) : "";
-            if (first != storedFirst) { set(first); changed(); }
-            field.Text = first;
-        };
+            if (typed && first != storedFirst) { set(first); changed(); }
+            Show(first);
+        }
+        field.LostFocus += (_, _) => Settle();
+        follow?.Invoke(field, Settle);
 
         row.Children.Add(presets);
         row.Children.Add(field);

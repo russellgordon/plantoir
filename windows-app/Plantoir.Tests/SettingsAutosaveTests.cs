@@ -568,7 +568,7 @@ public sealed class SettingsAutosaveTests : IDisposable
         Assert.Contains("field.Shown.Put(", View);
         string emoji = AppSource("Views", "FormBuilders.cs");
         Assert.Contains("shown.IsNewlyTyped(field.Text, get())", emoji);
-        Assert.Contains("foreach (var (box, settle) in _emojiFields)", View);
+        Assert.Contains("foreach (var (box, settle) in _emojiFields.ToList())", View);
     }
 
     // ---- What ends the writing ----------------------------------------------------------------
