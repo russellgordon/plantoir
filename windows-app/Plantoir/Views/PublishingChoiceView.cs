@@ -148,8 +148,8 @@ public sealed class PublishingChoiceView
 
     /// <param name="accountIdMayWait">True in the new-course dialog only: a
     /// MISSING Account ID is a warning there, not a refusal (#739). Course
-    /// Settings leaves it false, because saving a changed destination still
-    /// needs the ID.</param>
+    /// Settings leaves it false: there a missing ID is said as a problem,
+    /// because the course cannot deploy without it.</param>
     /// <param name="onScreen">The view showing this course or new course when
     /// the picker answers, which takes the folder chosen (#986): the course
     /// may have been read again meanwhile, by an Undo in another window. Null

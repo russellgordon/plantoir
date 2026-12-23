@@ -10,7 +10,7 @@ namespace Plantoir.Tests;
 /// The course page's Planning tab's rules in Core (#801 items 1, 2, 6; #820
 /// item 1): <c>shared-rules.json</c> → <c>unitPlanning.tab</c> →
 /// <c>tabCases</c>, <c>choiceCases</c> (choices and <c>startsOn</c>),
-/// <c>followsThePage</c>, <c>saveOnPlanning</c>, <c>words</c>, and the trail
+/// <c>followsThePage</c>, <c>words</c>, and the trail
 /// lines of "looked at a course's unit plans", each walked as data. The mac's
 /// twin is <c>PlanningTabTests.swift</c>. The tab that draws them is 790b.
 /// </summary>

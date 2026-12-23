@@ -55,7 +55,7 @@ public static class ReferenceCourseUpkeep
             foreach (int section in stillSet)
             {
                 try { ScheduledDeployRemoval.TurnOffFirst(workingFolder, courseCode, section, TurnedOffBecause); }
-                catch (Exception) { refused.Add(section); }
+                catch (Exception) { if (IsStillSet(workingFolder, courseCode, section)) refused.Add(section); }
             }
             stillSet = refused;
         }
@@ -64,6 +64,18 @@ public static class ReferenceCourseUpkeep
         foreach (int section in SectionsToSay(workingFolder, courseCode, stillSet))
             ActivityTrail.Note(ActivityTrail.Event.ScheduledDeployCouldNotBeTurnedOff,
                 $"could not turn off: {TurnedOffBecause}", courseCode, section);
+    }
+
+    /// <summary>
+    /// Whether the section is still set after its removal failed. Another
+    /// window reading the same folder may have turned it off first, and then
+    /// there is nothing to say. When the scheduler cannot be asked, it counts
+    /// as still set.
+    /// </summary>
+    private static bool IsStillSet(string workingFolder, string courseCode, int section)
+    {
+        try { return ScheduledDeployRemoval.ScheduledSections(workingFolder, courseCode, section).Count > 0; }
+        catch (Exception) { return true; }
     }
 
     private static readonly object SaidGate = new();

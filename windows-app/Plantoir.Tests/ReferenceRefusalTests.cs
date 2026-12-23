@@ -508,6 +508,35 @@ public class ReferenceRefusalTests : IDisposable
         finally { ReferenceFixtures.Remove(folder); }
     }
 
+    /// <summary>
+    /// Two windows reading one folder at the same moment (#890): the other one
+    /// deletes the task first, so this one's removal fails with nothing left
+    /// set, and it is not said to have stayed.
+    /// </summary>
+    [Fact]
+    public void ADeployAnotherWindowTurnedOffFirstIsNotSaidToBeStillSet()
+    {
+        ReferenceCourseUpkeep.ForgetWhatWasSaid();
+        string folder = FolderKeepingTwoCoursesForReference();
+        var scheduler = TaskScheduling.SchtasksForTests!;
+        try
+        {
+            TaskScheduling.SchtasksForTests = arguments =>
+            {
+                var answer = scheduler(arguments);
+                return arguments.Contains("/Delete") ? (1, "ERROR: The system cannot find the file specified.") : answer;
+            };
+            var (said, turnedOff) = Read(folder, "ICS3U", set: [1], refused: []);
+            Assert.Empty(said);
+            Assert.Empty(turnedOff);
+        }
+        finally
+        {
+            TaskScheduling.SchtasksForTests = scheduler;
+            ReferenceFixtures.Remove(folder);
+        }
+    }
+
     private static int[] Sections(JsonNode? list) => list!.AsArray().Select(number => (int)number!).ToArray();
 
     /// <summary>A working folder of its own whose ICS3U and ICS4U are both kept for reference.</summary>

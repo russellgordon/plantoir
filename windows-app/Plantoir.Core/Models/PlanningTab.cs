@@ -5,13 +5,13 @@ namespace Plantoir.Core.Models;
 /// <summary>
 /// The course page's Planning tab (#801, the mac's #708), as rules a test can
 /// run without a window: when the Settings | Planning tabs are there at all,
-/// which plans the unit popup offers and which one it starts on, which entry
-/// follows the page on screen, and where Course ▸ Save leaves the page.
+/// which plans the unit popup offers and which one it starts on, and which
+/// entry follows the page on screen.
 /// </summary>
 /// <remarks>
 /// <para>Every rule is a case in <c>contracts/shared-rules.json</c> →
 /// <c>unitPlanning.tab</c> (<c>tabCases</c>, <c>choiceCases</c>,
-/// <c>followsThePage</c>, <c>saveOnPlanning</c>), walked by
+/// <c>followsThePage</c>), walked by
 /// <c>PlanningTabTests</c>; every word is in its <c>words</c>
 /// (<see cref="PlanningTabWording"/>). Ported from the mac's
 /// <c>PlanningTab.swift</c>. The tab itself is 790b; this is its Core.</para>
