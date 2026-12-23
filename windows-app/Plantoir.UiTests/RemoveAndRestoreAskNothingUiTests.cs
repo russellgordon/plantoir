@@ -58,7 +58,7 @@ public class RemoveAndRestoreAskNothingUiTests
         app.ClickMiddleOf(archived);
         Press(app, VirtualKeyShort.RIGHT);
         var row = Retry.WhileNull(() => app.Window.FindAllDescendants(cf => cf.ByControlType(ControlType.TreeItem))
-                                              .FirstOrDefault(item => item.AutomationId.StartsWith("archived-", StringComparison.Ordinal)),
+                                              .FirstOrDefault(item => (item.Properties.AutomationId.ValueOrDefault ?? "").StartsWith("archived-", StringComparison.Ordinal)),
                                   Patience).Result;
         Assert.True(row is not null, "the removed section is not listed under Archived");
         app.ClickMiddleOf(row!);
