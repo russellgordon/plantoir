@@ -5538,7 +5538,8 @@
         "expect": [
           "ICS3U",
           "SPH4U",
-          "MCV4U"
+          "MCV4U",
+          "HSP3U-2025-2"
         ],
         "filter": "",
         "why": "An empty filter shows everything."
@@ -5547,7 +5548,8 @@
         "expect": [
           "ICS3U",
           "SPH4U",
-          "MCV4U"
+          "MCV4U",
+          "HSP3U-2025-2"
         ],
         "filter": "   ",
         "why": "Trimmed first."
@@ -5579,10 +5581,11 @@
         "expect": [
           "ICS3U",
           "SPH4U",
-          "MCV4U"
+          "MCV4U",
+          "HSP3U-2025-2"
         ],
         "filter": "u",
-        "why": "One letter matches all three codes."
+        "why": "One letter matches every code."
       },
       {
         "expect": [
@@ -5594,6 +5597,13 @@
         "expect": [],
         "filter": "biology",
         "why": "No match shows nothing - and the sidebar says so in words rather than showing an empty space."
+      },
+      {
+        "filter": "hsp3u 2",
+        "expect": [
+          "HSP3U-2025-2"
+        ],
+        "why": "A second reference copy is read as HSP3U 2 while its folder is HSP3U-2025-2: the name on the row is found."
       }
     ],
     "courses": [
@@ -5608,9 +5618,16 @@
       {
         "code": "MCV4U",
         "name": "Calculus and Vectors"
+      },
+      {
+        "code": "HSP3U-2025-2",
+        "name": "Introduction to Anthropology, Psychology, and Sociology",
+        "courseCode": "HSP3U",
+        "keptForReference": true,
+        "copyNumber": 2
       }
     ],
-    "note": "What the sidebar's filter field shows. Case-insensitive, matched against the course CODE and the course NAME, and mid-word - a teacher typing 'comp' should find Introduction to Computer Science without knowing it starts with ICS. Matching is CONTAINS rather than prefix, deliberately: a teacher who knows their course as 'Calculus' should not have to know it is filed under MCV4U. A reference course is matched by the name a teacher reads as well (referenceCourses.identity.displayedToTheTeacher), so 'ICS3U 2' finds ICS3U 2."
+    "note": "What the sidebar's filter field shows. Case-insensitive, matched against the course CODE and the course NAME, and mid-word - a teacher typing 'comp' should find Introduction to Computer Science without knowing it starts with ICS. Matching is CONTAINS rather than prefix, deliberately: a teacher who knows their course as 'Calculus' should not have to know it is filed under MCV4U. A reference course is matched by the name a teacher reads as well (referenceCourses.identity.displayedToTheTeacher), so 'ICS3U 2' finds ICS3U 2. A course in `courses` may carry courseCode, keptForReference and copyNumber: code is then its folder."
   },
   "pagesDatedByTheBuild": {
     "note": "How the build tells the app which of the teacher's pages it rewrote with their class's date (#275, #276), so the app can put their names on the activity trail. The rewriting rule itself is class-planning.json's; this is only the line that reports it.",
@@ -16249,7 +16266,7 @@
       "courseCode": "course_code stays the REAL code — ICS3U, unchanged from the course it was copied from. That is also what keeps the preview's site title, grade label and social card right, and it is why the folder and the key are allowed to disagree here and nowhere else.",
       "displayedToTheTeacher": "The real code, and after it a space and the copy number when the course has one (copyNumber below): ICS3U, then ICS3U 2. A teacher reads that name in the sidebar, the window title, every alert and every sentence, and can type it in the sidebar's filter field; the folder name appears only where a folder name is the fact — Obsidian's own vault switcher, for one, which opens the course folder AS the vault and shows its name.",
       "why": "A separate display_code key was REJECTED: it would be a third spelling of the same fact, and it would leave the site builder putting ICS3U-2025 in the site title of a course whose preview the teacher is reading.",
-      "theSiteKeepsTheRealCode": "The number is never in course_code, so the preview's site title, grade label, social card and a printed page's corner say ICS3U for every copy, and a rule about codes (ready-made pages, subject, grade) reads course_code, never the displayed name."
+      "theSiteKeepsTheRealCode": "The number is never in course_code, so the preview's site title, grade label, social card and a printed page's corner say ICS3U for every copy, and a rule about codes (ready-made pages, subject, grade) reads course_code, never the displayed name. A launcher's refusal is a sentence a teacher reads, so it says ICS3U 2 (scripts/reference_course.py, display_code)."
     },
     "copyNumber": {
       "appliesOn": [
@@ -16434,6 +16451,25 @@
             "madeGroup": "From colleagues"
           },
           "expect": 2
+        },
+        {
+          "name": "another course's own code is the name that would be given",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "year": 2025
+            },
+            {
+              "code": "ICS3U 2",
+              "year": 2025
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "year": 2025
+          },
+          "expect": 3,
+          "why": "A course code may hold a space. The whole name a teacher reads is compared, never the code and the number apart, so no two rows read ICS3U 2."
         }
       ]
     },
@@ -17038,7 +17074,7 @@
       ],
       "theCalmNote": "Shown when the copy is made AND before the teacher opens the course in Obsidian - once per course, remembered. In FRONT of them rather than after, because what Obsidian shows somebody typing into a locked page could not be measured and silent loss is not ruled out. It claims no more than wording.pagesAreLocked says: not that the pages cannot be changed (the lock is per-Mac and a cloud folder strips it while files upload), and not that the teacher will be TOLD when an edit fails. No warning icon, no 'cannot', no 'error'.",
       "theLocalAssistant": "Not offered on a reference course and told nothing about one. The menu item is not drawn; a window request naming one opens no window, which also closes the deploy approval card as a door by construction; and list_courses does not list them to the LOCAL client - which matters because 'what courses do i have?' is matched in code and its answer is shown to the teacher.",
-      "theMCPSurface": "The opposite, deliberately: reading a reference course is the point of keeping it. The session briefing (initialize.instructions) names each one, list_courses marks the kind and the year, and every write refuses. A course is ADDRESSED by its folder name; a bare course code resolves to the LIVE course exactly as before, and if there is no live one it REFUSES and names the candidates rather than guessing - the two deliberately show the same code, so a guess would look right every time."
+      "theMCPSurface": "The opposite, deliberately: reading a reference course is the point of keeping it. The session briefing (initialize.instructions) names each one, list_courses marks the kind and the year, and every write refuses. A course is ADDRESSED by its folder name; a bare course code resolves to the LIVE course exactly as before, and if there is no live one it REFUSES and names the candidates rather than guessing - the two deliberately show the same code, so a guess would look right every time. The candidates are every reference course whose real code OR shown name is what was asked for: 'ICS3U' names ICS3U-2025 and ICS3U-2025-2, 'ICS3U 2' only ICS3U-2025-2. list_courses and the briefing give the real course_code as the course code, never the shown name, and a course with a copy number carries the shown name beside it as what the teacher reads (#1002)."
     },
     "wording": {
       "staysAsItIs": "{course} is kept for reference, so it stays as it is.",
