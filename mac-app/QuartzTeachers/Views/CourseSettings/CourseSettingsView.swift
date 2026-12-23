@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The settings editor for one course: the same choices the setup wizard
-/// offers, presented as a form. Save writes `course_config.json` — the file
-/// the command-line scripts read — and Cancel reverts to the last save.
+/// offers, presented as a form. Each finished change is written to
+/// `course_config.json`, the file the command-line scripts read, at once
+/// (#986, `SettingsAutosave`).
 struct CourseSettingsView: View {
 
     // MARK: - Stored properties
@@ -28,10 +29,6 @@ struct CourseSettingsView: View {
     /// Create and Open while the Undo list is busy (#899 mac-c): greyed
     /// with a small spinner until the page is made.
     @State var howITeachWait: ButtonWaitsForTheList = ButtonWaitsForTheList()
-
-    /// A Save that stopped part way and could not be finished at once: the
-    /// alert offering to put it back (#899, fix round one).
-    @State var putBackOffer: SettingPutBackOffer?
 
     /// The renames this page owns, one per folder list that renames
     /// (#899 U4b2-8): halted while they only plan when the page goes away.
@@ -76,6 +73,7 @@ struct CourseSettingsView: View {
                         // form VoiceOver read only the value (#993, D40).
                         .accessibilityLabel(Text("Course name"))
                         .accessibilityIdentifier("courseNameField")
+                        .writtenWhenTheEditEnds("course_name")
 
                     if configuration.isClub {
                         TextField("Short label beside emoji (clubs, ≤ 12 characters)", text: $configuration.customShortName)
@@ -85,6 +83,7 @@ struct CourseSettingsView: View {
                             // name (#993, the second review).
                             .accessibilityLabel(Text("Short label beside emoji"))
                             .accessibilityIdentifier("customShortNameField")
+                            .writtenWhenTheEditEnds("custom_short_name")
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
@@ -490,7 +489,22 @@ struct CourseSettingsView: View {
             }
             .padding(12)
         }
-        .settingPutBackAlert(offer: $putBackOffer) { answer, shown in
+        .environment(\.settingsAutosave, settingsSession.autosave(for: course))
+        // The ONE place a change is noticed (#986): every control's binding
+        // ends in these values. One action changes them in one go, however
+        // many settings it touches.
+        .onChange(of: NSDictionary(dictionary: course.configuration.values)) {
+            settingsSession.autosave(for: course).valuesChanged()
+        }
+        .alert(
+            CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode),
+            isPresented: Bindable(settingsSession).couldNotBeSaved
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(CourseSettingsWording.couldNotBeSavedMessage)
+        }
+        .settingPutBackAlert(offer: Bindable(settingsSession).putBackOffer) { answer, shown in
             if answer == .notNow {
                 ActivityTrail.note(.settingsCouldNotBeSaved, SettingStopTrail.notNow(setting: shown.setting, course: course.code))
             }
@@ -587,6 +601,12 @@ struct CourseSettingsView: View {
 
     /// Whether `settings save held back` has been written on this visit to
     /// the course; see the session.
+    /// The offer to put back a write that stopped part way; see the session.
+    var putBackOffer: SettingPutBackOffer? {
+        get { return settingsSession.putBackOffer }
+        nonmutating set { settingsSession.putBackOffer = newValue }
+    }
+
     var heldBackWasNoted: Bool {
         get { return settingsSession.heldBackWasNoted }
         nonmutating set { settingsSession.heldBackWasNoted = newValue }
@@ -657,25 +677,11 @@ struct CourseSettingsView: View {
         }
     }
 
-    /// The first problem with where this course publishes, as this window
-    /// has it set now — shown under Deploying whatever else is happening.
-    var destinationProblem: SaveEnablement.DestinationProblem? {
-        return SaveEnablement.destinationProblem(
-            for: course.configuration, cloudflareAccountID: AppSettings.shared.cloudflareAccountID
-        )
-    }
-
-    /// The problem that holds Save back, or nil. A destination that cannot
-    /// be reached must not reach disk — but only an edit that CHANGES where
-    /// the course publishes can put it there. A destination already broken
-    /// on disk (a folder from another Mac, a Cloudflare course on a Mac
-    /// with no account ID) no longer blocks saving a section's colour
-    /// scheme: that block was the likeliest real cause of #373.
+    /// Nothing holds a change back any more (#986): a destination with
+    /// something missing is written like any other choice, and Deploying says
+    /// what is missing beside the control.
     var holdingProblem: SaveEnablement.DestinationProblem? {
-        return SaveEnablement.holdingProblem(
-            destinationProblem: destinationProblem,
-            destinationsChanged: course.configuration.deployDestinationsDifferFromSaved
-        )
+        return nil
     }
 
     var saveIsEnabled: Bool {
@@ -894,6 +900,7 @@ struct CourseSettingsView: View {
     /// `afterwards` runs once the Save has ended, saved or not.
     func save(afterwards: @escaping @MainActor () -> Void = {}) {
         saveWait.start {
+            await settingsSession.autosave(for: course).untilEverythingIsWritten()
             await saveNow()
             afterwards()
         }
@@ -907,11 +914,33 @@ struct CourseSettingsView: View {
             saveProblem = CourseActivity.folderRenameIsUnderWay(course: course.displayCode)
             return
         }
-        saveProblem = nil
-        if let holdingProblem {
-            saveProblem = holdingProblem.sentence
-            return
+        if case .failed(let error) = await writeSettings(only: nil) {
+            if case .refused? = error as? JournaledStepError {
+                saveProblem = "Could not save: " + JournaledStepError.notMade.localizedDescription
+            } else {
+                saveProblem = "Could not save: \(error.localizedDescription)"
+            }
+            ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — " + error.localizedDescription)
         }
+    }
+
+    /// Writes one finished change as one step (#986), for the autosave,
+    /// which decides when, tries a failure again and says so if it must.
+    func writeAFinishedChange(_ change: SettingsAutosave.Change) async -> SettingsAutosave.Outcome {
+        let saved: [String: Any] = course.configuration.savedValues
+        if NSDictionary(dictionary: change.applied(to: saved)).isEqual(to: saved) {
+            // The file was read again, or a change was taken back before it
+            // was written: nothing to write, no step, no trail line.
+            return .done
+        }
+        return await writeSettings(only: change)
+    }
+
+    /// Writes this copy's settings, or only one change to them, as ONE step,
+    /// with the notice and the trail line for what was written. What it
+    /// could not do and has not said itself is `.failed`.
+    func writeSettings(only change: SettingsAutosave.Change?) async -> SettingsAutosave.Outcome {
+        saveProblem = nil
         // The file's bytes before this Save: which settings a Save that
         // cannot finish would put back, and what they held (#899).
         let bytesBefore: Data? = try? Data(contentsOf: course.configFileURL)
@@ -933,7 +962,7 @@ struct CourseSettingsView: View {
             var printingAfter: SettingsSaveNotice.PrintingSnapshot? = nil
             var scheduledDeploysAtSave: [SettingsSaveNotice.ScheduledDeployAtSave] = []
             let result: CourseConfiguration.WriteResult = try await course.configuration.writeAsOneStepOffTheMainActor(
-                to: course.configFileURL, madeBy: UndoStepMaker.sheet("saveCourseSettings"),
+                to: course.configFileURL, madeBy: UndoStepMaker.sheet("saveCourseSettings"), only: change,
                 whileTheFileIsShown: {
                     hiddenAfter = course.configuration.hiddenItems
                     printingAfter = SettingsSaveNotice.PrintingSnapshot(course.configuration)
@@ -947,6 +976,9 @@ struct CourseSettingsView: View {
                     )
                 }
             )
+            if change != nil && result.settingsWritten.isEmpty {
+                return .done
+            }
             let notice: SettingsSaveNotice? = SettingsSaveNotice.afterSave(
                 folderPath: workingFolderPath,
                 courseCode: course.code,
@@ -969,11 +1001,14 @@ struct CourseSettingsView: View {
                 printingBefore: printingBefore,
                 printingAfter: printingAfter
             ))
-            didJustSave = true
-            Task {
-                try? await Task.sleep(for: .seconds(3))
-                didJustSave = false
+            if change == nil {
+                didJustSave = true
+                Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    didJustSave = false
+                }
             }
+            return .done
         } catch JournaledStepError.couldNotFinish(let seq, _) {
             // Stopped part way and could not be finished at once: offered
             // to be put back, never a sentence naming the file (#899).
@@ -981,6 +1016,7 @@ struct CourseSettingsView: View {
                 seq: seq, before: bytesBefore ?? Data(), wanted: course.configuration.values
             )
             ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — stopped part way, offered to put back")
+            return .stoppedPartWay
         } catch {
             // A refusal never names the file to a teacher (#899, the
             // settings sweep's LOW A2): it is the course's settings file
@@ -991,12 +1027,10 @@ struct CourseSettingsView: View {
                 saveProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.saveCourseSettings(
                     course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
                 ))
-            } else if case .refused? = error as? JournaledStepError {
-                saveProblem = "Could not save: " + JournaledStepError.notMade.localizedDescription
-            } else {
-                saveProblem = "Could not save: \(error.localizedDescription)"
+                ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — " + error.localizedDescription)
+                return .refused
             }
-            ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — " + error.localizedDescription)
+            return .failed(error)
         }
     }
 

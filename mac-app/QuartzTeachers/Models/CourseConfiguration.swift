@@ -1536,14 +1536,20 @@ class CourseConfiguration {
     /// nil when it could not be read): this copy merged per key with what
     /// changed in the file since this copy read it (#265), the course name
     /// and labels cleaned. `write(to:)` and `planWrite(to:into:)` both.
-    func mergedForWriting(over before: Data?) -> (toWrite: [String: Any], result: WriteResult) {
+    ///
+    /// `mine` is what this copy asks to be written: all of its values, or
+    /// the file's with one change made in them (#986).
+    func mergedForWriting(
+        over before: Data?, mine: [String: Any]? = nil
+    ) -> (toWrite: [String: Any], result: WriteResult) {
+        let asked: [String: Any] = mine ?? values
         var result: WriteResult = WriteResult()
-        var toWrite: [String: Any] = values
+        var toWrite: [String: Any] = asked
         if let before, before != lastSavedData {
             let base: [String: Any]? = CourseConfiguration.decodedDictionary(lastSavedData)
             let onDisk: [String: Any]? = CourseConfiguration.decodedDictionary(before)
             if let base, let onDisk {
-                toWrite = CourseConfiguration.merged(mine: values, base: base, onDisk: onDisk, result: &result)
+                toWrite = CourseConfiguration.merged(mine: asked, base: base, onDisk: onDisk, result: &result)
             }
         }
         // Every Save writes the course's name cleaned (#780), whichever
@@ -1597,7 +1603,7 @@ class CourseConfiguration {
     /// bytes `write(to:)` writes, as a `writeFile`. Nothing is written
     /// until the caller makes the step; then `finishWrite` makes this copy
     /// the file, as `write(to:)` does.
-    func planWrite(to url: URL, into step: JournaledStep) throws -> PlannedWrite {
+    func planWrite(to url: URL, into step: JournaledStep, mine: [String: Any]? = nil) throws -> PlannedWrite {
         let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         // A settings file that is a link is written where the link leads,
         // the link left a link (the U4a sweep, LOW 2): the door never writes
@@ -1609,7 +1615,7 @@ class CourseConfiguration {
         var merge: (toWrite: [String: Any], result: WriteResult) = (toWrite: values, result: WriteResult())
         while true {
             before = try? Data(contentsOf: place)
-            merge = mergedForWriting(over: before)
+            merge = mergedForWriting(over: before, mine: mine)
             let nowOnDisk: Data? = try? Data(contentsOf: place)
             if nowOnDisk != before && attempts < 3 {
                 attempts += 1
@@ -1632,6 +1638,7 @@ class CourseConfiguration {
         for member in members.changes {
             keys.append(member.keyPath[0])
         }
+        merge.result.settingsWritten = keys
         step.editJSON(at: place, read: read, members: members.changes, leaving: members.bytes)
         return PlannedWrite(url: url, result: merge.result, values: merge.toWrite, bytes: members.bytes, memberKeys: keys)
     }
@@ -1723,9 +1730,13 @@ class CourseConfiguration {
     /// file, so the edit shows as unsaved and Save can be pressed again.
     /// `whileTheFileIsShown` runs while this copy is still exactly the file
     /// as saved, so the Save's report names what was saved, never the edit.
+    ///
+    /// With `only`, that one change is written and nothing else this copy
+    /// holds (#986): a setting being typed, or a change made later, stays
+    /// in the copy, not written yet.
     @discardableResult
     func writeAsOneStepOffTheMainActor(
-        to url: URL, madeBy maker: UndoStepMaker,
+        to url: URL, madeBy maker: UndoStepMaker, only change: SettingsAutosave.Change? = nil,
         whileTheFileIsShown reportTheSave: @MainActor () -> Void = {}
     ) async throws -> WriteResult {
         var attempts: Int = 0
@@ -1735,8 +1746,11 @@ class CourseConfiguration {
                 courseCode: courseFolder.lastPathComponent, courseDirectory: courseFolder,
                 section: nil, maker: maker, holds: "course"
             )
-            let planned: PlannedWrite = try planWrite(to: url, into: step)
-            let handedOver: [String: Any] = values
+            var handedOver: [String: Any] = values
+            if let change {
+                handedOver = change.applied(to: savedValues)
+            }
+            let planned: PlannedWrite = try planWrite(to: url, into: step, mine: handedOver)
             do {
                 try await step.makeOffTheMainActor()
             } catch JournaledStepError.refused(.changedSince, _) where attempts < 3 {
@@ -1825,6 +1839,10 @@ class CourseConfiguration {
         /// Settings changed BOTH in the file and in this copy. This copy's
         /// value was written, because it is the Save the teacher just made.
         var replacedChangesFromElsewhere: [String] = []
+
+        /// The settings the write changed in the file, by top-level key.
+        /// Filled by a write made as a step.
+        var settingsWritten: [String] = []
 
         // MARK: - Computed properties
 
@@ -2083,6 +2101,12 @@ class CourseConfiguration {
         return saved != allDeployDestinations
     }
 
+    /// The settings as this copy last read or wrote the file; its own values
+    /// when there is no such file content (a copy made in memory).
+    var savedValues: [String: Any] {
+        return CourseConfiguration.decodedDictionary(lastSavedData) ?? values
+    }
+
     /// True when the in-memory values differ from what was last saved.
     ///
     /// Compared over EVERY top-level key, course-wide and per-section alike
@@ -2114,7 +2138,7 @@ class CourseConfiguration {
 
     /// Whether two values from a decoded (or edited) configuration are the
     /// same JSON value — a missing key is only the same as a missing key.
-    private static func sameValue(_ first: Any?, _ second: Any?) -> Bool {
+    static func sameValue(_ first: Any?, _ second: Any?) -> Bool {
         guard let first else {
             return second == nil
         }

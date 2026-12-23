@@ -183,6 +183,7 @@ struct PublishingChoiceView: View {
         if deployTarget == "local_folder" {
             LocalFolderDetailFields(
                 path: $deployFolderPath,
+                settingKey: "deploy_folder_path",
                 problem: folderProblem,
                 chooseIdentifier: "deployFolderChooseButton",
                 fieldIdentifier: "deployFolderField",
@@ -232,6 +233,7 @@ struct PublishingChoiceView: View {
         if type == "local_folder" && hasAdditionalLocalFolder {
             LocalFolderDetailFields(
                 path: additionalFolderPathBinding,
+                settingKey: "additional_deploy_targets",
                 problem: additionalFolderProblem,
                 chooseIdentifier: "additionalDeployFolderChooseButton",
                 fieldIdentifier: "additionalDeployFolderField",
@@ -453,6 +455,10 @@ private struct LocalFolderDetailFields: View {
     // MARK: - Stored properties
 
     @Binding var path: String
+
+    /// The top-level setting the folder is kept in.
+    let settingKey: String
+
     let problem: String?
     let chooseIdentifier: String
     let fieldIdentifier: String
@@ -466,6 +472,7 @@ private struct LocalFolderDetailFields: View {
                 TextField("Folder", text: $path)
                     .borderedTextField()
                     .accessibilityIdentifier(fieldIdentifier)
+                    .writtenWhenTheEditEnds(settingKey)
                 Button("Choose…") {
                     chooseDeployFolder()
                 }

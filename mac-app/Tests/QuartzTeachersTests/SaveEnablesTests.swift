@@ -32,9 +32,12 @@ final class SaveEnablesTests: XCTestCase {
         try FileManager.default.createDirectory(
             at: scratchURL.appendingPathComponent("existing folder"), withIntermediateDirectories: true
         )
+        // A change in the real window is written as a step (#986).
+        UndoJournalLocation.folderOverride = scratchURL.appendingPathComponent("undo list")
     }
 
     override func tearDown() async throws {
+        UndoJournalLocation.folderOverride = nil
         try? FileManager.default.removeItem(at: scratchURL)
     }
 
@@ -210,9 +213,9 @@ final class SaveEnablesTests: XCTestCase {
     }
 
     /// The real window: the section's own toggle, pressed through
-    /// accessibility, enables Save and Revert (#373's report, done the way a
-    /// teacher does it).
-    func testASectionTogglePressedInTheRealWindowEnablesSave() async throws {
+    /// accessibility, is written at once, with no Save pressed (#986; it
+    /// enabled Save before that, #373's report).
+    func testASectionTogglePressedInTheRealWindowIsWritten() async throws {
         let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first, "No window model; the interface is not on screen")
         let course: Course = try await openInTheRealWindow(["name": "base", "set": [String: Any](), "remove": [String]()], workspace: workspace)
         XCTAssertFalse(course.configuration.hasUnsavedChanges)
@@ -226,11 +229,9 @@ final class SaveEnablesTests: XCTestCase {
         }
         XCTAssertTrue(AccessibilityInspector.press(identifier: "gradeInTitleToggle-section2"), "the section's toggle could not be pressed")
         await settle(seconds: 0.8)
-        XCTAssertTrue(course.configuration.hasUnsavedChanges)
-        XCTAssertFalse(course.configuration.showsGradeInTitle(forSection: 2))
-        XCTAssertEqual(SaveEnablesTests.enabledState("saveButton"), "enabled")
-        XCTAssertEqual(SaveEnablesTests.enabledState("revertButton"), "enabled")
-        try course.configuration.revertToFile(at: course.configFileURL)
+        XCTAssertFalse(course.configuration.hasUnsavedChanges)
+        let written: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
+        XCTAssertFalse(written.showsGradeInTitle(forSection: 2), "the toggle is not in the file")
         workspace.selection = nil
         await settle(seconds: 0.4)
     }
@@ -273,58 +274,31 @@ final class SaveEnablesTests: XCTestCase {
     }
 
     /// The real window: an edit that moves the course to a folder that does
-    /// not exist holds Save back, the reason is said beside Save, and the
-    /// trail says so ONCE however many further edits follow.
-    func testAHeldBackEditSaysWhyBesideSaveAndOnTheTrailOnce() async throws {
-        let trailFolder: URL = scratchURL.appendingPathComponent("trail")
+    /// not exist is written like any other, and nothing is held back or said
+    /// to be (#986, Round 42 items 29 and 42). Until #986 it held Save back.
+    func testAnEditToAMissingFolderIsWrittenAndNothingIsHeldBack() async throws {
         let previousStore: ProblemReportStore = ActivityTrail.store
-        ActivityTrail.store = ProblemReportStore(folderURL: trailFolder)
+        ActivityTrail.store = ProblemReportStore(folderURL: scratchURL.appendingPathComponent("trail"))
         defer {
             ActivityTrail.store = previousStore
         }
         let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first, "No window model; the interface is not on screen")
         let course: Course = try await openInTheRealWindow(["name": "base", "set": [String: Any](), "remove": [String]()], workspace: workspace)
+        let missing: String = scratchURL.appendingPathComponent("no such folder").path
 
         course.configuration.deployTarget = "local_folder"
-        course.configuration.deployFolderPath = scratchURL.appendingPathComponent("no such folder").path
-        await settle(seconds: 0.8)
-        course.configuration.setColourSchemeID("coastal-breeze", forSection: 2)
-        await settle(seconds: 0.5)
-        course.configuration.setEmoji("🔬", forSection: 1)
-        await settle(seconds: 0.5)
-        // Leave the held-back state and come back into it, the way a teacher
-        // typing a path passes through usable and unusable folders: still
-        // ONE line for the visit (#373 review, N1 — without this step the
-        // per-visit flag could be deleted with every test green).
-        course.configuration.deployFolderPath = scratchURL.appendingPathComponent("existing folder").path
-        await settle(seconds: 0.8)
-        course.configuration.deployFolderPath = scratchURL.appendingPathComponent("no such folder").path
+        course.configuration.deployFolderPath = missing
         await settle(seconds: 0.8)
 
+        let written: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
+        XCTAssertEqual(written.deployTarget, "local_folder")
+        XCTAssertEqual(written.deployFolderPath, missing)
         let trail: String = ActivityTrail.store.activityText(includingPrompts: false)
-        XCTAssertEqual(
-            SaveEnablesTests.occurrences(of: "Save held back for EXC2O (deploy folder)", in: trail), 1,
-            "the held-back line should be on the trail exactly once: \(trail)"
-        )
+        XCTAssertEqual(SaveEnablesTests.occurrences(of: "Save held back", in: trail), 0)
         XCTAssertFalse(trail.contains("no such folder"), "the trail must never carry the path")
-
-        var accessibilityWasRead: Bool = false
-        if SaveEnablesTests.windowCanBeRead(workspace) {
-            accessibilityWasRead = true
-            XCTAssertEqual(SaveEnablesTests.enabledState("saveButton"), "disabled")
-            XCTAssertEqual(SaveEnablesTests.enabledState("revertButton"), "enabled")
-            XCTAssertNotNil(AccessibilityInspector.frame(forIdentifier: "saveHeldBackReason"), "the reason is not beside Save")
-            let expected: String = CourseSettingsWording.saveHeldBack(
-                reason: "That folder doesn’t exist — use Choose… to pick or create one."
-            )
-            XCTAssertTrue(AccessibilityInspector.collectAllLabels().contains(expected), "the sentence beside Save is not the contract's")
-        }
-        try course.configuration.revertToFile(at: course.configFileURL)
+        XCTAssertNil(AccessibilityInspector.frame(forIdentifier: "saveHeldBackReason"))
         workspace.selection = nil
         await settle(seconds: 0.4)
-        if !accessibilityWasRead {
-            throw XCTSkip("The model and trail halves ran; the window could not be read, so the sentence beside Save was not checked.")
-        }
     }
 
     // MARK: - Helpers
