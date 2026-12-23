@@ -982,6 +982,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         {
             LinksChecklistMarker = offered;
             Notify(nameof(LinksChecklistMarker));
+            // #991: the band on every window showing the section reads the offer
+            // again, whichever run in this app built it.
+            Plantoir.Core.Models.SectionProblems.NoteLinksMarker(offered);
             return;
         }
         if (read.Finding is not { } finding) return;

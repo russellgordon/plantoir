@@ -59,15 +59,11 @@ public sealed class LinksChecklistSavingACopyUiTests : IDisposable
         _app = new DrivenApp(LinksChecklistUiTests.WriteCourseWithAnOffer, extraArguments: new[] { HoldArgument, ReleaseFile });
         var app = _app;
         string code = LinksChecklistUiTests.Code;
-        app.SelectCourse(code);
-        var section = app.Find($"sidebar-{code}-section1", "the sidebar entry for Section 1");
-        AutomationElement? classRow = null;
-        for (int attempt = 0; attempt < 3 && classRow is null; attempt++)
-        {
-            app.ClickMiddleOf(section);
-            classRow = app.FindOrNull(LinksChecklistUiTests.RowId(LinksChecklistUiTests.ClassPlace), TimeSpan.FromSeconds(8));
-        }
-        Assert.True(classRow is not null, "the links checklist was not offered when the section opened");
+        app.SelectSection(code, 1);
+        Assert.Null(app.FindOrNull(LinksChecklistUiTests.RowId(LinksChecklistUiTests.ClassPlace), TimeSpan.FromSeconds(3)));   // nothing opens by itself (#991)
+        app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
+        var classRow = app.FindOrNull(LinksChecklistUiTests.RowId(LinksChecklistUiTests.ClassPlace), TimeSpan.FromSeconds(10));
+        Assert.True(classRow is not null, "Review… did not open the links checklist");
         Assert.Null(app.FindOrNull("linksChecklistSavingACopy", TimeSpan.FromSeconds(1)));
         classRow!.AsCheckBox().Toggle();
         app.Find("linksChecklistPublish", "the Publish button").AsButton().Invoke();

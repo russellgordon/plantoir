@@ -46,21 +46,14 @@ public sealed class SectionProblemsRecord
     public IReadOnlyList<string> GoneIds { get; init; } = Array.Empty<string>();
     public bool SiteSaidComplete { get; init; }
 
-    /// <summary>What an answer to the alert is remembered by (<c>sectionProblems.alert</c>).</summary>
+    /// <summary>What an answer to the band's line is remembered by (<c>sectionProblems.band</c>).</summary>
     public string AlertKey { get; init; } = "";
-
-    /// <summary>Whether this build met a problem new since the build before it.</summary>
-    public bool HasNewProblems => NewIds.Count > 0;
 
     /// <summary>Whether the set changed at all — new or gone.</summary>
     public bool SetChanged => NewIds.Count > 0 || GoneIds.Count > 0;
 
     /// <summary>Whether this record was written by a deploy rather than a preview.</summary>
     public bool CameFromADeploy => Occasion == "deploy";
-
-    /// <summary>The rows this record found new, in the record's order.</summary>
-    public IReadOnlyList<SectionProblemRow> NewRows =>
-        Rows.Where(row => NewIds.Contains(row.Id, StringComparer.Ordinal)).ToList();
 
     /// <summary>
     /// Where a section's record is: beside its built site, under the builds

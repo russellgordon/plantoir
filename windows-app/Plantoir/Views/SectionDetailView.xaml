@@ -145,6 +145,47 @@
                         AutomationProperties.AutomationId="deployedFolderNoticeButton" />
             </InfoBar.ActionButton>
         </InfoBar>
+        <!-- What the last build found (#991, the mac's SectionFindingsBand):
+             new problems first, then links to pages students cannot see. The
+             InfoBar's own colours and icons, but not an InfoBar: it holds one
+             action button beside its message, and it speaks again each time a
+             section is opened, where these two lines are said once. -->
+        <Grid x:Name="NewProblemsLine" Margin="12,8,12,0" Padding="16,8" ColumnSpacing="8" Visibility="Collapsed"
+              Background="{ThemeResource InfoBarWarningSeverityBackgroundBrush}" CornerRadius="{ThemeResource ControlCornerRadius}"
+              BorderBrush="{ThemeResource InfoBarBorderBrush}" BorderThickness="{ThemeResource InfoBarBorderThickness}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE7BA;" FontSize="16" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"
+                      Foreground="{ThemeResource InfoBarWarningSeverityIconBackground}" />
+            <TextBlock x:Name="NewProblemsText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="newProblemsLine" />
+            <Button x:Name="NewProblemsShow" Grid.Column="2" Click="NewProblemsShow_Click"
+                    AutomationProperties.AutomationId="newProblemsShow" />
+            <Button x:Name="NewProblemsDismiss" Grid.Column="3" Click="NewProblemsDismiss_Click"
+                    AutomationProperties.AutomationId="newProblemsDismiss" />
+        </Grid>
+        <Grid x:Name="HiddenPagesLine" Margin="12,8,12,0" Padding="16,8" ColumnSpacing="8" Visibility="Collapsed"
+              Background="{ThemeResource InfoBarInformationalSeverityBackgroundBrush}" CornerRadius="{ThemeResource ControlCornerRadius}"
+              BorderBrush="{ThemeResource InfoBarBorderBrush}" BorderThickness="{ThemeResource InfoBarBorderThickness}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE946;" FontSize="16" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"
+                      Foreground="{ThemeResource InfoBarInformationalSeverityIconBackground}" />
+            <TextBlock x:Name="HiddenPagesText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="hiddenPagesLine" />
+            <Button x:Name="HiddenPagesReview" Grid.Column="2" Click="HiddenPagesReview_Click"
+                    AutomationProperties.AutomationId="hiddenPagesReview" />
+            <Button x:Name="HiddenPagesDismiss" Grid.Column="3" Click="HiddenPagesDismiss_Click"
+                    AutomationProperties.AutomationId="hiddenPagesDismiss" />
+        </Grid>
         </StackPanel>
 
         <!-- Website | Problems (#734, the mac's #717), only while the section's

@@ -10,6 +10,16 @@ public static class PlantoirHelp
     /// <summary>The page the item opens — the mac's address.</summary>
     public const string SupportPage = "https://plantoir.app/support/";
 
+    /// <summary>
+    /// Help ▸ Publishing and Deploying (#991, HIG D14): that page in the web
+    /// copy of Help, <c>/help/&lt;id&gt;.html</c>, an address that never moves
+    /// (<c>help/README.md</c>); the id is <c>help/outline.json</c>'s.
+    /// </summary>
+    public const string PublishingAndDeployingPage = "https://plantoir.app/help/publish-and-deploy.html";
+
+    /// <summary>Its trail line, the mac's (<c>PlantoirHelpPage.open</c>).</summary>
+    public const string PublishingAndDeployingTrailLine = "opened Plantoir Help at the page publish-and-deploy";
+
     /// <summary>The trail line (<c>activityTrail.mustRecord</c> → "opened Plantoir Help").</summary>
     public const string TrailLine = "Help ▸ Plantoir Help — opened the support page in the browser";
 }

@@ -335,7 +335,9 @@
    "mac": {
     "say": "shared-rules#linksChecklist.wording.review"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#linksChecklist.wording.review"
+   }
   },
   "linksNotNow": {
    "label": "Not Now",
@@ -2171,14 +2173,18 @@
    "mac": {
     "say": "shared-rules#sectionProblems.words.show"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#sectionProblems.words.show"
+   }
   },
   "newProblemsDismissButton": {
    "label": "Dismiss",
    "mac": {
     "say": "shared-rules#sectionProblems.words.dismiss"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#sectionProblems.words.dismiss"
+   }
   },
   "problemsRepairPutTheMediaFolderBackButton": {
    "label": "Put the Media folder back",

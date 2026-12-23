@@ -65,20 +65,20 @@ public class LinksChecklistShowingTests : IDisposable
     }
 
     [Fact]
-    public void ABuildNotWatchedShowsOnlyAFreshOfferWithSomethingNew()
+    public void TheLineCountsTheOfferUntilItIsAnswered()
     {
-        Assert.NotNull(LinksChecklistShowing.ForABuildNotWatched(Course, 1));
+        Assert.Equal(1, LinksChecklistShowing.BandCount(Course, 1));
 
         LinksChecklist.WriteAnswered(_course, 1, new[] { "Concepts/Worksheet" }, Array.Empty<string>(), DateTime.UtcNow);
-        Assert.Null(LinksChecklistShowing.ForABuildNotWatched(Course, 1));
+        Assert.Equal(0, LinksChecklistShowing.BandCount(Course, 1));
     }
 
     [Fact]
-    public void AnOfferOlderThanTheCoursesNewestChangeIsNotShown()
+    public void AnOfferOlderThanTheCoursesNewestChangeKeepsItsLineAndAsksForAPreview()
     {
         File.SetLastWriteTimeUtc(LinksChecklistOffer.PathFor(_course, 1), DateTime.UtcNow.AddMinutes(-20));
         Assert.False(LinksChecklistShowing.IsFresh(Course, 1));
-        Assert.Null(LinksChecklistShowing.ForABuildNotWatched(Course, 1));
+        Assert.Equal(1, LinksChecklistShowing.BandCount(Course, 1));   // the line stays: only the list asks for a preview
         Assert.NotNull(LinksChecklistShowing.Offer(Course, 1));   // the menu still finds it, and asks for a preview
     }
 }

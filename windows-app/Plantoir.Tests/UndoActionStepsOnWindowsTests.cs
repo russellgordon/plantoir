@@ -34,7 +34,7 @@ internal static class WindowsActionsOnTheMacFixture
         "publishPages", "hidePages", "publishPagesAWholeUnit", "publishClassForADate",
         "addNextClass", "addNextClassInANewUnit", "addClasses", "addCurriculumMentions", "rememberTimetable",
         "reDateClasses", "writeHowITeach", "startHowITeachPage", "getReadyForTheStartOfTheYear",
-        "showTodaysClassOnTheFrontPage", "notTodayOnTheFrontPage", "keepClassesDatedLater", "answerTheLinksChecklist",
+        "showTodaysClassOnTheFrontPage", "notTodayOnTheFrontPage", "keepClassesDatedLater", "answerTheLinksChecklist", "dismissHiddenPagesLine",
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
         "newCourse", "installExampleCourse", "copyAPage", "addSection", "renameUnitWord",
@@ -82,6 +82,8 @@ internal static class WindowsActionsOnTheMacFixture
             ["keepClassesDatedLater"] = (["version", "answeredAt"],
                 "Windows writes the kept classes as it always has (System.Text.Json, indented two spaces, \"key\": value, its members version, answeredAt, kept in that order, each row place then date, a slash written plainly), where the mac's JSONSerialization writes sorted keys with \" : \" and escapes the slash; and each row's place is the page's place without .md, as file-formats.json -> laterClassesKept names it. Its date is the same, 2026-09-14. Both readers look members up by name"),
             ["answerTheLinksChecklist"] = (["version", "answeredAt", "offered", "leftUnticked"],
+                "Windows writes the links checklist's answer as it always has (System.Text.Json, indented two spaces, \"key\": value, its members version, answeredAt, offered, leftUnticked in that order, a slash written plainly, an empty list as [] and no newline at the end, and the offered and leftUnticked lists in the sheet's row order), where the mac's JSONSerialization writes sorted keys with \" : \", escapes the slash, opens an empty list over a blank line, and writes both lists sorted (LinksChecklistAnswered.write). On this fixture each list has at most one place, so every member holds the same value; both readers look members up by name and read the lists as sets"),
+            ["dismissHiddenPagesLine"] = (["version", "answeredAt", "offered", "leftUnticked"],
                 "Windows writes the links checklist's answer as it always has (System.Text.Json, indented two spaces, \"key\": value, its members version, answeredAt, offered, leftUnticked in that order, a slash written plainly, an empty list as [] and no newline at the end, and the offered and leftUnticked lists in the sheet's row order), where the mac's JSONSerialization writes sorted keys with \" : \", escapes the slash, opens an empty list over a blank line, and writes both lists sorted (LinksChecklistAnswered.write). On this fixture each list has at most one place, so every member holds the same value; both readers look members up by name and read the lists as sets"),
         };
 
@@ -949,14 +951,14 @@ internal static class WindowsActionsOnTheMacFixture
         }
         // The links checklist's answered record, written with the values the
         // mac's LinksChecklistAnswered(offered:leftUnticked:) is given, at its
-        // moment, on the workspace's list and door: Not Now's one file, and
-        // the record of the press's one step after its pages.
-        if (stepName == "answerTheLinksChecklist")
+        // moment, on the workspace's list and door: the one file of
+        // Dismiss (#991), and the record of the press's one step after its pages.
+        if (stepName is "answerTheLinksChecklist" or "dismissHiddenPagesLine")
         {
             string courseDirectory = Path.Combine(workspace.FolderPath, "courses", Course);
             return LinksChecklist.WriteAnswered(workspace.FolderPath, Course, courseDirectory, 1,
-                ["section1/All Classes/Unit 1, Day 2.md"], [], new DateTime(2026, 9, 8, 11, 0, 0, DateTimeKind.Utc),
-                new UndoStepMaker("sheet", LinksChecklist.AnsweredActionKey), workspace.UndoList, workspace.UndoDoorOfATest).ToString();
+                [stepName == LinksChecklist.DismissedActionKey ? "section1/All Classes/Unit 1, Day 2" : "section1/All Classes/Unit 1, Day 2.md"], [],
+                new DateTime(2026, 9, 8, 11, 0, 0, DateTimeKind.Utc), new UndoStepMaker("sheet", stepName), workspace.UndoList, workspace.UndoDoorOfATest).ToString();
         }
         // Set School Year is the sheet's write, given the year and the day
         // the mac's SetSchoolYearSheet.write(2025, to:on:) was given, on the

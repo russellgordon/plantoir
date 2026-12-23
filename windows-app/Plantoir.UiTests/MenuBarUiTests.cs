@@ -98,14 +98,6 @@ public class MenuBarReachUiTests
         // #547: the battery line is RENDERED, as its own text under the opening.
         Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.OnBatterySleepsSooner, DrivenApp.TextsUnder(schedule));
         MenuBar.CloseDialog(app);
-
-        // Help ▸ Publishing and Deploying…, in the contract's words.
-        var wording = EndToEnd.Contract("assist-wording.json")["wording"]!;
-        EndToEnd.PressMenuBarItem(app, "Help", "helpPublishingAndDeploying");
-        var explained = MenuBar.Dialog(app, "Help > Publishing and Deploying…");
-        Assert.Equal(wording["publishingAndDeployingTitle"]!.ToString(), explained.Name);
-        Assert.Contains(wording["publishingAndDeployingExplained"]!.ToString(), DrivenApp.TextsUnder(explained));
-        MenuBar.CloseDialog(app);
     }
 }
 

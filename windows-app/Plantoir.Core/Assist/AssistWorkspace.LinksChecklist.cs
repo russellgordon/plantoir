@@ -666,17 +666,17 @@ public sealed partial class AssistWorkspace
             $"{result.ClassesPublished} classes bringing {result.BroughtByClasses} more ({result.CameWithAClass} of them on the list); " +
             $"{result.RememberedUnticked.Count} left unticked, {result.LeftWithTheirPage.Count} left with the page they come under: {named}",
             sheet.CourseCode, sheet.Section);
-        NoteLeftHidden(sheet, "Publish with some unticked", result.RememberedUnticked.Count + result.LeftWithTheirPage.Count,
+        NoteLeftHidden(sheet.CourseCode, sheet.Section, "Publish with some unticked", result.RememberedUnticked.Count + result.LeftWithTheirPage.Count,
                        result.LeftWithTheirPage.Count);
         NoteSettingsLeftAsTheyWere("publishing pages that links lead to", result.Declined.Count, sheet.CourseCode, sheet.Section);
     }
 
-    private static void NoteLeftHidden(LinksChecklistSheet sheet, string how, int total, int followers)
+    private static void NoteLeftHidden(string courseCode, int section, string how, int total, int followers)
     {
         if (total <= 0) return;
         Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.LeftPagesHiddenThatLinksLeadTo,
             $"left {total} {(total == 1 ? "page" : "pages")} hidden that links lead to ({followers} with the page they come under), {how}",
-            sheet.CourseCode, sheet.Section);
+            courseCode, section);
     }
 
     /// <summary>
@@ -734,21 +734,30 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
-    /// Not Now: nothing written but the answer, as ONE step of that one record
-    /// (#899 W7b2-8; the mac's <c>LinksChecklistAnswered.write</c> on a step of
-    /// its own, key <c>answerTheLinksChecklist</c>, made by the sheet); every
-    /// row left (0 followers, since the press leaves every row).
+    /// Not Now in the list: nothing is answered, so nothing is written, no
+    /// Undo step is made and the band's line stays (#991, R43-61); only the
+    /// trail says it was pressed (0 followers, since the press leaves every row).
     /// </summary>
-    /// <returns>False when the record could not be written: the checklist is offered again, nothing else (the mac's <c>try?</c>).</returns>
-    public bool NotNow(LinksChecklistSheet sheet)
+    public static void NotNow(LinksChecklistSheet sheet) =>
+        NoteLeftHidden(sheet.CourseCode, sheet.Section, "Not Now", sheet.Rows.Count, 0);
+
+    /// <summary>
+    /// Dismiss on the band's line (#991): the whole offer is answered, each
+    /// page's tick as it would have started, as ONE step of that one record,
+    /// key <c>dismissHiddenPagesLine</c>, made by the sheet (ruling 152). The
+    /// mac's <c>LinksChecklistPublisher.dismiss</c>.
+    /// </summary>
+    /// <returns>False when there was nothing to answer or the record could not be written: the line stays.</returns>
+    public bool DismissTheHiddenPagesLine(string courseCode, int sectionNumber)
     {
-        var course = Course(sheet.CourseCode);
-        int section = Section(course, sheet.Section);
-        var unticked = sheet.Rows.Where(r => !(sheet.Ticks.TryGetValue(LinksChecklist.Key(r.Place), out bool on) && on))
-                                 .Select(r => r.Place).ToList();
-        bool remembered = LinksChecklist.RecordTheAnswer(NewUndoStep(LinksChecklist.AnsweredActionKey, course.Code, section, madeBy: "sheet"),
-                                                         course.DirectoryPath, section, sheet.Rows.Select(r => r.Place), unticked, DateTime.UtcNow);
-        NoteLeftHidden(sheet, "Not Now", sheet.Rows.Count, 0);
+        var course = Course(courseCode);
+        int section = Section(course, sectionNumber);
+        if (LinksChecklistShowing.Offer(course, section) is not { } offer) return false;
+        var (_, leftUnticked) = LinksChecklist.ReadAnswered(course.DirectoryPath, section);
+        var unticked = offer.Rows.Where(r => !r.Ticked || leftUnticked.Contains(LinksChecklist.Key(r.Place))).Select(r => r.Place).ToList();
+        bool remembered = LinksChecklist.RecordTheAnswer(NewUndoStep(LinksChecklist.DismissedActionKey, course.Code, section, madeBy: "sheet"),
+                                                         course.DirectoryPath, section, offer.Rows.Select(r => r.Place), unticked, DateTime.UtcNow);
+        if (remembered) NoteLeftHidden(course.Code, section, "Dismiss", offer.Rows.Count, 0);
         return remembered;
     }
 

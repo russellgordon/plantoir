@@ -34,13 +34,13 @@ public sealed record LinksChecklistMarker(string Course, int Section, string Bui
 }
 
 /// <summary>
-/// WHEN the links checklist is shown (<c>linksChecklist.offeredWhen</c>, #392).
+/// WHEN the band's line about links to hidden pages shows, and the list it opens (<c>linksChecklist.offeredWhen</c>, #392).
 /// Logic, not pixels, so the section window and its tests ask the same rules.
 /// </summary>
 public static class LinksChecklistShowing
 {
     /// <summary>
-    /// After a build this window WATCHED: when the marker arrives naming an
+    /// After a build this process WATCHED, for the assistant's sentence: when the marker arrives naming an
     /// offer with pages and the file carries that marker's buildId — never on
     /// the #333 finding, which is announced before the offer exists.
     /// </summary>
@@ -55,17 +55,19 @@ public static class LinksChecklistShowing
     }
 
     /// <summary>
-    /// When the section window appears or becomes active, for a build it did
-    /// not watch: only a FRESH offer (written after the course's newest change)
-    /// holding a page the teacher has not answered.
+    /// How many pages the band's line says are linked to, 0 for no line
+    /// (<c>offeredWhen.bandCases</c>, #991): the whole offer, while it holds a
+    /// page the teacher has not answered. The mac's <c>bandCount</c>.
     /// </summary>
-    public static LinksChecklistOffer? ForABuildNotWatched(Course course, int section)
-    {
-        if (IsKeptForReference(course)) return null;
-        var offer = Offer(course, section);
-        if (offer is null || !IsFresh(course, section)) return null;
-        return HoldsSomethingNew(course, section, offer) ? offer : null;
-    }
+    public static int BandCount(Course course, int section) =>
+        BandCount(Offer(course, section), LinksChecklist.ReadAnswered(course.DirectoryPath, section).Offered, IsKeptForReference(course));
+
+    /// <summary>The same, from what was read.</summary>
+    public static int BandCount(LinksChecklistOffer? offer, IReadOnlySet<string> answeredOffered, bool isKeptForReference) =>
+        offer is null || isKeptForReference || !LinksChecklist.HoldsSomethingNew(offer, answeredOffered) ? 0 : offer.Rows.Count;
+
+    /// <summary>What the teacher pressed to open the list, as the trail says it: nothing opens it by itself (#991).</summary>
+    public const string FromTheBand = "from the band", FromTheMenu = "from the menu";
 
     /// <summary>The offer on disk with pages in it, for the menu item, whatever was answered.</summary>
     public static LinksChecklistOffer? Offer(Course course, int section)

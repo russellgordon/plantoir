@@ -53,6 +53,26 @@ public class LinksChecklistGateContractTests
                          LinksChecklist.ShownOrder(rows).Select(x => $"{x.Place}@{x.Depth}"));
     }
 
+    /// <summary><c>offeredWhen.bandCases</c> (#991): what the band's line counts, and its words.</summary>
+    [Fact]
+    public void BandCases()
+    {
+        var cases = Checklist["offeredWhen"]!["bandCases"]!.AsArray();
+        Assert.Equal(7, cases.Count);
+        foreach (var c in cases)
+        {
+            var rows = c!["offer"]!.AsArray().Select(p => new LinksChecklistRow(p!.ToString(), "fromAClass", true, [])).ToList();
+            var offer = rows.Count == 0 ? null : new LinksChecklistOffer("ICS3U", 1, "b", rows);
+            var answered = (c["answered"] as JsonArray ?? new JsonArray()).Select(p => LinksChecklist.Key(p!.ToString())).ToHashSet();
+            int count = LinksChecklistShowing.BandCount(offer, answered, c["keptForReference"]!.GetValue<bool>());
+            Assert.True(c["expect"]!.GetValue<int>() == count, $"{c["name"]}: {count}");
+        }
+        var words = Checklist["wording"]!;
+        Assert.Null(LinksChecklistWording.BandLine(0));
+        Assert.Equal(words["bandOne"]!.ToString(), LinksChecklistWording.BandLine(1));
+        Assert.Equal(words["band"]!.ToString().Replace("{count}", "3"), LinksChecklistWording.BandLine(3));
+    }
+
     private static List<string> Set(JsonNode? node) =>
         (node as JsonArray ?? new JsonArray()).Select(x => x!.ToString()).Order().ToList();
 }

@@ -302,7 +302,7 @@ public static class LinksChecklist
     /// <c>answerTheLinksChecklist</c>, made by <c>sheet</c>), on this
     /// process's list: the working folder is the one holding the course's
     /// <c>courses</c> folder, as the mac's <c>JournaledStep(courseCode:courseDirectory:)</c>
-    /// finds it. Written by the app only, after Publish or Not Now
+    /// finds it. Written by the app only, after Publish or the band's Dismiss
     /// (<see cref="PlanAnswered"/>).
     /// </summary>
     /// <returns>False when the record could not be written: the checklist is offered again, nothing else.</returns>
@@ -327,9 +327,12 @@ public static class LinksChecklist
     /// <summary>The links checklist's answer, as a step's key (<c>undo-action-steps.json</c> → <c>answerTheLinksChecklist</c>).</summary>
     internal const string AnsweredActionKey = "answerTheLinksChecklist";
 
+    /// <summary>The band's Dismiss, as a step's key (#991, ruling 152): Edit reads "Undo Dismiss", and a real Publish keeps its own name.</summary>
+    internal const string DismissedActionKey = "dismissHiddenPagesLine";
+
     /// <summary>
     /// Plans the answered record into <paramref name="step"/> and makes it:
-    /// ONE step of that one file (Not Now's, and the record on a step of its
+    /// ONE step of that one file (the band's Dismiss, and the record on a step of its
     /// own). The step must be new.
     /// </summary>
     /// <returns>
@@ -353,7 +356,7 @@ public static class LinksChecklist
 
     /// <summary>
     /// Plans the answered record in <paramref name="step"/>, without making
-    /// it: Not Now's one file, and a file of the press's own step after its
+    /// it: Dismiss's one file, and a file of the press's own step after its
     /// pages (#899 W7b2-8). <c>leftUnticked</c> holds rows whose OWN tick was
     /// off (#399) — a locked row with its own tick on is not remembered as
     /// unticked. Its folder is made by the swap. Never told to today's undo

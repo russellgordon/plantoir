@@ -195,6 +195,22 @@ public static partial class CourseActivity
     }
 
     /// <summary>
+    /// Whether Review… on a section's page is greyed (#991): the same facts as
+    /// the menu bar's Publish Pages That Links Lead To…, through the same rule
+    /// (<see cref="SubjectMenuRules.StartOfYearGroupWaits"/>).
+    /// </summary>
+    public static bool TheHiddenPagesListWaits(string folderPath, string courseCode, int section) =>
+        SubjectMenuRules.StartOfYearGroupWaits(SubjectMenuRules.WhileUndoing(
+            new SubjectMenuRules.Situation
+            {
+                HasFolder = true,
+                Row = SubjectMenuRules.Row.Section,
+                Deploying = IsPublishing(folderPath, courseCode),
+                FolderRenameUnderWay = FolderRenameUnderWayOn(SubjectMenuRules.Row.Section, folderPath, courseCode),
+            },
+            CourseIsBeingUndone(folderPath, courseCode), SectionIsBeingUndone(folderPath, courseCode, section)));
+
+    /// <summary>
     /// Why Copy a Page from This Course… is greyed in the course's right-click
     /// menu, or null when it is not (#1067 W4, the Windows copy of M4): a
     /// Rename folder of the course holds it, and the line shown directly under

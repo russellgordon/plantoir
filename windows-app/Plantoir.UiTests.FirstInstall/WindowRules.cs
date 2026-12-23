@@ -237,7 +237,7 @@ internal static class WindowRules
     {
         // contracts/class-planning.json → todaysClassOnTheFrontPage.wording.question
         (new Regex(@"^Show .+ on the front page\?$"), "today's class"),
-        // contracts/shared-rules.json → alertTitleOne / alertTitleSeveral
+        // A release before 2.0.0 asks this; since #991 it is a line on the page, not a dialog.
         (new Regex(@"^(A new problem|\d+ new problems) in .+ Section \d+$"), "a folder problem"),
         // Plantoir.Core AppUpdates.OfferTitle, when an older release is rehearsed
         (new Regex(@"^A new version of Plantoir is ready: .+\.$"), "an update offer"),

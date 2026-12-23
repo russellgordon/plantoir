@@ -298,7 +298,7 @@ public sealed class LinksChecklistDialog
         if (choice is null) return null;
         // Answered after the window moved to another folder: act on nothing.
         if (folderMovedMeanwhile?.Invoke() == true) return null;
-        workspace.NotNow(sheet);
+        AssistWorkspace.NotNow(sheet);
         return null;
     }
 

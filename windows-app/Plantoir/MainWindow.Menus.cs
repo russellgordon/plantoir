@@ -145,8 +145,8 @@ public sealed partial class MainWindow
         // F1 is Windows' Help key, so it is Plantoir Help's (#491). It goes
         // through Invoke like every other key, so it does nothing under a dialog.
         Add(help, "Plantoir Help", "helpPlantoirHelp", null, Key(VirtualKey.F1, VirtualKeyModifiers.None, "F1"), OpenPlantoirHelp);
-        Add(help, AssistWording.PublishingAndDeployingTitle + "…", "helpPublishingAndDeploying", null, null,
-            () => _ = ExplainPublishingAndDeploying());
+        Add(help, AssistWording.PublishingAndDeployingTitle, "helpPublishingAndDeploying", null, null,
+            OpenPublishingAndDeploying);
         help.Add(new MenuFlyoutSeparator());
         Add(help, "Report a Problem…", "helpReportAProblem", null, null, () => ReportProblem_Click(this, new RoutedEventArgs()));
         help.Add(new MenuFlyoutSeparator());
@@ -738,24 +738,12 @@ public sealed partial class MainWindow
             ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.TrailLine);
     }
 
-    // ---- Help ▸ Publishing and Deploying… ---------------------------------
+    // ---- Help ▸ Publishing and Deploying ----------------------------------
 
-    /// <summary>What the two words mean, in a dialog of its own, with or without a course selected.</summary>
-    private async Task ExplainPublishingAndDeploying()
+    /// <summary>Help's page about the two words, in the browser as Plantoir Help is (#991, HIG D14).</summary>
+    private static void OpenPublishingAndDeploying()
     {
-        if (Content?.XamlRoot is not { } root) return;
-        var dialog = new ContentDialog
-        {
-            Title = AssistWording.PublishingAndDeployingTitle,
-            Content = new TextBlock { Text = AssistWording.PublishingAndDeployingExplained, TextWrapping = TextWrapping.Wrap },
-            CloseButtonText = "OK",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = root,
-        };
-        AutomationProperties.SetAutomationId(dialog, "publishingAndDeployingExplained");
-        // "ran from a menu" (#489): the mac's line, word for word.
-        ActivityTrail.Note(ActivityTrail.Event.RanFromAMenu, "Help ▸ Publishing and Deploying… — shown");
-        try { await dialog.ShowAsync(); }
-        catch (Exception ex) { App.LogDiagnostic($"Publishing and Deploying could not be shown: {ex.Message}"); }
+        if (ExternalLinks.Open(new Uri(PlantoirHelp.PublishingAndDeployingPage)))
+            ActivityTrail.Note(ActivityTrail.Event.PlantoirHelpOpened, PlantoirHelp.PublishingAndDeployingTrailLine);
     }
 }
