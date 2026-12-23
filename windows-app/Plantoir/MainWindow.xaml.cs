@@ -176,6 +176,7 @@ public sealed partial class MainWindow : Window
                 // window on the same section, would otherwise sit invisible
                 // here until something else happened to reload the tree.
                 if (Workspace.State == WorkspaceState.Ready) Sidebar.Refresh();
+                RefreshPathBar();   // the same folder: its crumbs are looked at again
                 ApplyMenuEnablement();
                 // #734: a build this window did not watch — the MCP server's, a
                 // terminal's, a scheduled run's — may have rewritten a section's

@@ -93,16 +93,19 @@
                  the whole site to the web" without the assistant and the
                  teacher talking past each other. Deploy is the rarer word,
                  so it takes the rarer act. -->
-            <Button x:Name="DeployButton" Grid.Column="7" Click="Deploy_Click"
-                    MinWidth="34" MinHeight="30"
-                    ToolTipService.ToolTip="Deploy this section's website"
-                    AutomationProperties.Name="Deploy"
-                    AutomationProperties.AutomationId="deployButton">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE724;" FontSize="14" />
-                    <TextBlock Text="Deploy" />
-                </StackPanel>
-            </Button>
+            <!-- The tooltip is the frame's, set in code: a disabled button opens
+                 none (#1017), and a greyed Deploy has to say why (#986). -->
+            <Border x:Name="DeployFrame" Grid.Column="7" Background="Transparent" VerticalAlignment="Center">
+                <Button x:Name="DeployButton" Click="Deploy_Click"
+                        MinWidth="34" MinHeight="30"
+                        AutomationProperties.Name="Deploy"
+                        AutomationProperties.AutomationId="deployButton">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE724;" FontSize="14" />
+                        <TextBlock Text="Deploy" />
+                    </StackPanel>
+                </Button>
+            </Border>
             <Button x:Name="BrowserButton" Grid.Column="8" IsEnabled="False" Click="OpenInBrowser_Click"
                     Background="Transparent" BorderThickness="0" MinWidth="34" MinHeight="30"
                     ToolTipService.ToolTip="Open this preview in your web browser"

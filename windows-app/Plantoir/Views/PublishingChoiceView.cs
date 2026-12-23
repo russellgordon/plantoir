@@ -362,7 +362,11 @@ public sealed class PublishingChoiceView
 
     private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
     {
-        if (args.WindowActivationState != WindowActivationState.Deactivated) LookAtTheFolders();
+        if (args.WindowActivationState == WindowActivationState.Deactivated) return;
+        LookAtTheFolders();
+        // A parent that came back is no news of the folder itself.
+        _folder.LookAgain();
+        _additionalFolder?.LookAgain();
     }
 
     /// <summary>An answer that is news, on a thread of its own.</summary>
@@ -410,6 +414,8 @@ public sealed class PublishingChoiceView
             _caption = FormBuilders.ExampleCaption(caption);
             into.Children.Add(_caption);
         }
+
+        public void LookAgain() => _trail.LookAgain();
 
         public void Show(DeployFolderRow row)
         {

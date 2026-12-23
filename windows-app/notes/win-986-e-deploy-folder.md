@@ -56,3 +56,30 @@ a folder inside it chosen; the missing folder's sentence; Deploy greyed for it a
 back when the window came to the front. Not seen: a drive connected or
 disconnected, a network drive that stopped answering, and the question-marked
 folder looked at by eye.
+
+Fix round, 2026-12-23, started 01:50, hard stop 02:40 (after
+`2026-12-23-review-986-e-win.md`):
+- **The greyed Deploy says why to a mouse too.** A disabled WinUI button opens no
+  tooltip (#1017), so Deploy's is on `DeployFrame`, the `Border` round it; the
+  words stay on the button as its help text for Narrator. Preview's tooltip is
+  still on Preview itself: an older fault, not touched here.
+- **The trail looks at its folders again** when asked for the folder it already
+  shows, when a drive comes or goes, and as its window comes to the front. Only
+  each crumb's picture, menu and double-click change; the trail is not drawn again,
+  so the keyboard keeps its place. A folder that goes loses its icon for the plain one.
+- **Two unit tests were not in the first red run.** `LookingAtAFolderWritesNothingInIt`
+  passed against the skeleton; it was seen red on 2026-12-23 with `TakesFiles` made to
+  call `DeployFolderProblem` (must-fail row 5): the folder's date moved.
+  `TheFolderChosenGoesToTheCourseReadAgainMeanwhile` tested its own closure, not the
+  app; `TheFolderChosenGoesToTheSettingsPageOnScreen` replaces it, a check of the
+  source, with row 22. It was never red by itself: the code it reads was there.
+- **The window test that failed once** was
+  `DeployIsGreyedForAFolderThatIsGoneAndComesBackWithIt` ("Deploy did not come back
+  with its folder"), at 489de15a5. The test's fault: to leave the front it gave the
+  taskbar the focus, and Plantoir evidently was never told it had come forward
+  again, so it did not look. Minimising and restoring the window instead passed
+  with the app's code unchanged (`git diff 489de15a5 daf032b73` holds only that test).
+- `FolderTrailUiTests`: the main window's trail and the picker view's, each read crumb
+  by crumb, reached with Tab and the arrows, not opened by a click or Enter, and
+  its menu. Both passed before this round's change, so they hold what the replaced
+  copies did; rows 23 to 26 are their proof, not yet run.

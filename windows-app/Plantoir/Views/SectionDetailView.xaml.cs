@@ -284,6 +284,7 @@ public sealed partial class SectionDetailView : UserControl
         if (ReferenceCourse.IsKeptForReference(course))
         {
             DeployButton.Visibility = Visibility.Collapsed;
+            DeployFrame.Visibility = Visibility.Collapsed;
             NoPreviewDetail.Text = ReferenceCourse.NeverDeployed(ReferenceCourse.ShownCode(course));
         }
         else ShowWhereDeployGoes(course);
@@ -726,7 +727,7 @@ public sealed partial class SectionDetailView : UserControl
         var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held,
                                            DeployFolders.AllUsable(_course.Configuration.SavedDeployDestinations));
         DeployButton.IsEnabled = deploy.Enabled;
-        ToolTipService.SetToolTip(DeployButton, deploy.Tip);
+        ToolTipService.SetToolTip(DeployFrame, deploy.Tip);
 
         bool running = _previewRunner.IsRunning;
         // #514: titled by what a press will do — the setting, or the other
