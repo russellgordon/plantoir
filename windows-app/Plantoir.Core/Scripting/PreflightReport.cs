@@ -50,6 +50,8 @@ public sealed class PreflightReport
     private readonly object _heldGate = new();
     private PreviewReportStep.Report? _heldReport;
     private readonly List<string> _heldTrailLines = new();
+    /// <summary>Trail lines printed since the last report line: they go with the next report, or with none (#1097).</summary>
+    private readonly List<string> _trailLinesOfTheBuildUnderWay = new();
 
     /// <summary>
     /// True for a deploy's build (#1071 D2c): its line is held, never landed
@@ -87,8 +89,9 @@ public sealed class PreflightReport
                        new UndoStepMaker(madeBy, PreviewReportStep.ActionKey), undo: null, door: null);
 
     /// <summary>
-    /// A new report for the build before a deploy of <paramref name="course"/>
-    /// from the window (#1071 D2c): held, and planned last into the deploy's
+    /// A new report for one run of a deploy of <paramref name="course"/>, the
+    /// build before it (#1071 D2c) or one leg (#1097), taken through
+    /// <see cref="DeployReports"/>: held, and planned last into the deploy's
     /// one step. Never for an outside assistant's deploy (Round 27).
     /// </summary>
     public static PreflightReport ForADeploy(string workingFolder, Course course) =>
@@ -107,39 +110,53 @@ public sealed class PreflightReport
     }
 
     /// <summary>
-    /// A deploy's build line (#1071 D2c), ONCE: the file is read once,
-    /// checked against the line's SHA-256 and removed; the report is held
-    /// for the deploy's step. Nothing is written here.
+    /// A line of a deploy's build (#1071 D2c): the file is read, checked
+    /// against the line's SHA-256 and removed; the report is held for the
+    /// deploy's step, with the trail lines its build printed before it.
+    /// Nothing is written here. A run may build more than once: each report
+    /// is whole, so a newer one that reads takes the older one's place, and
+    /// one that does not read leaves the older one held (#1097).
     /// </summary>
     internal void Hold(string line)
     {
-        if (_wasHanded || _isFinished) return;
-        _wasHanded = true;
+        if (_isFinished) return;
         string? sha = PreviewReportStep.Sha256InLine(line.Trim());
         byte[]? bytes = ReadOnce(FilePath);
         RemoveTheFile();
-        if (sha is null || bytes is null) return;
-        if (!string.Equals(PreviewReportStep.Sha256Hex(bytes), sha, StringComparison.Ordinal)) return;
-        PreviewReportStep.Report? report = PreviewReportStep.ReportIn(bytes);
-        lock (_heldGate) _heldReport = report;
+        bool isTheFileNamed = sha is not null && bytes is not null
+                              && string.Equals(PreviewReportStep.Sha256Hex(bytes), sha, StringComparison.Ordinal);
+        PreviewReportStep.Report? report = isTheFileNamed ? PreviewReportStep.ReportIn(bytes!) : null;
+        lock (_heldGate)
+        {
+            if (report is not null)
+            {
+                _heldReport = report;
+                _heldTrailLines.Clear();
+                _heldTrailLines.AddRange(_trailLinesOfTheBuildUnderWay);
+            }
+            _trailLinesOfTheBuildUnderWay.Clear();
+        }
     }
 
     /// <summary>
-    /// For a deploy's build through <c>plantoir-mcp</c>'s launcher (the
-    /// in-app assistant): the line the run printed, if any, held; the run's
-    /// held trail lines kept with it.
+    /// For a deploy's run through <c>plantoir-mcp</c>'s launcher (the in-app
+    /// assistant): the newest line the run printed, if any, held, with that
+    /// build's trail lines.
     /// </summary>
     internal void HoldAfterTheRun(string? line, IReadOnlyList<string>? heldTrailLines)
     {
-        if (line is not null) Hold(line);
-        if (heldTrailLines is null) return;
-        foreach (string heldLine in heldTrailLines) HoldTrailLine(heldLine);
+        if (line is null) return;
+        if (heldTrailLines is not null)
+        {
+            foreach (string heldLine in heldTrailLines) HoldTrailLine(heldLine);
+        }
+        Hold(line);
     }
 
     /// <summary>A trail line the build printed that waits for the deploy's step (the dated pages, the front page's quotes).</summary>
     internal void HoldTrailLine(string line)
     {
-        lock (_heldGate) _heldTrailLines.Add(line);
+        lock (_heldGate) _trailLinesOfTheBuildUnderWay.Add(line);
     }
 
     /// <summary>The held report and its trail lines, taken ONCE: a second take answers nothing.</summary>

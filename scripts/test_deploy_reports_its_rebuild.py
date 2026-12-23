@@ -110,6 +110,13 @@ class TheLauncherPassesTheFileOn(unittest.TestCase):
     def test_a_deploy_typed_in_terminal_rebuilds_as_before(self):
         self.assertNotIn(FLAG, self.words_of_the_rebuild())
 
+    def test_the_flag_with_no_value_is_refused(self):
+        for spelled in ([FLAG], [f"{FLAG}="], [FLAG, ""]):
+            ran = subprocess.run(["bash", str(REPOSITORY_ROOT / "deploy.sh"), "ICS4U", "1", *spelled],
+                                 cwd=str(REPOSITORY_ROOT), capture_output=True, timeout=60)
+            self.assertEqual(ran.returncode, 1, spelled)
+            self.assertIn(f"Missing value for {FLAG}", ran.stdout.decode(), spelled)
+
     def test_the_file_reaches_deploy_py_as_one_word(self):
         # Read from the launcher: that command runs in the container.
         launcher = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")

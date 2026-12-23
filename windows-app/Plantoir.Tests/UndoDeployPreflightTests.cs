@@ -151,9 +151,8 @@ public sealed class UndoDeployPreflightTests : IDisposable
     public void TheButtonsBuildNamesAHeldReport()
     {
         string runner = Source("Plantoir.Core/Scripting/MultiDestinationDeployRunner.cs");
-        Assert.Contains("deployPreflight = PreflightReport.ForADeploy(workingDirectory, course);", runner, StringComparison.Ordinal);
-        Assert.Contains("reportFile: deployPreflight.FilePath", runner, StringComparison.Ordinal);
-        Assert.Contains("preflightReport: deployPreflight", runner, StringComparison.Ordinal);
+        Assert.Contains("reportFile: buildsReport.FilePath", runner, StringComparison.Ordinal);
+        Assert.Contains("preflightReport: buildsReport", runner, StringComparison.Ordinal);
     }
 
     /// <summary>(3) Holding the build's line writes nothing: the page and the settings are as they were; the file is removed.</summary>
@@ -423,7 +422,7 @@ public sealed class UndoDeployPreflightTests : IDisposable
     public void AnOutsideAssistantsBuildPassesNoReport()
     {
         string workspace = Source("Plantoir.Core/Assist/AssistWorkspace.cs");
-        Assert.Contains("deployPreflight = IsOutside ? null : PreflightReport.ForADeploy(_folder, course);", workspace, StringComparison.Ordinal);
+        Assert.Contains("reports = IsOutside ? null : new DeployReports(_folder, course);", workspace, StringComparison.Ordinal);
         Assert.Contains("reportFile: deployPreflight?.FilePath", workspace, StringComparison.Ordinal);
         // Without a report file the deploy's build carries no flag at all.
         File.WriteAllText(Path.Combine(_root, "preview.ps1"), "switch ($a) { '--for-deploy' {} '--report-preflight-changes' {} }");

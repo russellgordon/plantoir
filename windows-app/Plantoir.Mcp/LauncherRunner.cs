@@ -294,6 +294,7 @@ public sealed class LauncherRunner : ILauncherRunner
 
         private readonly bool _holdsTheStepsTrailLines;
         private readonly List<string> _heldStepTrailLines = new();
+        private string[]? _linesOfTheNewestReport;
         private readonly List<string> _deployReplacedLines = new();
 
         /// <summary>The run's PLANTOIR_DEPLOY_REPLACED: lines, in the order printed (#1071 D2a): what its deploy's step reads.</summary>
@@ -311,10 +312,14 @@ public sealed class LauncherRunner : ILauncherRunner
             _holdsTheStepsTrailLines = holdsTheStepsTrailLines;
         }
 
-        /// <summary>The dated-pages and repair lines held for the preview's step, in the order printed (#899 Win-20).</summary>
+        /// <summary>
+        /// The dated-pages and repair lines held for the step, in the order
+        /// printed (#899 Win-20): those of the build whose report line is the
+        /// newest, printed before it (#1097), or all so far while there is none.
+        /// </summary>
         internal IReadOnlyList<string> HeldStepTrailLines
         {
-            get { lock (_gate) return _heldStepTrailLines.ToArray(); }
+            get { lock (_gate) return _linesOfTheNewestReport ?? _heldStepTrailLines.ToArray(); }
         }
 
         internal void Take(string? line)
@@ -333,9 +338,11 @@ public sealed class LauncherRunner : ILauncherRunner
             // reports out of Findings. Recorded here rather than by whatever
             // displays them, because this process is headless and a teacher
             // who asks the assistant to publish leaves no console behind.
-            // A preview's report line (#899 Win-19): the first one is kept
+            // A build's report line (#899 Win-19): the newest one is kept
             // for the caller, which named the report file, to hand over once
-            // the run has ended. Machinery: never progress, never the tail.
+            // the run has ended: a deploy may build more than once (#1097),
+            // and the file is as the newest wrote it. Machinery: never
+            // progress, never the tail.
             if (Plantoir.Core.Scripting.BuildMachineLines.IsADeployReplacedLine(line))
             {
                 lock (_gate) _deployReplacedLines.Add(line.Trim());
@@ -343,7 +350,12 @@ public sealed class LauncherRunner : ILauncherRunner
             }
             if (Plantoir.Core.Scripting.PreflightReport.IsTheLine(line))
             {
-                lock (_gate) _preflightChangesLine ??= line.Trim();
+                lock (_gate)
+                {
+                    _preflightChangesLine = line.Trim();
+                    _linesOfTheNewestReport = _heldStepTrailLines.ToArray();
+                    _heldStepTrailLines.Clear();
+                }
                 return;
             }
             // Held for the step, never written here (#899 Win-20): the caller
@@ -404,7 +416,7 @@ public sealed class LauncherRunner : ILauncherRunner
             lock (_gate) return (string.Join("\n", _tail), _findings.ToArray(), _linksChecklist);
         }
 
-        /// <summary>The run's first <c>PLANTOIR_PREFLIGHT_CHANGES:</c> line, or null.</summary>
+        /// <summary>The run's newest <c>PLANTOIR_PREFLIGHT_CHANGES:</c> line, or null.</summary>
         internal string? PreflightChangesLine
         {
             get { lock (_gate) return _preflightChangesLine; }

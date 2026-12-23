@@ -1887,10 +1887,11 @@ while [[ $# -gt 0 ]]; do
     --one-page=*)
       ONE_PAGE="${1#*=}" ;;
     --report-preflight-changes)
-      if [[ $# -lt 2 ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
+      if [[ $# -lt 2 || -z "$2" ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
       REPORT_PREFLIGHT_CHANGES="$2"; shift ;;
     --report-preflight-changes=*)
-      REPORT_PREFLIGHT_CHANGES="${1#*=}" ;;
+      REPORT_PREFLIGHT_CHANGES="${1#*=}"
+      if [[ -z "$REPORT_PREFLIGHT_CHANGES" ]]; then echo "❌ Missing value for ${1%%=*}"; echo; usage; exit 1; fi ;;
     --diagnose) DIAGNOSE="--diagnose" ;;
     --non-interactive) NON_INTERACTIVE="true" ;;
     --team|--team-slug)
