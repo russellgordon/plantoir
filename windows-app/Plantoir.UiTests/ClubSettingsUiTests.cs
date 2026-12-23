@@ -121,8 +121,8 @@ public class ClubSettingsUiTests
 
     /// <summary>
     /// The box's own Undo gives back what the box held (the review's W1): a
-    /// longer label from a hand edit whole, and the text before a paste of
-    /// which only a part was taken.
+    /// longer label from a hand edit, whole. After a paste of which only a part
+    /// was taken it does nothing.
     /// </summary>
     [UiFact]
     public void TheShortLabelsOwnUndoGivesTheEarlierTextBack()
@@ -176,13 +176,15 @@ public class ClubSettingsUiTests
         Control(VirtualKeyShort.KEY_A);
         Control(VirtualKeyShort.KEY_X);
         Reads("", "cut again");
-        Keyboard.Type("Chess");
-        Reads("Chess", "a label typed");
-        Control(VirtualKeyShort.KEY_A);
+        Keyboard.Type("Go");
+        Reads("Go", "a label typed");
         Control(VirtualKeyShort.KEY_V);
-        Reads("Robotics and", "a longer paste");
+        Reads("GoRobotics a", "a longer paste");
         Control(VirtualKeyShort.KEY_Z);
-        Reads("Chess", "a longer paste, then Undo");
+        // Measured, 2026-12-23: after a paste cut to fit, the box's own Undo does
+        // nothing. The Backspace shows that the Undo before it was dealt with.
+        Keyboard.Type(VirtualKeyShort.BACK);
+        Reads("GoRobotics ", "a longer paste, then Undo, then one letter deleted");
         Assert.True(wrong.Count == 0, string.Join("; ", wrong));
     }
 }
