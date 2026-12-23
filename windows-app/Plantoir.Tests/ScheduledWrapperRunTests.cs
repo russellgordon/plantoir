@@ -419,7 +419,44 @@ public class ScheduledWrapperRunTests : IDisposable
         int keptAt = Array.IndexOf(deployArgs, "--keep-replaced-in");
         Assert.True(keptAt >= 0 && keptAt + 1 < deployArgs.Length, string.Join(" | ", deployArgs));
         Assert.Equal(kept, deployArgs[keptAt + 1]);
+        // #1097: the leg is given the run's one report file too, for a rebuild it makes for itself.
+        int legsReportAt = Array.IndexOf(deployArgs, "--report-preflight-changes");
+        Assert.True(legsReportAt >= 0 && legsReportAt + 1 < deployArgs.Length, string.Join(" | ", deployArgs));
+        Assert.Equal(reportFile, deployArgs[legsReportAt + 1]);
         ScheduledHealthFindings.Take("ICS3U", 1, work);
+    }
+
+    /// <summary>
+    /// (#1097) A leg that builds the site again for itself prints a report
+    /// line of its own: it is handed to the run after the build's, so the
+    /// newest stands, and the leg's replaced line is still the leg's. Its
+    /// dated line joins the section's record only when the build has not
+    /// already put the same line there.
+    /// </summary>
+    [Fact]
+    public void ALegsOwnReportLineIsHandedOverAfterTheBuilds()
+    {
+        if (!PowerShellIsAvailable) return;
+        const string sameDated = "PLANTOIR_DATED: {\"course\": \"ICS3U\", \"section\": 1, \"class_pages\": 1}";
+        const string newDated = "PLANTOIR_DATED: {\"course\": \"ICS3U\", \"section\": 1, \"class_pages\": 2}";
+        string buildsLine = "PLANTOIR_PREFLIGHT_CHANGES: {\"sha256\": \"" + new string('a', 64) + "\"}";
+        string legsLine = "PLANTOIR_PREFLIGHT_CHANGES: {\"sha256\": \"" + new string('b', 64) + "\"}";
+        const string replaced = "PLANTOIR_DEPLOY_REPLACED: {\"destination\": \"netlify\", \"site\": \"s\", \"version\": \"v2\", \"before\": \"v1\"}";
+
+        var (exitCode, output) = RunWrapper($"Write-Host '{sameDated}'\nWrite-Host '{buildsLine}'\nexit 0",
+            deployBody: $"Write-Host '{sameDated}'\nWrite-Host '{newDated}'\nWrite-Host '{legsLine}'\nWrite-Host '{replaced}'\nexit 0",
+            destinationType: "netlify", destinationPath: "", buildReportPath: Path.Combine(_root, "run.report.json"));
+
+        Assert.True(exitCode == 0, output);
+        ScheduledRunLegs.HandedOver read = ScheduledRunLegs.Read(_lastLegsPath,
+            new[] { new CourseConfiguration.DeployDestination("netlify", "") }, [null], WorkFolder(), 1);
+        Assert.Equal(legsLine, read.ReportLine);
+        Assert.Equal(replaced, Assert.Single(read.Legs).ReplacedLine);
+        string record = File.ReadAllText(Path.Combine(AppDataRoot.Current, "scheduled", "folder-problems",
+            TaskScheduling.HealthRecordName("ICS3U", 1, WorkFolder())));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(record, System.Text.RegularExpressions.Regex.Escape(sameDated)));
+        Assert.Contains(newDated, record, StringComparison.Ordinal);
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
     }
 
     /// <summary>
