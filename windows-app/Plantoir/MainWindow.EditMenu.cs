@@ -119,9 +119,11 @@ public sealed partial class MainWindow
         // the menus have access keys): the move carries the box it left.
         FocusManager.GettingFocus += KeyboardMoving;
         Workspace.UndoResultShownHere += ShowTheUndoResultHere;
+        Workspace.SettingsReadAgain += ShowTheSettingsReadAgainHere;
         Closed += (_, _) =>
         {
             Workspace.UndoResultShownHere -= ShowTheUndoResultHere;
+            Workspace.SettingsReadAgain -= ShowTheSettingsReadAgainHere;
             EditMenuUndo.ListGivenBack -= EditListGivenBack;
             _editUndo.JudgedAgainByTheHost -= EditJudgedAgainByTheHost;
             FocusManager.GettingFocus -= KeyboardMoving;
@@ -638,11 +640,12 @@ public sealed partial class MainWindow
         {
             case CourseSettingsView settings:
                 Course? listed = Workspace.Courses.FirstOrDefault(c => string.Equals(c.Code, settings.CourseCode, StringComparison.OrdinalIgnoreCase));
-                if (listed is not null && ReferenceEquals(listed, settings.Course)) settings.ShowTheUndoResult();
+                if (listed is not null && ReferenceEquals(listed, settings.Course)) settings.ShowTheSettingsReadAgain();
                 else
                 {
                     DetailHost.Content = null;
                     ShowDetailForSelection();
+                    CourseSettingsOnScreen(settings.Course)?.TakeTheStripFrom(settings);
                 }
                 break;
             case ReferenceSummaryView:
@@ -656,6 +659,9 @@ public sealed partial class MainWindow
         }
         ApplyMenuEnablement();
     }
+
+    /// <summary>Another window wrote a change to the course and this window's copy read it: its page, if on screen, shows it.</summary>
+    private void ShowTheSettingsReadAgainHere(Course course) => CourseSettingsOnScreen(course)?.ShowTheSettingsReadAgain();
 
     /// <summary>The course this window shows (the selected course, or the selected section's), or null.</summary>
     private string? SelectedCourseCode() => Workspace.Selection switch

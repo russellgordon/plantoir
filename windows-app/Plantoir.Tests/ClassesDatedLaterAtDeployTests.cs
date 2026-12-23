@@ -335,11 +335,10 @@ public sealed class ClassesDatedLaterAtDeployTests : IDisposable
         int Where(string text) => source.IndexOf(text, start, StringComparison.Ordinal);
         int refusals = Where("MultiDestinationDeployRunner.RefusalReason(destinations");
         int asked = Where("AskAboutClassesDatedLaterAsync(\"Deploy\")");
-        int savedNotice = Where("ActivityTrail.Event.DeployUsedTheSavedSettings");
         int claimed = Where("run.Runner.ClaimConsole()");
         int stopped = Where("await StopPreviewAsync()");
-        Assert.True(refusals > start && asked > refusals && savedNotice > asked && claimed > savedNotice && stopped > claimed,
-            $"DeployAsync's order is wrong: refusals {refusals}, asked {asked}, saved notice {savedNotice}, claimed {claimed}, stopped {stopped}");
+        Assert.True(refusals > start && asked > refusals && claimed > asked && stopped > claimed,
+            $"DeployAsync's order is wrong: refusals {refusals}, asked {asked}, claimed {claimed}, stopped {stopped}");
     }
 
     // ---- #726 (the mac's #694): ticked means deployed -----------------------

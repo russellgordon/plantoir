@@ -177,8 +177,6 @@ public class SubjectMenusContractTests
             HasLinksOffer = Flag("hasLinksOffer"),
             ReviseBlocked = blocked,
             ObsidianInstalled = Flag("obsidianInstalled"),
-            SettingsMaySave = Flag("settingsMaySave"),
-            SettingsMayRevert = Flag("settingsMayRevert"),
             PreviewButtonEnabled = Flag("previewButtonEnabled"),
             DeployButtonEnabled = Flag("deployButtonEnabled"),
             PreviewIsShowing = Flag("previewIsShowing"),

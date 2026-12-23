@@ -8,43 +8,33 @@ using Plantoir.Core.Undo;
 namespace Plantoir.Tests;
 
 /// <summary>
-/// Course Settings (#387, mac #364 #373 #374 #376 #369): what enables Save,
-/// the held-back sentence, the settings wording and the label-word scan —
-/// <c>shared-rules.json</c> → <c>savingSettings.whatEnablesSave</c>,
-/// <c>courseSettingsWording</c>, <c>userFacingLabelWords</c>, deserialised.
+/// Course Settings' shapes on disk: a course only opened differs in nothing
+/// from its file, and each per-section control changes its own key alone. The
+/// cases are the Mac's golden file <c>course-settings-shapes.json</c>. Also
+/// the settings wording and the label-word scan (<c>shared-rules.json</c> →
+/// <c>courseSettingsWording</c>, <c>userFacingLabelWords</c>).
 /// </summary>
 /// <remarks>
-/// A change is made through the SAME Core setter the dialog's control calls
-/// (<c>CourseSettingsView.BuildSectionBlock</c>); that every control calls
-/// <c>MarkChanged</c> at all is the part no model test can see, and is what
-/// <c>CourseSettingsSaveUiTests</c> (opt-in, unproven while the desktop was
-/// locked) drives through the real window.
+/// A change is made through the SAME Core setter the page's control calls
+/// (<c>CourseSettingsView.BuildSectionBlock</c>).
 /// </remarks>
-public sealed class CourseSettingsSaveTests : IDisposable
+public sealed class CourseSettingsShapesTests : IDisposable
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("save-enables").FullName;
-    private string Existing => Directory.CreateDirectory(Path.Combine(_folder, "existing")).FullName;
-    private string Missing => Path.Combine(_folder, "missing-folder");
-    private string AnotherMissing => Path.Combine(_folder, "another-missing-folder");
+    private readonly string _folder = Directory.CreateTempSubdirectory("settings-shapes").FullName;
 
     public void Dispose()
     {
         try { Directory.Delete(_folder, recursive: true); } catch { }
     }
 
-    private static JsonNode WhatEnablesSave =>
-        ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["whatEnablesSave"]!;
-
-    private string Placeholders(string json) => json
-        .Replace("{missingFolder}", Missing.Replace("\\", "\\\\"))
-        .Replace("{anotherMissingFolder}", AnotherMissing.Replace("\\", "\\\\"))
-        .Replace("{existingFolder}", Existing.Replace("\\", "\\\\"));
+    private static JsonNode Shapes => JsonNode.Parse(File.ReadAllText(
+        Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "Tests", "Goldens", "course-settings-shapes.json")))!;
 
     /// <summary>baseShape with `set` applied and `remove` removed, read back as a fresh window reads the file.</summary>
     private CourseConfiguration Opened(JsonNode c)
     {
-        var shape = JObject.Parse(WhatEnablesSave["baseShape"]!.ToJsonString());
-        var set = JObject.Parse(Placeholders(c["set"]?.ToJsonString() ?? "{}"));
+        var shape = JObject.Parse(Shapes["baseShape"]!.ToJsonString());
+        var set = JObject.Parse(c["set"]?.ToJsonString() ?? "{}");
         foreach (var property in set.Properties()) shape[property.Name] = property.Value;
         foreach (var key in c["remove"]?.AsArray() ?? new JsonArray()) shape.Remove(key!.ToString());
         Directory.CreateDirectory(CourseFolder);
@@ -56,7 +46,7 @@ public sealed class CourseSettingsSaveTests : IDisposable
     private string CourseFolder => Path.Combine(_folder, "wf", "courses", "ICS3U");
     private string ConfigPath => Path.Combine(CourseFolder, "course_config.json");
 
-    /// <summary>The window's Save, as Course Settings makes it since #899 W8-12 (one step), on this test's own list.</summary>
+    /// <summary>Writes the settings as one step on this test's own list.</summary>
     private void Save(CourseConfiguration config)
     {
         var list = new UndoForThisProcess(Path.Combine(_folder, "state", "undo"), null);
@@ -67,23 +57,6 @@ public sealed class CourseSettingsSaveTests : IDisposable
     /// <summary>One change, through the setter the dialog's control calls.</summary>
     private void Make(CourseConfiguration config, JsonNode change)
     {
-        if (change["setting"] is { } setting)
-        {
-            string value = Placeholders(change["value"]?.ToString() ?? "");
-            switch (setting.ToString())
-            {
-                case "deployTarget": config.DeployTarget = value; break;
-                case "deployFolderPath": config.DeployFolderPath = value; break;
-                case "addAdditionalDestination":
-                    config.AdditionalDeployTargets = config.AdditionalDeployTargets
-                        .Append(new CourseConfiguration.AdditionalDeployTarget(change["type"]!.ToString(),
-                                                                                Placeholders(change["path"]!.ToString())))
-                        .ToList();
-                    break;
-                default: throw new InvalidOperationException("an unknown setting: " + setting);
-            }
-            return;
-        }
         int section = change["section"]!.GetValue<int>();
         var v = change["value"]!;
         switch (change["key"]!.ToString())
@@ -105,7 +78,7 @@ public sealed class CourseSettingsSaveTests : IDisposable
     [Fact]
     public void AFreshlyOpenedCourseIsClean()
     {
-        var cases = WhatEnablesSave["freshOpenCases"]!.AsArray();
+        var cases = Shapes["freshOpenCases"]!.AsArray();
         // A FLOOR, not an exact count, as the mac's XCTAssertGreaterThanOrEqual
         // is: the loop below runs every case the contract carries, so a case
         // proposed from either side is run rather than turning this line red
@@ -122,24 +95,21 @@ public sealed class CourseSettingsSaveTests : IDisposable
             _ = opened.PrintBlanks;
             _ = opened.PrintSchoolNameAt;
             _ = opened.PrintCourseCodeAt;
-            var state = SettingsSaveState.Decide(opened, "");
-            Assert.False(state.SaveEnabled, $"{c!["name"]}: Save enabled on a fresh open");
-            Assert.False(state.RevertEnabled, $"{c["name"]}: Revert enabled on a fresh open");
+            Assert.False(opened.HasUnsavedChanges, $"{c!["name"]}: something to write on a fresh open");
         }
     }
 
     [Fact]
-    public void EveryPerSectionChangeEnablesSaveAndWritesOnlyItsOwnKey()
+    public void EveryPerSectionChangeIsAChangeAndWritesOnlyItsOwnKey()
     {
-        var cases = WhatEnablesSave["perSectionEditCases"]!.AsArray();
+        var cases = Shapes["perSectionEditCases"]!.AsArray();
         Assert.Equal(7, cases.Count);
         foreach (var c in cases)
         {
             string name = c!["name"]!.ToString();
             var config = Opened(c);
             Make(config, c["change"]!);
-            var state = SettingsSaveState.Decide(config, "");
-            Assert.True(state.SaveEnabled && state.RevertEnabled, $"{name}: Save/Revert not enabled");
+            Assert.True(config.HasUnsavedChanges, $"{name}: nothing to write");
 
             Save(config);
             var written = JObject.Parse(File.ReadAllText(ConfigPath));
@@ -154,36 +124,12 @@ public sealed class CourseSettingsSaveTests : IDisposable
     }
 
     [Fact]
-    public void ADestinationProblemHoldsSaveBackOnlyWhenTheEditMovesWhereTheCoursePublishes()
-    {
-        var cases = WhatEnablesSave["heldBackCases"]!.AsArray();
-        Assert.Equal(7, cases.Count);
-        var wording = ContractLoader.LoadJson("shared-rules.json")["courseSettingsWording"]!;
-        foreach (var c in cases)
-        {
-            string name = c!["name"]!.ToString();
-            var config = Opened(c);
-            foreach (var change in c["changes"]!.AsArray()) Make(config, change!);
-            var state = SettingsSaveState.Decide(config, c["cloudflareAccountIDOnThisMac"]?.ToString() ?? "");
-            var expect = c["expect"]!;
-            Assert.True(expect["saveEnabled"]!.GetValue<bool>() == state.SaveEnabled, $"{name}: saveEnabled");
-            Assert.True(expect["revertEnabled"]!.GetValue<bool>() == state.RevertEnabled, $"{name}: revertEnabled");
-            Assert.True(expect["heldBack"]!.GetValue<bool>() == state.HeldBack, $"{name}: heldBack");
-            if (!state.HeldBack) continue;
-            Assert.Equal(expect["check"]!.ToString(), state.Check);
-            Assert.Equal(expect["reason"]!.ToString(), state.Reason);
-            Assert.Equal(wording["saveHeldBack"]!.ToString().Replace("{reason}", expect["reason"]!.ToString()), state.Sentence);
-        }
-    }
-
-    [Fact]
     public void TheSettingsWordsAreTheContracts()
     {
         var wording = ContractLoader.LoadJson("shared-rules.json")["courseSettingsWording"]!;
         Assert.Equal(wording["localeLabel"]!.ToString(), CourseSettingsWording.LocaleLabel);
         Assert.Equal(wording["localeCaption"]!.ToString(), CourseSettingsWording.LocaleCaption);
         Assert.Equal(wording["colourSchemeNoneChosen"]!.ToString(), CourseSettingsWording.ColourSchemeNoneChosen);
-        Assert.Equal(wording["saveHeldBack"]!.ToString(), SettingsSaveState.SaveHeldBackTemplate);
     }
 
     /// <summary>

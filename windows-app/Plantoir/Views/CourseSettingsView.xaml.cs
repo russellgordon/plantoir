@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -31,14 +32,20 @@ public sealed partial class CourseSettingsView : UserControl
     /// <summary>
     /// After an Edit ▸ Undo or Redo, chosen in any window on this folder,
     /// re-based this page's course on its file (#949 E4, Round 26): the form
-    /// shows it, the teacher's unsaved typing kept, as Revert shows a re-read.
+    /// shows it, what is typed and not written yet kept. The same when another
+    /// window wrote a change to the course and this copy read it.
     /// </summary>
-    internal void ShowTheUndoResult()
+    internal void ShowTheSettingsReadAgain()
     {
         BuildFormKeepingTheField();
-        RefreshDirtyState();
         HeaderName.Text = Config.CourseName;
+        Show(_strip.KeepingDeploysTo(SettingsStrip.DestinationsOf(Config.AsLastSaved())));
+        _autosave.SettingsWereReadAgain();
     }
+
+    /// <summary>The course was read again whole and this page took the place of <paramref name="earlier"/>: what its strip says that is still true stays.</summary>
+    internal void TakeTheStripFrom(CourseSettingsView earlier) =>
+        Show(earlier._strip.KeepingDeploysTo(SettingsStrip.DestinationsOf(Config.AsLastSaved())));
 
     public CourseSettingsView(MainWindow window, Course course)
     {
@@ -54,17 +61,18 @@ public sealed partial class CourseSettingsView : UserControl
             write: WriteAFinishedChange,
             couldNotBeWritten: SayTheSettingsCouldNotBeSaved,
             anotherAction: () => Path.GetDirectoryName(Path.GetDirectoryName(_course.DirectoryPath)) is { } folder
-                ? CourseActivity.UntilNothingElseChangesTheCourse(folder, _course.Code) : null);
+                ? CourseActivity.UntilNothingElseChangesTheCourse(folder, _course.Code) : null,
+            stillWaits: SayAChangeStillWaits,
+            everythingIsWritten: NothingToTryAgain);
+        PreviewAgainButton.Content = SavedSettings.PreviewButton;
+        TryAgainButton.Content = RestoreWholeCourseWording.TryAgainButton;
         BuildForm();
-        RefreshDirtyState();
 
-        // An Account ID changed in Settings can free a held-back Save, or hold
-        // one back (#491). Re-read the buttons only: it is not an unsaved edit
-        // to this course, so never MarkChanged. Static event, so let go of it
-        // when the view leaves the screen.
+        // Static events, so let go of them when the view leaves the screen.
         // (An Unloaded that finds the view still loaded is WinUI's late one
         // after a re-host — measured in the wizard; see PublishingChoiceView.)
-        Loaded += (_, _) => ListenForTheAccount(true);
+        Loaded += (_, _) => ListenForOtherActions(true);
+        Loaded += (_, _) => WriteWhatAnEarlierPageLeft();
         // Plantoir leaving the front ends an edit under way (#986).
         Loaded += (_, _) => { _window.Activated -= WindowActivated; _window.Activated += WindowActivated; };
         Unloaded += (_, _) =>
@@ -77,11 +85,24 @@ public sealed partial class CourseSettingsView : UserControl
             // What was still being typed is written as the page goes (#986).
             if (!IsLoaded) TheFieldsAreGone();
             if (!IsLoaded) LetGo();
-            else App.LogDiagnostic("Course Settings: a late Unloaded while still loaded was ignored (still listening for the Account ID)");
+            else App.LogDiagnostic("Course Settings: a late Unloaded while still loaded was ignored (still listening for other actions on the course)");
         };
     }
 
-    private bool _listeningForTheAccount;
+    private bool _listeningForOtherActions;
+    private bool _hasBeenShown;
+
+    /// <summary>
+    /// A page looks once as it appears: a change an earlier page of the
+    /// course could not write is still in its settings. One being written now
+    /// says for itself how it ended.
+    /// </summary>
+    private void WriteWhatAnEarlierPageLeft()
+    {
+        if (_hasBeenShown) return;
+        _hasBeenShown = true;
+        if (!SettingsAutosave.AnyIsWriting) _autosave.ValuesChanged();
+    }
 
     /// <summary>The Rename folder started from this page's sheet, if any (#899 W8b-20a2): what the page's going away halts.</summary>
     private FolderRenameRun? _renameRun;
@@ -102,8 +123,8 @@ public sealed partial class CourseSettingsView : UserControl
     }
 
     /// <summary>
-    /// Lets go of the static notices this view listens to (the Account ID's
-    /// and a Rename folder's). Called from Unloaded and from
+    /// Lets go of the static notices this view listens to (a Rename folder's
+    /// and an Undo's). Called from Unloaded and from
     /// <c>MainWindow.Closed</c>, which does not rely on WinUI raising Unloaded
     /// when a window closes (#899 W8b-19b review 1, MEDIUM 1). Safe twice: a
     /// second call finds nothing to let go of.
@@ -111,7 +132,7 @@ public sealed partial class CourseSettingsView : UserControl
     internal void LetGo()
     {
         _window.Activated -= WindowActivated;
-        ListenForTheAccount(false);
+        ListenForOtherActions(false);
         StopFollowingTheQuit();
     }
 
@@ -130,14 +151,12 @@ public sealed partial class CourseSettingsView : UserControl
         _followTheQuit = null;
     }
 
-    private void ListenForTheAccount(bool listen)
+    private void ListenForOtherActions(bool listen)
     {
-        if (listen == _listeningForTheAccount) return;
-        _listeningForTheAccount = listen;
-        if (listen) AppSettings.CloudflareAccountIdChanged += OnAccountChangedInSettings;
-        else AppSettings.CloudflareAccountIdChanged -= OnAccountChangedInSettings;
+        if (listen == _listeningForOtherActions) return;
+        _listeningForOtherActions = listen;
         // #899 W8b-19b2: a Rename folder's claim beginning or ending, in any
-        // window, disables or frees Save; listened to for the same lifetime.
+        // window, greys or frees the Unit word's Rename….
         if (listen) CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
         else CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
         // #949 E2b: and an Undo or Redo of this copy moving the course.
@@ -147,7 +166,6 @@ public sealed partial class CourseSettingsView : UserControl
 
     private void OnFolderRenameChanged() => DispatcherQueue?.TryEnqueue(() =>
     {
-        RefreshDirtyState();
         RefreshUnitWordButton();
         // #899 W8b-20a2: the swap beginning (or the rename ending) greys or
         // frees the sheet's Cancel.
@@ -171,11 +189,8 @@ public sealed partial class CourseSettingsView : UserControl
         AutomationProperties.SetHelpText(_renameUnitWordButton, waits ?? "");
     }
 
-    private void OnAccountChangedInSettings() => DispatcherQueue?.TryEnqueue(RefreshDirtyState);
-
     private void MarkChanged()
     {
-        RefreshDirtyState();
         HeaderName.Text = Config.CourseName;
         foreach (var (section, sample) in _fontSampleHeaders) sample.Text = SampleHeaderText(section);
         // The ONE place a change is noticed (#986): every control ends here,
@@ -336,11 +351,7 @@ public sealed partial class CourseSettingsView : UserControl
             });
             var report = await CourseConfiguration.WriteOneChangeAsync(_course, change);
             if (report.SettingsWritten.Count == 0 && report.FoldersMade.Count == 0)
-            {
-                if (!_window.IsClosed) RefreshDirtyState();
                 return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.Done);
-            }
-            Plantoir.ViewModels.WorkspaceViewModel.OtherCopiesReread(_course.ConfigFilePath, Config);
             // What was written, never what is being typed meanwhile.
             CourseConfiguration written = Config.AsLastSaved();
             foreach (var (folder, made) in report.FoldersMade)
@@ -351,35 +362,30 @@ public sealed partial class CourseSettingsView : UserControl
             ActivityTrail.Note(ActivityTrail.Event.SettingsSaved,
                 SettingsSavedLine.Compose(_course.Code, report,
                     onDisk is null ? null : SettingsSavedLine.PrintingSnapshot.From(onDisk), SettingsSavedLine.PrintingSnapshot.From(written)));
+            await Plantoir.ViewModels.WorkspaceViewModel.OtherCopiesReread(_course.ConfigFilePath, Config);
             if (_window.IsClosed) return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.Done);
 
             if (report.KeptFromElsewhere.Count > 0) BuildFormKeepingTheField();
             else ShowWhatTheFieldsHold();
-            RefreshDirtyState();
             HeaderName.Text = Config.CourseName;
             foreach (var (folder, _) in report.FoldersMade)
                 ShowFolderNotice(SpecialNames.AddCreatesTheFolder.Replace("{name}", folder.Name));
+            if (report.SettingsWritten.Count > 0) PageOnScreen?.ThePutBackThatFailedIsPast();
             // Nothing says "Saved": only what there is to do.
-            SaveStatus.Text = string.Join(" ", AfterAWrite(report, written, onDisk?.AllDeployDestinations ?? written.AllDeployDestinations));
-            SaveStatus.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+            await SayWhatThereIsToDo(report, written, onDisk?.AllDeployDestinations ?? written.AllDeployDestinations);
             return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.Done);
         }
         catch (SettingCouldNotFinishException couldNotFinish)
         {
             // The write ends once the question is answered: nothing is
             // written behind it.
-            await OfferToPutItBack(couldNotFinish, change);
-            return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.StoppedPartWay);
+            return new SettingsAutosave.Attempt(await OfferToPutItBack(couldNotFinish, change));
         }
         catch (Exception another) when (CourseConfiguration.IsRefusedForAnotherChange(another))
         {
             ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved,
                 "could not save the settings for " + _course.Code + " — " + another.Message);
-            if (!_window.IsClosed)
-            {
-                SaveStatus.Text = CourseConfiguration.SaveFailureLine(another, _course.Code);
-                SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-            }
+            OfferTryAgain(CourseConfiguration.SaveFailureLine(another, _course.Code));
             return new SettingsAutosave.Attempt(SettingsAutosave.Outcome.Refused);
         }
         catch (Exception error)
@@ -388,19 +394,86 @@ public sealed partial class CourseSettingsView : UserControl
         }
     }
 
-    /// <summary>A change could not be written, twice: the trail says so, and the page, if it is still up, shows the one alert.</summary>
+    /// <summary>
+    /// A change could not be written, twice: the trail says so, and the
+    /// course's page shows the one alert, then the row with Try Again. The
+    /// page, not this form: the field may have been left by going elsewhere.
+    /// </summary>
     private void SayTheSettingsCouldNotBeSaved(Exception error)
     {
         ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved,
             "could not save the settings for " + _course.Code + " — tried twice — " + error.Message);
-        if (_window.IsClosed || !IsLoaded) return;
-        RefreshDirtyState();
+        string title = CourseSettingsWording.CouldNotBeSavedTitle(ReferenceCourse.ShownCode(_course));
+        OfferTryAgain(title);
         _ = ShowAlertSafelyAsync(new ContentDialog
         {
-            Title = CourseSettingsWording.CouldNotBeSavedTitle(ReferenceCourse.ShownCode(_course)),
+            Title = title,
             Content = CourseSettingsWording.CouldNotBeSavedMessage,
             CloseButtonText = "OK",
         });
+    }
+
+    // ---- What the bottom of the page says (#986) ---------------------------------
+
+    /// <summary>What there is to do (<c>savingSettings.theStrip</c>).</summary>
+    private SettingsStrip _strip = SettingsStrip.Nothing;
+
+    /// <summary>Whether the bottom row is about a change still waiting to be written, so Try Again is beside it.</summary>
+    private bool _canTryAgain;
+
+    /// <summary>
+    /// This course's page now in the window, or null: this one, or the one
+    /// that took its place while its last edit was being written.
+    /// </summary>
+    private CourseSettingsView? PageOnScreen => _window.CourseSettingsOnScreen(_course);
+
+    private void Show(SettingsStrip strip)
+    {
+        _strip = strip;
+        StripText.Text = string.Join(" ", strip.Sentences);
+        Strip.Visibility = strip.Sentences.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PreviewAgainButton.Visibility = strip.OffersPreview ? Visibility.Visible : Visibility.Collapsed;
+        PreviewAgainButton.IsEnabled = strip.PreviewCanBePressed;
+    }
+
+    /// <summary>The bottom row, with Try Again beside it: <paramref name="sentence"/> until the change it is about is written.</summary>
+    private void OfferTryAgain(string sentence)
+    {
+        if (PageOnScreen is not { } page) return;
+        page.ShowNotWritten(sentence, canTryAgain: true);
+        if (!ReferenceEquals(page, this)) page._autosave.AnEarlierPageCouldNotWrite();
+    }
+
+    private void ShowNotWritten(string? sentence, bool canTryAgain)
+    {
+        _canTryAgain = canTryAgain;
+        NotWrittenText.Text = sentence ?? "";
+        NotWritten.Visibility = sentence is null ? Visibility.Collapsed : Visibility.Visible;
+        TryAgainButton.Visibility = canTryAgain ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Not Now, or a Put It Back that failed, with another change waiting behind the one that stopped.</summary>
+    private void SayAChangeStillWaits() =>
+        OfferTryAgain(PageOnScreen is { } page && page.NotWrittenText.Text.Length > 0 ? page.NotWrittenText.Text
+            : CourseSettingsWording.CouldNotBeSavedTitle(ReferenceCourse.ShownCode(_course)));
+
+    /// <summary>Every change is written: the row goes, unless it says why a Put It Back failed.</summary>
+    private void NothingToTryAgain()
+    {
+        if (_canTryAgain) ShowNotWritten(null, canTryAgain: false);
+    }
+
+    /// <summary>The next change written takes away what a Put It Back that failed said.</summary>
+    private void ThePutBackThatFailedIsPast()
+    {
+        if (!_canTryAgain) ShowNotWritten(null, canTryAgain: false);
+    }
+
+    /// <summary>Try Again: the field that has the keyboard is taken as Return takes it.</summary>
+    private void TryAgain_Click(object sender, RoutedEventArgs e)
+    {
+        TakeWhatTheEditedFieldHolds();
+        _autosave.WriteWhatWasNotWritten();
     }
 
     // ---- Excluding and re-including ---------------------------------------
@@ -911,7 +984,6 @@ public sealed partial class CourseSettingsView : UserControl
             if (answer == SettingPutBackAnswer.PutItBack)
             {
                 BuildFormKeepingTheField();
-                RefreshDirtyState();
             }
             if (stillNot is not null) ShowFolderNotice(stillNot);
         }
@@ -1058,79 +1130,6 @@ public sealed partial class CourseSettingsView : UserControl
             Config.ShowsGradeInTitle(section), Config.ShowsSectionMarker(section));
 
     private PublishingChoiceView? _publishingChoice;
-
-    /// <summary>The held-back sentence last shown beside Save, so clearing it never clears a saved confirmation.</summary>
-    private string? _heldBackShown;
-
-    /// <summary>Whether this visit's trail already says Save was held back (once per visit, #387).</summary>
-    private bool _heldBackRecorded;
-
-    private void RefreshDirtyState()
-    {
-        // #387 (mac #364 #373; savingSettings.whatEnablesSave): a destination
-        // problem holds Save back ONLY when the unsaved edit moves where the
-        // course publishes. Before, `dirty && Problem is null` meant a course
-        // whose folder is missing on this PC could not save a colour scheme,
-        // and nothing near Save said why.
-        // #899 W8b-19b2: and not while a Rename folder of the course runs
-        // (the mac's maySave), the reason said beside Save.
-        // #899 Win-37: and not while the course is renamed or restored, each
-        // with its own reason (CourseActivity.LongChangeMenuReason).
-        string? held = _window.Workspace.WorkspacePath is { } folder ? CourseActivity.LongChangeMenuReason(folder, _course.Code) : null;
-        var state = SettingsSaveState.Decide(Config, _window.Workspace.Settings.CloudflareAccountId ?? "", held is not null, held);
-        // #949 E2b (the mac's u7-12b Course.isBeingUndone): and not while an
-        // Undo or Redo of this copy moves any part of the course; greyed
-        // only, no sentence beside Save.
-        bool undoing = _window.Workspace.WorkspacePath is { } undoneIn && CourseActivity.CourseIsBeingUndone(undoneIn, _course.Code);
-        // #986: nothing holds a change back any more; Deploying says what is
-        // missing beside the control.
-        if (state.HeldBack)
-            state = state with { SaveEnabled = held is null, Check = null, Reason = null };
-        SaveButton.IsEnabled = state.SaveEnabled && !undoing;
-        RevertButton.IsEnabled = state.RevertEnabled;
-
-        if (state.Sentence is { } sentence)
-        {
-            SaveStatus.Text = sentence;
-            _heldBackShown = sentence;
-            // Never now (above): this line, its event and the contract's
-            // whatEnablesSave go with Save itself (986-b), as on the mac.
-            if (state.HeldBack && !_heldBackRecorded)
-            {
-                _heldBackRecorded = true;
-                ActivityTrail.Note(ActivityTrail.Event.SettingsSaveHeldBack, "Save held back for " + _course.Code + " (" + state.Check + ")");
-            }
-        }
-        else if (_heldBackShown is not null)
-        {
-            if (SaveStatus.Text == _heldBackShown) SaveStatus.Text = "";
-            _heldBackShown = null;
-        }
-        SaveStateChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    // ---- The menu bar's Save and Revert (#488) ------------------------------
-
-    /// <summary>Save or Revert may have changed whether it can be pressed: the menu bar re-reads them.</summary>
-    public event EventHandler? SaveStateChanged;
-
-    /// <summary>Course > Save Course Settings is live exactly when this Save button is (subjectMenus.settingsMaySave).</summary>
-    internal bool SaveIsEnabled => SaveButton.IsEnabled;
-
-    /// <summary>Course > Revert Course Settings is live exactly when this Revert button is.</summary>
-    internal bool RevertIsEnabled => RevertButton.IsEnabled;
-
-    /// <summary>The menu item (and its Ctrl+S) presses Save itself, on the button's own predicate, asked again now.</summary>
-    internal void SaveFromTheMenu()
-    {
-        if (SaveButton.IsEnabled) Save_Click(SaveButton, new RoutedEventArgs());
-    }
-
-    /// <summary>The menu item presses Revert itself, on the button's own predicate, asked again now.</summary>
-    internal void RevertFromTheMenu()
-    {
-        if (RevertButton.IsEnabled) Revert_Click(RevertButton, new RoutedEventArgs());
-    }
 
     // ---- Form ------------------------------------------------------------
 
@@ -1676,24 +1675,6 @@ public sealed partial class CourseSettingsView : UserControl
 
     // ---- Buttons ---------------------------------------------------------
 
-    private void Revert_Click(object sender, RoutedEventArgs e)
-    {
-        // Counts this copy's unsaved exclusion changes and says so on the
-        // trail before the file is read back (#348): the click lines stay,
-        // and this one says they were taken back.
-        // Refused (#874: the file could not be read just now): the edits stay
-        // in the form, and the line a Save's failure uses says so and why.
-        if (!CourseSettingsExclusions.Revert(Config, _course.Code, _course.ConfigFilePath, out string? notReverted))
-        {
-            SaveStatus.Text = notReverted ?? "";
-            SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-            return;
-        }
-        BuildForm();
-        RefreshDirtyState();
-        HeaderName.Text = Config.CourseName;
-    }
-
     /// <summary>
     /// Course Settings → Printing (#496; mac #454, <c>PrintSettingsView</c>):
     /// what a printed handout carries in its corners. Course-wide, because a
@@ -1801,160 +1782,61 @@ public sealed partial class CourseSettingsView : UserControl
         Form.Children.Add(FormBuilders.ExampleCaption(CourseSettingsWording.PrintingCaption));
     }
 
-    private async void Save_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            // Never while a Rename folder of the course is under way, in any
-            // window (#899 W8b-19a2): refused at the click, said on Save's own
-            // line, nothing written and the edits left unsaved.
-            if (_window.Workspace.WorkspacePath is { } renamingIn
-                && CourseActivity.FolderRenameRefusal(renamingIn, _course.Code) is { } renaming)
-            {
-                SaveStatus.Text = renaming;
-                SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-                return;
-            }
-            // #949 E2b: Ctrl+S past the greyed Save while an Undo moves the
-            // course writes nothing and says nothing; the edits stay unsaved.
-            if (_window.Workspace.WorkspacePath is { } undoneIn
-                && CourseActivity.CourseIsBeingUndone(undoneIn, _course.Code)) return;
-            // Where the course deployed BEFORE this Save, off disk (#347): a
-            // scheduled deploy goes where the course deploys when it RUNS, so a
-            // Save that moves or breaks one is said now, while somebody is awake.
-            // The printing settings are taken from the same read (#496): the
-            // trail line compares what the FILE said with what this Save
-            // wrote, as the mac does; unreadable compares with the defaults.
-            IReadOnlyList<CourseConfiguration.DeployDestination> before;
-            SettingsSavedLine.PrintingSnapshot? printingBefore = null;
-            try
-            {
-                var onDisk = CourseConfiguration.Load(_course.ConfigFilePath);
-                before = onDisk.AllDeployDestinations;
-                printingBefore = SettingsSavedLine.PrintingSnapshot.From(onDisk);
-            }
-            catch { before = Config.AllDeployDestinations; }
-
-            // A change still being written goes first (#986).
-            await _autosave.WhenEverythingIsWritten();
-            // ONE step on the list (#899 W8-12): one editJSON per member the
-            // Save changes, planned again up to three times when a member of
-            // its own changed meanwhile; refused, nothing is written and the
-            // edits stay unsaved, said by the failure line below.
-            var report = CourseConfiguration.SaveCourseSettings(_course);
-            // Every OTHER window's copy of this course with nothing unsaved
-            // reads the file again (#272 / mac #265); one with unsaved changes
-            // is left alone, and its own Save merges.
-            Plantoir.ViewModels.WorkspaceViewModel.OtherCopiesReread(_course.ConfigFilePath, Config);
-            BuildForm();
-            RefreshDirtyState();
-            // The mac's wording, so the two trails read the same. Declared
-            // when the trail was built and emitted by nobody until 2026-09-07.
-            // Since #272 it also says what it kept or replaced from elsewhere,
-            // and since #496 what the Save changed about printing.
-            ActivityTrail.Note(ActivityTrail.Event.SettingsSaved,
-                SettingsSavedLine.Compose(_course.Code, report, printingBefore,
-                    SettingsSavedLine.PrintingSnapshot.From(Config)));
-
-            List<string> afterSave = AfterAWrite(report, Config, before);
-            SaveStatus.Text = afterSave.Count == 0 ? "Saved ✓" : "Saved ✓ " + string.Join(" ", afterSave);
-            SaveStatus.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
-            if (afterSave.Count > 0) return;   // none of these sentences fades; they stay until the next Save
-            await Task.Delay(3000);
-            SaveStatus.Text = "";
-        }
-        catch (SettingCouldNotFinishException couldNotFinish)
-        {
-            await OfferToPutItBack(couldNotFinish);
-        }
-        catch (Exception error)
-        {
-            // The exception's message can carry a path under the teacher's
-            // home folder; LogRedactor redacts on the way IN
-            // (windowsHomeFolder, pinned by problemReportRedaction case 2).
-            // Its one known limit is pre-existing and shared with every other
-            // line: an account name with a space in it loses only its first
-            // word. The teacher's line names no file for a refused step
-            // (#899 W8c-1b, the mac's LOW A2); the trail keeps it all.
-            ActivityTrail.Note(ActivityTrail.Event.SettingsCouldNotBeSaved,
-                "could not save the settings for " + _course.Code + " — " + error.Message);
-            SaveStatus.Text = CourseConfiguration.SaveFailureLine(error, _course.Code);
-            SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-        }
-    }
-
     /// <summary>
-    /// What a write has to say, in order: a sidebar list replaced from
-    /// elsewhere, a deploy or a preview still showing the settings from before
-    /// (with Preview Again), and a deploy set for later. Nothing when there is
-    /// nothing to do.
+    /// What a write has to say, added to what the strip says that is still
+    /// true (<c>savingSettings.theStrip</c>). The deploys set for later are
+    /// read off the window's thread.
     /// </summary>
-    private List<string> AfterAWrite(CourseConfiguration.SaveReport report, CourseConfiguration written,
-                                     IReadOnlyList<CourseConfiguration.DeployDestination> before)
+    private async Task SayWhatThereIsToDo(CourseConfiguration.SaveReport report, CourseConfiguration written,
+                                          IReadOnlyList<CourseConfiguration.DeployDestination> before)
     {
-        IReadOnlyList<string> aboutScheduled = Array.Empty<string>();
-        string? workingFolder = Path.GetDirectoryName(Path.GetDirectoryName(_course.DirectoryPath));
-        if (workingFolder is not null)
+        if (Path.GetDirectoryName(Path.GetDirectoryName(_course.DirectoryPath)) is not { } workingFolder) return;
+        var course = new Course(_course.Code, _course.DirectoryPath, written);
+        var (stillToCome, aboutScheduled) = await Task.Run<(IReadOnlyList<(int Section, DateTime Moment)>, IReadOnlyList<SettingsStrip.ScheduledDeploy>)>(() =>
         {
             try
             {
-                aboutScheduled = Plantoir.Core.Assist.ScheduledRun.WhatASaveSays(
-                    Plantoir.Core.Assist.ScheduledRun.StillToCome(workingFolder, _course.Code),
-                    new Course(_course.Code, _course.DirectoryPath, written), before,
-                    AppSettings.Load().CloudflareAccountId);
+                var toCome = Plantoir.Core.Assist.ScheduledRun.StillToCome(workingFolder, course.Code);
+                return (toCome, Plantoir.Core.Assist.ScheduledRun.AfterAWrite(toCome, course, before, AppSettings.Load().CloudflareAccountId));
             }
-            catch { aboutScheduled = Array.Empty<string>(); }
-        }
-
-        // specialNames.settingsSaveReplacedSidebarChange comes FIRST among
-        // the after-Save sentences (#272): the last Save wins for the whole
-        // list, but said.
-        var afterSave = new List<string>();
-        if (report.ReplacedChangesFromElsewhere.Contains("hidden")) afterSave.Add(CourseConfiguration.SaveReplacedSidebarChange);
-        // A Save never reaches a running preview or publish (#272): say
-        // which, and offer Preview Again for a preview. A publish wins
-        // over a preview: it is the one that sends the old settings out.
-        PreviewAgainButton.Visibility = Visibility.Collapsed;
-        if (workingFolder is not null && CourseActivity.IsPublishing(workingFolder, _course.Code))
-        {
-            afterSave.Add(SavedSettings.SavedWhilePublishing);
-        }
-        else if (OpenPreviewsOfThisCourse().Count > 0)
-        {
-            afterSave.Add(SavedSettings.SavedWhilePreviewing);
-            PreviewAgainButton.IsEnabled = true;
-            PreviewAgainButton.Visibility = Visibility.Visible;
-        }
-        afterSave.AddRange(aboutScheduled);
-        return afterSave;
+            catch (Exception error)
+            {
+                App.LogDiagnostic($"Course Settings: the deploys set for later could not be read: {error.Message}");
+                return (Array.Empty<(int, DateTime)>(), Array.Empty<SettingsStrip.ScheduledDeploy>());
+            }
+        });
+        if (PageOnScreen is not { } page) return;
+        // A running deploy comes before a preview: it is the one that sends
+        // the earlier settings out, and no preview starts beside it.
+        var running = CourseActivity.IsPublishing(workingFolder, _course.Code) ? SettingsStrip.WhatIsRunning.ADeploy
+            : OpenPreviewsOfThisCourse().Count > 0 ? SettingsStrip.WhatIsRunning.APreview : SettingsStrip.WhatIsRunning.Nothing;
+        // The sidebar list (#272): the last write wins for the whole of it, but said.
+        var latest = new SettingsStrip(report.ReplacedChangesFromElsewhere.Contains("hidden"), aboutScheduled.ToImmutableList(), running);
+        // The settings may have been read again since the write, by an Undo.
+        IReadOnlyList<string> goesTo = SettingsStrip.DestinationsOf(page.Config.AsLastSaved());
+        page.Show(page._strip.Then(latest, stillToCome, goesTo).KeepingDeploysTo(goesTo));
     }
 
     /// <summary>
     /// Stopped part way and not finished at once (#899 W8c-1b): the one alert
-    /// (its offer line is already on the trail), the edits left unsaved; a
-    /// failed Put It Back says Save's line, naming no file.
+    /// (its offer line is already on the trail). Not Now leaves the change on
+    /// screen, and what waits behind it to Try Again; a Put It Back that
+    /// failed says so, naming no file.
     /// </summary>
-    /// <param name="change">The finished change that stopped (#986): only its settings go back. Null for Save's.</param>
-    private async Task OfferToPutItBack(SettingCouldNotFinishException couldNotFinish, SettingsAutosave.Change? change = null)
+    /// <param name="change">The finished change that stopped (#986): only its settings go back.</param>
+    private async Task<SettingsAutosave.Outcome> OfferToPutItBack(SettingCouldNotFinishException couldNotFinish, SettingsAutosave.Change change)
     {
         SettingPutBackAnswer answer = await AnswerOrTheWindowGone(couldNotFinish.Offer);
         // What was typed as the alert came up is the setting's before the file is read again.
         if (!_window.IsClosed) TakeWhatTheEditedFieldHolds();
-        string? stillNot = change is null
-            ? SettingPutBack.AnswerForASave(answer, couldNotFinish.Offer, _course)
-            : SettingPutBack.AnswerForAChange(answer, couldNotFinish.Offer, _course, change);
-        if (_window.IsClosed) return;
-        if (answer == SettingPutBackAnswer.PutItBack)
-        {
-            BuildFormKeepingTheField();
-            RefreshDirtyState();
-            HeaderName.Text = Config.CourseName;
-        }
-        if (stillNot is not null)
-        {
-            SaveStatus.Text = stillNot;
-            SaveStatus.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-        }
+        string? stillNot = SettingPutBack.AnswerForAChange(answer, couldNotFinish.Offer, _course, change);
+        // With the window gone nobody can press Try Again: what waits is written now.
+        if (_window.IsClosed) return SettingsAutosave.Outcome.StoppedPartWay;
+        PageOnScreen?.ShowNotWritten(stillNot, canTryAgain: false);
+        if (answer != SettingPutBackAnswer.PutItBack) return SettingsAutosave.Outcome.LeftAsItStopped;
+        PageOnScreen?.BuildFormKeepingTheField();
+        if (PageOnScreen is { } page) page.HeaderName.Text = Config.CourseName;
+        return stillNot is null ? SettingsAutosave.Outcome.StoppedPartWay : SettingsAutosave.Outcome.LeftAsItStopped;
     }
 
     /// <summary>
@@ -1976,11 +1858,11 @@ public sealed partial class CourseSettingsView : UserControl
         finally { _window.Closed -= WindowGone; }
     }
 
-    /// <summary>The Put It Back alert's show (#899 W8c-1b): on this view's root, an exception logged and answered as no answer (Not Now).</summary>
+    /// <summary>An alert's show (#899 W8c-1b), on the course's page, whichever of its forms asked (#986): an exception logged and answered as no answer (Not Now).</summary>
     private async Task<ContentDialogResult?> ShowAlertSafelyAsync(ContentDialog dialog)
     {
-        if (_window.IsClosed || XamlRoot is null) return null;
-        dialog.XamlRoot = XamlRoot;
+        if ((PageOnScreen ?? this).XamlRoot is not { } root || _window.IsClosed) return null;
+        dialog.XamlRoot = root;
         try { return await dialog.ShowAsync(); }
         catch (Exception ex)
         {
@@ -2000,10 +1882,10 @@ public sealed partial class CourseSettingsView : UserControl
     }
 
     /// <summary>
-    /// Preview Again (#272 / mac #265): stop and start every open preview of
-    /// this course, in whichever window shows it, so it bakes in what was just
-    /// saved. Removes only the preview sentence; a replaced-sidebar sentence
-    /// stays. When none is open any more the button stays, disabled, with
+    /// Preview, in the strip (#272 / mac #265): stop and start every open
+    /// preview of this course, in whichever window shows it, so it bakes in
+    /// what was just written. Removes only the preview sentence. When none is
+    /// open any more the button stays, disabled, with
     /// settingsPreviewAgainNothingOpen.
     /// </summary>
     private async void PreviewAgain_Click(object sender, RoutedEventArgs e)
@@ -2011,8 +1893,7 @@ public sealed partial class CourseSettingsView : UserControl
         var open = OpenPreviewsOfThisCourse();
         if (open.Count == 0)
         {
-            PreviewAgainButton.IsEnabled = false;
-            SaveStatus.Text = SaveStatus.Text.Replace(SavedSettings.SavedWhilePreviewing, SavedSettings.PreviewAgainNothingOpen);
+            Show(_strip.OnceThePreviewStopped());
             ActivityTrail.Note(ActivityTrail.Event.PreviewAgainAfterSettingsSaved,
                 "Preview Again pressed in Course Settings for " + _course.Code + ": no preview was still open");
             return;
@@ -2042,9 +1923,7 @@ public sealed partial class CourseSettingsView : UserControl
             await notReadyWindow.RefusedWhileTheFolderIsGettingReady(notReadyFolder, "Cannot Preview Yet");
             return;
         }
-        SaveStatus.Text = SaveStatus.Text.Replace(" " + SavedSettings.SavedWhilePreviewing, "")
-                                         .Replace(SavedSettings.SavedWhilePreviewing, "");
-        PreviewAgainButton.Visibility = Visibility.Collapsed;
+        Show(_strip.WithoutPreview());
         ActivityTrail.Note(ActivityTrail.Event.PreviewAgainAfterSettingsSaved,
             "Preview Again pressed in Course Settings for " + _course.Code + ": rebuilt section(s) " +
             string.Join(", ", open.Select(lease => lease.SectionNumber).Distinct().OrderBy(n => n)));

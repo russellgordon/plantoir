@@ -365,7 +365,7 @@ public class CourseConfigurationTests
     /// <summary>
     /// Choosing a folder and then Netlify again, on a course whose settings
     /// never named a destination, leaves nothing to save (bundle 11: found by
-    /// CourseSettingsSaveUiTests through the real window — "netlify" written
+    /// a window test through the real window — "netlify" written
     /// over an ABSENT key read as a change, so Revert stayed on).
     /// </summary>
     [Fact]

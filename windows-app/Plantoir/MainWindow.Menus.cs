@@ -102,8 +102,6 @@ public sealed partial class MainWindow
         Add(course, CopyPageWording.Templates["menuItem"], "courseCopyAPage", Item.CopyAPage,
             Key(VirtualKey.K, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, "Ctrl+Shift+K"));
         course.Add(new MenuFlyoutSeparator());
-        Add(course, "Save Course Settings", "courseSaveSettings", Item.SaveCourseSettings, Key(VirtualKey.S, VirtualKeyModifiers.Control, "Ctrl+S"));
-        Add(course, "Revert Course Settings", "courseRevertSettings", Item.RevertCourseSettings);
         course.Add(new MenuFlyoutSeparator());
         // "Rename": no "Course", no ellipsis (mac #491 item 8). It opens a
         // dialog here, but the name is the command's, and a second word for it
@@ -419,8 +417,6 @@ public sealed partial class MainWindow
         {
             case Item.OpenWorkingFolder: OpenWorkingFolder_Click(this, new RoutedEventArgs()); return;
             case Item.ReloadCourses: ReloadCoursesFromTheMenu(); return;
-            case Item.SaveCourseSettings: (DetailHost.Content as CourseSettingsView)?.SaveFromTheMenu(); return;
-            case Item.RevertCourseSettings: (DetailHost.Content as CourseSettingsView)?.RevertFromTheMenu(); return;
             case Item.Preview: detail?.PressPreview(opposite: false); return;
             case Item.Deploy: detail?.PressDeploy(); return;
             case Item.OpenInBrowser: detail?.PressOpenInBrowser(); return;
@@ -508,7 +504,6 @@ public sealed partial class MainWindow
         bool copying = folder is not null && code is not null &&
                        (WorkLease.IsHeld(folder, code, WorkLease.Copying) || SidebarPane.IsZipping(folder, code));
         var detail = row == Row.Section && isTheSelection ? SelectedSectionDetail() : null;
-        var settings = row == Row.Course && isTheSelection ? DetailHost.Content as CourseSettingsView : null;
         bool assisting = folder is not null && course is not null && CourseActivity.IsAssisting(folder, course.Code);
         // #949 E2b (the mac's u7-12b): an Undo or Redo of this copy moving
         // the course, or this section of it, greys what would start there,
@@ -548,8 +543,6 @@ public sealed partial class MainWindow
                 ? new HashSet<SubjectMenuRules.ReviseTarget> { SubjectMenuRules.ReviseTarget.Claude, SubjectMenuRules.ReviseTarget.Codex, SubjectMenuRules.ReviseTarget.LocalAssistant }
                 : new HashSet<SubjectMenuRules.ReviseTarget>(),
             ObsidianInstalled = FolderActions.ObsidianIsInstalled,
-            SettingsMaySave = settings?.SaveIsEnabled == true,
-            SettingsMayRevert = settings?.RevertIsEnabled == true,
             PreviewButtonEnabled = detail?.PreviewButtonIsEnabled == true,
             DeployButtonEnabled = detail?.DeployButtonIsEnabled == true,
             PreviewIsShowing = detail?.HasPreview == true,

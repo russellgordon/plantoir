@@ -3,6 +3,7 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
 using FlaUI.Core.WindowsAPI;
+using Plantoir.Core.Models;
 
 namespace Plantoir.UiTests;
 
@@ -58,6 +59,10 @@ public class CourseSettingsAutosaveUiTests
         Thread.Sleep(2000);   // TextChanged arrives late in WinUI (plan review L9)
         Assert.Equal(opened, Bytes(path));
 
+        // No Save, no Revert, and nothing said: there is nothing to do.
+        foreach (string gone in new[] { "saveButton", "revertButton", "settingsStrip", "previewAgainButton", "settingsNotWritten", "settingsTryAgainButton" })
+            Assert.Null(app.FindOrNull(gone, TimeSpan.Zero));
+
         // A switch: at once.
         app.Find("printBlank_class_number", "the Class # switch").AsToggleButton().Toggle();
         Assert.True(Retry.WhileFalse(() => Bytes(path).Contains("class_number"), Patience).Result, "the switch never reached the file");
@@ -86,5 +91,28 @@ public class CourseSettingsAutosaveUiTests
         Type(app, "Typed as it closed");
         app.Window.Close();
         Assert.True(Retry.WhileFalse(() => Name(path) == "Typed as it closed", Patience).Result, "closing the window lost what was typed");
+    }
+
+    /// <summary>A write that really fails, twice: the alert, then the row with Try Again, which writes the change once the file can be written.</summary>
+    [UiFact]
+    public void AChangeThatCouldNotBeWrittenKeepsTryAgainUntilItIs()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        string path = ConfigPath(app);
+        app.SelectCourse(Code);
+        var toggle = app.Find("printBlank_class_number", "the Class # switch").AsToggleButton();
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))   // read by others, never replaced
+        {
+            toggle.Toggle();
+            var alert = Retry.WhileNull(() => app.OpenDialog(), TimeSpan.FromSeconds(60)).Result;
+            Assert.True(alert is not null, "the failed write was not said");
+            Assert.Contains(CourseSettingsWording.CouldNotBeSavedMessage, string.Join(" ", DrivenApp.TextsUnder(alert!)));
+            MenuBar.CloseDialog(app);
+            Assert.NotNull(app.Find("settingsNotWritten", "the row for a change not written"));
+        }
+        Assert.DoesNotContain("class_number", Bytes(path));
+        app.Find("settingsTryAgainButton", "Try Again").AsButton().Invoke();
+        Assert.True(Retry.WhileFalse(() => Bytes(path).Contains("class_number"), Patience).Result, "Try Again wrote nothing");
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("settingsTryAgainButton", TimeSpan.Zero) is null, Patience).Result, "the row stayed once the change was written");
     }
 }

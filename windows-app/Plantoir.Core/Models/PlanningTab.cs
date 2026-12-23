@@ -45,9 +45,6 @@ public static class PlanningTab
     /// <summary>One reading of the planning folder: the plans, and what the popup offers.</summary>
     public sealed record Look(IReadOnlyList<UnitPlans.Plan> Plans, IReadOnlyList<Choice> Choices);
 
-    /// <summary>Where the page goes after Course ▸ Save on Planning (<c>saveOnPlanning</c>).</summary>
-    public enum AfterSave { StaysOnPlanning, ShowsSettings }
-
     /// <summary>The page every choice opens, inside its folder.</summary>
     public const string PageName = "index.html";
 
@@ -150,14 +147,6 @@ public static class PlanningTab
         return new Look(reading.Plans, Choices(reading.Plans, coursePage, withAPage));
     }
 
-    /// <summary>
-    /// <c>saveOnPlanning</c>: saved with nothing more to say stays on Planning
-    /// (its "Saved ✓" shown there); a refusal, a failure or a notice to read
-    /// goes to Settings, where the form says its own sentence.
-    /// </summary>
-    public static AfterSave AfterASave(bool problem, bool notice) =>
-        problem || notice ? AfterSave.ShowsSettings : AfterSave.StaysOnPlanning;
-
     // ---- The trail (activityTrail.mustRecord "looked at a course's unit plans") --
 
     /// <summary>
@@ -226,7 +215,6 @@ public static class PlanningTabWording
     public const string EmptyDescription =
         "Plan a unit with an assistant: a calendar across your sections, lesson cards, each day's materials, "
         + "assessment drafts and a curriculum correlation. Once it is built, the plan shows here.";
-    public const string RevertOnPlanning = "Revert works on the Settings tab, where the changes are shown.";
     public const string CannotShowTitle = "Unit Plans Can’t Be Shown";
     public const string CannotShowDescriptionTemplate =
         "Plantoir could not get ready to show unit plans on this {machine}. Quitting Plantoir and opening it again may be enough.";
@@ -261,7 +249,6 @@ public static class PlanningTabWording
         ["reload"] = Reload,
         ["emptyTitle"] = EmptyTitle,
         ["emptyDescription"] = EmptyDescription,
-        ["revertOnPlanning"] = RevertOnPlanning,
         ["cannotShowTitle"] = CannotShowTitle,
         ["cannotShowDescription"] = CannotShowDescriptionTemplate,
         ["openInBrowser"] = OpenInBrowser,

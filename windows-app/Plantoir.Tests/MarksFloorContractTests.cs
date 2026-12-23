@@ -133,7 +133,7 @@ public class MarksFloorContractTests : IDisposable
 /// <c>shared-rules.json</c> → <c>excludedItems.matching</c> and
 /// <c>excludedItems.recordedOnClick</c> (#348). The click cases are played
 /// through <see cref="CourseSettingsExclusions"/>, which is what the page's
-/// list editors and Revert button call, reading the trail back.
+/// list editors call, reading the trail back.
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public class ExcludedItemsContractTests : IDisposable
@@ -261,14 +261,12 @@ public class ExcludedItemsContractTests : IDisposable
                 CourseSettingsExclusions.RecordReInclusion(config, "TEST", ScopeOf(list),
                     list.EndsWith("files", StringComparison.Ordinal) ? "file" : "folder", item);
             }
-            else if (step["revert"] is not null) CourseSettingsExclusions.Revert(config, "TEST", configPath);
             else if (step["save"] is not null || step["addSection"] is not null) config.Write(configPath);
         }
 
         var seen = (File.Exists(trail) ? File.ReadAllLines(trail) : Array.Empty<string>())
             .Where(line => line.Contains(": removed the ", StringComparison.Ordinal)
-                           || line.Contains(" back to this course's site", StringComparison.Ordinal)
-                           || line.Contains(": Revert put back ", StringComparison.Ordinal))
+                           || line.Contains(" back to this course's site", StringComparison.Ordinal))
             .ToList();
         var expected = c["expect"]!.AsArray();
         var problems = new List<string>();
@@ -279,20 +277,18 @@ public class ExcludedItemsContractTests : IDisposable
             var e = expected[i]!;
             string line = seen[i];
             // A trail line carries the sentence, not the event's name: each app
-            // words its lines itself, and only event, scope, kind, name and
-            // count are pinned. The three sentences CourseSettingsExclusions writes:
+            // words its lines itself, and only event, scope, kind and name
+            // are pinned. The two sentences CourseSettingsExclusions writes:
             string eventWording = e["event"]!.ToString() switch
             {
                 "item excluded" => ": removed the ",
                 "item re-included" => " back to this course's site",
-                "exclusions reverted" => ": Revert put back ",
                 var other => "<unknown event " + other + ">",
             };
             bool ok = line.Contains(eventWording, StringComparison.Ordinal)
                 && (e["name"] is null || line.Contains($"“{e["name"]}”", StringComparison.Ordinal))
                 && (e["kind"] is null || line.Contains($" {e["kind"]} “", StringComparison.Ordinal))
-                && (e["scope"] is null || line.Contains(CourseConfiguration.ScopeInWords(e["scope"]!.ToString()), StringComparison.Ordinal))
-                && (e["count"] is null || line.Contains($"put back {e["count"]} unsaved", StringComparison.Ordinal));
+                && (e["scope"] is null || line.Contains(CourseConfiguration.ScopeInWords(e["scope"]!.ToString()), StringComparison.Ordinal));
             if (!ok) problems.Add($"{name}: line {i + 1} \"{line}\" is not {e.ToJsonString()}");
         }
         return problems;

@@ -23,6 +23,8 @@ public sealed class SettingsAutosaveTests : IDisposable
     private readonly List<Exception> _alerts = new();
     private readonly List<CourseConfiguration.SaveReport> _reports = new();
     private readonly Queue<Exception> _failures = new();
+    /// <summary>What the page was told of Try Again: true, a change still waits after Not Now; false, everything is written.</summary>
+    private readonly List<bool> _tryAgain = new();
     /// <summary>What a write answers instead of being made, one each, first first.</summary>
     private readonly Queue<Func<Task<SettingsAutosave.Attempt>>> _answers = new();
     /// <summary>Every change handed to a write, in order.</summary>
@@ -78,10 +80,17 @@ public sealed class SettingsAutosaveTests : IDisposable
             lines.Add($"  \"{property.Name}\": {property.Value.ToString(Newtonsoft.Json.Formatting.None)}");
         File.WriteAllText(ConfigPath, "{\n" + string.Join(",\n", lines) + "\n}\n");
         _course = new Course("ICS3U", CourseFolder, CourseConfiguration.Load(ConfigPath));
+        OpenThePage();
+    }
+
+    /// <summary>A page over the course as it is now, its unwritten changes included.</summary>
+    private void OpenThePage()
+    {
         Course course = _course;
         _autosave = new SettingsAutosave(() => course.Configuration.Values, () => course.Configuration.LastReadOrWritten(),
             change => Write(course, change), _alerts.Add,
-            () => CourseActivity.UntilNothingElseChangesTheCourse(Folder, "ICS3U"), _ => _pause.Task);
+            () => CourseActivity.UntilNothingElseChangesTheCourse(Folder, "ICS3U"), _ => _pause.Task,
+            stillWaits: () => _tryAgain.Add(true), everythingIsWritten: () => _tryAgain.Add(false));
     }
 
     private async Task<SettingsAutosave.Attempt> Write(Course course, SettingsAutosave.Change change)
@@ -217,6 +226,9 @@ public sealed class SettingsAutosaveTests : IDisposable
         });
 
         Assert.Equal(4, Steps().Count);
+        // Each write is handed its own setting alone: what is being written
+        // and what waits count as made already.
+        Assert.Equal(new[] { "locale", "show_reading_time", "locale", "locale" }, _asked.Select(change => string.Join(",", change.Keys)));
         Assert.Equal("en-US", (string?)OnDisk()["locale"]);
         Assert.Equal("en-US", (string?)Values["locale"]);
         Assert.True((bool)OnDisk()["show_reading_time"]!);
@@ -276,7 +288,7 @@ public sealed class SettingsAutosaveTests : IDisposable
     public void ThePageIsNeverLeftOnACourseThatWasReadAgain()
     {
         string menu = AppSource("MainWindow.EditMenu.cs");
-        Assert.Matches(@"ReferenceEquals\(listed, settings\.Course\)\) settings\.ShowTheUndoResult\(\);\s*else\s*\{\s*DetailHost\.Content = null;\s*ShowDetailForSelection\(\);", menu);
+        Assert.Matches(@"ReferenceEquals\(listed, settings\.Course\)\) settings\.ShowTheSettingsReadAgain\(\);\s*else\s*\{\s*DetailHost\.Content = null;\s*ShowDetailForSelection\(\);\s*CourseSettingsOnScreen\(settings\.Course\)\?\.TakeTheStripFrom\(settings\);", menu);
         Assert.Contains("private readonly SettingsAutosave _autosave;", View);
     }
 
@@ -518,11 +530,148 @@ public sealed class SettingsAutosaveTests : IDisposable
     [Fact]
     public void ThePageAsksBeforeTheWriteEndsAndPutsBackOnlyTheStoppedChange()
     {
-        Assert.Contains("await OfferToPutItBack(couldNotFinish, change);", View);
-        Assert.DoesNotContain("_ = OfferToPutItBack(", View);
+        Assert.Contains("Attempt(await OfferToPutItBack(couldNotFinish, change));", View);
         Assert.Contains("SettingPutBack.AnswerForAChange(answer, couldNotFinish.Offer, _course, change)", View);
         // A question whose window closed never holds a quit.
         Assert.Contains("_window.Closed += WindowGone;", View);
+    }
+
+    // ---- Try Again (986-b) ----------------------------------------------------------------------
+
+    [Fact]
+    public async Task ARefusedChangeWaitsForTryAgainWithNothingElseChanged()
+    {
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Refused));
+        await InTheWindow(() => Set("locale", "en-CA"));
+        Assert.True(_autosave.HasSomethingToTryAgain);
+        Assert.Empty(_tryAgain);
+
+        await InTheWindow(() => _autosave.WriteWhatWasNotWritten());
+
+        Assert.Equal("en-CA", (string?)OnDisk()["locale"]);
+        Assert.Single(Steps());
+        Assert.False(_autosave.HasSomethingToTryAgain);
+        Assert.Contains(false, _tryAgain);
+        Assert.Empty(_alerts);
+    }
+
+    [Fact]
+    public async Task AFailedChangeWaitsForTryAgainThoughAnotherIsWrittenAndItsFieldHasTheKeyboard()
+    {
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Failed));
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Failed));
+        await InTheWindow(() =>
+        {
+            _autosave.EditBegan("name", "course_name");
+            Set("course_name", "Typed");
+            _autosave.EditEnded("name");   // Return: the field keeps the keyboard
+        });
+        Assert.Single(_alerts);
+
+        await InTheWindow(() => Set("show_reading_time", true));
+        Assert.True((bool)OnDisk()["show_reading_time"]!);
+        Assert.True(_autosave.HasSomethingToTryAgain);
+        Assert.Empty(_tryAgain);
+
+        await InTheWindow(() => { Set("course_name", "Typed on"); _autosave.WriteWhatWasNotWritten(); });
+        Assert.Equal("Typed on", (string?)OnDisk()["course_name"]);
+        Assert.False(_autosave.HasSomethingToTryAgain);
+        Assert.Single(_alerts);
+    }
+
+    [Fact]
+    public async Task TryAgainThatFailsAgainSaysSoAgainAndStillWaits()
+    {
+        for (int i = 0; i < 4; i++) _answers.Enqueue(Ends(SettingsAutosave.Outcome.Failed));
+        await InTheWindow(() => Set("locale", "en-CA"));
+        await InTheWindow(() => _autosave.WriteWhatWasNotWritten());
+        Assert.Equal(2, _alerts.Count);
+        Assert.True(_autosave.HasSomethingToTryAgain);
+        Assert.Empty(_tryAgain);
+    }
+
+    [Fact]
+    public async Task AControlPutBackToWhatTheFileHoldsLeavesNothingToTryAgain()
+    {
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Refused));
+        await InTheWindow(() => Set("locale", "en-CA"));
+        Assert.True(_autosave.HasSomethingToTryAgain);
+        await InTheWindow(() => Set("locale", "en-US"));
+        Assert.False(_autosave.HasSomethingToTryAgain);
+        Assert.Equal(false, _tryAgain.LastOrDefault(true));
+        Assert.Empty(Steps());
+    }
+
+    [Theory]
+    [InlineData(SettingsAutosave.Outcome.StoppedPartWay)]    // Put It Back
+    [InlineData(SettingsAutosave.Outcome.LeftAsItStopped)]   // Not Now
+    public async Task WhatWaitedBehindAStopIsWrittenAfterPutItBackAndByTryAgainAfterNotNow(SettingsAutosave.Outcome answer)
+    {
+        _answers.Enqueue(() =>
+        {
+            Set("locale", "en-CA");   // finished while the question is up
+            if (answer == SettingsAutosave.Outcome.StoppedPartWay) Values["show_reading_time"] = false;
+            return Task.FromResult(new SettingsAutosave.Attempt(answer));
+        });
+        await InTheWindow(() => Set("show_reading_time", true));
+
+        bool notNow = answer == SettingsAutosave.Outcome.LeftAsItStopped;
+        Assert.Equal(notNow ? "en-US" : "en-CA", (string?)OnDisk()["locale"]);
+        Assert.Equal(notNow, _autosave.HasSomethingToTryAgain);
+        Assert.Equal(notNow, _tryAgain.Contains(true));
+
+        await InTheWindow(() => _autosave.WriteWhatWasNotWritten());
+        Assert.Equal("en-CA", (string?)OnDisk()["locale"]);
+        Assert.False((bool)OnDisk()["show_reading_time"]!);   // the stopped change is the teacher's to make again
+        Assert.False(_autosave.HasSomethingToTryAgain);
+    }
+
+    [Fact]
+    public async Task AfterAnUndoOfAnotherChangeAChangeNotWrittenStillWaitsForTryAgain()
+    {
+        await InTheWindow(() => Set("show_reading_time", true));
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Refused));
+        await InTheWindow(() => Set("locale", "en-CA"));
+        Assert.Equal(UndoOutcomeKind.Undone, Door().Undo().Kind);
+        // The course is read again, its unwritten change kept, as Undo keeps it.
+        _course = Assert.Single(CourseRereading.KeepingUnsavedEdits([new Course("ICS3U", CourseFolder, CourseConfiguration.Load(ConfigPath))], [_course]));
+        await InTheWindow(() => _autosave.SettingsWereReadAgain());
+        Assert.True(_autosave.HasSomethingToTryAgain);
+
+        await InTheWindow(() => _autosave.WriteWhatWasNotWritten());
+        Assert.Equal("en-CA", (string?)OnDisk()["locale"]);
+        Assert.False((bool)OnDisk()["show_reading_time"]!);
+    }
+
+    [Fact]
+    public async Task ThePageThatTookAnothersPlaceTriesItsChangeAgain()
+    {
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Refused));
+        await InTheWindow(() => Set("locale", "en-CA"));
+        OpenThePage();
+        Assert.False(_autosave.HasSomethingToTryAgain);
+        await InTheWindow(() => _autosave.AnEarlierPageCouldNotWrite());
+        Assert.True(_autosave.HasSomethingToTryAgain);
+        await InTheWindow(() => _autosave.WriteWhatWasNotWritten());
+        Assert.Equal("en-CA", (string?)OnDisk()["locale"]);
+    }
+
+    /// <summary>What no model test sees: the row, its button, the alerts on the course's page, and no trace of Save or Revert.</summary>
+    [Fact]
+    public void ThePageOffersTryAgainAndHasNoSaveAndNoRevert()
+    {
+        string page = AppSource("Views", "CourseSettingsView.xaml");
+        Assert.DoesNotContain("saveButton", page);
+        Assert.DoesNotContain("revertButton", page);
+        Assert.Contains("settingsTryAgainButton", page);
+        Assert.Contains("TryAgainButton.Content = RestoreWholeCourseWording.TryAgainButton;", View);
+        Assert.Contains("PreviewAgainButton.Content = SavedSettings.PreviewButton;", View);
+        Assert.Contains("stillWaits: SayAChangeStillWaits,", View);
+        Assert.Contains("everythingIsWritten: NothingToTryAgain);", View);
+        Assert.Contains("(PageOnScreen ?? this).XamlRoot", View);
+        Assert.DoesNotContain("CourseSettings,", AppSource("MainWindow.Menus.cs"));
+        // Nothing here asks the disk about the deploy folder.
+        Assert.DoesNotContain("DeployFolderProblem", View);
     }
 
     // ---- Two windows on one course (the review's M2) -------------------------------------------

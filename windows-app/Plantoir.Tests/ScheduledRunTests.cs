@@ -219,7 +219,7 @@ public class ScheduledRunTests : IDisposable
                 var scheduled = (c["scheduled"] as JsonArray)?.Select(s => (s!.GetValue<int>(), moment)).ToList()
                                 ?? new List<(int, DateTime)>();   // scheduledElsewhere: another folder's alarm, never here
 
-                var said = ScheduledRun.WhatASaveSays(scheduled, course, before, savedGiven["cloudflareAccountID"]?.ToString() ?? "");
+                var said = ScheduledRun.AfterAWrite(scheduled, course, before, savedGiven["cloudflareAccountID"]?.ToString() ?? "").Select(deploy => deploy.Sentence).ToList();
 
                 var expect = c["expect"]!.AsArray().Select(e => e!.ToString()).ToList();
                 Assert.True(expect.Count == said.Count, $"\"{c["name"]}\": said {said.Count}");
@@ -247,14 +247,14 @@ public class ScheduledRunTests : IDisposable
             Directory.CreateDirectory(site);
             var toFolder = new Course("ICS3U", dir, CourseConfiguration.FromBytes(System.Text.Encoding.UTF8.GetBytes(
                 new JsonObject { ["deploy_target"] = "local_folder", ["deploy_folder_path"] = site }.ToJsonString())));
-            var goes = ScheduledRun.WhatASaveSays([(1, moment)], toFolder, [new("netlify", "")], "");
+            var goes = ScheduledRun.AfterAWrite([(1, moment)], toFolder, [new("netlify", "")], "").Select(deploy => deploy.Sentence).ToList();
             Assert.Equal(names["settingsSaveScheduledDeployGoesWhereTheCourseDeploysNow"]!["message"]!.ToString()
                              .Replace("{section}", "1").Replace("{moment}", when).Replace("{destinations}", site),
                          Assert.Single(goes));
 
             var toCloudflare = new Course("ICS3U", dir, CourseConfiguration.FromBytes(System.Text.Encoding.UTF8.GetBytes(
                 new JsonObject { ["deploy_target"] = "cloudflare_pages" }.ToJsonString())));
-            var cannot = ScheduledRun.WhatASaveSays([(1, moment)], toCloudflare, [new("netlify", "")], "");
+            var cannot = ScheduledRun.AfterAWrite([(1, moment)], toCloudflare, [new("netlify", "")], "").Select(deploy => deploy.Sentence).ToList();
             Assert.Equal(names["settingsSaveScheduledDeployCannotGoAheadAsSetNow"]!["message"]!.ToString()
                              .Replace("{section}", "1").Replace("{moment}", when)
                              .Replace("{reason}", ScheduledRun.ReasonClause(new ScheduledDeploy.Refusal("cloudflareAccountMissing"))),

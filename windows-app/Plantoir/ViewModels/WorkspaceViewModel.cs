@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
 using Plantoir.Services;
@@ -26,29 +27,28 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
     private static readonly List<WorkspaceViewModel> _windowModels = new();
 
     /// <summary>
-    /// After a Save of one course's settings: every OTHER window's copy of
-    /// that course (the same file) with nothing unsaved reads it again
-    /// (#272 / mac #265, <c>savingSettings.rule</c>).
+    /// After a write of one course's settings: every OTHER window's copy of
+    /// that course (the same file) with nothing unwritten reads it again
+    /// (#272 / mac #265, <c>savingSettings.rule</c>), off the window's thread,
+    /// and its page shows it.
     /// </summary>
-    public static bool AnyCopyHasUnsavedChanges(string configPath) =>
-        _windowModels.ToList().SelectMany(model => model.Courses).Any(course =>
-            string.Equals(Path.GetFullPath(course.ConfigFilePath), Path.GetFullPath(configPath),
-                          StringComparison.OrdinalIgnoreCase) &&
-            course.Configuration.HasUnsavedChanges);
-
-    public static void OtherCopiesReread(string configPath, CourseConfiguration saved)
+    public static async Task OtherCopiesReread(string configPath, CourseConfiguration written)
     {
         foreach (var model in _windowModels.ToList())
         {
-            foreach (var course in model.Courses)
+            foreach (var course in model.Courses.ToList())
             {
-                if (ReferenceEquals(course.Configuration, saved)) continue;
+                if (ReferenceEquals(course.Configuration, written)) continue;
                 if (!string.Equals(Path.GetFullPath(course.ConfigFilePath), Path.GetFullPath(configPath),
                                    StringComparison.OrdinalIgnoreCase)) continue;
-                course.Configuration.RereadIfNothingUnsaved(course.ConfigFilePath);
+                if (await course.Configuration.RereadIfNothingUnsavedAsync(course.ConfigFilePath)) model.SettingsReadAgain?.Invoke(course);
             }
         }
     }
+
+    /// <summary>This window's copy of a course read its settings again after another window wrote them.</summary>
+    public event Action<Course>? SettingsReadAgain;
+
     private static string? _mostRecentKeyFolderPath;
     public static bool IsTerminating { get; set; }
 

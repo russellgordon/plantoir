@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Tools;
 
@@ -61,6 +62,13 @@ public sealed class RenameFolderCancelUiTests : IDisposable
         Assert.True(stillRunning, "Plantoir ended " + when);
     }
 
+    /// <summary>The course's name in its settings file, or null while a write holds it.</summary>
+    private static string? NameOnDisk(DrivenApp app)
+    {
+        try { return (string?)JsonNode.Parse(File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json")))?["course_name"]; }
+        catch (IOException) { return null; }
+    }
+
     [UiFact]
     public void CancelWhileTheRenamePlansClosesTheSheetGivesTheCourseBackAndChangesNothing()
     {
@@ -94,10 +102,10 @@ public sealed class RenameFolderCancelUiTests : IDisposable
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("renameFolderDialog", TimeSpan.Zero) is null, Patience).Result,
                     "the Rename sheet did not close at Cancel");
 
-        // The course is given back at once, the plan still held: Save works again.
+        // The course is given back at once, the plan still held: a change is written.
         app.Find("courseNameField", "Course name").AsTextBox().Text = "Cancelled Rename Course";
-        Assert.True(Retry.WhileFalse(() => EnabledOrFalse(app.FindOrNull("saveButton", TimeSpan.Zero)), Patience).Result,
-                    "Save stayed disabled after Cancel: the halted rename still holds the course");
+        Assert.True(Retry.WhileFalse(() => NameOnDisk(app) == "Cancelled Rename Course", Patience).Result,
+                    "no change was written after Cancel: the halted rename still holds the course");
         Assert.False(File.Exists(ReleaseFile), "the plan was let go before the course came back");
 
         // Let the held plan go: it stops at its next check and writes nothing.

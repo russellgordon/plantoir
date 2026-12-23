@@ -29,7 +29,6 @@ public sealed class FolderRenameRefusalTests : IDisposable
     /// </summary>
     private static readonly (string File, string Method, string Call, string Before)[] EntryPoints =
     [
-        ("Plantoir/Views/CourseSettingsView.xaml.cs", "private async void Save_Click(", One, "SaveCourseSettings("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog(", One, "IsPreviewingOrPublishing("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "public async Task OpenAddSectionDialog(", One, "IsPreviewingOrPublishing("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "private async Task ConfirmRemove(", One, "new ContentDialog"),

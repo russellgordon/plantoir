@@ -27,7 +27,7 @@ public static class UnitWordRenameWording
 
     public const string Explanation =
         "This renames every class page on this PC, in every section, and points your pages’ links at the new names. " +
-        "It happens straight away, so Cancel in Settings will not undo it. To change it back, rename it again; " +
+        "It happens straight away. To change it back, rename it again; " +
         "a backup of the whole course is saved first, as a last resort.";
 
     public const string ProseIsLeftAlone =

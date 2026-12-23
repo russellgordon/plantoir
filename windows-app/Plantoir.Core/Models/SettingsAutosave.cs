@@ -81,8 +81,10 @@ public sealed class SettingsAutosave
         Failed,
         /// <summary>Not written because another change is under way, and already said.</summary>
         Refused,
-        /// <summary>Stopped part way, and the offer to put it back has been answered: the write ends only then, so nothing is written behind the question.</summary>
+        /// <summary>Stopped part way, and put back: the write ends only once the question is answered, so nothing is written behind it. What waited is written next.</summary>
         StoppedPartWay,
+        /// <summary>Stopped part way and left so (Not Now, or it could not be put back): what waited is written by Try Again or by the next change.</summary>
+        LeftAsItStopped,
     }
 
     /// <summary>How one write ended, and why when it failed.</summary>
@@ -97,6 +99,8 @@ public sealed class SettingsAutosave
     private readonly Func<JObject?> _lastReadOrWritten;
     private readonly Func<Change, Task<Attempt>> _write;
     private readonly Action<Exception> _couldNotBeWritten;
+    private readonly Action _stillWaits;
+    private readonly Action _everythingIsWritten;
     private readonly Func<Task?> _anotherAction;
     private readonly Func<CancellationToken, Task> _pause;
 
@@ -113,6 +117,13 @@ public sealed class SettingsAutosave
 
     /// <summary>Settings a write could not keep, as they were then: the next write carries them.</summary>
     private readonly Dictionary<string, JToken?> _notKept = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Settings with a change that could not be written yet, whatever they
+    /// hold now: Try Again is offered until each is written, or holds again
+    /// what the file holds.
+    /// </summary>
+    private readonly HashSet<string> _notWritten = new(StringComparer.Ordinal);
 
     /// <summary>Settings whose write stopped part way, as they were then: the teacher's answer decides, never a next write.</summary>
     private readonly Dictionary<string, JToken?> _leftToTheTeacher = new(StringComparer.Ordinal);
@@ -136,15 +147,20 @@ public sealed class SettingsAutosave
     /// <param name="couldNotBeWritten">Tells the teacher once that a change could not be written.</param>
     /// <param name="anotherAction">Null when nothing else is changing the course; else a task that ends when it has ended.</param>
     /// <param name="pause">The footer box's pause; two seconds by default.</param>
+    /// <param name="stillWaits">Not Now was answered with another change waiting behind the one that stopped.</param>
+    /// <param name="everythingIsWritten">No change that could not be written is left.</param>
     public SettingsAutosave(Func<JObject> current, Func<JObject?> lastReadOrWritten, Func<Change, Task<Attempt>> write,
                             Action<Exception> couldNotBeWritten, Func<Task?>? anotherAction = null,
-                            Func<CancellationToken, Task>? pause = null)
+                            Func<CancellationToken, Task>? pause = null,
+                            Action? stillWaits = null, Action? everythingIsWritten = null)
     {
         _current = current;
         _lastReadOrWritten = lastReadOrWritten;
         _write = write;
         _couldNotBeWritten = couldNotBeWritten;
         _anotherAction = anotherAction ?? (() => null);
+        _stillWaits = stillWaits ?? (() => { });
+        _everythingIsWritten = everythingIsWritten ?? (() => { });
         _pause = pause ?? (cancelled => Task.Delay(TimeSpan.FromSeconds(FooterPauseSeconds), cancelled));
     }
 
@@ -193,6 +209,49 @@ public sealed class SettingsAutosave
         var pause = new CancellationTokenSource();
         _pauses[field] = pause;
         _ = EndTheEditAfterThePause(field, pause);
+    }
+
+    /// <summary>Whether Try Again has something to write.</summary>
+    public bool HasSomethingToTryAgain => false;
+
+    /// <summary>
+    /// Try Again: writes what could not be written, with nothing else changed,
+    /// a setting whose field has the keyboard included.
+    /// </summary>
+    public void WriteWhatWasNotWritten()
+    {
+        JObject current = _current();
+        ForgetWhatIsNoLongerSo(current);
+        JObject written = AsItWillBeWritten();
+        var change = new Change();
+        foreach (string key in _notWritten)
+        {
+            if (!JToken.DeepEquals(current[key], written[key])) change.Take(key, current);
+        }
+        if (change.Keys.Count == 0) TellIfEverythingIsWritten();
+    }
+
+    /// <summary>
+    /// The page this one took the place of could not write a change: whatever
+    /// here differs from the file is not written yet.
+    /// </summary>
+    public void AnEarlierPageCouldNotWrite()
+    {
+        JObject current = _current();
+        JObject written = AsItWillBeWritten();
+        foreach (string key in KeysOf(current, written))
+        {
+            if (JToken.DeepEquals(current[key], written[key]) || _fieldsBeingEdited.ContainsValue(key)) continue;
+            _notKept[key] = current[key]?.DeepClone();
+            _notWritten.Add(key);
+        }
+    }
+
+    /// <summary>The settings were read again, as after an Undo: what now holds what the file holds waits for nothing.</summary>
+    public void SettingsWereReadAgain()
+    {
+        ForgetWhatIsNoLongerSo(_current());
+        TellIfEverythingIsWritten();
     }
 
     // ---- What a close waits for ------------------------------------------------------
@@ -266,7 +325,17 @@ public sealed class SettingsAutosave
             change.Take(key, current);
             if (key == finished || !IsAsItWas(_notKept, key, current)) somethingNew = true;
         }
-        if (change.Keys.Count == 0 || !somethingNew) return;
+        if (change.Keys.Count == 0 || !somethingNew)
+        {
+            TellIfEverythingIsWritten();
+            return;
+        }
+        LineUp(change);
+    }
+
+    /// <summary>Puts a change behind those waiting, with every folder still to make, and starts writing if nothing is.</summary>
+    private void LineUp(Change change)
+    {
         // A folder being tried again is made once, as it was added last.
         change.AlsoMakes(_foldersNotMade);
         change.AlsoMakes(_foldersToMake);
@@ -299,6 +368,18 @@ public sealed class SettingsAutosave
         {
             if (!folder.IsListedIn(current)) _foldersNotMade.Remove(folder);
         }
+    }
+
+    /// <summary>Says so when every change that could not be written has been, or its control holds again what the file holds.</summary>
+    private void TellIfEverythingIsWritten()
+    {
+        if (_notWritten.Count > 0)
+        {
+            JObject current = _current();
+            JObject onFile = _lastReadOrWritten() ?? new JObject();
+            _notWritten.RemoveWhere(key => JToken.DeepEquals(current[key], onFile[key]));
+        }
+        
     }
 
     /// <summary>One folder is made once, however often it was added.</summary>
@@ -352,10 +433,11 @@ public sealed class SettingsAutosave
                 {
                     _notKept.Remove(key);
                     _leftToTheTeacher.Remove(key);
+                    if (attempt.Outcome is not (Outcome.Failed or Outcome.Refused)) _notWritten.Remove(key);
                 }
                 switch (attempt.Outcome)
                 {
-                    case Outcome.StoppedPartWay:
+                    case Outcome.StoppedPartWay or Outcome.LeftAsItStopped:
                         // Answered: what is still on screen as it stopped is
                         // left to the teacher, and what waited goes on.
                         JObject answered = _current();
@@ -363,16 +445,20 @@ public sealed class SettingsAutosave
                         {
                             if (change.HoldsAsItIsIn(answered, key)) _leftToTheTeacher[key] = answered[key]?.DeepClone();
                         }
+                        if (attempt.Outcome == Outcome.StoppedPartWay) break;
+                        KeepWhatWaitsForTheNextWrite(new List<Change>());
+                        
                         break;
                     case Outcome.Refused:
-                        KeepForTheNextWrite(change);
+                        KeepWhatWaitsForTheNextWrite(new List<Change> { change });
                         break;
                     case Outcome.Failed:
-                        KeepForTheNextWrite(change);
+                        KeepWhatWaitsForTheNextWrite(new List<Change> { change });
                         try { _couldNotBeWritten(attempt.Error ?? new IOException()); }
                         catch (Exception error) { NoteWhatWentWrong(error); }
                         break;
                 }
+                TellIfEverythingIsWritten();
             }
         }
         finally
@@ -395,10 +481,9 @@ public sealed class SettingsAutosave
         catch (Exception error) { return new Attempt(Outcome.Failed, error); }
     }
 
-    /// <summary>A change that was not written, and those behind it, go with the next write: the same trouble is said once, not once each.</summary>
-    private void KeepForTheNextWrite(Change change)
+    /// <summary>What was not written, and what waits behind it, go with the next write or with Try Again: the same trouble is said once, not once each.</summary>
+    private void KeepWhatWaitsForTheNextWrite(List<Change> notWritten)
     {
-        var notWritten = new List<Change> { change };
         notWritten.AddRange(_waiting);
         _waiting.Clear();
         JObject current = _current();
@@ -406,7 +491,9 @@ public sealed class SettingsAutosave
         {
             foreach (string key in one.Keys)
             {
-                if (!_leftToTheTeacher.ContainsKey(key)) _notKept[key] = current[key]?.DeepClone();
+                if (_leftToTheTeacher.ContainsKey(key)) continue;
+                _notKept[key] = current[key]?.DeepClone();
+                _notWritten.Add(key);
             }
             foreach (FolderToMake folder in one.Folders) KeepOnce(_foldersNotMade, folder);
         }

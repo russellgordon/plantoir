@@ -52,58 +52,6 @@ public sealed class FolderRenameButtonsTests : IDisposable
             ["deploy_target"] = "netlify",
         });
 
-    // 1. Save (CourseDetailView maySave; CourseSettingsView's reason beside Save).
-
-    [Fact]
-    public void SaveIsDisabledWithTheMenuReasonWhileAClaimHoldsAndComesBackAfter()
-    {
-        var config = Saved();
-        config.CourseName = "Intro to Computer Science";
-        bool renaming = true;
-
-        var held = SettingsSaveState.Decide(config, "", renaming);
-        Assert.False(held.SaveEnabled);
-        Assert.True(held.RevertEnabled);
-        Assert.Equal(MenuReason, held.Sentence);
-        Assert.Null(held.Check);
-
-        var after = SettingsSaveState.Decide(config, "", renamingAFolder: false);
-        Assert.True(after.SaveEnabled);
-        Assert.Null(after.Sentence);
-    }
-
-    [Fact]
-    public void WithNoUnsavedChangeSaveSaysNoReasonDuringARename()
-    {
-        var held = SettingsSaveState.Decide(Saved(), "", renamingAFolder: true);
-        Assert.False(held.SaveEnabled);
-        Assert.Null(held.Sentence);
-    }
-
-    /// <summary>
-    /// #899 W8b-19b2b (19b2's parked question; Windows copies the mac): the
-    /// mac's <c>CourseSettingsView</c> says the rename BEFORE a destination
-    /// problem's "held back" sentence, so a teacher reads the rename first.
-    /// The held-back check is still found, for the trail.
-    /// </summary>
-    [Fact]
-    public void TheRenameReasonComesBeforeADestinationProblemsSentence()
-    {
-        var config = Saved();
-        config.DeployTarget = "local_folder";
-        config.DeployFolderPath = Path.Combine(_folder, "missing-folder");
-        var alone = SettingsSaveState.Decide(config, "", renamingAFolder: false);
-        Assert.NotNull(alone.Sentence);
-
-        var held = SettingsSaveState.Decide(config, "", renamingAFolder: true);
-        Assert.False(held.SaveEnabled);
-        Assert.Equal(MenuReason, held.Sentence);
-        Assert.Equal(alone.Check, held.Check);
-
-        var after = SettingsSaveState.Decide(config, "", renamingAFolder: false);
-        Assert.Equal(alone.Sentence, after.Sentence);
-    }
-
     // 2. Preview and Deploy (SectionDetailView greyedReason, previewButtonIsEnabled, deployButtonIsEnabled).
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Conditions;
 using FlaUI.Core.Definitions;
@@ -115,6 +116,13 @@ public sealed class RenameFolderWindowCloseUiTests : IDisposable
         Assert.True(stillRunning, "Plantoir ended " + when);
     }
 
+    /// <summary>The course's name in its settings file, or null while a write holds it.</summary>
+    private static string? NameOnDisk(DrivenApp app)
+    {
+        try { return (string?)JsonNode.Parse(File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json")))?["course_name"]; }
+        catch (IOException) { return null; }
+    }
+
     [UiFact]
     public void ClosingTheWindowWhileItsRenamePlansHaltsItGivesTheCourseBackAndChangesNothing()
     {
@@ -150,18 +158,19 @@ public sealed class RenameFolderWindowCloseUiTests : IDisposable
         Assert.True(Retry.WhileFalse(() => !EnabledOrFalse(FirstIn(sheet!, cf => cf.ByAutomationId("renameField"))), Patience).Result,
                     "the name field stayed enabled: the rename did not start");
 
-        // While it plans, window 1's Save waits for it.
+        // While it plans, window 1's change waits for it.
         app.Find("courseNameField", "Course name").AsTextBox().Text = "Closed Window Course";
-        Assert.False(EnabledOrFalse(app.FindOrNull("saveButton", TimeSpan.Zero)), "Save is enabled while the rename plans");
+
+        Assert.NotEqual("Closed Window Course", NameOnDisk(app));
 
         // Close window 2 with its sheet up: the rename still planning is halted.
         second!.AsWindow().Close();
         Assert.True(Retry.WhileFalse(() => SecondWindow(app) is null, Patience).Result, "window 2 did not close");
         AssertStillRunning(app, "when window 2 closed");
 
-        // The course is given back at once, the plan still held: Save works again in window 1.
-        Assert.True(Retry.WhileFalse(() => EnabledOrFalse(app.FindOrNull("saveButton", TimeSpan.Zero)), Patience).Result,
-                    "Save stayed disabled after window 2 closed: the rename still holds the course");
+        // The course is given back at once, the plan still held: what waited in window 1 is written.
+        Assert.True(Retry.WhileFalse(() => NameOnDisk(app) == "Closed Window Course", Patience).Result,
+                    "the change was not written after window 2 closed: the rename still holds the course");
         Assert.False(File.Exists(ReleaseFile), "the plan was let go before the course came back");
 
         // Let the held plan go: it stops at its next check and writes nothing.

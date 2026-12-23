@@ -56,8 +56,8 @@ public sealed class UndoNothingStartsWhileUndoingTests : IDisposable
 
     /// <summary>
     /// What the menus enable on <paramref name="row"/> (section <paramref name="section"/>
-    /// on a section row), with the section window's buttons and Course
-    /// Settings' Save offered, folded as the window folds it.
+    /// on a section row), with the section window's buttons
+    /// offered, folded as the window folds it.
     /// </summary>
     private IReadOnlySet<Item> EnabledOn(Row row, int? section)
     {
@@ -68,7 +68,6 @@ public sealed class UndoNothingStartsWhileUndoingTests : IDisposable
             PreviewButtonEnabled = true,
             DeployButtonEnabled = true,
             PreviewIsRunning = true,
-            SettingsMaySave = true,
         };
         bool theSectionIsUndone = row == Row.Section && CourseActivity.SectionIsBeingUndone(_folder, Code, section);
         return SubjectMenuRules.Enabled(SubjectMenuRules.WhileUndoing(situation,
@@ -84,7 +83,7 @@ public sealed class UndoNothingStartsWhileUndoingTests : IDisposable
 
     private static readonly Item[] CourseItems =
     {
-        Item.Rename, Item.AddSection, Item.KeepACopyForReference, Item.BackUpNow, Item.RemoveCourse, Item.SaveCourseSettings,
+        Item.Rename, Item.AddSection, Item.KeepACopyForReference, Item.BackUpNow, Item.RemoveCourse,
     };
 
     [Fact]

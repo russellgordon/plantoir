@@ -816,22 +816,10 @@ public sealed class CourseConfiguration
     /// edits included, and the answer is false: the teacher's edits are never
     /// thrown away because a build was swapping the file.
     /// </summary>
-    public bool RevertToFile(string path) => RevertToFile(path, out _);
-
-    /// <summary>
-    /// <see cref="RevertToFile(string)"/>, saying why nothing was reverted:
-    /// <paramref name="notReverted"/> is the sentence a teacher reads (the
-    /// file's name, why, and that nothing was reverted), null when it reverted.
-    /// </summary>
-    public bool RevertToFile(string path, out string? notReverted)
+    public bool RevertToFile(string path)
     {
-        notReverted = null;
         var read = ReadBytes(path);
-        if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow)
-        {
-            notReverted = NotRevertedSentence(Path.GetFileName(path), read.SystemWords);
-            return false;
-        }
+        if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) return false;
         try
         {
             if (read.Outcome != HeldFiles.ReadOutcome.Read) throw new FileNotFoundException();
@@ -849,16 +837,29 @@ public sealed class CourseConfiguration
     /// left as it is, when the file is not there, not valid JSON, or could
     /// not be read just now (#874: a held file is not a file that has gone).
     /// </summary>
-    public bool RereadIfNothingUnsaved(string path)
+    public bool RereadIfNothingUnsaved(string path) =>
+        !HasUnsavedChanges && TakeWhatWasRead(ReadBytes(path));
+
+    /// <summary>
+    /// <see cref="RereadIfNothingUnsaved"/> with the file read off the
+    /// window's thread (#986). A copy changed, read or written meanwhile is
+    /// left as it is: it holds something newer.
+    /// </summary>
+    public async Task<bool> RereadIfNothingUnsavedAsync(string path)
     {
         if (HasUnsavedChanges) return false;
+        byte[] lastSaved = _lastSavedData;
+        var read = await Task.Run(() => ReadBytes(path));
+        return TakeWhatWasRead(read);
+    }
+
+    private bool TakeWhatWasRead(HeldFiles.FileBytes read)
+    {
+        if (read.Outcome != HeldFiles.ReadOutcome.Read) return false;
         try
         {
-            var read = ReadBytes(path);
-            if (read.Outcome != HeldFiles.ReadOutcome.Read) return false;
-            byte[] data = read.Data!;
-            _values = ParseObject(data);
-            _lastSavedData = data;
+            _values = ParseObject(read.Data!);
+            _lastSavedData = read.Data!;
             return true;
         }
         catch { return false; }
@@ -934,12 +935,6 @@ public sealed class CourseConfiguration
         }
     }
 
-    /// <summary>The words a teacher reads when Revert could not read the file: why, and that nothing was reverted.</summary>
-    public static string NotRevertedSentence(string fileName, string? systemWords) =>
-        systemWords is null
-            ? fileName + " is in use by another program, so nothing was reverted."
-            : fileName + " could not be read, so nothing was reverted. Windows said: " + systemWords;
-
     private static JObject ParseObject(byte[] data) =>
         JToken.Parse(Encoding.UTF8.GetString(data)) as JObject
         ?? throw new InvalidDataException("course_config.json does not hold a JSON object.");
@@ -947,33 +942,7 @@ public sealed class CourseConfiguration
     private static byte[] Serialize(JObject values) =>
         new CourseConfiguration(values, Array.Empty<byte>()).SerializedBytes();
 
-    /// <summary>
-    /// How many unsaved exclusion changes this copy holds: names that differ,
-    /// in either direction and in both scopes, between the in-memory
-    /// <c>excluded_items</c> and what THIS copy last read or wrote — never the
-    /// file, because an exclusion another window saved meanwhile is not one of
-    /// this copy's changes (<c>excludedItems.recordedOnClick</c>; the mac
-    /// counted against the file first and reported a revert of a removal the
-    /// window never made). The count the <c>exclusions reverted</c> line carries.
-    /// </summary>
-    public int ExclusionChangesSinceLastRead()
-    {
-        if (_lastSavedData.Length == 0) return 0;
-        CourseConfiguration baseline;
-        try { baseline = new CourseConfiguration(ParseObject(_lastSavedData), _lastSavedData); }
-        catch { return 0; }
-        int changes = 0;
-        foreach (string scope in new[] { SharedScope, PerSectionScope })
-        {
-            var now = ExcludedItems(scope);
-            var then = baseline.ExcludedItems(scope);
-            changes += now.Except(then, StringComparer.Ordinal).Count();
-            changes += then.Except(now, StringComparer.Ordinal).Count();
-        }
-        return changes;
-    }
-
-    /// <summary>The Revert button: put the values back the way the last save left them.</summary>
+    /// <summary>Puts the values back as this copy last read or wrote them.</summary>
     public void DiscardChanges()
     {
         if (_lastSavedData.Length == 0) return;

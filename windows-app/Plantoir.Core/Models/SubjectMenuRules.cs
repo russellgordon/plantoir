@@ -51,8 +51,6 @@ public static class SubjectMenuRules
         // Course
         AddSection,
         CopyAPage,
-        SaveCourseSettings,
-        RevertCourseSettings,
         Rename,
         SetSchoolYear,
         KeepACopyForReference,
@@ -144,10 +142,6 @@ public static class SubjectMenuRules
         /// <summary>Which Revise targets are greyed for a reason (#458).</summary>
         public IReadOnlySet<ReviseTarget> ReviseBlocked { get; init; } = new HashSet<ReviseTarget>();
         public bool ObsidianInstalled { get; init; }
-        /// <summary>Course Settings is showing with an unsaved change Save would write.</summary>
-        public bool SettingsMaySave { get; init; }
-        /// <summary>Course Settings is showing with an unsaved change Revert would discard.</summary>
-        public bool SettingsMayRevert { get; init; }
         /// <summary>The section window's Preview (or Stop Preview) button is enabled.</summary>
         public bool PreviewButtonEnabled { get; init; }
         /// <summary>The section window's Deploy button would be enabled.</summary>
@@ -188,7 +182,6 @@ public static class SubjectMenuRules
             Busy = situation.Busy || aPartOfTheCourseIsUndone,
             Copying = situation.Copying || itsOwnWorkIsUndone,
             FolderRenameUnderWay = situation.FolderRenameUnderWay || itsOwnWorkIsUndone,
-            SettingsMaySave = situation.SettingsMaySave && !aPartOfTheCourseIsUndone,
         };
         if (!onASection || !theSectionIsUndone) return folded;
         return folded with
@@ -242,8 +235,6 @@ public static class SubjectMenuRules
             if (isLive && !situation.Busy) enabled.Add(Item.KeepACopyForReference);
             if (!situation.Copying) enabled.Add(Item.BackUpNow);
         }
-        if (situation.SettingsMaySave) enabled.Add(Item.SaveCourseSettings);
-        if (situation.SettingsMayRevert) enabled.Add(Item.RevertCourseSettings);
         if (situation.Row == Row.Backup && !situation.Copying && !situation.StructuralHold) enabled.Add(Item.RestoreFromBackup);
         // The Revise and folder group acts on the course ROW only: with a
         // section selected the Section menu's copy is the live one, so the two

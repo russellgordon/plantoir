@@ -1397,7 +1397,6 @@ public sealed partial class SidebarPane : UserControl
             await ShowError("That couldn't be scheduled", SavedSettings.CouldNotBeReadToDeploy(windowCourse.Code));
             return;
         }
-        bool unsavedSomewhere = Plantoir.ViewModels.WorkspaceViewModel.AnyCopyHasUnsavedChanges(windowCourse.ConfigFilePath);
         var initial = existing ?? DateTime.Today.AddDays(1).AddHours(6).AddMinutes(30);
         bool isChange = existing is not null;
 
@@ -1440,8 +1439,6 @@ public sealed partial class SidebarPane : UserControl
             AutomationProperties.SetAutomationId(note, "netlifyScheduleNote");
             body.Children.Add(note);
         }
-        if (unsavedSomewhere)
-            body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = SavedSettings.SchedulingUsesSavedSettings });
         body.Children.Add(day);
         body.Children.Add(time);
         body.Children.Add(warning);
@@ -1489,10 +1486,6 @@ public sealed partial class SidebarPane : UserControl
 
         if (Workspace.WorkspacePath is not { } folder) return;
         if (SavedSettings.Read(windowCourse) is { } savedAtThePress) course = savedAtThePress;   // again at the press
-        if (unsavedSomewhere)
-            Plantoir.Core.Scripting.ActivityTrail.Note(Plantoir.Core.Scripting.ActivityTrail.Event.DeployUsedTheSavedSettings,
-                SavedSettings.DeployUsedTheSavedSettingsLine("set a deploy for a moment", course, windowCourse),
-                course.Code, number);
         // Where it goes and the Account ID are read when it RUNS (#347); the
         // destinations handed over here are only what the teacher was told.
         // One step through the door (#949 S6, ruling 23), made by the sheet.
