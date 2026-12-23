@@ -500,10 +500,10 @@
       "version": "1",
       "answeredAt": "UTC, yyyy-MM-ddTHH:mm:ssZ",
       "offered": "every place the checklist showed when the teacher answered",
-      "leftUnticked": "the places that were unticked when the teacher answered, whether they pressed Publish or Not Now - so a page they unticked starts unticked when the checklist comes back, and Not Now alone unticks nothing"
+      "leftUnticked": "the places that were unticked when the teacher answered, whether they pressed Publish or the band's Dismiss - so a page they unticked starts unticked when the list comes back, and Dismiss alone unticks nothing"
     },
-    "writtenBy": "the app only, after Publish or Not Now - never the build (two writers never share a file). Removed on rollover.",
-    "rule": "shared-rules.json -> linksChecklist.offeredWhen.onlyWhenSomethingNew: an offer whose every page is in `offered` is not shown again on its own; a new page brings it back, and a page in `leftUnticked` starts unticked."
+    "writtenBy": "the app only, after Publish or the band's Dismiss (#991) - never the build (two writers never share a file). Removed on rollover.",
+    "rule": "shared-rules.json -> linksChecklist.offeredWhen.onlyWhenSomethingNew: an offer whose every page is in `offered` shows no line in the band; a new page brings it back, and a page in `leftUnticked` starts unticked."
   },
   "laterClassesKept": {
     "path": "courses/<CODE>/.publish_state/section<N>.later-classes-kept.json",
@@ -541,7 +541,7 @@
       "why": "one of whyValues",
       "firstUsedIn": "the place of the earliest hidden class linking it directly, when no visible class does (it then starts unticked), else null",
       "linkedFrom": "places of pages linking it, visible pages first, at most 10",
-      "dependsOn": "places of the OFFERED, non-class rows that link this page, when no page students can see links it (#385): it is published only with one of them (shared-rules.json -> linksChecklist.followingARow). Nearest to a page students can see first (fewest offered pages between), then by place; the first is the row it is listed under. [] when a page students can see links it, and always [] for a class row. Never truncated. An app reading an offer without this key reads [] for every row, which is #379's behaviour."
+      "dependsOn": "always [] since #991: only a page that a page students can see links is offered, so no row waits for another. An app still reads the key, and one that is absent as []"
     },
     "groups": [
       "fromAClass",
