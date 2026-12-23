@@ -20,7 +20,10 @@ public class WindowRulesTests
 
     private static readonly Dictionary<string, string> PickerControls = new() { ["1152"] = "Course Notes", ["1"] = "Select Folder" };
 
-    private static readonly WindowFacts PlantoirMain = Window("Plantoir", "WinUIDesktopWin32WindowClass", "Plantoir");
+    // #996: the title names the section, the course or the folder; the menu bar is what only the main window has.
+    private static readonly Dictionary<string, string> MainWindowControls = new() { [WindowRules.MainWindowMenuBarId] = "" };
+    private static WindowFacts PlantoirMainTitled(string title) => Window(title, "WinUIDesktopWin32WindowClass", "Plantoir", "", MainWindowControls);
+    private static readonly WindowFacts PlantoirMain = PlantoirMainTitled("Plantoir");
     private static readonly WindowFacts Wizard = Window("Setup - Plantoir version 1.9.3", "TWizardForm", "PlantoirSetup.tmp");
     private static readonly WindowFacts InnoErrorBox = Window("Setup", "#32770", "PlantoirSetup.tmp", "Setup | An error occurred while trying to replace the existing file");
     // vm-tools/runs/win-explore/up/pick3.txt: the picker's Folder box (id 1152) and Select Folder (id 1).
@@ -56,6 +59,20 @@ public class WindowRulesTests
         Assert.Equal(Verdict.Unexpected, VerdictOf(Stage.Install, PlantoirMain));
         foreach (var stage in new[] { Stage.InstallFinished, Stage.OpenPlantoir, Stage.WorkingFolder, Stage.ExampleCourse, Stage.Preview })
             Assert.Equal(Verdict.Expected, VerdictOf(stage, PlantoirMain));
+    }
+
+    [Theory]
+    [InlineData("Course Notes")]
+    [InlineData("EXC2O")]
+    [InlineData("EXC2O Section 1")]
+    [InlineData("EXC2O Section 1 — Edited")]
+    public void PlantoirsMainWindowIsKnownWhateverItsTitleSays(string title)
+    {
+        foreach (var stage in new[] { Stage.InstallFinished, Stage.OpenPlantoir, Stage.WorkingFolder, Stage.ExampleCourse, Stage.Preview, Stage.FinalWatch })
+            Assert.Equal(new Judgement(Verdict.Expected, "plantoir"), WindowRules.Judge(stage, PlantoirMainTitled(title)));
+        Assert.Equal(Verdict.Unexpected, VerdictOf(Stage.Install, PlantoirMainTitled(title)));
+        // Another program's window is never it, whatever it holds.
+        Assert.Equal(Verdict.Unexpected, VerdictOf(Stage.Preview, Window(title, "WinUIDesktopWin32WindowClass", "Notepad", "words", MainWindowControls)));
     }
 
     [Fact]
@@ -105,8 +122,13 @@ public class WindowRulesTests
         var assistant = Window("Revise EXC2O Section 1", "WinUIDesktopWin32WindowClass", "Plantoir", "Revise");
         foreach (var stage in new[] { Stage.OpenPlantoir, Stage.WorkingFolder, Stage.ExampleCourse, Stage.Preview })
         {
-            Assert.Equal(Verdict.Unexpected, VerdictOf(stage, settings));
-            Assert.Equal(Verdict.Unexpected, VerdictOf(stage, assistant));
+            // Without the menu bar it may be the main window still drawing
+            // itself: a grace state, never let through, and it ends the run.
+            foreach (var other in new[] { settings, assistant })
+            {
+                Assert.Equal(Verdict.Settling, VerdictOf(stage, other));
+                Assert.Equal(Verdict.Unexpected, VerdictOf(stage, other, WindowRules.SettlingLimit.TotalSeconds));
+            }
         }
     }
 
@@ -323,7 +345,8 @@ public class WindowRulesTests
     public void WordsAreReadOnlyWhenARuleNeedsThem()
     {
         int reads = 0;
-        var main = new WindowFacts("Plantoir", "WinUIDesktopWin32WindowClass", "Plantoir", () => { reads++; return "lots"; });
+        var main = new WindowFacts("Plantoir", "WinUIDesktopWin32WindowClass", "Plantoir", () => { reads++; return "lots"; },
+                                   id => id == WindowRules.MainWindowMenuBarId ? "" : null);
         WindowRules.Judge(Stage.Preview, main);
         Assert.Equal(0, reads);
     }

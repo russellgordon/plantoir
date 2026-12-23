@@ -244,7 +244,7 @@ public sealed class DrivenApp : IDisposable
     /// <param name="extraArguments">Passed after <c>--state-dir</c> — the Debug
     /// build's update-feed seam (#632) is the one that needs it.</param>
     public DrivenApp(Action<string> buildCourses, Action<string>? beforeLaunch = null, bool waitUntilReady = true,
-                     bool restoreWindows = false, IEnumerable<string>? extraArguments = null)
+                     bool restoreWindows = false, IEnumerable<string>? extraArguments = null, bool opensAFolder = true)
     {
         _test = HeldKeys.CallingTest();
         // A key left down by whatever ran before (a run that crashed, a
@@ -320,7 +320,8 @@ public sealed class DrivenApp : IDisposable
         string settingsPath = Path.Combine(stateDir, "settings.json");
         var settings = File.Exists(settingsPath) && JsonNode.Parse(File.ReadAllText(settingsPath)) is JsonObject seeded
             ? seeded : new JsonObject();
-        settings["WorkspacePath"] = WorkspacePath;
+        // No folder remembered (#996): the app opens at "Choose Your Working Folder".
+        settings["WorkspacePath"] = opensAFolder ? WorkspacePath : null;
         if (!restoreWindows) settings["RestoreWindowsOnLaunch"] = false;
         File.WriteAllText(settingsPath, settings.ToJsonString(), new UTF8Encoding(false));
 
@@ -384,14 +385,15 @@ public sealed class DrivenApp : IDisposable
             // the id we set never reaches the automation tree — measured, not
             // assumed. `addCourseButton` is our own, on a plain Button, and is
             // there only in the ready state.
-            _ = Find("addCourseButton", "the course list");
+            _ = opensAFolder ? Find("addCourseButton", "the course list")
+                             : Find("chooseFolderButton", "the first screen, with no working folder open");
 
             // #473: the app copies what it needs into the folder in the
             // background after the window appears, and Preview, Deploy and
             // New Course stay disabled until it is done. On the fixture
             // InitializeWorkspace has already brought up to date, that is the
             // ordinary pass that only compares files — about half a second.
-            if (waitUntilReady) WaitUntilReady(ReadyPatience);
+            if (waitUntilReady && opensAFolder) WaitUntilReady(ReadyPatience);
         }
         catch
         {

@@ -229,6 +229,9 @@ internal static class WindowRules
     private static bool IsInstaller(WindowFacts window) =>
         window.Process.StartsWith("PlantoirSetup", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The automation id of the main window's menu bar (MainWindow.xaml), which no other window of Plantoir has.</summary>
+    public const string MainWindowMenuBarId = "appMenuBar";
+
     /// <summary>
     /// Plantoir's main window, by its fixed title (MainWindow.xaml, Title="Plantoir").
     /// Its other windows (Settings, the assistant's "Revise …") share the class
