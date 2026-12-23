@@ -56,6 +56,9 @@ final class ChosenSectionSettingsTests: XCTestCase {
     private var listFolder: URL!
     private var previousStore: ProblemReportStore?
 
+    /// What writes each hosted page's changes, waited for before the folders go.
+    private var autosaves: [SettingsAutosave] = []
+
     /// The window under test, and a title no other window has.
     private var hostedWindow: NSWindow?
     private let uniqueTitle: String = "chosen-section-\(UUID().uuidString)"
@@ -84,6 +87,10 @@ final class ChosenSectionSettingsTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        for autosave in autosaves {
+            await autosave.untilEverythingIsWritten()
+        }
+        autosaves = []
         UndoJournalLocation.folderOverride = nil
         if let previousStore {
             ActivityTrail.store = previousStore
@@ -111,6 +118,7 @@ final class ChosenSectionSettingsTests: XCTestCase {
     private func host(_ shown: Shown, _ session: CourseSettingsSession) throws -> TableHost {
         let host: TableHost = TableHost(Page(session: session, shown: shown), size: NSSize(width: 760, height: 4200))
         hostedWindow = host.window
+        autosaves.append(session.autosave(for: shown.course))
         host.pump(0.3)
         try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
         return host
@@ -195,6 +203,52 @@ final class ChosenSectionSettingsTests: XCTestCase {
 
     private func domain(_ course: Course, _ section: Int) -> String {
         return course.configuration.customDomain(forSection: section, destinationType: "netlify")
+    }
+
+    /// Clicks the middle of a section's preview with the mouse's own two events.
+    private func clickThePreview(ofSection section: Int, in host: TableHost) throws {
+        let preview: AccessibilityTree.Element = try XCTUnwrap(
+            tree().element(identifiedAs: "sectionPreview-section\(section)"), "no preview for Section \(section)"
+        )
+        let primaryHeight: CGFloat = try XCTUnwrap(NSScreen.screens.first).frame.height
+        let middle: NSPoint = host.window.convertPoint(
+            fromScreen: NSPoint(x: preview.frame.midX, y: primaryHeight - preview.frame.midY)
+        )
+        for type in [NSEvent.EventType.leftMouseDown, NSEvent.EventType.leftMouseUp] {
+            let event: NSEvent = try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: middle, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: host.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ))
+            host.window.sendEvent(event)
+        }
+    }
+
+    /// Runs the main run loop until nothing is being written and nothing waits.
+    private func waitUntilWritten(_ autosave: SettingsAutosave) {
+        let written: XCTestExpectation = expectation(description: "everything is written")
+        Task { @MainActor in
+            await autosave.untilEverythingIsWritten()
+            written.fulfill()
+        }
+        wait(for: [written], timeout: 10)
+    }
+
+    /// The settings each Undo step changed, oldest step first.
+    private func settingsOfEachStep() throws -> [[String]] {
+        let journal: UndoJournal = UndoJournal(folderURL: try XCTUnwrap(listFolder))
+        var keysBySequence: [Int: [String]] = [:]
+        for (_, record) in try journal.read().records {
+            var keys: [String] = []
+            for op in record.step.ops {
+                keys.append(op.keyPath?.first ?? "")
+            }
+            keysBySequence[record.step.seq] = keys
+        }
+        var ordered: [[String]] = []
+        for sequence in keysBySequence.keys.sorted() {
+            ordered.append(keysBySequence[sequence] ?? [])
+        }
+        return ordered
     }
 
     // MARK: - Tests
@@ -306,6 +360,62 @@ final class ChosenSectionSettingsTests: XCTestCase {
         XCTAssertEqual(domain(course, 2), "two.example.ca")
     }
 
+    /// Typed for Section 1 and never left: choosing Section 2 with the
+    /// "Settings for" button ends the edit, as one Undo step of Section 1's.
+    /// MUST FAIL for a domain field that lost `writtenWhenTheEditEnds`.
+    func testADomainBeingTypedIsOneStepForItsOwnSectionWhenTheButtonChoosesAnother() throws {
+        try checkADomainBeingTypedIsOneStep { host in
+            try choose(2, in: host)
+        }
+    }
+
+    /// The same, choosing Section 2 with a click on its preview, which leaves
+    /// the keyboard in the field until the field goes.
+    func testADomainBeingTypedIsOneStepForItsOwnSectionWhenAPreviewIsClicked() throws {
+        try checkADomainBeingTypedIsOneStep { host in
+            try clickThePreview(ofSection: 2, in: host)
+        }
+    }
+
+    private func checkADomainBeingTypedIsOneStep(chooseSectionTwo: (TableHost) throws -> Void) throws {
+        let start: Course = try makeCourse(sections: [1, 2])
+        start.configuration.setCustomDomain("one.example.ca", forSection: 1, destinationType: "netlify")
+        start.configuration.setCustomDomain("two.example.ca", forSection: 2, destinationType: "netlify")
+        _ = try start.configuration.write(to: start.configFileURL)
+        let course: Course = try readAgain(start)
+        let before: Data = try Data(contentsOf: course.configFileURL)
+        let session: CourseSettingsSession = CourseSettingsSession()
+        session.showsAdvancedSectionSettings = true
+        let host: TableHost = try host(Shown(course: course), session)
+        defer {
+            host.close()
+        }
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        XCTAssertTrue(runUntil { field(showing: "one.example.ca", in: host) != nil }, "Section 1's domain is shown")
+        let typedInto: NSTextField = try XCTUnwrap(field(showing: "one.example.ca", in: host))
+        XCTAssertTrue(host.window.makeFirstResponder(typedInto))
+        XCTAssertTrue(runUntil { autosave.keysBeingTyped == ["custom_domains"] }, "the domain waits for its edit to end")
+        let editor: NSTextView = try XCTUnwrap(host.window.firstResponder as? NSTextView)
+        editor.selectAll(nil)
+        editor.insertText("typed.example.ca", replacementRange: editor.selectedRange())
+        XCTAssertTrue(runUntil { domain(course, 1) == "typed.example.ca" })
+        autosave.valuesChanged()
+        waitUntilWritten(autosave)
+        XCTAssertEqual(try settingsOfEachStep(), [], "a keystroke was written")
+        XCTAssertEqual(try Data(contentsOf: course.configFileURL), before, "a keystroke reached the file")
+
+        try chooseSectionTwo(host)
+        XCTAssertTrue(runUntil { sectionsWithSettings() == [2] }, "Section 2 is shown, not \(sectionsWithSettings())")
+        XCTAssertTrue(runUntil { autosave.keysBeingTyped.isEmpty }, "the edit ended with the change of section")
+        waitUntilWritten(autosave)
+        XCTAssertEqual(try settingsOfEachStep(), [["custom_domains"]], "one step, the domain's")
+        let written: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
+        XCTAssertEqual(written.customDomain(forSection: 1, destinationType: "netlify"), "typed.example.ca")
+        XCTAssertEqual(written.customDomain(forSection: 2, destinationType: "netlify"), "two.example.ca")
+        XCTAssertTrue(runUntil { field(showing: "two.example.ca", in: host) != nil }, "Section 2's own domain is shown")
+        XCTAssertEqual(sectionsWithSettings(), [2], "Section 2 is still chosen")
+    }
+
     /// The emoji field keeps what is typed in a state of its own, so it is
     /// the other field that could carry one section's edit to the next.
     func testAnEmojiFieldLeftEmptyChangesNeitherSection() throws {
@@ -369,7 +479,8 @@ final class ChosenSectionSettingsTests: XCTestCase {
         let first: Course = try makeCourse(sections: [1, 2])
         first.configuration.setEmoji("🎨", forSection: 2)
         let shown: Shown = Shown(course: first)
-        let host: TableHost = try host(shown, CourseSettingsSession())
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let host: TableHost = try host(shown, session)
         defer {
             host.close()
         }
@@ -384,6 +495,7 @@ final class ChosenSectionSettingsTests: XCTestCase {
         _ = AccessibilityTree.press(identifiedAs: "gradeInTitleToggle-section2", inWindowTitled: windowTitle)
         XCTAssertTrue(runUntil { !second.configuration.showsGradeInTitle(forSection: 2) }, "the course read again is changed")
         XCTAssertTrue(first.configuration.showsGradeInTitle(forSection: 2), "and not the one it replaced")
+        autosaves.append(session.autosave(for: second))
     }
 
     /// The colour swatches and the headline sample are gone from Course

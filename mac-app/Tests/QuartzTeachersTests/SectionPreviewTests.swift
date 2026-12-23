@@ -20,6 +20,9 @@ final class SectionPreviewTests: XCTestCase {
     private var listFolder: URL!
     private var previousStore: ProblemReportStore?
 
+    /// What writes each hosted page's changes, waited for before the folders go.
+    private var autosaves: [SettingsAutosave] = []
+
     private var hostedWindow: NSWindow?
     private let uniqueTitle: String = "section-previews-\(UUID().uuidString)"
 
@@ -46,6 +49,10 @@ final class SectionPreviewTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        for autosave in autosaves {
+            await autosave.untilEverythingIsWritten()
+        }
+        autosaves = []
         UndoJournalLocation.folderOverride = nil
         if let previousStore {
             ActivityTrail.store = previousStore
@@ -72,6 +79,7 @@ final class SectionPreviewTests: XCTestCase {
         let host: TableHost = TableHost(page, size: NSSize(width: 760, height: height))
         host.window.appearance = NSAppearance(named: appearance)
         hostedWindow = host.window
+        autosaves.append(session.autosave(for: course))
         host.pump(0.3)
         try AccessibilityInspector.skipUnlessTheWindowCanBeRead(host.window)
         return host
