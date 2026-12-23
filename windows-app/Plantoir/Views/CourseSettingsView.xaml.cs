@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Newtonsoft.Json.Linq;
 using Plantoir.Core.Catalogs;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
@@ -63,7 +64,8 @@ public sealed partial class CourseSettingsView : UserControl
             anotherAction: () => Path.GetDirectoryName(Path.GetDirectoryName(_course.DirectoryPath)) is { } folder
                 ? CourseActivity.UntilNothingElseChangesTheCourse(folder, _course.Code) : null,
             stillWaits: SayAChangeStillWaits,
-            everythingIsWritten: NothingToTryAgain);
+            everythingIsWritten: NothingToTryAgain,
+            putRight: PutRight);
         PreviewAgainButton.Content = SavedSettings.PreviewButton;
         TryAgainButton.Content = RestoreWholeCourseWording.TryAgainButton;
         BuildForm();
@@ -312,15 +314,39 @@ public sealed partial class CourseSettingsView : UserControl
         if (args.WindowActivationState == WindowActivationState.Deactivated) WriteWhatIsBeingTyped();
     }
 
+    /// <summary>
+    /// An edit has ended: an emptied course name and a custom domain that
+    /// cannot be an address put themselves right, nothing said (#986, Round 42
+    /// items 29, 38 and 42). The field shows it even with the keyboard still in it.
+    /// </summary>
+    private void PutRight(string key, JObject lastGood)
+    {
+        if (!Config.PutRightAtTheEndOfAnEdit(key, lastGood, CourseNameCatalogs.Shared.DefaultName)) return;
+        foreach (TypedField field in _typedFields.Values.ToList())
+        {
+            if (field.Key == key) ShowWhatIsKept(field);
+        }
+        HeaderName.Text = Config.CourseName;
+        foreach (var (section, sample) in _fontSampleHeaders) sample.Text = SampleHeaderText(section);
+        RebuildGradeWarnings();
+    }
+
     /// <summary>Each typed field without the keyboard shows its setting as it is kept: a course name is cleaned as it is written.</summary>
     private void ShowWhatTheFieldsHold()
     {
         foreach (TypedField field in _typedFields.Values.ToList())
         {
-            if (field.Box.FocusState != FocusState.Unfocused || TypedText.IsTheSame(field.Box.Text, field.Get())) continue;
-            field.Shown.Put(field.Get());
-            field.Box.Text = field.Get();
+            if (field.Box.FocusState == FocusState.Unfocused) ShowWhatIsKept(field);
         }
+    }
+
+    private static void ShowWhatIsKept(TypedField field)
+    {
+        string kept = field.Get();
+        if (TypedText.IsTheSame(field.Box.Text, kept)) return;
+        field.Shown.Put(kept);
+        field.Box.Text = kept;
+        field.Box.SelectionStart = kept.Length;
     }
 
     /// <summary>Draws the form again and gives the keyboard back to the typed field that had it, its edit going on; one no longer there was left.</summary>
@@ -1552,6 +1578,7 @@ public sealed partial class CourseSettingsView : UserControl
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Margin = new Thickness(0, 8, 0, 0),
         };
+        AutomationProperties.SetAutomationId(advanced, $"advancedSettings-{section}");
         var domainDestinations = Config.AllDeployDestinations.Where(d => d.Type != "local_folder").ToList();
         var domainArea = new StackPanel { Spacing = 8 };
         foreach (var destination in domainDestinations)
@@ -1567,22 +1594,13 @@ public sealed partial class CourseSettingsView : UserControl
                 Text = Config.CustomDomain(section, destinationType),
                 IsSpellCheckEnabled = false,
             };
+            AutomationProperties.SetAutomationId(domainBox, $"customDomainField-{section}-{destinationType}");
             var domainPanel = FormBuilders.LabeledRow(label, domainBox);
             var domainCaption = FormBuilders.ExampleCaption(
                 $"e.g. ics3u.yourschool.ca — links to your live site will use this domain instead of the {serviceName} address. Your site must already answer there (set the domain up in {serviceName} first). Leave empty to use the {serviceName} address.");
-            var domainWarning = FormBuilders.WarningCaption("That doesn't look like a domain — e.g. ics3u.yourschool.ca");
-            domainWarning.Visibility = Visibility.Collapsed;
-            domainPanel.Children.Add(domainWarning);
             domainPanel.Children.Add(domainCaption);
             FollowTypedField(domainBox, $"custom_domains-{section}-{destinationType}", "custom_domains",
                 () => Config.CustomDomain(section, destinationType), v => Config.SetCustomDomain(section, destinationType, v));
-            domainBox.TextChanged += (_, _) =>
-            {
-                string entry = domainBox.Text.Trim();
-                bool odd = entry.Length > 0 && (entry.Contains(' ') || !entry.Contains('.'));
-                domainWarning.Visibility = odd ? Visibility.Visible : Visibility.Collapsed;
-                domainCaption.Visibility = odd ? Visibility.Collapsed : Visibility.Visible;
-            };
             domainArea.Children.Add(domainPanel);
         }
         advanced.Content = domainArea;

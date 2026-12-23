@@ -212,7 +212,7 @@ public sealed partial class SettingsAutosaveTests
     [Fact]
     public void ThePageShowsWhatWasPutRightAndSaysNothing()
     {
-        Assert.Contains("putRight: PutRight,", View);
+        Assert.Contains("putRight: PutRight", View);
         Assert.Contains("CourseNameCatalogs.Shared.DefaultName", View);
         Assert.DoesNotContain("look like a domain", View);
         Assert.DoesNotContain("domainWarning", View);
