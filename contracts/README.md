@@ -446,8 +446,8 @@ name by hand if it is a retired readout. **A file whose only fault is its
 whitespace** (CRLF line ends, a blank line between top-level members, a space
 or tab at the end of a line) is written back LF, without those, in its
 committed order; until the sweep any one of them sent the whole file to the
-sorted fallback, re-sorting every authored key without a word. A file in any other shape (not
-pretty-printed, a top-level key twice) still falls back to the sorted
+sorted fallback, re-sorting every authored key without a word. A file in any
+other shape (not pretty-printed, a top-level key twice) still falls back to the sorted
 encoding, which keeps every value but not the authors' order. A nested key
 indented two spaces, like a top-level one, sorts only the hand-written key it
 is in; if its name is also a top-level key's, it counts as that key twice and
