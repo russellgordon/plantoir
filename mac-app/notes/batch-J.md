@@ -21,3 +21,11 @@ No build and no screen used. The pins were seen missing, then present, by a
 script that folds white space as `mustSay.rule` says. The Mac
 (`PrintablePagesTests`) and Windows (`AgentGuidanceSkillPinsTests`) tests read
 the same key at run time; neither was run here.
+
+**6n's first gate run failed on the new claim.** The example was right; the
+check was wrong. The site builder writes a callout's own title with a space
+after it (`<p>Answers </p>`), and the check looked for `<p>Answers</p>`. It now
+allows the space. Proved on the examples built with Quartz in
+`quartz-teacher:dev-test`: the old check fails on example 5, the new one passes.
+That build had none of the launcher's settings, so nine other examples fail in
+it, before and after alike; the whole of 6n is the gate's.

@@ -6270,7 +6270,7 @@ claims = [
      lambda a, p: re.search(r'class="callout success is-collapsible is-collapsed"', a) and re.search(r'class="callout example is-collapsible"(?! is-collapsed)', a)),
     ("> [!answer]- Answers", "an exercise page's answers: one box folded shut, titled Answers, each answer numbered in bold (#1057)",
      lambda a, p: len(re.findall(r'class="callout answer is-collapsible is-collapsed"', a)) == 1
-     and "<p>Answers</p>" in a and "<strong>5.</strong>" in a and "<strong>6.</strong>" in a),
+     and re.search(r"<p>Answers\s*</p>", a) and "<strong>5.</strong>" in a and "<strong>6.</strong>" in a),
     ("graph LR", "a Mermaid flowchart",
      lambda a, p: '<code class="mermaid"' in a and "Read the problem" in a),
     ("pie title How a class period is spent", "a Mermaid pie chart",
