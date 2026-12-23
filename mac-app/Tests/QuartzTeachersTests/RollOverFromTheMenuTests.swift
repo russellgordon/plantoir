@@ -151,10 +151,15 @@ final class RollOverFromTheMenuTests: XCTestCase {
         XCTAssertEqual(choice.website, .deploysToAFolder)
         XCTAssertEqual(choice.websiteSent, "same")
 
-        // The legacy marker alone pins the section: asked, never cut loose unasked.
+        // The legacy marker of a host the course no longer deploys to counts
+        // as no marker (#960); on a course that deploys to Netlify it pins.
         try RollOverFromTheMenuTests.writeLegacyMarker(in: folderCourse)
-        XCTAssertTrue(DeployCommand.sectionIsPinned(forSection: 1, in: folderCourse))
+        XCTAssertFalse(DeployCommand.sectionIsPinned(forSection: 1, in: folderCourse))
         choice = RollOverFromTheMenu.choice(forSection: 1, in: folderCourse, today: today)
+        XCTAssertEqual(choice.website, .deploysToAFolder)
+        XCTAssertEqual(choice.websiteSent, "same")
+        let netlifyCourse: Course = try RollOverFromTheMenuTests.deployingTo("netlify", made.course)
+        choice = RollOverFromTheMenu.choice(forSection: 1, in: netlifyCourse, today: today)
         XCTAssertEqual(choice.website, .asked)
         XCTAssertNil(choice.websiteSent)
     }
@@ -595,7 +600,7 @@ final class RollOverFromTheMenuTests: XCTestCase {
     }
 
     /// A course that deploys only to a folder, with a marker an old web host
-    /// left: asked, and "same" is said as the folder's line, never "the same
+    /// left: no question (#960), and "same" is said as the folder's line, never "the same
     /// website as last year" (the review's M2).
     func testSameOnAFolderCourseWithAnOldMarkerSaysFolder() async throws {
         let made = try AssistFixture.makeSectionNeedingReDating(withMarker: true, surface: .menu, for: self)
