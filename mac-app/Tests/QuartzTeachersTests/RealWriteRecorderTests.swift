@@ -103,11 +103,11 @@ final class RealWriteRecorderTests: XCTestCase {
         }
         let made = try makeRecorder(domain: domain)
         made.recorder.start()
-        store.set("a private value", forKey: "aSetting")
+        store.set("zq-the-value-985", forKey: "aSetting")
         made.recorder.finish()
         let recorded: [String] = try lines(of: made.recorder)
         XCTAssertTrue(recorded.contains("setting aSetting"), "\(recorded)")
-        XCTAssertFalse(recorded.joined().contains("private"), "\(recorded)")
+        XCTAssertFalse(recorded.joined().contains("zq-the-value-985"), "\(recorded)")
     }
 
     /// A teacher's launch, and any other launch without both flags, asks for
