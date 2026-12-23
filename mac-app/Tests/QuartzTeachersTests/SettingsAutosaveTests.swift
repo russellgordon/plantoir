@@ -308,7 +308,18 @@ final class SettingsAutosaveTests: XCTestCase {
     /// restore to end, and is then written.
     func testAChangeWaitsForARestoreToEnd() async throws {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
-        let autosave: SettingsAutosave = session.autosave(for: course)
+        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        // Asked as each write begins: a real write takes a while, so a file
+        // not yet changed is no proof that the change waited.
+        var beganDuringTheRestore: [Bool] = []
+        let autosave: SettingsAutosave = SettingsAutosave(
+            course: course,
+            write: { (change: SettingsAutosave.Change) in
+                beganDuringTheRestore.append(course.settingsWaitForAnotherAction)
+                return await form.writeAFinishedChange(change)
+            },
+            couldNotBeWritten: { (_: any Error) in XCTFail("not written") }
+        )
         CourseActivity.beginRestore(folderPath: course.workingFolderPath, courseCode: course.code)
         course.configuration.hiddenItems = ["Media"]
         autosave.valuesChanged()
@@ -318,6 +329,7 @@ final class SettingsAutosaveTests: XCTestCase {
         XCTAssertEqual(try stepCount(), 0)
         CourseActivity.endRestore(folderPath: course.workingFolderPath, courseCode: course.code)
         await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(beganDuringTheRestore, [false], "a write began while the course was being restored")
         XCTAssertEqual(try settingsOfEachStep(), [["hidden"]])
     }
 
