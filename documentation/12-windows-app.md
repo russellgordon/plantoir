@@ -13332,6 +13332,25 @@ full fetch, about 600 MB) and build again." Proven 2026-11-11: the 4.80.0
 runtime's own manifest refused with that line, the 4.156.0 one built, and
 the test failed with the project file's value changed to 4.80.0.
 
+**Packages that move while no pin does (#1119).** #1119 moves parse5 and
+hast-util-raw inside Quartz's tree, and parse5 and domutils in the TikZ
+engine's lockfile. Neither changes a version the manifest had (`quartz` stays
+v4.5.0, `nodeTikzjax` 1.0.5), so a runtime fetched before the move read "[OK]
+Runtime already in place" and built an installer with the old packages. The
+manifest now also records `quartzPackages` (the four moved packages and their
+versions, `$QuartzPackages`) and `tikzLockfile` (the SHA-256 of
+`support\figures\package-lock.json` read with LF line endings,
+`$TikzLockfileSha256`). A different or missing `quartzPackages` is a base
+difference: the fetch refuses and asks for a full re-fetch. A different or
+missing `tikzLockfile` re-fetches `runtime\vendor` alone.
+`CheckNativeRuntimeManifest` stops the build for either, and
+`scripts/test_npm_audit.py` (`MovedPackagesTests`) holds the recipe, the
+project file, the Dockerfile and the lockfile together. The fetch also refuses
+at the start when the clone's lockfile is not the one it pins. Exercised on the
+Mac on 2026-12-23, in containers, with five hand-made manifests: the fetch
+script's own decision under PowerShell 7.4 and the target alone under .NET 9's
+MSBuild. Not yet run on Windows, nor under Windows PowerShell 5.1.
+
 A second fix the re-fetch found: the scaffold bake (`setup_course`'s two
 `ensure_…` calls) prints a check mark, and with the script's output sent to a
 log Python wrote it in the ANSI code page and died with `UnicodeEncodeError`.

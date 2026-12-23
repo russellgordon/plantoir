@@ -1295,11 +1295,46 @@ fix, so each is an OVERRIDE to the first major that does: parse5 8.1.1 in the
 Dockerfile and `fetch-runtime.ps1` (each with its own `npm ls`), parse5 8.1.1
 and domutils 4.1.2 in `support/figures/package.json` and its lockfile. Both
 are ES modules only, which Node 22.23.4 lets the CommonJS jsdom and css-select
-`require`. Because the majors moved, the output was compared, on this Mac with
-Node 22.23.4 and npm 10.9.9 rather than in the image: Quartz's own docs (180
-files) built with each parse5 differ only in the random list ids two builds
-of the SAME tree also differ in; and 42 TikZ bodies gave the same answer from
-each engine, byte for byte, the 20 drawings and the 22 refusals alike. svgo hands
+`require`. **parse5 and hast-util-raw move as a pair.**
+Quartz's Markdown step turns the HTML in a page into the site's own with
+hast-util-raw, which drives parse5's tokenizer from the inside. Quartz's
+lockfile names hast-util-raw 9.0.1, written for parse5 7. The first version of
+#1119 left it there, and its review found what no version check could see: with
+parse5 8.1.1 a `<div>` followed at once by words and then a list stopped the
+whole build ("Cannot read properties of null (reading 'chars')"), and a
+comment followed by words lost the last of them. So hast-util-raw is overridden to
+9.2.2 beside it, in both recipes, each with its own `npm ls`, and
+`scripts/test_raw_html_pages.py` builds such pages (verify.sh in the image;
+Windows' `PythonToolchainTests` against its runtime). REJECTED: a patched
+parse5 7 (none is published: the advisory covers 7.0.0 up to 8.1.1); keeping
+7.1.2 and accepting the advisory, which is the only route that changes nothing
+in a built site, and is Russell's to choose; and hast-util-raw 9.2.1, the
+oldest that asks for parse5 8.1, which over 20,000 made-up pages dropped a `<`
+ending a piece of HTML where 9.2.2 kept it. On those pages 9.2.2 never failed
+(7.1.2 with 9.0.1 threw on 150), and besides tidying HTML that is never closed
+it lost only a character reference such as `&#176;` typed straight inside a raw
+`<table>`, outside any cell.
+
+What changes in a built site, measured 2026-12-23 in containers made from the
+dev-test image, only parse5, hast-util-raw and entities differing: Quartz's
+own docs, all 39 example payloads, the Example Course's folder and the
+skeletons (14,280 HTML pages), and the Example Course's two sections through
+`build_site.py` (598). Apart from the random list ids, dates and the order of
+same-date lists, which two builds with the SAME packages also differ in:
+
+- **Pages with a table** (1,638 and 130 with this alone): the row of blank
+  lines before the table is now one. Twelve such pages drawn in Chromium were the same, pixel for pixel, in
+  the page's own column.
+- **Words in neighbouring cells are no longer run together** where Quartz
+  reads a page as plain text. The search text says "When Where" for
+  "WhenWhere"; so does the description of a page that opens with a table (47
+  pages and 8), which a link preview shows; and the page's reading time, which
+  counts words, went up by one minute on 126 pages and 8. These are the only
+  differences a reader can see, and the old text was the wrong one.
+
+The figures lockfile's move was compared on this Mac, outside the image: 42
+TikZ bodies gave the same answer from each engine, byte for byte, the 20
+drawings and the 22 refusals alike. svgo hands
 css-select its own adapter, so domutils' functions are not what it runs. The
 figures lockfile is part of the figure cache's engine id, so each diagram is
 drawn once more after the update. The five trees then read 58 advisories, 53
