@@ -19098,7 +19098,10 @@ thing did change with another Plantoir open:** a real setting, since the
 preferences daemon writes everybody's; the main window's saved frame, for the
 same reason; and a file, when the copy under test had started another process
 or macOS dropped events. It is a skip after every other check has passed, never
-a pass. A program macOS starts itself, rather than the app, is not a child and
+a pass. Measured in the first two runs (alone, and beside a second, idle
+Plantoir; both passed): the copy under test does start a child in this test, so
+a file the teacher's copy writes during that half minute gives the skip, while
+an open copy that writes nothing does not. A program macOS starts itself, rather than the app, is not a child and
 is not recorded.
 
 **AppKit's own bookkeeping is put back (#361, v1.4.1).** AppKit and SwiftUI
