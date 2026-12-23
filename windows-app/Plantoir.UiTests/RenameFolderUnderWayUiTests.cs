@@ -216,7 +216,7 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
     {
         field.AsTextBox().Text = name;
         bool hasTheKeyboard = field.Properties.HasKeyboardFocus.ValueOrDefault;
-        if (hasTheKeyboard) Keyboard.Press(VirtualKeyShort.RETURN);
+        if (hasTheKeyboard) Keyboard.Type(VirtualKeyShort.RETURN);
         return hasTheKeyboard;
     }
 

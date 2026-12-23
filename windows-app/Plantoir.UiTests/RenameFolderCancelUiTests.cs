@@ -9,7 +9,7 @@ namespace Plantoir.UiTests;
 /// <summary>
 /// #899 W8b-20a2, through the real window: a Rename folder held while it
 /// plans (19a4a's argument) is halted by the sheet's own Cancel. The sheet
-/// closes, the course is given back at once (Save works again before the
+/// closes, the course is given back at once (a change is written before the
 /// held plan is let go), and once it is let go nothing on disk has changed.
 /// Every wait is on an element's state or the release file, never a sleep.
 /// </summary>
@@ -73,7 +73,7 @@ public sealed class RenameFolderCancelUiTests : IDisposable
     {
         field.AsTextBox().Text = name;
         bool hasTheKeyboard = field.Properties.HasKeyboardFocus.ValueOrDefault;
-        if (hasTheKeyboard) Keyboard.Press(VirtualKeyShort.RETURN);
+        if (hasTheKeyboard) Keyboard.Type(VirtualKeyShort.RETURN);
         return hasTheKeyboard;
     }
 
