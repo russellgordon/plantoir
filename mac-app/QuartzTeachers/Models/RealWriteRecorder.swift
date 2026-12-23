@@ -25,12 +25,20 @@ import Foundation
 /// - what a child process writes. The kernel says whether one was started
 ///   (`child`), not what it did.
 /// - a real setting's file, which the preferences daemon writes. A change made
-///   through `UserDefaults` is recorded by name (`setting`); one made through
-///   `CFPreferences` posts no notice. Another copy's change can be named too,
-///   when it lands between two of this copy's own.
+///   through `UserDefaults` is recorded by name (`setting`, or `appkit` for a
+///   key AppKit keeps for itself). Every setting is looked at once more at the
+///   end, for a change whose notice had not come, or that posts none
+///   (`CFPreferences`). Another copy's change can be named too, when it lands
+///   between two looks.
 /// - a file held open for writing, which is reported only when it is closed.
 ///   Any still open at the end is recorded (`held`).
 /// - events macOS dropped (`missed`).
+///
+/// **And with no line at all:** what a program macOS starts for the app writes
+/// (a launch agent, a helper service, an app opened through the workspace),
+/// and a `CFPreferences` change put back before the end. So a file missing
+/// from the record is never proof that another Plantoir changed it, and the
+/// test does not take it as that.
 @MainActor
 final class RealWriteRecorder {
 
@@ -146,6 +154,12 @@ final class RealWriteRecorder {
         while endMarkerSeen == false && Date() < deadline {
             CFRunLoopRunInMode(RealWriteRecorder.finishingMode, deadline.timeIntervalSinceNow, true)
         }
+        // Again, now that the last events have come: another thread may have
+        // opened a file, or changed a setting, since the first look. A
+        // setting's own notice is delivered on the main queue, which the mode
+        // above does not serve.
+        recordFilesHeldOpen()
+        recordChangedSettings()
         FSEventStreamStop(stream)
         FSEventStreamInvalidate(stream)
         FSEventStreamRelease(stream)
@@ -168,6 +182,11 @@ final class RealWriteRecorder {
 
     /// Listens to the whole home folder, and to the state folder for the end
     /// marker. On the main run loop, so there is one thread and no lock.
+    ///
+    /// `FSEventStreamScheduleWithRunLoop` is deprecated, and used knowingly:
+    /// its only replacement takes a dispatch queue, which this project does
+    /// not use, and nothing else in macOS says which process made a change
+    /// without an entitlement. It warns in Debug builds only.
     private func listenForFiles() -> Bool {
         var context: FSEventStreamContext = FSEventStreamContext(
             version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil
@@ -250,20 +269,31 @@ final class RealWriteRecorder {
 
     // MARK: - Settings
 
-    /// Names each real setting that differs since the last look. The notice is
-    /// posted only for a change made in this process.
+    /// Names each real setting that differs since the last look: at each
+    /// notice, which is posted only for a change made in this process, and
+    /// once at the end.
     private func recordChangedSettings() {
         let now: [String: Any] = PlantoirDefaults.savedSettings(inDomain: preferencesDomain)
         for (key, value) in now {
             if let before = settingsLastSeen[key], (before as AnyObject).isEqual(value) {
                 continue
             }
-            note("setting " + key)
+            noteSetting(key)
         }
         for (key, _) in settingsLastSeen where now[key] == nil {
-            note("setting " + key)
+            noteSetting(key)
         }
         settingsLastSeen = now
+    }
+
+    /// AppKit's own keys change on every run and are put back at once
+    /// (`AppKitBookkeepingGuard`), so they are told from Plantoir's settings.
+    private func noteSetting(_ key: String) {
+        if PlantoirDefaults.isOwnedByAppKit(key, prefixes: PlantoirDefaults.appKitOwnedKeyPrefixes) {
+            note("appkit " + key)
+        } else {
+            note("setting " + key)
+        }
     }
 
     // MARK: - Child processes

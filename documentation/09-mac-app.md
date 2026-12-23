@@ -19081,8 +19081,8 @@ the listening process (`kFSEventStreamCreateFlagMarkSelf`). Measured
 | A child process's write, or another program's | No: reported unmarked. |
 | Both to one file, either order, with 0 s and 1 s of coalescing; one own write among 3,000 of another's | Yes: the two are never merged into one event. |
 | A file held open | Only when it closes, so files still open for writing at the end are listed (`held`). |
-| A setting through `UserDefaults` | Not as a file (the preferences daemon writes it). `didChangeNotification` is posted for this process's changes only, so the keys that differ then are listed by name (`setting`). |
-| A setting through `CFPreferences` | **Not seen**: no notice. |
+| A setting through `UserDefaults` | Not as a file (the preferences daemon writes it). `didChangeNotification` is posted for this process's changes only, so the keys that differ then are listed by name (`setting`, or `appkit` for AppKit's own). |
+| A setting through `CFPreferences` | No notice, so only at the last look: named if it still differs at the end, **not seen** if it was put back. |
 | Whether a child was started | Yes, from the kernel (`NOTE_FORK`): `child`. What it wrote is **not seen**. |
 
 The end is certain, not timed: the recorder finishes from `atexit`, after the
@@ -19090,19 +19090,36 @@ whole quit path, by making an empty file in the state folder and waiting for
 that file's own event, which comes after every earlier one. Then it writes
 `finished`; without that line the test fails.
 
-The verdict (`RealWriteRecord.verdict`): a real Plantoir file in the record
-fails the test whoever else is running. With no other Plantoir open, any
-difference fails it, as before. With one open, a changed file the record does
-not name is that copy's. **What is still skipped, by name, and only when such a
-thing did change with another Plantoir open:** a real setting, since the
-preferences daemon writes everybody's; the main window's saved frame, for the
-same reason; and a file, when the copy under test had started another process
-or macOS dropped events. It is a skip after every other check has passed, never
-a pass. Measured in the first two runs (alone, and beside a second, idle
-Plantoir; both passed): the copy under test does start a child in this test, so
-a file the teacher's copy writes during that half minute gives the skip, while
-an open copy that writes nothing does not. A program macOS starts itself, rather than the app, is not a child and
-is not recorded.
+Once that event has come it looks again at the files still open and at every
+setting: a setting's notice is delivered on the main queue, so one changed on
+another thread just before the end would otherwise have no line. AppKit's own
+keys (`PlantoirDefaults.appKitOwnedKeyPrefixes`) are written on every run and
+put back at once, so they get a line of their own kind (`appkit`).
+
+The verdict (`RealWriteRecord.verdict`; it lives in `Tests/Shared`, so the unit
+suite tests it): a real Plantoir file in the record fails the test whoever else
+is running. A setting in the record counts by itself, whether or not the saved
+file ever showed it: the preferences daemon may not have written it yet, or it
+may have been put back. `appkit` lines do not; only the comparison judges
+those. The comparison takes its whole ten seconds and is never ended by a first
+difference, which may be the other copy's own. With no other Plantoir open,
+anything in either fails the test.
+
+**With another Plantoir open, these are skipped, by name, and only when they did
+change:** a real setting, since the preferences daemon writes everybody's; the
+main window's saved frame, for the same reason; and a file the record does not
+name. That file is nearly always the other copy's, but it could have been
+written by a program this copy started (this test always starts one), or by a
+program macOS started for it (a launch agent, a helper service, an app opened
+through the workspace), which is not a child and leaves no line at all. So it is
+said, never passed over. An open copy that writes nothing gives no skip. The
+skip's words claim nothing beyond the list.
+
+**A run beside an open Plantoir proves less than one alone.** A child's leak, a
+leaked setting and one of a program macOS started all fail the test alone, and
+only skip it beside another copy; and a `CFPreferences` change put back before
+the end is seen by neither. So before a release, run this test once with no
+other Plantoir open.
 
 **AppKit's own bookkeeping is put back (#361, v1.4.1).** AppKit and SwiftUI
 write their window frames, split-view positions and open/save panel folders

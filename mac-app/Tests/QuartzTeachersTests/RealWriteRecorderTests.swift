@@ -21,12 +21,31 @@ final class RealWriteRecorderTests: XCTestCase {
         let recorder: RealWriteRecorder = RealWriteRecorder(
             recordURL: state.appendingPathComponent("record.txt"), home: home, stateDirectory: state, preferencesDomain: domain
         )
+        // Runs before the folders go. A test that throws half-way would
+        // otherwise leave macOS reporting to a recorder that is gone.
+        addTeardownBlock {
+            await recorder.finish()
+        }
         return (recorder: recorder, home: home, state: state)
     }
 
     private func lines(of recorder: RealWriteRecorder) throws -> [String] {
         let text: String = try String(contentsOf: recorder.recordURL, encoding: .utf8)
         return text.components(separatedBy: "\n")
+    }
+
+    /// A settings domain of the test's own, as a path under `/private/tmp`:
+    /// the one place a path is honoured, so nothing is written among the
+    /// teacher's real preferences (`PlantoirDefaults.honouredParent`).
+    private func makeDomain() throws -> String {
+        let folder: URL = URL(fileURLWithPath: "/private/tmp/recorder-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let domain: String = folder.appendingPathComponent("settings").path
+        addTeardownBlock {
+            UserDefaults(suiteName: domain)?.removePersistentDomain(forName: domain)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        return domain
     }
 
     private func append(_ text: String, to file: URL, asAnotherProcess: Bool) throws {
@@ -92,15 +111,31 @@ final class RealWriteRecorderTests: XCTestCase {
         XCTAssertEqual(write(descriptor, "x", 1), 1)
         made.recorder.finish()
         XCTAssertEqual(close(descriptor), 0)
-        XCTAssertTrue(holds("held", "open.txt", in: try lines(of: made.recorder)))
+        let recorded: [String] = try lines(of: made.recorder)
+        XCTAssertTrue(holds("held", "open.txt", in: recorded), "\(recorded)")
+        XCTAssertFalse(recorded.contains("child"), "No process was started, and the record says one was.")
+    }
+
+    /// A file opened while the recorder waits for the last events, and still
+    /// open when they have come, is in the second look at the open files.
+    func testAFileOpenedDuringTheLastWaitIsRecorded() throws {
+        let made = try makeRecorder()
+        let path: String = made.home.appendingPathComponent("late.txt").path
+        made.recorder.start()
+        var descriptor: Int32 = -1
+        // Runs only in the mode `finish()` waits in, so after its first look.
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), RealWriteRecorder.finishingMode.rawValue) {
+            descriptor = open(path, O_WRONLY | O_CREAT | O_APPEND, 0o644)
+        }
+        made.recorder.finish()
+        XCTAssertNotEqual(descriptor, -1, "The file was never opened, so nothing was checked.")
+        XCTAssertEqual(close(descriptor), 0)
+        XCTAssertTrue(holds("held", "late.txt", in: try lines(of: made.recorder)))
     }
 
     func testAChangedSettingIsRecordedByNameAndNeverItsValue() throws {
-        let domain: String = "ca.russellgordon.recorder-test-\(UUID().uuidString)"
+        let domain: String = try makeDomain()
         let store: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: domain))
-        addTeardownBlock {
-            UserDefaults(suiteName: domain)?.removePersistentDomain(forName: domain)
-        }
         let made = try makeRecorder(domain: domain)
         made.recorder.start()
         store.set("zq-the-value-985", forKey: "aSetting")
@@ -108,6 +143,43 @@ final class RealWriteRecorderTests: XCTestCase {
         let recorded: [String] = try lines(of: made.recorder)
         XCTAssertTrue(recorded.contains("setting aSetting"), "\(recorded)")
         XCTAssertFalse(recorded.joined().contains("zq-the-value-985"), "\(recorded)")
+    }
+
+    /// A setting whose notice never reached the recorder is still named: it
+    /// looks once more as it ends. `CFPreferences` posts no notice at all,
+    /// which stands here for one from another thread that comes too late.
+    func testASettingChangedWithNoNoticeIsNamedAtTheEnd() throws {
+        let domain: String = try makeDomain()
+        let made = try makeRecorder(domain: domain)
+        made.recorder.start()
+        CFPreferencesSetValue(
+            "aLateSetting" as CFString, true as CFBoolean, domain as CFString,
+            kCFPreferencesCurrentUser, kCFPreferencesAnyHost
+        )
+        made.recorder.finish()
+        let recorded: [String] = try lines(of: made.recorder)
+        XCTAssertTrue(recorded.contains("setting aLateSetting"), "\(recorded)")
+        XCTAssertEqual(recorded.firstIndex(of: "finished"), recorded.count - 2, "`finished` is not the last line: \(recorded)")
+    }
+
+    /// AppKit's own keys are marked as such, so the test can leave the ones
+    /// that were put back to the comparison (#361).
+    func testAppKitsOwnSettingIsMarkedAsAppKits() throws {
+        let domain: String = try makeDomain()
+        let store: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        let made = try makeRecorder(domain: domain)
+        made.recorder.start()
+        store.set("1 2 3 4", forKey: "NSWindow Frame main-AppWindow-1")
+        made.recorder.finish()
+        let recorded: [String] = try lines(of: made.recorder)
+        XCTAssertTrue(recorded.contains("appkit NSWindow Frame main-AppWindow-1"), "\(recorded)")
+        XCTAssertFalse(recorded.contains("setting NSWindow Frame main-AppWindow-1"), "\(recorded)")
+    }
+
+    /// The flag is spelt once in the product and once in the runner, which
+    /// cannot import the product.
+    func testTheRunnerAsksWithTheFlagTheProductReads() {
+        XCTAssertEqual(RealWriteRecord.flag, RealWriteRecorder.flag)
     }
 
     /// A teacher's launch, and any other launch without both flags, asks for

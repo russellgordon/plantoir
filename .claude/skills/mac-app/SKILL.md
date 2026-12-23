@@ -376,7 +376,10 @@ Ordinary rebuilding does not clear these. Clear them yourself and say so.
   `-only-testing:QuartzTeachersUITests`.
 - **The UI target runs with Plantoir open** — `StateDirectoryUITests` reads
   the test copy's own record of what it wrote (#985), and skips only when
-  something changed that the record cannot answer for. Every UI test launches through
+  something changed that the record cannot answer for. A run alone proves more,
+  so do one before a release. A window of the open Plantoir that is moved while
+  a UI test runs may have its saved frame put back to where it was (#361).
+  Every UI test launches through
   `IsolatedLaunch` with `--state-dir` (#154), so it no longer writes the real
   trail or preferences — except the marketing captures, which drive the real
   toolchain on purpose.

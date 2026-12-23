@@ -2,6 +2,8 @@ import Foundation
 
 /// What the copy under test wrote down about its own writes
 /// (`RealWriteRecorder`, in the product), and what follows from it (#985).
+///
+/// Here rather than in the UI target so the unit suite can test it.
 struct RealWriteRecord {
 
     // MARK: - Stored properties
@@ -24,15 +26,24 @@ struct RealWriteRecord {
     /// Files in the real home folder this copy changed, or held open to change.
     var files: [String] = []
 
-    /// Real settings that changed as this copy changed one.
+    /// Real settings of Plantoir's own that changed as this copy changed one.
+    /// Not AppKit's (`appkit` lines): those are written on every run and put
+    /// back at once (#361), so only the comparison judges them.
     var settings: Set<String> = []
 
     // MARK: - Computed properties
 
-    /// Whether a changed file that is not in `files` was certainly changed by
-    /// somebody else.
-    var seesEveryFile: Bool {
-        return isWatching && isFinished && missedEvents == false && startedAChild == false
+    /// Who may have changed a file that is not in `files`, with another
+    /// Plantoir open. Never that copy for certain: nothing records what a
+    /// program macOS starts for the app writes.
+    var whoElseMayHaveWrittenAFile: String {
+        if isWatching == false || isFinished == false || missedEvents {
+            return "either copy, because the record of the app under test is not complete"
+        }
+        if startedAChild {
+            return "the other Plantoir, or a program the app under test started"
+        }
+        return "the other Plantoir, or a program macOS started for the app under test"
     }
 
     // MARK: - Initializer
@@ -79,18 +90,26 @@ struct RealWriteRecord {
     }
 
     /// Sorts what changed in the real state into what this copy must answer
-    /// for and what nobody can say. What is in neither was another Plantoir's.
+    /// for and what nobody can say. Every difference is in one of the two.
     ///
     /// With no other Plantoir open, every change counts against this copy, as
-    /// it always has. With one open, a changed file is that copy's when the
-    /// record saw every file and does not name it. A changed setting is never
-    /// certain: the preferences daemon writes them all.
+    /// it always has. With one open, a changed file counts against this copy
+    /// when the record names it. A changed setting is never certain: the
+    /// preferences daemon writes them all.
+    ///
+    /// **A setting the record names counts by itself**, in the comparison or
+    /// not: the daemon may not have written it yet, or it may have been put
+    /// back.
     func verdict(
         on differences: [RealStateDifference], anotherPlantoirWasOpen: Bool
     ) -> (leaks: [String], cannotTell: [String]) {
         var leaks: [String] = []
         var cannotTell: [String] = []
+        var settingsCompared: Set<String> = []
         for difference in differences {
+            if case .setting(let key) = difference.subject {
+                settingsCompared.insert(key)
+            }
             if anotherPlantoirWasOpen == false {
                 leaks.append(difference.sentence)
                 continue
@@ -99,8 +118,8 @@ struct RealWriteRecord {
             case .file(let path):
                 if files.contains(path) {
                     leaks.append(difference.sentence)
-                } else if seesEveryFile == false {
-                    cannotTell.append(difference.sentence)
+                } else {
+                    cannotTell.append(difference.sentence + " (" + whoElseMayHaveWrittenAFile + ")")
                 }
             case .setting(let key):
                 if settings.contains(key) {
@@ -110,7 +129,24 @@ struct RealWriteRecord {
                 }
             }
         }
+        for key in settings.sorted() where settingsCompared.contains(key) == false {
+            let sentence: String = "real preference \(key) is in the record of what the app under test changed, "
+                + "though its saved file never showed it"
+            if anotherPlantoirWasOpen {
+                cannotTell.append(sentence)
+            } else {
+                leaks.append(sentence)
+            }
+        }
         return (leaks: leaks, cannotTell: cannotTell)
+    }
+
+    /// What the test says when it cannot tell. It claims nothing beyond what
+    /// is listed: a setting can still be on its way to the disk.
+    static func skipMessage(cannotTell: [String]) -> String {
+        return "Another Plantoir was open, so this run cannot say whether the app under test changed these: "
+            + cannotTell.joined(separator: "; ")
+            + ". Nothing else was found against it. To check these too, run this test with no other Plantoir open."
     }
 }
 
@@ -119,7 +155,7 @@ struct RealStateDifference {
 
     // MARK: - Types
 
-    enum Subject {
+    enum Subject: Hashable {
         case file(path: String)
         case setting(key: String)
     }
@@ -130,4 +166,30 @@ struct RealStateDifference {
 
     /// Names the path or the key, never a value's contents.
     let sentence: String
+
+    // MARK: - Functions
+
+    /// Everything that differed in any of the looks, each thing once and as it
+    /// was last seen. Every look is taken, whatever the first ones show: a
+    /// changed setting reaches the disk seconds after the change.
+    static func everySeen(
+        inLooks looks: Int, secondsBetween: TimeInterval, look: () throws -> [RealStateDifference]
+    ) rethrows -> [RealStateDifference] {
+        var seen: [RealStateDifference] = []
+        var places: [Subject: Int] = [:]
+        for number in 0..<looks {
+            if number > 0 {
+                Thread.sleep(forTimeInterval: secondsBetween)
+            }
+            for difference in try look() {
+                if let place = places[difference.subject] {
+                    seen[place] = difference
+                } else {
+                    places[difference.subject] = seen.count
+                    seen.append(difference)
+                }
+            }
+        }
+        return seen
+    }
 }

@@ -28,11 +28,13 @@ import AppKit
 /// Not opt-in: it takes seconds and needs no model, the standing of its
 /// neighbours. **It runs whether or not the teacher's own Plantoir is open**
 /// (#985): the copy under test records what it writes itself
-/// (`RealWriteRecorder`, in the product), so a file the teacher's copy changed
-/// meanwhile is not taken for a leak. It skips only when that copy was open
-/// AND something changed that the record cannot answer for, and it says what:
-/// a real setting, or a file once the copy under test had started another
-/// process. It never quits the teacher's copy.
+/// (`RealWriteRecorder`, in the product), so its own write to a real record
+/// fails the test whoever else is running, and a file the teacher's copy
+/// changed meanwhile is not taken for a leak. It skips only when that copy was
+/// open AND something changed that the record cannot answer for, and it says
+/// what. It never quits the teacher's copy. A run beside an open Plantoir
+/// proves less than one alone: see "The recorder" in
+/// `documentation/09-mac-app.md`.
 final class StateDirectoryUITests: XCTestCase {
 
     // MARK: - Stored properties
@@ -129,15 +131,21 @@ final class StateDirectoryUITests: XCTestCase {
 
         // ⌘Q rather than `terminate()`, so the app's own quit path runs —
         // the one that writes the open folders and would stop containers.
+        let processes: [Int32] = LaunchProcesses.copiesOfPlantoir(naming: [launch.stateDirectory.path])
+        XCTAssertEqual(processes.count, 1, "The app under test was not found among the running processes.")
         application.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(
             application.wait(for: .notRunning, timeout: 30),
             "The app did not quit on ⌘Q, so its quit path was not exercised."
         )
+        // `finished` is the last thing the process writes, after macOS may
+        // already call the app "not running": wait for the process to go.
+        XCTAssertEqual(
+            LaunchProcesses.waitForExit(of: processes, until: Date().addingTimeInterval(30)), [],
+            "The app under test was still ending 30 seconds after it quit."
+        )
 
         // POSITIVE controls — what makes the negative half able to fail.
-        // `finished` is the last thing the process writes, so it is waited for
-        // no longer than the process itself was.
         let record: RealWriteRecord = RealWriteRecord(text: try String(contentsOf: recordURL, encoding: .utf8))
         XCTAssertTrue(record.isWatching, "The app under test never began recording its own writes.")
         XCTAssertTrue(record.isFinished, "The record of the app's own writes stops before the app ended.")
@@ -154,15 +162,12 @@ final class StateDirectoryUITests: XCTestCase {
             + "the app is not keeping its preferences there."
         )
 
-        // NEGATIVE: the real state, polled for the same ten seconds, since
-        // the preferences daemon writes to disk lazily.
-        var after: RealStateSnapshot = try RealStateSnapshot.take()
-        var differences: [RealStateDifference] = before.differences(from: after)
-        let deadline: Date = Date().addingTimeInterval(10)
-        while differences.isEmpty && Date() < deadline {
-            Thread.sleep(forTimeInterval: 1)
-            after = try RealStateSnapshot.take()
-            differences = before.differences(from: after)
+        // NEGATIVE: the real state, looked at for the same ten seconds, since
+        // the preferences daemon writes to disk lazily. Never cut short by a
+        // first difference: that may be another Plantoir's, with this copy's
+        // still to come.
+        let differences: [RealStateDifference] = try RealStateDifference.everySeen(inLooks: 11, secondsBetween: 1) {
+            return before.differences(from: try RealStateSnapshot.take())
         }
         if IsolatedLaunch.otherCopiesRunningNow().isEmpty == false {
             anotherPlantoirWasOpen = true
@@ -174,15 +179,16 @@ final class StateDirectoryUITests: XCTestCase {
         let verdict = record.verdict(on: differences, anotherPlantoirWasOpen: anotherPlantoirWasOpen)
         XCTAssertEqual(
             verdict.leaks, [],
-            "The app under test changed the teacher's REAL state. (With no other Plantoir open, a scheduled publish of "
-            + "the teacher's own that fired during the run would also show here, as a changed file under scheduled/.)"
+            "The app under test changed the teacher's REAL state. (With no other Plantoir seen, two things of the "
+            + "teacher's own would also show here: a scheduled publish that fired during the run, as a changed file under "
+            + "scheduled/, and a Plantoir opened and quit between two of this test's looks for one.)"
         )
         cannotTell += verdict.cannotTell
-        if cannotTell.isEmpty == false && testRun?.failureCount == 0 {
-            throw XCTSkip(
-                "Another Plantoir was open and changed something meanwhile, or the app under test did: this cannot be "
-                + "told apart for \(cannotTell). Everything else was checked and is right."
-            )
+        // A test that has already failed stays failed; one whose failures
+        // cannot be read is skipped, never passed.
+        let failuresSoFar: Int = testRun?.failureCount ?? 0
+        if cannotTell.isEmpty == false && failuresSoFar == 0 {
+            throw XCTSkip(RealWriteRecord.skipMessage(cannotTell: cannotTell))
         }
     }
 
