@@ -3707,6 +3707,41 @@
         "expect": "password: Basic --account [removed: account id]",
         "input": "password: Basic --account 9b2c4d6e8f0a1b3c5d7e9f0a1b2c3d4e",
         "why": "#853 round 4 (Fable sweep F1): the same with an account flag after `Basic`. Round 3 took `--account` as the password and left the identifier (`password: [removed: token] 9b2c…`, measured). `accountFlag` takes it now, and the second pass changes nothing."
+      },
+      {
+        "expect": "password: [removed: token]",
+        "input": "password: \"Basic xq7Kp2mZ\"",
+        "why": "#942 (rule labelledSecret): a quote between the label and `Basic`. The rule took `\"Basic` as the value and left the word after it (`password: [removed: token] xq7Kp2mZ\"`, measured). The opening quote is now read before `Basic` and goes with the value."
+      },
+      {
+        "expect": "token=[removed: token]",
+        "input": "token='Basic xq7Kp2mZ'",
+        "why": "#942 (rule labelledSecret): the same with a single quote and no space."
+      },
+      {
+        "expect": "{\"password\": [removed: token] \"unit\": 2}",
+        "input": "{\"password\": \"xq7Kp2mZ\", \"unit\": 2}",
+        "why": "#942 (rule labelledSecret): a JSON label. The quote between the label and its colon kept the rule from seeing it, so the value went through whole (measured). What stands after the value and a space is kept."
+      },
+      {
+        "expect": "{'token': [removed: token] 'unit': 2}",
+        "input": "{'token': 'xq7Kp2mZ', 'unit': 2}",
+        "why": "#942 (rule labelledSecret): the same as Python prints a dict."
+      },
+      {
+        "expect": "\"password\": [removed: token]",
+        "input": "\"password\": \"Basic xq7Kp2mZ\"",
+        "why": "#942 (rule labelledSecret): both quotes at once, round the label and before `Basic`."
+      },
+      {
+        "expect": "{\"secret\": {\"token\": [removed: token]",
+        "input": "{\"secret\": {\"token\": \"xq7Kp2mZ\"}}",
+        "why": "#942: a label inside a value, behind a bracket and a quote. Now that a quoted label is read, the outer label would take `{\"token\":` as its value and leave the secret beside it, so the three label rules look past opening brackets and quotes for another rule's label."
+      },
+      {
+        "expect": "The \"token\" was refused; ask for a new \"password\" first",
+        "input": "The \"token\" was refused; ask for a new \"password\" first",
+        "why": "#942, KEPT: a quoted label word with no colon or equals sign after it is a word in a sentence, not a label."
       }
     ],
     "note": "What is taken OUT of a problem report before it is written to disk, and - just as important - what is KEPT. Redaction happens as the file is written, never as it is sent: a report that is only safe when it leaves by the right button leaks the first time somebody opens the folder it sits in, and writing it safe is what lets a teacher open the file and see for themselves what they are about to send. The rules lean towards removing too much, because removing a build hash by mistake costs a moment of puzzlement while a surviving token costs the teacher their account - but the KEPT cases below are load-bearing, and a redactor that swallows them produces reports nobody can diagnose from. There is no way to switch this off in a development build: a redactor that is off while it is being worked on is a redactor nobody has run.",
@@ -3718,7 +3753,7 @@
     },
     "redactedAgainCases": {
       "rule": "Redacting a line that is already redacted changes nothing: `labelledSecret` and `bearerHeader`, and since #853 `basicAuthHeader` and `userFlag`, do not take a value that is already a placeholder (`(?!\\[removed: )` before their `\\S+`); since #853's second round `userFlag` refuses only a placeholder standing alone and reads one inside a value, and none of the three label rules takes another rule's label as its value, nor, since the third round, an account flag or label whose identifier is already a placeholder. Each `input` is redacted once more and must come back as `expect`.",
-      "why": "#780's implementation review: the trail writer redacts a line, cleans it and redacts it again whenever it held a control character, and before this the second pass read `[removed: token]` as a value and wrote `[removed: token] token]`. `basicAuthHeader` did the same until #853 (`Basic [removed: token] token]`, measured); its case is the seventh. #853's second round adds two: `token: Bearer [removed: token]`, which became `token: [removed: token] [removed: token]` when labelledSecret took the word `Bearer` as its value (measured), and a Windows path with doubled backslashes, which the home-folder rule now reads. #853's third round adds two more: `password: --account [removed: account id]` and `password: Account ID: [removed: account id]`, where the second pass took `--account` or `Account` as the label's value once the identifier beside it was a placeholder (measured; 1,012 of the fix review's 30,009 generated lines changed on a second pass that way). #853's fourth round adds `password: Basic token: [removed: token]`, which round 3's patterns turned into `password: [removed: token] [removed: token]` on a second pass (measured). It was already happening in v1.9.3 wherever a caller redacted a line before handing it to the trail writer, which redacts again (the mac's `ScriptRunner` 'started …' line is one).",
+      "why": "#780's implementation review: the trail writer redacts a line, cleans it and redacts it again whenever it held a control character, and before this the second pass read `[removed: token]` as a value and wrote `[removed: token] token]`. `basicAuthHeader` did the same until #853 (`Basic [removed: token] token]`, measured); its case is the seventh. #853's second round adds two: `token: Bearer [removed: token]`, which became `token: [removed: token] [removed: token]` when labelledSecret took the word `Bearer` as its value (measured), and a Windows path with doubled backslashes, which the home-folder rule now reads. #853's third round adds two more: `password: --account [removed: account id]` and `password: Account ID: [removed: account id]`, where the second pass took `--account` or `Account` as the label's value once the identifier beside it was a placeholder (measured; 1,012 of the fix review's 30,009 generated lines changed on a second pass that way). #853's fourth round adds `password: Basic token: [removed: token]`, which round 3's patterns turned into `password: [removed: token] [removed: token]` on a second pass (measured). It was already happening in v1.9.3 wherever a caller redacted a line before handing it to the trail writer, which redacts again (the mac's `ScriptRunner` 'started …' line is one). #942 adds four: a placeholder after a quoted label; one inside quotes (the opening quote is read in the same atomic group as `Basic`, so a second pass cannot give it up and take it as the value); one after a quote and `Bearer`; and one behind an inner quoted label.",
       "cases": [
         { "input": "CLOUDFLARE_API_TOKEN=[removed: token]", "expect": "CLOUDFLARE_API_TOKEN=[removed: token]" },
         { "input": "Paste Cloudflare token: [removed: token]", "expect": "Paste Cloudflare token: [removed: token]" },
@@ -3734,12 +3769,16 @@
         { "input": "Reading 'C:\\\\Users\\\\person\\\\AppData'", "expect": "Reading 'C:\\\\Users\\\\person\\\\AppData'" },
         { "input": "password: --account [removed: account id]", "expect": "password: --account [removed: account id]" },
         { "input": "password: Account ID: [removed: account id]", "expect": "password: Account ID: [removed: account id]" },
-        { "input": "password: Basic token: [removed: token]", "expect": "password: Basic token: [removed: token]" }
+        { "input": "password: Basic token: [removed: token]", "expect": "password: Basic token: [removed: token]" },
+        { "input": "{\"password\": [removed: token] \"unit\": 2}", "expect": "{\"password\": [removed: token] \"unit\": 2}" },
+        { "input": "\"token\": \"[removed: token]\"", "expect": "\"token\": \"[removed: token]\"" },
+        { "input": "password: \"Bearer [removed: token]", "expect": "password: \"Bearer [removed: token]" },
+        { "input": "{\"secret\": {\"token\": [removed: token]", "expect": "{\"secret\": {\"token\": [removed: token]" }
       ]
     },
     "ruleOrder": {
       "rule": "The pattern rules run in exactly this order, then the 40-character run, which is not a pattern rule and always runs last. Each app checks its own list of rules against this one, by name, and runs each of `cases` twice: in this order it must come out as `expect`, and with the rule `wrongOrder.move` taken out and put back just before `wrongOrder.before` it must come out differently.",
-      "why": "#853 round 2 set the order; round 3 pinned it by behaviour as well as by name. The order decides what is left when two rules match the same text. Measured with a harness that builds, for every pair of rules (78), lines both rules match (each rule's shape nested in the other's value, and the two side by side with a space, a colon and a space, a comma, a semicolon or a tab between them; 3,149 lines): in this order no line leaves any piece of a secret, where the rules as they stood before round 2 left one on 442 of the 2,944 lines that both of a pair matched. Run as a pair alone, in the other order, 51 lines in 14 pair-orders still leave something (the email rule first takes the password and host of `https://name:password@host.example` and leaves the name, which is why urlUserinfo runs first; labelledSecret first takes `/Users/First` from `token: /Users/First Last/…` and leaves `Last`, which is why the home-folder rules run before it). Round 2's two examples of a leak from the order, `curl -u name@school…:password` and `token: Bearer …`, no longer depend on it: round 2's pattern changes closed both in any order (fix review, measured with Windows' order: every case passed). So round 3 measured every order one move away from this one (a rule taken out and put back elsewhere, 121 orders) over a generated corpus of three rules each (30,009 lines): 107 change some line, 70 leave a piece of a secret that this order removes, and 14 change nothing. Most of the 70 differ only on shapes no trail prints (a label inside a label inside an address's password); the two `cases` are the realistic lines found, a token read from a file in a two-word home folder, and with the contract's other cases they fail 19 of the 121 orders, where the other cases alone failed 2. The name check stays because it is the only check that catches the other 102, the 14 among them where on every line generated the order makes no difference today but a later change to a pattern could make it matter. Making every pair safe in either order would need each rule to read every other rule's shapes, so the order is pinned here instead. REJECTED: letting urlUserinfo read the email rule's placeholder as a password, so that the email rule could run first; it made the KEPT `Preview at http://localhost:8081` case lose everything to the address on a second pass (measured).",
+      "why": "#853 round 2 set the order; round 3 pinned it by behaviour as well as by name. The order decides what is left when two rules match the same text. Measured with a harness that builds, for every pair of rules (78), lines both rules match (each rule's shape nested in the other's value, and the two side by side with a space, a colon and a space, a comma, a semicolon or a tab between them; 3,149 lines): in this order no line leaves any piece of a secret, where the rules as they stood before round 2 left one on 442 of the 2,944 lines that both of a pair matched. Run as a pair alone, in the other order, 51 lines in 14 pair-orders still leave something (the email rule first takes the password and host of `https://name:password@host.example` and leaves the name, which is why urlUserinfo runs first; labelledSecret first takes `/Users/First` from `token: /Users/First Last/…` and leaves `Last`, which is why the home-folder rules run before it). Round 2's two examples of a leak from the order, `curl -u name@school…:password` and `token: Bearer …`, no longer depend on it: round 2's pattern changes closed both in any order (fix review, measured with Windows' order: every case passed). So round 3 measured every order one move away from this one (a rule taken out and put back elsewhere, 121 orders) over a generated corpus of three rules each (30,009 lines): 107 change some line, 70 leave a piece of a secret that this order removes, and 14 change nothing. Most of the 70 differ only on shapes no trail prints (a label inside a label inside an address's password); the two `cases` are the realistic lines found, a token read from a file in a two-word home folder, and with the contract's other cases they fail 19 of the 121 orders, where the other cases alone failed 2. The name check stays because it is the only check that catches the other 102, the 14 among them where on every line generated the order makes no difference today but a later change to a pattern could make it matter. Making every pair safe in either order would need each rule to read every other rule's shapes, so the order is pinned here instead. REJECTED: letting urlUserinfo read the email rule's placeholder as a password, so that the email rule could run first; it made the KEPT `Preview at http://localhost:8081` case lose everything to the address on a second pass (measured). #943 adds a third case, an address written as a password, for emailAddress's place after labelledSecret.",
       "cases": [
         {
           "expect": "Reading the token: [removed: token]",
@@ -3752,6 +3791,12 @@
           "input": "Reading the token: C:\\Users\\First Last\\AppData\\token.txt",
           "why": "windowsHomeFolder before labelledSecret, the same on Windows: with labelledSecret first, the line keeps `Last\\AppData\\token.txt` (measured). It fails 10 of the 121 one-move orders.",
           "wrongOrder": { "move": "labelledSecret", "before": "windowsHomeFolder" }
+        },
+        {
+          "expect": "password: [removed: token]",
+          "input": "password: teacher@school.example",
+          "why": "#943: labelledSecret before emailAddress. Nothing leaks either way, but this order says a password was removed, where the other says only that an address was (`password: [removed: email address]`, measured). An order with emailAddress moved before labelledSecret passes every other case and every case of `cases`, so without this one only the name check tells it from this order.",
+          "wrongOrder": { "move": "emailAddress", "before": "labelledSecret" }
         }
       ],
       "order": ["urlUserinfo", "macHomeFolder", "windowsHomeFolder", "basicAuthHeader", "bearerHeader", "labelledSecret", "netlifyToken", "accountFlag", "accountIdentifier", "accountPath", "userFlag", "emailAddress"]

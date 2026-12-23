@@ -16930,7 +16930,7 @@ seconds, which a slower machine or a busy one would fail.
 printed by the product today): `curl -U` and `--proxy-user`; an
 `Authorization: Token …` or `Digest …` header; `Cookie:` and `Set-Cookie:`
 lines; a JSON `"password": "…"` or `"token": "…"`, where the quote between
-the label and the colon defeats `labelledSecret`; a JSON-escaped address
+the label and the colon defeats `labelledSecret` (closed by #942, below); a JSON-escaped address
 (`https:\/\/name:…@`), whose username stays; a password with a double
 space or a tab in it; a Basic value on the line after its header when lines
 are redacted one at a time (a whole report redacted at once catches it); a
@@ -17051,7 +17051,7 @@ copy and for the next reader to check.
 
 Measured again after the change: all 50 cases, 15 redacted-again cases and
 both order cases pass, and in Windows' current order they all pass too
-(only the name check tells that order from the pinned one). The 30,009
+(only the name check told that order from the pinned one, until #943). The 30,009
 corpus lines come out exactly as round 3 wrote them (1,436 leaking, all
 nested; 12 changing on a second pass). The pair harness: 3,149 lines, none
 leaking through the whole redactor, and the same 51 lines in 14 pair-orders
@@ -17061,6 +17061,44 @@ of #696's branch: none rewritten that `dev` leaves alone. The linear-time
 harness, 20 runs on one core: the largest growth 10.6, against 50.
 `password: ` followed by `Basic ` repeated, and `password: Basic token: `
 repeated, grew 8.7 and 9.3 times from 10,000 to 100,000 characters.
+
+**A quote round a label or before its value (#942), a third order case
+(#943), and one caller for the rule order (#944).** `labelledSecret` now reads
+a quote after the label (`"password": "…"`, as JSON and a Python dict write
+it) and one before the value (`password: "Basic …"`), so each of those shapes
+loses its value. The opening quote goes with the value, inside the same
+atomic group as `Basic`, so a second pass over `"token": "[removed: token]"`
+cannot give the quote up and take it as the value. With a quoted label read,
+`"secret": {"token": "…"}` would have lost `{"token":` and kept the secret, so
+the refusals of all three label rules look past opening brackets and quotes
+(`[{\[("']*`) for another rule's label.
+
+Measured with the old and the new file compiled alone side by side, every
+value invented: the six new cases that remove something and one of the four new redacted-again
+cases are red on the old patterns; every other case comes out as before. A
+corpus of 6,776 lines (22 shapes, nested and side by side, in 14 frames with
+and without quotes and brackets): 3,320 kept a piece of a secret before and
+392 do now, no line changes on a second pass, and every line that is worse
+than before (156) has a command line's `-u name:password` or `--user` as a
+quoted label's own value, where the label takes the flag and leaves the pair,
+as a bare `password: -u …` always has. No product line has that shape. Seven
+lines of quotes and labels repeated grew at most 9.2 times from 10,000 to
+100,000 characters. The cost is reach: a compact JSON line
+(`"token":"…","unit":1`) loses everything up to the next space.
+
+Still missed, named: a value in quotes with a space in it keeps its later
+words (`password: "two words"`), as before; a label whose quotes are escaped
+(`\"password\": \"…\"`); a JSON `"account_id"`, which `accountIdentifier` does
+not read (an identifier, not a credential).
+
+`ruleOrder.cases` has a third line, `password: teacher@school.example`: the
+pinned order says a password was removed, and an order with `emailAddress`
+moved before `labelledSecret` says an address was. Such an order passes every
+other case (measured again with these patterns), so it was caught by name
+only. And `SharedRulesContractTests
+.testProductCodeNeverPassesARuleOrderOfItsOwn` reads the product's source and
+fails when anything but `LogRedactor.redacting(_:)` passes an order, applies
+a rule or builds a list of rules.
 
 Beside the task records sits **one breadcrumb trail**, `activity.txt`: a line
 for each thing a teacher would recognise as something they did — the app
