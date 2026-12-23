@@ -2849,17 +2849,20 @@
       { "code": "CODING", "expect": null, "why": "A club code is in no lookup, so nothing is filled in and the teacher types their own name." },
       { "code": "", "expect": null }
     ],
-    "note": "The course name a NEW course starts with, filled in from the code. It is the SHORT name from the regional course registries (support/*_secondary_courses.json), not the formal one. The formal name is the ministry's string — \"Introduction to Computer Science, Grade 11, U\" — which is correct and which almost nobody wants as a website title: defaulting to it only means the teacher deletes it before typing what they actually call the course. Both names stay one button away in the wizard, and the command-line wizard offers them in the same order (short first, then formal, then a custom name). The fill only ever replaces an empty field or a previous fill of its own, so a teacher's own typing is never overwritten.",
+    "note": "The name a course has while its file holds none, looked up from the code (whenEmptied). It is the SHORT name from the regional course registries (support/*_secondary_courses.json), not the formal one. The formal name is the ministry's string — \"Introduction to Computer Science, Grade 11, U\" — which is correct and which almost nobody wants as a website title. Both names stay one button away in the wizard, and the command-line wizard offers them in the same order (short first, then formal, then a custom name). Plantoir never types either into the name field by itself (whenEmptied.newCourse).",
     "whenEmptied": {
-      "rule": "When an edit of the course name in Course Settings ends (Return, or the field is left) with the name empty or only spaces, the name becomes the one a new course with this code would start with (cases above), and the course's own code when the code is in no lookup. A name with anything else in it is left exactly as typed. Nothing is said and nothing is greyed. The name is written once, already put right, as the edit's one Undo step, so Undo gives the earlier name back. The file holds the empty name only when what is typed is written before the edit has ended, as when the teacher switches to another app with the field empty: the empty name is written at once, and the site's title is then the same looked-up name, else the code. An edit that ends with the name the course already had writes nothing and is no step. While the field is still being edited it may be empty.",
-      "placeholder": "While the course name field in Course Settings is empty, its placeholder text is the name the course would be given if the edit ended then: `expect` in the cases below, by the same one rule. It follows the course's code. Russell, 2026-12-23 (Round 43 ruling 52): \"the placeholder for the text box shows the course name then if it is known by lookup, or the course code if the name is not known.\"",
-      "why": "#986, ruled by Russell 2026-12-22 (Round 42 item 38): \"A title looked up from known codes is what I meant. Otherwise it defaults to the course code.\"",
-      "casesShape": "code is the course's code, before the name the course had, typed what the field holds when the edit ends, expect the name afterwards, steps the number of Undo steps the edit makes.",
+      "rule": "A course may have no name. When the course name field in Course Settings is empty or holds only spaces, it stays empty and the file holds no name, however the edit ends or what is typed is written: Return, leaving the field, switching to another app, closing or quitting. Plantoir never types the looked-up name into the field or writes it. \"No name\" is `course_name` present and the empty string; a reader treats an absent key, and a name of only spaces or control characters, the same way. Emptying the name is one Undo step, and Undo gives the earlier name back. Emptying a name that was already empty writes nothing and is no step. Nothing is said, and nothing is greyed: Preview and Deploy stay as they would be with a name. A name with anything else in it is left exactly as typed.",
+      "shown": "Wherever a course's name is shown while it has none, the name shown is the short name looked up for a known code (cases above), else the course's own code: the section previews, the site's title and the sharing card, and in the apps every other place that shows or searches the name (the sidebar's search, the window's subtitle, a reference course's summary, what an assistant is told). It is worked out each time, so it follows the course's code.",
+      "placeholder": "While the course name field is empty, in Course Settings and in the New Course window, its placeholder text is that same name: `expect` in the cases below, by the same one rule. Russell, 2026-12-23 (Round 43 ruling 52): \"the placeholder for the text box shows the course name then if it is known by lookup, or the course code if the name is not known.\"",
+      "newCourse": "Choosing a code in the New Course window leaves the name field empty, with its placeholder; the two suggested-name buttons still fill it when pressed. A name one of them filled in is taken out again when the code changes. A course made with the field empty is made with no name, a course kept for reference included. Setup, run over the file the app wrote, keeps a saved empty name empty, and starts the front pages' titles from the name shown. Create Course is the default button with the name empty only when the code is a known one.",
+      "why": "Russell, 2026-12-23 (Round 43 ruling 84): \"Stay empty, placeholder shows\". It replaces the first reading of 2026-12-22 (#986, Round 42 item 38: \"A title looked up from known codes is what I meant. Otherwise it defaults to the course code.\"), which wrote the looked-up name into the field when the edit ended.",
+      "casesShape": "code is the course's code, before the name the course had, typed what the field holds when the edit ends, kept the name in the file afterwards, expect the name shown wherever a name is shown, steps the number of Undo steps the edit makes.",
       "cases": [
         {
           "code": "ICS3U",
           "before": "Computer Science",
           "typed": "",
+          "kept": "",
           "expect": "Intro to Comp Sci",
           "steps": 1
         },
@@ -2867,6 +2870,7 @@
           "code": "ICS3U",
           "before": "Computer Science",
           "typed": "   ",
+          "kept": "",
           "expect": "Intro to Comp Sci",
           "steps": 1,
           "why": "Only spaces is empty."
@@ -2875,6 +2879,7 @@
           "code": "MCMPR11",
           "before": "Grade 11 Programming",
           "typed": "",
+          "kept": "",
           "expect": "Computer Programming",
           "steps": 1,
           "why": "A British Columbia code."
@@ -2883,22 +2888,34 @@
           "code": "CODING",
           "before": "Coding Club",
           "typed": "",
+          "kept": "",
           "expect": "CODING",
           "steps": 1,
-          "why": "A club's code is in no lookup, so its code is the name."
+          "why": "A club's code is in no lookup, so its code is shown."
         },
         {
           "code": "ICS3U",
           "before": "Intro to Comp Sci",
           "typed": "",
+          "kept": "",
+          "expect": "Intro to Comp Sci",
+          "steps": 1,
+          "why": "The same words are shown, but the name is gone from the file, so it follows the code from now on."
+        },
+        {
+          "code": "ICS3U",
+          "before": "",
+          "typed": "",
+          "kept": "",
           "expect": "Intro to Comp Sci",
           "steps": 0,
-          "why": "It is the name the course had: nothing is written."
+          "why": "It had no name: nothing is written."
         },
         {
           "code": "ICS3U",
           "before": "Intro to Comp Sci",
           "typed": "Computer Science 11",
+          "kept": "Computer Science 11",
           "expect": "Computer Science 11",
           "steps": 1,
           "why": "A name typed properly is untouched."
