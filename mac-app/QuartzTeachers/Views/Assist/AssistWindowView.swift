@@ -830,7 +830,7 @@ private struct AssistApprovalView: View {
                 // A deploy is the one act that cannot be taken back, so its
                 // button says so in the way macOS says it.
                 .buttonStyle(.borderedProminent)
-                .tint(isDeploy ? DeployButtonTint.color : .accentColor)
+                .tint(isDeploy ? DeployButtonTint.color : GoButtonTint.color)
                 .accessibilityIdentifier("assistApproveButton")
         }
         .padding(.top, 2)

@@ -160,6 +160,38 @@ enum DeployButtonTint {
     }
 }
 
+/// The tint of the Assistant's Go button (#1122): a blue its white title
+/// reads on at 4.5:1 or more. White on the system blue is 4.02:1.
+enum GoButtonTint {
+
+    // MARK: - Stored properties
+
+    /// The Color Set's name in `StatusColours.xcassets`.
+    nonisolated static let assetName: String = "GoButtonTint"
+
+    // MARK: - Computed properties
+
+    static var color: Color {
+        return Color(assetName)
+    }
+}
+
+/// The blue of a destination being deployed (#1122), at least 4.5:1 on
+/// every background it is drawn on. The system blue measures 3.52:1.
+enum DeployingSymbolColour {
+
+    // MARK: - Stored properties
+
+    /// The Color Set's name in `StatusColours.xcassets`.
+    nonisolated static let assetName: String = "DeployingSymbol"
+
+    // MARK: - Computed properties
+
+    static var color: Color {
+        return Color(assetName)
+    }
+}
+
 /// `StatusColour`'s style, resolved where it is drawn: the status colour,
 /// or on a selected row the selected row's text colour.
 struct StatusStyle: ShapeStyle {
