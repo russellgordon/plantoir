@@ -172,8 +172,20 @@ public static class ReferenceShelfStore
     internal const string NewFileStart = "{\n  \"version\": 1,\n  \"groups\": [],\n  \"placements\": {}\n}";
 
     /// <summary>
+    /// The bytes of a NEW shelf file that says what <paramref name="newBytes"/>
+    /// says (#1143, the mac's <c>newFileBytes</c>): <see cref="NewFileStart"/>
+    /// with each member put in by the member rule. An Undo takes a made file
+    /// back only while its bytes are exactly these, and the Undo of every later
+    /// change puts members back in the member rule's own spelling: a file
+    /// spelled any other way would not come back to its bytes, and the Undo of
+    /// the change that made it would be refused.
+    /// </summary>
+    internal static byte[] NewFileBytes(byte[] newBytes) =>
+        MembersMoved(System.Text.Encoding.UTF8.GetBytes(NewFileStart), newBytes)?.Bytes ?? newBytes;
+
+    /// <summary>
     /// Plans a decided change into <paramref name="step"/>: a file made whole
-    /// where there was none, else one <c>editJSON</c> for each member that
+    /// where there was none, spelled by <see cref="NewFileBytes"/>, else one <c>editJSON</c> for each member that
     /// changes, a placement or an archive's entry each its own, so an Undo of
     /// one course's move never takes back another's.
     /// </summary>
@@ -183,7 +195,7 @@ public static class ReferenceShelfStore
         if (decision.NewBytes is not { } newBytes) return;
         if (decision.Over is not { } read)
         {
-            step.WriteNewFile(path, newBytes);
+            step.WriteNewFile(path, NewFileBytes(newBytes));
             return;
         }
         if (MembersMoved(read, newBytes) is { } moved) step.EditJson(path, read, moved.Changes, moved.Bytes);

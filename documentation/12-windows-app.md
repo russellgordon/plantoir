@@ -6986,6 +6986,10 @@ order, the name rule, reading and encoding the file) and
 - **Every door that lands or removes a course files it in the same step**:
   Keep a Copy and Import (which became Undo steps with this, `LandAsOneStep`),
   Remove Course, and Restore of a whole course from Archived.
+- **A new shelf file is spelled by the member rule** (#1143): `NewFileStart`
+  with each member put in as `editJSON` puts it (`NewFileBytes`), never by a
+  JSON writer's own layout. The step that made the file is undone only while its
+  bytes are the ones written, and a later step's Undo spells members that way.
 - **A to Z is `StrCmpLogicalW`**, File Explorer's own order, for the mac's
   Finder order. Width is folded with NFKC on the full-width and half-width
   forms only: NFKC on the whole name would also make "²" and "2" one name.
@@ -7006,10 +7010,6 @@ order, the name rule, reading and encoding the file) and
   deleted by hand and then restored can still come back in its old group. The
   door is held in `NamedGapLedger` (`ShelfArrivalDoors`), beside the wizard's
   and a replace's, and run by `EveryDoorALandingCourseComesThroughWritesItsPlacement`.
-- **#1143, both platforms:** with no shelf file yet, New Group twice then Undo
-  twice refuses the second Undo and clears the list. The step that made the file
-  needs its exact bytes, and a later step's Undo gives back values only. Held as
-  `ShelfUndoSequences`; it has to go before 3c-4 gives a teacher the menus.
 - **New Reference Course…** (#823) lands through `NewCourseCreator`; once both
   are merged it lands through `LandAsOneStep`, so its step is
   `newCourseForReference` and it can take a made group.

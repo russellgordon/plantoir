@@ -57,10 +57,8 @@ public sealed class ReferenceShelfTests : IDisposable
     /// Whether two readings of the file hold the same members. An Undo moves a
     /// member and nothing else (<c>opKinds.editJSON</c>), so one it puts back
     /// may stand after the others: the values are what it promises, not the bytes.
-    /// WHAT THIS HIDES until #1143 is fixed (both platforms): the step that MADE
-    /// the file is undone only if its bytes are exactly the ones written, so an
-    /// Undo that gives back only the values leaves that earlier step refused,
-    /// and the list cleared. <see cref="MakingTwoGroupsWithNoFileYetIsUndoneTwice"/> holds it.
+    /// A file the app itself made does come back to its bytes (#1143,
+    /// <see cref="MakingTwoGroupsWithNoFileYetIsUndoneTwice"/>).
     /// </summary>
     private static bool HoldsTheSame(byte[]? one, byte[]? other)
     {
@@ -885,29 +883,19 @@ public sealed class ReferenceShelfTests : IDisposable
         Assert.True(changed.AsSpan().SequenceEqual(ShelfBytes(courses)));
     }
 
-    /// <summary>
-    /// A KNOWN FAILURE, on both platforms (#1143), held in
-    /// <see cref="NamedGapLedger"/>, which a signed cut refuses: with no shelf
-    /// file yet, New Group twice then Undo twice should be undone twice, with
-    /// no file left. The second Undo is refused today, and the list cleared.
-    /// This turns red the day it is fixed, or the day it fails another way.
-    /// </summary>
+    /// <summary>The shortest of them (#1143): with no shelf file yet, New Group twice is undone twice, and no file is left.</summary>
     [Fact]
     public void MakingTwoGroupsWithNoFileYetIsUndoneTwice()
     {
         (string courses, UndoForThisProcess list) = ANewFolder();
         Assert.Null(ReferenceShelfStore.MakeGroup("First", courses, null, list).Refusal);
+        byte[] made = ShelfBytes(courses)!;
         Assert.Null(ReferenceShelfStore.MakeGroup("Second", courses, null, list).Refusal);
-        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
-        Assert.Equal("First", Assert.Single(ReferenceShelfStore.Read(courses).Arrangement.Groups).Name);
 
-        NamedGapLedger.Entry held = NamedGapLedger.Holding(NamedGapLedger.ShelfUndoSequences, "no file yet: New Group, New Group, Undo, Undo")!;
-        UndoOutcomeKind second = list.Door().Undo().Kind;
-        NamedGapLedger.HeldCaseStillStopsAtItsGap(held, () =>
-        {
-            Assert.True(second == UndoOutcomeKind.Undone, $"the second Undo was not made: {second}");
-            Assert.False(File.Exists(ReferenceShelfStore.FilePath(courses)));
-        }, "the second Undo was not made: " + UndoOutcomeKind.Refused);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.True(made.AsSpan().SequenceEqual(ShelfBytes(courses)), "the made file did not come back to its bytes");
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(File.Exists(ReferenceShelfStore.FilePath(courses)));
     }
 
     [Fact]
