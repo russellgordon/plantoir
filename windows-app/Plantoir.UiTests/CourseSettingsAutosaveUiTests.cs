@@ -379,4 +379,216 @@ public class CourseSettingsAutosaveUiTests
         Assert.True(Retry.WhileFalse(() => Bytes(path).Contains("class_number"), Patience).Result, "Try Again wrote nothing");
         Assert.True(Retry.WhileFalse(() => app.FindOrNull("settingsTryAgainButton", TimeSpan.Zero) is null, Patience).Result, "the row stayed once the change was written");
     }
+
+    // ---- #1131: Undo and Redo inside a box ------------------------------------------
+
+    private const string Domain = "customDomainField-section1-netlify";
+
+    /// <summary>Each typed setting's box, what its fixture holds, and where the file keeps it.</summary>
+    private static readonly (string Box, string Stored, string[] InTheFile)[] TypedBoxes =
+    {
+        ("courseNameField", "Functions", ["course_name"]),
+        ("printSchoolNameField", "Riverside", ["print_school_name"]),
+        (Domain, "cs.school.ca", ["custom_domains", "sections", "section1", "netlify"]),
+        ("footerEditor", "Our footer", ["footer_html"]),
+    };
+
+    private static void WriteWithEveryBoxFilled(string coursesDir)
+    {
+        CourseFixtures.WriteBothAndAClub(coursesDir);
+        string path = Path.Combine(coursesDir, Code, "course_config.json");
+        var config = JsonNode.Parse(File.ReadAllText(path))!;
+        foreach (var (_, stored, inTheFile) in TypedBoxes)
+        {
+            JsonNode at = config;
+            foreach (string key in inTheFile[..^1]) at = at[key] ??= new JsonObject();
+            at[inTheFile[^1]] = stored;
+        }
+        File.WriteAllText(path, config.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    private static string? Written(string path, string[] inTheFile)
+    {
+        try
+        {
+            JsonNode? at = JsonNode.Parse(Bytes(path));
+            foreach (string key in inTheFile) at = at?[key];
+            return (string?)at;
+        }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    private static void ShowTheCourse(DrivenApp app)
+    {
+        app.SelectCourse(Code);
+        app.Find("sectionAdvanced", "Advanced").Patterns.ExpandCollapse.Pattern.Expand();
+        app.Find(Domain, "the section's web address");
+    }
+
+    internal static void Reads(DrivenApp app, string field, string text, string when) =>
+        Assert.True(Retry.WhileFalse(() => Shown(app, field) == text, Patience).Result, $"{when}, {field} reads \"{Shown(app, field)}\", not \"{text}\"");
+
+    internal static void Control(VirtualKeyShort key)
+    {
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, key);
+        Wait.UntilInputIsProcessed();
+    }
+
+    /// <summary>
+    /// Types <paramref name="first"/> and then <paramref name="second"/> at the
+    /// end of the box, as two steps of the box's own Undo. The caret moved away
+    /// and back ends the first step, so nothing waits on a clock; the callers
+    /// see that one Ctrl+Z takes the second away alone.
+    /// </summary>
+    internal static void TypeInTwoSteps(DrivenApp app, string field, string first, string second)
+    {
+        app.BringToFront();
+        app.Find(field, field).Focus();
+        Assert.True(Retry.WhileFalse(() => app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result,
+                    $"{field} never took the keyboard");
+        Wait.UntilInputIsProcessed();
+        string stood = Shown(app, field);
+        Keyboard.Type(VirtualKeyShort.END);
+        Keyboard.Type(first);
+        Reads(app, field, stood + first, "with the first part typed");
+        Keyboard.Type(VirtualKeyShort.LEFT);
+        Keyboard.Type(VirtualKeyShort.RIGHT);
+        Keyboard.Type(second);
+        Reads(app, field, stood + first + second, "with both parts typed");
+    }
+
+    /// <summary>The keyboard goes to a switch: from there Edit > Undo is the working folder's, not a box's.</summary>
+    private static void Leave(DrivenApp app, string field)
+    {
+        app.Find("printBlank_class_number", "the Class # switch").Focus();
+        Assert.True(Retry.WhileFalse(() => !app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, $"{field} kept the keyboard");
+    }
+
+    private static bool OffersAnUndo(DrivenApp app)
+    {
+        app.BringToFront();
+        bool lit = MenuBar.Open(app, "Edit", "editUndo")["editUndo"].IsEnabled;
+        MenuBar.Close();
+        return lit;
+    }
+
+    /// <summary>The box left, it and the file both hold <paramref name="text"/>, and one Edit > Undo is all there is to take back.</summary>
+    private static void IsKeptAsOneStep(DrivenApp app, string path, (string Box, string Stored, string[] InTheFile) typed, string text)
+    {
+        Leave(app, typed.Box);
+        Assert.True(Retry.WhileFalse(() => Written(path, typed.InTheFile) == text, Patience).Result,
+                    $"{typed.Box} was left reading \"{Shown(app, typed.Box)}\" and the file says \"{Written(path, typed.InTheFile)}\", not \"{text}\"");
+        Reads(app, typed.Box, text, "once it is left");
+        Assert.True(Retry.WhileFalse(() => OffersAnUndo(app), Patience).Result, $"no step was made for {typed.Box}");
+        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        Assert.True(Retry.WhileFalse(() => Written(path, typed.InTheFile) == typed.Stored, Patience).Result,
+                    $"one Edit > Undo left \"{Written(path, typed.InTheFile)}\" in the file for {typed.Box}, so more than one step was made");
+        Reads(app, typed.Box, typed.Stored, "after Edit > Undo");
+        Assert.True(Retry.WhileFalse(() => !OffersAnUndo(app), Patience).Result, $"a second step was left after {typed.Box}");
+    }
+
+    /// <summary>#1131: what the box shows after its own Undo is what is kept, as one step.</summary>
+    [UiFact]
+    public void WhatABoxShowsAfterItsOwnUndoIsWhatIsKept()
+    {
+        using var app = new DrivenApp(WriteWithEveryBoxFilled);
+        string path = ConfigPath(app);
+        ShowTheCourse(app);
+        foreach (var typed in TypedBoxes)
+        {
+            TypeInTwoSteps(app, typed.Box, "a", "b");
+            Control(VirtualKeyShort.KEY_Z);
+            Reads(app, typed.Box, typed.Stored + "a", "after Ctrl+Z");
+            IsKeptAsOneStep(app, path, typed, typed.Stored + "a");
+        }
+    }
+
+    /// <summary>#1131: the same after its own Undo and then Redo.</summary>
+    [UiFact]
+    public void WhatABoxShowsAfterItsOwnRedoIsWhatIsKept()
+    {
+        using var app = new DrivenApp(WriteWithEveryBoxFilled);
+        string path = ConfigPath(app);
+        ShowTheCourse(app);
+        foreach (var typed in TypedBoxes)
+        {
+            TypeInTwoSteps(app, typed.Box, "a", "b");
+            Control(VirtualKeyShort.KEY_Z);
+            Reads(app, typed.Box, typed.Stored + "a", "after Ctrl+Z");
+            Control(VirtualKeyShort.KEY_Y);
+            Reads(app, typed.Box, typed.Stored + "ab", "after Ctrl+Y");
+            IsKeptAsOneStep(app, path, typed, typed.Stored + "ab");
+        }
+    }
+
+    /// <summary>#1131: undone in the box all the way back, nothing is written and there is no step.</summary>
+    [UiFact]
+    public void ABoxUndoneBackToWhatWasStoredWritesNothingAndMakesNoStep()
+    {
+        using var app = new DrivenApp(WriteWithEveryBoxFilled);
+        string path = ConfigPath(app);
+        string opened = Bytes(path);
+        ShowTheCourse(app);
+        foreach (var typed in TypedBoxes)
+        {
+            TypeInTwoSteps(app, typed.Box, "a", "b");
+            Control(VirtualKeyShort.KEY_Z);
+            Reads(app, typed.Box, typed.Stored + "a", "after Ctrl+Z");
+            Control(VirtualKeyShort.KEY_Z);
+            Reads(app, typed.Box, typed.Stored, "after the second Ctrl+Z");
+            Leave(app, typed.Box);
+            Assert.False(OffersAnUndo(app), $"a step was made for {typed.Box}");
+            Reads(app, typed.Box, typed.Stored, "once it is left");
+            Assert.Equal(opened, Bytes(path));
+        }
+        // Every write has ended once Plantoir has gone.
+        app.Window.Close();
+        Assert.True(Retry.WhileFalse(() => app.HasExited, TimeSpan.FromSeconds(60)).Result, "Plantoir never closed");
+        Assert.Equal(opened, Bytes(path));
+    }
+
+    /// <summary>#1131: quitting (the last window closed) with the keyboard still in the box keeps what the box showed.</summary>
+    [UiFact]
+    public void QuittingAfterAnUndoInABoxKeepsWhatItShowed()
+    {
+        foreach (var typed in TypedBoxes)
+        {
+            using var app = new DrivenApp(WriteWithEveryBoxFilled);
+            string path = ConfigPath(app);
+            ShowTheCourse(app);
+            TypeInTwoSteps(app, typed.Box, "a", "b");
+            Control(VirtualKeyShort.KEY_Z);
+            Reads(app, typed.Box, typed.Stored + "a", "after Ctrl+Z");
+            app.Window.Close();
+            Assert.True(Retry.WhileFalse(() => app.HasExited, TimeSpan.FromSeconds(60)).Result, "Plantoir never closed");
+            Assert.True(typed.Stored + "a" == Written(path, typed.InTheFile), $"{typed.Box} read \"{typed.Stored}a\" at the quit and the file says \"{Written(path, typed.InTheFile)}\"");
+        }
+    }
+
+    /// <summary>#1131: the same when only this window closes, Plantoir going on in another.</summary>
+    [UiFact]
+    public void ClosingOneWindowAfterAnUndoInABoxKeepsWhatItShowed()
+    {
+        foreach (var typed in TypedBoxes)
+        {
+            using var app = new DrivenApp(WriteWithEveryBoxFilled);
+            string path = ConfigPath(app);
+            app.BringToFront();
+            Control(VirtualKeyShort.KEY_N);   // File > New Window
+            IntPtr first = app.Window.Properties.NativeWindowHandle.Value;
+            Assert.True(Retry.WhileFalse(() => app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId))
+                            .Any(top => top.Properties.NativeWindowHandle.ValueOrDefault != first
+                                        && top.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-" + Code)) is not null),
+                        TimeSpan.FromSeconds(30), ignoreException: true).Result, "File > New Window opened no second window");
+            app.BringToFront();
+            ShowTheCourse(app);
+            TypeInTwoSteps(app, typed.Box, "a", "b");
+            Control(VirtualKeyShort.KEY_Z);
+            Reads(app, typed.Box, typed.Stored + "a", "after Ctrl+Z");
+            app.Window.Close();
+            Assert.True(Retry.WhileFalse(() => Written(path, typed.InTheFile) == typed.Stored + "a", Patience).Result,
+                        $"{typed.Box} read \"{typed.Stored}a\" as the window closed and the file says \"{Written(path, typed.InTheFile)}\"");
+            Assert.False(app.HasExited, "closing one of two windows quit Plantoir");
+        }
+    }
 }
