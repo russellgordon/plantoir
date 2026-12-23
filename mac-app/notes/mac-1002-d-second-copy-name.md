@@ -48,7 +48,9 @@ then green: 291 tests in 15 classes.
 - `Course.realCode` is the one spelling of "the real code": trimmed, the folder
   when none is recorded, never the number.
 - `scripts/reference_course.py` `display_code` adds the number: `deploy.py`'s
-  and `share_plan.py`'s refusals are sentences a teacher reads. The site's
+  and `share_plan.py`'s refusals are sentences a teacher reads. `deploy.sh` and
+  `deploy.ps1` refuse before `deploy.py` runs and still say the real code
+  ("ICS3U"): seen only from a terminal, and left as they are. The site's
   title and the printed corner (`build_site.displayed_course_code`) do not.
 - Waits for Russell, not built (older than this branch): Restore never asks the
   shelf rule, so a removed course can come back beside another of its name.
