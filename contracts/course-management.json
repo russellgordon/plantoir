@@ -6,7 +6,7 @@
     "teacherBackupsPruned": "never",
     "teacherBackupsPrunedWhy": "A backup made on purpose before a risky change should not vanish because ten more were made after it - deciding on a teacher's behalf that last month's copy has expired is not the app's call. The answer was never to remove them on the teacher's behalf: the Backups list lets the teacher delete several at once, and the teacher decides what goes. (#242 first showed the space they take; no backup shows a size since Russell's ruling of 2026-12-07.) A cap for teacher backups with the oldest shown before removal was the alternative considered and not chosen.",
     "spaceLimit": {
-      "why": "#1063 (Russell, 2026-12-06 and 2026-12-23, R43-80 and R43-92). The limit is on what ONE working folder's backups use on the disk, over all its courses. It is an app-level setting, kept as 'key'. After every backup Plantoir saves on its own (the assistant's, a menu's, and one saved before an action), the oldest backups of 'assistant' and 'menu' are moved to the Trash (the Recycle Bin) until the rest fit. A Back Up the teacher pressed removes nothing. The keep-five rules (assistantKept) run first, as they did.",
+      "why": "#1063 (Russell, 2026-12-06 and 2026-12-23, R43-80 and R43-92). The limit is on what ONE working folder's backups use on the disk, over all its courses. It is an app-level setting, kept as 'key'. After every backup Plantoir saves on its own (the assistant's, a menu's, and one saved before an action), the oldest backups of 'assistant' and 'menu' are moved to the Trash (the Recycle Bin) until the rest fit. A Back Up the teacher pressed removes nothing. A copy saved before an action is the teacher's and is never removed (Russell, 2026-12-23, ruling 180). The keep-five rules (assistantKept) run first, as they did.",
       "key": "backupSpaceLimit",
       "default": "1GB",
       "choices": [
@@ -42,9 +42,18 @@
         "one a step on the working folder's Undo list names",
         "one an open assistant conversation, or an outside session, can restore from",
         "one whose stamp cannot be true (zipNames.couldHaveBeenStamped)",
-        "the backup just made"
+        "the backup just made, and any other whose own pass has not finished",
+        "the newest backup of the working folder, whoever made it, by the stamp and then by the file's name, of the stamps that can be true",
+        "every backup of a course that is being copied, or put back from a backup, in this program or in another (another program's live 'build' lease on the course)",
+        "one that is being put back or opened for reference now, or that an open Restore question is about",
+        "one stamped at or after the moment another program's live 'assist' lease was taken: that session may have made it and not have recorded it yet",
+        "a small backup whose picture list cannot be read"
       ],
       "rule": "Oldest first, by the stamp and then by the file's name, stopping as soon as the rest fit (at the limit exactly, they fit). If they would not fit with every removable one gone, NOTHING is removed. A drive with no Trash: nothing is removed. One sweep of the shared store follows the removals. Not a step on the Undo list: the Trash is the way back.",
+      "onePassAtATime": "The passes of one working folder run one after another, never together, each measuring only once the one before it has finished. Who holds a backup is asked AFTER the measuring, in the same turn as the removals (one lock on Windows), and a backup whose file has gone since the measuring is left out. The limit is read from the store in that turn, not from a copy kept in memory.",
+      "whoRemoves": "Only the app. The process an outside assistant talks to (plantoir --mcp-stdio, plantoir-mcp) starts no pass and shows no alert: it cannot see what the app's own open conversation, Restore question or restore holds. The next backup the app saves makes the room.",
+      "whenItCannotKnow": "NOTHING is removed when who holds a backup cannot be told: the working folder's Undo list, its identifier, a step or a line on the list, the activity folder, or another live program's assist or build lease or held-backup record is there and cannot be read, or an assist lease says no moment. An Undo list that cannot be read holds everything, never nothing. A held-backup record counts while its process id is running, even with no assist lease.",
+      "picturesOfARemovedBackup": "Before a small backup is moved to the Trash its pictures are held in the shared store exactly as Delete Backup holds them: a list of kind 'undo' in lists/ (undo-space-<UUID>.json), kept sharedMedia's undoListDays from then, so the backup can be put back whole for as long as after a Delete Backup. A hold that cannot be written: that backup is not moved. A move that fails lets its hold go. Held pictures no remaining backup lists are not counted (whatIsCounted), as after Delete Backup, so their space comes back only when the hold ends.",
       "removeCases": [
         {
           "name": "under the limit nothing goes",
@@ -273,6 +282,71 @@
           "fits": true
         },
         {
+          "name": "the newest is never removed, though another was just made",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            },
+            {
+              "name": "MPM2D_backup_2026-09-02_120001_assistant-section1_shared-media.zip",
+              "bytes": 600000000
+            }
+          ],
+          "justMade": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+          "expectRemoved": [],
+          "expectInUse": 1200000000,
+          "fits": false
+        },
+        {
+          "name": "a newest stamp that cannot be true does not stand for the newest",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2569-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 100000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+              "bytes": 500000000
+            }
+          ],
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1100000000,
+          "fits": true
+        },
+        {
+          "name": "a small backup whose picture list cannot be read stays",
+          "limit": "1GB",
+          "backups": [
+            {
+              "name": "ICS3U_backup_2026-09-01_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000,
+              "listUnreadable": true
+            },
+            {
+              "name": "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            },
+            {
+              "name": "ICS3U_backup_2026-09-03_120000_assistant-section1_shared-media.zip",
+              "bytes": 400000000
+            }
+          ],
+          "expectRemoved": [
+            "ICS3U_backup_2026-09-02_120000_assistant-section1_shared-media.zip"
+          ],
+          "expectInUse": 1200000000,
+          "fits": true
+        },
+        {
           "name": "no limit removes nothing",
           "limit": "noLimit",
           "backups": [
@@ -291,7 +365,16 @@
         }
       ],
       "alert": {
-        "why": "Once ever, app-wide, after a backup of any kind leaves the folder's backups at 80% of the limit or more, over that folder's window. It never comes back, even if the limit changes. Open Settings… opens the Backups pane.",
+        "why": "Once ever, app-wide, after a backup of any kind leaves the folder's backups at 80% of the limit or more, over that folder's window, unless the teacher's own alone pass the limit (the pane's line says that). It never comes back, even if the limit changes. Open Settings… opens the Backups pane.",
+        "firstTime": "Russell, 2026-12-23, ruling 181: until the alert has been answered NOTHING is removed, whatever the backups use. Whether it was answered is taken when the backup is SAVED, so one saved while the alert is up, or before it, removes nothing: the first removal is after the next backup. With no window on the folder the alert cannot be shown, so nothing is removed and it stays owed.",
+        "dueCases": [
+          {"name": "just under 80%", "limit": "1GB", "teachersOwn": 0, "plantoirs": 799999999, "expectDue": false},
+          {"name": "at 80%", "limit": "1GB", "teachersOwn": 0, "plantoirs": 800000000, "expectDue": true},
+          {"name": "past the limit", "limit": "1GB", "teachersOwn": 300000000, "plantoirs": 900000000, "expectDue": true},
+          {"name": "the teacher's own alone are close, and at the limit", "limit": "1GB", "teachersOwn": 1000000000, "plantoirs": 0, "expectDue": true},
+          {"name": "the teacher's own alone pass the limit", "limit": "1GB", "teachersOwn": 1000000001, "plantoirs": 100000000, "expectDue": false},
+          {"name": "no limit", "limit": "noLimit", "teachersOwn": 0, "plantoirs": 9000000000, "expectDue": false}
+        ],
         "toldKey": "backupSpaceLimitTold",
         "atPercent": 80,
         "title": "Your backups are close to their limit.",
@@ -310,6 +393,8 @@
         "uses": "Backups use {used}",
         "menu": "the five choices",
         "folderName": "With more than one working folder open, the front one's name is above the line; its backups are the ones counted.",
+        "noFolderOpen": "The menu with no total beside it: its label is the pane's title (Russell, 2026-12-23, ruling 182).",
+        "overColour": "the sign and the words in the warning colour, as the other panes' warnings",
         "over": "Backups you made with Back Up Now use {teachers}. Plantoir never removes those. To make room, delete some or choose a higher limit.",
         "overWhen": "only while the teacher's own alone pass the limit (not at it): no alert, no banner"
       },
