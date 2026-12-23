@@ -21,12 +21,17 @@ Started 05:15 on 2026-12-23; hard stop 06:45. Base `int/56-course-settings-secon
 ## How it works
 - `SettingsAutosave.finishWhatIsBeingTyped()` ends each edit exactly as Return does, `putRight` included. The form's own window closing, `applicationDidResignActive` and a quit going ahead call it.
 - Every autosave is in one weak list; one that is writing is kept by its writing. So a quit waits for the write of a page already closed, by the existing `.terminateLater` path. The edits end after the "keep working" question, so a quit called off touches nothing.
-- After switching app, a web address that cannot be one is back in the settings while the field still shows what is half typed. Going on typing works; leaving the field shows the good one.
+- After switching app, a web address that cannot be one is back in the settings while the field still shows what is half typed, until any other setting changes: the form then draws the good one in the field, with the keyboard still there (measured in the fix round; an earlier claim that the text always stays was wrong). Going on typing works.
 - The courses read again hand what is half typed to the new `Course`. If the file is another working folder's, the text is written to the earlier course instead.
 - A write that fails at a quit: the quit goes ahead and the trail says it (H3 is held).
 
 ## Tests
-`SettingsWhenLeavingTests` (12), the real form in a real window except the held write. Eight of the first eleven were red by an assertion first. `testAnotherWorkingFoldersCourseNeverTakesWhatWasTyped` was written with the fix and has not been seen red: its must-fail row is 8. Must-fail rows: `vm-tools/guest/mac-986-c-nothing-lost-when-leaving-mustfail.json` (8), not run.
+`SettingsWhenLeavingTests` (19), the real form in a real window except the held write. Eight of the first eleven were red by an assertion first. `testAnotherWorkingFoldersCourseNeverTakesWhatWasTyped` was written with the fix and has not been seen red: its must-fail row is 8. Must-fail rows: `vm-tools/guest/mac-986-c-nothing-lost-when-leaving-mustfail.json` (13), not run.
+
+## Fix round (review `2026-12-23-review-986-c.md`)
+- **MEDIUM.** A change waiting for a restore, a rename or an Undo was dropped when its field still had the keyboard, which after a quit or a close it has for good. It is held back only when it was typed in since. Four tests, red first: quit during a restore and a folder rename, close during a restore and an Undo.
+- The quit's wait looks again until no autosave is writing. Asking for the autosave (done while the form is drawn) finishes nothing: `.onChange` of the course does (`thePageHasChangedCourse`). A re-read carries only the addresses typed in, not every section's.
+- Left: text a write could not keep, then the courses read again (below): it is lost.
 
 ## Set aside
 - A course renamed while a field in it is half typed: its folder is another one, so the text goes to the old path.

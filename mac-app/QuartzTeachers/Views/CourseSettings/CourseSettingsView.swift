@@ -450,6 +450,11 @@ struct CourseSettingsView: View {
             settingsSession.autosave(for: course).valuesChanged()
             forgetWhereDeploysNoLongerGo()
         }
+        // Another working folder's course with the same code keeps the page:
+        // what was being typed belongs to the course it showed before.
+        .onChange(of: ObjectIdentifier(course)) {
+            settingsSession.autosave(for: course).thePageHasChangedCourse()
+        }
         // The two alerts of a change that was not written are the page's
         // (`CourseDetailContent`): Planning may be showing by then.
         .sheet(isPresented: $isShowingFoldersHelp) {

@@ -107,6 +107,17 @@ final class SettingsAutosave {
         }
     }
 
+    /// A setting half typed when the course was read again: every setting as
+    /// it was then, and as it was before the typing.
+    struct HalfTyped {
+
+        // MARK: - Stored properties
+
+        let onScreen: [String: Any]
+
+        let before: [String: Any]
+    }
+
     /// How one write ended.
     enum Outcome {
 
@@ -166,7 +177,12 @@ final class SettingsAutosave {
 
     /// What was half typed when the course was read again, by setting: put
     /// into this copy the first time it is looked at.
-    private var typedBeforeTheCourseWasReadAgain: [String: Any] = [:]
+    private var typedBeforeTheCourseWasReadAgain: [String: HalfTyped] = [:]
+
+    /// What wrote for this page while it showed another working folder's
+    /// course, with a field still being typed into: finished once the page
+    /// has changed course (`thePageHasChangedCourse`).
+    private var leftHalfTyped: SettingsAutosave? = nil
 
     /// The writing under way, if any.
     private var writing: Task<Void, Never>? = nil
@@ -209,7 +225,9 @@ final class SettingsAutosave {
     /// `earlier` wrote for the same page before the course was read again: a
     /// field that still has the keyboard goes on being typed into here, with
     /// what is half typed in it. A course in another working folder is not
-    /// the same course: what was typed is written to the earlier one.
+    /// the same course: what was typed is written to the earlier one, by
+    /// `thePageHasChangedCourse`. Nothing is finished here, since this is
+    /// made while the form is being drawn.
     init(
         course: Course,
         takingOverFrom earlier: SettingsAutosave? = nil,
@@ -230,11 +248,12 @@ final class SettingsAutosave {
         if let earlier {
             if earlier.writesToTheSameFile(as: course) {
                 self.typedBeforeTheCourseWasReadAgain = earlier.whatIsHalfTyped()
+                self.fieldsBeingEdited = earlier.fieldsBeingEdited
+                earlier.fieldsBeingEdited = [:]
             } else {
-                earlier.finishWhatIsBeingTyped()
+                self.fieldsBeingEdited = earlier.fieldsBeingEdited
+                self.leftHalfTyped = earlier
             }
-            self.fieldsBeingEdited = earlier.fieldsBeingEdited
-            earlier.fieldsBeingEdited = [:]
         }
     }
 
@@ -251,9 +270,24 @@ final class SettingsAutosave {
     /// Returns once no write is under way or waiting anywhere: the quit's
     /// wait, each an event, never a time.
     static func untilEveryWriteHasEnded() async {
-        for autosave in everyAutosave.allObjects {
-            await autosave.untilEverythingIsWritten()
+        // Again until none is left: while one is waited for, another already
+        // looked at may begin to write.
+        while anyIsWriting {
+            for autosave in everyAutosave.allObjects {
+                await autosave.untilEverythingIsWritten()
+            }
         }
+    }
+
+    /// The page shows another course than the one it showed: what was half
+    /// typed for another working folder's course is written to that one.
+    func thePageHasChangedCourse() {
+        guard let earlier = leftHalfTyped else {
+            return
+        }
+        leftHalfTyped = nil
+        earlier.finishWhatIsBeingTyped()
+        earlier.fieldsBeingEdited = [:]
     }
 
     /// The teacher is leaving: every field being typed into is finished as
@@ -365,11 +399,11 @@ final class SettingsAutosave {
     }
 
     /// What the fields being typed into hold that no write has taken yet.
-    private func whatIsHalfTyped() -> [String: Any] {
-        var typed: [String: Any] = typedBeforeTheCourseWasReadAgain
+    private func whatIsHalfTyped() -> [String: HalfTyped] {
+        var typed: [String: HalfTyped] = typedBeforeTheCourseWasReadAgain
         for key in keysBeingTyped {
             if let value = course.configuration.values[key], !CourseConfiguration.sameValue(value, lastSeen[key]) {
-                typed[key] = value
+                typed[key] = HalfTyped(onScreen: course.configuration.values, before: lastSeen)
             }
         }
         return typed
@@ -385,11 +419,11 @@ final class SettingsAutosave {
     /// Lines up what changed since the last look as ONE change, leaving out
     /// every setting still being typed except `finished`.
     private func takeWhatChanged(evenWhileEdited finished: String?) {
-        let typedEarlier: [String: Any] = typedBeforeTheCourseWasReadAgain
+        let typedEarlier: [String: HalfTyped] = typedBeforeTheCourseWasReadAgain
         typedBeforeTheCourseWasReadAgain = [:]
-        for (key, value) in typedEarlier where CourseConfiguration.sameValue(course.configuration.values[key], lastSeen[key]) {
+        for (key, typed) in typedEarlier where CourseConfiguration.sameValue(course.configuration.values[key], lastSeen[key]) {
             // Nothing newer has been typed into this copy.
-            course.configuration.values[key] = value
+            course.configuration.takeWhatWasTyped(key, from: typed.onScreen, before: typed.before)
         }
         if let finished {
             putRight(finished)
@@ -536,7 +570,10 @@ final class SettingsAutosave {
         var together: Change = Change()
         for change in waiting {
             for key in change.keys {
-                if fieldsBeingEdited.values.contains(key) {
+                // A field may keep the keyboard after its edit has ended (a
+                // quit, a closed window), with no later end to write it.
+                let isTypedSince: Bool = !CourseConfiguration.sameValue(course.configuration.values[key], change.values[key])
+                if isTypedSince && fieldsBeingEdited.values.contains(key) {
                     // Being typed again: written when that edit ends.
                     notKept.insert(key)
                 } else {

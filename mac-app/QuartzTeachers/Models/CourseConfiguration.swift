@@ -1426,6 +1426,31 @@ class CourseConfiguration {
         }
     }
 
+    /// Puts what was typed into one setting of another copy into this one.
+    /// The custom domains are one setting for every section, so only those
+    /// typed in are taken; the rest stay as this copy has them (#986).
+    func takeWhatWasTyped(_ key: String, from onScreen: [String: Any], before: [String: Any]) {
+        if key != "custom_domains" {
+            values[key] = onScreen[key]
+            return
+        }
+        let typedCopy: CourseConfiguration = CourseConfiguration(values: onScreen, lastSavedData: Data())
+        let earlierCopy: CourseConfiguration = CourseConfiguration(values: before, lastSavedData: Data())
+        let sectionsMap: [String: Any] = typedCopy.nestedDictionary(forKey: "custom_domains", childKey: "sections")
+        for sectionKey in sectionsMap.keys {
+            guard sectionKey.hasPrefix("section"), let sectionNumber = Int(sectionKey.dropFirst("section".count)) else {
+                continue
+            }
+            for destinationType in CourseConfiguration.destinationTypesWithAnAddress {
+                let typed: String = typedCopy.customDomain(forSection: sectionNumber, destinationType: destinationType)
+                let earlier: String = earlierCopy.customDomain(forSection: sectionNumber, destinationType: destinationType)
+                if typed != earlier {
+                    setCustomDomain(typed, forSection: sectionNumber, destinationType: destinationType)
+                }
+            }
+        }
+    }
+
     /// Every custom domain that cannot be an address goes back to the last
     /// good one, or is emptied when the one before it cannot be an address
     /// either (released versions saved one with only a warning). One that was

@@ -54,7 +54,8 @@ final class SettingsWhenLeavingTests: XCTestCase {
 
         var events: [String] = []
 
-        let hasBegun: XCTestExpectation = XCTestExpectation(description: "the write has begun")
+        /// Met when a write begins; `letItEnd` makes one for the next write.
+        private(set) var hasBegun: XCTestExpectation = XCTestExpectation(description: "the write has begun")
 
         private var held: CheckedContinuation<Void, Never>? = nil
 
@@ -70,9 +71,18 @@ final class SettingsWhenLeavingTests: XCTestCase {
         }
 
         func letItEnd() {
+            hasBegun = XCTestExpectation(description: "the next write has begun")
             held?.resume()
             held = nil
         }
+    }
+
+    /// What changes a course while its settings wait.
+    enum Holder {
+
+        case restore
+        case folderRename
+        case undo
     }
 
     // MARK: - Stored properties
@@ -197,6 +207,56 @@ final class SettingsWhenLeavingTests: XCTestCase {
         return editor
     }
 
+    /// Starts one of the three things a finished change waits for, and gives
+    /// back what ends it.
+    func hold(_ course: Course, by holder: Holder) throws -> @MainActor () -> Void {
+        let folderPath: String = course.workingFolderPath
+        let code: String = course.code
+        switch holder {
+        case .restore:
+            CourseActivity.beginRestore(folderPath: folderPath, courseCode: code)
+            return { CourseActivity.endRestore(folderPath: folderPath, courseCode: code) }
+        case .folderRename:
+            let claim: CourseActivity.FolderRenameRecord = try XCTUnwrap(
+                CourseActivity.beginFolderRename(folderPath: folderPath, courseCode: code)
+            )
+            return { CourseActivity.endFolderRename(claim) }
+        case .undo:
+            let lease: UndoStepLease = UndoStepLease(
+                folderPath: FolderIdentity.canonicalPath(folderPath), courseCode: code.uppercased(), section: nil
+            )
+            CourseActivity.beginUndoMove(lease)
+            return { CourseActivity.endUndoMove(lease) }
+        }
+    }
+
+    /// Types a name, starts `holder`, leaves by `leaving` while it works, and
+    /// lets it end: the name is in the file, as one step.
+    func checkNothingIsLost(leavingDuring holder: Holder, by leaving: (NSWindow) -> Void) async throws {
+        let course: Course = try makeCourse(with: ["course_name": "Robotics"])
+        let window: NSWindow = show(Shown(course: course))
+        try await type("Robots", over: "Robotics", key: "course_name", of: course, in: window)
+        let letGo: @MainActor () -> Void = try hold(course, by: holder)
+        XCTAssertTrue(course.settingsWaitForAnotherAction, "the premise: the course is busy")
+        leaving(window)
+        XCTAssertTrue(SettingsAutosave.anyIsWriting, "a quit would not wait for the change")
+        // The change is waiting for the course before the course is free.
+        await Task { @MainActor in }.value
+        XCTAssertEqual(try stepCount(), 0, "written while the course was busy")
+        letGo()
+        await AppDelegate.waitForWorkUnderWay()
+        XCTAssertEqual(try onDisk(course).courseName, "Robots")
+        XCTAssertEqual(try stepCount(), 1)
+    }
+
+    func quit(_ window: NSWindow) {
+        XCTAssertTrue(AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans())
+    }
+
+    func close(_ window: NSWindow) {
+        window.close()
+    }
+
     func switchToAnotherApp() {
         AppDelegate().applicationDidResignActive(Notification(name: NSApplication.didResignActiveNotification))
     }
@@ -237,6 +297,24 @@ final class SettingsWhenLeavingTests: XCTestCase {
         other.close()
         XCTAssertEqual(session.autosave(for: course).keysBeingTyped, ["course_name"])
         XCTAssertEqual(try stepCount(), 0)
+    }
+
+    // MARK: - Leaving while the course is busy
+
+    func testQuittingDuringARestoreKeepsWhatIsTyped() async throws {
+        try await checkNothingIsLost(leavingDuring: .restore, by: quit)
+    }
+
+    func testClosingDuringARestoreKeepsWhatIsTyped() async throws {
+        try await checkNothingIsLost(leavingDuring: .restore, by: close)
+    }
+
+    func testQuittingDuringAFolderRenameKeepsWhatIsTyped() async throws {
+        try await checkNothingIsLost(leavingDuring: .folderRename, by: quit)
+    }
+
+    func testClosingDuringAnUndoKeepsWhatIsTyped() async throws {
+        try await checkNothingIsLost(leavingDuring: .undo, by: close)
     }
 
     // MARK: - Another app
@@ -283,7 +361,15 @@ final class SettingsWhenLeavingTests: XCTestCase {
         XCTAssertEqual(course.configuration.customDomain(forSection: 2, destinationType: "netlify"), "two.school.ca")
         XCTAssertEqual(try stepCount(), 0)
 
-        XCTAssertEqual(editor.string, "two", "what is half typed stays in the field while the keyboard is there")
+        // The form draws again, as another setting changing shows it has.
+        course.configuration.courseName = "Drawn Again"
+        try await wait("the form is drawn again", until: {
+            return textField(holding: "Drawn Again", in: window.contentView) != nil
+        })
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try stepCount(), 1, "the name alone")
+        XCTAssertTrue(window.firstResponder === editor, "the keyboard is still in the field")
+        XCTAssertEqual(autosave.keysBeingTyped, ["custom_domains"])
         editor.selectAll(nil)
         editor.insertText("new.school.ca", replacementRange: editor.selectedRange())
         try await wait("the form has it", until: {
@@ -293,7 +379,7 @@ final class SettingsWhenLeavingTests: XCTestCase {
         await autosave.untilEverythingIsWritten()
         XCTAssertEqual(try onDisk(course).customDomain(forSection: 2, destinationType: "netlify"), "new.school.ca")
         XCTAssertEqual(try onDisk(course).customDomain(forSection: 1, destinationType: "netlify"), "one.school.ca")
-        XCTAssertEqual(try stepCount(), 1)
+        XCTAssertEqual(try stepCount(), 2)
     }
 
     // MARK: - Quitting
@@ -350,6 +436,55 @@ final class SettingsWhenLeavingTests: XCTestCase {
         XCTAssertEqual(held.events, ["written", "replied"])
     }
 
+    /// A page whose write has ended may begin another while the quit waits
+    /// for a second page's. Each begins again once the other's has ended, so
+    /// it does not matter which of the two the quit looks at first.
+    func testTheQuitWaitsForAWriteBegunWhileItWaits() async throws {
+        let field: UUID = UUID()
+        var courses: [Course] = []
+        var writes: [HeldWrite] = []
+        var autosaves: [SettingsAutosave] = []
+        for folder in ["One", "Two"] {
+            let course: Course = try CourseSettingsGestureScript.makeCourse(in: root.appendingPathComponent(folder))
+            let held: HeldWrite = HeldWrite()
+            let autosave: SettingsAutosave = SettingsAutosave(
+                course: course,
+                write: { (_: SettingsAutosave.Change) in return await held.write() },
+                couldNotBeWritten: { (_: any Error) in }
+            )
+            autosave.editBegan(field: field, key: "course_name")
+            course.configuration.courseName = "First"
+            courses.append(course)
+            writes.append(held)
+            autosaves.append(autosave)
+        }
+        XCTAssertTrue(AppDelegate.quitWaitsAfterHaltingWhatOnlyPlans())
+        await fulfillment(of: [writes[0].hasBegun, writes[1].hasBegun], timeout: 10)
+        var hasReplied: Bool = false
+        let quit: Task<Void, Never> = Task { @MainActor in
+            await AppDelegate.waitForWorkUnderWay()
+            hasReplied = true
+        }
+        await Task { @MainActor in }.value
+        for index in [0, 1] {
+            writes[index].letItEnd()
+            await autosaves[index].untilEverythingIsWritten()
+            await Task { @MainActor in }.value
+            XCTAssertFalse(hasReplied, "replied with a write under way")
+            courses[index].configuration.courseName = "Second"
+            autosaves[index].editEnded(field: field)
+            await fulfillment(of: [writes[index].hasBegun], timeout: 10)
+        }
+        writes[0].letItEnd()
+        await autosaves[0].untilEverythingIsWritten()
+        await Task { @MainActor in }.value
+        XCTAssertFalse(hasReplied, "replied with the second page's write under way")
+        writes[1].letItEnd()
+        await quit.value
+        XCTAssertEqual(writes[0].events.count, 2)
+        XCTAssertEqual(writes[1].events.count, 2)
+    }
+
     func testAQuitWithNothingTypedDoesNotWait() async throws {
         let course: Course = try makeCourse(with: ["course_name": "Robotics"])
         let window: NSWindow = show(Shown(course: course))
@@ -392,6 +527,50 @@ final class SettingsWhenLeavingTests: XCTestCase {
         window.makeFirstResponder(nil)
         await session.autosave(for: other).untilEverythingIsWritten()
         XCTAssertEqual(try onDisk(other).courseName, othersName)
+    }
+
+    /// Asking for the page's autosave happens while the form is drawn, so it
+    /// finishes nothing: the course changing does, or a quit before that.
+    func testAskingForTheAutosaveFinishesNothing() async throws {
+        let course: Course = try makeCourse(with: ["course_name": "Robotics"])
+        let other: Course = try CourseSettingsGestureScript.makeCourse(in: root.appendingPathComponent("Other"))
+        session.autosave(for: course).editBegan(field: UUID(), key: "course_name")
+        course.configuration.courseName = ""
+        _ = session.autosave(for: other)
+        XCTAssertEqual(course.configuration.courseName, "", "a setting was changed while drawing")
+        XCTAssertFalse(SettingsAutosave.anyIsWriting, "a write was begun while drawing")
+        SettingsAutosave.finishWhatIsBeingTypedEverywhere()
+        await SettingsAutosave.untilEveryWriteHasEnded()
+        XCTAssertEqual(try onDisk(course).courseName, "Intro to Comp Sci")
+    }
+
+    /// Only the address being typed is carried: another section's, changed in
+    /// the file meanwhile, stays as the file has it.
+    func testTheCoursesReadAgainCarryOnlyTheAddressTypedIn() async throws {
+        let before: [String: Any] = ["sections": [
+            "section1": ["netlify": "one.school.ca"], "section2": ["netlify": "two.school.ca"],
+        ]]
+        let course: Course = try makeCourse(with: [
+            "deploy_target": "netlify", "section_numbers": [1, 2], "custom_domains": before,
+        ])
+        session.chosenSection = 2
+        let shown: Shown = Shown(course: course)
+        let window: NSWindow = show(shown)
+        try await type("new.school.ca", over: "two.school.ca", key: "custom_domains", of: course, in: window)
+        let elsewhere: CourseConfiguration = try onDisk(course)
+        elsewhere.setCustomDomain("changed.school.ca", forSection: 1, destinationType: "netlify")
+        let data: Data = try JSONSerialization.data(withJSONObject: elsewhere.values, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: course.configFileURL)
+        let again: Course = try XCTUnwrap(WorkspaceModel.discoverCourses(in: course.directoryURL.deletingLastPathComponent()).first)
+        shown.course = again
+        try await wait("the form shows the new course", until: { return session.writesFor(again) })
+        window.makeFirstResponder(nil)
+        try await wait("the file has it", until: {
+            return try onDisk(course).customDomain(forSection: 2, destinationType: "netlify") == "new.school.ca"
+        })
+        await session.autosave(for: again).untilEverythingIsWritten()
+        XCTAssertEqual(try onDisk(course).customDomain(forSection: 1, destinationType: "netlify"), "changed.school.ca")
+        XCTAssertEqual(try stepCount(), 1)
     }
 
     /// Any reading of the courses gives the page a new `Course`: what was
