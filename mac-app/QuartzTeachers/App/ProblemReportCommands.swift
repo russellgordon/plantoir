@@ -18,30 +18,23 @@ struct ProblemReportCommands: View {
     }
 }
 
-/// Help ▸ Publishing and Deploying… (#457 batch B): the difference between
-/// the two words, which the assistant's `explain_publishing` was the only
-/// way to hear. An alert of its own, live with or without a window — it
-/// acts on nothing — and said to the teacher (`publishingAndDeployingExplained`,
-/// not the assistant's `whatPublishingMeans`, which says "the teacher").
+/// Help ▸ Publishing and Deploying (#457 batch B): opens Help's page about
+/// the difference between the two words. It was an alert that only informed
+/// until #991 (HIG, Alerts: "Avoid using an alert merely to provide
+/// information"); no dots, since it asks for nothing more.
 struct PublishingAndDeployingCommand: View {
+
+    // MARK: - Stored properties
+
+    /// The id of Help's page (`help/outline.json`).
+    nonisolated static let helpPage: String = "publish-and-deploy"
 
     // MARK: - Body
 
     var body: some View {
-        Button("Publishing and Deploying…") {
-            PublishingAndDeployingCommand.explain()
+        Button(AssistWording.publishingAndDeployingTitle) {
+            PlantoirHelpPage.open(anchor: PublishingAndDeployingCommand.helpPage)
         }
-    }
-
-    // MARK: - Functions
-
-    static func explain() {
-        ActivityTrail.note(.ranFromAMenu, "Help ▸ Publishing and Deploying… — shown")
-        let alert: NSAlert = NSAlert()
-        alert.messageText = AssistWording.publishingAndDeployingTitle
-        alert.informativeText = AssistWording.publishingAndDeployingExplained
-        alert.addButton(withTitle: AssistWording.menuDoneButton)
-        alert.runModal()
     }
 }
 
