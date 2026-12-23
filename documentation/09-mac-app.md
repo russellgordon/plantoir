@@ -6116,6 +6116,19 @@ in `mustSay`. What was decided, and why:
   command: its video mode hung with no file at 33 seconds, and once at 26.
   `SCRecordingOutput` drops the last frame when nothing changes after it,
   so `nudge` moves the pointer through the closing hold.
+- **A video is of one window, by its window number, never the screen or a
+  region of it** (the owner's rule, 2026-12-17: whatever else is open can
+  show student names). `rec` uses `SCContentFilter(desktopIndependentWindow:)`;
+  the issue's draft filmed a rectangle, and
+  `test_a_video_is_of_one_window_never_the_screen_or_a_region` forbids that
+  form. Measured on macOS 26 with a small app (2026-12-23): a bright window
+  floating over the app and another behind it were in no frame, also with a
+  see-through app window; the app's sheet, popover and menu were in the
+  video; the corners are black; macOS draws its sharing badge over the
+  window's three buttons, and `presenterOverlayPrivacyAlertSetting = .never`
+  does not remove it, so the skill says so. A command line program must ask
+  the window server something first (`CGMainDisplayID()`), or making the
+  one-window filter stops it with an assertion.
 - **The five tools ship as source** in the skill's `tools/` and are compiled
   into a scratch folder: the skill's own folder is replaced whole by the
   app. They compile in Swift 6 mode with no opt-out from the data-race
@@ -6244,7 +6257,13 @@ working alone). The other skills point there rather than repeat them.
   `Quiz.tex`'s solutions), and an assistant imitates what it is shown, so
   each is now one step per line;
   `test_no_shipped_working_runs_along_one_line` keeps it so. The starter
-  gains `\eqout`, `\tint` and the three reserved tints.
+  gains `\eqout`, `\tint` and the three reserved tints, and so does
+  `Quiz.tex`. `test_no_skill_shows_working_along_one_line` holds the skills'
+  own examples to the rule, and
+  `test_the_three_tints_are_the_same_everywhere` the tints' values.
+- **A table's heading shade is not one of the three.** `tablehead` is a
+  fainter grey-blue; the skill says it never marks a term, rather than
+  changing the look of every table.
 - **The three tints' exact values are ours**: he ruled pale blue, pale
   orange and pale green, and that they differ in lightness. `#BED7F5`,
   `#FFDDB2` and `#DEF5D6` have luminances of about 212, 225 and 238 of 255.

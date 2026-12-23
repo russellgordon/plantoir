@@ -1,5 +1,6 @@
 // frames: prints a video's length and size, and writes six of its frames
-// side by side to one picture, the last one half a second from the end.
+// side by side to one picture, the last one half a second from the end. That
+// last frame is also written whole, beside it, as frames-last.png.
 // Usage: frames take.mov frames.png
 import AppKit
 import AVFoundation
@@ -10,6 +11,14 @@ guard CommandLine.arguments.count == 3 else {
 }
 let videoFile: URL = URL(fileURLWithPath: CommandLine.arguments[1])
 let pictureFile: URL = URL(fileURLWithPath: CommandLine.arguments[2])
+
+func writePicture(_ image: CGImage, to file: URL) throws -> Bool {
+    guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+        return false
+    }
+    try data.write(to: file)
+    return true
+}
 
 do {
     let asset: AVURLAsset = AVURLAsset(url: videoFile)
@@ -51,12 +60,13 @@ do {
         canvas.draw(frame, in: CGRect(x: left, y: 0, width: frameWidth, height: frameHeight))
         left += frameWidth
     }
+    let lastFrameFile: URL = URL(fileURLWithPath: pictureFile.deletingPathExtension().path + "-last.png")
     guard let row = canvas.makeImage(),
-          let picture = NSBitmapImageRep(cgImage: row).representation(using: .png, properties: [:]) else {
+          try writePicture(row, to: pictureFile),
+          try writePicture(frames[frames.count - 1], to: lastFrameFile) else {
         print("The picture could not be made.")
         exit(1)
     }
-    try picture.write(to: pictureFile)
 } catch {
     print("The frames could not be read: \(error.localizedDescription)")
     exit(1)

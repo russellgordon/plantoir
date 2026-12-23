@@ -10,6 +10,10 @@ running, for a course page.
   names each one;
 - both root files and every skill in mentionedBy point at it;
 - it says every mustSay phrase;
+- a video is of ONE window, by its window number: rec.swift asks for that
+  window alone, and no tool or sentence describes filming the screen or a
+  region of it (a hard rule of the owner's, 2026-12-17);
+- frames writes the last frame whole, for the look at the corners;
 - no tool opts out of Swift's data-race check or waits on a semaphore;
 - on a Mac with swiftc, each tool compiles in Swift 6 mode with no warning.
   Nothing is run: a tool that draws, clicks or records would take the screen.
@@ -81,6 +85,35 @@ class TheAppRecordingsSkill(unittest.TestCase):
             source = (self.folder / tool).read_text(encoding="utf-8")
             for banned in ("nonisolated(unsafe)", "@unchecked", "DispatchSemaphore", "DispatchQueue"):
                 self.assertNotIn(banned, source, tool)
+
+    def test_a_video_is_of_one_window_never_the_screen_or_a_region(self):
+        recorder = (self.folder / "tools" / "rec.swift").read_text(encoding="utf-8")
+        self.assertIn("SCContentFilter(desktopIndependentWindow:", recorder)
+        # Without a word to the window server first, that filter stops a command line program.
+        self.assertIn("_ = CGMainDisplayID()", recorder)
+        for tool in self.rules["tools"]:
+            source = (self.folder / tool).read_text(encoding="utf-8")
+            for banned in ("SCContentFilter(display", "sourceRect", "SCDisplay", "content.displays",
+                           "CGDisplayStream", "CGDisplayCreateImage", "CGWindowListCreateImage",
+                           "AVCaptureScreenInput", "captureImage(in", "screencapture"):
+                self.assertNotIn(banned, source, tool)
+            self.assertNotRegex(source.lower(), r"rectangle|region", tool)
+        folded = fold(self.text)
+        self.assertIn("rec out.mov <seconds> <window number>", folded)
+        self.assertNotIn("rectangle", folded.lower())
+        # The only capture command in the skill names a window; the only region is the one it forbids.
+        for command in re.findall(r"^\s*screencapture .*$", self.text, re.MULTILINE):
+            self.assertRegex(command, r" -l <window number> ")
+        self.assertEqual(len(re.findall("region", folded.lower())), len(re.findall("never the screen or a region", folded.lower()))
+                         + folded.count("never a region of the screen"))
+
+    def test_the_backdrop_never_ends_up_over_the_app(self):
+        folded = fold(self.text)
+        self.assertIn("The backdrop comes up in front of everything, the app included", folded)
+
+    def test_frames_writes_the_last_frame_whole(self):
+        self.assertIn("-last.png", (self.folder / "tools" / "frames.swift").read_text(encoding="utf-8"))
+        self.assertIn("frames-last.png", self.text)
 
     @unittest.skipUnless(CAN_COMPILE, "needs a Mac with swiftc; skipped")
     def test_every_tool_compiles_in_swift_6_with_no_warning(self):

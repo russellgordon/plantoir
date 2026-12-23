@@ -1,8 +1,8 @@
-// rec: records the app window's rectangle to a .mov with ScreenCaptureKit,
-// with the pointer showing, then stops by itself. Needs macOS 15 or later.
-// Usage: rec out.mov seconds x y width height
-// (x and y are measured from the top left of the main display, as System
-// Events reports a window's position)
+// rec: records ONE window, by its window number, to a .mov with
+// ScreenCaptureKit, with the pointer showing, then stops by itself. Nothing
+// else on the screen can come into the picture. Needs macOS 15 or later.
+// Usage: rec windows processID             lists that app's windows
+//        rec out.mov seconds windowNumber  records one of them
 import AVFoundation
 import CoreGraphics
 import Foundation
@@ -37,31 +37,43 @@ final class RecordingWatcher: NSObject, SCRecordingOutputDelegate, SCStreamDeleg
     }
 }
 
-func displayHolding(_ rectangle: CGRect, among displays: [SCDisplay]) -> SCDisplay? {
-    let middle: CGPoint = CGPoint(x: rectangle.midX, y: rectangle.midY)
-    for display in displays {
-        if CGDisplayBounds(display.displayID).contains(middle) {
-            return display
+func findWindow(numbered number: CGWindowID, among windows: [SCWindow]) -> SCWindow? {
+    for window in windows {
+        if window.windowID == number {
+            return window
         }
     }
     return nil
 }
 
-func record(_ rectangle: CGRect, for seconds: Double, to file: URL) async throws -> String? {
-    let content: SCShareableContent = try await SCShareableContent.current
-    guard let display = displayHolding(rectangle, among: content.displays) else {
-        return "No monitor holds the middle of that rectangle."
+/// Prints the number, position, size and title of each window on the screen
+/// that belongs to one process.
+func listWindows(ofProcess processID: pid_t) async throws {
+    let content: SCShareableContent = try await SCShareableContent.excludingDesktopWindows(
+        true, onScreenWindowsOnly: true)
+    for window in content.windows {
+        if window.owningApplication?.processID == processID {
+            let frame: CGRect = window.frame
+            print("window \(window.windowID): at \(Int(frame.minX)), \(Int(frame.minY)),",
+                  "size \(Int(frame.width)) by \(Int(frame.height)), title \"\(window.title ?? "")\"")
+        }
     }
-    let displayBounds: CGRect = CGDisplayBounds(display.displayID)
-    let filter: SCContentFilter = SCContentFilter(display: display, excludingWindows: [])
+}
+
+func record(windowNumbered number: CGWindowID, for seconds: Double, to file: URL) async throws -> String? {
+    let content: SCShareableContent = try await SCShareableContent.excludingDesktopWindows(
+        true, onScreenWindowsOnly: true)
+    guard let window = findWindow(numbered: number, among: content.windows) else {
+        return "No window on the screen has the number \(number)."
+    }
+    // This one window, whatever is in front of it or behind it.
+    let filter: SCContentFilter = SCContentFilter(desktopIndependentWindow: window)
     let scale: CGFloat = CGFloat(filter.pointPixelScale)
 
     let configuration: SCStreamConfiguration = SCStreamConfiguration()
-    configuration.sourceRect = CGRect(
-        x: rectangle.minX - displayBounds.minX, y: rectangle.minY - displayBounds.minY,
-        width: rectangle.width, height: rectangle.height)
-    configuration.width = Int(rectangle.width * scale)
-    configuration.height = Int(rectangle.height * scale)
+    configuration.width = Int(filter.contentRect.width * scale)
+    configuration.height = Int(filter.contentRect.height * scale)
+    configuration.ignoreShadowsSingleWindow = true
     configuration.showsCursor = true
     configuration.minimumFrameInterval = CMTime(value: 1, timescale: 30)
 
@@ -96,24 +108,27 @@ func record(_ rectangle: CGRect, for seconds: Double, to file: URL) async throws
     return problem
 }
 
-guard CommandLine.arguments.count == 7,
-      let seconds = Double(CommandLine.arguments[2]),
-      let x = Double(CommandLine.arguments[3]),
-      let y = Double(CommandLine.arguments[4]),
-      let width = Double(CommandLine.arguments[5]),
-      let height = Double(CommandLine.arguments[6]) else {
-    print("Usage: rec out.mov seconds x y width height")
-    exit(1)
-}
+let usage: String = "Usage: rec windows processID\n       rec out.mov seconds windowNumber"
+let arguments: [String] = CommandLine.arguments
+
+// A program with no app of its own is not joined to the window server until
+// it asks it something, and a window's recording fails without that.
+_ = CGMainDisplayID()
 
 do {
-    let file: URL = URL(fileURLWithPath: CommandLine.arguments[1])
-    let rectangle: CGRect = CGRect(x: x, y: y, width: width, height: height)
-    if let problem = try await record(rectangle, for: seconds, to: file) {
-        print(problem)
+    if arguments.count == 3, arguments[1] == "windows", let processID = pid_t(arguments[2]) {
+        try await listWindows(ofProcess: processID)
+    } else if arguments.count == 4, let seconds = Double(arguments[2]), let number = CGWindowID(arguments[3]) {
+        let file: URL = URL(fileURLWithPath: arguments[1])
+        if let problem = try await record(windowNumbered: number, for: seconds, to: file) {
+            print(problem)
+            exit(1)
+        }
+        print("done")
+    } else {
+        print(usage)
         exit(1)
     }
-    print("done")
 } catch {
     print("The recording could not be made: \(error.localizedDescription)")
     exit(1)

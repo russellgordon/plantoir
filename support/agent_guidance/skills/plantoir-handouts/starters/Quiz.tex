@@ -108,6 +108,17 @@
 \definecolor{balance}{RGB}{225,110,110}
 \newcommand{\work}[1]{{\color{working}#1}}
 \newcommand{\bal}[1]{{\color{balance}#1}}
+% Three tints that each mean one thing on every sheet of a unit, and nothing
+% else (the handouts skill's section 16). Each is lighter than the one before, so
+% they still differ on a black and white copy.
+\definecolor{squaredtint}{RGB}{190,215,245}    % the squared term and its part of a drawing
+\definecolor{firsttint}{RGB}{255,221,178}      % the first degree term and the parts that make it
+\definecolor{constanttint}{RGB}{222,245,214}   % the constant term and its part of a drawing
+% Working under a question's own expression: \eqout starts each line, and its
+% equals sign hangs to the left of the expression (the handouts skill's section 15).
+% \tint{firsttint}{-\:11x} tints one term, its minus sign inside the tint.
+\newcommand{\eqout}{\makebox[0pt][r]{$=\;$}}
+\newcommand{\tint}[2]{{\setlength{\fboxsep}{1.5pt}\colorbox{#1}{$\mathstrut #2$}}}
 
 % Numbered questions
 \newenvironment{questions}

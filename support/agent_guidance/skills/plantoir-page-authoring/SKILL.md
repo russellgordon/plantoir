@@ -133,10 +133,21 @@ students try before they peek:
 
 ```markdown
 > [!success]- Worked answer (select to open)
-> $\frac{3}{4} + \frac{5}{6} = \frac{9}{12} + \frac{10}{12} = \frac{19}{12}$
+> $$
+> \begin{aligned}
+> \frac{3}{4} + \frac{5}{6} &= \frac{9}{12} + \frac{10}{12} \\
+> &= \frac{19}{12}
+> \end{aligned}
+> $$
 
 > [!example]+ Example 2, open to start
-> $2x + 3 = 11$, so $2x = 8$ and $x = 4$.
+> $$
+> \begin{aligned}
+> 2x + 3 &= 11 \\
+> 2x &= 8 \\
+> x &= 4
+> \end{aligned}
+> $$
 ```
 
 **Answers on an exercise page**: the solutions to its questions go in a
@@ -271,7 +282,10 @@ on a line of its own**, give it a centred line:
 The slope is $m = \frac{\Delta y}{\Delta x}$, so each step across climbs $m$.
 
 $$
-\text{slope} = \frac{17 - 5}{6 - 2} = 3
+\begin{aligned}
+\text{slope} &= \frac{17 - 5}{6 - 2} \\
+&= 3
+\end{aligned}
 $$
 
 Chemistry works too: $\ce{2H2 + O2 -> 2H2O}$.

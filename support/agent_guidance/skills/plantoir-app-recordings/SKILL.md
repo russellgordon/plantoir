@@ -59,23 +59,31 @@ the teacher wants dark, ask them to switch it. Do not switch it yourself.
 
 ## 4. A clean frame: nothing behind the window
 
-Nothing but the app may show in a picture: no other window, no desktop
-picture, no chat or terminal at the window's rounded corners.
+Nothing but the app may show in a picture. A still (section 5) and a video
+(section 6) each take **one window, by its window number**, so nothing
+behind it or in front of it is in them. The steps here keep a click that
+misses from landing in another app, and keep the teacher's own windows off
+that monitor while you work.
 
 1. **Pick a monitor** that does not hold the teacher's chat, landscape if
    there is one (list them with `NSScreen.screens`: name and frame).
 2. **Hide every app:**
    `tell application "System Events" to set visible of (every process whose name is not "Finder" and background only is false) to false`
 3. **Start the backdrop** (`tools/backdrop.swift`, below), a plain borderless
-   window covering that monitor. Make it **dark**, never white. Start it
-   again just before each take, because a terminal that prints output can
-   come back in front of it.
+   window covering that monitor. Make it **dark**, never white. **The
+   backdrop comes up in front of everything, the app included**, so start it
+   before the app; if you start it again later, bring the app to the front
+   again afterwards (`set frontmost of (first process whose unix id is
+   <pid>) to true` in System Events) and check that it is there.
 4. **Open the app** with `open -n <path>.app`, and note its process id.
    Address it as `first process whose unix id is <pid>` in System Events.
    Another copy of the same app, run from Xcode, may already be open, and
    `process "Name"` then finds the wrong one.
 5. **Place its window** on that monitor with System Events (`set position of
    window 1 to {x, y}`), and read back its position and size.
+6. **Get its window number**: `rec windows <pid>` (`tools/rec.swift`) lists
+   each of the app's windows with its number, position, size and title. An
+   open sheet or menu is a window of its own there; take the app's window.
 
 ## 5. A still: the window only
 
@@ -86,13 +94,15 @@ screencapture -x -o -l <window number> out.png
 ```
 
 `-o` leaves out the shadow, so the corners are transparent and the picture
-sits well on a light or a dark page. Get the window number from
-`CGWindowListCopyWindowInfo`, matched by the app's process id and the bounds
-you set. The owner name in that list can be the window's title rather than
-the process name. A window of fixed size (a small game) is captured as it
+sits well on a light or a dark page. The window number is the one from
+step 6 of section 4. A window of fixed size (a small game) is captured as it
 is, and embedded at `|400` when its text must be read.
 
-## 6. A video: real clicks, the window's rectangle
+## 6. A video: real clicks, the window only
+
+**A video is of one window, by its window number, never the screen or a
+region of it.** A notification, a chat or another window can come up at any
+moment, and it may hold a student's name.
 
 1. **Measure each control** once with System Events: the position and size
    of each `button` (often inside `group 1 of window 1`). Its centre is the
@@ -102,24 +112,24 @@ is, and embedded at `|400` when its text must be read.
    (`click button`) show no pointer.
 3. **Log what the app shows** after the take (the values of `every static
    text`), so the take can be checked without watching it.
-4. **Record the window's own rectangle** with ScreenCaptureKit
-   (`tools/rec.swift`):
+4. **Record the window** with ScreenCaptureKit (`tools/rec.swift`):
 
    ```text wrap
-   rec out.mov <seconds> <x> <y> <width> <height>
+   rec out.mov <seconds> <window number>
    ```
 
-   The coordinates are global, from the top left of the main display: the
-   position and size read in step 5 of section 4. It records at the
-   display's scale with the pointer showing, and stops by itself.
+   The number is the one from step 6 of section 4. It records at the
+   display's scale with the pointer showing, and stops by itself. Whatever
+   is in front of the window or behind it is not in the video. The app's own
+   sheets, menus and popovers are, where they lie over the window. Keep the
+   window the same size through the take.
 5. **Keep the pointer moving through the closing hold**
    (`tools/nudge.swift`, 1 point back and forth, no clicks).
    ScreenCaptureKit's file writer drops the last frame when nothing on
    screen changes after it, so without this the final state (the "Game
    over" message) never appears in the file.
-6. **Do not use `screencapture -v`** for a take longer than a few seconds.
-   With `-V` above about 25 seconds it can hang and write no file, and
-   stopping it with a signal loses the file.
+6. **Never use `screencapture` for a video.** Its video modes film the
+   screen, not one window, and a long take can hang and write no file.
 7. **Random behaviour** (a button that picks one of several decks): run the
    take again until the random choice shows what the page needs, checking
    through the logged text, rather than editing the app.
@@ -129,9 +139,13 @@ is, and embedded at `|400` when its text must be read.
 
 - Sample about six frames across the video (`tools/frames.swift`) and look at
   them: the first state, the changes, and the **last frame**, which must
-  show the final state.
-- Look at the four corners of one frame at full size: only the dark
-  backdrop may show there.
+  show the final state. `frames take.mov frames.png` also writes that last
+  frame at full size, as `frames-last.png`.
+- Look at that full-size frame: the window fills it, its four rounded
+  corners are plain black, and nothing else is in it.
+- While a window is being recorded, macOS draws a small grey sharing badge
+  where its red, yellow and green buttons are, so it is in the video. If the
+  page needs the real buttons, use a still.
 - Compare the driver's log with the frames.
 - Look at a still at the width the page will draw it.
 
@@ -178,8 +192,10 @@ teacher before it appears, and let them answer it.
   (`mouse x y`).
 - `tools/nudge.swift`: moves the pointer 1 point back and forth for a number
   of seconds, without clicking (`nudge x y seconds`).
-- `tools/rec.swift`: records a rectangle of the screen to a `.mov` with
-  ScreenCaptureKit for a number of seconds. It needs macOS 15 or later.
-- `tools/frames.swift`: prints a video's length and size, and writes six
-  sampled frames side by side to one picture
-  (`frames take.mov frames.png`).
+- `tools/rec.swift`: lists an app's windows with their numbers
+  (`rec windows <pid>`), and records one window to a `.mov` with
+  ScreenCaptureKit for a number of seconds
+  (`rec out.mov <seconds> <window number>`). It needs macOS 15 or later.
+- `tools/frames.swift`: prints a video's length and size, writes six
+  sampled frames side by side to one picture, and the last one whole beside
+  it (`frames take.mov frames.png`).

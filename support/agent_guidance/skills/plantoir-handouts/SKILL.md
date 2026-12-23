@@ -1142,12 +1142,15 @@ the only thing that says so.
 
 - **Three colours are reserved, and each means one thing.** They hold across
   all of a unit's cards, keys, summaries and pages, and nothing else uses
-  them. The starter defines them:
+  them. Both starters, `Handout.tex` and `Quiz.tex`, define them:
   - pale blue (`squaredtint`, `#BED7F5`): the squared term and its part of
     an area drawing;
   - pale orange (`firsttint`, `#FFDDB2`): the first degree term and the
     parts that make it;
   - pale green (`constanttint`, `#DEF5D6`): the constant term and its part.
+
+  The shade behind a table's heading row (`tablehead`, a fainter grey-blue)
+  is not one of the three: it never marks a term.
 - **Anything else that needs marking takes a tint with no other meaning**,
   the same one wherever that thing is shown: the rows of a table of values
   and the matching points on the graph (a ring round the point and a tinted

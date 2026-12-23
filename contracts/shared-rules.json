@@ -30379,7 +30379,9 @@
             "\\partindent",
             "\\qlabel",
             "\\qpart",
-            "\\partbox"
+            "\\partbox",
+            "\\eqout",
+            "\\tint"
           ]
         },
         "patterns": [
@@ -30394,7 +30396,7 @@
         "checkerRule": "#859 (2026-11-13): a stdlib Python checker shipped with the skill, named in it in backticks, that the assistant runs before handing over when Python is there (the skill's section 8). It reads the source, its wrappers, its PDFs and its folder; prints one line per problem, each starting with a rule's name; exits 1 when there is any; changes and deletes nothing; and ends every run with what it cannot check, which the skill sends to the rendered pages. `--self-test` breaks each rule on a small source and must see it fire, and see nothing on the clean one. scripts/test_handout_starters.py runs the self-test, runs the checker on every starter and pattern (placeholders filled in as a teacher would) expecting nothing, and runs it on a broken copy of the starter for each rule expecting that rule. A rule in its NOTE_RULES (since the #859 fix rounds, `key-only-graph`, the owner ruling a graph only in the key allowed where it serves the topic, and `key-columns`, a key whose `tasks` column count differs, which his own templates do where the answers need the room) is printed as a `note:` line and never counted, so it never makes the exit code 1. Windows inherits it through PythonToolchainTests."
       },
       "appRecordingsSkill": {
-        "rule": "The skill `plantoir-app-recordings` (#1080) sits beside the others in support/agent_guidance/skills and reaches a working folder the same way, so it needs no code on either platform. It makes a still or a short silent video of an app running, for a course page: asks before it drives the teacher's screen, builds what students will have and never a student's repository, hides everything behind the window, captures the window alone, records with real clicks, checks every take, puts the .mp4 in Media, and restores the screen by process id. `tools` are the small Swift programs it ships, each named in the skill in backticks; an assistant compiles them into a scratch folder. It works on a Mac only and says so: on Windows the same files are written, and the skill has the assistant offer pictures the teacher takes instead. It is named by both root files and by each skill in `mentionedBy`, and is not in pageAuthoringSkill.routesTo, whose skills each write a part of a page. scripts/test_app_recordings_skill.py checks all of this on both platforms, and on a Mac compiles each tool in Swift 6 mode.",
+        "rule": "The skill `plantoir-app-recordings` (#1080) sits beside the others in support/agent_guidance/skills and reaches a working folder the same way, so it needs no code on either platform. It makes a still or a short silent video of an app running, for a course page: asks before it drives the teacher's screen, builds what students will have and never a student's repository, hides everything behind the window, takes every still and every video of ONE window, by its window number, never of the screen or a region of it (the owner's rule of 2026-12-17: whatever else is open can show student names), records with real clicks, checks every take, puts the .mp4 in Media, and restores the screen by process id. `tools` are the small Swift programs it ships, each named in the skill in backticks; an assistant compiles them into a scratch folder. It works on a Mac only and says so: on Windows the same files are written, and the skill has the assistant offer pictures the teacher takes instead. It is named by both root files and by each skill in `mentionedBy`, and is not in pageAuthoringSkill.routesTo, whose skills each write a part of a page. scripts/test_app_recordings_skill.py checks all of this on both platforms, and on a Mac compiles each tool in Swift 6 mode.",
         "skill": "plantoir-app-recordings",
         "tools": ["tools/backdrop.swift", "tools/frames.swift", "tools/mouse.swift", "tools/nudge.swift", "tools/rec.swift"],
         "mentionedBy": ["plantoir-page-authoring"]
@@ -30474,6 +30476,7 @@
           "and wait for the teacher's go-ahead",
           "Never record from a student's repository",
           "Capture the window itself, never a region of the screen",
+          "A video is of one window, by its window number, never the screen or a region of it.",
           "drops the last frame when nothing on screen changes after it",
           "**by their process ids** (never `killall`",
           "It works on a Mac only.",
