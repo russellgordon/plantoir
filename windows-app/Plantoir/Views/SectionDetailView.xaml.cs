@@ -1245,12 +1245,12 @@ public sealed partial class SectionDetailView : UserControl
         var fits = assistant == FixWithAssistant.Assistant.Claude
             ? ClaudeCodeLauncher.Fits(_course.Code)
             : CodexLauncher.Fits(folder, _course.Code);
-        var greeting = FixWithAssistant.GreetingFor(handover.Rows, _course.Code, _course.Configuration.CourseName,
+        var greeting = FixWithAssistant.GreetingFor(handover.Rows, _course.Code, _course.Configuration.ShownCourseName,
                                                     _sectionNumber, record.Occasion, fits);
         if (greeting is null) return;
         bool opened = assistant == FixWithAssistant.Assistant.Claude
-            ? ClaudeCodeLauncher.Open(folder, _course.Code, _course.Configuration.CourseName, greeting.Text)
-            : CodexLauncher.Open(folder, _course.Code, _course.Configuration.CourseName, greeting.Text);
+            ? ClaudeCodeLauncher.Open(folder, _course.Code, _course.Configuration.ShownCourseName, greeting.Text)
+            : CodexLauncher.Open(folder, _course.Code, _course.Configuration.ShownCourseName, greeting.Text);
         if (!opened)
         {
             await ShowDialogSafelyAsync(new ContentDialog

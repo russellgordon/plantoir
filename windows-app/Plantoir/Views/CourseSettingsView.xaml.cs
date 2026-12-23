@@ -39,7 +39,7 @@ public sealed partial class CourseSettingsView : UserControl
     internal void ShowTheSettingsReadAgain()
     {
         BuildFormKeepingTheField();
-        HeaderName.Text = Config.CourseName;
+        ShowTheName();
         Show(_strip.KeepingDeploysTo(SettingsStrip.DestinationsOf(Config.AsLastSaved())));
         _autosave.SettingsWereReadAgain();
     }
@@ -62,7 +62,7 @@ public sealed partial class CourseSettingsView : UserControl
         _window = window;
         _course = course;
         HeaderCode.Text = course.Code;
-        HeaderName.Text = course.Configuration.CourseName;
+        ShowTheName();
         ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled;
         _autosave = new SettingsAutosave(
             current: () => Config.Values,
@@ -210,9 +210,23 @@ public sealed partial class CourseSettingsView : UserControl
         AutomationProperties.SetHelpText(_renameUnitWordButton, waits ?? "");
     }
 
+    /// <summary>What the name box holds: a stored name of only spaces is none, so the box is empty and its placeholder shows.</summary>
+    private string NameInItsBox() => string.IsNullOrWhiteSpace(Config.CourseName) ? "" : Config.CourseName;
+
+    /// <summary>The empty name box's placeholder: the title looked up for the course's code, else the code (Round 43 ruling 52).</summary>
+    private string NameWhileThereIsNone() =>
+        CourseConfiguration.NameShown("", Config.CourseCode, CourseNameCatalogs.Shared.DefaultName);
+
+    /// <summary>The name shown at the top of the page, and the box's placeholder, which follows the course's code.</summary>
+    private void ShowTheName()
+    {
+        HeaderName.Text = Config.ShownCourseName;
+        if (_typedFields.TryGetValue("course_name", out TypedField? field)) field.Box.PlaceholderText = NameWhileThereIsNone();
+    }
+
     private void MarkChanged()
     {
-        HeaderName.Text = Config.CourseName;
+        ShowTheName();
         ShowThePreviews();
         // The ONE place a change is noticed (#986): every control ends here,
         // once its whole change is made.
@@ -325,18 +339,18 @@ public sealed partial class CourseSettingsView : UserControl
     }
 
     /// <summary>
-    /// An edit has ended: an emptied course name and a custom domain that
-    /// cannot be an address put themselves right, nothing said (#986, Round 42
+    /// An edit has ended: a course name of only spaces becomes no name, and a
+    /// custom domain that cannot be an address goes back, nothing said (#986, Round 42
     /// items 29, 38 and 42). The field shows it even with the keyboard still in it.
     /// </summary>
     private void PutRight(string key, JObject lastGood)
     {
-        if (!Config.PutRightAtTheEndOfAnEdit(key, lastGood, CourseNameCatalogs.Shared.DefaultName)) return;
+        if (!Config.PutRightAtTheEndOfAnEdit(key, lastGood)) return;
         foreach (TypedField field in _typedFields.Values.ToList())
         {
             if (field.Key == key) ShowWhatIsKept(field);
         }
-        HeaderName.Text = Config.CourseName;
+        ShowTheName();
         ShowThePreviews();
         RefreshGradeWarning();
     }
@@ -414,7 +428,7 @@ public sealed partial class CourseSettingsView : UserControl
 
             if (report.KeptFromElsewhere.Count > 0) BuildFormKeepingTheField();
             else ShowWhatTheFieldsHold();
-            HeaderName.Text = Config.CourseName;
+            ShowTheName();
             foreach (var (folder, _) in report.FoldersMade)
                 ShowFolderNotice(SpecialNames.AddCreatesTheFolder.Replace("{name}", folder.Name));
             if (report.SettingsWritten.Count > 0) PageOnScreen?.ThePutBackThatFailedIsPast();
@@ -1183,9 +1197,9 @@ public sealed partial class CourseSettingsView : UserControl
         // -------- Settings — Overall --------
         Form.Children.Add(FormBuilders.SectionHeaderWithCaption("Settings — Overall", null));
 
-        var nameBox = new TextBox { Text = Config.CourseName };
+        var nameBox = new TextBox { Text = NameInItsBox(), PlaceholderText = NameWhileThereIsNone() };
         AutomationProperties.SetAutomationId(nameBox, "courseNameField");
-        FollowTypedField(nameBox, "course_name", "course_name", () => Config.CourseName, v => Config.CourseName = v, RefreshGradeWarning);
+        FollowTypedField(nameBox, "course_name", "course_name", NameInItsBox, v => Config.CourseName = v, RefreshGradeWarning);
         Form.Children.Add(FormBuilders.LabeledRow("Course name", nameBox));
 
         // The word for a unit, with Rename… beside it (#158). It commits to
@@ -1603,7 +1617,7 @@ public sealed partial class CourseSettingsView : UserControl
     }
 
     private void ShowThePreviews() =>
-        _previews?.Show(section => SectionPreviewLook.For(Config, section, Schemes.Value, CourseNameCatalogs.Shared));
+        _previews?.Show(section => SectionPreviewLook.For(Config, section, Schemes.Value));
 
     private void BuildSectionBlock(StackPanel area, int section)
     {
@@ -1767,7 +1781,7 @@ public sealed partial class CourseSettingsView : UserControl
     {
         if (_gradeWarningSlot is not { } slot || _chosenSection.Among(_sectionsListed) is not { } section) return;
         string? warning = CourseConfiguration.GradeInTitleWarning(
-            Config.CourseName, _course.Code, Config.ShowsGradeInTitle(section));
+            NameInItsBox(), _course.Code, Config.ShowsGradeInTitle(section));
         if (warning is not null)
         {
             slot.Text = warning;
@@ -1942,7 +1956,7 @@ public sealed partial class CourseSettingsView : UserControl
         PageOnScreen?.ShowNotWritten(stillNot, canTryAgain: false);
         if (answer != SettingPutBackAnswer.PutItBack) return SettingsAutosave.Outcome.LeftAsItStopped;
         PageOnScreen?.BuildFormKeepingTheField();
-        if (PageOnScreen is { } page) page.HeaderName.Text = Config.CourseName;
+        if (PageOnScreen is { } page) page.ShowTheName();
         return stillNot is null ? SettingsAutosave.Outcome.StoppedPartWay : SettingsAutosave.Outcome.LeftAsItStopped;
     }
 

@@ -154,7 +154,15 @@ public static class ReferenceImport
         /// course with none, the one its code gives. One that cannot come
         /// across and gave no name has only its code.
         /// </summary>
-        public string ListedAs => $"{CourseCodeValidator.Normalize(CourseCode)} — {CourseName}";
+        public string ListedAs
+        {
+            get
+            {
+                string code = CourseCodeValidator.Normalize(CourseCode);
+                if (Problem is not null && string.IsNullOrWhiteSpace(CourseName)) return code;
+                return $"{code} — {CourseConfiguration.NameShown(CourseName, CourseCode, Plantoir.Core.Catalogs.CourseNameCatalog.Shared.DefaultName)}";
+            }
+        }
     }
 
     /// <summary>What the chosen folder turned out to hold.</summary>

@@ -88,7 +88,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // the name it must address it by, the code a teacher reads, and
                 // the year.
                 if (workspace.ServesTheLocalWindow) continue;
-                text.AppendLine($"{course.Code} — {configuration.CourseName}");
+                text.AppendLine($"{course.Code} — {configuration.ShownCourseName}");
                 text.AppendLine($"  course code: {ReferenceCourse.ShownCode(course)}");
                 text.AppendLine("  kept for reference — never deployed");
                 string year = SchoolYear.Name(SchoolYear.Read(configuration.StoredReferenceSchoolYear, Today()), "none");
@@ -96,7 +96,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 text.AppendLine($"  sections: {string.Join(", ", course.SectionNumbers)}");
                 continue;
             }
-            text.AppendLine($"{course.Code} — {configuration.CourseName}");
+            text.AppendLine($"{course.Code} — {configuration.ShownCourseName}");
             text.AppendLine($"  sections: {string.Join(", ", course.SectionNumbers)}");
             // EVERY destination by type (#404, mac #403) — it used to name the
             // primary alone, and a folder with no path chosen yet as Netlify.

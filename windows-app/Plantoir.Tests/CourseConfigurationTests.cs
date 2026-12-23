@@ -84,7 +84,7 @@ public class CourseConfigurationTests
     }
 
     /// <summary>
-    /// Mirrors build_site.py's computed_landing_title: [Grade X ]Name[, Section N],
+    /// Mirrors course_names.py's computed_landing_title: [Grade X ]Name[, Section N],
     /// each switch literal, empty name falling back to the code.
     /// </summary>
     [Theory]

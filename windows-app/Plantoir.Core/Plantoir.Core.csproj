@@ -13,6 +13,13 @@
     <InternalsVisibleTo Include="Plantoir.RestoreHarness" />
   </ItemGroup>
 
+  <!-- CourseNameCatalog.Shared: every program that shows a course's name finds
+       the same titles, wherever its files are. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\support\ontario_secondary_courses.json" LogicalName="ontario_secondary_courses.json" />
+    <EmbeddedResource Include="..\..\support\british_columbia_secondary_courses.json" LogicalName="british_columbia_secondary_courses.json" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="NetSparkleUpdater.SparkleUpdater" Version="3.1.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />

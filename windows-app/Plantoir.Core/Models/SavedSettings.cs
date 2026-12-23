@@ -25,7 +25,7 @@ public static class SavedSettings
 
     public static string CouldNotBeReadToDeploy(string course) =>
         $"{course}’s settings could not be read just now, so there is no telling where to deploy it. Open " +
-        "Course Settings, check them and save, then try again.";
+        "Course Settings, check them, then try again.";
 
     public const string SavedWhilePreviewing = "Settings have changed. Press Preview to see their effect.";
 

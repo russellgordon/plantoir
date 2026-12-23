@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Newtonsoft.Json.Linq;
-using Plantoir.Core.Catalogs;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
 
@@ -15,10 +14,6 @@ namespace Plantoir.Tests;
 public sealed partial class SettingsAutosaveTests
 {
     // ---- Computed properties -------------------------------------------------------
-
-    private static CourseNameCatalog Titles { get; } = CourseNameCatalog.Load(
-        ContractLoader.GetSupportPath("ontario_secondary_courses.json"),
-        ContractLoader.GetSupportPath("british_columbia_secondary_courses.json"));
 
     private static JsonNode DomainRule =>
         ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["customDomainAtTheEndOfAnEdit"]!;
@@ -199,7 +194,7 @@ public sealed partial class SettingsAutosaveTests
     }
 
     [Fact]
-    public async Task TryAgainNeverWritesAHalfTypedDomainOrAnEmptyName()
+    public async Task TryAgainNeverWritesAHalfTypedDomainAndWritesAnEmptiedNameEmpty()
     {
         foreach (var (key, typed) in new[] { (Domains, "good.school.ca"), ("course_name", "Typed") })
         {
@@ -216,7 +211,7 @@ public sealed partial class SettingsAutosaveTests
             string written = key == Domains
                 ? (string)OnDisk()[Domains]!["sections"]!["section1"]!["netlify"]!
                 : (string)OnDisk()[key]!;
-            Assert.Equal(key == Domains ? "good.school.ca" : "Intro to Comp Sci", written);
+            Assert.Equal(key == Domains ? "good.school.ca" : "", written);
         }
     }
 
@@ -287,7 +282,7 @@ public sealed partial class SettingsAutosaveTests
         Assert.Equal(removed, File.ReadAllBytes(ConfigPath));
     }
 
-    /// <summary>The page draws what was put right, looks titles up where the wizard does, and says nothing about a domain.</summary>
+    /// <summary>The page draws what was put right, shows an empty name's placeholder, and says nothing about a domain.</summary>
     [Fact]
     public void ThePageShowsWhatWasPutRightAndSaysNothing()
     {

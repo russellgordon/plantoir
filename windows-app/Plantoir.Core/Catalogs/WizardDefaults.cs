@@ -64,7 +64,6 @@ public static class WizardDefaults
     public const string DefaultLocale = "en-US";
     public const string DefaultEmoji = "📚";
     public const string DefaultColourSchemeId = "quartz-standard";
-    public const string FallbackCourseName = "Course Website";
 
     /// <summary>
     /// The current list, moved to the other terminology's factory set:

@@ -501,7 +501,7 @@ public static class SiteHealthRepair
     }
 
     /// <summary>
-    /// The front page's bytes: the course's own name, matching the mac
+    /// The front page's bytes: the name shown for the course, matching the mac
     /// character for character, UTF-8 with no BOM (the bytes the page was
     /// written with before #899 Win-22). The same button on the two platforms must
     /// not write differently titled pages into a teacher's vault. Quoted by
@@ -509,7 +509,7 @@ public static class SiteHealthRepair
     /// Mechanics" put back unquoted is a front page the build still cannot read.
     /// </summary>
     private static byte[] FrontPageBytes(Course course) =>
-        new UTF8Encoding(false).GetBytes($"---\ntitle: {FolderScaffold.FrontmatterTitle(course.Configuration.CourseName)}\n---\n");
+        new UTF8Encoding(false).GetBytes($"---\ntitle: {FolderScaffold.FrontmatterTitle(course.Configuration.ShownCourseName)}\n---\n");
 
     /// <summary>Plans every decided repair as ONE step, makes it, then writes the repaired lines for what landed.</summary>
     private static IReadOnlyList<(SiteHealthFinding Finding, Result Result)> MakeThePress(
