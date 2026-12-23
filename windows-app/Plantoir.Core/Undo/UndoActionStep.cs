@@ -182,10 +182,10 @@ internal sealed class UndoActionStep
     private readonly List<(string FromFull, string ToFull, string Sha, string Kind)> _fileMoves = [];
 
     /// <summary>The file moves today's in-memory undo is told of once the step is made (a rollover's, as the mac's saved files; #949 S7b2a).</summary>
-    private readonly List<(string FromFull, string ToFull)> _movesForToday = [];
+    private readonly List<(string FromFull, string ToFull, string Kind)> _movesForToday = [];
 
-    /// <summary>The file moves today's in-memory undo keeps, from and to, in the order planned.</summary>
-    internal IReadOnlyList<(string FromFull, string ToFull)> MovesTodaysUndoKeeps => _movesForToday;
+    /// <summary>The file moves today's in-memory undo keeps, from and to and the op's kind, in the order planned.</summary>
+    internal IReadOnlyList<(string FromFull, string ToFull, string Kind)> MovesTodaysUndoKeeps => _movesForToday;
 
     /// <summary>Each value outside every working folder the step sets (<see cref="SetExternal"/>), in the order planned (#899 Win-26).</summary>
     private readonly List<(string Target, UndoJson? Before, UndoJson? After)> _externals = [];
@@ -622,7 +622,7 @@ internal sealed class UndoActionStep
             throw new UndoStepRefusedException(refusal, Reason(refusal));
         }
         _fileMoves.Add((from, to, UndoCheck.Sha(bytes), kind));
-        if (todaysUndoKeepsIt) _movesForToday.Add((from, to));
+        if (todaysUndoKeepsIt) _movesForToday.Add((from, to, kind));
     }
 
     /// <summary>Whether a planned file move's <c>to</c> is this place exactly (case ignored, as the volume compares).</summary>

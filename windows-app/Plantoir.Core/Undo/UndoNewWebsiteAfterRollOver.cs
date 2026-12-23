@@ -169,7 +169,14 @@ public static class UndoNewWebsiteAfterRollOver
     /// <summary>The site a record names, as a deploy goes on with it: Netlify's <c>id</c> else <c>site_id</c>; Cloudflare's <c>name</c>.</summary>
     internal static string? SiteInRecordAt(string fullPath, string destination)
     {
-        if (NetlifyRecords.BytesOf(fullPath) is not { } bytes || NetlifyRecords.Parsed(bytes) is not { } parsed) return null;
+        if (NetlifyRecords.BytesOf(fullPath) is not { } bytes) return null;
+        return SiteInRecord(bytes, destination);
+    }
+
+    /// <summary>The same, from a record's bytes.</summary>
+    internal static string? SiteInRecord(byte[] bytes, string destination)
+    {
+        if (NetlifyRecords.Parsed(bytes) is not { } parsed) return null;
         if (destination == Netlify) return NetlifyRecords.SiteNamedBy(parsed);
         if (parsed.ValueKind == System.Text.Json.JsonValueKind.Object && parsed.TryGetProperty("name", out System.Text.Json.JsonElement name)
             && name.ValueKind == System.Text.Json.JsonValueKind.String && !string.IsNullOrEmpty(name.GetString()))

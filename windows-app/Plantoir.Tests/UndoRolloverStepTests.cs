@@ -505,6 +505,30 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Single(history.Entries);
     }
 
+    /// <summary>
+    /// An old record no deploy reads, rewritten since: left as it is, never
+    /// held against the change, and nothing is said of a new website or of the
+    /// change still being on the list. MUST FAIL with it held as an edited page.
+    /// </summary>
+    [Fact]
+    public void AnOldRecordRewrittenSinceNeverHoldsTheChange()
+    {
+        LastYearsRecords();
+        File.WriteAllText(Leftover, LeftoverText);
+        string recordBefore = File.ReadAllText(Netlify);
+        var history = new UndoHistory();
+        AssistWorkspace workspace = Workspace(AssistSurface.Outside, history: history);
+        RollOver(workspace, website: "new");
+        File.WriteAllText(Leftover, "theirs");
+
+        string said = UndoThat(workspace);
+        Assert.StartsWith(AssistWording.UndidPartly("started a new website for Section 1", 1), said);
+        Assert.DoesNotContain(AssistWording.UndoIsStillAvailable, said);
+        Assert.Equal("theirs", File.ReadAllText(Leftover));
+        Assert.Equal(recordBefore, File.ReadAllText(Netlify));
+        Assert.Single(history.Entries);
+    }
+
     [Fact]
     public void RecordsOnTwoHostsStayApartTogetherWhenOnlyOneWasDeployed()
     {

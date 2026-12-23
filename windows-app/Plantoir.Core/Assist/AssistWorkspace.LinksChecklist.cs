@@ -584,7 +584,7 @@ public sealed partial class AssistWorkspace
             ? $"set aside old website records no deploy reads for Section {section}"
             : $"started a new website for Section {section}";
 
-    /// <summary>The records' and set-aside leftovers' old and kept places, as today's undo was told of them: the mac's "started a new website" entry (its release.savedFiles, 5998-6006), or its leftovers' own entry.</summary>
+    /// <summary>The places the records and set-aside leftovers left, as today's undo was told of them (never the kept copies', #959): the mac's "started a new website" entry, or its leftovers' own entry.</summary>
     private static List<string> TheRecordsMoved(UndoActionStep step, SiteRelease? released)
     {
         var paths = new List<string>();
@@ -592,11 +592,10 @@ public sealed partial class AssistWorkspace
         var moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string record in released.Moved) moved.Add(Path.GetFullPath(record));
         foreach (string leftover in released.SetAside) moved.Add(Path.GetFullPath(leftover));
-        foreach (var (from, to) in step.MovesTodaysUndoKeeps)
+        foreach (var (from, _, _) in step.MovesTodaysUndoKeeps)
         {
             if (!moved.Contains(Path.GetFullPath(from))) continue;
             paths.Add(from);
-            paths.Add(to);
         }
         return paths;
     }
