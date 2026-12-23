@@ -8,8 +8,8 @@ is cut out of the repository's `verify.sh` between its HOST PYTHON markers,
 not retyped, and run under bash with a python3 on PATH that answers as the
 version a case names.
 
-**Windows.** Skipped where there is no bash that can run a program;
-`verify.sh` is a mac gate and Windows has nothing to mirror.
+**Windows.** Skipped anywhere but on a Mac: `verify.sh` is a mac gate and
+Windows has nothing to mirror.
 
 Pure stdlib, and written so 3.9 can run it. Run with:
 
@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-from test_deploy_sh_questions import HAS_BASH, REPOSITORY_ROOT
+from test_deploy_sh_questions import HAS_BASH, ON_A_MAC, REPOSITORY_ROOT
 
 BASH = "/bin/bash" if Path("/bin/bash").exists() else "bash"
 CALL = "\nrequire_host_python\n"
@@ -44,7 +44,7 @@ def the_check() -> str:
     return text[start:end]
 
 
-@unittest.skipUnless(HAS_BASH, "no bash here that can run a program")
+@unittest.skipUnless(HAS_BASH and ON_A_MAC, "verify.sh is a Mac gate")
 class TheHostPython(unittest.TestCase):
 
     def setUp(self):

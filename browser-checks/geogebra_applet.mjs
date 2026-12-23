@@ -96,9 +96,10 @@
 //    words go, the button is back, and the contract's
 //    words.site.couldNotLoad is said below the sketch, waited for past
 //    the page's own 60 s limit after a press confirmed to have landed
-//    (lib/refused_sketch.mjs, #819). No picture is taken here: a screenshot made Chrome fetch the theme's font again, which
-//    the off-site count then reported (measured); the pictures to look at
-//    come from the issue's own measurements.
+//    (lib/refused_sketch.mjs, #819). No picture is taken here: a
+//    screenshot made Chrome fetch the theme's font again, which the
+//    off-site count then reported (measured); the pictures to look at come
+//    from the issue's own measurements.
 //
 // It prints a line starting "OK:" with the time from tap to sketch and the
 // bytes fetched, or "FAIL:" with what went wrong.
