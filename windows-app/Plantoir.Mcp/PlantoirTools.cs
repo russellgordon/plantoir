@@ -8,6 +8,7 @@ using ModelContextProtocol.Server;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Mcp;
 
@@ -2037,33 +2038,46 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         // the list: a write with no new undo entry, which the menu's trail
         // reads as "took part of the last change back" (#550, the mac's #531).
         // Files an earlier press already put back are neither (#564).
-        if (result.Answer == UndoAnswer.UndidPartly) workspace.NoteAChangeWithNoUndoEntry();
+        // An old website record left as it is does not hold the entry (#959).
+        if (result.Answer == UndoAnswer.UndidPartly && result.Skipped.Count > 0) workspace.NoteAChangeWithNoUndoEntry();
+
+        // What this undo left as it is: files holding the change on the list,
+        // and website records that do not (#959).
+        var leftAsTheyAre = new List<string>(result.Skipped);
+        leftAsTheyAre.AddRange(result.LeftApart);
 
         // Nothing went back, because a file has been edited since. This must
         // not read like a success, and a count of files put back reads
         // exactly like one when the count is zero.
         if (result.Answer == UndoAnswer.CouldNotUndo)
         {
-            string refusal = AssistWording.CouldNotUndo(result.Description, result.Skipped.Count) +
-                             "\n\n" + Listing(result.Skipped) +
-                             "\n\n" + stillAvailable;
+            string refusal = AssistWording.CouldNotUndo(result.Description, leftAsTheyAre.Count) +
+                             "\n\n" + Listing(leftAsTheyAre);
+            if (result.Skipped.Count > 0) refusal += "\n\n" + stillAvailable;
             return Answering(refusal);
         }
+
+        // The new website has been deployed since (#959, Round 42 number 13):
+        // it is given up and said so, and the change came off the list, so
+        // the next undo reaches the dates.
+        if (result.Answer == UndoAnswer.GaveUpOnTheWebsite && result.Restored.Count == 0)
+            return Answering(UndoNewWebsiteAfterRollOver.StillOnline);
 
         // The wordings are the contract's, not this file's. What a teacher is
         // told about an undo is one of the sentences both apps must say
         // identically — see contracts/assist-wording.json. Every file back,
         // even when this press found them all already back, is "undid".
-        string summary = result.Answer == UndoAnswer.Undid
-            ? AssistWording.Undid(result.Description)
-            : AssistWording.UndidPartly(result.Description, result.Skipped.Count);
+        string summary = result.Answer switch
+        {
+            UndoAnswer.Undid => AssistWording.Undid(result.Description),
+            UndoAnswer.GaveUpOnTheWebsite => UndoNewWebsiteAfterRollOver.StillOnline,
+            _ => AssistWording.UndidPartly(result.Description, leftAsTheyAre.Count),
+        };
 
         var detail = new StringBuilder(summary);
-        if (result.Skipped.Count > 0)
-        {
-            detail.Append("\n\nThe ones I left alone:\n").Append(Listing(result.Skipped));
-            detail.Append("\n\n").Append(stillAvailable);
-        }
+        if (result.Answer == UndoAnswer.UndidPartly)
+            detail.Append("\n\nThe ones I left alone:\n").Append(Listing(leftAsTheyAre));
+        if (result.Skipped.Count > 0) detail.Append("\n\n").Append(stillAvailable);
         detail.Append("\n\n").Append(AssistWording.UndoDoesNotReachTheLiveSite);
         return Answering(summary, detail.ToString());
     }

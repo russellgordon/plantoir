@@ -569,7 +569,7 @@ public sealed partial class AssistWorkspace
                 throw RefusalForARolloverThatStopped(error, "the section's record and website", section, released);
             }
             if (SpeaksFromTheMenu)
-                DoneAsTheMenusRollover(recording, step, released);
+                DoneAsTheMenusRollover(recording);
             else
                 recording.DoneInTwo(TheWebsitesEntry(released, section), TheRecordsMoved(step, released));
         }
@@ -581,15 +581,14 @@ public sealed partial class AssistWorkspace
 
     /// <summary>
     /// Ends a rollover from the menu as the mac's ONE entry, whatever the
-    /// website answer: the website's records and leftovers with only the
-    /// halves moved away, so undoing it never deletes a kept copy, last
-    /// year's only record once a deploy wrote a new one (the mac's
-    /// <c>onlyTheHalvesMovedAway</c>, 6060). The page record keeps both halves.
+    /// website answer. Of the website's records and leftovers it holds only
+    /// the places they left, never a kept copy: <c>MakeTheUndoStep</c> tells
+    /// today's undo no more than that (#959, the mac's
+    /// <c>onlyTheHalvesMovedAway</c>). The page record keeps both halves.
     /// </summary>
-    private static void DoneAsTheMenusRollover(UndoHistory.Recording recording, UndoActionStep step, SiteRelease? released)
+    private static void DoneAsTheMenusRollover(UndoHistory.Recording recording)
     {
         recording.Describe(MenuRolloverChange);
-        recording.LeaveOut(TheRecordsMoved(step, released, onlyTheKeptCopies: true));
         recording.Done();
     }
 
@@ -605,19 +604,18 @@ public sealed partial class AssistWorkspace
             ? $"set aside old website records no deploy reads for Section {section}"
             : $"started a new website for Section {section}";
 
-    /// <summary>The records' and set-aside leftovers' old and kept places, as today's undo was told of them: the mac's "started a new website" entry (its release.savedFiles, 5998-6006), or its leftovers' own entry; only the kept places when asked.</summary>
-    private static List<string> TheRecordsMoved(UndoActionStep step, SiteRelease? released, bool onlyTheKeptCopies = false)
+    /// <summary>The places the records and set-aside leftovers left, as today's undo was told of them (never the kept copies', #959): the mac's "started a new website" entry, or its leftovers' own entry.</summary>
+    private static List<string> TheRecordsMoved(UndoActionStep step, SiteRelease? released)
     {
         var paths = new List<string>();
         if (released is null) return paths;
         var moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string record in released.Moved) moved.Add(Path.GetFullPath(record));
         foreach (string leftover in released.SetAside) moved.Add(Path.GetFullPath(leftover));
-        foreach (var (from, to) in step.MovesTodaysUndoKeeps)
+        foreach (var (from, _, _) in step.MovesTodaysUndoKeeps)
         {
             if (!moved.Contains(Path.GetFullPath(from))) continue;
-            if (!onlyTheKeptCopies) paths.Add(from);
-            paths.Add(to);
+            paths.Add(from);
         }
         return paths;
     }

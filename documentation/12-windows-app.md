@@ -11803,7 +11803,25 @@ file is ALREADY BACK. Each saved file now gets ONE verdict,
   first, so a row the change left as it found it cannot stick.
 - **putBack** — the disk holds AFTER: BEFORE is written back, or the file
   deleted when BEFORE is null. A write that fails is left alone, as on the mac.
-- **leftAlone** — anything else.
+- **leftAlone** — anything else. It holds the entry, unless the file is a
+  rollover's website record (below).
+
+**A rollover's website record never holds its change (#959, Russell, Round 42
+number 13).** After a rollover onto a new website and a deploy, the record's
+place holds the new website's record, so the entry could never come off, and
+the dates behind it were out of reach. Now `FileState.Apart` marks the records
+(`Website`, given up together when any is changed since; `NoDeployReads`, each
+on its own). `UndoResult.LeftApart` lists what was left, and when the record
+there names a new website the answer is `gaveUpOnTheWebsite`: the question's
+own words (`UndoNewWebsiteAfterRollOver.StillOnline`), the entry off the list,
+the next "undo that" putting the dates back. Otherwise `couldNotUndo` or
+`undidPartly` answers without saying the change is still on the list.
+`MakeTheUndoStep` tells `UndoHistory` only that a record LEFT its place, never
+the kept copy's half: undoing that half deleted last year's only record. So an
+undo with no deploy between leaves the kept copy beside the record it put back,
+where nothing reads it. Only an outside assistant's undo reads this list; Edit
+▸ Undo already left the records apart (`moveApart`). Rows:
+`undoFiles.websiteGivenUp`.
 
 "Null" means NOTHING at the path: a folder, or a file that is not UTF-8, is
 neither copy and is left alone (the old `File.ReadAllText` decoded non-UTF-8
@@ -11816,7 +11834,7 @@ does the same — so a page saved with a mark still matches its copy.
 this press found them all already back); written and left → `undidPartly`;
 nothing written and something left → `couldNotUndo`; nothing at all →
 `nothingToUndo`. No new AssistWording sentence. `NoteAChangeWithNoUndoEntry`
-fires exactly on `undidPartly`. (The start-of-year undo sheet that once
+fires exactly on `undidPartly` with a file holding the entry. (The start-of-year undo sheet that once
 previewed by the same verdict went in #949 E10b, with its words: Edit ▸ Undo
 takes Get Ready back, Round 33 number 3.)
 

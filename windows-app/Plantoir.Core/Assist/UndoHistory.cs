@@ -1,3 +1,5 @@
+using Plantoir.Core.Undo;
+
 namespace Plantoir.Core.Assist;
 
 /// <summary>
@@ -42,7 +44,33 @@ public sealed class UndoHistory
 
     /// <summary>What a file held before and after. Null means it did not exist.</summary>
     /// <param name="BeforeBytes">The file's bytes before, when the writer had them (#899 W7a, review 1 MEDIUM 3): written back as they were, so a page in another encoding (UTF-16) or with a byte-order mark comes back byte for byte.</param>
-    public readonly record struct FileState(string? Before, string? After, byte[]? BeforeBytes = null);
+    /// <param name="Apart">Set on a rollover's website record (#959), which never holds its change on the list.</param>
+    public readonly record struct FileState(string? Before, string? After, byte[]? BeforeBytes = null,
+                                            StandsApart Apart = StandsApart.No);
+
+    /// <summary>
+    /// How a rollover's website record stands apart from the rest of its
+    /// change, as the Undo list's <c>moveApart</c> and <c>setAside</c> do
+    /// (#959, Round 42 number 13; the mac's <c>AssistStandsApart</c>): changed
+    /// since, it is left where it is and the change still comes off the list.
+    /// The rows are <c>contracts/assist-cases.json</c> →
+    /// <c>undoFiles.websiteGivenUp</c>.
+    /// </summary>
+    public enum StandsApart
+    {
+        /// <summary>Not a website record: an edited one holds its change on the list.</summary>
+        No,
+
+        /// <summary>
+        /// The record of the website the section deploys to. When one is
+        /// changed since, every one of the change is left: the website is
+        /// given up.
+        /// </summary>
+        Website,
+
+        /// <summary>An old record no deploy reads: judged on its own.</summary>
+        NoDeployReads,
+    }
 
     private readonly List<Entry> _entries = new();
     private Dictionary<string, FileState>? _open;
@@ -128,13 +156,6 @@ public sealed class UndoHistory
             _history!._where = $"{courseCode} Section {section}";
         }
 
-        /// <summary>Leave these files out of the entry: today's undo neither puts them back nor removes them.</summary>
-        internal void LeaveOut(IReadOnlyCollection<string> paths)
-        {
-            if (_settled || !_owns) return;
-            foreach (string path in paths) _history!._open?.Remove(path);
-        }
-
         /// <summary>The operation finished. Commit what it touched.</summary>
         public void Done()
         {
@@ -172,12 +193,13 @@ public sealed class UndoHistory
     /// Note a file about to be written. Called before the write, so the
     /// "before" is genuinely what was there.
     /// </summary>
-    public void Touch(string path, string? before, byte[]? beforeBytes = null)
+    /// <param name="apart">A rollover's website record (#959), which never holds its change on the list.</param>
+    public void Touch(string path, string? before, byte[]? beforeBytes = null, StandsApart apart = StandsApart.No)
     {
         if (_open is null) return;
         // Only the FIRST before matters: if one operation writes a file twice,
         // undoing it should reach back past both writes.
-        if (!_open.ContainsKey(path)) _open[path] = new FileState(before, null, beforeBytes);
+        if (!_open.ContainsKey(path)) _open[path] = new FileState(before, null, beforeBytes, apart);
     }
 
     /// <summary>Note what was actually written, so a later change by someone else is detectable.</summary>
@@ -241,7 +263,8 @@ public sealed class UndoHistory
     /// written, not counted, does not hold the entry), put back, or left alone
     /// because somebody else has changed it since — our copy of it is stale
     /// and writing it would destroy whatever they did. The entry comes off the
-    /// list once nothing is left alone.
+    /// list once nothing is left alone; a rollover's website record changed
+    /// since is left apart and never holds it (#959, Round 42 number 13).
     /// </summary>
     public UndoResult Undo()
     {
@@ -253,13 +276,25 @@ public sealed class UndoHistory
         var restored = new List<string>();
         var alreadyBack = new List<string>();
         var skipped = new List<string>();
+        var leftApart = new List<string>();
+        bool givesUpOnTheWebsite = AWebsiteRecordIsChangedSince(entry.Files);
+        bool theNewWebsiteIsOnline = false;
 
         foreach (var (path, state) in entry.Files)
         {
+            if (givesUpOnTheWebsite && state.Apart == StandsApart.Website)
+            {
+                leftApart.Add(path);
+                if (NamesANewWebsite(path, state)) theNewWebsiteIsOnline = true;
+                continue;
+            }
             switch (UndoVerdict.Of(path, state))
             {
                 case UndoVerdict.Kind.AlreadyBack:
                     alreadyBack.Add(path);
+                    continue;
+                case UndoVerdict.Kind.LeftAlone when state.Apart != StandsApart.No:
+                    leftApart.Add(path);
                     continue;
                 case UndoVerdict.Kind.LeftAlone:
                     skipped.Add(path);
@@ -286,7 +321,31 @@ public sealed class UndoHistory
 
         // Succeeded is the mac's `!restored.isEmpty || entryCameOff`: something
         // was written back, or the change is off the list (every file back).
-        return new UndoResult(restored.Count > 0 || cameOff, entry.Description, restored, skipped, alreadyBack);
+        return new UndoResult(restored.Count > 0 || cameOff, entry.Description, restored, skipped, alreadyBack)
+        {
+            LeftApart = leftApart,
+            TheNewWebsiteIsOnline = theNewWebsiteIsOnline,
+        };
+    }
+
+    /// <summary>Whether any website record of a change is changed since: the one test that leaves them all where they are.</summary>
+    private static bool AWebsiteRecordIsChangedSince(IReadOnlyDictionary<string, FileState> files)
+    {
+        foreach (var (path, state) in files)
+        {
+            if (state.Apart == StandsApart.Website && UndoVerdict.Of(path, state) == UndoVerdict.Kind.LeftAlone) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether the record now in the file's place names a website other than the one it named before the change.</summary>
+    private static bool NamesANewWebsite(string path, FileState state)
+    {
+        if (state.Before is not { } before) return false;
+        if (UndoNewWebsiteAfterRollOver.DestinationOfRecordAt(path) is not { } destination) return false;
+        byte[] beforeBytes = state.BeforeBytes ?? System.Text.Encoding.UTF8.GetBytes(before);
+        if (UndoNewWebsiteAfterRollOver.SiteInRecord(beforeBytes, destination) is not { } lastYears) return false;
+        return UndoNewWebsiteAfterRollOver.SiteInRecordAt(path, destination) is { } now && now != lastYears;
     }
 }
 
@@ -357,22 +416,35 @@ public static class UndoVerdict
     }
 }
 
-/// <summary>Which sentence answers an undo (#564): the names are <c>assist-wording.json</c> keys.</summary>
-public enum UndoAnswer { NothingToUndo, Undid, UndidPartly, CouldNotUndo }
+/// <summary>
+/// Which sentence answers an undo (#564): the names are
+/// <c>assist-wording.json</c> keys, except <see cref="GaveUpOnTheWebsite"/>,
+/// whose words are <c>UndoNewWebsiteAfterRollOver.StillOnline</c> (#959).
+/// </summary>
+public enum UndoAnswer { NothingToUndo, Undid, UndidPartly, CouldNotUndo, GaveUpOnTheWebsite }
 
 /// <summary>How an undo went: what was written back, what was left alone, and what was already back.</summary>
 public sealed record UndoResult(
     bool Succeeded, string Description, IReadOnlyList<string> Restored, IReadOnlyList<string> Skipped,
     IReadOnlyList<string> AlreadyBack)
 {
+    /// <summary>A rollover's website records left as they are because they have changed since; they do not hold the change on the list (#959).</summary>
+    public IReadOnlyList<string> LeftApart { get; init; } = Array.Empty<string>();
+
+    /// <summary>Whether a new website, named by a record now where last year's was, is what was given up on.</summary>
+    public bool TheNewWebsiteIsOnline { get; init; }
+
     /// <summary>
     /// Every file back → undid (even when this press wrote nothing, its files
     /// all already back); written and left → undidPartly; nothing written and
-    /// something left → couldNotUndo; no files at all → nothingToUndo.
+    /// something left → couldNotUndo; no files at all → nothingToUndo. A new
+    /// website given up on → gaveUpOnTheWebsite, only when one really is
+    /// online: a record rewritten since that names none is something left (#959).
     /// </summary>
     public UndoAnswer Answer =>
-        Restored.Count == 0 && Skipped.Count == 0 && AlreadyBack.Count == 0 ? UndoAnswer.NothingToUndo
-        : Skipped.Count == 0 ? UndoAnswer.Undid
+        Restored.Count == 0 && Skipped.Count == 0 && AlreadyBack.Count == 0 && LeftApart.Count == 0 ? UndoAnswer.NothingToUndo
+        : Skipped.Count == 0 && TheNewWebsiteIsOnline ? UndoAnswer.GaveUpOnTheWebsite
+        : Skipped.Count == 0 && LeftApart.Count == 0 ? UndoAnswer.Undid
         : Restored.Count == 0 ? UndoAnswer.CouldNotUndo
         : UndoAnswer.UndidPartly;
 }

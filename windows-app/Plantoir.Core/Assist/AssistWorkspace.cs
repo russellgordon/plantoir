@@ -3794,7 +3794,7 @@ public sealed partial class AssistWorkspace
         recording.Describe(WhatAReDateDid(classesGivenADate));
         recording.NameTheSection(course.Code, section);
         if (isARollover && SpeaksFromTheMenu)
-            DoneAsTheMenusRollover(recording, step, released);
+            DoneAsTheMenusRollover(recording);
         else if (isARollover && newWebsite is not null)
             recording.DoneInTwo(TheWebsitesEntry(released, section), TheRecordsMoved(step, released));
         else
@@ -5902,16 +5902,28 @@ public sealed partial class AssistWorkspace
         }
         // A move today's undo keeps (a rollover's, #949 S7b2a; the mac's
         // saved files): told as the file gone from its old place and come to
-        // its new one, as the release told it before it was a step.
-        foreach (var (from, to) in step.MovesTodaysUndoKeeps)
+        // its new one, as the release told it before it was a step. A website
+        // record is told only as gone from its place, never the kept copy's
+        // half (#959, the mac's onlyTheHalvesMovedAway): once a deploy has
+        // written a new record there, undoing the kept half would delete the
+        // only record of last year's website. The kept copy stays beside the
+        // record an undo puts back, where nothing reads it.
+        foreach (var (from, to, kind) in step.MovesTodaysUndoKeeps)
         {
             if (_undo is null) break;
             string? content = null;
             try { content = File.ReadAllText(to); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             if (content is null) continue;
-            _undo.Touch(from, content);
-            _undo.Touch(to, null);
+            UndoHistory.StandsApart apart = kind switch
+            {
+                UndoOp.MoveApart => UndoHistory.StandsApart.Website,
+                UndoOp.SetAside => UndoHistory.StandsApart.NoDeployReads,
+                _ => UndoHistory.StandsApart.No,
+            };
+            _undo.Touch(from, content, apart: apart);
             _undo.Wrote(from, null);
+            if (apart != UndoHistory.StandsApart.No) continue;
+            _undo.Touch(to, null);
             _undo.Wrote(to, content);
         }
         foreach (var (path, before) in frontBefore)
