@@ -282,28 +282,26 @@ public sealed class RemoveCourseAsksAboutObsidianTests : IDisposable
         Assert.Equal(Word("redoRemoveCourseObsidianQuestionWithScheduledDeploys"), UndoObsidianHold.RedoRemoveCourseWithScheduledDeploysWords);
     }
 
-    // ---- Functions: 5. The sidebar asks it in place of its own question -------------
+    // ---- Functions: 5. The sidebar asks it, and nothing else (#1002) -------------
 
-    private static string ConfirmRemoveBody()
+    private static string RemoveBody()
     {
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
-        int start = source.IndexOf("private async Task ConfirmRemove(", StringComparison.Ordinal);
+        int start = source.IndexOf("private async Task Remove(", StringComparison.Ordinal);
         int end = source.IndexOf("private async Task OpenCopyAPage(", start, StringComparison.Ordinal);
         return source[start..end];
     }
 
     [Fact]
-    public void RemoveCourseAsksTheObsidianQuestionInPlaceOfItsOwnAndBeforeTheArchive()
+    public void RemoveCourseAsksTheObsidianQuestionBeforeTheArchiveAndNoOther()
     {
-        string body = ConfirmRemoveBody();
-        int answer = body.IndexOf("RemoveCourseObsidianQuestion.AskThenRemoveAsync(", StringComparison.Ordinal);
-        int plain = body.IndexOf("PrimaryButtonText = \"Remove\"", StringComparison.Ordinal);
+        string body = RemoveBody();
         int asked = body.IndexOf("RemoveCourseObsidianQuestion.AskThenRemoveAsync(", StringComparison.Ordinal);
-        int archive = body.IndexOf("CourseArchiver.ArchiveAndRemoveCourse(", StringComparison.Ordinal);
-        Assert.True(answer > 0 && plain > answer && asked >= answer && archive > asked,
-            "the open test comes before the plain question, and the Obsidian sequence before the archive");
+        int archive = body.IndexOf("removal.Run(course, coursesDirectory)", StringComparison.Ordinal);
+        Assert.True(asked > 0 && archive > asked, "the Obsidian sequence comes before the archive");
+        Assert.DoesNotContain("PrimaryButtonText = \"Remove\"", body);
         // Only a whole course (the only section's removal included) is asked about Obsidian.
-        Assert.Contains("sectionNumber is null", body[..answer]);
+        Assert.Contains("removal.SectionNumber is null", body[..asked]);
         Assert.Contains("RemoveCourseObsidianQuestion.QuestionText(", body);
         Assert.Contains("RemoveCourseObsidianQuestion.ButtonText", body);
         Assert.Contains("RemoveCourseObsidianQuestion.DidNotCloseText", body);
