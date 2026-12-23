@@ -786,7 +786,7 @@ public sealed class NewCourseDialog : ContentDialog
                 else AdoptSkeletonStructure();
                 RefreshSkeletonBlock();
                 RefreshCurriculumBlock();
-                RebuildFolderEditors();
+                RebuildStructureLists();   // whether the curriculum pages are offered moves what is needed
                 RefreshStructureArea();
             };
         }
@@ -841,6 +841,7 @@ public sealed class NewCourseDialog : ContentDialog
                 if (_startsFromSkeleton) AdoptSkeletonStructure();
                 else RestoreGenericStructure();
                 RefreshCurriculumBlock();
+                RebuildStructureLists();   // also when the lists are the teacher's own and stayed
             };
         }
         else
@@ -944,7 +945,7 @@ public sealed class NewCourseDialog : ContentDialog
         curriculumToggle.Toggled += (_, _) =>
         {
             _includeCurriculum = curriculumToggle.IsOn;
-            RebuildFolderEditors();
+            RebuildStructureLists();
             coverageToggle.IsEnabled = CurriculumPagesOffered && _includeCurriculum;
             if (!_includeCurriculum) coverageToggle.IsOn = false;
             coverageNotesToggle.IsEnabled = CurriculumPagesOffered && _includeCurriculum && _includeCurriculumCoverage;
@@ -954,9 +955,9 @@ public sealed class NewCourseDialog : ContentDialog
         coverageToggle.Toggled += (_, _) =>
         {
             _includeCurriculumCoverage = coverageToggle.IsOn;
-            // Named by two of the blocked sentences, so the rows have
-            // to be redrawn against the new answer.
-            RebuildFolderEditors();
+            // Named by the blocked sentences of the folder lists and of the
+            // Marks list, so both are drawn again against the new answer.
+            RebuildStructureLists();
             coverageNotesToggle.IsEnabled = CurriculumPagesOffered && _includeCurriculum && _includeCurriculumCoverage;
             if (!_includeCurriculumCoverage) coverageNotesToggle.IsOn = false;
         };
@@ -1138,7 +1139,7 @@ public sealed class NewCourseDialog : ContentDialog
 
     /// <summary>
     /// Recreate the four list editors AND the marks list — for a change that
-    /// altered which folders exist.
+    /// altered which folders exist, or a switch that altered which are needed.
     /// </summary>
     private void RebuildStructureLists()
     {
@@ -1151,8 +1152,7 @@ public sealed class NewCourseDialog : ContentDialog
 
     /// <summary>
     /// Just the four list editors, for a change that altered which rows are
-    /// BLOCKED without altering which folders exist — a coverage switch, or a
-    /// tick in the marks list. Rebuilding the marks list from inside its own
+    /// BLOCKED without altering which folders exist: a tick in the marks list. Rebuilding the marks list from inside its own
     /// checkbox handler would destroy the control mid-event.
     /// </summary>
     private void RebuildFolderEditors()

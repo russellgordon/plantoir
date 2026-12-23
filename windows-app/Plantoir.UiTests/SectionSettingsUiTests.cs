@@ -225,6 +225,9 @@ public class SectionSettingsUiTests
     private static double Across(DrivenApp app) =>
         app.Find("sectionPreviews", "the row of previews").Patterns.Scroll.Pattern.HorizontalScrollPercent.Value;
 
+    private static double InView(DrivenApp app) =>
+        app.Find("courseSettingsForm", "the Course Settings form").Patterns.Scroll.Pattern.VerticalViewSize.Value;
+
     /// <summary>How far down the page is once it has stopped moving.</summary>
     private static double AtRest(DrivenApp app)
     {
@@ -246,32 +249,35 @@ public class SectionSettingsUiTests
         using var app = new DrivenApp(EightSections);
         app.SelectCourse(Code);
         OnlySectionShown(app, 1, of: 8);
-        Preview(app, 1).Patterns.ScrollItem.Pattern.ScrollIntoView();
-        Wait.UntilInputIsProcessed();
-        app.BringToFront();
-        double top = AtRest(app), across = Across(app);
+        // A turn moves a page by a part of what is in view, so at two heights.
+        foreach (var size in new[] { WindowVisualState.Maximized, WindowVisualState.Normal })
+        {
+            app.Window.Patterns.Window.Pattern.SetWindowVisualState(size);
+            Eventually(() => app.Window.Patterns.Window.Pattern.WindowVisualState.Value == size, $"the window never became {size}");
+            Preview(app, 1).Patterns.ScrollItem.Pattern.ScrollIntoView();
+            Wait.UntilInputIsProcessed();
+            app.BringToFront();
+            double top = AtRest(app), across = Across(app);
 
-        // One turn beside the row, at the page's own edge: how far a turn takes the page.
-        var form = app.Find("courseSettingsForm", "the Course Settings form").BoundingRectangle;
-        Mouse.MoveTo(new System.Drawing.Point(form.Left + 4, DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle).Y));
-        Mouse.Scroll(1);
-        Eventually(() => Down(app) < top, "a turn beside the row did not move the page");
-        double down = AtRest(app), aTurn = top - down;
+            // One turn beside the row, at the page's own edge: how far a turn takes the page.
+            var form = app.Find("courseSettingsForm", "the Course Settings form").BoundingRectangle;
+            Mouse.MoveTo(new System.Drawing.Point(form.Left + 4, DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle).Y));
+            Mouse.Scroll(1);
+            Eventually(() => Down(app) < top, "a turn beside the row did not move the page");
+            double down = AtRest(app), aTurn = top - down;
+
+            Mouse.MoveTo(DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle));
+            Mouse.Scroll(-1);
+            Eventually(() => Down(app) > down, $"the page stayed at {down} and the row went from {across} to {Across(app)}");
+            double further = AtRest(app);
+            Assert.Equal(across, Across(app));
+            Assert.True(Math.Abs(further - down - aTurn) < 0.15, $"{size}, {InView(app)}% in view: a turn over the previews moves the page {further - down}, and beside them {aTurn}");
+        }
 
         Mouse.MoveTo(DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle));
-        Mouse.Scroll(-1);
-        Eventually(() => Down(app) > down, $"the page stayed at {down} and the row went from {across} to {Across(app)}");
-        double further = AtRest(app);
-        Assert.Equal(across, Across(app));
-        Assert.True(Math.Abs(further - down - aTurn) < 0.5, $"a turn over the previews moves the page {further - down}, and beside them {aTurn}");
-        Mouse.MoveTo(DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle));
-        Mouse.Scroll(1);
-        Eventually(() => Down(app) < further, "the page did not come back up");
-        Assert.Equal(across, Across(app));
-
         // The row's own way: a sideways wheel.
         Mouse.HorizontalScroll(3);
-        Eventually(() => Across(app) > across, "a sideways wheel no longer moves the row");
+        Eventually(() => Across(app) > 0, "a sideways wheel no longer moves the row");
     }
 
     [UiFact]

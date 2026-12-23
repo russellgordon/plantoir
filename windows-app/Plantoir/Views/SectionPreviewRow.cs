@@ -21,8 +21,8 @@ namespace Plantoir.Views;
 /// </summary>
 internal sealed class SectionPreviewRow
 {
-    /// <summary>How far one turn of the wheel moves a page in WinUI, as measured beside the row.</summary>
-    private const double PageMovePerTurn = 48;
+    /// <summary>How much of what is in view one turn of the wheel moves a page in WinUI, as measured beside the row.</summary>
+    private const double PartOfTheViewPerTurn = 0.15;
 
     private readonly ScrollViewer _scroller;
     private readonly List<SectionPreviewButton> _previews = new();
@@ -84,7 +84,7 @@ internal sealed class SectionPreviewRow
         if (wheel.IsHorizontalMouseWheel || args.KeyModifiers != Windows.System.VirtualKeyModifiers.None) return;
         args.Handled = true;
         double from = _pageIsGoingTo ?? _page.VerticalOffset;
-        double to = Math.Clamp(from - wheel.MouseWheelDelta * PageMovePerTurn / 120, 0, _page.ScrollableHeight);
+        double to = Math.Clamp(from - wheel.MouseWheelDelta / 120.0 * PartOfTheViewPerTurn * _page.ViewportHeight, 0, _page.ScrollableHeight);
         if (to == from) return;
         _pageIsGoingTo = to;
         if (!_page.ChangeView(null, to, null)) _pageIsGoingTo = null;
