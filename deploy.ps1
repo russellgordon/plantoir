@@ -129,14 +129,6 @@ function Enter-NativeRuntime {
   return (Join-Path $NATIVE_RUNTIME 'python\python.exe')
 }
 # =========================================================================
-
-# The container path is gone on Windows: a copy without the bundled runtime
-# cannot build anything, and the fix for a teacher is a reinstall.
-if (-not $NATIVE_RUNTIME) {
-  Write-Host "ERROR: This copy of Plantoir is missing its website builder."
-  Write-Host "Reinstall Plantoir, then try again."
-  exit 1
-}
 $KEY_TARGET     = 'containerized-quartz-netlify'  # Windows Credential Manager target
 # Cloudflare's token lives under its own name, so a teacher who publishes some
 # courses to Netlify and others to Cloudflare keeps both without one clobbering
@@ -246,6 +238,16 @@ if ($TARGET -ne 'netlify' -and $TARGET -ne 'cloudflare') {
   exit 1
 }
 # END Deploy flags
+
+# The container path is gone on Windows: a copy without the bundled runtime
+# cannot build anything, and the fix for a teacher is a reinstall.
+# Asked after the flags, as deploy.sh does: a mistyped command is refused in
+# the same words on a machine with no runtime (#1097).
+if (-not $NATIVE_RUNTIME) {
+  Write-Host "ERROR: This copy of Plantoir is missing its website builder."
+  Write-Host "Reinstall Plantoir, then try again."
+  exit 1
+}
 
 # Called immediately before every question this script asks. Under
 # --non-interactive there is nobody to answer it - the deploy was set to
