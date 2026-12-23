@@ -23321,7 +23321,179 @@
         { "control": "footerBox", "key": "footer_html", "before": "", "after": "<p>CC BY 4.0</p>", "writtenWhen": "editEndsOrPause" }
       ]
     },
-    "theStrip": {"rule": "There is no Save, no Revert, no Command-S and no word about unsaved settings anywhere (#986). Under the form one strip shows only when there is something to do. Every write works out its own sentences (specialNames.settingsSaved*, settingsSaveReplacedSidebarChange and the scheduledDeploys sentences); each sentence is there once however many changes were made. A later write does not take away a sentence that is still true: the sidebar list replaced from elsewhere stays; the sentence saying where a scheduled deploy will go stays only while that deploy is still set for the same moment AND the course, as its file says, still deploys to the places the sentence names, unless the later write has a new sentence for the same section. It goes as soon as the settings are read again and the course deploys somewhere else, so an Edit > Undo of the change takes the sentence away itself, with no further write. The sentence that a scheduled deploy cannot go ahead is said again by every write that finds it true, goes at the first write that does not, and goes in the same way when the settings are read again and the course deploys somewhere else. The sentences about a running preview or deploy are always the latest write's."}
+    "theStrip": {"rule": "There is no Save, no Revert, no Command-S and no word about unsaved settings anywhere (#986). Under the form one strip shows only when there is something to do. Every write works out its own sentences (specialNames.settingsSaved*, settingsSaveReplacedSidebarChange and the scheduledDeploys sentences); each sentence is there once however many changes were made. A later write does not take away a sentence that is still true: the sidebar list replaced from elsewhere stays; the sentence saying where a scheduled deploy will go stays only while that deploy is still set for the same moment AND the course, as its file says, still deploys to the places the sentence names, unless the later write has a new sentence for the same section. It goes as soon as the settings are read again and the course deploys somewhere else, so an Edit > Undo of the change takes the sentence away itself, with no further write. The sentence that a scheduled deploy cannot go ahead is said again by every write that finds it true, goes at the first write that does not, and goes in the same way when the settings are read again and the course deploys somewhere else. The sentences about a running preview or deploy are always the latest write's."},
+    "customDomainAtTheEndOfAnEdit": {
+      "rule": "When an edit of a section's custom domain ends (Return, or the field is left) with something that cannot be an address, the field goes back to its last good value: what it held when the last edit of it ended. A value can be an address when it has no space in it and at least one dot, judged after a pasted scheme, anything from the first slash on, and the spaces around it are dropped (app-rules.json configurationRules.customDomain). Empty is good: it means the host's own address. Nothing is said, then or while typing. Going back writes nothing and is no Undo step, and leaves custom_domains exactly as it was stored: absent if it was absent, the older bare string if it was that. The same rule for each section's field and each destination's. While the field is still being edited it may hold anything.",
+      "why": "#986, ruled by Russell 2026-12-22 (Round 42 items 29 and 42): a field that goes back to its last good value, with no sentence.",
+      "canBeAnAddress": [
+        {
+          "value": "ics3u.school.ca",
+          "expect": true
+        },
+        {
+          "value": "school.ca",
+          "expect": true
+        },
+        {
+          "value": "",
+          "expect": true,
+          "why": "No domain of the teacher's own."
+        },
+        {
+          "value": "ics3u",
+          "expect": false,
+          "why": "No dot."
+        },
+        {
+          "value": "ics3u school.ca",
+          "expect": false,
+          "why": "A space."
+        }
+      ],
+      "casesShape": "The course deploys to Netlify and Cloudflare Pages, Netlify first. before and after are custom_domains in the file (null: the key is absent), typed is what section 1's field for destination holds when the edit ends, steps the number of Undo steps the edit makes.",
+      "cases": [
+        {
+          "name": "no dot goes back",
+          "before": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u.school.ca"
+              }
+            }
+          },
+          "destination": "netlify",
+          "typed": "ics3u",
+          "after": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u.school.ca"
+              }
+            }
+          },
+          "steps": 0
+        },
+        {
+          "name": "a space goes back",
+          "before": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u.school.ca"
+              }
+            }
+          },
+          "destination": "netlify",
+          "typed": "ics3u school.ca",
+          "after": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u.school.ca"
+              }
+            }
+          },
+          "steps": 0
+        },
+        {
+          "name": "no domain before: the key stays absent",
+          "before": null,
+          "destination": "netlify",
+          "typed": "ics3u",
+          "after": null,
+          "steps": 0
+        },
+        {
+          "name": "the older bare string stays as it was",
+          "before": {
+            "sections": {
+              "section1": "ics3u.school.ca"
+            }
+          },
+          "destination": "netlify",
+          "typed": "ics3u",
+          "after": {
+            "sections": {
+              "section1": "ics3u.school.ca"
+            }
+          },
+          "steps": 0
+        },
+        {
+          "name": "emptied on purpose stays empty",
+          "before": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u.school.ca"
+              }
+            }
+          },
+          "destination": "netlify",
+          "typed": "",
+          "after": {
+            "sections": {
+              "section1": {
+                "netlify": ""
+              }
+            }
+          },
+          "steps": 1
+        },
+        {
+          "name": "a good one is kept",
+          "before": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u.school.ca"
+              }
+            }
+          },
+          "destination": "netlify",
+          "typed": "cs.school.ca",
+          "after": {
+            "sections": {
+              "section1": {
+                "netlify": "cs.school.ca"
+              }
+            }
+          },
+          "steps": 1
+        },
+        {
+          "name": "a pasted address is kept as its domain",
+          "before": null,
+          "destination": "netlify",
+          "typed": "https://cs.school.ca/",
+          "after": {
+            "sections": {
+              "section1": {
+                "netlify": "cs.school.ca"
+              }
+            }
+          },
+          "steps": 1
+        },
+        {
+          "name": "the second destination's own field goes back, the first untouched",
+          "before": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u.school.ca",
+                "cloudflare_pages": "cf.school.ca"
+              }
+            }
+          },
+          "destination": "cloudflare_pages",
+          "typed": "cf",
+          "after": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u.school.ca",
+                "cloudflare_pages": "cf.school.ca"
+              }
+            }
+          },
+          "steps": 0
+        }
+      ]
+    }
   },
   "workLeases": {
     "note": "A work lease is a file under courses/.internal/activity/ saying which process is doing what to a course or a folder, so another window, another copy of Plantoir or an assistant working from outside can leave that work alone. Its FORMAT is file-formats.json -> workLease. This block is the rules every READER shares. #245 (the import's staging folders) wrote the first of them - who counts as alive (liveness) - and #156 (builds, previews and deploys, both ways) added the second beside it - who stands in whose way (declining) - rather than a second reader.",
