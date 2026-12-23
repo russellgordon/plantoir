@@ -1,3 +1,4 @@
+using Microsoft.UI.Input;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -5,6 +6,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 using Windows.UI.Text;
@@ -19,14 +21,27 @@ namespace Plantoir.Views;
 /// </summary>
 internal sealed class SectionPreviewRow
 {
+    /// <summary>How far one turn of the wheel moves a page in WinUI, as measured beside the row.</summary>
+    private const double PageMovePerTurn = 48;
+
     private readonly ScrollViewer _scroller;
     private readonly List<SectionPreviewButton> _previews = new();
+    private readonly ScrollViewer _page;
+    /// <summary>Where the page is on its way to, while it moves: a second turn goes on from there.</summary>
+    private double? _pageIsGoingTo;
     private bool _hasBeenLaidOut;
 
-    public SectionPreviewRow(IReadOnlyList<int> sections, Action<int> choose)
+    public SectionPreviewRow(IReadOnlyList<int> sections, Action<int> choose, ScrollViewer page)
     {
-        // Room below for the scroll bar, which is drawn over the content.
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 0, 0, 14) };
+        _page = page;
+        // Room below for the scroll bar, which is drawn over the content. The
+        // background is what makes the gaps feel the wheel.
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 2, Padding = new Thickness(0, 0, 0, 14),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        };
+        row.PointerWheelChanged += GiveThePageItsWheel;
         foreach (int section in sections)
         {
             var preview = new SectionPreviewButton(section, choose);
@@ -44,6 +59,9 @@ internal sealed class SectionPreviewRow
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
         AutomationProperties.SetAutomationId(_scroller, "sectionPreviews");
+        // The page outlives the row, which is made anew whenever the form is.
+        _scroller.Loaded += (_, _) => { _page.ViewChanged -= PageMoved; _page.ViewChanged += PageMoved; };
+        _scroller.Unloaded += (_, _) => { _page.ViewChanged -= PageMoved; _pageIsGoingTo = null; };
         _scroller.SizeChanged += (_, _) =>
         {
             if (_hasBeenLaidOut) return;
@@ -53,6 +71,29 @@ internal sealed class SectionPreviewRow
     }
 
     public FrameworkElement Root => _scroller;
+
+    /// <summary>
+    /// A scroller that can move only sideways takes a plain turn of the wheel
+    /// too, and the page would stop with the pointer over the row. So a plain
+    /// turn moves the page, before the row's scroller sees it; a sideways
+    /// wheel and Shift with the wheel are the row's.
+    /// </summary>
+    private void GiveThePageItsWheel(object sender, PointerRoutedEventArgs args)
+    {
+        PointerPointProperties wheel = args.GetCurrentPoint(null).Properties;
+        if (wheel.IsHorizontalMouseWheel || args.KeyModifiers != Windows.System.VirtualKeyModifiers.None) return;
+        args.Handled = true;
+        double from = _pageIsGoingTo ?? _page.VerticalOffset;
+        double to = Math.Clamp(from - wheel.MouseWheelDelta * PageMovePerTurn / 120, 0, _page.ScrollableHeight);
+        if (to == from) return;
+        _pageIsGoingTo = to;
+        if (!_page.ChangeView(null, to, null)) _pageIsGoingTo = null;
+    }
+
+    private void PageMoved(object? sender, ScrollViewerViewChangedEventArgs args)
+    {
+        if (!args.IsIntermediate) _pageIsGoingTo = null;
+    }
 
     /// <summary>Draws each section's look; one that has not changed is left as it is.</summary>
     public void Show(Func<int, SectionPreviewLook> lookOf)

@@ -209,8 +209,8 @@ public class SectionSettingsUiTests
         Click(app, "sectionPreview-section3");
         OnlySectionShown(app, 3, of: 6);
         Eventually(() => Bytes(app).Contains("four.example.ca"), "the domain was not written as the click chose another section");
-        Assert.Equal("three.example.ca", Kept(app, "custom_domains", "section3", "netlify"));
-        Assert.Equal("four.example.ca", Kept(app, "custom_domains", "section4", "netlify"));
+        Assert.Equal("three.example.ca", Kept(app, "custom_domains", "sections", "section3", "netlify"));
+        Assert.Equal("four.example.ca", Kept(app, "custom_domains", "sections", "section4", "netlify"));
 
         // Two edits, two steps: the first Undo takes back Section 4's alone.
         EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
@@ -225,6 +225,20 @@ public class SectionSettingsUiTests
     private static double Across(DrivenApp app) =>
         app.Find("sectionPreviews", "the row of previews").Patterns.Scroll.Pattern.HorizontalScrollPercent.Value;
 
+    /// <summary>How far down the page is once it has stopped moving.</summary>
+    private static double AtRest(DrivenApp app)
+    {
+        double last = double.NaN;
+        Eventually(() =>
+        {
+            double now = Down(app);
+            bool still = now == last;
+            last = now;
+            return still;
+        }, "the page never stopped moving");
+        return last;
+    }
+
     /// <summary>The pointer arrives over the previews as a teacher rolls down the page: the page goes on, and the row stays.</summary>
     [UiFact]
     public void TheWheelOverThePreviewsScrollsThePageAndNotTheRow()
@@ -235,13 +249,21 @@ public class SectionSettingsUiTests
         Preview(app, 1).Patterns.ScrollItem.Pattern.ScrollIntoView();
         Wait.UntilInputIsProcessed();
         app.BringToFront();
-        Mouse.MoveTo(DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle));
-        double down = Down(app), across = Across(app);
+        double top = AtRest(app), across = Across(app);
 
+        // One turn beside the row, at the page's own edge: how far a turn takes the page.
+        var form = app.Find("courseSettingsForm", "the Course Settings form").BoundingRectangle;
+        Mouse.MoveTo(new System.Drawing.Point(form.Left + 4, DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle).Y));
+        Mouse.Scroll(1);
+        Eventually(() => Down(app) < top, "a turn beside the row did not move the page");
+        double down = AtRest(app), aTurn = top - down;
+
+        Mouse.MoveTo(DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle));
         Mouse.Scroll(-1);
         Eventually(() => Down(app) > down, $"the page stayed at {down} and the row went from {across} to {Across(app)}");
+        double further = AtRest(app);
         Assert.Equal(across, Across(app));
-        double further = Down(app);
+        Assert.True(Math.Abs(further - down - aTurn) < 0.5, $"a turn over the previews moves the page {further - down}, and beside them {aTurn}");
         Mouse.MoveTo(DrivenApp.MiddleOf(Preview(app, 1), app.Window.BoundingRectangle));
         Mouse.Scroll(1);
         Eventually(() => Down(app) < further, "the page did not come back up");

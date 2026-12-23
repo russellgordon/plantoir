@@ -281,6 +281,8 @@ public sealed partial class CourseSettingsView : UserControl
             if (args.Key != Windows.System.VirtualKey.Enter) return;
             take();
             _autosave.EditEnded(field);
+            // A pasted https:// address is kept without it, and the box says so at once.
+            if (_typedFields.TryGetValue(field, out TypedField? now)) ShowWhatIsKept(now);
         };
     }
 
@@ -1552,7 +1554,7 @@ public sealed partial class CourseSettingsView : UserControl
         Form.Children.Add(chooser);
         _settingsFor = settingsFor;
 
-        _previews = new SectionPreviewRow(_sectionsListed, ChooseSection);
+        _previews = new SectionPreviewRow(_sectionsListed, ChooseSection, FormScroll);
         Form.Children.Add(_previews.Root);
         ShowThePreviews();
 

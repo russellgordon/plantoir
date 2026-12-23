@@ -264,7 +264,6 @@ public class NewCourseWizardUiTests
         PutCodeIn(app, "ICS4U");
         TurnOff(app, "prepopulateToggle", "the pre-populate toggle");
         TickIsLive(app, "Tasks", false, "the only folder that counts, with the map on");
-        Assert.Equal("Why Tasks cannot be unticked", MarksInfoButton(app)?.Name);
 
         TurnOff(app, "curriculumCoverageToggle", "the coverage map switch");
         TickIsLive(app, "Tasks", true, "the map is off");
@@ -281,6 +280,7 @@ public class NewCourseWizardUiTests
         TickIsLive(app, "Tasks", true, "Projects counts as well");
         app.Find($"member:{GradedFolderRule.ListTitle}:Projects", "the Projects tick").AsCheckBox().Toggle();
         TickIsLive(app, "Tasks", false, "Projects no longer counts");
+        Assert.Equal("Why Tasks cannot be unticked", MarksInfoButton(app)?.Name);
     }
 
     /// <summary>Whether a folder's tick in the Marks list can be pressed, once the list has been drawn again.</summary>

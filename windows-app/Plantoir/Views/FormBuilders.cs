@@ -139,7 +139,7 @@ public static class FormBuilders
     /// activity trail — "I could not remove the folder" is a report support
     /// will receive, and the line says which rule refused.</para>
     /// </summary>
-    public static Button BlockedReasonButton(string reason, string display, Action? onShown = null)
+    public static Button BlockedReasonButton(string reason, string display, Action? onShown = null, string cannotBe = "removed")
     {
         var button = new Button
         {
@@ -151,9 +151,9 @@ public static class FormBuilders
             Padding = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        ToolTipService.SetToolTip(button, $"Why “{display}” cannot be removed");
+        ToolTipService.SetToolTip(button, $"Why “{display}” cannot be {cannotBe}");
         AutomationProperties.SetAutomationId(button, "blockedReason:" + display);
-        AutomationProperties.SetName(button, $"Why {display} cannot be removed");
+        AutomationProperties.SetName(button, $"Why {display} cannot be {cannotBe}");
 
         var text = new TextBlock
         {
@@ -445,7 +445,7 @@ public static class FormBuilders
                 if (wanted && reasonButton is null)
                 {
                     reasonButton = BlockedReasonButton(protection.Reason, display,
-                        () => onRemovalBlocked?.Invoke(item, protection.Reason));
+                        () => onRemovalBlocked?.Invoke(item, protection.Reason), cannotBe: "unticked");
                     Grid.SetColumn(reasonButton, 1);
                     row.Children.Add(reasonButton);
                 }
