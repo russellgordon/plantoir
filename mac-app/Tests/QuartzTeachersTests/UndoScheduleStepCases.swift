@@ -81,7 +81,7 @@ enum UndoScheduleStepCases {
                 failures.append("stepCases '\(name)': the earlier job was not set: \(said)")
             }
             earlier = (plist: try? Data(contentsOf: plistURL), script: try? Data(contentsOf: scriptURL))
-            _ = set(course, at: ahead(days: 5), in: root, launchd: launchd)
+            _ = set(course, at: ahead(days: 5), in: root, launchd: launchd, actionKey: ScheduledDeploy.changeActionKey)
         default:
             if let said = set(course, at: moment, in: root, launchd: FakeLaunchControl()) {
                 failures.append("stepCases '\(name)': the job was not set: \(said)")
@@ -132,10 +132,10 @@ enum UndoScheduleStepCases {
     }
 
     /// Sets a deploy for later from the sheet, through `launchd`.
-    static func set(_ course: Course, at moment: Date, in root: URL, launchd: FakeLaunchControl) -> String? {
+    static func set(_ course: Course, at moment: Date, in root: URL, launchd: FakeLaunchControl, actionKey: String = ScheduledDeploy.setActionKey) -> String? {
         return ScheduledDeploy.scheduleDeploy(
             course: course, sectionNumber: 1, when: moment, workspaceURL: root,
-            cloudflareAccountID: "", maker: UndoStepMaker.sheet(ScheduledDeploy.setActionKey), runner: launchd
+            cloudflareAccountID: "", maker: UndoStepMaker.sheet(actionKey), runner: launchd
         )
     }
 

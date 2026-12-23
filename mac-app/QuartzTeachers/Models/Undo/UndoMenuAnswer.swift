@@ -399,6 +399,7 @@ nonisolated enum UndoMenuTitles {
         UndoMenuTitles.Entry(actionKey: "rollOver", name: "Roll Over to a New Year"),
         UndoMenuTitles.Entry(actionKey: "getReadyForTheStartOfTheYear", name: "Get Ready"),
         UndoMenuTitles.Entry(actionKey: "scheduleDeploy", name: "Schedule Deploy"),
+        UndoMenuTitles.Entry(actionKey: "changeDeployTime", name: "Change Deploy Time"),
         UndoMenuTitles.Entry(actionKey: "cancelScheduledDeploy", name: "Remove Scheduled Deploy"),
         UndoMenuTitles.Entry(actionKey: "deploySection", name: "Deploy"),
         UndoMenuTitles.Entry(actionKey: "setSchoolYear", name: "Set School Year"),

@@ -1873,7 +1873,7 @@ struct SidebarView: View {
                 }
                 .accessibilityIdentifier("changeDeployTime-\(course.code)-section\(sectionNumber)")
             }
-            Button(ScheduledDeployRemovalWording.menuItem, systemImage: "clock") {
+            Button(ScheduledDeployRemovalWording.menuItem, systemImage: ScheduledDeployRemovalWording.menuSymbol) {
                 select(row)
                 cancelScheduledDeploy(ScheduledDeployRequest(
                     course: course,
@@ -2422,6 +2422,14 @@ struct ScheduledDeployRequest: Identifiable {
     /// set (Change Deploy Time…, #525), or tomorrow morning.
     var startingMoment: Date {
         return when ?? ScheduleDeploySheet.defaultMoment()
+    }
+
+    /// The action Edit > Undo names (#525, ruling 143).
+    var actionKey: String {
+        if when == nil {
+            return ScheduledDeploy.setActionKey
+        }
+        return ScheduledDeploy.changeActionKey
     }
 
     var id: String {

@@ -81,6 +81,37 @@ final class ChangeDeployTimeTests: XCTestCase {
         XCTAssertTrue(guarded.contains(".changeDeployTime"), "offered on a course kept for reference")
     }
 
+    // MARK: - Undo
+
+    /// Edit > Undo names the command that was chosen (ruling 143): the sheet
+    /// opened by Change Deploy Time… makes a step of that name, and Schedule
+    /// Deploy… one of its own.
+    func testUndoNamesTheCommandThatOpenedTheSheet() throws {
+        let made = try AssistFixture.makeRunner(surface: .menu)
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let afresh: ScheduledDeployRequest = ScheduledDeployRequest(course: made.course, sectionNumber: 1, when: nil)
+        let changing: ScheduledDeployRequest = ScheduledDeployRequest(course: made.course, sectionNumber: 1, when: Date())
+        for (request, name) in [(afresh, "Schedule Deploy"), (changing, "Change Deploy Time")] {
+            let sheet: ScheduleDeploySheet = ScheduleDeploySheet(request: request, workspaceURL: made.root, onScheduled: {})
+            let entry: UndoMenuTitles.Entry = try XCTUnwrap(UndoMenuTitles.entry(forActionKey: sheet.actionKey), sheet.actionKey)
+            XCTAssertEqual(entry.name, name)
+        }
+    }
+
+    /// Remove Scheduled Deploy has an icon of its own beside Change Deploy
+    /// Time…'s clock (HIG, Menus: an icon helps people find an item).
+    func testRemoveHasAnIconOfItsOwn() throws {
+        XCTAssertNotEqual(ScheduledDeployRemovalWording.menuSymbol, "clock")
+        XCTAssertNotNil(NSImage(systemSymbolName: ScheduledDeployRemovalWording.menuSymbol, accessibilityDescription: nil))
+        let source: String = try String(
+            contentsOf: UserFacingLabelWordsTests.macAppRoot().appendingPathComponent("QuartzTeachers/Views/SidebarView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains("Button(ScheduledDeployRemovalWording.menuItem, systemImage: ScheduledDeployRemovalWording.menuSymbol)"))
+    }
+
     // MARK: - Helpers
 
     static func firstDatePicker(in view: NSView) -> NSDatePicker? {

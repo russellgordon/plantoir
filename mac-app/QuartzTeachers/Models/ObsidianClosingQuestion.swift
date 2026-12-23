@@ -26,29 +26,49 @@ struct ObsidianClosingRequest: Identifiable {
 }
 
 /// One wait for Obsidian to close, from "Close Obsidian and Open" until it
-/// has gone (#1008).
+/// has gone (#1008), or until a minute after Cancel. A window has one at a
+/// time, and only a wait that is still `.waiting` may show the sheet, so
+/// nothing that ends it (Cancel, another press, Obsidian closing) can be
+/// followed by its sheet.
 @MainActor
 final class ObsidianWait {
+
+    // MARK: - Types
+
+    enum State {
+
+        /// Waiting, to open the course.
+        case waiting
+
+        /// Cancel was pressed on the waiting sheet, less than a minute ago.
+        case cancelled
+
+        /// Nothing more comes of this wait: Obsidian has closed, the same
+        /// window has begun another wait, or the minute has passed.
+        case over
+    }
 
     // MARK: - Stored properties
 
     /// The wait whose sheet was cancelled while Obsidian was still open, if
-    /// any: should Obsidian close after all, what it had open opens again
-    /// (Russell's ruling 132). One for the whole app, since there is one
+    /// any: should Obsidian close within the minute, what it had open opens
+    /// again (Russell's rulings 132 and 157). One for the whole app, since there is one
     /// Obsidian; the next close anyone agrees to takes its place.
     private(set) static var cancelledOne: ObsidianWait?
 
     /// Every vault Obsidian had open when it was asked to quit.
     let vaultsToOpenAgain: [String]
 
-    /// Cancel was pressed on the waiting sheet.
-    private(set) var isCancelled: Bool = false
+    private(set) var state: State = .waiting
 
-    /// The same window has begun another wait since.
-    var isReplaced: Bool = false
+    /// Ends when Obsidian has closed.
+    private var closing: Task<Void, Never>?
 
-    /// Obsidian has closed.
-    var isOver: Bool = false
+    /// Brings the sheet up after its five seconds.
+    private var sheet: Task<Void, Never>?
+
+    /// Drops the wait a minute after Cancel.
+    private var limit: Task<Void, Never>?
 
     // MARK: - Computed properties
 
@@ -65,9 +85,49 @@ final class ObsidianWait {
 
     // MARK: - Functions
 
-    func cancel() {
-        isCancelled = true
+    /// Shows the sheet once `delay` is over, if this wait still goes on.
+    func showTheSheet(after delay: @escaping @MainActor () async -> Void, show: @escaping @MainActor () -> Void) {
+        sheet = Task { @MainActor in
+            await delay()
+            if self.state == .waiting {
+                show()
+            }
+        }
+    }
+
+    /// Returns when Obsidian has closed, or when this wait is over first.
+    func untilClosed(_ obsidianCloses: @escaping @MainActor () async -> Void) async {
+        let closing: Task<Void, Never> = Task { @MainActor in
+            await obsidianCloses()
+        }
+        self.closing = closing
+        await closing.value
+    }
+
+    /// Cancel on the sheet. An Obsidian that closes before `limit` is over
+    /// was still answering Plantoir; one that closes later was closed by the
+    /// teacher, and is left alone (ruling 157).
+    func cancel(limit: @escaping @MainActor () async -> Void) {
+        state = .cancelled
+        sheet?.cancel()
         ObsidianWait.cancelledOne = self
+        self.limit = Task { @MainActor in
+            await limit()
+            if self.state == .cancelled {
+                self.end()
+            }
+        }
+    }
+
+    /// Nothing more comes of this wait.
+    func end() {
+        state = .over
+        if ObsidianWait.cancelledOne === self {
+            ObsidianWait.cancelledOne = nil
+        }
+        closing?.cancel()
+        sheet?.cancel()
+        limit?.cancel()
     }
 
     /// Another close has been agreed to, and opens again what is open for
@@ -78,15 +138,20 @@ final class ObsidianWait {
 }
 
 /// "Could not open {course} in Obsidian" (#1008), waiting to be shown:
-/// Obsidian closed, but the course could not be added to its list.
+/// Obsidian is closed, but the course could not be added to its list.
 struct ObsidianNotAddedRequest {
 
     // MARK: - Stored properties
 
     let opening: ObsidianClosingRequest
 
-    /// What Obsidian had open, still to be opened again.
+    /// What Obsidian had open, still to be opened again; empty when Plantoir
+    /// did not close it.
     let vaultsToOpenAgain: [String]
+
+    /// The trail line once Try Again has opened the course: `.opened` when
+    /// Plantoir closed Obsidian for it, `.notNeeded` when it was not running.
+    let lineOnceOpened: ObsidianClosingTrail.Outcome
 }
 
 /// The words of the waiting sheet and of the alert (#1008, prototype page
@@ -109,6 +174,9 @@ nonisolated enum ObsidianWaitingWording {
     /// How long Obsidian has to close before the waiting sheet comes up: a
     /// sheet that came and went at once would be a flash.
     static let secondsBeforeTheSheet: Double = 5
+
+    /// How long after Cancel an Obsidian that closes still opens again.
+    static let secondsReopenedAfterCancel: Double = 60
 
     /// How many times adding the course is tried before the alert, and how
     /// far apart.

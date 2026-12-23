@@ -204,31 +204,55 @@ enum FolderActions {
     /// course IS registered and this opens it straight away. The guard here is the
     /// backstop for the one moment the route cannot see: Obsidian started
     /// between its check and this call. It answers `.mustCloseFirst` then, and the
-    /// route asks the question instead of doing nothing.
+    /// route asks the question instead of doing nothing. `.notAdded` when the
+    /// course could not be added: the route tries again, then says so.
     private static func open(target: URL, vaultURL: URL) -> ObsidianHandOver {
         if obsidianIsOutOfReach {
             return .refused
         }
+        return FolderActions.open(
+            target: target,
+            vaultURL: vaultURL,
+            registryFileURL: FolderActions.obsidianRegistryFileURL,
+            running: FolderActions.obsidianIsRunning,
+            handOver: FolderActions.handOver
+        )
+    }
+
+    /// The same, with Obsidian's list, whether it runs, and the hand-over
+    /// itself given, so a test never reaches the teacher's Obsidian.
+    static func open(
+        target: URL,
+        vaultURL: URL,
+        registryFileURL: URL,
+        running: Bool,
+        handOver: (URL) -> ObsidianHandOver
+    ) -> ObsidianHandOver {
         guard let obsidianLink = FolderActions.obsidianURL(forFolder: target) else {
             return .refused
         }
-        let registryData: Data? = try? Data(contentsOf: FolderActions.obsidianRegistryFileURL)
-        let running: Bool = FolderActions.obsidianIsRunning
+        let registryData: Data? = try? Data(contentsOf: registryFileURL)
         if FolderActions.folderIsInRegisteredVault(target.path, registryData: registryData) {
             if !running {
                 // While Obsidian is closed its saved layout can be improved:
                 // auto-reveal makes the folder highlight when the page opens.
                 FolderActions.enableAutoRevealInLayout(ofVault: vaultURL)
             }
-            return FolderActions.handOver(obsidianLink)
+            return handOver(obsidianLink)
         }
         if running {
             return .mustCloseFirst
         }
         // Obsidian is not running, so its list can be written without
         // closing anything: it reads the list fresh when the link starts it.
-        try? FolderActions.registerWithDefaults(vaultURL: vaultURL)
-        return FolderActions.handOver(obsidianLink)
+        // Not added: Obsidian would not know the course, and the link would
+        // only show Obsidian's own error, so it is not handed over (#1008).
+        do {
+            try FolderActions.registerWithDefaults(vaultURL: vaultURL, registryFileURL: registryFileURL)
+        } catch {
+            return .notAdded
+        }
+        return handOver(obsidianLink)
     }
 
     /// Hands the Mac one of Obsidian's links, and answers whether it took it
@@ -244,10 +268,13 @@ enum FolderActions {
     /// Seeds the defaults, turns on auto-reveal and adds the vault to the
     /// list: the writes that may happen only while Obsidian is closed.
     /// Throws when the vault could not be added to the list (#1008).
-    static func registerWithDefaults(vaultURL: URL) throws {
+    static func registerWithDefaults(
+        vaultURL: URL,
+        registryFileURL: URL = FolderActions.obsidianRegistryFileURL
+    ) throws {
         FolderActions.seedObsidianDefaultsIfMissing(inVault: vaultURL)
         FolderActions.enableAutoRevealInLayout(ofVault: vaultURL)
-        try FolderActions.registerVault(at: vaultURL, registryFileURL: FolderActions.obsidianRegistryFileURL)
+        try FolderActions.registerVault(at: vaultURL, registryFileURL: registryFileURL)
     }
 
     /// The flag a run with its own state folder gives to use the real
@@ -550,9 +577,13 @@ enum FolderActions {
         return try? JSONSerialization.data(withJSONObject: registry)
     }
 
-    /// Writes the repointed registry back.
-    static func repointVaults(under oldFolder: String, to newFolder: String) {
-        let registryFileURL: URL = FolderActions.obsidianRegistryFileURL
+    /// Writes the repointed registry back, whole or not at all: a full disk
+    /// or a crash part way leaves the teacher's list as it was (#1008).
+    static func repointVaults(
+        under oldFolder: String,
+        to newFolder: String,
+        registryFileURL: URL = FolderActions.obsidianRegistryFileURL
+    ) {
         guard let updated = FolderActions.registryData(
             afterMovingVaultsUnder: oldFolder,
             to: newFolder,
@@ -560,7 +591,7 @@ enum FolderActions {
         ) else {
             return
         }
-        try? updated.write(to: registryFileURL)
+        try? updated.write(to: registryFileURL, options: .atomic)
     }
 
     /// Where Obsidian keeps its list of known vaults.
@@ -601,14 +632,24 @@ enum FolderActions {
 
     /// The registry with one more vault in it — built from the existing
     /// data so every vault the teacher already has is preserved, or from
-    /// nothing when Obsidian has never made a registry at all.
+    /// nothing when Obsidian has never made a registry at all. Nil when the
+    /// data is there but cannot be read, or holds its vaults in a shape
+    /// Plantoir does not know: a new registry would lose them all (#1008).
     static func registryData(afterRegisteringVaultAt vaultPath: String, in registryData: Data?, identifier: String, timestamp: Int) -> Data? {
         var registry: [String: Any] = [:]
-        if let registryData,
-           let existing = try? JSONSerialization.jsonObject(with: registryData) as? [String: Any] {
+        if let registryData {
+            guard let existing = try? JSONSerialization.jsonObject(with: registryData) as? [String: Any] else {
+                return nil
+            }
             registry = existing
         }
-        var vaults: [String: Any] = (registry["vaults"] as? [String: Any]) ?? [:]
+        var vaults: [String: Any] = [:]
+        if let alreadyThere = registry["vaults"] {
+            guard let known = alreadyThere as? [String: Any] else {
+                return nil
+            }
+            vaults = known
+        }
         vaults[identifier] = ["path": vaultPath, "ts": timestamp]
         registry["vaults"] = vaults
         return try? JSONSerialization.data(withJSONObject: registry)
@@ -632,12 +673,7 @@ enum FolderActions {
     static func registerVault(at vaultURL: URL, registryFileURL: URL) throws {
         var existingData: Data? = nil
         if FileManager.default.fileExists(atPath: registryFileURL.path) {
-            let onDisk: Data = try Data(contentsOf: registryFileURL)
-            let isAList: Bool = (try? JSONSerialization.jsonObject(with: onDisk)) is [String: Any]
-            if !isAList {
-                throw RegisteringProblem.theListCannotBeRead
-            }
-            existingData = onDisk
+            existingData = try Data(contentsOf: registryFileURL)
         }
         if FolderActions.folderIsInRegisteredVault(vaultURL.path, registryData: existingData) {
             return
@@ -706,7 +742,7 @@ enum FolderActions {
     /// one quits, never by looking again on a timer. Listening starts before
     /// the first look, so a quit between the two is not missed. A process
     /// whose notice has come counts as gone even where the Mac's own list of
-    /// running apps has not caught up.
+    /// running apps has not caught up. Cancelling the task ends the wait.
     static func waitUntilClosed(notices: NotificationCenter, running: @MainActor () -> Set<pid_t>) async {
         let (quits, continuation) = AsyncStream<pid_t>.makeStream()
         let listener: NSObjectProtocol = notices.addObserver(

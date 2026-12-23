@@ -16,4 +16,7 @@ nonisolated enum ScheduledDeployRemovalWording {
     /// provided". Since #1091 (Round 37 number 9) it asks nothing at all:
     /// it removes the schedule at once, and Edit > Undo brings it back.
     static let menuItem: String = "Remove Scheduled Deploy"
+
+    /// Its icon in a row's menu, beside the clock of Change Deploy Time….
+    static let menuSymbol: String = "clock.badge.xmark"
 }

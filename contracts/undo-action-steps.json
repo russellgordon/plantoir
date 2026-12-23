@@ -1626,7 +1626,7 @@
       ]
     },
     {
-      "action" : "scheduleDeploy",
+      "action" : "changeDeployTime",
       "externals" : [
         {
           "after" : {

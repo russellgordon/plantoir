@@ -94,10 +94,9 @@ Plantoir also turns a scheduled deploy off when you remove the section or the co
 
 ## Change the time of a scheduled deploy
 
-While a section has a deploy scheduled, it cannot be given a second one. {{menu:scheduleDeploy}} is greyed in the menu bar, and the menu that opens on a right-click offers only the command that cancels the deploy.
+While a section has a deploy scheduled, it cannot be given a second one. {{menu:scheduleDeploy}} is greyed in the menu bar.
 
-1. Remove the scheduled deploy, with the steps above.
-2. Choose {{menu:scheduleDeploy}}, which is live again, and set the new time.
+To move a deploy you have scheduled, choose Change Deploy Time… and pick the new time.
 
 {{assistant}}
 The assistant can change the time in one step. Ask it to schedule a section that already has a deploy set. The new deploy takes the place of the old one, and the assistant's plan says:

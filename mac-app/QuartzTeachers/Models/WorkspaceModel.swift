@@ -563,6 +563,10 @@ class WorkspaceModel {
     /// The wait the sheet above belongs to.
     @ObservationIgnored var obsidianWait: ObsidianWait?
 
+    /// Adding a course to the list of an Obsidian that is not running, while
+    /// it is being tried again (#1008), and what came of it.
+    @ObservationIgnored var obsidianAddingWork: Task<ObsidianHandOver, Never>?
+
     /// What Open in Obsidian asks of Obsidian and the disk (#495) —
     /// replaced only by a test, so the route can be driven without reaching
     /// the teacher's Obsidian.

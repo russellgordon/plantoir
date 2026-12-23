@@ -598,6 +598,8 @@ final class PageTablesSheetTests: XCTestCase {
         XCTAssertEqual(opened.widths[2], SectionVerbSheet.pickerDateColumnWidth, accuracy: 0.01)
         let table: NSTableView = try XCTUnwrap(host.tables().first)
 
+        // The columns open to dragging when the window says it has updated.
+        PageTablesSheetTests.letTheWindowUpdate(host)
         try PageTablesSheetTests.dragTheLineBeside(column: 1, of: table, by: 20)
         PageTablesSheetTests.letTheWindowUpdate(host)
         let folderWider = try pickerColumnsEnd(in: host)
@@ -650,6 +652,12 @@ final class PageTablesSheetTests: XCTestCase {
     /// the header follows the drag in its own event loop, so the drags and
     /// the release are queued before it is pressed.
     static func dragTheLineBeside(column: Int, of table: NSTableView, by distance: CGFloat) throws {
+        // The app opens the columns to dragging when the window says it has
+        // updated; a drag before that moves nothing.
+        XCTAssertGreaterThan(
+            table.tableColumns[column].maxWidth, table.tableColumns[column].minWidth,
+            "column \(column) is not open to dragging: the window has not updated"
+        )
         let header: NSTableHeaderView = try XCTUnwrap(table.headerView)
         let window: NSWindow = try XCTUnwrap(table.window)
         let heading: NSRect = header.headerRect(ofColumn: column)

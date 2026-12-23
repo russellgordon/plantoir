@@ -7969,8 +7969,13 @@ for reference. A section row's right-click menu has it above Remove Scheduled
 Deploy, there only while a deploy is set (HIG, Context menus: "Hide
 unavailable menu items, don't dim them"). Both open the Schedule Deploy sheet
 already holding the time that was set (`ScheduledDeployRequest.startingMoment`),
-and Schedule replaces the schedule, as one Undo step. The title carries no
-time, on either platform (`layout.changeDeployTime`). `ChangeDeployTimeTests`.
+and Schedule replaces the schedule, as one Undo step with an action key of its
+own, `changeDeployTime`, so the Edit menu reads "Undo Change Deploy Time" and
+"Redo Change Deploy Time" (ruling 143). The assistant's `schedule_deploy` is
+always `scheduleDeploy`, even when it replaces one. The title carries no
+time, on either platform (`layout.changeDeployTime`). In the row's menu Remove
+Scheduled Deploy has an icon of its own beside Change's clock.
+`ChangeDeployTimeTests`.
 
 **Ellipses** (ruled on #990, 2026-11-20: "an ellipsis goes on a command only
 when more information must be provided … a confirmation does not count"):
@@ -10100,7 +10105,7 @@ replaced it on both, below. Windows records the trail event since #1003 (its `Na
 
 What follows "Close Obsidian and Open", from prototype page four, drawings 33a
 and 33b (Russell's rulings 127 and 132, 2026-12-23). The rule, the words, the
-numbers and nine cases are `obsidianNeverClosedUnasked.waiting`,
+numbers and the cases are `obsidianNeverClosedUnasked.waiting`,
 `.couldNotOpen` and `.afterClosing`; `ObsidianWaitingTests` plays every case
 through the route.
 
@@ -10117,17 +10122,32 @@ through the route.
   shows nothing. It goes by itself. Obsidian is never forced to quit.
 - **Cancel** leaves the course unopened. The wait goes on behind it
   (`ObsidianWait.cancelledOne`, one for the whole app, since there is one
-  Obsidian), and if Obsidian closes after all, what it had open opens again.
+  Obsidian), and if Obsidian closes within 60 seconds of the
+  Cancel, what it had open opens again. A close later than that is the
+  teacher's own and is left alone (ruling 157): the wait is dropped, by a time
+  limit that is meant, since the Mac sends no notice that an app refused to
+  quit.
   Any other close that is agreed to takes its place.
+- **One wait in a window.** `ObsidianWait.state` says whether it still waits;
+  only then may its sheet come up, and whatever ends it (Cancel, a later press,
+  Obsidian closing) also cancels the five seconds of a sheet not yet up. Before
+  the review a second press within the five seconds let the first one's sheet
+  come up, and Cancel brought it back.
 - **The alert** comes up only when the course could not be added to the list
   after five tries half a second apart. Try Again does all of it again; if
   Obsidian has been opened meanwhile, the closing question is asked, since
   Plantoir never closes it unasked. Cancel opens again what Obsidian had open.
+- **Obsidian not running** takes the same tries and the same alert.
+  `FolderActions.open` answers `.notAdded` and hands no link over, since
+  Obsidian would not know the course; `openObsidian` then tries again
+  (`obsidianAddingWork`). The assistant's press waits for that, and says
+  nothing was opened when it fails.
 - **The list is never replaced.** `FolderActions.registerVault` throws where it
   used to swallow. Before #1008 a list that was there but could not be read, or
   was cut short, was written over with a new one holding this course alone,
-  which would have taken every other course out of Obsidian. The write is
-  atomic, so a full disk leaves the old list whole.
+  which would have taken every other course out of Obsidian. A list whose
+  `vaults` is not an object is refused too. The write is atomic, here and in the
+  rename's `repointVaults`, so a full disk leaves the old list whole.
 
 **Rejected:** showing the sheet at once (it would flash by at every ordinary
 close); a limit on the wait (Obsidian may be asking the teacher something, and
@@ -24732,7 +24752,7 @@ Restore for an archived course or section (`CourseRestorer.restore(_:coursesDire
 
 ### u7-9: deploy-later-is-a-step
 
-Setting a deploy for later (the Schedule Deploy sheet, and both assistants' `schedule_deploy`) and cancelling one (the sidebar's context menu, and both assistants' `cancel_scheduled_deploy`) are each ONE step (#899 u7-9; Russell's ruling 23 of 2026-11-14: "Setting or cancelling a deploy for later IS a step"), actions `scheduleDeploy` and `cancelScheduledDeploy`, holds `section`, whose op is the `external` target `scheduledDeploy:<label>` (`UndoScheduledDeploys`, the op family the rollover already uses): its value the job's plist and wrapper script bytes before and after. A set's before is nothing, or the earlier job's bytes when it replaces one (same section, same working folder); a cancel's after is nothing, one op for each of the folder's jobs for the section. `ScheduledDeploy.scheduleDeploy` still boots out the earlier job first (#409) and says on the trail what it always said; the script and plist are written, and the job handed to launchd, by the step. Undo cancels a new job, sets a cancelled one again while its moment is ahead (`canSet`), and restores a replaced one: setting a job where a plist stands boots the label out once the files are written, just before the job is handed over, since launchd will not load a second job under one label. A moment already past is left apart and named, as the rollover's is. launchd refusing a new job records nothing and leaves no plist and no script (until now the script was left behind). A write that fails before the plist leaves an earlier job's plist as it was, so "still stands" stays true. The tidy of jobs whose moment has gone by (`cancel_scheduled_deploy` with nothing ahead) and the cleanups of #236 are not a teacher's cancel and stay outside the door. The writer scan's `ScheduledDeploy.swift` entry no longer says "held for Russell (M10)". The deploy that fires is #1071's (D6).
+Setting a deploy for later (the Schedule Deploy sheet, and both assistants' `schedule_deploy`) and cancelling one (the sidebar's context menu, and both assistants' `cancel_scheduled_deploy`) are each ONE step (#899 u7-9; Russell's ruling 23 of 2026-11-14: "Setting or cancelling a deploy for later IS a step"), actions `scheduleDeploy` (`changeDeployTime` when the sheet was opened by Change Deploy Time…, #525) and `cancelScheduledDeploy`, holds `section`, whose op is the `external` target `scheduledDeploy:<label>` (`UndoScheduledDeploys`, the op family the rollover already uses): its value the job's plist and wrapper script bytes before and after. A set's before is nothing, or the earlier job's bytes when it replaces one (same section, same working folder); a cancel's after is nothing, one op for each of the folder's jobs for the section. `ScheduledDeploy.scheduleDeploy` still boots out the earlier job first (#409) and says on the trail what it always said; the script and plist are written, and the job handed to launchd, by the step. Undo cancels a new job, sets a cancelled one again while its moment is ahead (`canSet`), and restores a replaced one: setting a job where a plist stands boots the label out once the files are written, just before the job is handed over, since launchd will not load a second job under one label. A moment already past is left apart and named, as the rollover's is. launchd refusing a new job records nothing and leaves no plist and no script (until now the script was left behind). A write that fails before the plist leaves an earlier job's plist as it was, so "still stands" stays true. The tidy of jobs whose moment has gone by (`cancel_scheduled_deploy` with nothing ahead) and the cleanups of #236 are not a teacher's cancel and stay outside the door. The writer scan's `ScheduledDeploy.swift` entry no longer says "held for Russell (M10)". The deploy that fires is #1071's (D6).
 
 ### u7-5a: replaceContents, a course's contents replaced in place
 

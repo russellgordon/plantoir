@@ -1277,7 +1277,7 @@
       },
       {
         "event": "asked to close Obsidian to open a course",
-        "carries": "the course's code and what the answer to obsidianNeverClosedUnasked's question came to: opened after closing Obsidian, Cancel, nothing to close by then, Obsidian did not close before Cancel (and, if it closed after that, that Plantoir opened it again), or it closed and the course could not be added to its list. The exact words are obsidianNeverClosedUnasked.trail.",
+        "carries": "the course's code and what the answer to obsidianNeverClosedUnasked's question came to: opened after closing Obsidian, Cancel, nothing to close by then, Obsidian did not close before Cancel (and, if it closed within a minute of that, that Plantoir opened it again), or it was closed and the course could not be added to its list (also written when Obsidian was not running at the press, #1008). The exact words are obsidianNeverClosedUnasked.trail.",
         "line": "MPM2D · closed Obsidian to add the course to its list, and opened it",
         "why": "#995. Plantoir closes the teacher's Obsidian here, on their click, and opens it again; 'Obsidian closed and came back by itself' is answered by this line."
       },
@@ -55832,6 +55832,7 @@
       {"action": "rollOver", "undo": "Undo Roll Over to a New Year", "redo": "Redo Roll Over to a New Year", "words": "ruled: Round 20, 2026-12-16"},
       {"action": "getReadyForTheStartOfTheYear", "undo": "Undo Get Ready", "redo": "Redo Get Ready", "words": "ruled: Round 20, 2026-12-16"},
       {"action": "scheduleDeploy", "undo": "Undo Schedule Deploy", "redo": "Redo Schedule Deploy", "words": "ruled: Round 20, 2026-12-16"},
+      {"action": "changeDeployTime", "undo": "Undo Change Deploy Time", "redo": "Redo Change Deploy Time", "words": "ruled: 143, 2026-12-23 (#525): the sheet opened by Change Deploy Time…; the assistant's schedule_deploy stays scheduleDeploy, replacing or not"},
       {"action": "cancelScheduledDeploy", "undo": "Undo Remove Scheduled Deploy", "redo": "Redo Remove Scheduled Deploy", "words": "ruled: Round 20, 2026-12-16"},
       {"action": "deploySection", "undo": "Undo Deploy", "redo": "Redo Deploy", "words": "ruled: Round 20, 2026-12-16"},
       {"action": "setSchoolYear", "undo": "Undo Set School Year", "redo": "Redo Set School Year", "words": "ruled: Round 20, 2026-12-16"},
@@ -56269,9 +56270,11 @@
       "note": "#1008: what happens after wording.closeAndOpen, as cases each app runs through its own route with every door to Obsidian replaced.",
       "tries": 5,
       "secondsBetweenTries": 0.5,
-      "rule": "The course is added only once Obsidian has gone. Adding it fails when the list cannot be read or cannot be written; a list that is there but cannot be read is never replaced with a new one, which would lose every course in it. Plantoir tries `tries` times, secondsBetweenTries apart, saying nothing, and then shows couldNotOpen. tryAgain does the same again, unless Obsidian is running by then, when wording's question is asked as for any press. couldNotOpen's cancel opens again what Obsidian had open, as opensAgainValue promised. waiting's cancel leaves the course unopened; if Obsidian then closes after all, Plantoir opens again what it had open and adds nothing, unless the teacher has meanwhile agreed to another close (this question, the add-ons' or the rename's), which reads what is open for itself.",
+      "reopensWithinSecondsOfCancel": 60,
+      "rule": "The course is added only once Obsidian has gone. Adding it fails when the list cannot be read or cannot be written; a list that is there but cannot be read is never replaced with a new one, which would lose every course in it. Plantoir tries `tries` times, secondsBetweenTries apart, saying nothing, and then shows couldNotOpen. tryAgain does the same again, unless Obsidian is running by then, when wording's question is asked as for any press. couldNotOpen's cancel opens again what Obsidian had open, as opensAgainValue promised. The same tries and the same alert follow when Obsidian is not running at the press (or has quit by the answer) and the course cannot be added: the open that failed is the first try, no link is ever handed over for a course that was not added, nothing is opened again since nothing was closed, and the assistant's press waits for the tries and answers that nothing was opened when they all fail. One wait at a time in a window: a later press takes an earlier one's place, and only a wait that is still going on may show waiting, so its cancel, a later press or Obsidian closing also stops the shownAfterSeconds of a sheet not yet up. waiting's cancel leaves the course unopened; if Obsidian then closes within reopensWithinSecondsOfCancel (ruling 157: it was still closing because Plantoir had asked), Plantoir opens again what it had open and adds nothing; later than that the closing is the teacher's own, the wait is dropped and nothing opens again. Nor does it when the teacher has meanwhile agreed to another close (this question, the add-ons' or the rename's), which reads what is open for itself.",
       "keys": {
-        "closes": "When Obsidian closes: atOnce, afterTheSheet (once waiting is up) or never.",
+        "closes": "When Obsidian closes: atOnce, afterTheSheet (once waiting is up) or never; or notRunning, when Obsidian is not running at the press, so nothing is asked or closed.",
+        "closesAfterCancelSeconds": "How long after waiting's cancel Obsidian closes; absent when it does not matter.",
         "cancelsTheWait": "waiting's cancel is pressed before Obsidian closes.",
         "failedWrites": "How many times in a row adding the course fails, counted from the first try.",
         "answer": "What is pressed on couldNotOpen: cancel, tryAgain, or null when it is not shown.",
@@ -56285,15 +56288,20 @@
         {"name": "Obsidian closes after the sheet is up", "closes": "afterTheSheet", "cancelsTheWait": false, "failedWrites": 0, "answer": null, "expect": {"shows": ["waiting"], "opensTheCourse": true, "opensAgain": true, "trail": ["opened"]}},
         {"name": "Obsidian never closes", "closes": "never", "cancelsTheWait": false, "failedWrites": 0, "answer": null, "expect": {"shows": ["waiting"], "opensTheCourse": false, "opensAgain": false, "trail": []}},
         {"name": "Cancel, and Obsidian stays open", "closes": "never", "cancelsTheWait": true, "failedWrites": 0, "answer": null, "expect": {"shows": ["waiting"], "opensTheCourse": false, "opensAgain": false, "trail": ["didNotClose"]}},
-        {"name": "Cancel, and Obsidian closes after all", "closes": "afterTheSheet", "cancelsTheWait": true, "failedWrites": 0, "answer": null, "expect": {"shows": ["waiting"], "opensTheCourse": false, "opensAgain": true, "trail": ["didNotClose", "openedAgainAfterCancel"]}},
+        {"name": "Cancel, and Obsidian closes 10 seconds later: it opens again", "closes": "afterTheSheet", "cancelsTheWait": true, "closesAfterCancelSeconds": 10, "failedWrites": 0, "answer": null, "expect": {"shows": ["waiting"], "opensTheCourse": false, "opensAgain": true, "trail": ["didNotClose", "openedAgainAfterCancel"]}},
+        {"name": "Cancel, and the teacher closes Obsidian 5 minutes later: it is left alone", "closes": "afterTheSheet", "cancelsTheWait": true, "closesAfterCancelSeconds": 300, "failedWrites": 0, "answer": null, "expect": {"shows": ["waiting"], "opensTheCourse": false, "opensAgain": false, "trail": ["didNotClose"]}},
         {"name": "The list is busy for a moment: nothing is shown", "closes": "atOnce", "cancelsTheWait": false, "failedWrites": 4, "answer": null, "expect": {"shows": [], "opensTheCourse": true, "opensAgain": true, "trail": ["opened"]}},
         {"name": "The list stays busy, and the teacher cancels", "closes": "atOnce", "cancelsTheWait": false, "failedWrites": 5, "answer": "cancel", "expect": {"shows": ["couldNotOpen"], "opensTheCourse": false, "opensAgain": true, "trail": ["notAdded"]}},
         {"name": "The list stays busy, and Try Again works", "closes": "atOnce", "cancelsTheWait": false, "failedWrites": 5, "answer": "tryAgain", "expect": {"shows": ["couldNotOpen"], "opensTheCourse": true, "opensAgain": true, "trail": ["notAdded", "opened"]}},
-        {"name": "Try Again fails too, and the alert comes back", "closes": "atOnce", "cancelsTheWait": false, "failedWrites": 10, "answer": "tryAgain", "expect": {"shows": ["couldNotOpen", "couldNotOpen"], "opensTheCourse": false, "opensAgain": false, "trail": ["notAdded", "notAdded"]}}
+        {"name": "Try Again fails too, and the alert comes back", "closes": "atOnce", "cancelsTheWait": false, "failedWrites": 10, "answer": "tryAgain", "expect": {"shows": ["couldNotOpen", "couldNotOpen"], "opensTheCourse": false, "opensAgain": false, "trail": ["notAdded", "notAdded"]}},
+        {"name": "Obsidian not running, and the course is added", "closes": "notRunning", "cancelsTheWait": false, "failedWrites": 0, "answer": null, "expect": {"shows": [], "opensTheCourse": true, "opensAgain": false, "trail": []}},
+        {"name": "Obsidian not running, and the list is busy for a moment: nothing is shown", "closes": "notRunning", "cancelsTheWait": false, "failedWrites": 4, "answer": null, "expect": {"shows": [], "opensTheCourse": true, "opensAgain": false, "trail": []}},
+        {"name": "Obsidian not running, the list stays busy, and the teacher cancels", "closes": "notRunning", "cancelsTheWait": false, "failedWrites": 5, "answer": "cancel", "expect": {"shows": ["couldNotOpen"], "opensTheCourse": false, "opensAgain": false, "trail": ["notAdded"]}},
+        {"name": "Obsidian not running, the list stays busy, and Try Again works", "closes": "notRunning", "cancelsTheWait": false, "failedWrites": 5, "answer": "tryAgain", "expect": {"shows": ["couldNotOpen"], "opensTheCourse": true, "opensAgain": false, "trail": ["notAdded", "notNeeded"]}}
       ]
     },
     "trail": {
-      "note": "One line for what each answer came to, under the event \"asked to close Obsidian to open a course\". {course} is the course's code.",
+      "note": "One line for what each answer came to, under the event \"asked to close Obsidian to open a course\". {course} is the course's code. notAdded is also the line when Obsidian was not running at the press; notNeeded follows it when tryAgain then opens the course.",
       "opened": "{course} · closed Obsidian to add the course to its list, and opened it",
       "cancelled": "{course} · chose Cancel: Obsidian was not closed and the course did not open",
       "notNeeded": "{course} · opened in Obsidian without closing it: by the answer, Obsidian had quit or knew the course",

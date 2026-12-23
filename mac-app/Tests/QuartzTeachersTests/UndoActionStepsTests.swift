@@ -644,7 +644,7 @@ final class UndoActionStepsTests: XCTestCase {
             "rollOverOntoANewWebsite": "rollOver", "rollOverKeepingTheWebsite": "rollOver",
             "newCourseForReference": "newCourse", "importForReferenceSecondCourse": "importForReference",
             "previewDatedAndQuoted": "preview", "renameCourseWithASchedule": "renameCourse",
-            "scheduleDeployReplacing": "scheduleDeploy",
+            "scheduleDeployReplacing": "changeDeployTime",
         ]
         for step in recorded {
             XCTAssertEqual(step.phase, .done, "\(step.name): the step was not closed applied")

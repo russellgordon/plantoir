@@ -27,6 +27,13 @@ final class ObsidianWaitingTests: XCTestCase {
         var reopened: [[String]] = []
         var shown: [String] = []
 
+        /// How long after Cancel Obsidian closes, in the case's own time.
+        var closesAfterCancelSeconds: Double = 0
+
+        /// The five seconds before each waiting sheet, in the order they
+        /// began, when a test ends them itself.
+        var timers: [CheckedContinuation<Void, Never>] = []
+
         /// Released when Obsidian closes.
         private var waiting: [CheckedContinuation<Void, Never>] = []
 
@@ -91,6 +98,7 @@ final class ObsidianWaitingTests: XCTestCase {
         let after: [String: Any] = try XCTUnwrap(rules["afterClosing"] as? [String: Any])
         XCTAssertEqual(after["tries"] as? Int, ObsidianWaitingWording.tries)
         XCTAssertEqual(after["secondsBetweenTries"] as? Double, ObsidianWaitingWording.secondsBetweenTries)
+        XCTAssertEqual(after["reopensWithinSecondsOfCancel"] as? Double, ObsidianWaitingWording.secondsReopenedAfterCancel)
     }
 
     // MARK: - The route
@@ -99,7 +107,7 @@ final class ObsidianWaitingTests: XCTestCase {
     func testEveryCaseAfterClosing() async throws {
         let after: [String: Any] = try XCTUnwrap(try ObsidianNeverClosedUnaskedTests.rules()["afterClosing"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(after["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 9)
+        XCTAssertGreaterThanOrEqual(cases.count, 14)
         for testCase in cases {
             try await play(testCase)
         }
@@ -144,7 +152,113 @@ final class ObsidianWaitingTests: XCTestCase {
         XCTAssertTrue(standIn.running)
     }
 
+    /// Two presses inside five seconds, and Cancel on the sheet that comes:
+    /// it is the second's, it does not come back, and nothing is up once
+    /// Obsidian has closed. Until the review of this branch the first
+    /// press's sheet came up too, and again after Cancel.
+    func testTwoPressesAndACancelLeaveNoSheetBehind() async throws {
+        let made: ObsidianNeverClosedUnaskedTests.Driven = try ObsidianNeverClosedUnaskedTests.drive(for: self)
+        let standIn: StandIn = StandIn()
+        stand(in: standIn, for: made, sheetComesUp: true)
+        made.workspace.obsidianOpening.beforeTheWaitingSheet = {
+            await withCheckedContinuation { continuation in
+                standIn.timers.append(continuation)
+            }
+        }
+        let first: Task<Void, Never> = try agreeToClose(made)
+        try await reach("the first wait") { standIn.timers.count == 1 }
+        let section: URL = made.course.sectionDirectoryURL(forSection: 1)
+        let second: Task<Void, Never> = Task { @MainActor in
+            await made.workspace.answerObsidianClosing(
+                ObsidianClosingRequest(course: made.course, folder: section), closeObsidian: true
+            )
+        }
+        try await reach("the second wait") { standIn.timers.count == 2 }
+
+        standIn.timers[0].resume()
+        await settle()
+        XCTAssertNil(made.workspace.obsidianWaitingRequest, "the first press's sheet came up")
+        standIn.timers[1].resume()
+        try await reach("the sheet") { made.workspace.obsidianWaitingRequest != nil }
+        XCTAssertEqual(made.workspace.obsidianWaitingRequest?.folder, section, "the sheet of another press")
+        made.workspace.cancelWaitingForObsidian()
+        await settle()
+        XCTAssertNil(made.workspace.obsidianWaitingRequest, "the sheet came back after Cancel")
+        standIn.close()
+        await first.value
+        await second.value
+        XCTAssertNil(made.workspace.obsidianWaitingRequest, "the sheet stayed up after Obsidian closed")
+        XCTAssertFalse(standIn.opened)
+        XCTAssertEqual(standIn.reopened, [["/w/ICS3U"]], "opened again once, by the wait that was cancelled")
+    }
+
+    /// A cancelled wait's five seconds bring no sheet up.
+    func testACancelledWaitBringsNoSheet() async throws {
+        let made: ObsidianNeverClosedUnaskedTests.Driven = try ObsidianNeverClosedUnaskedTests.drive(for: self)
+        let standIn: StandIn = StandIn()
+        stand(in: standIn, for: made, sheetComesUp: true)
+        made.workspace.obsidianOpening.beforeTheWaitingSheet = {
+            await withCheckedContinuation { continuation in
+                standIn.timers.append(continuation)
+            }
+        }
+        let first: Task<Void, Never> = try agreeToClose(made)
+        try await reach("the first wait") { standIn.timers.count == 1 }
+        made.workspace.obsidianWait?.cancel(limit: { try? await Task.sleep(for: .seconds(600)) })
+        standIn.timers[0].resume()
+        await settle()
+        XCTAssertNil(made.workspace.obsidianWaitingRequest, "a cancelled wait's sheet came up")
+        standIn.close()
+        await first.value
+        XCTAssertNil(made.workspace.obsidianWaitingRequest)
+    }
+
+    /// The assistant waits for the tries too, and says nothing was opened
+    /// when they all fail; the window shows the alert.
+    func testTheAssistantsPressWaitsForTheTries() async throws {
+        for failedWrites in [ObsidianWaitingWording.tries - 1, ObsidianWaitingWording.tries] {
+            let made: ObsidianNeverClosedUnaskedTests.Driven = try ObsidianNeverClosedUnaskedTests.drive(for: self)
+            let standIn: StandIn = StandIn()
+            standIn.running = false
+            standIn.failedWritesLeft = failedWrites
+            stand(in: standIn, for: made, sheetComesUp: false)
+            let press: OpenInObsidianPress = await made.workspace.openInObsidianAndWait(course: made.course, sectionNumber: 1) { _ in }
+            if failedWrites < ObsidianWaitingWording.tries {
+                XCTAssertTrue(standIn.opened)
+                XCTAssertNotEqual(press, .didNotOpen)
+                XCTAssertNil(made.workspace.obsidianNotAddedRequest)
+            } else {
+                XCTAssertFalse(standIn.opened)
+                XCTAssertEqual(press, .didNotOpen)
+                XCTAssertNotNil(made.workspace.obsidianNotAddedRequest)
+            }
+        }
+    }
+
     // MARK: - The wait
+
+    /// Listening starts before the first look: a quit that comes during the
+    /// look itself still ends the wait.
+    func testAQuitDuringTheFirstLookEndsTheWait() async {
+        let center: NotificationCenter = NotificationCenter()
+        let me: NSRunningApplication = NSRunningApplication.current
+        var ended: Bool = false
+        let wait: Task<Void, Never> = Task { @MainActor in
+            await FolderActions.waitUntilClosed(notices: center, running: {
+                center.post(
+                    name: NSWorkspace.didTerminateApplicationNotification, object: nil,
+                    userInfo: [NSWorkspace.applicationUserInfoKey: me]
+                )
+                return [me.processIdentifier]
+            })
+            ended = !Task.isCancelled
+        }
+        await settle()
+        // Lets a wait that missed the notice go, so the test always ends.
+        wait.cancel()
+        await wait.value
+        XCTAssertTrue(ended, "the quit was missed")
+    }
 
     /// The wait ends on the notice that the app has quit, and on nothing
     /// before it: another app's quitting does not end it.
@@ -172,12 +286,87 @@ final class ObsidianWaitingTests: XCTestCase {
         XCTAssertTrue(ended)
     }
 
+    /// A dropped wait stops listening: cancelling it ends it, with no quit.
+    func testCancellingTheWaitEndsIt() async {
+        let wait: Task<Void, Never> = Task { @MainActor in
+            await FolderActions.waitUntilClosed(notices: NotificationCenter(), running: { return [1] })
+        }
+        await settle()
+        wait.cancel()
+        await wait.value
+    }
+
     /// Nothing running: no wait at all.
     func testNothingRunningIsNoWait() async {
         await FolderActions.waitUntilClosed(notices: NotificationCenter(), running: { return [] })
     }
 
     // MARK: - The list
+
+    /// Obsidian not running, and its list cannot take the course: nothing is
+    /// handed over, since a link would only show Obsidian's own error.
+    func testNoLinkIsHandedOverWhenTheCourseCouldNotBeAdded() throws {
+        let folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("obsidian-list-\(UUID().uuidString)")
+        let vault: URL = folder.appendingPathComponent("MPM2D")
+        try FileManager.default.createDirectory(at: vault, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let list: URL = folder.appendingPathComponent("obsidian.json")
+        try Data("{\"vaults\":".utf8).write(to: list)
+        var handedOver: Int = 0
+        let handOver: (URL) -> ObsidianHandOver = { _ in
+            handedOver += 1
+            return .handedOver
+        }
+        XCTAssertEqual(
+            FolderActions.open(target: vault, vaultURL: vault, registryFileURL: list, running: false, handOver: handOver), .notAdded
+        )
+        XCTAssertEqual(handedOver, 0)
+        try FileManager.default.removeItem(at: list)
+        XCTAssertEqual(
+            FolderActions.open(target: vault, vaultURL: vault, registryFileURL: list, running: false, handOver: handOver), .handedOver
+        )
+        XCTAssertEqual(handedOver, 1)
+    }
+
+    /// A list whose vaults are in a shape Plantoir does not know is not one
+    /// it can add to: writing it would lose them all.
+    func testAListOfAnotherShapeIsNeverReplaced() throws {
+        let folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("obsidian-list-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let list: URL = folder.appendingPathComponent("obsidian.json")
+        for text in ["{\"vaults\":[{\"path\":\"/w/A\"}],\"x\":1}", "", "[]"] {
+            let before: Data = Data(text.utf8)
+            try before.write(to: list)
+            XCTAssertThrowsError(try FolderActions.registerVault(at: URL(fileURLWithPath: "/w/MPM2D"), registryFileURL: list), text)
+            XCTAssertEqual(try Data(contentsOf: list), before)
+            XCTAssertNil(FolderActions.registryData(afterRegisteringVaultAt: "/w/MPM2D", in: before, identifier: "a", timestamp: 1), text)
+        }
+    }
+
+    /// The rename's write is whole or not at all too: the new list takes the
+    /// old one's place, and the old one is never written over.
+    func testTheRenameNeverWritesOverTheOldList() throws {
+        let folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("obsidian-list-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let list: URL = folder.appendingPathComponent("obsidian.json")
+        let before: Data = try XCTUnwrap(try? ObsidianFigureAddOnsTests.registry(vaults: ["/w/ICS3U"], open: true))
+        try before.write(to: list)
+        let old: FileHandle = try FileHandle(forReadingFrom: list)
+        defer {
+            try? old.close()
+        }
+        FolderActions.repointVaults(under: "/w/ICS3U", to: "/w/ICS4U", registryFileURL: list)
+        XCTAssertEqual(try old.readToEnd(), before, "the old list was written over")
+        XCTAssertTrue(FolderActions.folderIsInRegisteredVault("/w/ICS4U", registryData: try Data(contentsOf: list)))
+    }
 
     /// A list that is there but cannot be read is left exactly as it is, and
     /// the course counts as not added. Until #1008 a new list, holding this
@@ -258,15 +447,30 @@ final class ObsidianWaitingTests: XCTestCase {
         let made: ObsidianNeverClosedUnaskedTests.Driven = try ObsidianNeverClosedUnaskedTests.drive(for: self)
         let standIn: StandIn = StandIn()
         standIn.failedWritesLeft = try XCTUnwrap(testCase["failedWrites"] as? Int, name)
-        stand(in: standIn, for: made, sheetComesUp: closes != "atOnce")
+        standIn.closesAfterCancelSeconds = testCase["closesAfterCancelSeconds"] as? Double ?? 0
+        let isRunning: Bool = closes != "notRunning"
+        standIn.running = isRunning
+        let sheetComesUp: Bool = isRunning && closes != "atOnce"
+        stand(in: standIn, for: made, sheetComesUp: sheetComesUp)
 
-        let closing: Task<Void, Never> = try agreeToClose(made)
-        if closes != "atOnce" {
+        let closing: Task<Void, Never>
+        if isRunning {
+            closing = try agreeToClose(made)
+        } else {
+            made.workspace.openInObsidian(course: made.course, sectionNumber: nil)
+            XCTAssertNil(made.workspace.obsidianClosingRequest, name + ": asked with nothing to close")
+            let adding: Task<ObsidianHandOver, Never>? = made.workspace.obsidianAddingWork
+            closing = Task { @MainActor in
+                _ = await adding?.value
+            }
+        }
+        if sheetComesUp {
             try await reach(name + ": the sheet") { made.workspace.obsidianWaitingRequest != nil }
             standIn.shown.append("waiting")
             if cancelsTheWait {
                 made.workspace.cancelWaitingForObsidian()
                 XCTAssertNil(made.workspace.obsidianWaitingRequest, name)
+                await settle()
             }
             if closes == "afterTheSheet" {
                 standIn.close()
@@ -302,7 +506,7 @@ final class ObsidianWaitingTests: XCTestCase {
         // A wait that never ends is let go, so nothing outlives the test.
         if closes == "never" {
             ObsidianWait.forgetTheCancelledOne()
-            made.workspace.obsidianWait?.isReplaced = true
+            made.workspace.obsidianWait?.end()
             standIn.close()
             await closing.value
         }
@@ -341,6 +545,12 @@ final class ObsidianWaitingTests: XCTestCase {
                 try? await Task.sleep(for: .seconds(600))
             }
         }
+        made.workspace.obsidianOpening.afterCancel = { seconds in
+            // The limit is over before Obsidian closes, or never comes.
+            if standIn.closesAfterCancelSeconds <= seconds {
+                try? await Task.sleep(for: .seconds(600))
+            }
+        }
         made.workspace.obsidianOpening.betweenTries = {}
         made.workspace.obsidianOpening.register = { _ in
             if standIn.failedWritesLeft > 0 {
@@ -352,9 +562,24 @@ final class ObsidianWaitingTests: XCTestCase {
         made.workspace.obsidianOpening.reopen = { paths in
             standIn.reopened.append(paths)
         }
-        made.workspace.obsidianOpening.open = { _, _ in
+        made.workspace.obsidianOpening.open = { _, vault in
+            // As FolderActions.open: added first when it is not in the list.
+            if !standIn.registered {
+                do {
+                    try made.workspace.obsidianOpening.register(vault)
+                } catch {
+                    return .notAdded
+                }
+            }
             standIn.opened = true
             return .handedOver
+        }
+    }
+
+    /// Lets everything that can run do so.
+    private func settle() async {
+        for _ in 1...50 {
+            await Task.yield()
         }
     }
 
