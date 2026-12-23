@@ -33,6 +33,9 @@ enum PlantoirMain {
             UndoRealTrashProof.run(file: proof.file, report: proof.report)
             exit(0)
         }
+        // A test asking what this copy writes outside its state folder
+        // (#985). First, so nothing the app writes comes before it.
+        RealWriteRecorder.startIfAsked(arguments: CommandLine.arguments)
         #endif
         // Undo's runners, before the app starts: before any Edit menu, the
         // launch's recovery, the assistant's server or a scheduled deploy

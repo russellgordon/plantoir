@@ -168,6 +168,14 @@ nonisolated enum RealHome {
         return NSUserName()
     }
 
+    #if DEBUG
+    /// The real home, for `RealWriteRecorder` alone (#985): it listens there
+    /// for what a redirected copy changes, and opens nothing.
+    static var realHomeForTheRecorder: URL {
+        return systemHome
+    }
+    #endif
+
     /// The system's answer, asked in exactly one line of the product.
     private static var systemHome: URL {
         return FileManager.default.homeDirectoryForCurrentUser
