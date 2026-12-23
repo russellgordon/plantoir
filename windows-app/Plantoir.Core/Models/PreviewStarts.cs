@@ -1,3 +1,4 @@
+using Plantoir.Core.Assist;
 using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Models;
@@ -101,9 +102,12 @@ public static class PreviewStarts
 
     /// <summary>
     /// What the assistant's rebuild is answered when its press met something
-    /// and so started nothing itself (#1125).
+    /// and so started nothing itself (#1125): null, "rebuilding", only for the
+    /// window's own start, whose build is under way. A stop still finishing
+    /// builds nothing.
     /// </summary>
-    public static string? AnswerToARebuildThatMet(PressMeets meets, string course, string section) => null;
+    public static string? AnswerToARebuildThatMet(PressMeets meets, string course, string section) =>
+        meets == PressMeets.AStartUnderWay ? null : AssistWording.PreviewDidNotBuild(course, section);
 
     /// <summary>What a start took, or why it was refused.</summary>
     public sealed record Outcome(PreviewLeases.Lease? Lease, IDisposable? Record, string? Refusal);

@@ -276,24 +276,31 @@ public sealed partial class MainWindow
     /// <returns>
     /// The start's answer, once it is decided (#928 review 2, M3): null when it
     /// went ahead, otherwise the sentence the window is showing under "Cannot
-    /// Preview Yet", which the menu and the assistant then say instead of
-    /// "rebuilding".
+    /// Preview Yet", or that nothing was built (#1125), which the menu and the
+    /// assistant then say instead of "rebuilding".
     /// </returns>
     public Task<string?> RebuildPreviewFor(string courseCode, int section)
     {
         var decided = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        string nothingStarted = AssistWording.PreviewDidNotBuild(courseCode, section.ToString());
         bool queued = DispatcherQueue.TryEnqueue(async () =>
         {
             try
             {
-                if (await RefusedWhileTheFolderIsGettingReady(Workspace.WorkspacePath, "Cannot Preview Yet")) return;   // #473
+                if (ToolchainReadiness.Refusal(Workspace.WorkspacePath) is { } notReady)   // #473
+                {
+                    // Answered first: the assistant never waits on the OK (#1125).
+                    decided.TrySetResult(notReady);
+                    await RefusedWhileTheFolderIsGettingReady(Workspace.WorkspacePath, "Cannot Preview Yet");
+                    return;
+                }
                 if (DetailHost.Content is not SectionDetailView existing ||
                     !string.Equals(existing.CourseCode, courseCode, StringComparison.OrdinalIgnoreCase) ||
                     existing.SectionNumber != section)
                 {
                     Workspace.Selection = new SidebarSelection.SectionItem(courseCode, section);
                 }
-                string? refused = null;
+                string? refused = nothingStarted;
                 if (DetailHost.Content is SectionDetailView detail) refused = await detail.RebuildPreviewAsync();
                 ComeForwardIfHidden();
                 decided.TrySetResult(refused);
@@ -304,10 +311,10 @@ public sealed partial class MainWindow
             }
             finally
             {
-                decided.TrySetResult(null);
+                decided.TrySetResult(nothingStarted);
             }
         });
-        if (!queued) decided.TrySetResult(null);
+        if (!queued) decided.TrySetResult(nothingStarted);
         return decided.Task;
     }
 }
