@@ -32,7 +32,7 @@ A scroll wheel cannot be tried in the off-screen test window (it does not move t
 - `help/pages/section-look.md`, "You changed the wrong section": take "The settings belong to the section that {{control:sectionSettingsFor}} names. Choose {{menu:editUndo}} to take the change back."
 - The Save step in `section-look.md` is step 7 here; 986-b removes it.
 - `SectionPreviewTests` already keeps its own Undo list and trail. Its one change that would be written is in `testAChangeRedrawsThatSectionsPreviewOnly`: wait for the autosave before the folder goes, as `ChosenSectionSettingsTests` will.
-- With 986-d in the tree, `SectionPreviewLook.nameShown` and its `courseNameAtTheEndOfAnEdit` are the same rule: keep one.
+- With 986-d in the tree, `SectionPreviewLook.nameShown` was the same rule as its `courseNameAtTheEndOfAnEdit`: on tree 56 only the latter is left.
 - Tests owed there, from the review (L5): a domain being typed for Section 1 when Section 2 is chosen is written once, as one `custom_domains` step, for Section 1, once with the pop-up button and once by clicking a preview (must-fail row: remove `.writtenWhenTheEditEnds("custom_domains")`). Run again: `SettingsAutosaveTests`, `SaveEnablesTests`, `SharedRulesContractTests`, `TypedValuesResolveTests`.
 
 ## An empty course name (review, L1)

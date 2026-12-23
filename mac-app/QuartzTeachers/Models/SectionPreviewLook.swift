@@ -34,8 +34,8 @@ struct SectionPreviewLook: Equatable {
         }
         siteTitle = title
         pageTitle = CourseConfiguration.landingTitle(
-            courseName: SectionPreviewLook.nameShown(
-                courseName: configuration.courseName, courseCode: configuration.courseCode
+            courseName: CourseConfiguration.courseNameAtTheEndOfAnEdit(
+                typed: configuration.courseName, courseCode: configuration.courseCode
             ),
             courseCode: configuration.courseCode,
             showsGrade: configuration.showsGradeInTitle(forSection: sectionNumber),
@@ -59,15 +59,6 @@ struct SectionPreviewLook: Equatable {
     }
 
     // MARK: - Functions
-
-    /// The course's name, or while it is empty the short title looked up for
-    /// a known code, else the code itself.
-    static func nameShown(courseName: String, courseCode: String) -> String {
-        if !courseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return courseName
-        }
-        return CourseNameCatalog.defaultName(forCode: courseCode) ?? courseCode
-    }
 
     /// The words beside the emoji, as `resolve_header_label` in
     /// `scripts/build_site.py` makes them: the code in capitals, or for a
