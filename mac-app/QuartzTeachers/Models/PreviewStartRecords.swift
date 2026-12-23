@@ -78,8 +78,8 @@ enum PreviewStartRecords {
     ///
     /// Three ways it is not. The window's lease is no longer this start's
     /// (it was stopped, or the view went away: #793). A later start of the
-    /// same window took a lease equal to this one in every field, which a
-    /// comparison of leases alone cannot see, so each start carries its own
+    /// same window took a lease on the same port for the same section, which
+    /// a comparison of leases alone could not see, so each start carries its own
     /// id and only the latest may run (the review of #812 measured both
     /// reaching the launcher). Or the quit has gone ahead and is waiting on
     /// an update set aside: nothing new may begin then, as #793 and #813

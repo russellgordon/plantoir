@@ -222,8 +222,8 @@ final class PreviewBuildRecordTests: XCTestCase {
     }
 
     /// A parked start runs only while it is still the window's latest and
-    /// the quit has not gone ahead. Two starts can hold leases equal in
-    /// every field, which is how both used to reach the launcher.
+    /// the quit has not gone ahead. Two starts can hold leases for the
+    /// same section on the same port, which is how both used to reach the launcher.
     func testAParkedStartRunsOnlyWhileItStillBelongs() {
         let lease: PreviewLeases.Lease = PreviewLeases.Lease(
             port: 8081, folderPath: "/f", courseCode: "ICS3U", sectionNumber: 1
@@ -241,9 +241,9 @@ final class PreviewBuildRecordTests: XCTestCase {
         ), "stopped, or the view went away")
         XCTAssertFalse(PreviewStartRecords.theStartStillBelongs(
             heldLease: equalLease, lease: lease, heldStart: later, start: first, appIsQuitting: false
-        ), "a later start holds an equal lease")
+        ), "a later start holds the lease")
         XCTAssertTrue(PreviewStartRecords.theStartStillBelongs(
-            heldLease: equalLease, lease: lease, heldStart: later, start: later, appIsQuitting: false
+            heldLease: equalLease, lease: equalLease, heldStart: later, start: later, appIsQuitting: false
         ), "the later start itself runs")
         XCTAssertFalse(PreviewStartRecords.theStartStillBelongs(
             heldLease: lease, lease: lease, heldStart: first, start: first, appIsQuitting: true

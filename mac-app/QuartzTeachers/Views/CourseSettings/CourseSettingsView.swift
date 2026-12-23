@@ -387,7 +387,7 @@ struct CourseSettingsView: View {
 
             Divider()
 
-            if let saveNotice {
+            if let saveNotice = saveNoticeAsItStands {
                 HStack(alignment: .firstTextBaseline) {
                     Image(systemName: "info.circle")
                         .foregroundStyle(.secondary)
@@ -399,24 +399,12 @@ struct CourseSettingsView: View {
                                 .font(.callout)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        // The preview this was about has stopped, or its
-                        // window closed: say so rather than leave a button
-                        // that does nothing (the review's L2).
-                        if !saveNotice.sectionsToPreviewAgain.isEmpty
-                            && sectionsStillPreviewed(offered: saveNotice.sectionsToPreviewAgain).isEmpty {
-                            Text(SpecialNames.settingsPreviewAgainNothingOpen)
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("settingsPreviewAgainNothingOpen")
-                        }
                     }
                     Spacer()
                     if !saveNotice.sectionsToPreviewAgain.isEmpty {
                         Button(SpecialNames.settingsSavedWhilePreviewingButton) {
-                            previewAgain(sections: sectionsStillPreviewed(offered: saveNotice.sectionsToPreviewAgain))
+                            previewAgain(sections: saveNotice.sectionsToPreviewAgain)
                         }
-                        .disabled(sectionsStillPreviewed(offered: saveNotice.sectionsToPreviewAgain).isEmpty)
                         .accessibilityIdentifier("settingsPreviewAgainButton")
                     }
                 }
@@ -424,7 +412,7 @@ struct CourseSettingsView: View {
                 .padding(.top, 10)
                 // A container element with its own identifier (#353): without `.contain`
                 // SwiftUI applies an identifier on a stack to every element inside it,
-                // and the inner identifiers (settingsPreviewAgainButton, settingsPreviewAgainNothingOpen) never reach the tree.
+                // and the inner identifiers (settingsPreviewAgainButton) never reach the tree.
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("settingsSaveNotice")
             }
@@ -1020,14 +1008,24 @@ struct CourseSettingsView: View {
             .path
     }
 
-    /// Of `offered`, the sections whose preview Preview Again can still reach.
+    /// What the strip says now: nothing about a preview once every one made
+    /// with the earlier settings has stopped or been built again.
+    var saveNoticeAsItStands: SettingsSaveNotice? {
+        guard let saveNotice else {
+            return nil
+        }
+        return saveNotice.whileOlderPreviewsAreUp(in: sectionsStillPreviewed(from: saveNotice))
+    }
+
+    /// The sections whose preview `notice` is about and Preview can still reach.
     /// Reads `PreviewLeases.active`, which is observable, so this view is
     /// drawn again when a preview stops or its window closes.
-    func sectionsStillPreviewed(offered: [Int]) -> [Int] {
+    func sectionsStillPreviewed(from notice: SettingsSaveNotice) -> [Int] {
         let folderPath: String = workingFolderPath
         let courseCode: String = course.code
         return SettingsSaveNotice.sectionsStillPreviewed(
-            offered: offered,
+            offered: notice.sectionsToPreviewAgain,
+            olderPreviews: notice.olderPreviews,
             folderPath: folderPath,
             courseCode: courseCode,
             previewLeases: PreviewLeases.active,

@@ -148,8 +148,12 @@ final class SettingsSaveNoticeTests: XCTestCase {
             PreviewLeases.Lease(port: 8083, folderPath: folder, courseCode: "ICS4U", sectionNumber: 3),
         ]
         let answers: [Int: Bool] = [1: true, 3: false]
+        var starts: [UUID] = []
+        for lease in leases {
+            starts.append(lease.start)
+        }
         let reachable: [Int] = SettingsSaveNotice.sectionsStillPreviewed(
-            offered: [1, 2, 3, 4],
+            offered: [1, 2, 3, 4], olderPreviews: starts,
             folderPath: folder,
             courseCode: "ICS4U",
             previewLeases: leases,
@@ -160,7 +164,7 @@ final class SettingsSaveNoticeTests: XCTestCase {
         XCTAssertEqual(reachable, [1], "2 has no window, 3 is not running, 4 has no lease")
 
         let nothingLeft: [Int] = SettingsSaveNotice.sectionsStillPreviewed(
-            offered: [1], folderPath: folder, courseCode: "ICS4U", previewLeases: [],
+            offered: [1], olderPreviews: starts, folderPath: folder, courseCode: "ICS4U", previewLeases: [],
             previewIsRunning: { section in
                 return true
             }
@@ -222,7 +226,6 @@ final class SettingsSaveNoticeTests: XCTestCase {
             "settingsSavedWhilePreviewing": SpecialNames.settingsSavedWhilePreviewing,
             "settingsSavedWhilePublishing": SpecialNames.settingsSavedWhilePublishing,
             "settingsSaveReplacedSidebarChange": SpecialNames.settingsSaveReplacedSidebarChange,
-            "settingsPreviewAgainNothingOpen": SpecialNames.settingsPreviewAgainNothingOpen,
             "settingsCouldNotBeReadToDeploy": SpecialNames.settingsCouldNotBeReadToDeploy(course: "{course}"),
         ]
         for (key, sentence) in expected {
@@ -238,7 +241,6 @@ final class SettingsSaveNoticeTests: XCTestCase {
             SpecialNames.settingsSavedWhilePreviewing,
             SpecialNames.settingsSavedWhilePublishing,
             SpecialNames.settingsSaveReplacedSidebarChange,
-            SpecialNames.settingsPreviewAgainNothingOpen,
             SpecialNames.settingsCouldNotBeReadToDeploy(course: "ICS3U"),
         ]
         let forbidden: [String] = ["toolchain", "script", "docker", "container", "symlink", "vault", "config", "json", "build"]
@@ -278,12 +280,8 @@ final class SettingsSaveNoticeTests: XCTestCase {
             "Course Settings no longer tells the notice what its Save replaced"
         )
         XCTAssertTrue(
-            settingsSource.contains("Text(SpecialNames.settingsPreviewAgainNothingOpen)"),
-            "Course Settings no longer says when Preview Again has nothing to reach"
-        )
-        XCTAssertTrue(
-            settingsSource.contains(".disabled(sectionsStillPreviewed(offered:"),
-            "Preview Again is no longer disabled when its preview has stopped"
+            settingsSource.contains("if let saveNotice = saveNoticeAsItStands {"),
+            "the strip no longer asks whether the older preview is still up"
         )
     }
 
