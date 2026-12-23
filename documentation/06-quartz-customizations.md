@@ -5327,7 +5327,9 @@ ends them, and ends them only with `PLANTOIR_END_LEFTOVER_BROWSERS=1`, since
 the run did not start them. It prints the line again under the summary,
 whether the run passed or failed, because the last lines are the ones read.
 Ended that way, a real Chrome's twelve processes took about 9 s to go under
-load (3 s unloaded). Without `node` the self-test is a SKIP line by name, and
+load (3 s unloaded), so the self-test waits up to 30 s for it (#933). A signal
+to the self-test itself ends every stand-in and sleeper it started, which one
+of its own cases holds by ending a copy of it part way. Without `node` the self-test is a SKIP line by name, and
 without Chrome for Testing its real-Chrome case is a SKIP line of its own, so
 the summary's count of SKIPs includes it.
 
@@ -5342,12 +5344,17 @@ and left the check running with no parent. Every browser check in
 `verify.sh` now runs through `run_check`, which starts it in the background and waits on it, so
 the signal interrupts the wait at once; `stop_for_signal` passes the signal
 on to that one pid and to nothing else, waits for the check to end (it then
-ends its own Chrome, above), and exits 129, 130 or 143. An INT is passed on
+ends its own Chrome, above), and exits 129, 130 or 143. One instant is not
+covered: a signal between the check starting and its pid being recorded is
+not passed on (#933). An INT is passed on
 as TERM, because a command bash starts in the background with no job
 control ignores INT. `scripts/test_verify_lock.py` holds it: the check gone,
 a process the run started some other way still running, for each of the
 three signals; a foreground `run_check`, a trap that passes nothing on, and
-one that signals every child of the run each turn it red. `verify.sh`'s own
+one that signals every child of the run each turn it red. The same file reads
+`verify.sh` for a browser check run without `run_check`, and `browser-checks/`
+for a file other than `lib/own_processes.mjs` and its test that calls `spawn(`
+(#932); either turns it red. `verify.sh`'s own
 page server (`python3 -m http.server`) is ended by its EXIT trap as well, so
 a run stopped part way leaves neither behind. A SIGKILL to `verify.sh`
 cannot be answered: the check and the page server run on, and a check that

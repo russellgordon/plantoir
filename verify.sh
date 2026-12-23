@@ -176,6 +176,9 @@ release_verify_lock() {
 # never signals a number another process may have taken.
 RUNNING_CHECK_PID=""
 
+# One instant is not covered (#933): a signal that lands after the check has
+# started and before its pid is recorded on the next line finds no pid, so it
+# is not passed on and the check runs on with no parent.
 run_check() {
   "$@" &
   RUNNING_CHECK_PID=$!
