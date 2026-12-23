@@ -23,7 +23,7 @@ public class SettingsUiTests
                              config => config["deploy_target"] = "cloudflare_pages");
 
     /// <summary>Choose a section of the Settings window, by its navigation item, and wait until it says so.</summary>
-    private static void ChooseSection(AutomationElement settings, string itemId)
+    internal static void ChooseSection(AutomationElement settings, string itemId)
     {
         var item = Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByAutomationId(itemId)),
                                    TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result

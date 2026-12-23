@@ -10,11 +10,11 @@ namespace Plantoir.UiTests;
 /// Restore from Backup… for a backup made for ONE section (#911 step 4), read
 /// through UI Automation in the real window: the one question has Restore
 /// Section 1, Restore Whole Course and Cancel, in that order (the order the
-/// app's other three-button questions use: primary, secondary, close);
-/// Escape is Cancel and archives nothing; Enter is the default, Restore
-/// Section 1, which archives the course, puts the section back and shows
-/// the finished sentence in the result dialog. The backup is a real one made
-/// by <see cref="CourseArchiver.BackUpCourse"/> for Section 1 from the
+/// app's other three-button questions use: primary, secondary, close), and
+/// none is the default (R43-83): the focus starts on Cancel, so Enter and
+/// Escape both restore nothing. Each of the two go-ahead buttons is pressed
+/// in the app's own question and does its own restore. The backup is a real
+/// one made by <see cref="CourseArchiver.BackUpCourse"/> for Section 1 from the
 /// Section menu; every wait is on a condition, never a fixed delay.
 /// </summary>
 [Collection("drives the real app")]
@@ -49,50 +49,107 @@ public class RestoreSectionDialogUiTests
         return question!;
     }
 
-    [UiFact]
-    public void TheOneSectionQuestionHasThreeButtons_EscapeCancels_EnterRestoresTheSection()
-    {
-        string backupName = "";
-        using var app = new DrivenApp(courses =>
-        {
-            EndToEnd.WriteCourse(courses, Code, "Restore Section Course", new[] { "Concepts" });
-            string lesson = Path.Combine(courses, Code, "section1", "All Classes", "Lesson.md");
-            File.WriteAllText(lesson, "as backed up");
-            var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
-            backupName = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section)));
-            File.WriteAllText(lesson, "changed since");
-        });
+    private static string OtherLesson(DrivenApp app) =>
+        Path.Combine(app.WorkspacePath, "courses", Code, "section2", "All Classes", "Lesson.md");
 
-        var question = OpenTheRestoreQuestion(app, backupName);
+    /// <summary>A course of two sections, backed up from Section 1's menu, with a page of each changed since.</summary>
+    private static DrivenApp TwoSectionsChangedSince(out Func<string> backupName)
+    {
+        string name = "";
+        backupName = () => name;
+        return new DrivenApp(courses =>
+        {
+            string folder = EndToEnd.WriteCourse(courses, Code, "Restore Section Course", new[] { "Concepts" }, config =>
+            {
+                config["num_sections"] = 2;
+                config["section_numbers"] = new System.Text.Json.Nodes.JsonArray(1, 2);
+            });
+            Directory.CreateDirectory(Path.Combine(folder, "section2", "All Classes"));
+            File.Copy(Path.Combine(folder, "section1", "index.md"), Path.Combine(folder, "section2", "index.md"));
+            foreach (string section in new[] { "section1", "section2" })
+                File.WriteAllText(Path.Combine(folder, section, "All Classes", "Lesson.md"), "as backed up");
+            var course = Workspace.DiscoverCourses(Path.GetDirectoryName(courses)!).First(found => found.Code == Code);
+            name = Path.GetFileName(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.Menu(1, SubjectMenuLayout.Menu.Section)));
+            foreach (string section in new[] { "section1", "section2" })
+                File.WriteAllText(Path.Combine(folder, section, "All Classes", "Lesson.md"), "changed since");
+        });
+    }
+
+    [UiFact]
+    public void TheOneSectionQuestionHasThreeButtonsAndSixFacts_EnterAndEscapeRestoreNothing()
+    {
+        using var app = TwoSectionsChangedSince(out var backupName);
+
+        var question = OpenTheRestoreQuestion(app, backupName());
         var primary = question.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!;
         var secondary = question.FindFirstDescendant(cf => cf.ByAutomationId("SecondaryButton"));
         var close = question.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"));
         Assert.True(secondary is not null && close is not null, "the question does not have three buttons");
         Assert.Equal(OneSectionRestoreWording.RestoreWholeCourseButton, secondary!.Name);
         Assert.Equal("Cancel", close!.Name);
-        Assert.True(question.FindFirstDescendant(cf => cf.ByName(OneSectionRestoreWording.Title(Code))) is not null, "the question's title is not the contract's");
+        Assert.Equal(OneSectionRestoreWording.Title(Code), question.Name);
         Assert.True(primary.BoundingRectangle.Left < secondary.BoundingRectangle.Left
                     && secondary.BoundingRectangle.Left < close.BoundingRectangle.Left,
                     "the buttons are not in the order Restore Section 1, Restore Whole Course, Cancel");
 
-        // Escape is Cancel: the question goes, nothing is archived, nothing changes.
-        CopyAPageEscapeUiTests.Front(app);
-        FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "Escape left the question up");
-        Assert.Equal(0, ArchivedCount(app));
-        Assert.Equal("changed since", File.ReadAllText(Lesson(app)));
+        Assert.Equal(OneSectionRestoreWording.Message(1), question.FindFirstDescendant(cf => cf.ByAutomationId("restoreBackupMessage"))?.Name);
+        var facts = WholeCourseRestoreUiTests.FactsOf(question, "restoreBackup");
+        string when = BackupItem.From(
+            Directory.GetFiles(app.WorkspacePath, backupName(), SearchOption.AllDirectories).Single(), Code)!.WhenDescription;
+        Assert.Equal(OneSectionRestoreWording.Rows(Code, 1, "before a change from the Section menu to Section 1", when).Select(row => row.Spoken), facts);
 
-        // Enter is the default: Restore Section 1.
-        OpenTheRestoreQuestion(app, backupName);
+        // No button is the default: the focus starts on Cancel, so Enter restores nothing.
+        QuestionDialogKeysUiTests.AssertTheFocusStartsOnCancel(question, "the one-section question");
+        WindowPicture.IfAsked(app.Window, "restore-one-section");
         CopyAPageEscapeUiTests.Front(app);
         FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.RETURN);
-        var done = Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByName(OneSectionRestoreWording.DoneTitle(1, Code))),
+        AssertNothingWasRestored(app, "Enter");
+
+        // Escape is Cancel.
+        OpenTheRestoreQuestion(app, backupName());
+        CopyAPageEscapeUiTests.Front(app);
+        FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.ESCAPE);
+        AssertNothingWasRestored(app, "Escape");
+    }
+
+    private static void AssertNothingWasRestored(DrivenApp app, string key)
+    {
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, key + " left the question up");
+        Assert.Equal(0, ArchivedCount(app));
+        Assert.Equal("changed since", File.ReadAllText(Lesson(app)));
+        Assert.Equal("changed since", File.ReadAllText(OtherLesson(app)));
+    }
+
+    /// <summary>Restore Section 1 puts back Section 1 and leaves Section 2 as it is now.</summary>
+    [UiFact]
+    public void RestoreSectionPutsBackThatSectionAlone()
+    {
+        using var app = TwoSectionsChangedSince(out var backupName);
+        OpenTheRestoreQuestion(app, backupName()).FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+
+        var done = Retry.WhileNull(() => app.OpenDialog() is { } dialog && dialog.Name == OneSectionRestoreWording.DoneTitle(1, Code) ? dialog : null,
                                    TimeSpan.FromSeconds(60)).Result;
-        Assert.True(done is not null, "Enter did not restore the section (no finished dialog): " + string.Join("; ", app.Answered));
+        Assert.True(done is not null, "Restore Section 1 did not say the section is back; on screen: " + (app.OpenDialog()?.Name ?? "no dialog"));
         Assert.Equal("as backed up", File.ReadAllText(Lesson(app)));
+        Assert.Equal("changed since", File.ReadAllText(OtherLesson(app)));
         Assert.Equal(1, ArchivedCount(app));
-        app.OpenDialog()!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
+        done!.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))!.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "the finished dialog did not close on OK");
+    }
+
+    /// <summary>Restore Whole Course, the button beside it, puts back both sections.</summary>
+    [UiFact]
+    public void RestoreWholeCoursePutsBackEverySection()
+    {
+        using var app = TwoSectionsChangedSince(out var backupName);
+        OpenTheRestoreQuestion(app, backupName()).FindFirstDescendant(cf => cf.ByAutomationId("SecondaryButton"))!.AsButton().Invoke();
+
+        string Read(string page) { try { return File.ReadAllText(page); } catch (IOException) { return ""; } }
+        Assert.True(Retry.WhileFalse(() => Read(OtherLesson(app)) == "as backed up" && Read(Lesson(app)) == "as backed up",
+                                     TimeSpan.FromSeconds(60)).Result,
+                    $"after Restore Whole Course, Section 1's page is \"{Read(Lesson(app))}\" and Section 2's \"{Read(OtherLesson(app))}\"; on screen: "
+                    + (app.OpenDialog()?.Name ?? "no dialog"));
+        Assert.Equal(1, ArchivedCount(app));
     }
 
     /// <summary>
@@ -223,7 +280,9 @@ public class RestoreSectionDialogUiTests
             File.WriteAllText(assistLease,
                 $"{Environment.ProcessId}\n{System.Diagnostics.Process.GetCurrentProcess().ProcessName}\n{DateTime.UtcNow:O}\n");
             string refusal = Plantoir.Core.Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(Code);
-            CopyAPageEscapeUiTests.Front(app);
+            // From the keyboard: the focus starts on Cancel, and Tab goes round to Restore Section 1.
+            QuestionDialogKeysUiTests.AssertTheFocusStartsOnCancel(question!, "the one-section question");
+            QuestionDialogKeysUiTests.AssertTabReachesTheGoAhead(question!, "the one-section question");
             FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.RETURN);
             var refused = Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(cf => cf.ByName(refusal)), Patience).Result;
             Assert.True(refused is not null, "Restore Section 1 was not refused with the assistant's sentence: " + string.Join("; ", app.Answered));

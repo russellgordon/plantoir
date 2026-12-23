@@ -113,7 +113,7 @@ public class QuestionDialogScanTests
     {
         ["MainWindow.EditMenu.cs"] = 1,            // #949 S7c1: Delete the new website too? (Round 33: no default, Keep Website on Escape)
         ["MainWindow.xaml.cs"] = 2,                // the quit question; the synced folder
-        ["Views/AssistantSettingsPane.cs"] = 1,    // Remove the downloaded assistant (D22)
+        ["Views/FactsQuestionDialog.cs"] = 1,      // every question with facts (#1000): both restore questions, Remove the downloaded assistant (D22)
         ["Views/SidebarPane.xaml.cs"] = 2,         // #949 E3f: Remove Course's Obsidian question (#1092), the one a removal still asks since #1002; (Remove the scheduled deploy asks nothing since #949 S6b, Round 37 number 9); the no-Recycle-Bin question every delete of one file asks (TheTeacherChoseDeleteForGood: Delete Backup, All Backups with one chosen, Delete Archive; #899 W9d and W9e: the confirmations gone)
         ["Views/StartOfYearDialog.cs"] = 1,        // Get Ready's go-ahead (D39); its undo sheet went in #949 E10b
     };
@@ -133,6 +133,33 @@ public class QuestionDialogScanTests
         Assert.True(differences.Count == 0, "The questions with no default button changed:\n" + string.Join("\n", differences));
     }
 
+    /// <summary>The questions asked with their facts as rows (#1000, #1002), counted per file.</summary>
+    private static readonly Dictionary<string, int> AskedWithFacts = new()
+    {
+        ["Views/AssistantSettingsPane.cs"] = 1,    // Remove the downloaded assistant
+        ["Views/SidebarPane.xaml.cs"] = 2,         // Restore from Backup, one section and the whole course
+    };
+
+    /// <summary>One dialog draws every question's facts: nothing else in the app draws a row, and each question that has facts is made by it.</summary>
+    [Fact]
+    public void EveryQuestionWithFactsIsMadeByTheOneDialog()
+    {
+        var found = new Dictionary<string, int>();
+        foreach (string file in Sources())
+        {
+            string text = File.ReadAllText(file);
+            if (Relative(file) == "Views/FactsQuestionDialog.cs") continue;
+            Assert.False(Regex.IsMatch(text, @"FactsQuestionRow|\.DrawnLabel\b|\.Spoken\b"), Relative(file) + " draws a question's facts itself");
+            int count = Regex.Matches(text, @"FactsQuestionDialog\.Make\(").Count;
+            if (count > 0) found[Relative(file)] = count;
+        }
+        Assert.Equal(AskedWithFacts.OrderBy(pair => pair.Key, StringComparer.Ordinal), found.OrderBy(pair => pair.Key, StringComparer.Ordinal));
+        string dialog = File.ReadAllText(Path.Combine(AppFolder, "Views", "FactsQuestionDialog.cs"));
+        Assert.Contains("DialogButtons.AskWithNoDefault(dialog);", dialog);
+        Assert.DoesNotContain("Critical", dialog);   // nothing red
+        Assert.DoesNotContain("DefaultButton", dialog);
+    }
+
     /// <summary>The helper sets no default AND moves the first focus to the Close button, the one Escape presses.</summary>
     [Fact]
     public void TheHelperPutsTheFocusOnCancel()
@@ -140,11 +167,11 @@ public class QuestionDialogScanTests
         string helper = File.ReadAllText(Path.Combine(AppFolder, "Views", "DialogButtons.cs"));
         Assert.Contains("dialog.DefaultButton = ContentDialogButton.None;", helper);
         Assert.Contains("FocusTheCloseButton(sender);", helper);
-        // The go-ahead is no tab stop until the dialog is open, so WinUI's own
-        // first focus is Close and a queued Enter cannot press the go-ahead.
-        Assert.Contains("untilOpen.Setters.Add(new Setter(Control.IsTabStopProperty, false));", helper);
-        Assert.Contains("dialog.PrimaryButtonStyle = untilOpen;", helper);
-        Assert.Contains("sender.PrimaryButtonStyle = goAheadStyle;", helper);
+        // WinUI's own first focus is sent to Close as it is given, so neither go-ahead button
+        // (R43-83: there may be two) holds it and a queued Enter cannot press one (#1002 f).
+        Assert.Contains("FocusManager.GettingFocus += SendTheFirstFocusToClose;", helper);
+        Assert.Contains("args.TrySetNewFocusedElement(close);", helper);
+        Assert.Contains("dialog.Closed += (_, _) => FocusManager.GettingFocus -= SendTheFirstFocusToClose;", helper);
         Assert.Contains("TemplatePart(dialog, \"CloseButton\") is Control close", helper);
     }
 

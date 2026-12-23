@@ -74,8 +74,7 @@ public class RemovalQuestionsContractTests
             Assert.Equal(words["question"]!.ToString().Replace("{assistant}", tier.DisplayName()),
                          AssistModelRemovalWording.Question(tier));
         }
-        Assert.Equal(words["message"]!.ToString().Replace("{size}", "2.33 GB").Replace("{machine}", pc),
-                     AssistModelRemovalWording.Message("2.33 GB"));
+        Assert.Equal(words["message"]!.ToString().Replace("{machine}", pc), AssistModelRemovalWording.Message);
         Assert.Equal(words["removeButton"]!.ToString(), AssistModelRemovalWording.RemoveButton);
 
         // The button beside a download asks; it no longer removes on a click.
@@ -84,9 +83,9 @@ public class RemovalQuestionsContractTests
         Assert.Contains("await AskThenRemove(", pane);
         Assert.DoesNotContain("button.Click += (_, _) => store.Remove();", pane);
         string question = Between(pane, "private static async Task AskThenRemove(", "store.Remove();");
-        Assert.Contains("PrimaryButtonText = AssistModelRemovalWording.RemoveButton,", question);
-        Assert.Contains("CloseButtonText = AssistModelRemovalWording.CancelButton,", question);
-        Assert.Contains("DialogButtons.AskWithNoDefault(dialog);", question);   // no default, the focus on Cancel (#979)
+        // The one dialog with facts (#1000): no default, the focus on Cancel (#979).
+        Assert.Contains("FactsQuestionDialog.Make(", question);
+        Assert.Contains("AssistModelRemovalWording.RemovalQuestion(tier, FormatBytes(tier.DownloadBytes()))", question);
         Assert.Contains("!= ContentDialogResult.Primary) return;", question);
     }
 }

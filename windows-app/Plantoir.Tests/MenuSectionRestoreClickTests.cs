@@ -156,25 +156,21 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
     // ---- the dialog, as the source builds it ---------------------------------
 
     /// <summary>
-    /// The offered dialog in <c>SidebarPane.xaml.cs</c>: the contract's title
-    /// and message, Restore Section N as the primary and DEFAULT button,
-    /// Restore Whole Course as the secondary, Cancel as the close button
-    /// (Escape), the folder guard after it, and the primary answer going to
-    /// the one-section restore. The UI test reads the same buttons rendered.
+    /// The offered dialog in <c>SidebarPane.xaml.cs</c>: made by the one
+    /// dialog with facts, which has no default button (R43-83); Primary is
+    /// Restore Section N, Secondary Restore Whole Course, anything else
+    /// nothing; the folder guard after it. <c>RestoreSectionDialogUiTests</c>
+    /// presses the same buttons in the real window.
     /// </summary>
     [Fact]
-    public void TheOfferedDialogDefaultsToRestoreSectionN()
+    public void TheOfferedDialogRestoresOnlyWhatItsButtonsSay()
     {
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
         var block = Regex.Match(source, @"if \(offered is int section\)\s*\{(?<body>.*?)\r?\n        \}\r?\n", RegexOptions.Singleline);
         Assert.True(block.Success, "the offered dialog is not where the scan looks");
         string body = block.Groups["body"].Value;
-        Assert.Contains("Title = OneSectionRestoreWording.Title(item.CourseCode)", body);
-        Assert.Contains("Content = OneSectionRestoreWording.Message(section", body);
-        Assert.Contains("PrimaryButtonText = OneSectionRestoreWording.RestoreSectionButton(section)", body);
-        Assert.Contains("SecondaryButtonText = OneSectionRestoreWording.RestoreWholeCourseButton", body);
-        Assert.Contains("CloseButtonText = \"Cancel\"", body);
-        Assert.Contains("DefaultButton = ContentDialogButton.Primary", body);
+        Assert.Matches(@"FactsQuestionDialog\.Make\(\s*OneSectionRestoreWording\.Question\(item\.CourseCode, section,", body);
+        Assert.DoesNotContain("DefaultButton", body);
         // Only the two explicit buttons choose (review 2's MEDIUM): a question
         // that could not be shown answers null, which must restore nothing.
         Assert.Contains("RestoreChoice chosen = RestoreChoice.Nothing;", body);

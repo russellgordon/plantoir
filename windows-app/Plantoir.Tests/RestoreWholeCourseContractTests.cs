@@ -388,18 +388,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(Wording["didNotFinishCause"]!.GetValue<string>(), RestoreWholeCourseWording.DidNotFinishCause);
 
     [Fact]
-    public void ConfirmArchivedIsTheContracts() =>
-        Assert.Equal(Wording["confirmArchived"]!.GetValue<string>(), RestoreWholeCourseWording.ConfirmArchived);
-
-    [Fact]
-    public void ConfirmKeptWithItsBackupsIsTheContracts() =>
-        Assert.Equal(Wording["confirmKeptWithItsBackups"]!.GetValue<string>().Replace("{CODE}", Code),
-            RestoreWholeCourseWording.ConfirmKeptWithItsBackups(Code));
-
-    [Fact]
-    public void ConfirmNoCourseFolderIsTheContracts() =>
-        Assert.Equal(Wording["confirmNoCourseFolder"]!.GetValue<string>().Replace("{CODE}", Code),
-            RestoreWholeCourseWording.ConfirmNoCourseFolder(Code));
+    public void ConfirmMessageIsTheContracts() =>
+        Assert.Equal(Wording["confirmMessage"]!.GetValue<string>().Replace("{CODE}", Code), RestoreWholeCourseWording.ConfirmMessage(Code));
 
     /// <summary>The three ways a course can be as the question is asked: listed, a folder that is not listed, no folder.</summary>
     public static IEnumerable<object[]> CourseAsItIs() =>
@@ -416,24 +406,20 @@ public class RestoreWholeCourseContractTests : IDisposable
     }
 
     /// <summary>
-    /// Picked by the contract's <c>joins</c>: <c>confirmArchived</c> when the course is listed (and so archived
-    /// first), <c>confirmKeptWithItsBackups</c> when its folder is there but it is not listed, else
-    /// <c>confirmNoCourseFolder</c>.
+    /// The question's fact about the course as it is now is the contract's row whose <c>when</c> is what
+    /// truly happens: <c>listed</c>, <c>folderNotListed</c>, and no row at all with no folder.
     /// </summary>
     [Theory]
     [MemberData(nameof(CourseAsItIs))]
-    public void TheQuestionsLastParagraphIsPickedByWhatHappensToTheCourse(string way)
+    public void TheFactAboutTheCourseNowIsPickedByWhatHappensToTheCourse(string way)
     {
         var (fixture, current) = CourseThatIs(_root, way);
-        string key = way switch
-        {
-            "listed" => "confirmArchived",
-            "folderNotListed" => "confirmKeptWithItsBackups",
-            _ => "confirmNoCourseFolder",
-        };
         var whatHappens = CourseRestorer.WhatHappensToTheCourseNow(current, fixture.Courses, Code);
-        Assert.Equal(Wording[key]!.GetValue<string>().Replace("{CODE}", Code),
-            RestoreWholeCourseWording.Confirmation(whatHappens, Code));
+        var row = Whole["questionRows"]!.AsArray().SingleOrDefault(fact => fact!["when"]?.GetValue<string>() == way);
+        Assert.Equal(way == "noFolder", row is null);
+        var said = RestoreWholeCourseWording.ConfirmRows(Code, new BackupMaker.Teacher(), ClassNoun.Class, "then", whatHappens)
+            .SingleOrDefault(fact => fact.Label == RestoreWholeCourseWording.AsItIsNowLabel(Code));
+        Assert.Equal(row?["value"]!.GetValue<string>(), said?.Value);
     }
 
     /// <summary>The question and the restore decide "archived first" alike: the restore archives exactly when the pick says so.</summary>
@@ -674,8 +660,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.UnionWith(["notRestoredTitle", "safetyCopyBlockedByAnOpenFile", "tryAgainButton"]);
         // Check Again on another computer's unfinished restore (#873 R10w, ruling 10; CheckAgainButtonIsTheContracts).
         said.Add("checkAgainButton");
-        // The whole-course question's last paragraph (873-9b, TheQuestionsLastParagraphIsPickedByWhatHappensToTheCourse).
-        said.UnionWith(["confirmArchived", "confirmKeptWithItsBackups", "confirmNoCourseFolder"]);
+        // The whole-course question's one sentence (#1002 f, ConfirmMessageIsTheContracts).
+        said.Add("confirmMessage");
         var keys = new List<string>();
         foreach (var pair in Wording)
         {

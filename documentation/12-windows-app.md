@@ -7373,10 +7373,11 @@ on `courses\_backups\<CODE>\` taken before the first record is written.
 The mac's is `flock`, which the system releases when the process ends;
 Windows needs the same property (a file opened with `FileShare.None` and
 `DeleteOnClose` beside the folder is the likely shape, released by the
-system on exit), measured there before it is trusted. The whole-course
-confirmation's paragraph on what happens to the course as it is now is in
-the contract, one of three by what truly happens (`confirmArchived`,
-`confirmKeptWithItsBackups`, `confirmNoCourseFolder`).
+system on exit), measured there before it is trusted. What the whole-course
+question says of the course as it is now is a fact in the contract, picked by
+what truly happens (`backups.restoreWholeCourse.questionRows`: `listed`,
+`folderNotListed`, and no row with no folder; "The questions with facts",
+below).
 
 Round four (2026-11-14) adds, as data: whether a file is in the archive is
 read from the archive's own central directory (path, size, recorded time;
@@ -10550,9 +10551,27 @@ while it would put a page back, as the mac's sheet does
 (`.defaultButton(isEnabled: !putBack.isEmpty)`), and asks with no default
 when nothing would go back. The questions where going ahead loses nothing
 keep the go-ahead as the default (Add on the guidance question, Show on
-today's class, Add Them and Reopen for Obsidian, Download, Restore, Close
+today's class, Add Them and Reopen for Obsidian, Download, Close
 Obsidian and Rename, Open in Obsidian, Rename, Save Report…), as the mac's
 do.
+
+**The questions with facts** (#1000, #1002 f, R43-83 and R43-86). A question
+that has facts is a `FactsQuestion` (`Plantoir.Core/Models`): a title, one
+sentence, rows of label and value, and the buttons, every word and the rows'
+order the contract's (`QuestionRowsContractTests`).
+`Views/FactsQuestionDialog.cs` is the one place it is drawn: the title in the
+dialog's own title style, Plantoir's icon beside the sentence, and the rows in
+a tinted block with the labels right-aligned. The colon after a label is drawn
+there and nowhere else; Narrator reads a row once, "label, value". It is asked
+with `AskWithNoDefault`. Asked this way: Restore from Backup, whose form for a
+backup made for one section has three buttons, Restore Section N, Restore
+Whole Course and Cancel (Primary, Secondary, Close); and Remove a downloaded
+assistant. Restore was the default in both restore questions until then, and is
+no longer: Enter is Cancel. Stop Sharing (#824) and removing an assistant
+Plantoir set up (#903) join when Windows has those screens; their rows are held
+in `NamedGapLedger.cs`. The helper keeps the first
+focus from both go-ahead buttons ("The go-ahead never holds the first focus",
+below), or an Enter already queued would have restored the whole course.
 
 **Closing without an answer is Cancel.** A ContentDialog closes by its
 buttons, by Escape (the Close button's click) or by `Hide()` from code, and
@@ -10591,16 +10610,18 @@ closes the wizard again. Rejected: disabling Cancel (a click must still stop
 the work, and Escape would still close the dialog, leaving the course being
 made with no window).
 
-**The go-ahead never holds the first focus** (the #979 review's LOW on
-`AskWithNoDefault`): the helper first moved the focus to Cancel in `Opened`,
-which WinUI raises after it has already focused the go-ahead, so an Enter
-queued in between could have pressed it. Now, until the dialog is open, the
-Primary button's style is one based on its own with `IsTabStop` false, so
-WinUI's own first focus (the first focusable button in the row) is Close
-itself; `Opened` puts the button's own style back, so Tab reaches it as
-before, and focuses Close again. No timed wait. The helper is called after
-anything that sets the Primary style (`EnablePrimary`), since it keeps the
-style it finds.
+**The go-ahead never holds the first focus** (#979's review, put right in
+#1002 f). WinUI gives the first focus to the first focusable button in the
+row, a go-ahead. The helper now sends that first focus to Close as it is given
+(`FocusManager.GettingFocus`, once per dialog, let go when the dialog closes),
+and focuses Close again in `Opened`. No timed wait, no key caught. **Measured
+in the Windows VM, 2026-12-23, why both:** `Opened` alone was not enough. In
+some openings it came before the dialog had loaded, so there was no Close to
+focus, and WinUI's own first focus came after it and stayed on Remove or
+Restore: four runs of five. The earlier answer, a Primary style with
+`IsTabStop` false until `Opened`, did not hold WinUI off either (the button was
+a tab stop when `Opened` came, and had the focus), and putting a null style
+back lost the button's rounded corners; it is gone.
 
 **The important update offer** (#453: Install and Reopen alone, no Close
 button) **lost its Escape catcher** in the same review: a `PreviewKeyDown`

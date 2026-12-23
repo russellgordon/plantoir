@@ -1,0 +1,136 @@
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Plantoir.Core.Models;
+
+namespace Plantoir.Views;
+
+/// <summary>
+/// The one dialog every question with facts is asked in (#1000, #1002,
+/// R43-86; the mac's <c>FactsQuestionSheet</c>): the title in WinUI's own
+/// title style, Plantoir's icon beside the one sentence, and the facts in a
+/// tinted block, labels right-aligned against left-aligned values. Nothing is
+/// red and no button is the default: the focus starts on Cancel
+/// (<see cref="DialogButtons.AskWithNoDefault"/>). Windows' own button order
+/// stands (Russell, 2026-11-19): the action, the other action, Cancel.
+/// <c>QuestionDialogScanTests</c> holds the drawing of rows to this file.
+/// </summary>
+public static class FactsQuestionDialog
+{
+    // MARK: - Functions
+
+    /// <summary>
+    /// The dialog for <paramref name="question"/>, not yet shown. Primary is
+    /// <see cref="FactsQuestion.Action"/>, Secondary
+    /// <see cref="FactsQuestion.OtherAction"/>; any other answer is Cancel.
+    /// </summary>
+    public static ContentDialog Make(FactsQuestion question, string identifier)
+    {
+        var content = new StackPanel { Spacing = 18 };
+        content.Children.Add(TheSentence(question.Message, identifier));
+        content.Children.Add(TheFacts(question.Rows, identifier));
+
+        var dialog = new ContentDialog
+        {
+            Title = question.Title,
+            Content = content,
+            PrimaryButtonText = question.Action,
+            CloseButtonText = question.Cancel,
+        };
+        if (question.OtherAction is { } other) dialog.SecondaryButtonText = other;
+        // One width for every question, wide enough for three buttons.
+        dialog.Resources["ContentDialogMinWidth"] = Width;
+        dialog.Resources["ContentDialogMaxWidth"] = Width;
+        AutomationProperties.SetAutomationId(dialog, identifier);
+        DialogButtons.AskWithNoDefault(dialog);
+        return dialog;
+    }
+
+    /// <summary>The three buttons are equal thirds of it, and "Restore Whole Course" is cut short at 540 (seen 2026-12-23).</summary>
+    private const double Width = 560;
+    private const double PictureSide = 40;
+
+    private static Grid TheSentence(string message, string identifier)
+    {
+        var line = new Grid { ColumnSpacing = 14 };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var picture = new Image
+        {
+            Width = PictureSide,
+            Height = PictureSide,
+            VerticalAlignment = VerticalAlignment.Center,
+            Source = new BitmapImage(new Uri("ms-appx:///Assets/PlantoirIcon.png")),
+        };
+        // It says nothing a teacher needs read out.
+        AutomationProperties.SetAccessibilityView(picture, AccessibilityView.Raw);
+        line.Children.Add(picture);
+
+        var sentence = new TextBlock
+        {
+            Text = message,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetAutomationId(sentence, identifier + "Message");
+        Grid.SetColumn(sentence, 1);
+        line.Children.Add(sentence);
+        return line;
+    }
+
+    /// <summary>The facts: the label's column is as wide as its longest label, and each value wraps in its own.</summary>
+    private static Border TheFacts(IReadOnlyList<FactsQuestionRow> rows, string identifier)
+    {
+        var table = new Grid { ColumnSpacing = 12, RowSpacing = 7 };
+        table.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (int index = 0; index < rows.Count; index++)
+        {
+            FactsQuestionRow row = rows[index];
+            table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var label = new TextBlock
+            {
+                Text = row.DrawnLabel,
+                FontSize = FactSize,
+                FontWeight = FontWeights.SemiBold,
+                TextAlignment = TextAlignment.Right,
+            };
+            // Narrator reads the label with its value, once, from the value.
+            AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
+            Grid.SetRow(label, index);
+            table.Children.Add(label);
+
+            var value = new TextBlock
+            {
+                Text = row.Value,
+                FontSize = FactSize,
+                TextWrapping = TextWrapping.Wrap,
+            };
+            AutomationProperties.SetName(value, row.Spoken);
+            AutomationProperties.SetAutomationId(value, $"{identifier}Row{index}");
+            Grid.SetRow(value, index);
+            Grid.SetColumn(value, 1);
+            table.Children.Add(value);
+        }
+        var block = (Border)XamlReader.Load(TintedBlock);
+        block.Child = table;
+        return block;
+    }
+
+    private const double FactSize = 13;
+
+    /// <summary>Read as markup so the tint is a ThemeResource, and follows Light, Dark and the contrast themes while the question is up.</summary>
+    private const string TintedBlock =
+        """
+        <Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                Background="{ThemeResource ControlAltFillColorTertiaryBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1" CornerRadius="8" Padding="14,12" />
+        """;
+}

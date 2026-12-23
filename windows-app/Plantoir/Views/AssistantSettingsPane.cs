@@ -480,20 +480,9 @@ public sealed class AssistantSettingsPane
     private static async Task AskThenRemove(XamlRoot? root, AssistModelStore store, AssistModelTier tier)
     {
         if (root is null || DialogGate.IsOpen(root)) return;
-        var dialog = new ContentDialog
-        {
-            Title = AssistModelRemovalWording.Question(tier),
-            Content = new TextBlock
-            {
-                Text = AssistModelRemovalWording.Message(FormatBytes(tier.DownloadBytes())),
-                TextWrapping = TextWrapping.Wrap,
-            },
-            PrimaryButtonText = AssistModelRemovalWording.RemoveButton,
-            CloseButtonText = AssistModelRemovalWording.CancelButton,
-            XamlRoot = root,
-        };
-        DialogButtons.AskWithNoDefault(dialog);   // #987 D22: Remove takes no Enter; the focus starts on Cancel (#979)
-        AutomationProperties.SetAutomationId(dialog, "assistantRemoveQuestion");
+        var dialog = FactsQuestionDialog.Make(
+            AssistModelRemovalWording.RemovalQuestion(tier, FormatBytes(tier.DownloadBytes())), "assistantRemoveQuestion");
+        dialog.XamlRoot = root;
         try
         {
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;

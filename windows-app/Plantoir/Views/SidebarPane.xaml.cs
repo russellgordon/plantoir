@@ -2019,8 +2019,8 @@ public sealed partial class SidebarPane : UserControl
         }
 
         // A backup made for ONE section offers that section first (#911, the
-        // mac's #897 C; Russell's ruling: Restore Section N is the default),
-        // the whole course beside it. The zip is read once per backup, now,
+        // mac's #897 C), the whole course beside it, and none of the three
+        // buttons the default (R43-83). The zip is read once per backup, now,
         // as the dialog is about to open, never while it draws.
         Course? course = Workspace.Courses.FirstOrDefault(c => c.Code == item.CourseCode);
         OneSectionRestore.BackupFacts? facts = null;
@@ -2032,16 +2032,10 @@ public sealed partial class SidebarPane : UserControl
         }
         if (offered is int section)
         {
-            var question = new ContentDialog
-            {
-                Title = OneSectionRestoreWording.Title(item.CourseCode),
-                Content = OneSectionRestoreWording.Message(section,
+            var question = FactsQuestionDialog.Make(
+                OneSectionRestoreWording.Question(item.CourseCode, section,
                     item.Maker.DescriptionFor(Workspace.ClassNounOf(item.CourseCode)), item.WhenDescription),
-                PrimaryButtonText = OneSectionRestoreWording.RestoreSectionButton(section),
-                SecondaryButtonText = OneSectionRestoreWording.RestoreWholeCourseButton,
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-            };
+                RestoreQuestionIdentifier);
             var answer = await ShowDialogSafelyAsync(question);
             RestoreChoice chosen = RestoreChoice.Nothing;
             if (answer == ContentDialogResult.Primary) chosen = RestoreChoice.OneSection;
@@ -2051,25 +2045,19 @@ public sealed partial class SidebarPane : UserControl
             return (chosen, section, facts);
         }
 
-        // The mac's whole-course question (SidebarView.swift 423 to 466; 873-9b): its title, and its four paragraphs,
-        // the last said by what the restore does with the course as it is, decided by the restore's own test.
+        // The whole-course question; what it says of the course as it is now is decided by the restore's own test.
         var whatHappens = CourseRestorer.WhatHappensToTheCourseNow(course, Workspace.CoursesDirectory(), item.CourseCode);
-        var dialog = new ContentDialog
-        {
-            Title = OneSectionRestoreWording.Title(item.CourseCode),
-            Content = $"{item.CourseCode} goes back to how it was when this backup was made:\n\n" +
-                      $"{item.WhenDescription}\n\n" +
-                      "Anything added since then isn\u2019t in the backup.\n\n" +
-                      $"{RestoreWholeCourseWording.Confirmation(whatHappens, item.CourseCode)}\n\n" +
-                      "This backup is kept.",
-            PrimaryButtonText = "Restore",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-        };
+        var dialog = FactsQuestionDialog.Make(
+            RestoreWholeCourseWording.Question(item.CourseCode, item.Maker, Workspace.ClassNounOf(item.CourseCode),
+                item.WhenDescription, whatHappens),
+            RestoreQuestionIdentifier);
         if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return nothing;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return nothing;
         return (RestoreChoice.WholeCourse, 0, null);
     }
+
+    /// <summary>Both forms of the restore question are found by it, as on the mac.</summary>
+    private const string RestoreQuestionIdentifier = "restoreBackup";
 
     /// <summary>What each backup zip holds that the one-section offer needs, read once per backup (a zip does not change; an unreadable one holds nothing).</summary>
     private readonly Dictionary<string, OneSectionRestore.BackupFacts> _backupFacts = new(StringComparer.OrdinalIgnoreCase);

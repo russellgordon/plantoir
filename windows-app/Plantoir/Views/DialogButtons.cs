@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 
@@ -55,31 +56,47 @@ public static class DialogButtons
     /// alert and not just automatically press Return to dismiss it, avoid
     /// making any button the default button."
     /// <c>QuestionDialogScanTests</c> holds every question to this helper.
-    /// <para>The go-ahead never holds the focus at all, even for an instant
-    /// (#979 review): until the dialog has opened, its Primary button is not a
-    /// tab stop (a style based on its own), so WinUI's first focus, which
-    /// takes the first focusable button in the row, lands on Close itself.
-    /// An Enter already queued when the dialog appears then presses Cancel.
-    /// Once it is open the go-ahead's own style comes back, and Tab reaches it
-    /// as before. The focus is then put on Close again, in case the content
-    /// took it. Event-driven, no timed wait. Call this after anything that
-    /// sets the Primary button's style (<see cref="EnablePrimary"/>).</para>
+    /// <para>The go-ahead never holds the focus at all, even for an instant:
+    /// WinUI's own first focus is sent to Close as it is given
+    /// (<c>FocusManager.GettingFocus</c>, once, for this dialog only). Moving
+    /// it in <c>Opened</c> alone was not enough: Opened now and then comes
+    /// before the dialog's template is there and before WinUI's first focus,
+    /// so there was no Close to focus and the go-ahead kept it (measured in
+    /// the Windows VM, 2026-12-23, #1002 f). Nor did a style with
+    /// <c>IsTabStop</c> false hold WinUI off the Primary button (measured the
+    /// same day), so that is gone. <c>Opened</c> still moves the focus, for
+    /// the ordinary order. Event-driven, no timed wait.</para>
     /// </remarks>
     public static void AskWithNoDefault(ContentDialog dialog)
     {
         dialog.DefaultButton = ContentDialogButton.None;
-        Style? goAheadStyle = dialog.PrimaryButtonStyle;
-        var untilOpen = new Style(typeof(Button))
+
+        void SendTheFirstFocusToClose(object? sender, GettingFocusEventArgs args)
         {
-            BasedOn = goAheadStyle ?? (Style)Application.Current.Resources["DefaultButtonStyle"],
-        };
-        untilOpen.Setters.Add(new Setter(Control.IsTabStopProperty, false));
-        dialog.PrimaryButtonStyle = untilOpen;
-        dialog.Opened += (sender, _) =>
+            if (CloseButtonBeside(dialog, args.NewFocusedElement) is not { } close) return;   // not this dialog's
+            FocusManager.GettingFocus -= SendTheFirstFocusToClose;
+            if (!ReferenceEquals(args.NewFocusedElement, close)) args.TrySetNewFocusedElement(close);
+        }
+        FocusManager.GettingFocus += SendTheFirstFocusToClose;
+        dialog.Closed += (_, _) => FocusManager.GettingFocus -= SendTheFirstFocusToClose;
+        dialog.Opened += (sender, _) => FocusTheCloseButton(sender);
+    }
+
+    /// <summary>
+    /// The dialog's Close button, when <paramref name="element"/> is in the
+    /// dialog as it is drawn; otherwise null. A window has at most one
+    /// ContentDialog up, so the one in this window is this dialog.
+    /// </summary>
+    private static Control? CloseButtonBeside(ContentDialog dialog, DependencyObject? element)
+    {
+        if (element is not UIElement focused || !ReferenceEquals(focused.XamlRoot, dialog.XamlRoot)) return null;
+        for (DependencyObject? around = element; around is not null; around = VisualTreeHelper.GetParent(around))
         {
-            sender.PrimaryButtonStyle = goAheadStyle;
-            FocusTheCloseButton(sender);
-        };
+            if (around is not FrameworkElement { Name: "LayoutRoot" }) continue;
+            if (Named(around, "PrimaryButton") is null) continue;
+            if (Named(around, "CloseButton") is Control close) return close;
+        }
+        return null;
     }
 
     /// <summary>Put the focus on the dialog's Close button, the one Escape presses.</summary>

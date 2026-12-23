@@ -209,25 +209,50 @@ public static class RestoreWholeCourseWording
             : pathInTheCourse;
     }
 
-    /// <summary><c>confirmArchived</c>: the whole-course question's last paragraph before "This backup is kept." when the course is archived first.</summary>
-    public static string ConfirmArchived =>
-        "Nothing is lost, though: the version you have right now moves to Archived, at the bottom of the sidebar, where you can get it back.";
+    /// <summary><c>confirmMessage</c>: the whole-course question's one sentence (R43-86); its facts are <see cref="ConfirmRows"/>.</summary>
+    public static string ConfirmMessage(string course) =>
+        $"{course} goes back to how it was when this backup was made.";
 
-    /// <summary><c>confirmKeptWithItsBackups</c>: the course's folder is there but is not a listed course.</summary>
-    public static string ConfirmKeptWithItsBackups(string course) =>
-        $"Nothing is lost, though: what is in the {course} folder now is kept in a folder of its own with its backups, and you are told where once the restore is done.";
+    /// <summary>The whole-course question's button that goes ahead.</summary>
+    public const string RestoreButton = "Restore";
 
-    /// <summary><c>confirmNoCourseFolder</c>: there is no folder of the course.</summary>
-    public static string ConfirmNoCourseFolder(string course) =>
-        $"There is no {course} folder now, so nothing is replaced.";
+    /// <summary>The label of the fact about the course as it is now, in both restore questions.</summary>
+    public static string AsItIsNowLabel(string course) => $"{course} as it is now";
 
-    /// <summary>The paragraph the whole-course question says for <paramref name="whatHappens"/> (the mac's <c>wholeCourseRestoreConfirmation(for:)</c>).</summary>
-    public static string Confirmation(CourseRestorer.WhatHappensToTheCourse whatHappens, string course) => whatHappens switch
+    /// <summary>That fact's value when the course is archived first.</summary>
+    public const string MovesToArchived = "Moves to Archived, at the bottom of the sidebar";
+
+    /// <summary>
+    /// The whole-course question's facts, in the contract's order
+    /// (<c>questionRows</c>; the mac's <c>confirmRows</c>). What happens to the
+    /// course as it is now is decided by the restore's own test; with no folder
+    /// there is nothing to say about it, so there is no row. "Made by" for a
+    /// backup the teacher made and "Made" for one Plantoir made is ruling 178.
+    /// </summary>
+    public static IReadOnlyList<FactsQuestionRow> ConfirmRows(
+        string course, BackupMaker maker, ClassNoun noun, string when, CourseRestorer.WhatHappensToTheCourse whatHappens)
     {
-        CourseRestorer.WhatHappensToTheCourse.ArchivedFirst => ConfirmArchived,
-        CourseRestorer.WhatHappensToTheCourse.KeptWithItsBackups => ConfirmKeptWithItsBackups(course),
-        _ => ConfirmNoCourseFolder(course),
-    };
+        var rows = new List<FactsQuestionRow> { new("Backed up", when) };
+        rows.Add(maker is BackupMaker.Teacher
+            ? new("Made by", "You")
+            : new("Made", FactsQuestion.StartingWithACapital(maker.DescriptionFor(noun))));
+        rows.Add(new("Not included", "Anything added since then"));
+        if (whatHappens == CourseRestorer.WhatHappensToTheCourse.ArchivedFirst)
+            rows.Add(new(AsItIsNowLabel(course), MovesToArchived));
+        else if (whatHappens == CourseRestorer.WhatHappensToTheCourse.KeptWithItsBackups)
+            rows.Add(new(AsItIsNowLabel(course), "Kept in a folder of its own with its backups"));
+        rows.Add(new("This backup", "Kept"));
+        return rows;
+    }
+
+    /// <summary>The whole question for a backup whose whole course goes back.</summary>
+    public static FactsQuestion Question(
+        string course, BackupMaker maker, ClassNoun noun, string when, CourseRestorer.WhatHappensToTheCourse whatHappens) => new(
+        OneSectionRestoreWording.Title(course),
+        ConfirmMessage(course),
+        ConfirmRows(course, maker, noun, when, whatHappens),
+        Action: RestoreButton,
+        Cancel: "Cancel");
 
     /// <summary><c>newcomersKept</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string NewcomersKept(string course, string keptAt) =>

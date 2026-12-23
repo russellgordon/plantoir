@@ -52,7 +52,7 @@ public class PicturesMissingDialogUiTests
         });
     }
 
-    /// <summary>All Backups…, the backup's Restore…, and the whole-course question's Restore (the default, Enter).</summary>
+    /// <summary>All Backups…, the backup's Restore…, and the whole-course question's Restore, pressed (no button is the default, #1002).</summary>
     private static void RestoreTheWholeCourse(DrivenApp app, string backupName)
     {
         app.PressRowMenuItem("backupsGroup", "All Backups…");
@@ -70,8 +70,7 @@ public class PicturesMissingDialogUiTests
             return dialog?.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name == "Restore" ? dialog : null;
         }, Patience).Result;
         Assert.True(question is not null, "Restore… did not ask the whole-course question");
-        CopyAPageEscapeUiTests.Front(app);
-        FlaUI.Core.Input.Keyboard.Type(VirtualKeyShort.RETURN);
+        question!.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
     }
 
     /// <summary>The clipboard's text, read by another process so this one needs no clipboard of its own; line ends as "\n".</summary>
